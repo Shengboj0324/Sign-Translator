@@ -69,6 +69,25 @@ def same_hands(a, b) -> bool:
                and np.allclose(a.channels[n].values, b.channels[n].values) for n in ("left_hand", "right_hand"))
 
 
+def upper_arm_change(a, b):
+    """Median angle (degrees) between two states' upper-arm local rotations on frames where both are valid: what the
+    upright chest changes on clips whose hips are seen (the chest loses its lean, the upper arm takes it)."""
+    import torch
+    from signtranslator.pose.rotations import rotation_6d_to_matrix
+    body_a, body_b = a.channels["body"], b.channels["body"]
+    angles = []
+    for joint in ("LeftUpperArm", "RightUpperArm"):
+        k = list(body_a.labels).index(joint)
+        ok = body_a.valid[:, k] & body_b.valid[:, k]
+        if not ok.any():
+            continue
+        ra = rotation_6d_to_matrix(torch.as_tensor(body_a.values[ok, k], dtype=torch.float64)).numpy()
+        rb = rotation_6d_to_matrix(torch.as_tensor(body_b.values[ok, k], dtype=torch.float64)).numpy()
+        cos = (np.einsum("tij,tij->t", ra, rb) - 1) / 2
+        angles.append(np.degrees(np.arccos(np.clip(cos, -1, 1))))
+    return float(np.median(np.concatenate(angles))) if angles else None
+
+
 def solve(part, threshold: float, upright: bool):
     from signtranslator.data_engineering.video_landmarks import Y_UP, assign_hands, canonical_from_landmarks
     points = None
@@ -142,8 +161,15 @@ def main(argv=None) -> int:
         f = {name: fractions(s) for name, s in states.items()}
         new = f["upright"]["arm_mask"] & ~f["base"]["arm_mask"]
         img = part.pose_image
-        elbow_out = (((img[:, [L_EL, R_EL]] < 0) | (img[:, [L_EL, R_EL]] > 1)).any(-1)).any(-1)
+        side_out = ((img[:, [L_EL, R_EL]] < 0) | (img[:, [L_EL, R_EL]] > 1)).any(-1)     # (T, Left/Right)
+        elbow_out = side_out.any(-1)
+        for name in ("upright", "upright_vis03"):           # the same, counting only arms whose elbow is in the image
+            from canonicalize_asl_citizen import side_tracks
+            t = side_tracks(states[name])
+            inframe = (t["Left"][0] & ~side_out[:, 0]) | (t["Right"][0] & ~side_out[:, 1])
+            f[name + "_inframe"] = dict(arm=float(inframe.mean()), arm_mask=inframe)
         row = dict(item, status="ok", video_sha256=video_sha, extract_seconds=round(time.time() - t0, 1),
+                   upper_arm_angle_deg=upper_arm_change(states["base"], states["upright"]),
                    stored=None if stored is None else {k: v for k, v in stored.items() if k != "arm_mask"},
                    settings={n: {k: v for k, v in x.items() if k != "arm_mask"} for n, x in f.items()},
                    hands_identical={n: same_hands(states["base"], s) for n, s in states.items() if n != "base"},
