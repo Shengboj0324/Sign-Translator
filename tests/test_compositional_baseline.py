@@ -279,6 +279,77 @@ def test_composed_forms_and_their_controls():
     assert [r["empty"] for r in rows] == [False, True, False, False] and rows[3]["mismatched_from"] == 0
 
 
+def test_fitted_durations_share_the_reference_by_typical_duration():
+    plan = cb.fitted_seconds(6., [1., 2., 3.], 4)
+    budget = 6. + 2 * 4 / 24.                                            # the two joins' overlap frames added back
+    np.testing.assert_allclose(plan, [budget / 6, budget / 3, budget / 2])
+    assert sum(plan) - 2 * 4 / 24. == pytest.approx(6.)                  # joined: the reference duration
+    floored = cb.fitted_seconds(1., [1.] * 10, 0)                         # 0.1 s each would be below the floor
+    assert floored == [cb.FITTED_FLOOR] * 10
+    mixed = cb.fitted_seconds(2., [.1, 1.9], 0)
+    assert mixed[0] == cb.FITTED_FLOOR and mixed[1] == pytest.approx(1.9)
+    assert cb.fitted_seconds(3., [2.], 4) == [3.]                        # one word: no join, the whole reference
+    assert cb.fitted_seconds(3., [], 4) == []
+    with pytest.raises(ValueError):
+        cb.fitted_seconds(3., [1., 0.], 4)
+
+
+def test_typical_seconds_and_fitted_seeds():
+    words = [["cut", "the", "onion"], ["the", "salt"]]
+    clips = {(0, 0): full_state(0, 24), (0, 1): full_state(1, 12), (1, 0): full_state(2, 36), (1, 1): full_state(3, 6)}
+    t = cb.typical_seconds(words, clips)
+    assert t == {"cut": 1., "the": pytest.approx(1.), "salt": .25}       # "the": mean of 0.5 s and 1.5 s
+    seeds = {cb.word_seed(i, j) for i in range(300) for j in range(60)}
+    fitted = {cb.fitted_seed(i, j, v) for i in range(300) for j in range(60) for v in range(3)}
+    assert len(fitted) == 3 * 300 * 60 and not seeds & fitted
+    assert cb.fitted_seed(2, 5, 1) == cb.word_seed(2, 5) + 2 * cb.FITTED_SEED_BLOCK
+
+
+def test_form_pairs_compare_every_timing_and_control():
+    pairs = cb.form_pairs(["content"])
+    names = [f"content/{b}{t}" for b in ("composed", "composed_shuffled", "composed_mismatched") for t in cb.TIMINGS]
+    assert sorted(pairs) == sorted(names)
+    assert pairs["content/composed_fitted"] == {
+        "end_to_end": "end_to_end", "shuffled": "content/composed_shuffled_fitted",
+        "mismatched_words": "content/composed_mismatched_fitted", "unscaled": "content/composed",
+        "scaled": "content/composed_scaled"}
+    assert pairs["content/composed_shuffled_scaled"] == {
+        "end_to_end": "end_to_end", "fitted": "content/composed_shuffled_fitted",
+        "unscaled": "content/composed_shuffled"}
+    for name, p in pairs.items():                                         # every pair names a form that exists
+        assert set(p.values()) <= set(names) | {"end_to_end"} and name not in p.values()
+
+
+def test_fitted_forms_compose_the_fitted_clips():
+    from scripts.evaluate_text_to_motion import blanked
+    refs = [full_state(50 + i, 20 + 3 * i) for i in range(3)]
+    blanks = blanked(refs)
+    selected = [[0, 1], [], [0, 2, 3]]
+    clips = {(i, j): full_state(10 * i + j, 30) for i, idx in enumerate(selected) for j in idx}
+    fitted = {(i, j): full_state(100 + 10 * i + j, 7 + j) for i, idx in enumerate(selected) for j in idx}
+    forms, rows = cb.compose_forms(clips, selected, refs, blanks, [2, 0, 1], 2, 1, fitted)
+    assert list(forms)[:3] == ["composed_fitted", "composed_shuffled_fitted", "composed_mismatched_fitted"]
+    assert len(forms) == 9 and all(len(v) == 3 for v in forms.values())
+    expected = cb.concatenate([fitted[(2, 0)], fitted[(2, 2)], fitted[(2, 3)]], 2)
+    np.testing.assert_array_equal(forms["composed_fitted"][2].channels["body"].values, expected.channels["body"].values)
+    order = rows[2]["shuffled_order"]
+    shuffled = cb.concatenate([fitted[(2, [0, 2, 3][k])] for k in order], 2)
+    np.testing.assert_array_equal(forms["composed_shuffled_fitted"][2].channels["body"].values,
+                                  shuffled.channels["body"].values)
+    # mismatched: the other sentence's fitted composition at this clip's frame count; an empty other: own blank
+    assert len(forms["composed_mismatched_fitted"][0].timestamps) == len(refs[0].timestamps)
+    m = forms["composed_mismatched_fitted"][0]                            # clip 0's other is clip 2
+    np.testing.assert_array_equal(m.channels["root_translation"].values[0],
+                                  expected.channels["root_translation"].values[0])
+    assert forms["composed_mismatched_fitted"][2] is blanks[2]           # clip 2's other is the empty clip 1
+    assert forms["composed_fitted"][1] is blanks[1] and forms["composed_shuffled_fitted"][1] is blanks[1]
+    assert rows[0]["frames_fitted"] == 7 + 8 - 2 and rows[0]["frames_mismatched_fitted_source"] == len(expected.timestamps)
+    assert rows[2]["frames_mismatched_fitted_source"] is None
+    # without fitted clips: the six unscaled / scaled forms only
+    plain, _ = cb.compose_forms(clips, selected, refs, blanks, [2, 0, 1], 2, 1)
+    assert list(plain) == list(forms)[3:]
+
+
 def test_reproduction_reads_pilot_sentence_and_own_reports():
     refs, hyps = ["a b", "c d", "e f"], ["x", "y", "z"]
     pilot = dict(meaning=dict(generated=dict(bleu=1.8, hypotheses=["x", "y", "w"]), references=refs))
@@ -320,10 +391,15 @@ def test_end_to_end_and_word_clips_are_the_pilot_paths(tmp_path):
     lexicon = postprocess(resample_motion(sample("onion", 24., None, 1.5, 50, 123), 24.))   # the pilot's lexicon
     for name in word.channels:
         np.testing.assert_array_equal(word.channels[name].values, lexicon.channels[name].values)
+    fitted = cb.generate_word(sample, "onion", 1.5, 123, .45)            # conditioned on 0.45 s
+    conditioned = postprocess(resample_motion(sample("onion", 24., .45, 1.5, 50, 123), 24.))
+    assert len(fitted.timestamps) == round(.45 * 24)
+    for name in fitted.channels:
+        np.testing.assert_array_equal(fitted.channels[name].values, conditioned.channels[name].values)
     other = cb.generate_word(sample, "onion", 1.5, 124)
     assert any(not np.array_equal(word.channels[n].values, other.channels[n].values) for n in ("body", "right_hand"))
     # word workers: the same clips, in order, from spawned processes
-    jobs = [("onion", 1.5, 123), ("cut", 1.5, 7), ("salt", 1.5, 100_005), ("onion", 1.5, 124), ("go", 1.5, 3)]
+    jobs = [("onion", 1.5, 123), ("cut", 1.5, 7), ("salt", 1.5, 100_005), ("onion", 1.5, 124, .3), ("go", 1.5, 3, .7)]
     seen = []
     here = cb.sample_words(sample, jobs, progress=seen.append, every=2)
     assert seen == [2, 4, 5]
@@ -359,10 +435,15 @@ def test_compositional_baseline_end_to_end_on_a_tiny_prior(tmp_path, stubbed, ca
     assert cb.main(argv) == 0
     report = json.loads(store.get("reports/compositional.json"))
     assert report["clips"] == 4 and report["variants"] == list(cb.VARIANTS)
-    expected = ["real", "blank", "end_to_end"] + [f"{v}/{f}" for v in cb.VARIANTS for f in (
-        "composed", "composed_scaled", "composed_shuffled", "composed_shuffled_scaled", "composed_mismatched",
-        "composed_mismatched_scaled")]
+    timings = ("composed_fitted", "composed_shuffled_fitted", "composed_mismatched_fitted", "composed",
+               "composed_scaled", "composed_shuffled", "composed_shuffled_scaled", "composed_mismatched",
+               "composed_mismatched_scaled")
+    expected = ["real", "blank", "end_to_end"] + [f"{v}/{f}" for v in cb.VARIANTS for f in timings]
     assert list(report["forms"]) == expected
+    for v in cb.VARIANTS:
+        assert {"minus_shuffled", "minus_mismatched_words", "minus_unscaled", "minus_scaled", "minus_end_to_end",
+                "minus_blank"} <= set(report["forms"][f"{v}/composed_fitted"])
+        assert report["selection"][v]["fitted_over_reference_median"] is not None
     for name, row in report["forms"].items():
         assert len(row["hypotheses"]) == 4 and row["ci95"][0] <= row["bleu"] <= row["ci95"][1]
         assert {"mismatched", "minus_mismatched", "hypothesis_over_reference_length"} <= set(row)
@@ -383,6 +464,16 @@ def test_compositional_baseline_end_to_end_on_a_tiny_prior(tmp_path, stubbed, ca
                    for j in row["recognizer"]["words"])
         assert row["frames_end_to_end"] == row["frames_reference"]
         assert row["all"]["frames_composed"] == sum(row["word_frames"]) - sum(cb.join_overlaps(row["word_frames"], 4))
+        # fitted: each word at its planned duration, the plan summing to the reference plus the overlaps
+        for v in cb.VARIANTS:
+            plan = row[v]["fitted_seconds"]
+            assert len(plan) == len(row[v]["words"])
+            if plan and min(plan) > cb.FITTED_FLOOR:
+                assert sum(plan) - (len(plan) - 1) * 4 / 24. == pytest.approx(row["frames_reference"] / 24., abs=1e-3)
+        frames = [round(s * 24) for s in row["all"]["fitted_seconds"]]
+        assert row["all"]["frames_fitted"] == sum(frames) - sum(cb.join_overlaps(frames, 4))
+        assert abs(row["all"]["frames_fitted"] - row["frames_reference"]) <= len(frames) + 1 or min(
+            row["all"]["fitted_seconds"]) == cb.FITTED_FLOOR
     assert sel["recognizer"]["empty_sentences"] == sum(not r["recognizer"]["words"] for r in rows)
     m = report["motion"]
     assert m["real"]["seconds_over_reference"] == 1. and m["end_to_end"]["seconds_over_reference"] == 1.
@@ -390,6 +481,9 @@ def test_compositional_baseline_end_to_end_on_a_tiny_prior(tmp_path, stubbed, ca
     assert m["all/composed"]["hands_tracked"] == 1.
     printed = capsys.readouterr().out
     assert "BLEU on 4 clips" in printed and "all/composed_mismatched_scaled" in printed
+    assert printed.index("PRIMARY: the fitted composed form") < printed.index("BLEU on 4 clips")
+    assert m["all/composed_fitted"]["hands_tracked"] == 1.
+    assert report["fitted"]["floor_seconds"] == cb.FITTED_FLOOR and "the" in report["fitted"]["typical_seconds"]
     # write-once
     with pytest.raises(SystemExit, match="refusing to overwrite"):
         cb.main(argv)
@@ -397,9 +491,9 @@ def test_compositional_baseline_end_to_end_on_a_tiny_prior(tmp_path, stubbed, ca
     assert cb.main(argv[:-1] + ["reports/content.json", "--variants", "content",
                                 "--reproduce-key", "reports/compositional.json"]) == 0
     sub = json.loads(store.get("reports/content.json"))
-    assert list(sub["forms"])[3:] == [f"content/{f}" for f in ("composed", "composed_scaled", "composed_shuffled",
-                                                               "composed_shuffled_scaled", "composed_mismatched",
-                                                               "composed_mismatched_scaled")]
+    assert list(sub["forms"])[3:] == [f"content/{f}" for f in timings]
+    assert sub["forms"]["content/composed_fitted"]["hypotheses"] == report["forms"]["content/composed_fitted"][
+        "hypotheses"]
     assert sub["word_clips"]["count"] == report["selection"]["content"]["words_total"]
     assert sub["reproduction"]["identical_fraction"] == 1.
     assert sub["forms"]["content/composed"]["hypotheses"] == report["forms"]["content/composed"]["hypotheses"]
