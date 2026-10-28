@@ -405,3 +405,6 @@ def test_compositional_baseline_end_to_end_on_a_tiny_prior(tmp_path, stubbed, ca
     assert sub["forms"]["content/composed"]["hypotheses"] == report["forms"]["content/composed"]["hypotheses"]
     with pytest.raises(SystemExit):
         cb.main(argv[:-1] + ["reports/x.json", "--variants", "nouns"])
+    with pytest.raises(SystemExit, match="does not exist"):                # checked before any sampling
+        cb.main(argv[:-1] + ["reports/y.json", "--reproduce-key", "reports/missing.json"])
+    assert not store.exists("reports/y.json")

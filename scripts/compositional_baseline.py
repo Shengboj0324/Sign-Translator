@@ -489,6 +489,8 @@ def main(argv=None) -> int:
     store = make_store(args.store)
     if args.output_key and store.exists(args.output_key):
         raise SystemExit(f"{args.output_key} exists: refusing to overwrite")
+    if args.reproduce_key and not store.exists(args.reproduce_key):
+        raise SystemExit(f"--reproduce-key {args.reproduce_key} does not exist")
     with tempfile.TemporaryDirectory() as t:
         path = Path(t) / "m.json"; path.write_bytes(store.get(args.mix_key) + b"\n")
         manifest = load_manifest(path, expected_sha256=args.mix_sha256)
