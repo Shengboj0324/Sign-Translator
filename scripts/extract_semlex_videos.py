@@ -49,6 +49,24 @@ reason; status counts, summary distributions, throughput, and completeness of th
 the pinned known gaps of ``semlex_known_missing.json``. A full run also hashes every archive byte it streamed and checks
 it against the pinned SHA-256.
 
+**Flipped frames** (``--hflip``, round 14 verification, docs/NEXT_PHASE_PLAN.md 2026-10-29 00:42 UTC). Sem-Lex is
+judged recorded by a mirrored (selfie) webcam; MediaPipe on the stored pixels then estimates a reflected signer, and
+the ``states-video-v1-unmirrored`` re-solve (``flip_landmarks``) only reflects those estimates. With ``--hflip`` every
+decoded frame is mirrored left-right before any landmarker (``extract_clip(..., hflip=True)``), so the estimators see the
+natural image. Its outputs go to their own prefixes, ``states-video-hflip-v1/`` and ``landmarks-video-hflip-v1/``
+(reports under the states prefix), never to the un-flipped ones: a run refuses any prefix pair that mixes the two
+(``check_prefixes``), and a stored landmarks file whose ``extractor_inference_method`` disagrees with the run about the
+flip is ``failed`` (``StoreCorruption``), never solved. The inference method carries
+``video_landmarks.HFLIP_METHOD`` ("frames horizontally flipped before estimation"), so the landmarks and every state
+channel say so; the report records ``hflip`` and its ``convention`` gains ``hflip: true`` (an un-flipped run's
+convention is left exactly as before, so its reports stay comparable with the existing ones). Resume and write-once
+semantics are unchanged.
+
+**Smoke inputs and outputs.** ``--clips FILE`` (one video id per line) extracts only those clips and stops reading the
+archive once all of them were seen; like ``--limit`` and ``--match`` it is a smoke run (``adapter-dev/smoke/``).
+``--output-store`` writes landmarks, states and the report to another store than the one the archive and metadata are
+read from (for example a local ``dir:`` store fed from R2).
+
 **Exit codes** (the first that applies): 3 when a clip ``failed`` or a key holds another state, or the streamed archive's
 hash differs; 2 when a clip ended in ``error`` (run the shard again: it resumes); 4 when metadata ids of this shard are
 missing from the archive beyond the pinned known gaps; 0 otherwise (refusals and known gaps are reported, not failures).
@@ -93,6 +111,10 @@ from acquire_youtube_asl import ARM_RECOVERY_METHOD  # noqa: E402
 SPLITS = ("val", "train")
 STATES_DIR = "states-video-v1"
 LANDMARKS_DIR = "landmarks-video-v1"
+HFLIP_STATES_DIR = "states-video-hflip-v1"          # --hflip: frames mirrored before estimation (never mixed with the above)
+HFLIP_LANDMARKS_DIR = "landmarks-video-hflip-v1"
+UNFLIPPED_DIRS = (STATES_DIR, LANDMARKS_DIR, "states-video-v1-unmirrored")   # estimates on the stored (mirrored) pixels
+HFLIP_DIRS = (HFLIP_STATES_DIR, HFLIP_LANDMARKS_DIR)
 SOURCE_ID = "semlex_video_estimate"
 EXTRACTOR = "semlex-video-v1"
 GENERATOR_METHOD = ARM_RECOVERY_METHOD   # upright chest + upright root, MediaPipe visibility, no elbow gate, stored landmarks
@@ -188,7 +210,19 @@ def pinned_split(split: str, archive_sha256: str) -> dict:
 
 # ----------------------------------------------------------------------------------------------------------- worker
 
-def _init(store_spec: str, models_dir: str | None, models=None):
+def run_method(hflip: bool) -> str:
+    """The inference method this run's landmarks are tagged with (the flip stated right after the estimator)."""
+    from signtranslator.data_engineering import video_landmarks as vl
+    return vl.inference_method() + (vl.HFLIP_METHOD if hflip else "") + GENERATOR_METHOD
+
+
+def flipped_method(method: str) -> bool:
+    """Whether an inference method states the frame flip."""
+    from signtranslator.data_engineering.video_landmarks import HFLIP_METHOD
+    return HFLIP_METHOD in method
+
+
+def _init(store_spec: str, models_dir: str | None, models=None, hflip: bool = False):
     """Once per worker process: the store, the pinned models (hash-checked) and a runtime probe."""
     from signtranslator.data_engineering import video_landmarks as vl
     try:
@@ -199,18 +233,19 @@ def _init(store_spec: str, models_dir: str | None, models=None):
     if models is None:
         models = vl.verify_models(Path(models_dir))
         vl.probe_runtime(models)            # an environment failure stops the job; it is not a clip refusal
-    _WORKER.update(store=make_store(store_spec), models=models, method=vl.inference_method() + GENERATOR_METHOD)
+    _WORKER.update(store=make_store(store_spec), models=models, method=run_method(hflip), hflip=bool(hflip))
 
 
-def extract(payload: bytes, models) -> "object":
-    """MediaPipe landmarks of one video given as bytes (a fixed name in a fresh temporary directory)."""
+def extract(payload: bytes, models, hflip: bool = False) -> "object":
+    """MediaPipe landmarks of one video given as bytes (a fixed name in a fresh temporary directory); ``hflip`` mirrors
+    every frame before estimation."""
     import av
     from signtranslator.data_engineering.video_landmarks import extract_clip
     with tempfile.TemporaryDirectory() as temporary:
         video = Path(temporary) / "clip.webm"
         video.write_bytes(payload)
         try:
-            return extract_clip(video, models, roi=True)
+            return extract_clip(video, models, roi=True, hflip=True) if hflip else extract_clip(video, models, roi=True)
         except (ValueError, av.error.FFmpegError) as error:
             if isinstance(error, MemoryError):                       # av.error.MemoryError: the machine, not the clip
                 raise
@@ -298,7 +333,7 @@ def _process_once(job) -> dict:
         raw, raw_outcome = store.get(raw_key), "stored"
     else:
         try:
-            clip = extract(payload, _WORKER["models"])
+            clip = extract(payload, _WORKER["models"], _WORKER.get("hflip", False))
             check_clip(clip)
         except Refusal as error:
             return dict(base, status="refused", reason=str(error)[:300])
@@ -318,6 +353,10 @@ def _process_once(job) -> dict:
     method = landmarks_method(raw)                  # the MediaPipe that extracted them, wherever this solve runs
     if method is None:
         raise StoreCorruption(f"stored landmarks {raw_key} carry no {LANDMARKS_METHOD}")
+    if flipped_method(method) != _WORKER.get("hflip", False):     # never solve one orientation into the other's prefix
+        raise StoreCorruption(f"stored landmarks {raw_key} were extracted "
+                              f"{'with' if flipped_method(method) else 'without'} the frame flip; this run is "
+                              f"{'' if _WORKER.get('hflip', False) else 'not '}flipped")
     state, report = solve(clip, video_id, source_sha256, method)
     with tempfile.TemporaryDirectory() as temporary:
         path = Path(temporary) / "state.npz"
@@ -499,9 +538,27 @@ class Watchdog:
 
 # ------------------------------------------------------------------------------------------------------------- run
 
-def prefixes(smoke: bool) -> tuple[str, str]:
+def prefixes(smoke: bool, hflip: bool = False) -> tuple[str, str]:
     root = SMOKE_BASE if smoke else BASE
+    if hflip:
+        return f"{root}/{HFLIP_STATES_DIR}", f"{root}/{HFLIP_LANDMARKS_DIR}"
     return f"{root}/{STATES_DIR}", f"{root}/{LANDMARKS_DIR}"
+
+
+def check_prefixes(states: str, landmarks: str, hflip: bool) -> None:
+    """Refuse output prefixes that would mix flipped and un-flipped estimates: a flipped run may not write under any
+    un-flipped directory (``UNFLIPPED_DIRS``) and must write under the flipped ones; an un-flipped run may not write
+    under a flipped directory or the un-mirror job's; states and landmarks need distinct prefixes, neither inside the other."""
+    a, b = states.strip("/") + "/", landmarks.strip("/") + "/"
+    if a.startswith(b) or b.startswith(a):
+        raise SystemExit("states and landmarks need distinct prefixes, neither inside the other")
+    for prefix, want in ((states, HFLIP_STATES_DIR), (landmarks, HFLIP_LANDMARKS_DIR)):
+        parts = prefix.strip("/").split("/")
+        if hflip and (set(parts) & set(UNFLIPPED_DIRS) or want not in parts):
+            raise SystemExit(f"--hflip may not write under {prefix!r}: flipped estimates go under {want}/, never "
+                             f"with the un-flipped ones ({', '.join(UNFLIPPED_DIRS)})")
+        if not hflip and set(parts) & {*HFLIP_DIRS, UNFLIPPED_DIRS[2]}:
+            raise SystemExit(f"an un-flipped run may not write under {prefix!r} (the --hflip or un-mirrored prefixes)")
 
 
 def summary(results: list) -> dict:
@@ -526,30 +583,49 @@ def summary(results: list) -> dict:
     return out
 
 
+def read_clip_list(path) -> list[str]:
+    """Video ids, one per line (blank lines and ``#`` comments ignored), each a valid member id, no repeats."""
+    ids = [line.split("#")[0].strip() for line in Path(path).read_text().splitlines()]
+    ids = [i for i in ids if i]
+    bad = [i for i in ids if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", i)]
+    if bad or not ids or len(set(ids)) != len(ids):
+        raise SystemExit(f"--clips: {len(ids)} ids, {len(bad)} malformed, {len(ids) - len(set(ids))} repeated")
+    return ids
+
+
 def run(args, *, models=None) -> dict:
     store = make_store(args.store)
+    output_spec = args.output_store or args.store
+    out = make_store(output_spec)
+    clip_list = read_clip_list(args.clips) if args.clips else None
+    wanted = set(clip_list or ())
     archive_key = args.archive_key or f"{BASE}/data/{args.split}.tar.gz"
     provenance = json.loads(store.get(archive_key + ".provenance.json"))
     if provenance.get("sha256") != args.archive_sha256 or not provenance.get("verified_by_r2_reread"):
         raise SystemExit("the archive is not the verified acquisition named by --archive-sha256")
     pinned = pinned_split(args.split, args.archive_sha256)
-    smoke = bool(args.limit or args.match)
+    smoke = bool(args.limit or args.match or clip_list)
     if not smoke and pinned.get("missing") is None:
         raise SystemExit(f"the known gaps of {args.split} are not pinned (semlex_archive_inventory.py): a full run "
                          "could not judge its completeness")
     known = set(pinned.get("missing") or ())
     metadata = load_metadata(store, args.metadata_key, args.metadata_sha256)
-    states, landmarks = prefixes(smoke)
+    states, landmarks = prefixes(smoke, args.hflip)
+    if args.states_prefix or args.landmarks_prefix:
+        if not (args.states_prefix and args.landmarks_prefix):
+            raise SystemExit("--states-prefix and --landmarks-prefix go together")
+        states, landmarks = args.states_prefix.rstrip("/"), args.landmarks_prefix.rstrip("/")
+    check_prefixes(states, landmarks, args.hflip)
     in_split = {v for v, rows in metadata.items() if any(r["split"] == args.split for r in rows)}
     expected = {v for v in in_split if shard_of(v, args.shards) == args.shard}
-    from signtranslator.data_engineering.video_landmarks import MODEL_SHA256, inference_method
-    method = inference_method() + GENERATOR_METHOD
+    from signtranslator.data_engineering.video_landmarks import HFLIP_METHOD, MODEL_SHA256, inference_method
+    method = inference_method() + (HFLIP_METHOD if args.hflip else "") + GENERATOR_METHOD
     inline = args.workers <= 0
     if inline:
-        _init(args.store, args.models_dir, models)
+        _init(output_spec, args.models_dir, models, args.hflip)
         pool = None
     else:
-        pool = Pool(args.workers, (args.store, args.models_dir), args.stall_seconds)
+        pool = Pool(args.workers, (output_spec, args.models_dir, None, args.hflip), args.stall_seconds)
     results, seen, split_seen, unexpected = [], set(), set(), dict(count=0, first=[])
     total = submitted = 0
 
@@ -575,6 +651,8 @@ def run(args, *, models=None) -> dict:
                 if shard_of(video_id, args.shards) != args.shard:
                     continue
                 if args.match and not re.search(args.match, video_id):
+                    continue
+                if clip_list is not None and video_id not in wanted:
                     continue
                 if video_id in seen:
                     results.append(dict(index=index, video_id=video_id, split=args.split, status="refused",
@@ -604,6 +682,9 @@ def run(args, *, models=None) -> dict:
                 if args.limit and len(seen) >= args.limit:
                     complete = False
                     break
+                if clip_list is not None and wanted <= seen:     # every listed clip seen: stop reading the archive
+                    complete = False
+                    break
             if complete and not smoke:
                 trailing = 0
                 while chunk := stream.read(1 << 20):   # anything after the last gzip member: hash every byte
@@ -622,7 +703,10 @@ def run(args, *, models=None) -> dict:
     extracted = [r for r in results if r.get("extract_s") is not None]
     workers = max(args.workers, 1)
     report = dict(
-        schema_version=1, extractor=EXTRACTOR, convention=CONVENTION, inference_method=method,
+        schema_version=1, extractor=EXTRACTOR, convention=dict(CONVENTION, hflip=True) if args.hflip else CONVENTION,
+        hflip=bool(args.hflip), inference_method=method, store=args.store, output_store=output_spec,
+        clip_list=None if clip_list is None else dict(count=len(clip_list), sha256=hashlib.sha256(
+            "\n".join(clip_list).encode()).hexdigest(), not_found=sorted(wanted - seen)),
         models={n: d for n, d in sorted(MODEL_SHA256.items())}, source_id=SOURCE_ID,
         split=args.split, shard=args.shard, shards=args.shards, smoke=smoke, limit=args.limit, match=args.match,
         archive_key=archive_key, archive_sha256=args.archive_sha256, metadata_key=args.metadata_key,
@@ -651,7 +735,7 @@ def run(args, *, models=None) -> dict:
                                             quarantined=len(pool.quarantine)),
         summary=summary(results), results=results)
     key = f"{states}/reports/{args.split}-shard-{args.shard:03d}-of-{args.shards:03d}-{started.replace(':', '')}.json"
-    if put_once(store, key, json.dumps(report, sort_keys=True).encode()) != "written":
+    if put_once(out, key, json.dumps(report, sort_keys=True).encode()) != "written":
         raise SystemExit(f"report key {key} exists")
     report["report_key"] = key
     return report
@@ -685,7 +769,14 @@ def parse_args(argv=None):
     parser.add_argument("--archive-key", help=f"default {BASE}/data/<split>.tar.gz")
     parser.add_argument("--metadata-key", default=METADATA_KEY)
     parser.add_argument("--metadata-sha256", default=METADATA_SHA256)
-    parser.add_argument("--store", default="r2", help="'r2' or 'dir:/path' (tests)")
+    parser.add_argument("--store", default="r2", help="'r2' or 'dir:/path' (tests): the archive and metadata")
+    parser.add_argument("--output-store", help="where landmarks, states and the report go (default: --store)")
+    parser.add_argument("--hflip", action="store_true", help="mirror every frame left-right before estimation (mirrored "
+                                                             f"webcam recordings); writes under {HFLIP_STATES_DIR}/")
+    parser.add_argument("--states-prefix", help="override the states prefix (with --landmarks-prefix; checked)")
+    parser.add_argument("--landmarks-prefix", help="override the raw landmarks prefix (with --states-prefix; checked)")
+    parser.add_argument("--clips", help="file of video ids, one per line: only those (smoke run; stops reading the "
+                                        "archive once all were seen)")
     parser.add_argument("--models-dir", help="the pinned MediaPipe Tasks models (video_landmarks.MODEL_SHA256)")
     parser.add_argument("--shard", type=int, default=0)
     parser.add_argument("--shards", type=int, default=1)

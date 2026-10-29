@@ -471,9 +471,15 @@ def square_crop(image: np.ndarray, centre_xy: np.ndarray, side_px: float):
     return np.ascontiguousarray(image[y0c:y1c, x0c:x1c]), np.array([x0c, y0c], dtype=np.float64)
 
 
+def hflip_frame(rgb: np.ndarray) -> np.ndarray:
+    """The decoded (H, W, 3) frame mirrored left-right (pixel column x -> W - 1 - x), as a contiguous array."""
+    return np.ascontiguousarray(rgb[:, ::-1])
+
+
 def extract_clip(video: Path, models: dict[str, Path], *, start_seconds: float = 0.,
                  stop_seconds: float | None = None, roi: bool = True,
-                 face_scale: float = .9, hand_scale: float = .9, count_people_every: int = 0) -> ClipLandmarks:
+                 face_scale: float = .9, hand_scale: float = .9, count_people_every: int = 0,
+                 hflip: bool = False) -> ClipLandmarks:
     """Run the landmarkers over every decoded frame in [start, stop).
 
     With ``roi`` (default), face and hand landmarkers run on square crops centred on
@@ -487,6 +493,13 @@ def extract_clip(video: Path, models: dict[str, Path], *, start_seconds: float =
     to the widest's, which lets a single-signer filter drop interviews and group shots. The signer's own tracker
     stays single-person: asking it for two people changed a lone signer's landmarks (median 2%, 90th percentile 13%
     of the image width on a CMU Panoptic clip).
+
+    With ``hflip``, every decoded frame's pixels are mirrored left-right (:func:`hflip_frame`) before anything sees
+    them: the pose landmarker, the ROI crops (so the face and hand landmarkers) and the people counter all run on the
+    flipped image, and every output (image coordinates, world landmarks, blendshapes, face matrix, frame size) is in
+    the flipped image's frame. This is a re-estimation on flipped pixels, for recordings made by a mirrored (selfie)
+    webcam: the estimators then see the natural, unreflected image, which ``flip_landmarks`` (a reflection of the
+    estimates) cannot give. State this with ``inference_method(hflip=True)``. The default (False) is unchanged.
     """
     import av
     with av.open(str(video)) as probe:                  # refuse unreadable clips before loading models
@@ -535,6 +548,8 @@ def extract_clip(video: Path, models: dict[str, Path], *, start_seconds: float =
             ms = max(int(round(t * 1000)), last_ms + 1)  # landmarkers need strictly increasing ms
             last_ms = ms
             rgb = frame.to_ndarray(format="rgb24")
+            if hflip:
+                rgb = hflip_frame(rgb)
             height, width = rgb.shape[:2]
             size = np.array([width, height], dtype=np.float64)
             sizes.add((int(width), int(height)))
@@ -609,13 +624,20 @@ def extract_clip(video: Path, models: dict[str, Path], *, start_seconds: float =
         other_person=np.array([r["other"] for r in rows]) if counter is not None else None, image_size=next(iter(sizes)) if len(sizes) == 1 else None)   # None: the frame size changed
 
 
-def inference_method() -> str:
+HFLIP_METHOD = ("; frames horizontally flipped before estimation (every decoded frame mirrored left-right before the "
+                "pose, face, hand and people landmarkers and the ROI crops; outputs in the flipped image's coordinates)")
+
+
+def inference_method(hflip: bool = False) -> str:
+    """The estimator's description for ``inference_method`` fields; ``hflip`` appends ``HFLIP_METHOD`` (for
+    ``extract_clip(..., hflip=True)`` outputs). Without it the text is unchanged."""
     import mediapipe as mp
     return ("monocular estimate: mediapipe " + mp.__version__ + " tasks; "
             + ", ".join(f"{n}={d[:16]}" for n, d in sorted(MODEL_SHA256.items()))
-            + f"; {CONVENTION}; values are fitted, not observed")
+            + f"; {CONVENTION}; values are fitted, not observed") + (HFLIP_METHOD if hflip else "")
 
 
 __all__ = ["MODEL_SHA256", "MODEL_URLS", "ClipLandmarks", "square_crop", "probe_runtime", "solve_rotations", "BODY_LABELS", "BODY_JOINTS", "finger_joints",
-           "assign_hands", "canonical_from_landmarks", "verify_models", "extract_clip", "inference_method",
+           "assign_hands", "canonical_from_landmarks", "verify_models", "extract_clip", "hflip_frame", "inference_method",
+           "HFLIP_METHOD",
            "elbows_in_image", "save_raw_landmarks", "load_raw_landmarks", "RAW_LANDMARKS_SCHEMA"]
