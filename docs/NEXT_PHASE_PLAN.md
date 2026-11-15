@@ -6656,3 +6656,41 @@ The signer study waits for people anyway: the board, recruiting and the checker'
 
 **Third review's fixes, same branch:** a run cut off mid-upload resumes, storing the new render beside the partial one under `again/`, and a failed upload is archived as refused; every packet clip is encoded at one rate, a clip over its budget is refused rather than stepped down, and x264's settings and version SEI and the muxer's version are gone from the delivered files (the rate and retries per arm are in the private key); resume checks each finished video by its SHA-256 and counts it as on disk in the free-space check; the guide says the packet's own Python runs from the checkout.
 
+
+### Work while raters are recruited: planned, not started (written 2026-11-15, 06:10 UTC)
+
+**Status.** The owner is recruiting signers and asked for the work to be planned but not started. Nothing below has run, no pod or local job is running, and work stays paused (owner, 2026-11-03 and 2026-11-06) until the owner says to start. Each item gets its own declared rule, written with the clock time before its read, and an independent review before it runs. Every read below is report only unless its rule says otherwise. Costs are estimates.
+
+**What the recorded reads already settle, and what they leave open:**
+- All three instruments read finger motion. Freezing fingers keeps 19-23% of each one's margin, and freezing arms keeps 58-61% ("Sensitivity ladder result", "Sensitivity ladder on the mirror").
+- v1's preference for two-view motion is largely fit: the mirror reverses it. Re-extracting real hands for v1's sake has less support than before ("Mirror test").
+- English word order carries about half of composition's lead on all three instruments ("Word-format forms through v1"). Automatic reads can't judge grammar.
+- Generated fingers match real video-path fingers on speed, variety and handshape, but video-path hands move about 10× more than 3D-LEX motion capture, and two estimators on one clip agree only weakly. So much finger motion on both paths may be estimator wobble ("Hand motion comparison").
+- Composed wrists run 1.81× real over eight draws; length fitting squeezes word cores 1.96× ("Real-signer wrist span", README 7.4).
+
+**Rules for this period:**
+- C20 is spent. The reserve (at most 562 sentences) stays unread for one final fresh claim. How2Sign's test signer stays unread.
+- D20 flatters from reuse, so a D20 gain decides a form only under its declared rule.
+- The rater pilot's declared arms and draw don't change. A form adopted here is for later reads. No sentence in the rater draw (260 rows) is rendered or shown publicly.
+- Generator and tokenizer training only under the evidence-before-training rule (2026-10-30). Instruments never feed losses, reranking or best-of-16.
+
+**Planned items, in order.** W1, W2 and W5 can run in any order; W3 and W4 wait on access; W6 and W7 are conditional.
+
+| Item | Question | Method | Cost, time | Gate |
+|---|---|---|---|---|
+| W0 Rater support | Can the pilot run with the people the owner finds? | Draft a protocol amendment, for the owner and the board to decide, before any sheet returns: hearing raters with RID/NIC certification or ASL teaching credentials (already eligible) reported apart from Deaf raters, with hearing results labelled best case, because English-order signing may be easier for them; a Certified Deaf Interpreter as the checker if no Deaf checker is found; the pilot read at the sample found, with its interval stated. The release bar stays Deaf-only. Also: remove the README demo GIFs `clip_2` and `clip_5`, whose sentences are in the main rater set (one is also a checker candidate) | $0, half a day | Owner decides every change to the protocol |
+| W1 Holdings audit | What do we hold for hand checks? | 3D-LEX: frame rate, takes per sign, why 611 of 1,000 signs are converted. ASLLRP: whether synchronized side views exist. SignAvatars (28.3 GB held): contents and How2Sign coverage. Hand presence and crop size on word clips and How2Sign | $0-1, 1-2 days | None |
+| W2 Finger wobble | Is part of video-path finger motion estimator noise, and can it be removed without losing what instruments read? | (a) How2Sign front and side views give two independent single-camera estimates of the same motion: per-joint finger agreement against a mismatched-clip null says how much is shared motion. (b) Low-pass the fingers of real D20 at a few declared cutoffs; read margin on v1, parent and mirror, plus finger speed against 3D-LEX. (c) If (b) finds a cutoff that keeps margin, the same filter on composition, read for non-inferiority on likelihood and wrist speed | $2-5, 2-3 days | Rule declared before (b) and (c); the cutoffs set in advance |
+| W5 Wrist speed and timing | Can composition move at real-signer speed without losing likelihood? | Split the 1.81× between core squeeze and joins. Then declared variants: a cap on core squeeze with the length that follows, velocity-limited joins, and shorter or absent transitions for short words. Read on D20 at predicted timing: wrist speed inside the real-signer span, likelihood non-inferior to the current form by a margin set in advance | $2-5, 2-3 days | Rule declared before any variant is read |
+| W3 Third hand path | Does real D20 through better hand recovery read like two-view or like monocular on each instrument? | SignAvatars' How2Sign labels if W1 finds them; otherwise WiLoR with a body solver and wrist reconciliation, including a 1,000-frame GPU timing. Read on v1, parent and mirror against both existing paths | $1-5, 2-5 days | W1; for WiLoR, the owner registers for MANO |
+| W4 Handshape benchmark | Are monocular hands wrong in shape, judged by gloves rather than by an instrument? | Handshape features (flexion, spread, thumb, contact) for 3D-LEX glosses: 3D-LEX gloves against our monocular path and WiLoR on the WLASL and Sem-Lex videos of those glosses, per handshape cluster. 3D-LEX stays out of training while it is a benchmark | $1-5, 2-3 days | W1 |
+| W6 Fairer instrument | If W3 leaves the path question open: one instrument trained on both paths | v1's recipe on two-view and monocular motion together, then the path read and the word-format controls. Decides instrument trust, not M1 | About the mirror's cost, 1-2 days | Only if W3 is unresolved; declared and reviewed first |
+| W7 Re-extraction | If W3 and W4 both show monocular hands lose content that instruments and gloves see | WiLoR over word clips on one branch, then the tokenizer and generator under the evidence rule | $42-66 per 16 h of video, about a week | W3 and W4, plus the evidence rule |
+
+**What each outcome leads to:**
+- **W2 finds removable wobble and W5 a non-inferior speed form:** both go into one candidate composition form, read once on D20 under a declared rule, and become the form for the main rater read's later arms if the owner and the board agree.
+- **W3 reads two-view-like on v1 and W4 finds monocular handshapes wrong:** W7. Otherwise no re-extraction, and the work goes to generation.
+- **W3 unresolved:** W6, then decide.
+- **Whatever the instruments say:** only signers can judge comprehension and grammar, and a rater result overrides instruments in either direction.
+
+**Waiting on the owner:** start or not; rater pay, location and the board's decision; MANO registration for W3's WiLoR route; sending the ASL Citizen email to Microsoft's IP licensing team (drafted 2026-11-06); the Sign Bank login (never arrived). Gmail checks and YouTube retries stay off until the owner restarts them.
