@@ -6694,3 +6694,31 @@ The signer study waits for people anyway: the board, recruiting and the checker'
 - **Whatever the instruments say:** only signers can judge comprehension and grammar, and a rater result overrides instruments in either direction.
 
 **Waiting on the owner:** start or not; rater pay, location and the board's decision; MANO registration for W3's WiLoR route; sending the ASL Citizen email to Microsoft's IP licensing team (drafted 2026-11-06); the Sign Bank login (never arrived). Gmail checks and YouTube retries stay off until the owner restarts them.
+
+### Rater read 1: the pilot is built before any checker, and delivered without calls (2026-12-02, 23:42 UTC)
+
+**Owner's decisions, 2026-12-02.**
+- **Render the pilot now.** No Deaf checker has been found yet, and the builder refused every packet, the pilot's included, until the checker's sheet was complete.
+- **The pilot alone may be built without the sheet.** It holds no negation candidate, so the sheet fixes no truth the pilot reads: every pilot sentence is `non_candidate`, with or without the sheet.
+- **No calls with raters.** Each rater works at their own pace. Stage 1 and stage 2 go out and come back by email, and the videos are viewed in a private online folder.
+
+**What changes in the code.** `how2sign-packet --set pilot --pilot-without-negation-sheet` builds the pilot without `--negation-sheet`.
+- **Refused:**
+  - the flag with `--set main`;
+  - the flag together with a sheet;
+  - a sheet missing without the flag;
+  - a draw whose set being built holds any negation candidate.
+- **The key records:**
+  - the waiver (`negation_sheet_waived`);
+  - no checker key;
+  - an empty `negation_confirmed`;
+  - `bar.strata`, `bar.confirmed` and `bar.rejected` as null, with the population marked "not read". The pilot can't reach the bar: the bar read now refuses any pilot key outright, with or without the waiver, before it reads the strata.
+- **A new guard for every build:** a checker on the excluded roster is refused, since a pilot rater has seen generated clips and can't check.
+- **The main set is unchanged:** it still needs the complete sheet.
+
+**What delivery changes.** The operator guide says to play the videos to raters, or to hand them over only inside the packet's zip on a device the owner controls. Remote viewing departs from that.
+- **The route:** a folder shared with the rater's email alone, view-only, with downloads off.
+- **What it means for blinding:** a viewer streams a re-encoded copy, so the rater never holds the file and can't read its per-frame sizes. The clip's length still differs by arm, as the protocol already records.
+- **What comes back:** each rater's answers are entered by the owner as before.
+- **Disclosed:** this departure is disclosed beside any result. The review board still decides on the study as a whole.
+- **Review:** an independent review returned "go with fixes". Its fixes are in: the bar read refuses pilot keys outright, the candidate check reads the set being built, and the messages are clearer. Its tests are added: one sheet argument alone; `bar.rejected`; the same pilot built with the sheet gives the same items and truth; a waived pilot resumes only as it began. Before the fixes, 10 of 14 mutations were caught.

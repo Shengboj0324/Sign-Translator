@@ -501,3 +501,57 @@ def test_the_how2sign_packet_end_to_end_with_the_real_renderer(tmp_path, stage2_
     shifted = [lying if a == systems[1] else a for a in packet]
     with pytest.raises(SystemExit, match="the index says"):
         main(shifted + ["--negation-sheet-sha256", checked, "--output-dir", str(tmp_path / "again" / "c")])
+    # the pilot alone may be built before any checker (owner, 2026-12-02); the main set may not
+    bare = [a for a in packet if a not in ("--negation-sheet", str(sheet_path))]
+    waive = ["--pilot-without-negation-sheet"]
+    with pytest.raises(SystemExit, match="pilot alone"):
+        main(bare + waive + ["--output-dir", str(tmp_path / "w0")])
+    as_pilot = ["pilot" if a == "main" else a for a in bare[:bare.index("--system")]] + ["--system", systems[0]]   # the fixture's pilot is one sentence: one system
+    for half in ([], ["--negation-sheet", str(sheet_path)], ["--negation-sheet-sha256", checked]):     # neither, or one of the two
+        with pytest.raises(SystemExit, match="required"):
+            main(as_pilot + half + ["--output-dir", str(tmp_path / "w0")])
+    with pytest.raises(SystemExit, match="one or the other"):
+        main(as_pilot + waive + ["--negation-sheet", str(sheet_path), "--negation-sheet-sha256", checked, "--output-dir", str(tmp_path / "w0")])
+    moved = tmp_path / "moved-draw.json"
+    moved.write_text(json.dumps(dict(draw, pilot=[candidate])))
+    moved_args = [hashlib.sha256(moved.read_bytes()).hexdigest() if a == draw_sha else str(moved) if a == str(draw_path) else a for a in as_pilot]
+    with pytest.raises(SystemExit, match="negation candidates"):
+        main(moved_args + waive + ["--output-dir", str(tmp_path / "w0")])
+    assert not (tmp_path / "w0").exists()
+    assert main(as_pilot + waive + ["--output-dir", str(tmp_path / "w1")]) == 0
+    pilot_key = json.loads((tmp_path / "w1" / "key" / "key.json").read_text())
+    assert pilot_key["set"] == "pilot" and pilot_key["negation_sheet_sha256"] is None
+    assert pilot_key["negation_checkers"] == [] and pilot_key["negation_confirmed"] == {} and pilot_key["negation_read_first"] == []
+    assert pilot_key["negation_sheet_waived"] == bh.NEGATION_SHEET_WAIVER and pilot_key["bar"]["strata"] is None
+    assert pilot_key["bar"]["confirmed"] is None and pilot_key["bar"]["rejected"] is None and "not read" in pilot_key["bar"]["population"]
+    assert {i["sign"] for i in pilot_key["items"]} == set(draw["pilot"])
+    assert all((i["truth"]["negated"], i["truth"]["stratum"]) == ("no", "non_candidate") for i in pilot_key["items"]), [i["truth"] for i in pilot_key["items"]]
+    # the main set's checker cannot be one of the pilot's raters, who have seen generated clips
+    pilot_roster = tmp_path / "pilot-roster.json"
+    pilot_roster.write_text(json.dumps({"c" * 64: 0}))
+    with pytest.raises(SystemExit, match="cannot check"):
+        main(packet + ["--negation-sheet-sha256", checked, "--excluded-raters-roster", str(pilot_roster), "--output-dir", str(tmp_path / "w2")])
+    # the same pilot built with the sheet has the same items and truth; neither is a bar read
+    assert main(as_pilot + ["--negation-sheet", str(sheet_path), "--negation-sheet-sha256", checked, "--output-dir", str(tmp_path / "w3")]) == 0
+    sheet_key = json.loads((tmp_path / "w3" / "key" / "key.json").read_text())
+    design = lambda k: sorted((i["sign"], i["system"], i["group"], tuple(i["options"]), i["correct"], i["truth"]["negated"],
+                               i["truth"]["stratum"]) for i in k["items"])
+    assert design(sheet_key) == design(pilot_key)
+    from signtranslator.eval_framework.human_study import BarRefused, bar_read
+    for k in (pilot_key, sheet_key):
+        with pytest.raises(BarRefused, match="pilot"):
+            bar_read([], k, reference="real", roster={})
+    # a waived pilot that stopped resumes only as it began
+    real_item = bh.how2sign_item
+
+    def stopped(*a, **k):
+        raise RuntimeError("stopped")
+    monkeypatch.setattr(bh, "how2sign_item", stopped)
+    with pytest.raises(RuntimeError):
+        main(as_pilot + waive + ["--output-dir", str(tmp_path / "w4")])
+    monkeypatch.setattr(bh, "how2sign_item", real_item)
+    with pytest.raises(SystemExit, match="other arguments"):
+        main(as_pilot + ["--negation-sheet", str(sheet_path), "--negation-sheet-sha256", checked, "--output-dir", str(tmp_path / "w4"), "--resume"])
+    assert main(as_pilot + waive + ["--output-dir", str(tmp_path / "w4"), "--resume"]) == 0
+    resumed = json.loads((tmp_path / "w4" / "key" / "key.json").read_text())
+    assert resumed["negation_sheet_waived"] == bh.NEGATION_SHEET_WAIVER and resumed["negation_confirmed"] == {}

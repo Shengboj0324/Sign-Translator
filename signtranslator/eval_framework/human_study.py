@@ -1274,6 +1274,8 @@ def bar_read(answers: Sequence[Mapping], key: Mapping, *, reference: str, roster
         raise ValueError(f"{reference} is not a system of this study")
     if key.get("report_only_systems"):
         raise BarRefused(f"{sorted(key['report_only_systems'])} are report-only pilot arms: this study is not a bar read")
+    if key.get("set") == "pilot" or key.get("negation_sheet_waived"):
+        raise BarRefused("a pilot key: the pilot is not a bar read")
     bar = key.get("bar") or {}
     shares = [(bar.get("strata") or {}).get(k) for k in STRATA]
     if any(v is None or not 0 <= v <= 1 for v in shares) or abs(sum(shares) - 1) > 1e-9:

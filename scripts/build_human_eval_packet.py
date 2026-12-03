@@ -151,6 +151,14 @@ DELIVERY = dict(
                    "that reads the file's structure shows", "a zipped file's size, by about 0.1%"],
     advice="Play the videos to raters, or hand them over only inside the packet's zip on a device you control: a rater with a file-structure "
            "tool could still read per-frame sizes")
+#: Kept in a pilot key built with --pilot-without-negation-sheet (owner, 2026-12-02; docs/NEXT_PHASE_PLAN.md).
+NEGATION_SHEET_WAIVER = dict(
+    applies="the pilot alone; the main set still needs the Deaf checker's filled sheet",
+    decided="owner, 2026-12-02",
+    why="no Deaf checker yet, and the pilot holds no negation candidate (checked against the draw), so the sheet fixes no truth the pilot "
+        "reads: every pilot sentence is non_candidate either way",
+    consequences=["no checker key in this key; the main set's checker is refused if on this pilot's roster",
+                  "the bar's stratum weights are not recorded here: the pilot can't reach the bar"])
 RENDER_SCRATCH_BYTES_PER_FRAME = 1 << 20      # one render's own folder at 768 px, frames and bundle: 0.89 MB a frame on a 72-frame synthetic clip
 SPACE_MARGIN_BYTES = 1 << 30
 
@@ -946,8 +954,11 @@ def how2sign_packet(argv) -> int:
     parser.add_argument("--store", default="r2")
     parser.add_argument("--draw", type=Path, required=True, help="draw.json from how2sign-draw")
     parser.add_argument("--draw-sha256", required=True)
-    parser.add_argument("--negation-sheet", type=Path, required=True, help="the Deaf checker's filled sheet")
-    parser.add_argument("--negation-sheet-sha256", required=True)
+    parser.add_argument("--negation-sheet", type=Path, help="the Deaf checker's filled sheet; required, but for --pilot-without-negation-sheet")
+    parser.add_argument("--negation-sheet-sha256")
+    parser.add_argument("--pilot-without-negation-sheet", action="store_true",
+                        help="the pilot alone, built before any checker: it holds no negation candidate, so the sheet fixes no truth it "
+                             "reads (owner, 2026-12-02). Recorded in the key; the main set still needs the sheet")
     parser.add_argument("--set", dest="which", choices=("main", "pilot"), required=True)
     parser.add_argument("--system", action="append", required=True, help="LABEL=reference | LABEL=composition:KEY@SHA")
     parser.add_argument("--seed", type=int, help="private design seed; drawn at random and kept in the key if omitted")
@@ -962,6 +973,14 @@ def how2sign_packet(argv) -> int:
     parser.add_argument("--resume", action="store_true", help="finish a run that stopped: --output-dir holds its key/draft.json, every other "
                         "argument must be the same, and so must the code and settings; its finished items are kept, the rest rendered")
     args = parser.parse_args(argv)
+    waived = args.pilot_without_negation_sheet
+    if waived and args.which != "pilot":
+        raise SystemExit("--pilot-without-negation-sheet is for the pilot alone: the main set needs the Deaf checker's sheet")
+    if waived and (args.negation_sheet is not None or args.negation_sheet_sha256 is not None):
+        raise SystemExit("--pilot-without-negation-sheet takes no --negation-sheet: pass one or the other")
+    if not waived and (args.negation_sheet is None or args.negation_sheet_sha256 is None):
+        raise SystemExit("--negation-sheet and --negation-sheet-sha256 are required (the pilot alone may pass "
+                         "--pilot-without-negation-sheet instead)")
     systems = [parse_system(s) for s in args.system]
     if len({s["label"] for s in systems}) != len(systems):
         raise SystemExit("system labels must be distinct")
@@ -982,15 +1001,24 @@ def how2sign_packet(argv) -> int:
     if hashlib.sha256(draw_payload).hexdigest() != args.draw_sha256:
         raise SystemExit(f"{args.draw} does not match --draw-sha256")
     draw = json.loads(draw_payload)
-    sheet = args.negation_sheet.read_bytes()
-    if hashlib.sha256(sheet).hexdigest() != args.negation_sheet_sha256:
-        raise SystemExit(f"{args.negation_sheet} does not match --negation-sheet-sha256")
-    sheet_text = decode_sheet(sheet)
-    confirmed, problems = parse_negation_sheet(sheet_text, draw["candidates"])
-    if problems:
-        raise SystemExit(f"the negation truth is not fixed: {len(problems)} problems, first {problems[:3]}")
-    checkers = negation_checkers(sheet_text)
+    if waived:
+        held = sorted(set(draw[args.which]) & {c["sign"] for c in draw["candidates"]})
+        if held:
+            raise SystemExit(f"--pilot-without-negation-sheet: the draw's {args.which} holds {len(held)} negation candidates, so it needs the sheet")
+        confirmed, checkers, read_first = {}, [], []
+    else:
+        sheet = args.negation_sheet.read_bytes()
+        if hashlib.sha256(sheet).hexdigest() != args.negation_sheet_sha256:
+            raise SystemExit(f"{args.negation_sheet} does not match --negation-sheet-sha256")
+        sheet_text = decode_sheet(sheet)
+        confirmed, problems = parse_negation_sheet(sheet_text, draw["candidates"])
+        if problems:
+            raise SystemExit(f"the negation truth is not fixed: {len(problems)} problems, first {problems[:3]}")
+        checkers, read_first = negation_checkers(sheet_text), negation_read_first(sheet_text)
     excluded = load_roster(args.excluded_raters_roster) if args.excluded_raters_roster else None
+    if excluded and set(checkers) & set(excluded):
+        raise SystemExit("the Deaf negation checker is on the excluded roster: someone excluded from rating (a pilot rater has seen "
+                         "generated clips) cannot check")
     from train_text_to_motion import make_store
     from evaluate_text_to_motion import at_rate, load_state
     store = make_store(args.store)
@@ -1026,7 +1054,7 @@ def how2sign_packet(argv) -> int:
                manifest_sha256=draw["mix_sha256"], sentences=dict(key=draw["sentences_key"],
                                                                   sha256=draw["sentences_sha256"]),
                draw_sha256=args.draw_sha256, negation_sheet_sha256=args.negation_sheet_sha256,
-               negation_confirmed=confirmed, negation_checkers=checkers, negation_read_first=negation_read_first(sheet_text),
+               negation_confirmed=confirmed, negation_checkers=checkers, negation_read_first=read_first,
                system_specs=systems, fps=args.fps,
                excluded_raters=sorted(excluded or ()), excluded_no_selected_word=draw.get("excluded_no_selected_word", []),
                distractors=dict(pool="D20's other sentences", without_negation_words=args.which == "pilot"),
@@ -1036,6 +1064,10 @@ def how2sign_packet(argv) -> int:
     if word_format:
         key.update(word_format=word_format, report_only_systems=[word_format["roles"]["composition_shuffled"],
                                                                  word_format["roles"]["oracle"]])
+    if waived:
+        key["negation_sheet_waived"] = NEGATION_SHEET_WAIVER
+        key["bar"].update(strata=None, confirmed=None, rejected=None,    # no truth was read: no stratum weights to report
+                          population="not read: built without the checker's sheet, the pilot alone")
     spec = {s["label"]: s for s in systems}
     run = dict(draw_sha256=args.draw_sha256, negation_sheet_sha256=args.negation_sheet_sha256, set=args.which, systems=args.system,
                seed=args.seed, fps=args.fps, panel=args.panel, renderer=args.renderer, avatar_resolution=args.avatar_resolution,
