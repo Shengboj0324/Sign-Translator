@@ -6943,3 +6943,23 @@ SignAvatars sits at about 0% of the way from monocular to two-view, on both metr
 - Better hands don't recover v1's reading. v1's path gap lies elsewhere: body, wrist, timing, or v1's fit to two-view keypoints.
 - No W7 re-extraction for v1's sake. The work goes to generation (phase 3).
 - W4 (the handshape benchmark) no longer gates W7. It stays a lower-priority check of handshape quality.
+
+### Phase 3 research (2026-12-20, 18:30 UTC)
+
+Report: `reports/phase3_research.md`. Read-only research under the evidence-before-training rule.
+
+**Findings that change the plan:**
+- **The official 2.40 on C20 was read at true length.** At predicted timing, D20 reads about 0.3–0.4 BLEU lower (A5 top10: 2.402 predicted against 2.780 true), and predicted lengths run 1.198× too long. A release candidate has to be read at predicted timing.
+- **On v1's likelihood, composition already equals real monocular signing** (0.396 against 0.395). With W3, much of v1's remaining gap looks like its fit to two-view keypoints, not missing content.
+- **A single-draw read of the C20 reserve (at most 562 sentences) at 2.55 is close to a coin flip.** Reaching 80% power needs a true score near 2.81, or near 2.75 for a read averaged over 8 draws declared in advance.
+- **Literature:**
+  - How2Sign end-to-end collapses at every data scale (arXiv 2606.01643).
+  - Learned in-betweening adds about +0.21 BLEU over linear joins (SignSparK, arXiv 2603.10446).
+  - A timing and pause model improves Deaf comprehension (Huenerfauth; Al-khazraji 2021).
+
+**Top levers, each with a local test before any training:**
+1. **Sentence length at predicted timing.** First, check on stored A5 per-clip reads that likelihood also rises at true length, so the BLEU gain isn't a tempo artefact. Then project what a length model would recover. Go if it projects at least +0.15 BLEU and +0.01 nats.
+2. **Best of K draws per sentence, chosen by a scorer outside v1, its parent and the mirror.** Candidates are agreement between draws, v2 spotting, v3d, and join fit. Simulate on the 8 stored A5 draws, then the 24 W5 draws, choosing on one half of the sentences and measuring on the other.
+3. **Join-aware word choice and joins sized by a speed limit.** First test whether bad joins predict lower likelihood within a sentence.
+
+**Not to do:** more end-to-end data, continuous-form words, ASL reordering for M1, chasing BLEU through tempo, reranking with v1 or its relatives, or a single-draw read of the reserve.
