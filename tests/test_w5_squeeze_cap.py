@@ -464,9 +464,10 @@ def job(tmp_path, *, declared="d3c1a7e", smoke=False, gpu=True, stored=(), phase
     from tests.test_round20_phase_b import on_stubs
     (tmp_path / "stubs").mkdir(exist_ok=True)
     (tmp_path / "stubs" / "timeout").write_text(TIMEOUT_STUB)              # macOS has none; on_stubs makes it executable
+    import re
     text = text or JOB_FILE.read_text()
-    if declared:
-        text = text.replace('W5_DECLARED=""', f'W5_DECLARED="{declared}"')
+    text, n = re.subn(r'^W5_DECLARED="[0-9a-f]*"', f'W5_DECLARED="{declared or ""}"', text, count=1, flags=re.M)
+    assert n == 1, "the job file has no W5_DECLARED line"
     e = dict(STUB_EXISTS=" ".join(stored), W5_LOGS=str(tmp_path), **env)
     if phase is not None:
         e["W5_PHASE"] = phase
@@ -494,7 +495,9 @@ def pod_draws(p):
 def test_the_job_parses_and_refuses_a_full_run_until_declared(tmp_path):
     import subprocess
     subprocess.run(["bash", "-n", str(JOB_FILE)], check=True)
-    assert 'W5_DECLARED=""' in JOB_FILE.read_text()                     # the committed file declares nothing
+    # the committed file declares the stamped rule: W5_DECLARED is the commit that declared reports/w5_variant_rule.md (2026-12-20 15:03 UTC)
+    assert 'W5_DECLARED="49ce09bc9dcf55d401dce8c384fbf33d0b816a9b"' in JOB_FILE.read_text()
+    assert "DECLARED 2026-12-20 15:03 UTC" in (JOB_FILE.parents[2] / "reports" / "w5_variant_rule.md").read_text()
     for phase in ("draws", "verdict"):
         code, out, commands = job(tmp_path, declared=None, phase=phase, pod="0" if phase == "draws" else None)
         assert code == 1 and "rule is a draft" in out and "W5-VARIANTS-DONE 1" in out and not runs(commands)
