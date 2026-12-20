@@ -11,7 +11,7 @@
 **Builds** (``build``, before any instrument; states on the pod's disk only, never uploaded; an index of hashes, rows and controls is):
 - ``--part monocular``: R3-R5; on a declared read each clip's predicted frames must equal the stored a10 shard's ``frames_blank_predicted``;
 - ``--part official``: C1 and C2; every non-empty clip's planned frames and wrist speed must equal the stored a10 shard's, exactly, as ``w5/variant_motion.py`` checks;
-- ``--part oracle --draw K``: O1-O3, O5, O6, and O4 rebuilt with the stored recipe. The rebuilt rows (each word's pick, corpus and cut window, the dropped words, the emptiness, the frames) must equal the stored composed index's rows exactly. A miss exits 3 and voids the whole read (``void/build-...``): the new forms would not stand on the stored ones. The rebuilt O4 state is compared with the stored one (bytes; clock and marks; the largest value difference) and **reported, not gated**: d2's codes can flip between devices (a CPU rebuild of draw 1's first clip, whose rows matched exactly and whose loader equals ``round_tripper``'s to 0.0, differed from the CUDA-built stored state by up to 0.13), so the stored O4 states themselves are what each instrument reads and must reproduce.
+- ``--part oracle --draw K``: O1-O3, O5, O6, and O4 rebuilt with the stored recipe. The rebuilt rows (each word's pick, corpus and cut window, the dropped words, the emptiness, the frames) must equal the stored composed index's rows exactly, and the rebuilt O4 state must have the stored state's clock and marks (timestamps, channels, validity) on every non-empty clip. A miss exits 3 and voids the whole read (``void/build-...``): the new forms would not stand on the stored ones. The rebuilt O4 values are compared with the stored ones (bytes; the largest value difference) and **reported, not gated**: d2's codes can flip between devices (a CPU rebuild of draw 2's first five clips, whose rows, clocks and marks matched exactly and whose loader equals ``round_tripper``'s to 0.0, differed from the CUDA-built stored states by 0.17 to 0.99), so the stored O4 states themselves are what each instrument reads and must reproduce. Fewer than all non-empty clips byte-identical prints a non-gating ALERT, carried into the verdict's notes.
 
 **Controls, per instrument, before any new form is read** (``control``; a miss voids that instrument's read, status 3):
 - every instrument: W3's anchor controls, unchanged (``w3_read.control_rows``);
@@ -27,13 +27,13 @@ Nothing reads C20, the reserve or How2Sign test: the list is ``s2_lib``'s D20 (o
 
     python scripts/tok_rt_read.py stored-check
     python scripts/tok_rt_read.py inputs --expect-gpu NVIDIA_L40S --model-file W/model.json
-    python scripts/tok_rt_read.py preflight --final-key K --void-prefix V --declared-sha SHA
+    python scripts/tok_rt_read.py preflight --final-key K --void-prefix V --prefix D --out-dir W/out/d20 --declared-sha SHA [--rerun-cause TEXT]
     python scripts/tok_rt_read.py build --part oracle --draw 1 --model-file W/model.json --built W/built --summary-file W/out/build-oracle-1.json --void-prefix V
     python scripts/tok_rt_read.py read --instrument v1 --forms control --built W/built --out-dir W/v1
     python scripts/tok_rt_read.py control --instrument v1 --out-dir W/v1 --void-prefix V
     python scripts/tok_rt_read.py read --instrument v1 --forms new --built W/built --out-dir W/v1 --resume
     python scripts/tok_rt_read.py merge --instrument v1 --out-dir W/v1 --output-file W/report-v1.json
-    python scripts/tok_rt_read.py verdict --reports W/report-v1.json W/report-parent.json W/report-mirror.json --output-file W/verdict.json
+    python scripts/tok_rt_read.py verdict --reports W/report-v1.json W/report-parent.json W/report-mirror.json --builds W/build/*.json --output-file W/verdict.json
 
 The job is ``runpod/fleet/tok_rt_read.sh``.
 """
@@ -65,6 +65,7 @@ from signtranslator.eval import provenance, s0_metrics as M  # noqa: E402
 
 PROBE = "tok-rt-read"
 JOB_FILE = "runpod/fleet/tok_rt_read.sh"
+EXTRA_FILES = (JOB_FILE, "scripts/w5/variant_motion.py", "reports/tok_rt_rule.md")      # in the code digest beside scripts/*.py and signtranslator/
 PREFIX = f"{L.O}/round20/tok-rt-read"
 RULE = ROOT / "reports" / "tok_rt_rule.md"
 FPS = R.FPS
@@ -124,9 +125,17 @@ NOT_DECIDED = "eval only: the outcome is the declared rule's, computed here; it 
 @functools.lru_cache(maxsize=1)
 def code_digest() -> str:
     try:
-        return provenance.code_digest(extra_files=(JOB_FILE,))
+        return provenance.code_digest(extra_files=EXTRA_FILES)
     except OSError as error:
         raise SystemExit(f"no code digest ({error}): a read that cannot name its code is void")
+
+
+def rule_sha256() -> str:
+    """The rule file's SHA-256 as it stands: written into every form, build index, control, report and verdict."""
+    try:
+        return hashlib.sha256(RULE.read_bytes()).hexdigest()
+    except OSError as error:
+        raise SystemExit(f"no rule file ({error}): a read that cannot name its rule is void")
 
 
 # ---- the declared rule -------------------------------------------------------------------------------------------------------
@@ -194,8 +203,13 @@ def load_shard(store) -> dict:
     return {c["sign"]: c for c in shard["clips"]}
 
 
+def corpus_bleu(hypotheses, references) -> float:
+    """Corpus BLEU (0-100), unrounded: ``s0_metrics.bleu_ci_fast``'s point before its rounding to 3 places."""
+    return float(M.bleu_from_statistics(M.bleu_statistics(hypotheses, references).sum(0)))
+
+
 def stored_bleu(read: dict) -> float:
-    return M.bleu_ci_fast(read["hypotheses"], read["references"])[0]
+    return corpus_bleu(read["hypotheses"], read["references"])
 
 
 def check_figure(what: str, got: float, want: float) -> None:
@@ -347,10 +361,13 @@ def void_marker(store, void_prefix: str | None, name: str, result: dict) -> None
 def finish_build(store, args, part: str, index: dict, misses: list[str]) -> int:
     """Write the build's index (local, beside its states) and the same index as its summary (for upload: hashes, rows and controls, no state), then exit 3 on any control miss, after its void marker on a declared read."""
     built = Path(args.built) / part_dir(part, args.draw)
-    index = dict(index, misses=misses, reproduced=not misses, code_digest=code_digest(), environment=P.environment())
+    index = dict(index, misses=misses, reproduced=not misses, code_digest=code_digest(), rule_sha256=rule_sha256(), environment=P.environment())
+    index.setdefault("notes", [])
     P.write_report_once(built / "index.json", index)
     P.write_report_once(Path(args.summary_file), index)
     print(json.dumps(dict(build=part_dir(part, args.draw), clips=len(index.get("rows", [])), misses=misses[:10], reproduced=not misses)), flush=True)
+    for note in index["notes"]:
+        print(f"ALERT (non-gating) {note}", flush=True)
     if not misses:
         return 0
     if index["declared_read"]:
@@ -363,6 +380,11 @@ def part_dir(part: str, draw: int | None) -> str:
     return f"oracle/draw{draw}" if part == "oracle" else part
 
 
+def predicted_frame_misses(records, frames: list[int], shard: dict) -> list[str]:
+    """Each clip whose predicted frames are not the stored a10 shard's ``frames_blank_predicted``: a build miss."""
+    return [f"{r['sign']} predicted frames {f} against a10's {shard[r['sign']]['frames_blank_predicted']}" for r, f in zip(records, frames) if shard[r["sign"]]["frames_blank_predicted"] != f]
+
+
 def build_monocular(store, args) -> int:
     records, declared, described = L.open_read_list(store, args.smoke_train)
     R.check_lookup_records(records, declared)
@@ -372,10 +394,7 @@ def build_monocular(store, args) -> int:
         raise SystemExit(f"{len(lost)} D20 clips have no monocular state: every form reads every clip")
     tokenizer = L.load_tokenizer(store)
     frames = predicted_frames([r["text"] for r in records])
-    misses = []
-    if declared:
-        shard = load_shard(store)
-        misses += [f"{r['sign']} predicted frames {f} against a10's {shard[r['sign']]['frames_blank_predicted']}" for r, f in zip(records, frames) if shard[r["sign"]]["frames_blank_predicted"] != f]
+    misses = predicted_frame_misses(records, frames, load_shard(store)) if declared else []
     out = Path(args.built) / "monocular"
     rows = []
     for c in clips:
@@ -383,6 +402,25 @@ def build_monocular(store, args) -> int:
         made = monocular_forms(r1, frames[c.index], tokenizer)
         rows.append(dict(sign=c.sign, index=c.index, frames=frames[c.index], states={n: save_state(s, out / n / f"{tag(c.sign)}.npz") for n, s in made.items()}))
     return finish_build(store, args, "monocular", dict(kind=f"{PROBE}-build-monocular", declared_read=declared, list=described, lost=lost, rows=rows), misses)
+
+
+def official_misses(sign: str, stored: dict, frames: int, made: dict | None) -> list[str]:
+    """One clip of C1 against the stored a10 shard's clip: the predicted frames; no words here and none planned there; else the state's frames, the plan's and a10's
+    planned frames all equal, and the wrist speed exactly a10's. ``made``: None for a clip with no words, else dict(state_frames, plan_frames, wrist)."""
+    misses = []
+    if frames != stored["frames_blank_predicted"]:
+        misses.append(f"{sign} predicted frames {frames} against a10's {stored['frames_blank_predicted']}")
+    planned = (stored["plans"].get(VM.FORM) or {}).get("predicted")
+    if made is None:
+        if planned is not None:
+            misses.append(f"{sign}: no words here, a planned composition in a10")
+        return misses
+    want = (planned or {}).get("frames")
+    if made["state_frames"] != made["plan_frames"] or made["plan_frames"] != want:
+        misses.append(f"{sign}: {made['state_frames']} frames, plan {made['plan_frames']}, a10 {want}")
+    if made["wrist"] != stored["motion"][PREDICTED]["wrist_speed"]:
+        misses.append(f"{sign}: wrist speed {made['wrist']} against a10's {stored['motion'][PREDICTED]['wrist_speed']}")
+    return misses
 
 
 def official_rows(store, records, declared: bool, model_file: str, clips: int) -> tuple[list[dict], list[str]]:
@@ -425,11 +463,8 @@ def official_rows(store, records, declared: bool, model_file: str, clips: int) -
         sign, job = d20[i]["sign"], jobs[(VM.FORM, "", i)]
         stored = shard[sign]
         frames = max(1, int(round(predicted_seconds(pin, texts[i]) * FPS)))
-        if frames != stored["frames_blank_predicted"]:
-            misses.append(f"{sign} predicted frames {frames} against a10's {stored['frames_blank_predicted']}")
         if job is None:
-            if (stored["plans"].get(VM.FORM) or {}).get("predicted") is not None:
-                misses.append(f"{sign}: no words here, a planned composition in a10")
+            misses += official_misses(sign, stored, frames, None)
             rows.append(dict(clip=i, sign=sign, empty=True, frames=frames))
             continue
         for w in job["words"]:
@@ -439,11 +474,7 @@ def official_rows(store, records, declared: bool, model_file: str, clips: int) -
         material = cached_material(job, states, cores=cores, rule=dict(CORE_RULE, margin=arm.core_margin))
         state, plan = ce.render_round20(arm, material, job, predicted_seconds(pin, texts[i]), model, vocab, order=None, sample_id=f"round15-eval-{VM.FORM}@predicted:{i}", space=None)
         wrist = motion_rows([state], [state], FPS)[0]["wrist_speed"]
-        want = ((stored["plans"].get(VM.FORM) or {}).get("predicted") or {}).get("frames")
-        if len(state.timestamps) != plan["frames"] or plan["frames"] != want:
-            misses.append(f"{sign}: {len(state.timestamps)} frames, plan {plan['frames']}, a10 {want}")
-        if wrist != stored["motion"][PREDICTED]["wrist_speed"]:
-            misses.append(f"{sign}: wrist speed {wrist} against a10's {stored['motion'][PREDICTED]['wrist_speed']}")
+        misses += official_misses(sign, stored, frames, dict(state_frames=len(state.timestamps), plan_frames=plan["frames"], wrist=wrist))
         rows.append(dict(clip=i, sign=sign, empty=False, frames=plan["frames"], words=list(job["words"]), state=state, recon=P.decoded_form("round_trip", state, tokenizer, None)))
     return rows, misses
 
@@ -532,7 +563,8 @@ def state_gap(state, row: dict, store) -> dict:
 
 
 def oracle_misses(row: dict, made: dict, store, true_frames: int) -> tuple[list[str], dict | None]:
-    """The rows control of one clip (words, dropped words, emptiness and frames as stored: a difference is a miss) and, report only, the rebuilt state against the stored one."""
+    """The rows control of one clip (words, dropped words, emptiness and frames as stored, and on a non-empty clip the rebuilt O4 state's clock and marks as the stored
+    state's: a difference is a miss) and, report only, the rebuilt state's bytes and values against the stored one."""
     sign, misses = row["sign"], []
     if not same_rows(made["words"], row["words"]):
         misses.append(f"{sign}: words, picks or cuts differ from the stored row")
@@ -545,7 +577,17 @@ def oracle_misses(row: dict, made: dict, store, true_frames: int) -> tuple[list[
         if state is not None and len(state.timestamps) != want:
             misses.append(f"{sign} {kind}: {len(state.timestamps)} frames, not {want}")
     gap = state_gap(made["rebuilt"], row, store) if made["rebuilt"] is not None and not row["empty"] else None
+    if gap is not None and not gap["same_clock_and_marks"]:
+        misses.append(f"{sign}: the rebuilt O4 state has another clock, channels or marks than the stored state")
     return misses, gap
+
+
+def rebuild_notes(tally: dict) -> list[str]:
+    """The declared non-gating ALERT: fewer than all non-empty clips' rebuilt O4 states byte-identical to the stored ones."""
+    if tally["byte_identical"] < tally["non_empty"]:
+        return [f"{tally['byte_identical']} of {tally['non_empty']} non-empty clips' rebuilt O4 states are byte-identical to the stored states (largest value difference: median "
+                f"{tally['max_abs_median']}, max {tally['max_abs_max']}); non-gating: the stored O4 states are what the instruments read"]
+    return []
 
 
 def rebuild_tally(gaps: list[dict]) -> dict:
@@ -566,7 +608,7 @@ def build_oracle(store, args) -> int:
     tokenizer = L.load_tokenizer(store)
     served, neutral = oracle_loaders(store, args.device, Path(args.built) / "work" / f"draw{args.draw}")
     real = PC.RealClips(ctx.pools, args.draw, served)
-    memo = {}
+    memo = {}                                 # one sentence's filled clips, cleared per sentence: bounded memory
 
     def clip_of(fill, record, state, entry):
         key = (fill, record["sign"])
@@ -580,6 +622,7 @@ def build_oracle(store, args) -> int:
     rows, misses, gaps = [], [], []
     started = time.time()
     for n, (row, ref) in enumerate(zip(composed, refs)):
+        memo.clear()
         made = oracle_clip(row, ctx, real, clip_of, len(ref.timestamps), render)
         missed, gap = oracle_misses(row, made, store, len(ref.timestamps))
         misses += missed
@@ -589,22 +632,10 @@ def build_oracle(store, args) -> int:
         if (n + 1) % 100 == 0:
             print(f"draw {args.draw}: {n + 1}/{len(composed)} clips, {time.time() - started:.0f} s", flush=True)
     with_pool, not_served = real.entries_with_a_pool(), real.entries_not_served()
+    tally = rebuild_tally(gaps)
     index = dict(kind=f"{PROBE}-build-oracle", declared_read=declared, list=described, draw=args.draw, stored_index=dict(key=PC.index_key(COMPOSED, args.draw), sha256=PC.COMPOSED_INDEX[args.draw]),
-                 rebuilt_against_stored=rebuild_tally(gaps), picks_not_served=real.failed, entries_with_a_pool=with_pool, entries_not_served=not_served, seconds=round(time.time() - started, 1), rows=rows)
+                 rebuilt_against_stored=tally, notes=rebuild_notes(tally), picks_not_served=real.failed, entries_with_a_pool=with_pool, entries_not_served=not_served, seconds=round(time.time() - started, 1), rows=rows)
     return finish_build(store, args, "oracle", index, misses)
-
-
-def stored_build(args) -> bool:
-    """A rerun keeps a passed build of this code and list (its index is copied as the summary); any other standing index refuses."""
-    path = Path(args.built) / part_dir(args.part, args.draw) / "index.json"
-    if not path.exists():
-        return False
-    index = json.loads(path.read_bytes())
-    if index.get("reproduced") is not True or index.get("code_digest") != code_digest() or index.get("declared_read") != (not args.smoke_train):
-        raise SystemExit(f"{path} stands and is not a passed build of this code and list: a rerun needs a fresh --built")
-    P.write_report_once(Path(args.summary_file), index)
-    print(json.dumps(dict(build=part_dir(args.part, args.draw), stored=True)), flush=True)
-    return True
 
 
 def run_build(args) -> int:
@@ -617,8 +648,9 @@ def run_build(args) -> int:
         raise SystemExit(f"--part {args.part}: one of {PARTS}; --draw with oracle only")
     if Path(args.summary_file).exists():
         raise SystemExit(f"{args.summary_file} exists (write-once)")
-    if stored_build(args):
-        return 0
+    index = Path(args.built) / part_dir(args.part, args.draw) / "index.json"
+    if index.exists():
+        raise SystemExit(f"{index} exists: a build is never reused; a rerun needs a fresh --built")
     store = make_store(args.store)
     return dict(monocular=build_monocular, official=build_official, oracle=build_oracle)[args.part](store, args)
 
@@ -762,7 +794,7 @@ def run_read(args) -> int:
         built = time.time()
         raw = reader.read(states, texts, candidates[kept], group=args.nll_group)
         validity = [R.part_validity(s) for s in states]
-        report = dict(kind=f"{PROBE}-form", report_only=True, form=name, instrument_name=args.instrument, declared_read=declared, list=described, code_digest=digest, environment=place, instrument=reader.info,
+        report = dict(kind=f"{PROBE}-form", report_only=True, form=name, instrument_name=args.instrument, declared_read=declared, list=described, code_digest=digest, rule_sha256=rule_sha256(), environment=place, instrument=reader.info,
                       signs=[signs[i] for i in kept], groups=[groups[i] for i in kept], references=[texts[i] for i in kept], hypotheses=raw["hypotheses"], nll=np.round(raw["nll"], 5).tolist(),
                       frames=[len(s.timestamps) for s in states], seconds_over_reference=[round(len(s.timestamps) / max(len(refs[i].timestamps), 1), 5) for s, i in zip(states, kept)],
                       valid_frame_share=[R.valid_frame_share(s) for s in states], part_validity={part: [v[part] for v in validity] for part in R.PARTS},
@@ -786,11 +818,11 @@ def a10_row(read: dict, a10: dict, form: str) -> dict:
     hyps = [a10["forms"][form]["hypotheses"][i] for i in pick]
     own = np.array([np.nan if a10["likelihood"]["per_form"][form][i] is None else -float(a10["likelihood"]["per_form"][form][i]) for i in pick], np.float64)
     identical = float(np.mean([a == b for a, b in zip(read["hypotheses"], hyps)]))
-    bleu, there = M.bleu_ci_fast(read["hypotheses"], read["references"])[0], M.bleu_ci_fast(hyps, read["references"])[0]
+    bleu, there = corpus_bleu(read["hypotheses"], read["references"]), corpus_bleu(hyps, read["references"])
     gap = np.abs(np.asarray(read["nll"], np.float64)[:, 0] - own)
     mean_gap = float(gap[np.isfinite(gap)].mean()) if np.isfinite(gap).any() else float("inf")
-    row = dict(bleu=bleu, stored_bleu=there, bleu_gap=round(abs(bleu - there), 4), identical=round(identical, 4), nll_mean_absolute_difference=round(mean_gap, 6), missing_nll=int((~np.isfinite(own)).sum()))
-    row["misses"] = [why for why, bad in (("BLEU", row["bleu_gap"] > P.CANARY["bleu_tolerance"]), ("hypotheses", identical < P.CANARY["identical"]), ("NLL", mean_gap > P.CANARY["nll"])) if bad]
+    row = dict(bleu=bleu, stored_bleu=there, bleu_gap=abs(bleu - there), identical=identical, nll_mean_absolute_difference=mean_gap, missing_nll=int((~np.isfinite(own)).sum()))
+    row["misses"] = [why for why, bad in (("BLEU", abs(bleu - there) > P.CANARY["bleu_tolerance"]), ("hypotheses", identical < P.CANARY["identical"]), ("NLL", mean_gap > P.CANARY["nll"])) if bad]
     return row
 
 
@@ -825,7 +857,7 @@ def run_control(args) -> int:
     store = make_store(args.store)
     reads = {n: json.loads((out / f"form-{n}.json").read_bytes()) for n in CONTROL_FORMS}
     if not reads["real_two_view"]["declared_read"]:
-        result = dict(instrument=args.instrument, control="not applicable: a smoke reads train clips; nothing compared", reproduced=True, smoke=True, code_digest=code_digest(), environment=P.environment())
+        result = dict(instrument=args.instrument, control="not applicable: a smoke reads train clips; nothing compared", reproduced=True, smoke=True, code_digest=code_digest(), rule_sha256=rule_sha256(), environment=P.environment())
         if not (out / "control.json").exists():
             P.write_report_once(out / "control.json", result)
         print(json.dumps(result), flush=True)
@@ -839,7 +871,7 @@ def run_control(args) -> int:
         mirror_report = PC.load_mirror_report(store)
     rows, misses = W.control_rows(args.instrument, reads, stored, canary_report, mirror_report)
     more, more_misses = extra_rows(args.instrument, reads, extra_stored(args.instrument, store))
-    result = dict(instrument=args.instrument, stored=rows, added=more, misses=misses + more_misses, reproduced=not (misses + more_misses), code_digest=digest, environment=place)
+    result = dict(instrument=args.instrument, stored=rows, added=more, misses=misses + more_misses, reproduced=not (misses + more_misses), code_digest=digest, rule_sha256=rule_sha256(), environment=place)
     if not (out / "control.json").exists():
         P.write_report_once(out / "control.json", result)
     print(json.dumps(result, default=str), flush=True)
@@ -855,7 +887,24 @@ def run_control(args) -> int:
 # ---- the measures (the declared rule's arithmetic) ------------------------------------------------------------------------------
 
 def quantiles(values, level: float = .95) -> list | None:
-    return W.quantiles(values, level)
+    """The central ``level`` percentile interval of the finite values, unrounded (the gates read these; only displays round)."""
+    v = np.asarray(values, np.float64)
+    v = v[np.isfinite(v)]
+    if not len(v):
+        return None
+    tail = (1 - level) / 2 * 100
+    return [float(np.percentile(v, tail)), float(np.percentile(v, 100 - tail))]
+
+
+def rounded(value, places: int = 5):
+    """A display copy: every float rounded to ``places``. Nothing gates on it."""
+    if isinstance(value, float):
+        return round(value, places)
+    if isinstance(value, dict):
+        return {k: rounded(v, places) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [rounded(v, places) for v in value]
+    return value
 
 
 def own_nll(read: dict) -> np.ndarray:
@@ -873,8 +922,8 @@ def single_pair(a: dict, b: dict, idx: np.ndarray) -> dict:
     sa, sb = M.bleu_statistics(a["hypotheses"], a["references"]), M.bleu_statistics(b["hypotheses"], b["references"])
     bleu = float(M.bleu_from_statistics(sa.sum(0)) - M.bleu_from_statistics(sb.sum(0)))
     bleu_draws = M.bleu_from_statistics(sa[idx].sum(1)) - M.bleu_from_statistics(sb[idx].sum(1))
-    return dict(likelihood=dict(point=round(float(d.mean()), 5), ci95=quantiles(d[idx].mean(1)), envelope=quantiles(d[idx].mean(1))),
-                bleu=dict(point=round(bleu, 4), ci95=quantiles(bleu_draws), envelope=quantiles(bleu_draws)), clips=len(d), sd_per_clip=round(float(np.std(d, ddof=1)), 5) if len(d) > 1 else None)
+    return dict(likelihood=dict(point=float(d.mean()), ci95=quantiles(d[idx].mean(1)), envelope=quantiles(d[idx].mean(1))),
+                bleu=dict(point=bleu, ci95=quantiles(bleu_draws), envelope=quantiles(bleu_draws)), clips=len(d), sd_per_clip=float(np.std(d, ddof=1)) if len(d) > 1 else None)
 
 
 def t_interval(values) -> list:
@@ -883,7 +932,7 @@ def t_interval(values) -> list:
     if len(v) != len(DRAWS):
         raise SystemExit(f"the t interval is declared over {len(DRAWS)} draws, not {len(v)}")
     half = T_975_DF3 * float(np.std(v, ddof=1)) / np.sqrt(len(v))
-    return [round(float(v.mean() - half), 5), round(float(v.mean() + half), 5)]
+    return [float(v.mean() - half), float(v.mean() + half)]
 
 
 def envelope(*intervals) -> list | None:
@@ -902,26 +951,27 @@ def draw_pair(a: list[dict], b: list[dict], clip_idx: np.ndarray, draw_idx: np.n
     boot_lik = d[draw_idx[:, :, None], clip_idx[:, None, :]].mean((1, 2))
     bleu_by_draw = np.stack([M.bleu_from_statistics(sx[clip_idx].sum(1)) - M.bleu_from_statistics(sy[clip_idx].sum(1)) for sx, sy in stats], 1)     # (boot, draws)
     boot_bleu = np.take_along_axis(bleu_by_draw, draw_idx, 1).mean(1)
-    lik = dict(point=round(float(d.mean()), 5), bootstrap=quantiles(boot_lik), t=t_interval(per_draw_lik), per_draw=[round(float(x), 5) for x in per_draw_lik])
-    bleu = dict(point=round(float(per_draw_bleu.mean()), 4), bootstrap=quantiles(boot_bleu), t=t_interval(per_draw_bleu), per_draw=[round(float(x), 4) for x in per_draw_bleu])
+    lik = dict(point=float(d.mean()), bootstrap=quantiles(boot_lik), t=t_interval(per_draw_lik), per_draw=[float(x) for x in per_draw_lik])
+    bleu = dict(point=float(per_draw_bleu.mean()), bootstrap=quantiles(boot_bleu), t=t_interval(per_draw_bleu), per_draw=[float(x) for x in per_draw_bleu])
     for row in (lik, bleu):
         row["envelope"] = envelope(row["bootstrap"], row["t"])
     return dict(likelihood=lik, bleu=bleu, draws=len(a), clips=d.shape[1])
 
 
 def quantiser_share(o1: list[dict], o2: list[dict], o3: list[dict], clip_idx, draw_idx) -> dict:
-    """q = (O3 - O2) / (O1 - O2) on likelihood, pooled over draws and clips: the share of the round trip's loss that removing the quantiser recovers."""
+    """q = (O3 - O2) / (O1 - O2) on likelihood, pooled over draws and clips: the share of the round trip's loss that removing the quantiser recovers. Its two-way
+    bootstrap resamples clips and draws as ΔO's does; a resample with a zero denominator leaves the interval undefined (None), so no part is named."""
     num = np.stack([likelihood_difference(c, b) for c, b in zip(o3, o2)])
     den = np.stack([likelihood_difference(a, b) for a, b in zip(o1, o2)])
     with np.errstate(divide="ignore", invalid="ignore"):
         boot = num[draw_idx[:, :, None], clip_idx[:, None, :]].mean((1, 2)) / den[draw_idx[:, :, None], clip_idx[:, None, :]].mean((1, 2))
     point = float(num.mean() / den.mean()) if den.mean() != 0 else None
-    return dict(point=None if point is None else round(point, 4), bootstrap=quantiles(boot))
+    return dict(point=point, bootstrap=quantiles(boot) if np.isfinite(boot).all() else None)
 
 
 def level(read: dict, blank: dict) -> dict:
     margin = likelihood_difference(read, blank)
-    return dict(bleu=stored_bleu(read), likelihood_minus_blank=round(float(margin.mean()), 5))
+    return dict(bleu=stored_bleu(read), likelihood_minus_blank=float(margin.mean()))
 
 
 def restrict(read: dict, signs: list[str]) -> dict:
@@ -950,7 +1000,7 @@ def primary(reads: dict, *, boot: int = BOOT, seed: int = 0) -> dict:
         report_only=dict(
             true_length_mono=single_pair(reads["round_trip_monocular"], reads["nearest_monocular"], clip_idx),
             true_length_oracle=draw_pair(oracle["rt_nearest_true"], oracle["nearest_true"], clip_idx, draw_idx),
-            stored_against_rt_nearest=draw_pair(oracle["stored"], oracle["rt_nearest_predicted"], clip_idx, draw_idx),
+            neutral_decode_against_round_trip=draw_pair(oracle["stored"], oracle["rt_nearest_predicted"], clip_idx, draw_idx),     # O4 - O2: the neutral decode path versus the round trip
             noquant_mono=single_pair(reads["noquant_nearest_monocular_predicted"], reads["rt_nearest_monocular_predicted"], clip_idx),
             noquant_oracle=draw_pair(oracle["noquant_predicted"], oracle["rt_nearest_predicted"], clip_idx, draw_idx),
             predicted_against_true_mono=single_pair(reads["nearest_monocular_predicted"], reads["nearest_monocular"], clip_idx)))
@@ -989,7 +1039,19 @@ def load_reads(out_dir: Path, instrument: str) -> dict:
     P.check_same_run(reads, f"{instrument}'s forms")
     if len({(r["declared_read"], json.dumps(r["list"], sort_keys=True)) for r in reads.values()}) != 1:
         raise SystemExit(f"{out_dir}: forms of different lists, or a smoke mixed with a declared read")
+    if {r.get("rule_sha256") for r in reads.values()} != {rule_sha256()}:
+        raise SystemExit(f"{out_dir}: forms read under another rule file than this one")
     return reads
+
+
+def merge_alerts(reads: dict, shared: int, declared: bool) -> list[str]:
+    """A declared report's alerts (an alerted report counts as failed): fewer than 475 shared clips; blank reading at or above real two-view."""
+    alerts = []
+    if declared and shared < SHARED_FLOOR:
+        alerts.append(f"{shared} shared clips, under {SHARED_FLOOR}")
+    if declared and stored_bleu(reads["blank"]) >= stored_bleu(reads["real_two_view"]):
+        alerts.append("blank reads at or above real two-view")
+    return alerts
 
 
 def run_merge(args) -> int:
@@ -1007,17 +1069,13 @@ def run_merge(args) -> int:
         raise SystemExit("the forms share fewer than two clips")
     reads = {n: restrict(r, shared) for n, r in all_reads.items()}
     measures = primary(reads)
-    alerts = []
-    if declared and len(shared) < SHARED_FLOOR:
-        alerts.append(f"{len(shared)} shared clips, under {SHARED_FLOOR}")
-    if declared and stored_bleu(reads["blank"]) >= stored_bleu(reads["real_two_view"]):
-        alerts.append("blank reads at or above real two-view")
+    alerts = merge_alerts(reads, len(shared), declared)
     report = dict(kind=f"{PROBE}-report", report_only=True, note=NOT_DECIDED, instrument_name=args.instrument, instrument=first["instrument"], declared_read=declared,
-                  smoke=None if declared else "SMOKE: plumbing, not a read", list=first["list"], code_digest=first["code_digest"], environment=first["environment"],
+                  smoke=None if declared else "SMOKE: plumbing, not a read", list=first["list"], code_digest=first["code_digest"], rule_sha256=rule_sha256(), environment=first["environment"],
                   clips=dict(list=len(first["signs"]), shared=len(shared)), measures=measures, levels=levels_of(reads), control=control, alerts=alerts,
                   resources={n: {k: r.get(k) for k in ("read_seconds", "build_seconds", "peak_rss_bytes", "gpu_peak_reserved_bytes")} for n, r in all_reads.items()})
     L.write_once(None, None, args.output_file, report)
-    print(json.dumps(dict(merged=args.output_file, instrument=args.instrument, shared=len(shared), delta_r=measures["delta_r"]["likelihood"], delta_o=measures["delta_o"]["likelihood"], alerts=alerts)), flush=True)
+    print(json.dumps(dict(merged=args.output_file, instrument=args.instrument, shared=len(shared), delta_r=rounded(measures["delta_r"]["likelihood"]), delta_o=rounded(measures["delta_o"]["likelihood"]), alerts=alerts)), flush=True)
     return 0
 
 
@@ -1040,14 +1098,15 @@ def gates(v1: dict, parent: dict | None) -> dict:
 
 
 def named_part(q: dict) -> str:
-    p = q.get("point")
-    if p is None:
-        return "not named: q is undefined"
-    if p >= GATES["codebook_q"]:
+    """The part q names, only when its point and its whole bootstrap interval lie in one part's region (codebook: q >= 0.5; autoencoder: q <= 0.25, both inclusive)."""
+    p, interval = q.get("point"), q.get("bootstrap")
+    if p is None or interval is None:
+        return "not named: q or its interval is undefined"
+    if p >= GATES["codebook_q"] and interval[0] >= GATES["codebook_q"]:
         return "codebook or quantiser"
-    if p <= GATES["autoencoder_q"]:
+    if p <= GATES["autoencoder_q"] and interval[1] <= GATES["autoencoder_q"]:
         return "autoencoder (latent rate or decoder)"
-    return "not named: q is between 0.25 and 0.5"
+    return "not named: q's interval is not wholly inside one part's region"
 
 
 LEADS = dict(
@@ -1088,16 +1147,32 @@ def run_verdict(args) -> int:
         raise SystemExit(f"reports of {names}: one per instrument")
     if len({r["code_digest"] for r in reports}) != 1 or len({r["declared_read"] for r in reports}) != 1:
         raise SystemExit("the reports are of different code or mix a smoke with a declared read")
+    rule = rule_sha256()
+    if {r.get("rule_sha256") for r in reports} != {rule}:
+        raise SystemExit("the reports were merged under another rule file than this one")
     declared = reports[0]["declared_read"]
+    notes = build_notes(args.builds or [], reports[0]["code_digest"], declared)
     alerted = [r["instrument_name"] for r in reports if r["alerts"]]
     measures = {r["instrument_name"]: r["measures"] for r in reports if not r["alerts"]}
     result = outcome(measures, void, failed + [a for a in alerted if a not in failed])
-    summary = dict(kind=f"{PROBE}-verdict", report_only=True, note=NOT_DECIDED, declared_read=declared, code_digest=reports[0]["code_digest"],
-                   instruments={r["instrument_name"]: dict(alerts=r["alerts"], delta_r=r["measures"]["delta_r"], delta_o=r["measures"]["delta_o"], q=r["measures"]["q"], recon=r["measures"]["recon"]) for r in reports},
-                   void=void, failed=failed, alerted=alerted, outcome=result if declared else dict(decision=None, reason="a smoke: plumbing only", would_be=result.get("decision")))
+    instruments = {r["instrument_name"]: dict(alerts=r["alerts"], delta_r=r["measures"]["delta_r"], delta_o=r["measures"]["delta_o"], q=r["measures"]["q"], recon=r["measures"]["recon"]) for r in reports}
+    summary = dict(kind=f"{PROBE}-verdict", report_only=True, note=NOT_DECIDED, declared_read=declared, code_digest=reports[0]["code_digest"], rule_sha256=rule,
+                   instruments=instruments, display=rounded(instruments), void=void, failed=failed, alerted=alerted, notes=notes,
+                   outcome=result if declared else dict(decision=None, reason="a smoke: plumbing only", would_be=result.get("decision")))
     L.write_once(None, None, args.output_file, summary)
-    print(json.dumps(summary["outcome"], default=str), flush=True)
+    print(json.dumps(rounded(summary["outcome"]), default=str), flush=True)
     return 0
+
+
+def build_notes(paths, digest: str, declared: bool) -> list[str]:
+    """The builds' non-gating notes (the O4 byte-identity ALERT), for the verdict to carry. Summaries of other code or another read refuse."""
+    notes = []
+    for path in paths:
+        summary = json.loads(Path(path).read_text())
+        if summary.get("code_digest") != digest or summary.get("declared_read") != declared or summary.get("reproduced") is not True:
+            raise SystemExit(f"{path}: not a passed build of this code and read")
+        notes += [f"{Path(path).stem}: {n}" for n in summary.get("notes", [])]
+    return notes
 
 
 def run_check(args) -> int:
@@ -1123,6 +1198,41 @@ def check_voids(store, void_prefix: str, digest: str) -> None:
             raise SystemExit(f"{key}: this code's read is void; a rerun needs new code")
 
 
+KEPT_FOLDERS = ("smoke", "partial", "logs", "void")         # the only folders under the read's prefix that a fresh full read may find
+
+
+def declared_v1_seen(store, base: str) -> list[str]:
+    """Every declared v1 report or verdict a failed run left under ``partial/``: the first complete declared v1 report stands, so a rerun must record its cause."""
+    seen = []
+    for key in store.list(f"{base}partial/"):
+        if key.rsplit("/", 1)[-1] in ("report-v1.json", "verdict.json"):
+            try:
+                body = json.loads(store.get(key))
+            except ValueError:
+                raise SystemExit(f"{key}: unreadable; a rerun cannot tell whether v1 was read")
+            if body.get("declared_read") is True:
+                seen.append(key)
+    return seen
+
+
+def check_rerun(store, prefix: str, void_prefix: str, digest: str, cause: str | None, out: Path) -> None:
+    """Before a full read: nothing stands under the prefix outside smoke/, partial/, logs/ and void/; this code's read was never voided; and after any void, or any
+    declared v1 report or verdict under partial/, a cause is given, written once to ``out/rerun.json`` (uploaded with the read)."""
+    base = prefix.rstrip("/") + "/"
+    stray = [k for k in store.list(base) if k[len(base):].split("/", 1)[0] not in KEPT_FOLDERS]
+    if stray:
+        raise SystemExit(f"{stray[0]} stands outside {', '.join(f'{f}/' for f in KEPT_FOLDERS)}: a read was finished or uploaded here (write-once)")
+    check_voids(store, void_prefix, digest)
+    if cause is not None and not cause.strip():
+        raise SystemExit("--rerun-cause is blank: a rerun records what was wrong and what the new code changes")
+    voided = store.list(void_prefix.rstrip("/") + "/")
+    seen = declared_v1_seen(store, base)
+    if (voided or seen) and not cause:
+        raise SystemExit(f"{len(voided)} void markers and {len(seen)} declared v1 reports or verdicts under {base}: a rerun needs --rerun-cause (what was wrong, what the new code changes)")
+    if cause and not (out / "rerun.json").exists():
+        P.write_report_once(out / "rerun.json", dict(kind=f"{PROBE}-rerun", cause=cause, voided=voided, declared_v1_seen=seen, code_digest=digest, rule_sha256=rule_sha256()))
+
+
 def run_preflight(args) -> int:
     from train_text_to_motion import make_store
     P.check_pins()
@@ -1130,7 +1240,7 @@ def run_preflight(args) -> int:
     store = make_store(args.store)
     if store.exists(args.final_key):
         raise SystemExit(f"{args.final_key} exists: this read is finished (write-once)")
-    check_voids(store, args.void_prefix, code_digest())
+    check_rerun(store, args.prefix, args.void_prefix, code_digest(), args.rerun_cause, Path(args.out_dir))
     print(json.dumps(dict(preflight="clear", code_digest=code_digest(), rule_sha256=rule)), flush=True)
     return 0
 
@@ -1149,6 +1259,9 @@ def build_parser() -> argparse.ArgumentParser:
     pre.add_argument("--final-key", required=True)
     pre.add_argument("--void-prefix", required=True)
     pre.add_argument("--declared-sha", required=True)
+    pre.add_argument("--prefix", required=True, help="the read's prefix: nothing may stand under it outside smoke/, partial/, logs/ and void/")
+    pre.add_argument("--out-dir", required=True, help="where a rerun's cause is written once (uploaded with the read)")
+    pre.add_argument("--rerun-cause", help="after a void, or a declared v1 report or verdict under partial/: what was wrong and what the new code changes")
     build = sub.add_parser("build", help="states on local disk only; an index and a summary")
     build.add_argument("--store", default="r2")
     build.add_argument("--part", required=True, choices=PARTS)
@@ -1185,6 +1298,7 @@ def build_parser() -> argparse.ArgumentParser:
     verdict.add_argument("--reports", nargs="*")
     verdict.add_argument("--void", nargs="*", help="instruments whose control failed: reported void")
     verdict.add_argument("--failed", nargs="*", help="instruments whose read failed otherwise: reported failed")
+    verdict.add_argument("--builds", nargs="*", help="the builds' summaries: their non-gating notes are carried")
     verdict.add_argument("--output-file", required=True)
     check = sub.add_parser("check")
     check.add_argument("--report", required=True)

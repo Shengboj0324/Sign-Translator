@@ -40,8 +40,10 @@ Draws are 1, 2, 3 and 4 of parent-controls (`pick_index`, chance picks, no instr
 
 **Builds**, before any instrument. A miss voids the whole read: status 3, no retry.
 - **Oracle, per draw:** every clip's rebuilt picks, corpora and cut windows, its dropped words, its emptiness and its frames must equal the stored composed index's oracle row exactly.
-  - The O4 state rebuilt with the stored recipe is compared with the stored state and reported, not gated: its bytes, its clock and marks, and its largest value difference.
-  - The reason: d2's codes can flip between devices. Locally on CPU, draw 1's first clip matched its stored row exactly, and its loader matched `round_tripper`'s to 0.0, yet it differed from the CUDA-built stored state by up to 0.13.
+  - On every clip with words, the O4 state rebuilt with the stored recipe must have the stored state's clock and marks: the same timestamps, the same channels and the same validity marks. A difference is a build miss.
+  - Its values are compared with the stored state and reported, not gated: whether its bytes are identical, and its largest value difference.
+  - The reason: d2's codes can flip between devices. Locally on CPU, draw 2's first five clips matched their stored rows, clocks and marks exactly, and the loader matched `round_tripper`'s to 0.0, yet they differed from the CUDA-built stored states by 0.17 to 0.99.
+  - **Declared non-gating ALERT:** if fewer than all clips with words have a rebuilt O4 state byte-identical to the stored one on the L40S, the build prints an ALERT and the verdict carries it as a note. It changes no outcome.
   - The stored O4 states are what each instrument reads, and those reads must reproduce (below).
 - **Official composition:** on every clip with words, the planned frames and the wrist speed must equal the stored a10 shard's exactly.
 - **Monocular:** the predicted frames must equal a10's on every clip.
@@ -69,7 +71,10 @@ Every likelihood figure is in nats: the mean over clips of each clip's NLL of it
   - Where a gate names ΔO's interval, **both intervals must satisfy it**. It is read on their envelope: the lower of the lower bounds and the higher of the upper bounds.
   - BLEU is the same: the per-draw corpus-BLEU differences averaged; the bootstrap recomputes each draw's corpus BLEU on the resampled clips.
 - **q = (O3 − O2) / (O1 − O2)** in likelihood, pooled over draws and clips: the share of ΔO that removing the quantiser recovers.
+  - Its interval: the same two-way bootstrap as ΔO's (2,000 resamples, seed 0), each resample's pooled ratio. If any resample's denominator is zero, the interval is undefined.
 - **C2 − C1**: what re-encoding generated output costs, in likelihood, point estimate, over all 500 clips. The six with no words are the blank in both and differ by zero.
+
+Every gate reads the unrounded values. Figures are rounded only for display. Per-clip NLLs are stored to 5 decimals, as in every earlier read, and are compared as stored.
 
 ## Outcome (v1 decides)
 
@@ -80,10 +85,10 @@ Every likelihood figure is in nats: the mean over clips of each clip's NLL of it
 4. The parent's ΔO likelihood point is < 0 (direction agreement). A void, failed or alerted parent read does not meet this.
 5. C2 − C1 > 0.5 × ΔR, both points: re-encoding generated output loses less than half of what real monocular loses. Otherwise the loss is generic re-encoding, not content.
 
-**The part to upgrade** is named by q, and only for a candidate:
+**The part to upgrade** is named by q, and only for a candidate. A part is named only if q's point and its whole bootstrap interval lie inside that part's region:
 - q ≥ 0.5: the codebook or quantiser;
 - q ≤ 0.25: the autoencoder (latent rate or decoder);
-- between them: not named.
+- otherwise, including an interval that crosses a boundary or is undefined: not named.
 
 Candidate status allows only the evidence rule's local test: a 200-clip overfit beating d2 on round-trip fidelity and on this read's forms, before any pod.
 
@@ -91,6 +96,8 @@ Candidate status allows only the evidence rule's local test: a 200-clip overfit 
 - ΔO's envelope lower bound ≥ −0.010 nats;
 - ΔR's bootstrap lower bound ≥ −0.010 nats;
 - ΔO's BLEU envelope lower bound ≥ −0.15.
+
+"Closed" is nearly unreachable. At true length, the stored round-trip loss on real monocular is −0.0168 nats with a bootstrap interval of about ±0.009 ([−0.0260, −0.0079]). If predicted timing costs about the same, ΔR's lower bound sits near −0.026, far below −0.010. Closing would need ΔR's point at about −0.001 or above with an interval as wide. The rule keeps the bar anyway. A read that misses both candidate and closed is unresolved, and that is the expected outcome unless the loss is large.
 
 **Unresolved.** Anything else. There is no tokenizer work in phase 3; the result is reported, and the question is revisited only after the rater slot.
 
@@ -100,13 +107,16 @@ Candidate and closed cannot both hold: the first needs ΔO's point at or below �
 
 - **v1.** A void, failed or alerted v1 read decides nothing. A merge alert is either fewer than 475 shared clips or blank reading at or above real two-view.
 - **Parent and mirror.** A void, failed or alerted parent or mirror read is reported as such and changes nothing else. A parent without a usable read fails condition 4.
-- **Rerun.** A rerun after a void needs new code and a recorded cause.
+- **Reading twice.** The first complete declared v1 report stands. A rerun is allowed only after a void, with a recorded cause.
+  - The preflight refuses a full read if any key stands under `round20/tok-rt-read/` outside `smoke/`, `partial/`, `logs/` and `void/`: a finished or uploaded read is never read again.
+  - It refuses after this code's own void.
+  - It refuses while any void marker, or any declared v1 report or verdict under `partial/`, stands, unless a cause is given (`--rerun-cause`, the job's `RERUN_CAUSE`). The cause is written once to `rerun.json` and uploaded with the read.
 
 ## Report only
 
 These decide nothing:
 - true-length rows: O6 − O5 and R2 − R1;
-- O4 − O2: neutral against nearest input fill;
+- O4 − O2: the neutral decode path versus the round trip;
 - R5 − R4 and O3 − O2;
 - R3 − R1: predicted against true timing;
 - every parent and mirror figure;
@@ -127,8 +137,13 @@ One NVIDIA L40S (the stored reads' type; any other is refused), at most $5/h all
   - Read pace is the stored reads': 35 s per form on v1, 55 s on the mirror, plus building the anchor forms.
   - About 40 min per instrument, about 2 h in all.
 - **Time.** With setup, the smoke (about 15 min) and the uploads: about 3 h, about $2.60 to $3.90 at $0.86 to $1.11/h. These are estimates, not measured on a pod.
-- **Limits.** `BUDGET_SECONDS` is 3 h, checked before every spending step.
-  - A step started just under it can run one `READ_TIMEOUT` (1 h) more, so the worst case is about 4 h, about $4.50.
+- **Limits.** `BUDGET_SECONDS` is 3 h, checked before every spending step. Every step has its own timeout:
+  - reads and builds 1 h each;
+  - the control 15 min;
+  - merge, check and verdict 10 min each;
+  - each upload 10 min;
+  - each with a 60 s kill grace.
+  - **True worst case:** a read started just under the budget runs 1 h more. Then come the control, or merge and check, the verdict, the uploads and the log. That is about 4.5 to 5 h, about $5.00 to $5.55 at $1.11/h.
   - v1 and the parent read first and finish at about 2.2 h. The mirror, which is report only, is the one the budget would cut; a cut read is reported as failed.
 - **Pod.** One pod, deleted after the job.
 
@@ -136,8 +151,9 @@ One NVIDIA L40S (the stored reads' type; any other is refused), at most $5/h all
 
 Write-once, under `round20/tok-rt-read/`:
 - the smoke, under `smoke/<UTC>/`;
-- the forms, build indexes, reports and verdict;
+- the forms, build indexes, reports and verdict of a run that finished;
+- the work of a run that failed or was voided, a void or failed build included, under `partial/<UTC>/` only;
 - void markers, under `void/`;
-- logs.
+- logs, under `logs/`.
 
-Built states stay on the pod's disk and are never uploaded.
+Every form, build index, control, report and verdict carries this rule's SHA-256 (`rule_sha256`). The code digest covers `scripts/*.py`, `signtranslator/`, the job file, `scripts/w5/variant_motion.py` and this rule. Built states stay on the pod's disk and are never uploaded.

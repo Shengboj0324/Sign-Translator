@@ -42,18 +42,50 @@ def test_a_full_read_needs_the_declared_rule(tmp_path):
     assert X.check_declared(sha, rule=rule) == sha
 
 
-def test_the_committed_rule_is_not_yet_declared_and_names_no_clock_time():
+DECLARED_LINE = r"^\**Declared \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC\b"
+
+
+def rule_status(head: str) -> str:
+    """'undeclared', 'declared', or 'mixed' (both or neither): the committed rule must state exactly one status in its first 4,000 bytes."""
+    import re
+    undeclared = head.startswith("# ") and "\nStatus: not yet declared." in head and "not yet declared" in head.lower()
+    declared = re.search(DECLARED_LINE, head, re.M | re.I) is not None
+    if undeclared and not declared:
+        return "undeclared"
+    if declared and "not yet declared" not in head.lower():
+        return "declared"
+    return "mixed"
+
+
+def test_rule_status_reads_one_status_never_both():
+    assert rule_status("# r\nStatus: not yet declared. The job refuses...\n") == "undeclared"
+    assert rule_status("# r\n\n**Declared 2027-01-05 10:00 UTC** by the coordinator\n") == "declared"
+    assert rule_status("# r\n\n**Declared 2027-01-05 10:00 UTC**\nStatus: not yet declared.\n") == "mixed"
+    assert rule_status("# r\n\nDeclared 2027-01-05 10:00 UTC; the files say \"not yet declared\" nowhere else\n") == "mixed"
+    assert rule_status("# r\nnothing\n") == "mixed"
+
+
+def test_the_committed_rule_states_one_status_and_its_figures():
+    """Passes before and after the declaration: either the undeclared status line (and no clock time anywhere) or a 'Declared <time> UTC' line, never both."""
+    import re
     raw = X.RULE.read_bytes()
     assert X.RULE == ROOT / "reports" / "tok_rt_rule.md"
-    assert b"DRAFT" not in raw.upper()[:4000]
-    assert b"Status: not yet declared" in raw[:4000]
-    with pytest.raises(SystemExit, match="not yet declared"):
-        X.check_declared(hashlib.sha256(raw).hexdigest())
-    import re
-    assert not re.search(rb"\d{1,2}:\d{2}\s*UTC", raw)
+    head = raw[:4000].decode(errors="ignore")
+    assert "DRAFT" not in head.upper()
+    status = rule_status(head)
+    assert status in ("undeclared", "declared"), status
+    sha = hashlib.sha256(raw).hexdigest()
+    if status == "undeclared":
+        assert not re.search(rb"\d{1,2}:\d{2}\s*UTC", raw)
+        with pytest.raises(SystemExit, match="not yet declared"):
+            X.check_declared(sha)
+    else:
+        assert X.check_declared(sha) == sha
     text = raw.decode()
     for figure in ("ΔO ≤ −0.020 nats", "ΔR ≤ −0.015 nats", "BLEU ≤ −0.30", "lower bound ≥ −0.010 nats", "lower bound ≥ −0.15", "C2 − C1 > 0.5 × ΔR", "q ≥ 0.5", "q ≤ 0.25", "t = 3.1824",
-                   "2,000 resamples, seed 0", "fewer than 475 shared clips"):
+                   "2,000 resamples, seed 0", "fewer than 475 shared clips", "whole bootstrap interval lie inside that part's region", "nearly unreachable", "unrounded values",
+                   "first complete declared v1 report stands", "`--rerun-cause`", "outside `smoke/`, `partial/`, `logs/` and `void/`", "`partial/<UTC>/` only", "clock and marks",
+                   "Declared non-gating ALERT", "4.5 to 5 h", "neutral decode path versus the round trip", "`rule_sha256`", "`scripts/w5/variant_motion.py`"):
         assert figure in text, figure
 
 
@@ -143,7 +175,21 @@ def test_draw_pair_point_t_and_two_way_bootstrap():
     half = X.T_975_DF3 * np.std(shift, ddof=1) / 2
     assert row["t"] == pytest.approx([-.025 - half, -.025 + half], abs=1e-5)
     assert row["bootstrap"][0] >= -.04 - 1e-9 and row["bootstrap"][1] <= -.01 + 1e-9     # clip noise cancels in pairs; only draws vary
+    assert row["bootstrap"][0] < -.03 and row["bootstrap"][1] > -.02                      # so its width is the draws' alone: the bootstrap resamples draws
     assert row["envelope"] == [min(row["t"][0], row["bootstrap"][0]), max(row["t"][1], row["bootstrap"][1])]
+
+
+def test_draw_pair_bleu_point_is_the_mean_of_the_per_draw_differences():
+    refs = [f"a{i} b{i} c{i} d{i} e{i} f{i}" for i in range(30)]
+    full = read_of([1.] * 30, hyps=refs, refs=refs)
+    cut = [read_of([1.] * 30, hyps=[" ".join(r.split()[:keep]) for r in refs], refs=refs) for keep in (6, 5, 3, 2)]
+    idx = np.random.default_rng(0).integers(0, 30, (100, 30))
+    didx = np.random.default_rng(1).integers(0, 4, (100, 4))
+    row = X.draw_pair(cut, [full] * 4, idx, didx)["bleu"]
+    per = [X.corpus_bleu(c["hypotheses"], refs) - X.corpus_bleu(refs, refs) for c in cut]
+    assert row["per_draw"] == pytest.approx(per) and row["point"] == pytest.approx(float(np.mean(per)), abs=1e-12)
+    pooled = X.corpus_bleu(sum((c["hypotheses"] for c in cut), []), refs * 4) - 100.
+    assert abs(pooled - row["point"]) > 1.                                                # pooling the draws' statistics would give another figure
 
 
 def test_the_t_interval_is_over_exactly_four_draws():
@@ -164,7 +210,14 @@ def test_q_is_the_share_the_quantiser_holds():
     o3 = [read_of([4.97] * n) for _ in range(4)]                     # no quantiser: recovers 0.03 of the 0.1
     idx = np.random.default_rng(0).integers(0, n, (100, n))
     didx = np.random.default_rng(1).integers(0, 4, (100, 4))
-    assert X.quantiser_share(o1, o2, o3, idx, didx)["point"] == pytest.approx(.3)
+    q = X.quantiser_share(o1, o2, o3, idx, didx)
+    assert q["point"] == pytest.approx(.3) and q["bootstrap"] == pytest.approx([.3, .3])
+    same = X.quantiser_share(o2, o2, o3, idx, didx)                    # no round-trip loss: q undefined, and so is its interval
+    assert same["point"] is None and same["bootstrap"] is None
+    assert X.named_part(same) == "not named: q or its interval is undefined"
+    o1_some = [read_of([5.] * n) for _ in range(3)] + [read_of([4.9] * n)]           # the round trip costs nothing on draws 1-3: resamples of those alone divide by zero
+    partly = X.quantiser_share(o1_some, o2, o3, idx, didx)
+    assert partly["point"] == pytest.approx(.03 / (.1 / 4)) and partly["bootstrap"] is None              # 0.03 recovered of a 0.025 mean loss
 
 
 # ---- the outcome: every gate, by mutation -----------------------------------------------------------------------------------
@@ -173,7 +226,7 @@ def lik(point, lo, hi, key="envelope"):
     return {"point": point, key: [lo, hi], "ci95": [lo, hi], "envelope": [lo, hi]}
 
 
-def measures(delta_o=(-.030, -.045, -.015), delta_r=(-.020, -.030, -.010), bleu=(-.40, -.70, -.10), recon=-.002, q=.2):
+def measures(delta_o=(-.030, -.045, -.015), delta_r=(-.020, -.030, -.010), bleu=(-.40, -.70, -.10), recon=-.002, q=.15):
     return dict(delta_o=dict(likelihood=lik(*delta_o), bleu=lik(*bleu)), delta_r=dict(likelihood=lik(*delta_r), bleu=lik(-.2, -.5, .1)),
                 recon=dict(likelihood=lik(recon, recon - .001, recon + .001)), q=dict(point=q, bootstrap=[q - .1, q + .1]))
 
@@ -206,6 +259,43 @@ def test_each_candidate_condition_alone_blocks_it(gate, v1, parent):
     out = X.outcome(verdicts)
     assert out["decision"] == "unresolved" and out["part"] is None
     assert [g for g, ok in out["gates"]["candidate"].items() if not ok] == [gate]
+
+
+def test_the_gates_read_unrounded_values():
+    near = measures(delta_o=(-.0199996, -.03, -.001))                     # rounds to -0.02000 at 5 places, but is above -0.020
+    assert not X.gates(near, CANDIDATE)["candidate"]["oracle_likelihood"]
+    near = measures(delta_r=(-.020, -.03, -.0000004))                      # an upper bound that rounds to -0.00000 is still below zero
+    assert X.gates(near, CANDIDATE)["candidate"]["mono_likelihood"]
+    third = read_of([4., 4., 5.])
+    out = X.single_pair(third, read_of([4., 4., 4.]), np.random.default_rng(0).integers(0, 3, (50, 3)))
+    assert out["likelihood"]["point"] == -1 / 3                             # stored unrounded; only displays round
+    assert X.rounded(dict(a=[-1 / 3, dict(b=2 / 3)], c="x"), 4) == dict(a=[-.3333, dict(b=.6667)], c="x")
+    assert X.quantiles([1 / 3] * 5) == [1 / 3, 1 / 3] and X.quantiles([np.nan, np.inf]) is None
+    assert X.t_interval([1 / 3, 1 / 3, 1 / 3, 1 / 3]) == [1 / 3, 1 / 3]
+
+
+def test_stored_bleu_is_unrounded():
+    refs = [f"a{i} b{i} c{i} d{i} e{i} f{i} g{i}" for i in range(7)]
+    read = dict(references=refs, hypotheses=[" ".join(r.split()[:3 + i % 4]) for i, r in enumerate(refs)])
+    value = X.stored_bleu(read)
+    assert value == X.corpus_bleu(read["hypotheses"], refs) and value != round(value, 3)
+
+
+def test_every_record_names_the_rule_and_the_oracle_memo_is_per_sentence():
+    """run_read and build_oracle need R2 and an instrument (the pod's smoke runs them); their source is pinned here."""
+    import inspect
+    assert "rule_sha256=rule_sha256()" in inspect.getsource(X.run_read)
+    assert "rule_sha256=rule_sha256()" in inspect.getsource(X.run_control).split("if not reads")[1].split("P.write_report_once")[0]
+    loop = inspect.getsource(X.build_oracle).split("for n, (row, ref) in enumerate(zip(composed, refs)):")[1]
+    assert loop.lstrip().startswith("memo.clear()")
+
+
+def test_the_a10_control_gates_on_unrounded_figures():
+    reads = synthetic_reads()
+    a10 = a10_like(reads)
+    a10["likelihood"]["per_form"][X.PREDICTED] = [v - .0010004 for v in a10["likelihood"]["per_form"][X.PREDICTED]]    # 0.0010004 nats off: over 0.001, under it at 6 places
+    row = X.a10_row(reads["official_predicted"], a10, X.PREDICTED)
+    assert row["misses"] == ["NLL"] and row["nll_mean_absolute_difference"] == pytest.approx(.0010004, abs=1e-9)
 
 
 def test_the_candidate_thresholds_are_inclusive():
@@ -250,10 +340,19 @@ def test_a_void_or_failed_v1_decides_nothing():
     assert X.outcome(dict(v1=CANDIDATE, parent=CANDIDATE), failed=["v1"])["decision"] is None
 
 
-@pytest.mark.parametrize("q, part", [(.5, "codebook or quantiser"), (.9, "codebook or quantiser"), (.25, "autoencoder (latent rate or decoder)"), (0., "autoencoder (latent rate or decoder)"),
-                                     (.3, "not named: q is between 0.25 and 0.5"), (None, "not named: q is undefined")])
-def test_the_part_named_by_q(q, part):
-    assert X.named_part(dict(point=q)) == part
+CODEBOOK, AUTOENCODER, NOT_NAMED = "codebook or quantiser", "autoencoder (latent rate or decoder)", "not named: q's interval is not wholly inside one part's region"
+
+
+@pytest.mark.parametrize("q, interval, part", [
+    (.6, [.5, .8], CODEBOOK), (.9, [.55, 1.3], CODEBOOK), (.5, [.5, .5], CODEBOOK),       # wholly inside q >= 0.5, the bound inclusive
+    (.6, [.49, .8], NOT_NAMED),                                                  # the point inside, the interval crossing 0.5
+    (.1, [-.1, .25], AUTOENCODER), (0., [-.2, .2], AUTOENCODER), (.25, [.25, .25], AUTOENCODER),       # wholly inside q <= 0.25, the bound inclusive
+    (.1, [-.1, .26], NOT_NAMED),
+    (.3, [.28, .32], NOT_NAMED), (.5, [.2, .8], NOT_NAMED), (.25, [.2, .6], NOT_NAMED),
+    (.45, [.5, .6], NOT_NAMED),                                                  # the point must lie in the region too
+    (None, [.5, .6], "not named: q or its interval is undefined"), (.6, None, "not named: q or its interval is undefined")])
+def test_the_part_named_by_q_needs_its_whole_interval(q, interval, part):
+    assert X.named_part(dict(point=q, bootstrap=interval)) == part
 
 
 # ---- controls: exact, and a miss voids --------------------------------------------------------------------------------------------
@@ -264,7 +363,7 @@ def synthetic_read(name, n=12, instrument="v1", declared=False, level=0., draw=0
     keep = max(0, int(round(8 * hyps_keep)))
     noise = rng.normal(scale=.01, size=n)
     nll = np.stack([5. - level + noise, 6. + noise, 6.2 + noise], 1)
-    return dict(form=name, instrument_name=instrument, declared_read=declared, list=dict(list="smoke:c02-train"), code_digest="d" * 64, environment=dict(gpu="x"),
+    return dict(form=name, instrument_name=instrument, declared_read=declared, list=dict(list="smoke:c02-train"), code_digest="d" * 64, rule_sha256=X.rule_sha256(), environment=dict(gpu="x"),
                 instrument=dict(sha256="f" * 64), signs=[f"s{i}" for i in range(n)], groups=["c01", "c03", "c05"] * (n // 3), references=refs,
                 hypotheses=[" ".join(r.split()[:keep]) for r in refs], nll=nll.tolist(), frames=[50] * n, seconds_over_reference=[1.] * n, valid_frame_share=[1.] * n,
                 part_validity={p: [1.] * n for p in X.R.PARTS})
@@ -281,7 +380,7 @@ def synthetic_reads(n=12, instrument="v1", declared=False):
         oracle = X.split_oracle(name)
         if oracle:
             k, kind = oracle
-            level = dict(stored=.35, nearest_predicted=.4, rt_nearest_predicted=.37, noquant_predicted=.375, nearest_true=.45, rt_nearest_true=.42)[kind] + .01 * k
+            level = dict(stored=.35, nearest_predicted=.4, rt_nearest_predicted=.37, noquant_predicted=.375, nearest_true=.45, rt_nearest_true=.40)[kind] + .01 * k     # true length loses 0.05, predicted 0.03
         else:
             level = LEVELS[name]
         reads[name] = synthetic_read(name, n, instrument, declared, level, hyps_keep=min(1., .3 + level / 1.2))
@@ -417,7 +516,12 @@ def test_the_oracle_build_control_and_each_miss(monkeypatch):
     gap = dict(byte_identical=False, same_clock_and_marks=True, max_abs=.13)
     monkeypatch.setattr(X, "state_gap", lambda state, row, store: gap)
     row = stored_row()
-    assert X.oracle_misses(row, made_of(row), None, 50) == ([], gap)           # the rebuilt state is reported, never a miss: d2's codes can flip between devices
+    assert X.oracle_misses(row, made_of(row), None, 50) == ([], gap)           # the rebuilt values are reported, never a miss: d2's codes can flip between devices
+    moved = dict(byte_identical=False, same_clock_and_marks=False, max_abs=None)
+    monkeypatch.setattr(X, "state_gap", lambda state, row, store: moved)
+    misses, got = X.oracle_misses(row, made_of(row), None, 50)                 # another clock, channels or marks: a build miss
+    assert got == moved and len(misses) == 1 and "clock, channels or marks" in misses[0]
+    monkeypatch.setattr(X, "state_gap", lambda state, row, store: gap)
     other_pick = made_of(row, words=[dict(row["words"][0], sign="r2")])
     other_cut = made_of(row, words=[dict(row["words"][0], hi=10)])
     other_corpus = made_of(row, words=[dict(row["words"][0], corpus="rit-text-r6")])
@@ -434,10 +538,14 @@ def test_the_oracle_build_control_and_each_miss(monkeypatch):
     assert X.oracle_misses(none, dict(made_of(none, rebuilt=None, words=[], dropped=[]), **{k: dict(state=None, frames=0) for k in X.ORACLE_KINDS}), None, 50) == ([], None)
 
 
-def test_the_rebuild_tally_is_report_only():
+def test_the_rebuild_tally_is_report_only_and_its_alert_does_not_gate():
     gaps = [dict(byte_identical=True, same_clock_and_marks=True, max_abs=0.), dict(byte_identical=False, same_clock_and_marks=True, max_abs=.13),
             dict(byte_identical=False, same_clock_and_marks=False, max_abs=None)]
-    assert X.rebuild_tally(gaps) == dict(non_empty=3, byte_identical=1, same_clock_and_marks=2, within_1e5=1, max_abs_median=.065, max_abs_max=.13)
+    tally = X.rebuild_tally(gaps)
+    assert tally == dict(non_empty=3, byte_identical=1, same_clock_and_marks=2, within_1e5=1, max_abs_median=.065, max_abs_max=.13)
+    notes = X.rebuild_notes(tally)
+    assert len(notes) == 1 and notes[0].startswith("1 of 3 non-empty clips") and "non-gating" in notes[0]
+    assert X.rebuild_notes(X.rebuild_tally(gaps[:1])) == [] and X.rebuild_notes(X.rebuild_tally([])) == []
 
 
 def test_state_gap_measures_the_rebuilt_state(monkeypatch):
@@ -522,14 +630,14 @@ def test_a_build_miss_exits_3_and_voids_only_a_declared_read(tmp_path, monkeypat
     assert X.finish_build(store, smoke, "oracle", dict(declared_read=False, rows=[]), ["s0: words differ"]) == 3
     assert not store.exists(f"v/void/build-oracle-draw3-{'d' * 64}.json")
     ok = SimpleNamespace(**dict(args.__dict__, built=str(tmp_path / "e"), summary_file=str(tmp_path / "u.json"), draw=4))
-    assert X.finish_build(store, ok, "oracle", dict(declared_read=True, rows=[]), []) == 0
+    assert X.finish_build(store, ok, "oracle", dict(declared_read=True, rows=[], notes=["1 of 2 non-empty clips ... non-gating"]), []) == 0
     index = json.loads((tmp_path / "e" / "oracle" / "draw4" / "index.json").read_text())
     assert index["reproduced"] is True and json.loads((tmp_path / "u.json").read_text()) == index
-    rerun = SimpleNamespace(**dict(ok.__dict__, summary_file=str(tmp_path / "w.json")))
-    assert X.stored_build(rerun) is True                                         # a passed build of this code is kept
-    missed = SimpleNamespace(**dict(args.__dict__, summary_file=str(tmp_path / "x.json")))
-    with pytest.raises(SystemExit, match="not a passed build"):
-        X.stored_build(missed)
+    assert index["rule_sha256"] == X.rule_sha256() and index["notes"] == ["1 of 2 non-empty clips ... non-gating"]
+    rerun = SimpleNamespace(**dict(ok.__dict__, summary_file=str(tmp_path / "w.json"), store="r2", threads=1, smoke_train=0))
+    monkeypatch.setattr("train_text_to_motion.make_store", lambda spec: pytest.fail("a standing build must refuse before the store"))
+    with pytest.raises(SystemExit, match="never reused"):                        # a build is never reused: a rerun needs a fresh --built
+        X.run_build(rerun)
     with pytest.raises(SystemExit, match="not a passed build"):
         X.load_index(Path(args.built), "oracle", 2, True)
     assert X.load_index(Path(ok.built), "oracle", 4, True)["reproduced"] is True
@@ -560,7 +668,10 @@ def test_merge_and_verdict_on_a_smoke(tmp_path):
         assert report["smoke"] and report["clips"]["shared"] == 12 and report["alerts"] == []
         m = report["measures"]
         assert m["delta_r"]["likelihood"]["point"] < 0 and m["delta_o"]["likelihood"]["point"] < 0          # R4 below R3, O2 below O1 by construction
-        assert m["delta_o"]["likelihood"]["point"] == pytest.approx(-.03, abs=.002)
+        assert m["delta_o"]["likelihood"]["point"] == pytest.approx(-.03, abs=1e-9)                      # O2 - O1 at predicted length, not at true length (-0.05)
+        assert m["report_only"]["true_length_oracle"]["likelihood"]["point"] == pytest.approx(-.05, abs=1e-9)
+        assert m["report_only"]["neutral_decode_against_round_trip"]["likelihood"]["point"] == pytest.approx(-.02, abs=1e-9)      # O4 - O2: report only
+        assert report["rule_sha256"] == X.rule_sha256()
         assert m["q"]["point"] == pytest.approx(1 / 6, abs=1e-3)
         assert m["delta_r"]["likelihood"]["point"] == pytest.approx(-.02, abs=1e-4) and m["recon"]["likelihood"]["point"] == pytest.approx(-.01, abs=1e-4)
         assert report["levels"]["d1_oracle_nearest_true"]["blank"] == "blank" and report["levels"]["d1_oracle_nearest_predicted"]["blank"] == "blank_predicted"
@@ -571,6 +682,7 @@ def test_merge_and_verdict_on_a_smoke(tmp_path):
     assert X.main(["verdict", "--reports", *files, "--output-file", str(tmp_path / "verdict.json")]) == 0
     verdict = json.loads((tmp_path / "verdict.json").read_text())
     assert verdict["outcome"]["decision"] is None and verdict["outcome"]["would_be"] in ("candidate", "closed", "unresolved")
+    assert verdict["rule_sha256"] == X.rule_sha256() and verdict["notes"] == []
 
 
 def test_merge_refuses_a_missing_or_foreign_form_and_a_declared_read_without_control(tmp_path):
@@ -586,8 +698,8 @@ def test_merge_refuses_a_missing_or_foreign_form_and_a_declared_read_without_con
         X.main(["merge", "--instrument", "v1", "--out-dir", str(tmp_path / "c"), "--output-file", str(tmp_path / "r.json")])
 
 
-def declared_report(instrument, m, alerts=()):
-    return dict(instrument_name=instrument, code_digest="d", declared_read=True, alerts=list(alerts), measures=m)
+def declared_report(instrument, m, alerts=(), digest="d"):
+    return dict(instrument_name=instrument, code_digest=digest, declared_read=True, alerts=list(alerts), measures=m, rule_sha256=X.rule_sha256())
 
 
 def test_the_verdict_applies_the_rule_to_declared_reports(tmp_path):
@@ -632,14 +744,17 @@ def test_the_script_never_names_c20_the_reserve_or_test():
 
 STUB = """#!/bin/bash
 echo "$*" >> "$STUB_LOG"
+if [[ "$*" == *" inputs "* && "${FAIL_INPUTS:-0}" = 1 ]]; then exit 1; fi
 if [[ "$*" == *"build --part oracle --draw 2"* && "$*" != *"--smoke-train"* && "${VOID_BUILD:-0}" = 1 ]]; then exit 3; fi
 if [[ "$*" == *"build --part official"* && "$*" != *"--smoke-train"* && "${FAIL_BUILD:-0}" = 1 ]]; then exit 1; fi
 if [[ "$*" == *"build --part monocular"* && "$*" == *"--smoke-train"* && "${VOID_SMOKE_BUILD:-0}" = 1 ]]; then exit 3; fi
 case "$*" in
   *smoke-*) exit 0 ;;
 esac
+if [[ "$*" == *"control --instrument v1"* && -n "${DISK_MARK:-}" ]]; then touch "$DISK_MARK"; fi
 if [[ "$*" == *"control --instrument v1"* && "${VOID_V1:-0}" = 1 ]]; then exit 3; fi
 if [[ "$*" == *"control --instrument parent"* && "${VOID_PARENT:-0}" = 1 ]]; then exit 3; fi
+if [[ "$*" == *"control --instrument v1"* && "${BROKEN_V1_CONTROL:-0}" = 1 ]]; then exit 1; fi
 if [[ "$*" == *"read --instrument mirror"* && "${FAIL_MIRROR:-0}" = 1 ]]; then exit 1; fi
 exit 0
 """
@@ -649,8 +764,9 @@ def run_job(tmp_path, **env):
     import os
     import stat
     bin_dir = tmp_path / "bin"
-    bin_dir.mkdir(exist_ok=True)
-    for name, text in (("python", STUB), ("uv", "#!/bin/bash\nexit 0\n"), ("timeout", "#!/bin/bash\nshift 3\nexec \"$@\"\n")):
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    df = "#!/bin/bash\necho 'Filesystem 1024-blocks Used Available Capacity Mounted'\nif [ -n \"${DISK_MARK:-}\" ] && [ -e \"$DISK_MARK\" ]; then echo 'x 1 1 0 100% /'; else echo 'x 1 1 104857600 1% /'; fi\n"
+    for name, text in (("python", STUB), ("uv", "#!/bin/bash\nexit 0\n"), ("timeout", "#!/bin/bash\nshift 3\nexec \"$@\"\n"), ("df", df)):
         path = bin_dir / name
         path.write_text(text)
         path.chmod(path.stat().st_mode | stat.S_IEXEC)
@@ -673,6 +789,10 @@ def test_the_job_script_guards():
     assert smoke_end < full < text.index("run preflight") < text.index('builds "$W/built"')
     assert '--declared-sha "$TOK_DECLARED"' in text
     assert "timeout -k 60" in text and "BUDGET_SECONDS:-10800" in text and "MIN_FREE_GB" in text and "df -Pk" in text and "READ_TIMEOUT:-3600" in text
+    for limit in ("CONTROL_TIMEOUT", "MERGE_TIMEOUT", "UPLOAD_TIMEOUT"):
+        assert f'run_in "${limit}"' in text, limit
+    assert "4.5-5 h" in text
+    assert not [line for line in text.splitlines() if " run upload " in f" {line.strip()} " or line.strip().startswith("run upload")]       # every upload has its own timeout
     assert all(f'--out-dir "{d}"' in text for d in ("$S", "$R")) and '--out-dir "$W/built"' not in text and '--out-dir "$W/smoke-built"' not in text
     assert "round20/tok-rt-read" in text
     for name in ("v1", "parent", "mirror"):
@@ -688,8 +808,8 @@ def test_job_smoke_only(tmp_path):
 
 
 def test_job_refuses_d20_without_the_declared_rule(tmp_path):
-    status, calls, _ = run_job(tmp_path)
-    assert status == 1 and not any("preflight" in c for c in calls)
+    status, calls, out = run_job(tmp_path)
+    assert status == 1 and not any("preflight" in c for c in calls) and "TOK_DECLARED is not set" in out
     assert not [c for c in d20_calls(calls) if c.split()[1] == "build"]
 
 
@@ -704,15 +824,44 @@ def test_job_builds_then_reads_v1_first_and_all_three(tmp_path):
     assert [(c.split("--instrument ")[1].split()[0], c.split("--forms ")[1].split()[0]) for c in reads] == [(n, f) for n in ("v1", "parent", "mirror") for f in ("control", "new")]
 
 
-def test_job_stops_after_a_void_build(tmp_path):
+def uploads(calls):
+    return [c.split("--prefix ")[1].split()[0] for c in calls if c.split()[1] == "upload"]
+
+
+def test_job_stops_after_a_void_build_and_uploads_to_partial_only(tmp_path):
     status, calls, out = run_job(tmp_path, TOK_DECLARED="x", VOID_BUILD="1")
     assert status == 3 and "TOK-RT-READ-DONE 3" in out and "the whole read is void" in out
     assert not [c for c in d20_calls(calls) if c.split()[1] in ("read", "control", "verdict")]
+    up = uploads(calls)
+    assert [u for u in up if "/smoke/" not in u] and all("/smoke/" in u or "/partial/" in u for u in up), up
 
 
 def test_job_stops_after_a_failed_build(tmp_path):
     status, calls, _ = run_job(tmp_path, TOK_DECLARED="x", FAIL_BUILD="1")
     assert status == 1 and not [c for c in d20_calls(calls) if c.split()[1] == "read"]
+    assert all("/smoke/" in u or "/partial/" in u for u in uploads(calls))
+
+
+def test_job_stops_when_the_gpu_or_pins_do_not_hold(tmp_path):
+    status, calls, out = run_job(tmp_path, TOK_DECLARED="x", FAIL_INPUTS="1")
+    assert status == 1 and "the GPU or the pins do not hold" in out
+    assert not [c for c in calls if c.split()[1] in ("build", "read", "preflight")]
+
+
+def test_job_checks_the_budget_and_disk_before_the_new_forms(tmp_path):
+    status, calls, out = run_job(tmp_path, TOK_DECLARED="x", MIN_FREE_GB="1", DISK_MARK=str(tmp_path / "full"))     # the disk fills during v1's control
+    assert status == 1 and "GB free" in out
+    d20 = d20_calls(calls)
+    assert any("control --instrument v1" in c for c in d20) and not any("--forms new" in c for c in d20)
+
+
+def test_job_passes_the_prefix_out_dir_and_a_rerun_cause_to_preflight(tmp_path):
+    status, calls, _ = run_job(tmp_path, TOK_DECLARED="x", RERUN_CAUSE="the parent's control missed: fixed in abc")
+    pre = [c for c in calls if c.split()[1] == "preflight"]
+    assert status == 0 and len(pre) == 1 and "--prefix acquisition/2026-10-17-v1/youtube-asl-v1/round20/tok-rt-read " in pre[0]
+    assert "--out-dir " in pre[0] and pre[0].endswith("--rerun-cause the parent's control missed: fixed in abc")
+    status, calls, _ = run_job(tmp_path / "b", TOK_DECLARED="x")
+    assert "--rerun-cause" not in [c for c in calls if c.split()[1] == "preflight"][0]
 
 
 def test_a_smoke_build_miss_stops_the_job_before_d20(tmp_path):
@@ -725,6 +874,12 @@ def test_job_stops_after_a_void_v1_control(tmp_path):
     assert status == 3 and "TOK-RT-READ-DONE 3" in out
     d20 = d20_calls(calls)
     assert not any("--forms new" in c for c in d20) and not any(c.split()[1] == "verdict" for c in d20)
+
+
+def test_job_stops_when_v1s_control_does_not_run(tmp_path):
+    status, calls, out = run_job(tmp_path, TOK_DECLARED="x", BROKEN_V1_CONTROL="1")
+    assert status == 1 and "the control did not run" in out
+    assert not any("--forms new" in c for c in d20_calls(calls))
 
 
 def test_job_keeps_v1s_outcome_after_a_void_parent_control(tmp_path):
@@ -747,3 +902,190 @@ def test_job_names_a_failed_mirror_in_the_verdict(tmp_path):
 def test_job_refuses_any_order_but_v1_first(tmp_path):
     status, calls, out = run_job(tmp_path, TOK_DECLARED="x", INSTRUMENTS="parent v1 mirror")
     assert status == 1 and "v1 must read first" in out and calls == []
+
+
+# ---- build controls, factored (each a miss that voids) -------------------------------------------------------------------------
+
+def test_the_monocular_build_misses_on_any_predicted_frame_off_a10():
+    records = [dict(sign="a"), dict(sign="b")]
+    shard = dict(a=dict(frames_blank_predicted=40), b=dict(frames_blank_predicted=52))
+    assert X.predicted_frame_misses(records, [40, 52], shard) == []
+    assert X.predicted_frame_misses(records, [40, 53], shard) == ["b predicted frames 53 against a10's 52"]
+
+
+def a10_clip(frames=40, planned=60, wrist=.123):
+    return dict(frames_blank_predicted=frames, plans={X.VM.FORM: dict(predicted=None if planned is None else dict(frames=planned))}, motion={X.PREDICTED: dict(wrist_speed=wrist)})
+
+
+def test_the_official_build_misses_on_frames_plan_and_wrist_speed():
+    made = dict(state_frames=60, plan_frames=60, wrist=.123)
+    assert X.official_misses("s", a10_clip(), 40, made) == []
+    assert X.official_misses("s", a10_clip(), 41, made) == ["s predicted frames 41 against a10's 40"]
+    assert X.official_misses("s", a10_clip(), 40, dict(made, wrist=.1230001)) == ["s: wrist speed 0.1230001 against a10's 0.123"]      # exactly, as variant_motion checks
+    assert X.official_misses("s", a10_clip(), 40, dict(made, state_frames=61)) == ["s: 61 frames, plan 60, a10 60"]
+    assert X.official_misses("s", a10_clip(planned=59), 40, made) == ["s: 60 frames, plan 60, a10 59"]
+    assert X.official_misses("s", a10_clip(planned=None), 40, None) == []
+    assert X.official_misses("s", a10_clip(), 40, None) == ["s: no words here, a planned composition in a10"]
+
+
+def test_oracle_clip_refuses_a_fill_with_another_cut(monkeypatch):
+    import round15_stage2 as r2
+    from types import SimpleNamespace
+    monkeypatch.setattr(r2, "plan_words", lambda words, model, vocab: dict(weights=[1.] * len(words)))
+
+    def material(job, clip, pools, *, loaded, load, rule, timing, fractions, margin, tighten, records):
+        fill = loaded[records[0]["sign"]][0]
+        return dict(segments=[dict(word=w, sign=r["sign"], corpus=r["corpus"], lo=1, hi=8 if fill == "noquant" else 9, reason="entry") for w, r in zip(job["words"], records)])
+    monkeypatch.setattr(r2, "oracle_material", material)
+    monkeypatch.setattr("signtranslator.generation.composition_v2.predicted_seconds", lambda duration, text: 40 / 24.)
+
+    class Real:
+        def of(self, entry):
+            return dict(sign=f"r-{entry}", corpus="wlasl-text-r6"), entry
+    ctx = SimpleNamespace(plan_model=None, vocab=None, fractions=None, model=None, duration=None)
+    with pytest.raises(SystemExit, match="another cut"):
+        X.oracle_clip(stored_row(composition_words=["a"]), ctx, Real(), lambda fill, r, st, e: [fill] * 20, 55, lambda m, j, sec, sid: FakeState(int(round(sec * 24))))
+
+
+def test_an_empty_row_reads_as_the_blank_at_the_forms_length():
+    from tests.test_path_read import monocular_state
+    ref = monocular_state(0, frames=30)
+    blank = X.load_built(Path("/nonexistent"), "oracle", 1, "nearest_predicted", dict(empty=True), ref, 47)
+    assert len(blank.timestamps) == 47
+
+
+def test_build_notes_carry_the_non_gating_alert_and_refuse_other_builds(tmp_path):
+    good = dict(code_digest="d", declared_read=True, reproduced=True, notes=["3 of 494 non-empty clips ... non-gating"])
+    (tmp_path / "build-oracle-1.json").write_text(json.dumps(good))
+    (tmp_path / "build-official.json").write_text(json.dumps(dict(good, notes=[])))
+    paths = [str(tmp_path / "build-oracle-1.json"), str(tmp_path / "build-official.json")]
+    assert X.build_notes(paths, "d", True) == ["build-oracle-1: 3 of 494 non-empty clips ... non-gating"]
+    for bad in (dict(good, code_digest="e"), dict(good, declared_read=False), dict(good, reproduced=False)):
+        (tmp_path / "x.json").write_text(json.dumps(bad))
+        with pytest.raises(SystemExit, match="not a passed build"):
+            X.build_notes([str(tmp_path / "x.json")], "d", True)
+
+
+# ---- merge alerts and refusals -----------------------------------------------------------------------------------------------------
+
+def test_merge_alerts_at_their_edges():
+    reads = synthetic_reads()
+    assert X.merge_alerts(reads, 475, True) == []
+    assert X.merge_alerts(reads, 474, True) == ["474 shared clips, under 475"]
+    assert X.SHARED_FLOOR == 475
+    tie = dict(reads, blank=dict(reads["blank"], hypotheses=list(reads["real_two_view"]["hypotheses"])))
+    assert X.merge_alerts(tie, 500, True) == ["blank reads at or above real two-view"]         # at: inclusive
+    assert X.merge_alerts(tie, 10, False) == []                                                # a smoke alerts nothing
+
+
+def test_merge_reads_only_the_clips_every_form_shares(tmp_path):
+    reads = synthetic_reads()
+    reads["d2_oracle_nearest_predicted"] = X.restrict(reads["d2_oracle_nearest_predicted"], [f"s{i}" for i in range(11)])
+    write_reads(tmp_path / "f", reads)
+    assert X.main(["merge", "--instrument", "v1", "--out-dir", str(tmp_path / "f"), "--output-file", str(tmp_path / "r.json")]) == 0
+    report = json.loads((tmp_path / "r.json").read_text())
+    assert report["clips"] == dict(list=12, shared=11) and report["measures"]["delta_r"]["clips"] == 11
+
+
+def test_merge_refuses_a_smoke_mixed_with_a_declared_form_or_another_rule(tmp_path):
+    reads = synthetic_reads()
+    write_reads(tmp_path / "a", dict(reads, d1_oracle_nearest_true=dict(reads["d1_oracle_nearest_true"], declared_read=True)))
+    with pytest.raises(SystemExit, match="smoke mixed"):
+        X.main(["merge", "--instrument", "v1", "--out-dir", str(tmp_path / "a"), "--output-file", str(tmp_path / "r.json")])
+    write_reads(tmp_path / "b", dict(reads, d1_oracle_nearest_true=dict(reads["d1_oracle_nearest_true"], rule_sha256="0" * 64)))
+    with pytest.raises(SystemExit, match="another rule"):
+        X.main(["merge", "--instrument", "v1", "--out-dir", str(tmp_path / "b"), "--output-file", str(tmp_path / "r.json")])
+
+
+def test_the_verdict_refuses_mixed_code_rules_or_builds(tmp_path):
+    def files(*reports):
+        out = []
+        for i, r in enumerate(reports):
+            path = tmp_path / f"r{len(list(tmp_path.iterdir()))}-{i}.json"
+            path.write_text(json.dumps(r))
+            out.append(str(path))
+        return out
+    with pytest.raises(SystemExit, match="different code"):
+        X.main(["verdict", "--reports", *files(declared_report("v1", CANDIDATE), declared_report("parent", CANDIDATE, digest="e")), "--output-file", str(tmp_path / "v.json")])
+    with pytest.raises(SystemExit, match="another rule"):
+        X.main(["verdict", "--reports", *files(declared_report("v1", CANDIDATE), dict(declared_report("parent", CANDIDATE), rule_sha256="0" * 64)), "--output-file", str(tmp_path / "v.json")])
+    build = tmp_path / "build-oracle-2.json"
+    build.write_text(json.dumps(dict(code_digest="d", declared_read=True, reproduced=True, notes=["2 of 494 ... non-gating"])))
+    assert X.main(["verdict", "--reports", *files(declared_report("v1", CANDIDATE), declared_report("parent", CANDIDATE)), "--builds", str(build), "--output-file", str(tmp_path / "v.json")]) == 0
+    verdict = json.loads((tmp_path / "v.json").read_text())
+    assert verdict["outcome"]["decision"] == "candidate" and verdict["notes"] == ["build-oracle-2: 2 of 494 ... non-gating"]      # the alert does not gate
+    assert verdict["rule_sha256"] == X.rule_sha256() and verdict["display"]["v1"]["delta_o"]["likelihood"]["point"] == -.03
+
+
+def test_the_code_digest_covers_the_job_variant_motion_and_the_rule(monkeypatch):
+    assert X.EXTRA_FILES == (X.JOB_FILE, "scripts/w5/variant_motion.py", "reports/tok_rt_rule.md")
+    seen = {}
+    monkeypatch.setattr(X.provenance, "code_digest", lambda extra_files=(): seen.setdefault("files", extra_files) and "z" * 64)
+    X.code_digest.cache_clear()
+    try:
+        assert X.code_digest() == "z" * 64 and seen["files"] == X.EXTRA_FILES
+    finally:
+        X.code_digest.cache_clear()
+    assert X.rule_sha256() == hashlib.sha256(X.RULE.read_bytes()).hexdigest()
+
+
+# ---- preflight: write-once prefix, reading twice, the rerun cause ------------------------------------------------------------------
+
+def test_preflight_refuses_any_key_outside_the_kept_folders(tmp_path):
+    from signtranslator.data.text_motion_dataset import DirectoryStore
+    store = DirectoryStore(tmp_path / "store")
+    for key in ("D/smoke/1/verdict.json", "D/logs/1.log", "D/partial/1/smoke-1/report-v1.json"):
+        store.put(key, json.dumps(dict(declared_read=False)).encode())
+    X.check_rerun(store, "D", "D/void", "d" * 64, None, tmp_path / "out")
+    for stray in ("D/verdict.json", "D/d20/report-v1.json", "D/build/build-official.json", "D/smokey/x.json"):
+        store.put(stray, b"{}")
+        with pytest.raises(SystemExit, match="stands outside"):
+            X.check_rerun(store, "D", "D/void", "d" * 64, "a cause", tmp_path / "out")
+        (tmp_path / "store" / stray).unlink()
+    assert not (tmp_path / "out" / "rerun.json").exists()
+
+
+def test_a_rerun_needs_a_cause_after_a_void_or_a_declared_v1_read(tmp_path):
+    from signtranslator.data.text_motion_dataset import DirectoryStore
+    store = DirectoryStore(tmp_path / "store")
+    out = tmp_path / "out"
+    store.put(f"D/void/parent-{'e' * 64}.json", b"{}")                                 # another code's void
+    with pytest.raises(SystemExit, match="--rerun-cause"):
+        X.check_rerun(store, "D", "D/void", "d" * 64, None, out)
+    with pytest.raises(SystemExit, match="blank"):
+        X.check_rerun(store, "D", "D/void", "d" * 64, "  ", out)
+    X.check_rerun(store, "D", "D/void", "d" * 64, "the parent's control missed: fixed X", out)
+    first = json.loads((out / "rerun.json").read_text())
+    assert first["cause"] == "the parent's control missed: fixed X" and first["voided"] == [f"D/void/parent-{'e' * 64}.json"] and first["rule_sha256"] == X.rule_sha256()
+    X.check_rerun(store, "D", "D/void", "d" * 64, "another cause", out)                 # written once
+    assert json.loads((out / "rerun.json").read_text()) == first
+    store.put(f"D/void/build-official-{'d' * 64}.json", b"{}")                         # this code's own void: never again, cause or not
+    with pytest.raises(SystemExit, match="void"):
+        X.check_rerun(store, "D", "D/void", "d" * 64, "a cause", tmp_path / "out2")
+    clean = DirectoryStore(tmp_path / "clean")
+    for key, declared in (("D/partial/1/d20/report-v1.json", True), ("D/partial/2/d20/verdict.json", True)):
+        clean.put(key, json.dumps(dict(declared_read=declared)).encode())
+        with pytest.raises(SystemExit, match="1 declared v1 reports or verdicts"):
+            X.check_rerun(clean, "D", "D/void", "d" * 64, None, tmp_path / "out3")
+        X.check_rerun(clean, "D", "D/void", "d" * 64, "the job stopped after v1: Y", tmp_path / f"out-{key[10]}")
+        assert json.loads((tmp_path / f"out-{key[10]}" / "rerun.json").read_text())["declared_v1_seen"] == [key]
+        (tmp_path / "clean" / key).unlink()
+    clean.put("D/partial/3/d20/report-parent.json", json.dumps(dict(declared_read=True)).encode())       # not v1's
+    clean.put("D/partial/3/smoke-3/report-v1.json", json.dumps(dict(declared_read=False)).encode())      # a smoke's
+    X.check_rerun(clean, "D", "D/void", "d" * 64, None, tmp_path / "out4")
+    assert not (tmp_path / "out4" / "rerun.json").exists()
+
+
+def test_preflight_refuses_a_finished_read_and_an_undeclared_rule(tmp_path, monkeypatch):
+    from signtranslator.data.text_motion_dataset import DirectoryStore
+    store = DirectoryStore(tmp_path / "store")
+    monkeypatch.setattr("train_text_to_motion.make_store", lambda spec: store)
+    monkeypatch.setattr(X, "code_digest", lambda: "d" * 64)
+    argv = ["preflight", "--final-key", "E/verdict.json", "--void-prefix", "D/void", "--prefix", "D", "--out-dir", str(tmp_path / "out"), "--declared-sha", "x"]
+    with pytest.raises(SystemExit):
+        X.main(argv)                                                                     # the committed rule is not declared, or not this sha
+    monkeypatch.setattr(X, "check_declared", lambda sha: "r" * 64)
+    assert X.main(argv) == 0
+    store.put("E/verdict.json", b"{}")                                                   # the final key, wherever it is
+    with pytest.raises(SystemExit, match="finished"):
+        X.main(argv)

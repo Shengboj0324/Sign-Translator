@@ -3,14 +3,19 @@
 #
 #   SMOKE=1 bash runpod/fleet/tok_rt_read.sh                            the smoke only: 5 c02 train clips (and the first 5 D20 sentences' stored words) through every build, form and instrument
 #   TOK_DECLARED=<sha256 of reports/tok_rt_rule.md> bash runpod/fleet/tok_rt_read.sh     the smoke, then D20
+#   RERUN_CAUSE="<what was wrong, what the new code changes>"     needed after any void, or any declared v1 report or verdict under $D/partial/ (written once)
 #
-# Request ONE NVIDIA L40S (the stored reads were read on one; `inputs` refuses any other type), at most $5/h all in. BUDGET_SECONDS (default 3 h) is checked before every spending step; a step started
-# just under it can run READ_TIMEOUT (1 h) more, so the worst case is about 4 h, about $4.50 at $1.11/h. Estimated (not measured on a pod): builds 20-25 min (6 processes), about 40 min of reads per instrument, about 3 h and $2.60-3.90 in all; v1 and the parent finish by about 2.2 h, so the budget would cut the mirror (report only) first. A full run refuses unless TOK_DECLARED is the SHA-256 of the committed, declared rule.
+# Request ONE NVIDIA L40S (the stored reads were read on one; `inputs` refuses any other type), at most $5/h all in. BUDGET_SECONDS (default 3 h) is checked before every spending step. Every step has
+# its own timeout (reads READ_TIMEOUT 1 h, builds BUILD_TIMEOUT 1 h, control CONTROL_TIMEOUT 15 min, merge, check and verdict MERGE_TIMEOUT 10 min each, every upload UPLOAD_TIMEOUT 10 min, each plus a
+# 60 s kill grace). True worst case: a read started just under the budget runs 1 h more, then control or merge and check, the verdict and the uploads: about 4.5-5 h, about $5.00-5.55 at $1.11/h.
+# Estimated (not measured on a pod): builds 20-25 min (6 processes), about 40 min of reads per instrument, about 3 h and $2.60-3.90 in all; v1 and the parent finish by about 2.2 h, so the budget would
+# cut the mirror (report only) first. A full run refuses unless TOK_DECLARED is the SHA-256 of the committed, declared rule.
 # Builds first (monocular, official composition, oracle draws 1-4; BUILD_PROCS at a time): a build whose control misses voids the whole read (status 3), nothing is read. Then v1 reads first. Per
 # instrument: its control forms, then its control (a miss voids that instrument's read, status 3, and no new form follows on it), then the new forms, merge and check.
 # A void v1 stops the job (status 3): v1 decides, so nothing follows. A void or failed parent or mirror is recorded and the job goes on; the verdict names it, and the job ends with status 3 (void) or 1
 # (failed) after uploading. Built states stay on this pod's disk ($W/built, $W/smoke-built) and are never uploaded; their indexes (hashes, rows, controls) are. The pod is deleted after the job.
-# Outputs are write-once under $D; a failure uploads the work so far to $D/partial/<UTC>/. Ends with TOK-RT-READ-DONE <status> (0 done, 1 failed, 2 the smoke stopped the job, 3 a read is void: do not retry).
+# Outputs are write-once under $D; a failure (a void or failed build included) uploads the work so far to $D/partial/<UTC>/ only. Preflight refuses if any key stands under $D outside smoke/,
+# partial/, logs/ and void/. Ends with TOK-RT-READ-DONE <status> (0 done, 1 failed, 2 the smoke stopped the job, 3 a read is void: do not retry).
 [ -f "${R2ENV:-/root/r2env.sh}" ] && source "${R2ENV:-/root/r2env.sh}"
 export PATH=${VENV_BIN:-/root/venv/bin}:$PATH
 THREADS=${THREADS:-8}
@@ -30,6 +35,9 @@ BUDGET_SECONDS=${BUDGET_SECONDS:-10800}
 STEP_TIMEOUT=${STEP_TIMEOUT:-1800}
 READ_TIMEOUT=${READ_TIMEOUT:-3600}
 BUILD_TIMEOUT=${BUILD_TIMEOUT:-3600}
+CONTROL_TIMEOUT=${CONTROL_TIMEOUT:-900}
+MERGE_TIMEOUT=${MERGE_TIMEOUT:-600}
+UPLOAD_TIMEOUT=${UPLOAD_TIMEOUT:-600}
 BUILD_PROCS=${BUILD_PROCS:-6}
 MIN_FREE_GB=${MIN_FREE_GB:-20}
 MODEL=$W/model.json
@@ -47,6 +55,7 @@ step() {
 }
 alert() { step echo "ALERT $*" || true; }
 run() { step timeout -k 60 "$STEP_TIMEOUT" python $T "$@"; }
+run_in() { local limit=$1; shift; step timeout -k 60 "$limit" python $T "$@"; }
 run_read() { step timeout -k 60 "$READ_TIMEOUT" python $T read "$@"; }
 
 # the budget and the disk, checked before every spending step
@@ -63,9 +72,9 @@ finish() {
   local status=$?
   trap - EXIT
   if [ "$status" != 0 ] && [ -d "$W/out" ]; then
-    timeout -k 60 "$STEP_TIMEOUT" python $T upload --partial --out-dir "$W/out" --prefix "$D/partial/$TS" || alert "partial upload failed"
+    timeout -k 60 "$UPLOAD_TIMEOUT" python $T upload --partial --out-dir "$W/out" --prefix "$D/partial/$TS" || alert "partial upload failed"
   fi
-  timeout -k 60 "$STEP_TIMEOUT" python $T upload-log --file "$LOG" --key "$D/logs/$TS.log" || echo "ALERT log upload failed"
+  timeout -k 60 "$UPLOAD_TIMEOUT" python $T upload-log --file "$LOG" --key "$D/logs/$TS.log" || echo "ALERT log upload failed"
   echo "TOK-RT-READ-DONE $status"
   exit "$status"
 }
@@ -106,14 +115,14 @@ instrument() {
   local name=$1 dir=$2 built=$3 smoke=$4 report=$5
   guard || return 1
   run_read --instrument "$name" --forms control --built "$built" --out-dir "$dir" --resume $smoke $COMMON || { alert "$name: control forms failed"; return 1; }
-  run control --instrument "$name" --out-dir "$dir" --void-prefix "$D/void"
+  run_in "$CONTROL_TIMEOUT" control --instrument "$name" --out-dir "$dir" --void-prefix "$D/void"
   local control=$?
   [ "$control" != 3 ] || { alert "$name: the control failed: its read is void, do not retry"; return 3; }
   [ "$control" = 0 ] || { alert "$name: the control did not run"; return 1; }
   guard || return 1
   run_read --instrument "$name" --forms new --built "$built" --out-dir "$dir" --resume $smoke $COMMON || { alert "$name: the new forms failed"; return 1; }
-  run merge --instrument "$name" --out-dir "$dir" --output-file "$report" || { alert "$name: merge failed"; return 1; }
-  run check --report "$report" || { alert "$name: check failed: its report stands, read it as broken"; return 1; }
+  run_in "$MERGE_TIMEOUT" merge --instrument "$name" --out-dir "$dir" --output-file "$report" || { alert "$name: merge failed"; return 1; }
+  run_in "$MERGE_TIMEOUT" check --report "$report" || { alert "$name: check failed: its report stands, read it as broken"; return 1; }
   return 0
 }
 
@@ -130,8 +139,8 @@ for name in $INSTRUMENTS; do
   instrument "$name" "$S/$name" "$W/smoke-built" "--smoke-train 5" "$S/report-$name.json" || { alert "smoke of $name failed"; done_ 2; }
   reports+=("$S/report-$name.json")
 done
-run verdict --reports "${reports[@]}" --output-file "$S/verdict.json" || { alert "smoke verdict failed"; done_ 2; }
-run upload --out-dir "$S" --prefix "$D/smoke/$TS" || { alert "smoke upload failed"; done_ 2; }
+run_in "$MERGE_TIMEOUT" verdict --reports "${reports[@]}" --builds "$S"/build/*.json --output-file "$S/verdict.json" || { alert "smoke verdict failed"; done_ 2; }
+run_in "$UPLOAD_TIMEOUT" upload --out-dir "$S" --prefix "$D/smoke/$TS" || { alert "smoke upload failed"; done_ 2; }
 if [ "${SMOKE:-0}" = 1 ]; then
   step echo "SMOKE done"
   done_ 0
@@ -139,14 +148,15 @@ fi
 
 # ---- the read: D20, only under the declared rule ----------------------------------------------------------------------------------
 [ -n "${TOK_DECLARED:-}" ] || { alert "TOK_DECLARED is not set: no full read without the declared rule's SHA-256"; done_ 1; }
-run preflight --final-key "$D/verdict.json" --void-prefix "$D/void" --declared-sha "$TOK_DECLARED" || { alert "preflight refused"; done_ 1; }
 R=$W/out/d20
+cause=()
+[ -n "${RERUN_CAUSE:-}" ] && cause=(--rerun-cause "$RERUN_CAUSE")
+run preflight --final-key "$D/verdict.json" --void-prefix "$D/void" --prefix "$D" --out-dir "$R" --declared-sha "$TOK_DECLARED" ${cause[@]+"${cause[@]}"} || { alert "preflight refused"; done_ 1; }
 builds "$W/built" "$R/build" "" "--void-prefix $D/void"
 status=$?
 if [ "$status" != 0 ]; then
   [ "$status" = 3 ] && alert "a build's control missed: the whole read is void, do not retry"
-  run upload --out-dir "$R" --prefix "$D" || alert "upload of the builds failed"
-  done_ "$status"
+  done_ "$status"           # the exit trap uploads the work so far to $D/partial/$TS only
 fi
 reports=()
 voids=()
@@ -167,8 +177,8 @@ for name in $INSTRUMENTS; do
     fails+=("$name")
   fi
 done
-run verdict --reports "${reports[@]}" --void ${voids[@]+"${voids[@]}"} --failed ${fails[@]+"${fails[@]}"} --output-file "$R/verdict.json" || { alert "verdict failed"; done_ 1; }
-run upload --out-dir "$R" --prefix "$D" || { alert "upload failed"; done_ 1; }
+run_in "$MERGE_TIMEOUT" verdict --reports "${reports[@]}" --void ${voids[@]+"${voids[@]}"} --failed ${fails[@]+"${fails[@]}"} --builds "$R"/build/*.json --output-file "$R/verdict.json" || { alert "verdict failed"; done_ 1; }
+run_in "$UPLOAD_TIMEOUT" upload --out-dir "$R" --prefix "$D" || { alert "upload failed"; done_ 1; }
 step echo "spent $(( $(date +%s) - STARTED )) s of $BUDGET_SECONDS"
 [ "${#voids[@]}" = 0 ] || done_ 3
 [ "${#fails[@]}" = 0 ] || done_ 1
