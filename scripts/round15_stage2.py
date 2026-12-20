@@ -158,6 +158,19 @@ def plan_words(entries, model, vocab, *, rows=(), trace=()) -> dict:
                 weights=[w for w, _ in weights], weight_sources=[s for _, s in weights])
 
 
+def attach_groups(plans, groups) -> list[dict]:
+    """Phase-3 spelling (``vocabulary_expansion.words_and_groups``; ``round15_compose_eval.spelling_groups``): each plan
+    with its sentence's word groups, set only when the sentence has a spelled word (a plan without one is returned
+    unchanged, so its jobs and frame plans are the official ones). The groups must fit the plan's entries."""
+    out = []
+    for plan, g in zip(plans, groups, strict=True):
+        g = list(g)
+        if len(g) != len(plan["entries"]):
+            raise ValueError("the groups do not fit the plan's entries")
+        out.append(dict(plan, groups=g) if any(x is not None for x in g) else plan)
+    return out
+
+
 def stage1_durations(variant, words, vocab, reference_seconds, overlap) -> list[float]:
     """Stage 1's fitted durations of a job (``round15_compositional.plan_durations``: in proportion to the words'
     typical isolated durations, 0.3 s floor, crossfade joins' overlap added for crossfade and the oracle)."""
@@ -172,7 +185,7 @@ def frame_plan(targets, reference_seconds, model, total_fit, gap_seconds=None) -
                        t["lead_share"])
 
 
-PER_WORD = ("words", "generate", "targets", "weights", "durations", "seeds")
+PER_WORD = ("words", "generate", "targets", "weights", "durations", "seeds", "groups")   # groups: spelling jobs only
 
 
 def plan_jobs(variants, plans, content_perm, orders, *, seconds=None, vocab=None, timing: str = "asllrp",
@@ -200,7 +213,7 @@ def plan_jobs(variants, plans, content_perm, orders, *, seconds=None, vocab=None
                 matched = jobs[(v, "", i)] = job(v, plan, i, word_seeds(i, len(words)), "matched")
                 o = orders[i]
                 jobs[(v, "/shuffled", i)] = None if v != "core_chained" else dict(
-                    matched, **{k: [matched[k][j] for j in o] for k in PER_WORD})
+                    matched, **{k: [matched[k][j] for j in o] for k in PER_WORD if k in matched})
             other = plans[content_perm[i]]
             jobs[(v, "/mismatched_words", i)] = job(v, other, i, word_seeds(i, len(other["entries"]), mismatched=True),
                                                     "mismatched_words") if other["entries"] else None
@@ -218,6 +231,18 @@ def _fitted(job, planned, model, reference_seconds) -> dict:
     from signtranslator.generation.vocabulary_expansion import spelled_fitted_plan
     return spelled_fitted_plan(weights, [job["groups"][k] for k in planned], cg.gap_ratio(model["timing"]),
                                reference_seconds)
+
+
+def _squeeze_natives(job, idx, parts, plan) -> list[int]:
+    """The native frame counts ``cap_core_squeeze`` compares each planned core with: the core clip's frames, except
+    that a spelled word's letter (phase-3 spelling, ``job["groups"]``) is exempt from the cap (its native count is set
+    to its planned frames, so the cap never raises it): letters run at the declared letter timing, not at a word's
+    squeeze. Without groups this is the cores' frame counts, as before."""
+    natives = [len(c.timestamps) for c in parts["cores"]]
+    groups = job.get("groups")
+    if groups is None:
+        return natives
+    return [int(plan["cores"][j]) if groups[k] is not None else natives[j] for j, k in enumerate(idx)]
 
 
 def render_form(material, job, reference_seconds, model, *, timing: str, total_fit: str = "pad", order=None,
@@ -262,7 +287,7 @@ def render_form(material, job, reference_seconds, model, *, timing: str, total_f
         if keep_frames:
             plan = dict(plan, cores=[plan["cores"][k] for k in idx])
         if squeeze_cap is not None:
-            plan = cg.cap_core_squeeze(plan, [len(c.timestamps) for c in parts["cores"]], squeeze_cap)
+            plan = cg.cap_core_squeeze(plan, _squeeze_natives(job, idx, parts, plan), squeeze_cap)
         state = render(parts, plan, sample_id=sample_id, bridge_mode=bridge)
         return state, dict(plan, **({"space": info} if info else {}), bridge=bridge)
     from signtranslator.generation import compositional_grammar as cg
@@ -289,7 +314,7 @@ def render_form(material, job, reference_seconds, model, *, timing: str, total_f
     if keep_frames:
         plan = dict(plan, cores=[plan["cores"][k] for k in idx])
     if squeeze_cap is not None:
-        plan = cg.cap_core_squeeze(plan, [len(c.timestamps) for c in parts["cores"]], squeeze_cap)
+        plan = cg.cap_core_squeeze(plan, _squeeze_natives(job, idx, parts, plan), squeeze_cap)
     return render(parts, plan, sample_id=sample_id), plan
 
 

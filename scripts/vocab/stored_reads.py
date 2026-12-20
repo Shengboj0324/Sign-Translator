@@ -45,7 +45,7 @@ PHASE_A = {
     P + "comp-a__cache-a3-top30-nogains__index.json": "2d614f416abf2d7558c36b7ba117d6042aac81be31373f31878654dab2dfff5c",
     "training-runs__sign-recognizer-v2__run.json": "0dfd334b50f5f2cadc0e2857387e29e5f6b2916d9d279886c19e16692ab9a952",
 }
-A5 = {
+A5 = {  # local names of round20/phase3-local/data/ (formerly the session's phase3/data)
     "draw1-attempt1-margin0-shard0.json": "2f3146080818fa3dd728f0522a5d37ea1adf086c575541e63f819f7f602a30c1",
     "draw1-attempt1-top10-shard0.json": "7f545cd7b29057bc77043ea7c40a46721a92cfcb71114b234dd534db560359e6",
     "draw2-attempt1-margin0-shard0.json": "fe4b1b21136f125fb877a4d2d3f3c0e009b3e86d36710524b682bff3b4b400ac",
@@ -152,7 +152,7 @@ def a1(phase_a: Path, labels) -> dict:
     d, X, n_added, ratios, d_ratio = [], [], [], [], []
     shared_spot = [0, 0, 0]
     added_spot = [0, 0]
-    added_types = collections.Counter()
+    added_types, removed_types = collections.Counter(), collections.Counter()
     for x, y in zip(a, b):
         ca, cb = collections.Counter(x["entries"]), collections.Counter(y["entries"])
         add, rem = cb - ca, ca - cb
@@ -163,6 +163,7 @@ def a1(phase_a: Path, labels) -> dict:
                   sum(v for e, v in add.items() if " " not in e and e not in FUNCTION_WORDS),
                   sum(v for e, v in add.items() if " " in e), sum(rem.values())])
         added_types.update(add)
+        removed_types.update(rem)
         fa = set(((x["spotting"].get(F_TRUE) or {}).get("own") or {}).get("found") or {})
         fb = set(((y["spotting"].get(F_TRUE) or {}).get("own") or {}).get("found") or {})
         shared = set(x["entries"]) & set(y["entries"])
@@ -204,6 +205,7 @@ def a1(phase_a: Path, labels) -> dict:
         added=dict(types=len(added_types), occurrences=int(sum(added_types.values())),
                    labelled_share=round(labelled_occ / sum(added_types.values()), 4),
                    top=added_types.most_common(25)),
+        removed=dict(occurrences=int(sum(removed_types.values())), top=removed_types.most_common(15)),
         v2_spotting=dict(shared_labelled_words=shared_spot[0], shared_spotted_r10=round(shared_spot[1] / shared_spot[0], 4),
                          shared_spotted_r14b=round(shared_spot[2] / shared_spot[0], 4),
                          added_labelled_words=added_spot[0], added_spotted_r14b=round(added_spot[1] / max(added_spot[0], 1), 4)),

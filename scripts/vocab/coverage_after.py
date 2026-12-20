@@ -6,12 +6,14 @@ D20's texts come from ``round20/d20.json``; the official vocabulary is r10 (``ro
 isolated corpus it holds) that r10 lacks; the spelling lexicon is How2Sign *train* texts of the r10 mix (never val,
 C20, the reserve, test or c00). Recogniser v2's label list says which candidates the gate can check at all (G0).
 
-Tiers (each the official selection plus): free fixes (contractions, digits); free fixes + every candidate (no gate,
+Free-fix targets must pass the gate's G1 on stored samples (v3d R5 >= 0.5 over the eight A5 draws of D20's r10 cache);
+"we" (R5 0.133) does not. Tiers (each the official selection plus): free fixes (contractions, digits), with and
+without that G1 restriction; free fixes + every candidate (no gate,
 the ceiling); free fixes + labelled candidates only (the most the gate can admit); each of those + spelling (names
 only, the default) and + spelling of names and rare words with no known gloss (r14b entries, ASL-LEX 2.0 entry and
 lemma IDs; gloss lists only, no motion), all with the 12-letter sentence budget.
 
-Usage: python scripts/vocab/coverage_after.py --r10 M --r14b M --d20 J --labels RUN.json --asllex CSV --out OUT.json
+Usage: python scripts/vocab/coverage_after.py --r10 M --r14b M --d20 J --labels RUN.json --asllex CSV --a5 DIR --out OUT.json
 """
 from __future__ import annotations
 
@@ -40,6 +42,29 @@ def load(path: Path, pin: str):
     return json.loads(raw)
 
 
+A5_CACHE_PINS = {
+    1: "b28be9113ccfef0bfe1c315b381a2d2cb2b1f404114f25e08f5c7d2671203120",
+    2: "2465289c5a44a97890900f7f2d73e33c1414da9f6d221df902410b0717d6426b",
+    3: "7519118cba5d5c2343433cf3d5c72af1b34ae75dd10ba91042ad13faa90a47de",
+    4: "275ccf26c1767fb9c25e9558e38aac615996e8150b364e897d0caee755adb6a1",
+    5: "f1a6b9c8ef3ba6ecd071308168ad094c6abb96cea47aec37a19c410d0dd380a9",
+    6: "4340d317f345a675fdf5b1915903fb19a4d358ab260fdb8f523033613939b03c",
+    7: "5bc94c6995da5fb87473fb1bc1adccae1ffc5ff0dcab64d4c8f0b48a8bac1569",
+    8: "33d4cac4a9dc12b8ee3f917e16c17e810b7eb45d32eda817658548beb54beb21",
+}
+
+
+def stored_r5(a5: Path) -> dict:
+    """{r10 entry: v3d R5 over the eight A5 draws' 16 samples each} for D20's labelled cached entries."""
+    from signtranslator.generation.vocabulary_expansion import r5
+    ranks = collections.defaultdict(list)
+    for k, pin in A5_CACHE_PINS.items():
+        for e in load(a5 / f"draw{k}-cache__attempt1__index.json", pin)["entries"]:
+            if e.get("ranks"):
+                ranks[e["entry"]] += e["ranks"]
+    return {e: r5(v) for e, v in ranks.items()}
+
+
 def label_of(entry: str, labels) -> str | None:
     words = entry.upper().split()
     for form in (" ".join(words), "".join(words), "-".join(words)):
@@ -53,23 +78,24 @@ def label_of(entry: str, labels) -> str | None:
 STORED_REFUSALS = frozenset({"or", "so", "you", "your", "at", "our", "way", "need"})
 
 
-def tiers(texts, r10, candidates, labelled, lexicon, no_sign) -> dict:
+def tiers(texts, r10, candidates, labelled, lexicon, no_sign, fix_targets) -> dict:
     from signtranslator.generation.vocabulary_expansion import expanded_selection, expansion_statistics, words_and_groups
-    free = dict(contractions=True, digits=True)
-    spell = dict(spelling=dict(lexicon=lexicon))                                    # names only, 12-letter budget
+    raw = dict(contractions=True, digits=True)                                       # every official entry allowed
+    free = dict(raw, fix_targets=fix_targets)                                       # targets passing G1 (stored R5)
+    spell = dict(spelling=dict(lexicon=lexicon, no_sign=no_sign))                   # names only, 12-letter budget
     spell_rare = dict(spelling=dict(lexicon=lexicon, rare=True, no_sign=no_sign))   # + rare words with no known gloss
+    refused = {e: v for e, v in labelled.items() if e not in STORED_REFUSALS}
     settings = {
         "official": {},
+        "free_fixes_without_G1": raw,
         "free_fixes": free,
         "free_fixes+all_candidates (ceiling, no gate)": dict(free, extra_vocab=candidates),
         "free_fixes+labelled_candidates (most the gate can admit)": dict(free, extra_vocab=labelled),
-        "free_fixes+labelled_candidates_minus_stored_refusals (projection)": dict(
-            free, extra_vocab={e: v for e, v in labelled.items() if e not in STORED_REFUSALS}),
+        "free_fixes+labelled_candidates_minus_stored_refusals (projection)": dict(free, extra_vocab=refused),
         "free_fixes+spelling": dict(free, **spell),
+        "free_fixes+labelled_candidates_minus_stored_refusals+spelling": dict(free, extra_vocab=refused, **spell),
         "free_fixes+labelled_candidates+spelling": dict(free, extra_vocab=labelled, **spell),
-        "free_fixes+all_candidates+spelling": dict(free, extra_vocab=candidates, **spell),
         "free_fixes+spelling_names_and_rare": dict(free, **spell_rare),
-        "free_fixes+labelled_candidates+spelling_names_and_rare": dict(free, extra_vocab=labelled, **spell_rare),
     }
     out = {}
     for name, opts in settings.items():
@@ -101,10 +127,11 @@ def tiers(texts, r10, candidates, labelled, lexicon, no_sign) -> dict:
 
 def main(argv=None) -> None:
     from signtranslator.generation.compositional import ROUND15_CORPORA, isolated_corpora, normalise, training_vocabulary
-    from signtranslator.generation.vocabulary_expansion import spelling_lexicon
+    from signtranslator.generation.vocabulary_expansion import GATE, spelling_lexicon
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     for a in ("r10", "r14b", "d20", "labels", "asllex"):
         p.add_argument(f"--{a}", required=True, type=Path)
+    p.add_argument("--a5", required=True, type=Path, help="the eight A5 r10 cache indexes (draw<K>-cache__attempt1__index.json)")
     p.add_argument("--out", required=True, type=Path)
     args = p.parse_args(argv)
     m10, m14 = load(args.r10, PINS["r10"]), load(args.r14b, PINS["r14b"])
@@ -131,10 +158,14 @@ def main(argv=None) -> None:
     rows = list(csv.DictReader(io.StringIO(raw.decode("latin-1"))))
     no_sign = set(r14) | {gl(r["EntryID"]) for r in rows} | {gl(r["LemmaID"]) for r in rows}
     texts = [r["text"] for r in d20["records"]]
+    r5 = stored_r5(args.a5)
+    fix_targets = {e for e, v in r5.items() if v >= GATE["v3d_r5"]}
     report = dict(kind="phase3-vocab-coverage", set="D20", sentences=len(texts), r10_entries=len(r10),
                   r14b_entries=len(r14), candidates=len(candidates), labelled_candidates=len(labelled),
                   spelling_lexicon=dict(train_texts=len(train), words=len(lexicon["counts"])),
-                  d20_tokens=sum(len(normalise(t)) for t in texts), tiers=tiers(texts, r10, candidates, labelled, lexicon, no_sign),
+                  d20_tokens=sum(len(normalise(t)) for t in texts), tiers=tiers(texts, r10, candidates, labelled, lexicon, no_sign, fix_targets),
+                  fix_targets=dict(rule=f"stored v3d R5 >= {GATE['v3d_r5']} over the 8 A5 draws (G1); unlabelled or "
+                                   "uncached entries wait for the gate job", passing=len(fix_targets), measured=len(r5)),
                   no_sign_glosses=len(no_sign))
     args.out.write_text(json.dumps(report, indent=1) + "\n")
     for name, st in report["tiers"].items():
