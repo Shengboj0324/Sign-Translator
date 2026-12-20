@@ -565,9 +565,9 @@ def test_resuming_reuses_every_stored_key_and_never_rewrites_one(tmp_path):
     code, out, commands = job(tmp_path, stored=stored)
     done = runs(commands)
     assert code == 0
-    # a stored check: a 5-clip recheck under a stamped key, then the draws
-    assert "-recheck-" in done[0] and "--clips 5 " in done[0] and "--first 5 " in done[1] and kind(done[2]) == "w5_pod_check"
-    assert "--clips 5 " in done[2] and not any("pod0-attempt1-check-shard0" in c for c in done)
+    # a stored check: a 32-clip recheck (one whole translator batch) under a stamped key, then the draws
+    assert "-recheck-" in done[0] and "--clips 32 " in done[0] and "--first 32 " in done[1] and kind(done[2]) == "w5_pod_check"
+    assert "--clips 32 " in done[2] and not any("pod0-attempt1-check-shard0" in c for c in done)
     shards = [c for c in done if kind(c) == "cache run" and f"draw{k}-cache/attempt1 " in c]
     assert sorted(c.split("--shard ")[1].split()[0] for c in shards) == ["0", "2"]
     # a stored index: no cache work; a stored shard of an arm: only its merge; a stored merged arm: nothing
@@ -633,12 +633,14 @@ def test_the_smoke_is_pod_0_draw_9_on_five_clips_and_no_verdict(tmp_path):
     code, out, commands = job(tmp_path, smoke=True, gpu=False)
     assert code == 0
     done = runs(commands)
-    assert all("--clips 5 " in c for c in done if kind(c) in ("run", "cache run"))
+    assert all("--clips 5 " in c for c in done if kind(c) == "cache run" or (kind(c) == "run" and "/draw9-" in c))
+    # the smoke's check reads one whole translator batch, as every check does
+    assert "--clips 32 " in done[0] and "-check-shard0" in done[0]
     assert all(f"{W5_OUT}/smoke/" in c for c in done if "--output-key" in c or "--prefix" in c)
     assert {c.split("--draw ")[1].split()[0] for c in done if kind(c) == "cache run"} == {"9"}
     assert all("--samples 4 --choose 1,4" in c for c in done if kind(c) == "cache run")
     assert all("--word-cache-n 4 " in c for c in done if kind(c) == "run" and "draw9-cache/attempt1" in c)
-    assert "--first 5 " in next(c for c in done if "same-codes" in c) and not any("verdict" in c for c in done)
+    assert "--first 32 " in next(c for c in done if "same-codes" in c) and not any("verdict" in c for c in done)
     code, out, _ = job(tmp_path, smoke=True, gpu=False, pod="1")
     assert code == 1 and "a smoke runs on pod 0 only" in out
 
@@ -1261,3 +1263,39 @@ def test_a_report_on_another_attempts_cache_is_refused(draws_inputs):
         vv.verdict(other, shards, **checks, boot=20)
     with pytest.raises(SystemExit, match="draw 11: no attempt named"):
         vv.verdict(reports, shards, **dict(checks, attempts={9: 1, 10: 1}), boot=20)
+
+
+
+@pytest.mark.parametrize("pod", ["0", "1", "3"])
+def test_every_check_reads_whole_translator_batches(tmp_path, pod):
+    """The block is 32 clips: a shorter read is another batch shape (the stored 5-clip smokes moved a blank likelihood by 1e-5)."""
+    for stored in ([], [f"{W5_OUT}/pod{pod}-attempt1-check-environment.json"]):
+        _, _, commands = job(tmp_path, pod=pod, stored=stored)
+        done = runs(commands)
+        clips = int(done[0].split("--clips ")[1].split()[0])
+        assert clips == 500 or clips % 32 == 0                 # whole batches, or the stored read's own 500 (same blocks)
+        assert clips == (32 if stored or pod != "0" else 500)
+        assert f"--first {clips} " in done[1] and f"--clips {clips} " in done[2]
+    text = JOB_FILE.read_text()
+    assert "RECHECK=32\n" in text and "pod_check recheck-$(date -u +%Y%m%dT%H%M%SZ) $RECHECK" in text
+
+
+def test_a_stored_verdict_is_read_by_void_stop(tmp_path):
+    stored = [f"{W5_OUT}/w5-verdict.json"]
+    code, out, commands = job(tmp_path, phase="verdict", pod=None, stored=stored, STUB_FAIL_MATCH="get('void')")
+    assert code == 1 and "could not be read" in out and not runs(commands)        # the stored verdict went through void_stop
+    code, out, commands = job(tmp_path, phase="verdict", pod=None, stored=stored)
+    assert code == 0 and "stored:" in out and not runs(commands)
+
+
+def test_the_verdict_lists_the_partial_attempts_it_ignored(draws_inputs, capped, monkeypatch, capsys):
+    vv, reports, shards, checks = draws_inputs
+    store = capped["store"]
+    put_draws(vv, store, reports, shards, checks, "p", monkeypatch)
+    for arm in ("official", "v2"):
+        store.put(vv.report_key(11, 3, arm, "p"), store.get(vv.report_key(11, 1, arm, "p")))
+    assert vv.main(["--prefix", "p", "--draws", "9-11", "--declared", "a", "--bootstrap", "20",
+                    "--store", f"dir:{capped['tmp'] / 'store'}", "--output-key", "p/v.json"]) == 0
+    v = json.loads(store.get("p/v.json"))
+    assert v["ignored_partial_attempts"] == {"11": {"3": ["official", "v2"]}} and v["attempts"]["11"] == 1
+    assert "partial attempts ignored" in capsys.readouterr().out

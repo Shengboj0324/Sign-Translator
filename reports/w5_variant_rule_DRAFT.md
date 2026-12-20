@@ -42,14 +42,17 @@ The cap raises each core to at least ceil((N − 1)/cap) + 1 frames, where N is 
 **The stored cache (a10's single draw) is a reproduction check only, and counts in no mean.** D20 chose the official arm on it.
 - **Check, per pod and attempt:** the pod first reads the official arm on the stored cache, pod 0 on all 500 clips and pods 1–3 on the first 32.
 - **Same motion:** the read must equal the stored `a10-predicted-gains-r10` shard exactly in motion and plans.
+- **Whole batches:** checks read whole translator batches of 32 clips (the block of every stored read), because a shorter run is another batch shape. The stored 5-clip smokes of a10 and a0 each differ from their full read on one clip's blank likelihood by 1e-5 on the same pod.
 - **Same environment:** real, blank and blank@predicted must also read exactly as stored. Their hypotheses must be identical on every checked clip and their per-clip likelihoods (own reference, token count) exactly equal (`scripts/w5_pod_check.py`). Otherwise that pod runs nothing else.
 - **Only the main form differs:** if only the main-form hypotheses differ, with equal motion, that is an alert.
-- **Resumed or replacement pod:** when the check is stored, a 5-clip recheck runs first under a stamped key, so the pod is checked before any draw.
+- **Resumed or replacement pod:** when the check is stored, a 32-clip recheck runs first under a stamped key, so the pod is checked before any draw. The smoke's check is also 32 clips.
 
 **Attempts (A5's pattern).** `W5_ATTEMPT` (1–5) names an attempt:
 - **Keys:** caches go under `draw{K}-cache/attempt{A}`, arms under `draw{K}-attempt{A}-*`.
 - **Seeds:** every attempt keeps the draw's own seeds. After a device mismatch, a new attempt redraws the same samples on a checked device, and a draw's seeds are never replaced.
 - **Final draws:** a draw whose four merged arms are stored under any attempt is final and skipped.
+- **When a new attempt starts:** only after a logged failure of the previous attempt (a job ALERT, a failed check, or a device mismatch). The failure and its log are recorded in the ledger before the new attempt is launched.
+- **Two complete attempts** for one draw are refused by the verdict. Every partial attempt it ignores is listed in the verdict (`ignored_partial_attempts`).
 - **The verdict** reads each draw's one complete attempt (by its `draw` field and attempt key), and refuses a draw with none or two.
 
 ## 2. Instruments
@@ -74,10 +77,7 @@ Each variant is compared with the official arm draw by draw, then averaged over 
 | Left | 0.90985–1.61506 | 0.77157–1.39871 |
 | Right | 0.79564–1.60822 | 0.67013–1.28867 |
 
-- **Span status:** from "Real-signer wrist span, rerun with clips counted" (plan, 2026-11-01). Its first version was held by review. **The rerun has now had an independent first-pass review**, recorded here. Its conclusions:
-  - the span is **not fit to gate as a discriminating test**;
-  - it is **pinned exactly** (the values above, no outward rounding), **read on all six readings**, and **used as a necessary floor**;
-  - the group bootstrap of its raw pooled top is **[1.404, 1.786]**, reproduced here: 10,000 resamples of the 75 groups.
+- **Span status:** the span was independently reviewed (definition identical to the arms' measure, bounds reproduced from the 75 group means, top-of-span bootstrap [1.404, 1.786]) and judged not fit as a discriminating gate; it is used only as a necessary floor, on all six readings.
 - **(a) is a necessary floor, not the discriminating test.** On the stored draw, V1–V3 sit inside on 6 of 6 and the official form on 2 of 6. The span is weak in three ways:
   - **Its top is fragile.** The raw pooled p90 has a group-bootstrap 95% interval of [1.40, 1.79] (10,000 resamples of the 75 groups). V2 (1.370) and V3 (1.293) stay inside even at the interval's low end; V1 (1.445) does not.
   - **It is partly circular.** 66 of its 75 groups are YouTube channels, and YouTube clips are in the generator's training mix.

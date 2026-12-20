@@ -15,7 +15,7 @@
 #            pod 0 and first 32 on pods 1-3, against the stored a10 shard (round20_compare same-codes --whole-read), then
 #            scripts/w5_pod_check.py: real, blank and blank@predicted hypotheses identical on every checked clip and their
 #            likelihoods exactly equal. Motion, plans or any of those differ -> ALERT, the pod runs nothing else. Only main-form
-#            hypotheses differ (exit 3) -> ALERT logged and the pod goes on. When the check is stored, a 5-clip recheck under a
+#            hypotheses differ (exit 3) -> ALERT logged and the pod goes on. When the check is stored, a 32-clip recheck under a
 #            stamped key runs first, so a resumed or replacement pod is checked before any draw. The stored draw counts in no mean.
 #   per draw K: the cache (round20_word_cache.py --draw K, gains on, 16 samples, choices 4,8,16 by v3d, 4 shard processes on the
 #            GPU; the first failed shard stops the others at once), then official, v1 (--core-margin 0), v2 (+ --core-squeeze-cap 1.5), v3 (+ --core-squeeze-cap 1.25), each a
@@ -23,7 +23,7 @@
 # Resumable and write-once: every R2 key is tested before it is made and never overwritten; a stored cache shard, index, arm
 # shard or merged report is reused, the rest is made. A draw's arms never run before its cache index is stored.
 # SMOKE=1 (W5_PHASE=draws, W5_POD=0 only): draw 9 on the first 5 D20 clips with a 4-sample cache (choices 1,4), the arms at best
-# of 4, the check on 5 clips, keys under $OUT/smoke/<UTC stamp>/; no verdict, nothing decides on it.
+# of 4, the check on 32 clips (one whole translator batch), keys under $OUT/smoke/<UTC stamp>/; no verdict, nothing decides on it.
 # Every step runs under a timeout (coreutils timeout; a step past it fails the job: check run 2 h, cache shard 8 h, arm run 2 h,
 # merges and checks 30 min, verdict 2 h), and each draw starts only with at least W5_MIN_FREE_GB (default 20) GB free on the
 # working and temporary disks. A void verdict prints ALERT and the job fails, now and on any rerun that finds it stored.
@@ -113,9 +113,12 @@ POD=$W5_POD; LOGS=${W5_LOGS:-/root}; ATTEMPT=${W5_ATTEMPT:-1}
 case $ATTEMPT in 1|2|3|4|5) ;; *) die "W5_ATTEMPT must be 1 to 5" ;; esac
 CLIPS=500; SAMPLES=16; CHOOSE=4,8,16; N=16
 DRAWS="$(( POD + 9 )) $(( POD + 13 )) $(( POD + 17 )) $(( POD + 21 )) $(( POD + 25 )) $(( POD + 29 ))"
+# checks read whole translator batches (32 clips, the block of every stored read): a shorter run is another batch shape and
+# can move a likelihood by 1e-5 on the same pod (the stored 5-clip smokes of a10 and a0 each differ on one clip's blank)
+RECHECK=32
 CHECKCLIPS=32; [ "$POD" = 0 ] && CHECKCLIPS=500
 if [ "${SMOKE:-0}" = 1 ]; then
-  OUT=$OUT/smoke/$(date -u +%Y%m%dT%H%M%SZ); CLIPS=5; SAMPLES=4; CHOOSE=1,4; N=4; DRAWS=9; CHECKCLIPS=5
+  OUT=$OUT/smoke/$(date -u +%Y%m%dT%H%M%SZ); CLIPS=5; SAMPLES=4; CHOOSE=1,4; N=4; DRAWS=9; CHECKCLIPS=32
 fi
 # a10's list (runpod/fleet/round20_phase_a.sh, phase a10, ARM=gains) without its cache, best-of and margin; each run gives them
 BASE="--mix-key $R10 --mix-sha256 $R10SHA --sentences-key $D20 --sentences-sha256 $D20SHA \
@@ -125,7 +128,8 @@ BASE="--mix-key $R10 --mix-sha256 $R10SHA --sentences-key $D20 --sentences-sha25
 
 # the reproduction check, per pod and attempt: the official arm on the stored cache against the stored a10 shard, then the
 # environment check (real, blank and blank@predicted hypotheses and likelihoods exactly as stored). Write-once; when stored,
-# a 5-clip recheck under a stamped key still runs first, so a resumed or replacement pod is checked before any draw.
+# a 32-clip recheck (one whole translator batch) under a stamped key still runs first, so a resumed or replacement pod is
+# checked before any draw.
 pod_check() {   # pod_check TAG CLIPS: one check; stops the pod on any difference
   local tag=$1 clips=$2 part=$OUT/pod$POD-attempt$ATTEMPT-$1-shard0.json compare=$OUT/pod$POD-attempt$ATTEMPT-$1-reproduces.json
   local envkey=$OUT/pod$POD-attempt$ATTEMPT-$1-environment.json
@@ -146,8 +150,8 @@ pod_check() {   # pod_check TAG CLIPS: one check; stops the pod on any differenc
 }
 CHECKTAG=check
 if exists $OUT/pod$POD-attempt$ATTEMPT-check-environment.json; then
-  echo "stored: pod $POD attempt $ATTEMPT check; rechecking this pod on 5 clips"
-  pod_check recheck-$(date -u +%Y%m%dT%H%M%SZ) 5
+  echo "stored: pod $POD attempt $ATTEMPT check; rechecking this pod on its first $RECHECK clips"
+  pod_check recheck-$(date -u +%Y%m%dT%H%M%SZ) $RECHECK
 else
   pod_check check $CHECKCLIPS
 fi

@@ -8,7 +8,8 @@ four pods' reproduction checks of the stored a10 read. Writes one JSON, write-on
 (``round20_compare.check_pairable``), each draw's four arms from that draw's own cache (``word_cache.draw`` = the draw).
 
 **Attempts** (as A5's): each draw has attempts 1-5 (``draw{K}-cache/attempt{A}``, ``draw{K}-attempt{A}-{arm}``), all with the
-draw's own seeds; the verdict reads the one attempt holding all four merged arms, and refuses a draw with none or two.
+draw's own seeds; the verdict reads the one attempt holding all four merged arms, refuses a draw with none or two, and lists
+every partial attempt it ignored (``ignored_partial_attempts``).
 **Refused** (SystemExit, nothing written): a declared draw or arm missing, a draw named twice or two draws on one cache, a report
 whose cache is not its draw's attempt, clip sets (ids and references, in order) not identical across every report, or the
 reproduction check or environment check of a draw's pod and attempt missing or not exact.
@@ -385,9 +386,13 @@ def main(argv=None) -> int:
     import hashlib
     if hashlib.sha256(store.get(W14B)).hexdigest() != W14B_SHA:
         raise SystemExit(f"{W14B} differs from its pin: the draws' generator is not the declared one")
-    reports, shards, keys, attempts, caches, checks = {}, {}, {}, {}, {}, {}
+    reports, shards, keys, attempts, caches, checks, partial = {}, {}, {}, {}, {}, {}, {}
     for k in draws:
-        complete = [a for a in ATTEMPTS if all(store.exists(report_key(k, a, arm, args.prefix)) for arm in ARMS)]
+        held = {a: [arm for arm in ARMS if store.exists(report_key(k, a, arm, args.prefix))] for a in ATTEMPTS}
+        complete = [a for a, arms in held.items() if len(arms) == len(ARMS)]
+        ignored = {a: arms for a, arms in held.items() if arms and len(arms) < len(ARMS)}
+        if ignored:
+            partial[str(k)] = {str(a): arms for a, arms in ignored.items()}
         if len(complete) != 1:
             raise SystemExit(f"draw {k}: {'no attempt holds' if not complete else f'attempts {complete} each hold'} all four arms")
         a = attempts[k] = complete[0]
@@ -403,7 +408,10 @@ def main(argv=None) -> int:
             ck, ek = check_key(pod, a, args.prefix), environment_key(pod, a, args.prefix)
             checks[(pod, a)] = dict(check=json.loads(store.get(ck)) if store.exists(ck) else None,
                                     environment=json.loads(store.get(ek)) if store.exists(ek) else None)
-    out = dict(verdict(reports, shards, checks, caches, attempts, boot=args.bootstrap, declared=args.declared), keys=keys)
+    out = dict(verdict(reports, shards, checks, caches, attempts, boot=args.bootstrap, declared=args.declared), keys=keys,
+               ignored_partial_attempts=partial)
+    if partial:
+        print(f"w5 verdict: partial attempts ignored (their merged arms): {json.dumps(partial)}", flush=True)
     data = json.dumps(out, indent=1).encode()
     if args.output_file:
         with open(args.output_file, "xb") as f:
