@@ -1173,6 +1173,7 @@ def how2sign_stage2(argv) -> int:
                          "--partial: the answered rows then go to stage 2 and stage 1 is final")
     sha = hashlib.sha256(payload).hexdigest()
     receipts = json.loads(args.receipts.read_text()) if args.receipts.exists() else {}
+    first_release = reviewer not in receipts
     released = receipts.setdefault("answers_sha256", {})
     same_answers = stage1_answers_sha256(answers)
     kept_dir = args.receipts.parent / "released-stage1"
@@ -1194,13 +1195,14 @@ def how2sign_stage2(argv) -> int:
         raise SystemExit(f"{path} exists with other content")
     receipts[reviewer] = sha
     released[reviewer] = same_answers
-    if issues:                                           # released on a thin roster, by --allow-thin-roster: kept as first recorded
+    if issues and first_release:                         # released on a thin roster, by --allow-thin-roster: recorded at the first release only
         counts = collections.Counter(roster.values())
-        receipts.setdefault("thin_roster", {}).setdefault(reviewer, dict(
+        receipts.setdefault("thin_roster", {})[reviewer] = dict(
             thin_roster=True, roster_counts={str(g): counts[g] for g in range(key["groups"])},
-            released_utc=datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")))
-        print(f"WARNING: stage 2 released on a thin roster ({'; '.join(issues)}). Recorded in {args.receipts}; the scorer still needs two raters "
-              "per group.", file=sys.stderr)
+            released_utc=datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+    if issues:
+        print(f"WARNING: stage 2 released on a thin roster ({'; '.join(issues)}). Recorded in {args.receipts} at the first release; the "
+              "scorer still needs two raters per group.", file=sys.stderr)
     args.receipts.write_text(json.dumps(receipts, indent=1, sort_keys=True) + "\n")
     print(json.dumps(dict(stage1_sha256=sha, rows=sum(a["viewable"] == "yes" for a in answers), unanswered=len(unanswered), sheet=str(path))))
     return 0

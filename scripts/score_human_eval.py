@@ -8,7 +8,8 @@ topic recovery, naturalness (bootstrap interval), indicative BLEU of the free tr
 
 A two-stage key (How2Sign read): ``--sheet`` takes the stage 1 sheets and ``--stage2-sheet`` the stage 2 sheets, with
 ``--stage1-receipts`` from ``build_human_eval_packet.py how2sign-stage2``; a stage 2 answer without a matching stage 1 hash
-is refused. Every read of such a key, a pilot's included, needs the private ``--roster``: ``report["coverage"]`` gives designed
+is refused. A stage 2 released on a thin roster (``how2sign-stage2 --allow-thin-roster``) is listed in ``report["disclosures"]`` and in
+``report["problems"]`` (marked ``disclosure``); it changes no count. Every read of such a key, a pilot's included, needs the private ``--roster``: ``report["coverage"]`` gives designed
 rows against returned rows per system and per group, every viewable row without a choice is listed in ``report["problems"]``, and
 under 95% the run writes its report and exits 2, unless ``--allow-low-coverage``, which never touches ``--bar``'s own gate.
 ``report["stage1"]`` keeps what came back in stage 1 whether or not stage 2 did. Sentences left out of the draw for having no
@@ -71,7 +72,7 @@ def run(argv=None) -> int:
         raise SystemExit("the key does not match its recorded hash")
     if args.bar and not args.roster:
         raise SystemExit("--bar needs the private --roster")
-    sheets, problems, stage1, roster = [], [], None, None
+    sheets, problems, stage1, roster, thin_releases = [], [], None, None, {}
     if args.roster:
         roster = load_roster(args.roster)
     if key.get("stages") == 2:
@@ -82,8 +83,9 @@ def run(argv=None) -> int:
         issues = check_roster(roster, key)
         if issues:
             raise SystemExit(f"{args.roster}: {'; '.join(issues)}")
-        read = read_stages([p.read_bytes() for p in args.sheet], [p.read_bytes() for p in args.stage2_sheet], key,
-                           json.loads(args.stage1_receipts.read_text()))
+        receipts = json.loads(args.stage1_receipts.read_text())
+        thin_releases = receipts.get("thin_roster") or {}
+        read = read_stages([p.read_bytes() for p in args.sheet], [p.read_bytes() for p in args.stage2_sheet], key, receipts)
         problems, stage1, resaved = read["problems"], read["stage1"], read["resaved_stage1"]
         sheets.append(read["answers"])
     else:
@@ -116,6 +118,11 @@ def run(argv=None) -> int:
         report["coverage"]["allowed_below_threshold"] = bool(short and args.allow_low_coverage)
     if key.get("word_format"):
         report.update(report_only_systems=key["report_only_systems"], word_format=word_format_read(counted, key, stage1=stage1))
+    if thin_releases:                                     # disclosed, after every read: they change no count, coverage or bar term
+        report["disclosures"] = dict(thin_roster_releases={r[:12]: dict(v) for r, v in sorted(thin_releases.items())})
+        report["problems"] = report["problems"] + [
+            dict(row=0, reviewer_sha256=r, disclosure=True, thin_roster=True, issue="stage 2 was released before this rater's group had two raters "
+                 "(how2sign-stage2 --allow-thin-roster); disclosed beside any result") for r in sorted(thin_releases)]
     refused = None
     if args.bar:
         try:

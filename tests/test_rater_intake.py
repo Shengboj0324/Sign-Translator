@@ -31,9 +31,8 @@ def make_key(tmp_path, *, groups=2):
                               delivered_sha256=hashlib.sha256(item_id.encode()).hexdigest()))
     items.reverse()                                                          # presentation order comes from position, not file order
     key = dict(stages=2, groups=groups, items=items, systems=["real", "arm"], negation_checkers=[CHECKER], excluded_raters=[EXCLUDED])
-    key["key_sha256"] = key_sha256(key)
     path = tmp_path / "key.json"
-    path.write_text(json.dumps(key, indent=1, sort_keys=True))
+    path.write_text(json.dumps(dict(key, key_sha256=key_sha256(key)), indent=1, sort_keys=True))
     zips = {}
     for g in range(groups):
         zips[g] = tmp_path / f"group-{g}.zip"
@@ -173,6 +172,11 @@ def test_make_form_refusals(tmp_path):
     roster.write_text(json.dumps(data))
     with pytest.raises(SystemExit, match="excluded"):
         ri.main(["make-form", *base(key_path, roster, "R03"), "--contact", "x", "--output-dir", str(tmp_path / "o4")])
+    for barred in (CHECKER, EXCLUDED):                                                       # another pilot entry with a barred key
+        data["R03"] = dict(reviewer_sha256=barred, group=1, role="pilot rater")
+        roster.write_text(json.dumps(data))
+        with pytest.raises(SystemExit, match="cannot be on the study roster"):
+            ri.main(["make-form", *base(key_path, roster), "--contact", "x", "--output-dir", str(tmp_path / "o4b")])
     data["R03"] = dict(reviewer_sha256=R01, group=0, role="pilot rater")
     roster.write_text(json.dumps(data))
     with pytest.raises(SystemExit, match="same reviewer key"):
@@ -261,8 +265,10 @@ def test_released_stage2_must_be_the_file_how2sign_stage2_wrote(study, capsys):
     returned = fill(s["paths"]["form"], tmp / "r.xlsx")
     intake = tmp / "in"
     ri.main(stage1_args(s, returned, intake))
-    argv = capsys.readouterr().out.split("on):\n  ")[1].splitlines()[0].split()[2:]
-    packet_main(argv)
+    printed = capsys.readouterr().out
+    assert R01[:12] not in printed                                                           # no command or message names the key
+    argv = printed.split("on):\n  ")[1].splitlines()[0].split()[2:]
+    packet_main([*argv, "--allow-thin-roster"])
     released = intake / "stage2" / f"stage2-{R01[:12]}.csv"
     common = [*base(s["key_path"], s["roster"]), "--map", str(s["paths"]["map"])]
     resaved = tmp / "resaved.csv"
@@ -273,74 +279,149 @@ def test_released_stage2_must_be_the_file_how2sign_stage2_wrote(study, capsys):
     other.write_bytes(released.read_bytes().replace(R01.encode(), R02.encode()))
     with pytest.raises(SystemExit, match="another rater"):
         ri.main(["make-form2", *common, "--released", str(other), "--contact", "x", "--output-dir", str(tmp / "o")])
-    ri.main(["make-form2", *common, "--released", str(released), "--contact", "x", "--output-dir", str(tmp / "o")])
+    with pytest.raises(SystemExit, match="no stage 2 file for this rater"):
+        ri.main(["make-form2", *common, "--released", str(tmp), "--contact", "x", "--output-dir", str(tmp / "o")])
+    ri.main(["make-form2", *common, "--released", str(intake / "stage2"), "--contact", "x", "--output-dir", str(tmp / "o")])
     form2 = ri.part2_paths(tmp / "o", "R01")["form"]
+    assert openpyxl.load_workbook(form2).properties.keywords == ri.form_mark(s["key"], 0, 2)
 
-    def returned2(name, edit):
+    def returned2(name, edit, keywords=None):
         book = openpyxl.load_workbook(form2)
         for n in range(5):
             book["Answers"].cell(5 + n, 6, "a")
         edit(book["Answers"])
+        if keywords is not None:
+            book.properties.keywords = keywords
         book.save(tmp / name)
-        return ["stage2", *common, "--released", str(released), "--form", str(tmp / name), "--output", str(tmp / f"{name}.csv")]
-    with pytest.raises(SystemExit, match="offered sentences were changed"):
-        ri.main(returned2("edited.xlsx", lambda sh: sh.cell(6, 3, "something else")))
-    with pytest.raises(SystemExit, match="'e' is not a, b, c or d"):
-        ri.main(returned2("e.xlsx", lambda sh: sh.cell(7, 6, "e")))
-    with pytest.raises(SystemExit, match="'a and b' is not"):
-        ri.main(returned2("two.xlsx", lambda sh: sh.cell(7, 6, "a and b")))
-    with pytest.raises(SystemExit, match="blank"):
-        ri.main(returned2("blank.xlsx", lambda sh: setattr(sh.cell(8, 6), "value", None)))
-    with pytest.raises(SystemExit, match="Part 2 answers. Reviewer code: R01"):
-        ri.main(returned2("part1title.xlsx", lambda sh: sh.cell(1, 1, "Sign-Translator, Part 1 answers. Reviewer code: R01")))
-    with pytest.raises(SystemExit, match="rows were inserted, deleted, sorted or moved"):
-        ri.main(returned2("moved.xlsx", lambda sh: (sh.cell(5, 1, "Video 02"), sh.cell(6, 1, "Video 01"))))
+        return ["stage2", *common, "--released", str(intake / "stage2"), "--form", str(tmp / name), "--output", str(tmp / f"{name}.csv")]
+    refusals = [("edited.xlsx", lambda sh: sh.cell(6, 3, "something else"), "B6:E6 \\(a-d\\): the offered sentences were changed"),
+                ("e.xlsx", lambda sh: sh.cell(7, 6, "e"), "F7 .*: holds text that is not one of a, b, c, d"),
+                ("two.xlsx", lambda sh: sh.cell(7, 6, "a and b"), "F7 .*: holds text that is not one of"),
+                ("lookalike.xlsx", lambda sh: sh.cell(7, 6, "ａ"), "F7 .*: holds a character that is not plain ASCII"),
+                ("formula.xlsx", lambda sh: sh.cell(7, 6, '="a"'), "F7 .*: holds a formula"),
+                ("error.xlsx", lambda sh: sh.cell(7, 6, "#NAME?"), "F7 .*: holds an Excel error value"),
+                ("blank.xlsx", lambda sh: setattr(sh.cell(8, 6), "value", None), "F8 .*: blank \\(position 5\\)"),
+                ("part1title.xlsx", lambda sh: sh.cell(1, 1, "Sign-Translator, Part 1 answers. Reviewer code: R01"), "A1 is not the title"),
+                ("moved.xlsx", lambda sh: (sh.cell(5, 1, "Video 02"), sh.cell(6, 1, "Video 01")), "rows were inserted, deleted, sorted or moved")]
+    for name, edit, message in refusals:
+        with pytest.raises(SystemExit, match=message) as refused:
+            ri.main(returned2(name, edit))
+        assert "something else" not in str(refused.value) and "ａ" not in str(refused.value)
+    with pytest.raises(SystemExit, match="another key, group or part"):
+        ri.main(returned2("group1.xlsx", lambda sh: None, ri.form_mark(s["key"], 1, 2)))
+    with pytest.raises(SystemExit, match="no mark"):
+        ri.main(returned2("unmarked.xlsx", lambda sh: None, ""))
     assert not any(p.name.endswith(".xlsx.csv") for p in tmp.iterdir())                       # nothing written on a refusal
     args = returned2("partial.xlsx", lambda sh: setattr(sh.cell(8, 6), "value", None))
-    assert ri.main([*args, "--partial"]) == 0
+    with pytest.raises(SystemExit, match="position 4 is named in --partial, but it is answered"):
+        ri.main([*args, "--partial", "4-5"])
+    with pytest.raises(SystemExit, match="positions 3 are not on this Part 2 form"):   # position 3 was not viewable
+        ri.main([*args, "--partial", "3,5"])
+    assert ri.main([*args, "--partial", "5"]) == 0
     assert [r["choice"] for r in csv.DictReader(io.StringIO((tmp / "partial.xlsx.csv").read_text(encoding="utf-8-sig")))] == ["a", "a", "a", "", "a"]
 
 
 # ---- stage 1 refusals ------------------------------------------------------------------------------------------------------------
 
+SECRET = "SECRET-ANSWER-TEXT"
+
+
 @pytest.mark.parametrize("answers, edit, message", [
-    ({**ANSWERS, 6: (None,) * 7}, None, r"Video 06: not answered"),
-    ({**ANSWERS, 2: (None, "WHERE", "Statement", "No", "No", 3, None)}, None, r"Video 02, Could you see it\?: blank"),
-    ({**ANSWERS, 3: ("No", "something", None, None, None, None, None)}, None, r"No, yet answered \(What was signed"),
-    ({**ANSWERS, 1: ("Maybe", "x", "Statement", "No", "No", 4, None)}, None, r"'Maybe' is not Yes or No"),
-    ({**ANSWERS, 1: ("Yes", "x", "Question", "No", "No", 4, None)}, None, r"'Question' is not one of Statement"),
-    ({**ANSWERS, 1: ("Yes", "x", "Statement", "No", "No", 3.5, None)}, None, r"3.5 is not one of 1, 2"),
-    ({**ANSWERS, 1: ("Yes", "x", "Statement", "No", "No", "4/5", None)}, None, r"'4/5' is not one of 1"),
-    ({**ANSWERS, 1: ("Yes", "x", "Statement", "y", "No", 4, None)}, None, r"Was it negative\?: 'y' is not one of Yes, No"),
-    ({**ANSWERS, 1: ("Yes", "x", "Statement", "No", None, 4, None)}, None, r"Was a topic set up at the start\?: blank"),
-    ({**ANSWERS, 1: ("Yes", None, "Statement", "No", "No", 4, None)}, None, r"What was signed\? \(English or gloss\): blank"),
-    ({**ANSWERS, 1: ("Yes", True, "Statement", "No", "No", 4, None)}, None, r"Excel turned this answer into a bool"),
-    (ANSWERS, lambda sh: sh.cell(6, 1, "Video 01"), r"video labels repeated: Video 01"),
-    (ANSWERS, lambda sh: (sh.cell(5, 1, "Video 02"), sh.cell(6, 1, "Video 01")), r"rows were inserted, deleted, sorted or moved"),
+    ({**ANSWERS, 6: (None,) * 7}, None, r"row 10: not answered \(position 6\)"),
+    ({**ANSWERS, 2: (None, SECRET, "Statement", "No", "No", 3, None)}, None, r"B6 \(Could you see it\?\): blank"),
+    ({**ANSWERS, 3: ("No", SECRET, None, None, None, None, None)}, None, r"B7 .*: No, yet answered \(What was signed"),
+    ({**ANSWERS, 1: (SECRET, "x", "Statement", "No", "No", 4, None)}, None, r"B5 .*: holds text that is not one of Yes, No"),
+    ({**ANSWERS, 1: ("Yes", "x", SECRET, "No", "No", 4, None)}, None, r"D5 .*: holds text that is not one of Statement"),
+    ({**ANSWERS, 1: ("Yes", "x", "Statement", "No", "No", 3.5, None)}, None, r"G5 .*: holds a number that is not one of 1, 2"),
+    ({**ANSWERS, 1: ("Yes", "x", "Statement", "No", "No", "4/5", None)}, None, r"G5 .*: holds text that is not one of 1"),
+    ({**ANSWERS, 1: ("Yes", "x", "Statement", "y", "No", 4, None)}, None, r"E5 \(Was it negative\?\): holds text that is not one of Yes, No"),
+    ({**ANSWERS, 1: ("Yes", "x", "Statement", "No", None, 4, None)}, None, r"F5 \(Was a topic set up at the start\?\): blank"),
+    ({**ANSWERS, 1: ("Yes", None, "Statement", "No", "No", 4, None)}, None, r"C5 \(What was signed\? \(English or gloss\)\): blank \(position 1\)"),
+    ({**ANSWERS, 1: ("Yes", True, "Statement", "No", "No", 4, None)}, None, r"C5 .*: Excel turned this answer into TRUE/FALSE"),
+    ({**ANSWERS, 1: ("Yes", "=-NOT GO", "Statement", "No", "No", 4, None)}, None, r"C5 .*: holds a formula"),
+    ({**ANSWERS, 1: ("Yes", "#NAME?", "Statement", "No", "No", 4, None)}, None, r"C5 .*: holds an Excel error value"),
+    ({**ANSWERS, 1: ("Yes", "x", "Statement", "No", "No", "=4", None)}, None, r"G5 .*: holds a formula"),
+    ({**ANSWERS, 1: ("Yes", 12345678901234567890, "Statement", "No", "No", 4, None)}, None, r"C5 .*: a number too large"),
+    ({**ANSWERS, 1: ("Yes", "x", "ſtatement", "No", "No", 4, None)}, None, r"D5 .*: holds a character that is not plain ASCII"),
+    ({**ANSWERS, 1: ("Ｙｅｓ", "x", "Statement", "No", "No", 4, None)}, None, r"B5 .*: holds a character that is not plain ASCII"),
+    ({**ANSWERS, 1: ("Yes", "x", "Wh–question", "No", "No", 4, None)}, None, r"D5 .*: holds a character that is not plain ASCII"),
+    (ANSWERS, lambda sh: setattr(sh.cell(5, 3), "number_format", "0%") or sh.cell(5, 3, 0.5), r"C5 .*: a number shown in a display format"),
+    (ANSWERS, lambda sh: setattr(sh.cell(5, 7), "number_format", "0.00"), r"G5 .*: a number shown in a display format"),
+    (ANSWERS, lambda sh: sh.cell(6, 1, "Video 01"), r"column A: a video label is repeated \(A5, A6\)"),
+    (ANSWERS, lambda sh: (sh.cell(5, 1, "Video 02"), sh.cell(6, 1, "Video 01")), r"A5: column A no longer holds this row's video label"),
     (ANSWERS, lambda sh: sh.delete_rows(7), r"rows were inserted, deleted, sorted or moved"),
     (ANSWERS, lambda sh: sh.cell(4, 3, "Translation"), r"the header row was changed"),
-    (ANSWERS, lambda sh: sh.cell(5 + PER_GROUP, 2, "Yes"), r"something is written outside the table"),
-    (ANSWERS, lambda sh: sh.cell(5, 9, "extra"), r"I5: something is written outside the table"),
-    (ANSWERS, lambda sh: sh.cell(1, 1, "Sign-Translator, Part 1 answers. Reviewer code: R02"), r"another rater's form"),
+    (ANSWERS, lambda sh: sh.cell(5 + PER_GROUP, 2, SECRET), r"B11: something \(text\) is written outside the table"),
+    (ANSWERS, lambda sh: sh.cell(5, 9, 7), r"I5: something \(a number\) is written outside the table"),
+    (ANSWERS, lambda sh: sh.cell(1, 1, "Sign-Translator, Part 1 answers. Reviewer code: R02"), r"A1 is not the title of rater R01's Part 1"),
     ({}, None, r"no row is answered"),
 ])
 def test_stage1_refuses_without_guessing(study, answers, edit, message):
     s, tmp = study, study["tmp"]
     returned = fill(s["paths"]["form"], tmp / "r.xlsx", answers, edit)
-    with pytest.raises(SystemExit, match=message):
+    with pytest.raises(SystemExit, match=message) as refused:
         ri.main(stage1_args(s, returned, tmp / "in"))
     assert not (tmp / "in").exists()                                                         # nothing written
+    said = str(refused.value)
+    for private in (SECRET, "I go store", "WHERE YOU LIVE", "fast hands", "NOT GO", R01, R01[:12], *(i["item_id"] for i in s["key"]["items"])):
+        assert private not in said                                                           # cells and kinds only, never what was written
 
 
-def test_stage1_partial_and_blank_translation_need_their_flags(study, capsys):
+def test_lookalike_free_spaces_are_still_spaces(study):
+    s, tmp = study, study["tmp"]
+    returned = fill(s["paths"]["form"], tmp / "r.xlsx", {**ANSWERS, 1: ("\u00a0Yes\u2009", "I go store", "Statement\u00a0", "No", "No", 4, None)})
+    assert ri.main(stage1_args(s, returned, tmp / "in")) == 0
+    assert (tmp / "in" / "stage1-R01.csv").read_text() == operator_stage1(s["key"], 0, R01)
+
+
+def test_stage1_marks_and_damaged_workbooks(study):
+    s, tmp = study, study["tmp"]
+
+    def marked(name, keywords):
+        book = openpyxl.load_workbook(fill(s["paths"]["form"], tmp / name))
+        book.properties.keywords = keywords
+        book.save(tmp / name)
+        return tmp / name
+    with pytest.raises(SystemExit, match="another key, group or part"):
+        ri.main(stage1_args(s, marked("g1.xlsx", ri.form_mark(s["key"], 1, 1)), tmp / "in"))
+    with pytest.raises(SystemExit, match="another key, group or part"):
+        ri.main(stage1_args(s, marked("p2.xlsx", ri.form_mark(s["key"], 0, 2)), tmp / "in"))
+    with pytest.raises(SystemExit, match="another key, group or part"):
+        ri.main(stage1_args(s, marked("k.xlsx", ri.form_mark(s["key"], 0, 1).replace("key ", "key f")), tmp / "in"))
+    unmarked = marked("none.xlsx", "")
+    with pytest.raises(SystemExit, match="no mark"):
+        ri.main(stage1_args(s, unmarked, tmp / "in"))
+    assert not (tmp / "in").exists()
+    assert ri.main(stage1_args(s, unmarked, tmp / "in", "--unmarked-form")) == 0           # R01's hand-made form
+    good = fill(s["paths"]["form"], tmp / "good.xlsx")
+    damaged = tmp / "damaged.xlsx"
+    with zipfile.ZipFile(good) as source, zipfile.ZipFile(damaged, "w") as target:
+        for item in source.infolist():
+            data = source.read(item.filename)
+            target.writestr(item, data[: len(data) // 2] if item.filename == "xl/worksheets/sheet1.xml" else data)
+    with pytest.raises(SystemExit, match="cannot be read \\(ParseError\\)"):
+        ri.main(stage1_args(s, damaged, tmp / "in3"))
+
+
+def test_stage1_partial_and_blank_translation_name_their_rows(study, capsys):
     s, tmp = study, study["tmp"]
     stopped = fill(s["paths"]["form"], tmp / "stopped.xlsx", {n: ANSWERS[n] for n in (1, 2, 3)})
-    assert ri.main(stage1_args(s, stopped, tmp / "in", "--partial")) == 0
+    with pytest.raises(SystemExit, match=r"row 9: not answered \(position 5\)"):
+        ri.main(stage1_args(s, stopped, tmp / "in", "--partial", "4,6"))
+    with pytest.raises(SystemExit, match="position 3 is named in --partial, but it is answered"):
+        ri.main(stage1_args(s, stopped, tmp / "in", "--partial", "3-6"))
+    with pytest.raises(SystemExit, match="positions from 1 to 6"):
+        ri.main(stage1_args(s, stopped, tmp / "in", "--partial", "4-7"))
+    assert ri.main(stage1_args(s, stopped, tmp / "in", "--partial", "4-6")) == 0
     printed = capsys.readouterr().out
     assert "--partial" in printed.split("on):\n  ")[1].splitlines()[0]
     assert (tmp / "in" / "stage1-R01.csv").read_text() == operator_stage1(s["key"], 0, R01, {n: OPERATOR[n] for n in (1, 2, 3)})
     blank = fill(s["paths"]["form"], tmp / "blank.xlsx", {**ANSWERS, 1: ("Yes", None, "Statement", "No", "No", 4, None)})
-    assert ri.main(stage1_args(s, blank, tmp / "in2", "--allow-blank-translation")) == 0
+    with pytest.raises(SystemExit, match="position 2 is named in --allow-blank-translation, but it is not a seen video with no translation"):
+        ri.main(stage1_args(s, blank, tmp / "in2", "--allow-blank-translation", "1,2"))
+    with pytest.raises(SystemExit, match=r"C5 .*: blank \(position 1\)"):
+        ri.main(stage1_args(s, blank, tmp / "in2", "--allow-blank-translation", "6"))
+    assert ri.main(stage1_args(s, blank, tmp / "in2", "--allow-blank-translation", "1")) == 0
     assert (tmp / "in2" / "stage1-R01.csv").read_text() == operator_stage1(s["key"], 0, R01, {**OPERATOR, 1: dict(OPERATOR[1], translation="")})
 
 

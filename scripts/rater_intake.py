@@ -3,7 +3,8 @@
 Raters work at their own pace and answer in Excel. They see videos named ``Video 01`` .. ``Video NN`` in presentation order, never an
 item id. This tool turns a packet group into those forms and turns the returned forms back into the exact CSV sheets that
 ``build_human_eval_packet.py how2sign-stage2`` and ``score_human_eval.py`` already read. It sends nothing, writes nothing to any store,
-and never prints a rater's name or email: from the private roster it reads only the reviewer key, the group and the role.
+and never prints a rater's name or email: from the private roster it reads only the reviewer key, the group and the role. Its messages
+name cells and value types only, never an answer, an item id or a reviewer key.
 
 Subcommands:
 
@@ -12,8 +13,10 @@ Subcommands:
    ``--videos-zip`` (the group's zip from the packet) it also copies each video in as ``Videos/Video NN.mp4``, checked against the
    key's ``delivered_sha256``.
 2. ``stage1``: read a returned Part 1 form. Every row must be answered or marked not viewable, answers come only from the form's
-   lists (case and spaces are the only things normalised), and anything blank or odd is listed and nothing is written: nothing is
-   guessed. The map is checked against the key (it must be this rater's group, in presentation order), positions go to item ids,
+   lists (case and spaces are the only things normalised; a look-alike letter or dash is refused), and anything blank or odd is listed
+   and nothing is written: nothing is guessed. Formulas, Excel error values, dates, TRUE/FALSE and numbers shown in a display format are
+   refused, since what the rater typed may not be what is stored. Each form carries its key's hash and group in its document
+   properties, and a returned form must carry the same. The map is checked against the key (it must be this rater's group, in presentation order), positions go to item ids,
    and the stage 1 ``sheet.csv`` is written exactly as the packet's sheet filled in by hand would be, with the rater's reviewer key
    on every row. Then it prints the ``how2sign-stage2`` command.
 3. ``make-form2``: the released stage 2 CSV as a Part 2 form: ``Video NN``, the four sentences a-d and a drop-down for the choice.
@@ -27,9 +30,11 @@ import datetime
 import hashlib
 import io
 import json
+import math
 from pathlib import Path
 import re
 import sys
+import unicodedata
 import warnings
 import zipfile
 
@@ -98,10 +103,15 @@ def rater_entry(path: Path, code: str, key: dict) -> dict:
                                          if isinstance(e, dict) and e.get("role") == role and e.get("reviewer_sha256")}))
     except ValueError as error:
         raise Refused(f"{path}: the {role} entries do not make a study roster: {error}") from None
-    if reviewer in set(key.get("negation_checkers") or ()):
+    checkers, excluded = set(key.get("negation_checkers") or ()), set(key.get("excluded_raters") or ())
+    if reviewer in checkers:
         raise Refused("the Deaf negation checker cannot be a rater")
-    if reviewer in set(key.get("excluded_raters") or ()):
+    if reviewer in excluded:
         raise Refused("this rater is on the study's excluded list: the pilot's raters do not rate the main read")
+    barred = [k for k in study if k in checkers or k in excluded]
+    if barred:
+        raise Refused(f"{path}: {len(barred)} {role} entries carry the negation checker's key or a key on the study's excluded list: "
+                      "they cannot be on the study roster")
     return dict(code=code, reviewer=reviewer, group=group, role=role, study_roster=study)
 
 
@@ -116,6 +126,11 @@ def video_label(position: int, count: int) -> str:
 def position_map(key: dict, group: int) -> list[dict]:
     items = group_items(key, group)
     return [dict(position=n, video_name=f"{video_label(n, len(items))}.mp4", item_id=i["item_id"]) for n, i in enumerate(items, 1)]
+
+
+def form_mark(key: dict, group: int, part: int) -> str:
+    """What each form carries in its document properties (keywords): the first 12 characters of its key's hash, the group and the part."""
+    return f"sign-translator rater form; key {key_sha256(key)[:12]}; group {group}; part {part}"
 
 
 def write_map(rows) -> bytes:
@@ -155,7 +170,14 @@ def _openpyxl():
     return openpyxl
 
 
-def load_form(path: Path):
+class Form:
+    """A returned workbook's answer sheet read twice: ``values`` as shown (cached results), ``formulas`` as typed, and its mark."""
+
+    def __init__(self, values, formulas, mark: str):
+        self.values, self.formulas, self.mark = values, formulas, mark
+
+
+def load_form(path: Path) -> Form:
     path = Path(path)
     payload = path.read_bytes()
     if payload[:2] != b"PK":
@@ -164,52 +186,103 @@ def load_form(path: Path):
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", message=".*extension is not supported.*", category=UserWarning)   # Excel's own additions
         try:
-            book = openpyxl.load_workbook(io.BytesIO(payload), data_only=True)
-        except (zipfile.BadZipFile, KeyError, ValueError, OSError) as error:
-            raise Refused(f"{path}: this workbook cannot be read ({error})") from None
-    if SHEET not in book.sheetnames:
+            shown = openpyxl.load_workbook(io.BytesIO(payload), data_only=True)
+            typed = openpyxl.load_workbook(io.BytesIO(payload), data_only=False)
+        except Exception as error:                      # a damaged or foreign file: zip, XML (ParseError) or openpyxl's own errors
+            raise Refused(f"{path}: this workbook cannot be read ({type(error).__name__})") from None
+    if SHEET not in shown.sheetnames:
         raise Refused(f"{path}: there is no sheet named {SHEET}")
-    return book[SHEET]
+    return Form(shown[SHEET], typed[SHEET], (shown.properties.keywords or "").strip())
+
+
+def check_mark(form: Form, key: dict, group: int, part: int, *, unmarked: bool) -> None:
+    if not form.mark:
+        if not unmarked:
+            raise Refused("this form carries no mark of its key and group. Only a form made before marks (R01's Part 1, made by hand on "
+                          "2026-12-02) lacks one: pass --unmarked-form only for such a form")
+        return
+    if form.mark != form_mark(key, group, part):
+        raise Refused(f"this form was made for another key, group or part (Part {part} of group {group} under this key was expected)")
+
+
+def _kind(value) -> str:
+    if value is None:
+        return "nothing"
+    if isinstance(value, bool):
+        return "TRUE/FALSE"
+    if isinstance(value, (int, float)):
+        return "a number"
+    if isinstance(value, (datetime.date, datetime.time, datetime.timedelta)):
+        return "a date or time"
+    return "text" if isinstance(value, str) else type(value).__name__
+
+
+def _cell(form: Form, row: int, column: int) -> tuple[object, str | None]:
+    """(value, issue) of an answer cell: refused when what is stored may not be what the rater typed or saw."""
+    typed, shown = form.formulas.cell(row, column), form.values.cell(row, column)
+    if typed.data_type == "f" or not isinstance(typed.value, (str, int, float, bool, datetime.date, datetime.time, datetime.timedelta,
+                                                               type(None))):
+        return None, ("holds a formula, not typed text (Excel reads text that starts with =, +, - or @ as one): ask the rater what "
+                      "they meant")
+    value = shown.value
+    if shown.data_type == "e" or typed.data_type == "e":
+        return None, "holds an Excel error value"
+    if isinstance(value, bool):
+        return None, "Excel turned this answer into TRUE/FALSE: ask the rater what they typed"
+    if isinstance(value, (datetime.date, datetime.time, datetime.timedelta)):
+        return None, "Excel turned this answer into a date or time: ask the rater what they typed"
+    if isinstance(value, (int, float)):
+        if (shown.number_format or "General") != "General":
+            return None, "a number shown in a display format, so what the rater saw may differ from what is stored"
+        if not math.isfinite(value) or abs(value) >= 1e15:
+            return None, "a number too large for Excel to keep exactly"
+    return value, None
 
 
 def _blank(value) -> bool:
     return value is None or (isinstance(value, str) and not value.strip())
 
 
-def _plain(value) -> str:
-    """Case and spaces normalised, nothing else: ``yes / NO`` is ``yes/no``."""
-    return re.sub(r"\s*([/\-])\s*", r"\1", re.sub(r"\s+", " ", str(value).strip())).casefold()
+def _plain(text: str) -> str | None:
+    """Case and spaces normalised, nothing else: ``yes / NO`` is ``yes/no``. Any other character outside plain ASCII is refused, not
+    folded: NFKC or case folding would read a look-alike (``ſtatement``, a full-width letter, an en dash) as the label."""
+    spaced = "".join(" " if ch.isspace() else ch for ch in unicodedata.normalize("NFC", text))
+    if not spaced.isascii():
+        return None
+    return re.sub(r"\s*([/\-])\s*", r"\1", re.sub(r"\s+", " ", spaced.strip())).lower()
 
 
-def _free_text(value) -> tuple[str | None, str | None]:
-    """(text, issue) of a free-text cell: spaces at its ends dropped; a number typed alone is kept as typed; a date or a true/false is
-    refused, since Excel may have changed what the rater typed."""
+def _free_text(value) -> str:
+    """A free-text cell, already through ``_cell``: spaces at its ends dropped; a number typed alone is kept as Excel shows it."""
     if value is None:
-        return "", None
-    if isinstance(value, bool) or isinstance(value, (datetime.date, datetime.time, datetime.timedelta)):
-        return None, f"Excel turned this answer into a {type(value).__name__} ({value!r}): check with the rater what they typed"
+        return ""
     if isinstance(value, float) and value.is_integer():
         value = int(value)
-    return str(value).strip(), None
+    return str(value).strip()
 
 
 def _choice(value, labels) -> str | None:
     """The label ``value`` names, in any case and spacing; None if it names none or isn't text or a whole number."""
-    if isinstance(value, bool):
-        return None
     if isinstance(value, float) and value.is_integer():
         value = int(value)
-    if not isinstance(value, (str, int)):
+    if isinstance(value, int) and not isinstance(value, bool):
+        value = str(value)
+    if not isinstance(value, str):
         return None
-    wanted = {_plain(label): label for label in labels}
-    return wanted.get(_plain(value))
+    plain = _plain(value)
+    return None if plain is None else {_plain(label): label for label in labels}.get(plain)
+
+
+def _not_one_of(value, labels) -> str:
+    if isinstance(value, str) and _plain(value) is None:
+        return "holds a character that is not plain ASCII (a look-alike letter or dash): retype it from the list"
+    return f"holds {_kind(value)} that is not one of {', '.join(labels)}"
 
 
 def check_title(sheet, code: str, part: int) -> None:
     title = sheet.cell(1, 1).value
-    expected = f"Sign-Translator, Part {part} answers. Reviewer code: {code}"
-    if not isinstance(title, str) or title.strip() != expected:
-        raise Refused(f"this form's title is {title!r}, not {expected!r}: it is another rater's form, or another part")
+    if not isinstance(title, str) or title.strip() != f"Sign-Translator, Part {part} answers. Reviewer code: {code}":
+        raise Refused(f"A1 is not the title of rater {code}'s Part {part} form: it is another rater's form, or another part")
 
 
 def check_table(sheet, header, labels: list[str]) -> list[dict]:
@@ -217,30 +290,30 @@ def check_table(sheet, header, labels: list[str]) -> list[dict]:
     problems = []
     got = tuple(sheet.cell(HEADER_ROW, c + 1).value for c in range(len(header)))
     if tuple(str(v).strip() if v is not None else None for v in got) != tuple(header):
-        return [dict(where=f"row {HEADER_ROW}", issue=f"the header row was changed: it must be {', '.join(header)}")]
+        return [dict(cell=f"row {HEADER_ROW}", issue="the header row was changed")]
     found = [sheet.cell(FIRST_ROW + n, 1).value for n in range(len(labels))]
     found = [v.strip() if isinstance(v, str) else v for v in found]
-    repeated = sorted({v for v in found if v is not None and found.count(v) > 1}, key=str)
+    repeated = [f"A{FIRST_ROW + n}" for n, v in enumerate(found) if v is not None and found.count(v) > 1]
     if repeated:
-        problems.append(dict(where="column A", issue=f"video labels repeated: {', '.join(map(str, repeated))}. Rows were copied, "
-                                                     "sorted or moved: ask the rater, or use the form as sent"))
+        problems.append(dict(cell="column A", issue=f"a video label is repeated ({', '.join(repeated)}): rows were copied, sorted or moved. "
+                                                    "Ask the rater, or use the form as sent"))
     elif found != labels:
         first = next(n for n, (a, b) in enumerate(zip(found, labels)) if a != b)
-        problems.append(dict(where=f"row {FIRST_ROW + first}", issue=f"column A says {found[first]!r} where the form had {labels[first]!r}: "
-                                                                     "rows were inserted, deleted, sorted or moved"))
+        problems.append(dict(cell=f"A{FIRST_ROW + first}", issue="column A no longer holds this row's video label: rows were inserted, "
+                                                                "deleted, sorted or moved"))
     last = FIRST_ROW + len(labels) - 1
     for row in sheet.iter_rows(min_row=1, max_row=max(sheet.max_row, last)):
         for cell in row:
             inside = HEADER_ROW <= cell.row <= last and cell.column <= len(header)
             if not inside and cell.row > 2 and not _blank(cell.value):
-                problems.append(dict(where=cell.coordinate, issue=f"something is written outside the table: {cell.value!r}"))
+                problems.append(dict(cell=cell.coordinate, issue=f"something ({_kind(cell.value)}) is written outside the table"))
     return problems
 
 
 def report(problems: list[dict], what: str) -> None:
     lines = [f"{what}: {len(problems)} problem(s); nothing was written. Fix them in a copy of the returned form (never guess an answer: "
              "ask the rater), then run this again."]
-    lines += [f"  {p.get('video') or p.get('where')}{', ' + p['column'] if p.get('column') else ''}: {p['issue']}" for p in problems]
+    lines += [f"  {p['cell']}{' (' + p['column'] + ')' if p.get('column') else ''}: {p['issue']}" for p in problems]
     raise Refused("\n".join(lines))
 
 
@@ -251,6 +324,27 @@ def write_once(path: Path, payload: bytes) -> None:
         return
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(payload)
+
+
+def parse_positions(text: str | None, count: int, flag: str) -> set[int]:
+    """Video positions named on the command line: ``4,7,58-60``."""
+    if not text:
+        return set()
+    out = set()
+    for part in text.split(","):
+        bounds = part.strip().split("-")
+        try:
+            low, high = int(bounds[0]), int(bounds[-1])
+        except ValueError:
+            raise Refused(f"{flag} takes video positions such as 4,7,58-60") from None
+        if len(bounds) > 2 or not 1 <= low <= high <= count:
+            raise Refused(f"{flag} takes video positions from 1 to {count}, such as 4,7,58-60")
+        out |= set(range(low, high + 1))
+    return out
+
+
+def _span(positions) -> str:
+    return ",".join(str(p) for p in sorted(positions))
 
 
 # ---- the forms ------------------------------------------------------------------------------------------------------------------
@@ -305,9 +399,12 @@ def _help(book, s, lines) -> None:
     sheet.column_dimensions["B"].width = 70
 
 
-def part1_form(code: str, count: int, contact: str) -> bytes:
+def part1_form(code: str, count: int, contact: str, mark: str | None = None) -> bytes:
+    """R01's form, made by hand on 2026-12-02, is this with no mark; every later form carries ``form_mark`` in its keywords."""
     openpyxl, s = _styles()
     book = openpyxl.Workbook()
+    if mark:
+        book.properties.keywords = mark
     sheet = book.active
     sheet.title = SHEET
     _table(sheet, s, f"Sign-Translator, Part 1 answers. Reviewer code: {code}", PART1_INSTRUCTIONS, PART1_HEADER, PART1_WIDTHS,
@@ -326,9 +423,10 @@ def part1_form(code: str, count: int, contact: str) -> bytes:
     return out.getvalue()
 
 
-def part2_form(code: str, labels: list[str], options: list[list[str]], contact: str) -> bytes:
+def part2_form(code: str, labels: list[str], options: list[list[str]], contact: str, mark: str) -> bytes:
     openpyxl, s = _styles()
     book = openpyxl.Workbook()
+    book.properties.keywords = mark
     sheet = book.active
     sheet.title = SHEET
     _table(sheet, s, f"Sign-Translator, Part 2 answers. Reviewer code: {code}", PART2_INSTRUCTIONS, PART2_HEADER, PART2_WIDTHS, labels,
@@ -352,46 +450,53 @@ def part1_paths(output_dir: Path, code: str) -> dict:
 
 # ---- reading the returned forms -------------------------------------------------------------------------------------------------
 
-def read_part1(sheet, labels: list[str], *, allow_blank_translation: bool) -> tuple[list[dict | None], list[dict]]:
+def read_part1(form: Form, labels: list[str], *, blank_translation: set[int]) -> tuple[list[dict | None], list[dict]]:
     """([answers per position, None if the row is empty], problems) of a returned Part 1 form."""
-    problems = check_table(sheet, PART1_HEADER, labels)
+    problems = check_table(form.values, PART1_HEADER, labels)
     if problems:
         return [], problems
     rows = []
-    for n, label in enumerate(labels):
-        cells = [sheet.cell(FIRST_ROW + n, c).value for c in range(2, len(PART1_HEADER) + 1)]
+    for n in range(len(labels)):
+        r = FIRST_ROW + n
+        issues = []
+
+        def bad(column: int, issue: str) -> None:
+            issues.append(dict(cell=f"{'ABCDEFGH'[column]}{r}", column=PART1_HEADER[column], issue=issue))
+        cells = []
+        for column in range(1, len(PART1_HEADER)):
+            value, issue = _cell(form, r, column + 1)
+            if issue:
+                bad(column, issue)
+            cells.append(value)
+        if issues:
+            problems += issues
+            rows.append(None)
+            continue
         seen, said, kind, negated, topic, natural, notes = cells
         if all(_blank(v) for v in cells):
             rows.append(None)
             continue
-        issues = []
-
-        def bad(column: int, issue: str) -> None:
-            issues.append(dict(video=label, column=PART1_HEADER[column], issue=issue))
         viewable = _choice(seen, YES_NO_LABELS)
-        translation, problem = _free_text(said)
-        if problem:
-            bad(2, problem)
-        note, problem = _free_text(notes)
-        if problem:
-            bad(7, problem)
+        translation, note = _free_text(said), _free_text(notes)
         if _blank(seen):
             bad(1, "blank: choose Yes or No (No if the video did not play or could not be judged)")
         elif viewable is None:
-            bad(1, f"{seen!r} is not Yes or No")
+            bad(1, _not_one_of(seen, YES_NO_LABELS))
         elif viewable == "No":
             filled = [PART1_HEADER[c] for c, v in zip(range(2, 7), (said, kind, negated, topic, natural)) if not _blank(v)]
             if filled:
                 bad(1, f"No, yet answered ({', '.join(filled)}): ask the rater which is right")
         else:
-            if not translation and not allow_blank_translation:
-                bad(2, "blank: what was signed? (pass --allow-blank-translation only after the rater confirms they had no answer)")
+            if not translation and n + 1 not in blank_translation:
+                bad(2, f"blank (position {n + 1}): name it in --allow-blank-translation only after the rater confirms they had no answer")
             for column, value, labels_ in ((3, kind, SENTENCE_TYPE_LABELS), (4, negated, YES_NO_LABELS), (5, topic, YES_NO_LABELS),
                                            (6, natural, NATURALNESS_LABELS)):
                 if _blank(value):
                     bad(column, "blank")
                 elif _choice(value, labels_) is None:
-                    bad(column, f"{value!r} is not one of {', '.join(labels_)}")
+                    bad(column, _not_one_of(value, labels_))
+        if n + 1 in blank_translation and not issues and (viewable != "Yes" or translation):
+            bad(2, f"position {n + 1} is named in --allow-blank-translation, but it is not a seen video with no translation")
         if issues:
             problems += issues
             rows.append(None)
@@ -418,21 +523,31 @@ def stage1_sheet(key: dict, rows_by_position: list[dict | None], position_rows: 
     return out.getvalue()
 
 
+def released_path(path: Path, reviewer: str) -> Path:
+    """The released stage 2 file: given, or found in the directory ``how2sign-stage2`` wrote it to, so no command names the key."""
+    path = Path(path)
+    if path.is_dir():
+        path = path / f"stage2-{reviewer[:12]}.csv"
+        if not path.exists():
+            raise Refused("no stage 2 file for this rater in that folder: release it with how2sign-stage2 first")
+    return path
+
+
 def read_released(path: Path, reviewer: str) -> tuple[list[dict], bool]:
     """The released stage 2 CSV as ``how2sign-stage2`` wrote it, refused if its bytes no longer re-serialise exactly (opened and saved
     by another program) or if it is another rater's."""
-    payload = Path(path).read_bytes()
+    payload = released_path(path, reviewer).read_bytes()
     try:
         text = decode_sheet(payload)
     except SheetError as error:
-        raise Refused(f"{path}: {error}") from None
+        raise Refused(f"the released stage 2 file: {error}") from None
     rows = list(csv.DictReader(io.StringIO(text.lstrip("\ufeff"))))
     bom = payload.startswith(b"\xef\xbb\xbf")
     if not rows or tuple(rows[0].keys()) != STAGE2_COLUMNS or stage2_bytes(rows, bom) != payload:
-        raise Refused(f"{path}: this is not the stage 2 file how2sign-stage2 wrote, byte for byte. Use the file it wrote "
-                      "(stage2-<key>.csv), never one opened and saved in Excel")
+        raise Refused("the released stage 2 file is not the one how2sign-stage2 wrote, byte for byte. Use the file it wrote, never one "
+                      "opened and saved in Excel")
     if {r["reviewer_sha256"] for r in rows} != {reviewer}:
-        raise Refused(f"{path}: this stage 2 file is another rater's")
+        raise Refused("the released stage 2 file is another rater's")
     return rows, bom
 
 
@@ -444,34 +559,47 @@ def stage2_bytes(rows: list[dict], bom: bool) -> bytes:
     return (b"\xef\xbb\xbf" if bom else b"") + out.getvalue().encode()
 
 
-def released_labels(rows: list[dict], position_rows: list[dict]) -> list[str]:
-    label_of = {r["item_id"]: r["video_name"].removesuffix(".mp4") for r in position_rows}
-    missing = [r["item_id"] for r in rows if r["item_id"] not in label_of]
+def released_positions(rows: list[dict], position_rows: list[dict]) -> list[dict]:
+    """The map's row (position, video name) of each released stage 2 row, in order."""
+    of = {r["item_id"]: r for r in position_rows}
+    missing = sum(r["item_id"] not in of for r in rows)
     if missing:
-        raise Refused(f"the stage 2 file holds {len(missing)} items not on this rater's map")
-    return [label_of[r["item_id"]] for r in rows]
+        raise Refused(f"the stage 2 file holds {missing} items not on this rater's map")
+    return [of[r["item_id"]] for r in rows]
 
 
-def read_part2(sheet, labels: list[str], rows: list[dict], *, partial: bool) -> tuple[list[str], list[dict]]:
-    problems = check_table(sheet, PART2_HEADER, labels)
+def read_part2(form: Form, mapped: list[dict], rows: list[dict], *, partial: set[int]) -> tuple[list[str], list[dict]]:
+    labels = [m["video_name"].removesuffix(".mp4") for m in mapped]
+    problems = check_table(form.values, PART2_HEADER, labels)
     if problems:
         return [], problems
     choices = []
-    for n, (label, released) in enumerate(zip(labels, rows)):
-        r = FIRST_ROW + n
-        offered = [sheet.cell(r, c).value for c in range(2, 6)]
-        if [("" if v is None else str(v)) for v in offered] != [released[f"option_{o}"] for o in OPTIONS]:
-            problems.append(dict(video=label, column="a-d", issue="the offered sentences were changed: use the form as sent"))
-        value = sheet.cell(r, 6).value
-        if _blank(value):
-            if not partial:
-                problems.append(dict(video=label, column=PART2_HEADER[5], issue="blank (pass --partial only if the rater stopped early)"))
+    for n, (m, released) in enumerate(zip(mapped, rows)):
+        r, position = FIRST_ROW + n, m["position"]
+        offered = [form.values.cell(r, c).value for c in range(2, 6)]
+        if ([form.formulas.cell(r, c).data_type for c in range(2, 6)] != ["s"] * 4
+                or [("" if v is None else str(v)) for v in offered] != [released[f"option_{o}"] for o in OPTIONS]):
+            problems.append(dict(cell=f"B{r}:E{r}", column="a-d", issue="the offered sentences were changed: use the form as sent"))
+        value, issue = _cell(form, r, 6)
+        if issue:
+            problems.append(dict(cell=f"F{r}", column=PART2_HEADER[5], issue=issue))
             choices.append("")
             continue
+        if _blank(value):
+            if position not in partial:
+                problems.append(dict(cell=f"F{r}", column=PART2_HEADER[5],
+                                     issue=f"blank (position {position}): name it in --partial only if the rater stopped early"))
+            choices.append("")
+            continue
+        if position in partial:
+            problems.append(dict(cell=f"F{r}", column=PART2_HEADER[5], issue=f"position {position} is named in --partial, but it is answered"))
         choice = _choice(value, OPTIONS)
         if choice is None:
-            problems.append(dict(video=label, column=PART2_HEADER[5], issue=f"{value!r} is not a, b, c or d"))
+            problems.append(dict(cell=f"F{r}", column=PART2_HEADER[5], issue=_not_one_of(value, OPTIONS)))
         choices.append(choice or "")
+    unknown = partial - {m["position"] for m in mapped}
+    if unknown:
+        problems.append(dict(cell="--partial", issue=f"positions {_span(unknown)} are not on this Part 2 form"))
     return choices, problems
 
 
@@ -492,15 +620,15 @@ def make_form(args) -> int:
             for r in rows:
                 member = f"group-{rater['group']}/{r['item_id']}.mp4"
                 if member not in members:
-                    raise Refused(f"{args.videos_zip} has no {member}: is it group {rater['group']}'s zip?")
+                    raise Refused(f"{args.videos_zip} has no video for position {r['position']}: is it group {rater['group']}'s zip?")
                 payload = z.read(member)
                 expected = items[r["item_id"]].get("delivered_sha256")
                 if expected and hashlib.sha256(payload).hexdigest() != expected:
-                    raise Refused(f"{member} does not match the key's delivered_sha256")
+                    raise Refused(f"the video for position {r['position']} does not match the key's delivered_sha256")
                 videos.append((paths["videos"] / r["video_name"], payload))
     write_once(paths["map"], write_map(rows))
     paths["folder"].mkdir(parents=True, exist_ok=True)
-    paths["form"].write_bytes(part1_form(args.rater, len(rows), args.contact))
+    paths["form"].write_bytes(part1_form(args.rater, len(rows), args.contact, form_mark(key, rater["group"], 1)))
     for path, payload in videos:
         write_once(path, payload)
     print(json.dumps(dict(rater=args.rater, group=rater["group"], videos=len(rows), copied=len(videos), map=str(paths["map"]),
@@ -513,23 +641,28 @@ def stage1(args) -> int:
     key = load_key(args.key)
     rater = rater_entry(args.roster_private, args.rater, key)
     position_rows = load_map(args.map, key, rater["group"])
-    sheet = load_form(args.form)
-    check_title(sheet, args.rater, 1)
+    count = len(position_rows)
+    partial = parse_positions(args.partial, count, "--partial")
+    blank_translation = parse_positions(args.allow_blank_translation, count, "--allow-blank-translation")
+    form = load_form(args.form)
+    check_title(form.values, args.rater, 1)
+    check_mark(form, key, rater["group"], 1, unmarked=args.unmarked_form)
     labels = [r["video_name"].removesuffix(".mp4") for r in position_rows]
-    answers, problems = read_part1(sheet, labels, allow_blank_translation=args.allow_blank_translation)
+    answers, problems = read_part1(form, labels, blank_translation=blank_translation)
     if not problems:
-        empty = [labels[n] for n, a in enumerate(answers) if a is None]
-        if len(empty) == len(labels):
-            problems.append(dict(where="the form", issue="no row is answered"))
-        elif empty and not args.partial:
-            problems += [dict(video=label, issue="not answered (pass --partial only if the rater stopped here; Part 1 is then final)")
-                         for label in empty]
+        empty = {n + 1 for n, a in enumerate(answers) if a is None}
+        if len(empty) == count:
+            problems.append(dict(cell="the form", issue="no row is answered"))
+        problems += [dict(cell=f"row {FIRST_ROW + p - 1}", issue=f"not answered (position {p}): name it in --partial only if the rater "
+                                                                 "stopped there; Part 1 is then final") for p in sorted(empty - partial)]
+        problems += [dict(cell=f"row {FIRST_ROW + p - 1}", issue=f"position {p} is named in --partial, but it is answered")
+                     for p in sorted(partial - empty)]
     if problems:
         report(problems, f"{args.form}")
     text = stage1_sheet(key, answers, position_rows, rater["reviewer"])
     parsed, issues = parse_stage1(text, key)                        # the existing reader takes it as is, or nothing is written
     if issues or len(parsed) != sum(a is not None for a in answers):
-        raise Refused(f"the written sheet would not read back cleanly: {issues[:3]}")
+        raise Refused(f"the written sheet would not read back cleanly ({len(issues)} problems): nothing was written")
     out = Path(args.output_dir)
     sheet_path = out / f"stage1-{args.rater}.csv"
     write_once(sheet_path, text.encode())
@@ -539,13 +672,13 @@ def stage1(args) -> int:
     stage2_dir = out / "stage2"
     command = [sys.executable, str(ROOT / "scripts" / "build_human_eval_packet.py"), "how2sign-stage2", "--key", str(args.key),
                "--roster", str(roster_path), "--stage1-sheet", str(sheet_path), "--receipts", str(receipts), "--output-dir", str(stage2_dir)]
-    if args.partial and any(a is None for a in answers):
+    if partial:
         command.append("--partial")
     print(json.dumps(dict(rater=args.rater, group=rater["group"], rows=len(answers), viewable=sum(bool(a) and a["viewable"] == "yes" for a in answers),
                           not_viewable=sum(bool(a) and a["viewable"] == "no" for a in answers), unanswered=sum(a is None for a in answers),
                           sheet=str(sheet_path), sheet_sha256=hashlib.sha256(text.encode()).hexdigest(), study_roster=str(roster_path)), indent=1))
     print("\nRelease stage 2 (stage 1 is final from then on):\n  " + " ".join(_quoted(c) for c in command))
-    print(f"\nIt writes {stage2_dir}/stage2-{rater['reviewer'][:12]}.csv; then make-form2 turns it into the rater's Part 2 form.")
+    print(f"\nIt writes this rater's stage 2 file into {stage2_dir}; pass that folder to make-form2 as --released.")
     thin = check_roster(rater["study_roster"], key)
     if thin:
         print("\nNot yet: how2sign-stage2 refuses this roster until every group has at least two raters (" + "; ".join(thin) + "). "
@@ -568,12 +701,13 @@ def make_form2(args) -> int:
     rater = rater_entry(args.roster_private, args.rater, key)
     position_rows = load_map(args.map, key, rater["group"])
     rows, _ = read_released(args.released, rater["reviewer"])
-    labels = released_labels(rows, position_rows)
+    mapped = released_positions(rows, position_rows)
     paths = part2_paths(args.output_dir, args.rater)
     if paths["form"].exists():
         raise Refused(f"{paths['form']} exists: a form is made once. Move it aside yourself if it must be remade")
     paths["folder"].mkdir(parents=True, exist_ok=True)
-    paths["form"].write_bytes(part2_form(args.rater, labels, [[r[f"option_{o}"] for o in OPTIONS] for r in rows], args.contact))
+    paths["form"].write_bytes(part2_form(args.rater, [m["video_name"].removesuffix(".mp4") for m in mapped],
+                                         [[r[f"option_{o}"] for o in OPTIONS] for r in rows], args.contact, form_mark(key, rater["group"], 2)))
     print(json.dumps(dict(rater=args.rater, videos=len(rows), form=str(paths["form"])), indent=1))
     print(f"Send {paths['form'].name} to the rater; they keep using the Part 1 videos.")
     return 0
@@ -584,12 +718,14 @@ def stage2(args) -> int:
     rater = rater_entry(args.roster_private, args.rater, key)
     position_rows = load_map(args.map, key, rater["group"])
     rows, bom = read_released(args.released, rater["reviewer"])
-    labels = released_labels(rows, position_rows)
-    sheet = load_form(args.form)
-    check_title(sheet, args.rater, 2)
-    choices, problems = read_part2(sheet, labels, rows, partial=args.partial)
+    mapped = released_positions(rows, position_rows)
+    partial = parse_positions(args.partial, len(position_rows), "--partial")
+    form = load_form(args.form)
+    check_title(form.values, args.rater, 2)
+    check_mark(form, key, rater["group"], 2, unmarked=args.unmarked_form)
+    choices, problems = read_part2(form, mapped, rows, partial=partial)
     if not problems and not any(choices):
-        problems.append(dict(where="the form", issue="no choice is answered"))
+        problems.append(dict(cell="the form", issue="no choice is answered"))
     if problems:
         report(problems, f"{args.form}")
     filled = [dict(r, choice=c) for r, c in zip(rows, choices)]
@@ -608,6 +744,7 @@ def main(argv=None) -> int:
         p.add_argument("--key", type=Path, required=True, help="the packet's key/key.json")
         p.add_argument("--roster-private", type=Path, required=True, help="private consent roster {code: {reviewer_sha256, group, role, ...}}")
         p.add_argument("--rater", required=True, help="the rater's code, e.g. R01")
+    unmarked = "only for a form made before forms carried their key's mark (R01's hand-made Part 1)"
     p = commands.add_parser("make-form", help="a rater's Part 1 form and private position map")
     common(p)
     p.add_argument("--contact", required=True, help="who the rater writes to with questions (on the form's help sheet)")
@@ -619,23 +756,25 @@ def main(argv=None) -> int:
     p.add_argument("--map", type=Path, required=True, help="<code>_position_to_item_PRIVATE.csv from make-form")
     p.add_argument("--form", type=Path, required=True, help="the returned Part 1 .xlsx")
     p.add_argument("--output-dir", type=Path, required=True, help="private: stage1-<code>.csv and study_roster.json go here")
-    p.add_argument("--partial", action="store_true", help="the rater stopped early: keep the answered rows")
-    p.add_argument("--allow-blank-translation", action="store_true", help="a seen video with no translation, confirmed by the rater")
+    p.add_argument("--partial", metavar="POSITIONS", help="the rater stopped early: the empty rows, by video position (e.g. 58-60)")
+    p.add_argument("--allow-blank-translation", metavar="POSITIONS", help="seen videos with no translation, confirmed by the rater, by position")
+    p.add_argument("--unmarked-form", action="store_true", help=unmarked)
     p.set_defaults(run=stage1)
     p = commands.add_parser("make-form2", help="the released stage 2 CSV as a Part 2 form")
     common(p)
     p.add_argument("--map", type=Path, required=True)
-    p.add_argument("--released", type=Path, required=True, help="stage2-<key>.csv as how2sign-stage2 wrote it")
+    p.add_argument("--released", type=Path, required=True, help="how2sign-stage2's output folder (or the file it wrote there)")
     p.add_argument("--contact", required=True)
     p.add_argument("--output-dir", type=Path, required=True)
     p.set_defaults(run=make_form2)
     p = commands.add_parser("stage2", help="a returned Part 2 form to the stage 2 CSV")
     common(p)
     p.add_argument("--map", type=Path, required=True)
-    p.add_argument("--released", type=Path, required=True, help="stage2-<key>.csv as how2sign-stage2 wrote it")
+    p.add_argument("--released", type=Path, required=True, help="how2sign-stage2's output folder (or the file it wrote there)")
     p.add_argument("--form", type=Path, required=True, help="the returned Part 2 .xlsx")
     p.add_argument("--output", type=Path, required=True, help="private: the filled stage 2 CSV")
-    p.add_argument("--partial", action="store_true", help="the rater stopped early: blank choices stay blank")
+    p.add_argument("--partial", metavar="POSITIONS", help="the rater stopped early: the blank choices, by video position")
+    p.add_argument("--unmarked-form", action="store_true", help=unmarked)
     p.set_defaults(run=stage2)
     args = parser.parse_args(argv)
     return args.run(args)
