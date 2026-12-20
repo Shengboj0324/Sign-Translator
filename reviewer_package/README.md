@@ -13,6 +13,7 @@ the answers. The study design and the scoring code are unchanged: see `docs/HUMA
 | `CONSENT_FORM.md` | Reviewers and owner | Plain-language consent, with optional separate consents (filming, quotes, training use, recontact). Check it with an ethics advisor before use. |
 | `CHECKER_GUIDE.md` | Deaf checker and owner (print) | One page, for a session the owner leads: watch the real recording first, then read the English and the flagged word, then answer |
 | `CHECKER_CONSENT_FORM.md` | Deaf checker and owner | A consent draft that fits the checker's job, for the board |
+| `AMENDMENT_RATER_SUPPORT_DRAFT.md` | Owner and the board | Draft (2026-12-20): certified hearing raters reported apart, a CDI as checker if no Deaf checker is found, the pilot read at the sample found, self-paced delivery. The release bar stays Deaf-only |
 | `rating_sheet.csv` | Owner | Blank entry template, one row per rating page |
 | `DEBRIEF.md` | Reviewers, only after all sheets return; the review board first | What the pilot withheld and why. Draft. Never in a packet. |
 | `OPERATOR_GUIDE.md` | Owner | Producing clips, study design, sessions, data entry, storage, scoring, accessibility checklist, what is not built yet |

@@ -6768,3 +6768,12 @@ The signer study waits for people anyway: the board, recruiting and the checker'
 5. A soft deadline for R01.
 6. Recruiting.
 7. The board's decision.
+
+**W0 done (2026-12-20, 08:50 UTC).**
+- **README:** the demo GIFs `clip_2` and `clip_5` are removed, with their table rows and the timing remark about the last clip. Both sentences are in the rater main set. Git history still holds the old files.
+- **The draft:** `reviewer_package/AMENDMENT_RATER_SUPPORT_DRAFT.md`, for the owner and the board:
+  - certified hearing raters reported apart, labelled best case;
+  - a CDI as checker if no Deaf checker is found;
+  - the pilot read at the sample found, with its interval and power;
+  - self-paced delivery recorded.
+- **Unchanged:** the release bar stays Deaf-only.

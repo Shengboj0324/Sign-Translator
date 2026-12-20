@@ -55,32 +55,26 @@ Each read uses the blank at its own length. True-length forms need the answer's 
 
 Left: our best-scoring composition form so far (added words, predicted timing, report only, not adopted). Right: the real signer's motion for the same sentence, recovered from two cameras and shown on the same avatar. **Nobody fluent in ASL has judged either side on this rig, and we don't claim the generated clip is correct signing.**
 
-**How these were picked:** a fixed random rule over D20 (`random.Random(2026)`, sentences of 5 to 9 words), run before any render and never by score, so the clips aren't cherry-picked. All six sentences are shown, including the one that failed.
+**How these were picked:** a fixed random rule over D20 (`random.Random(2026)`, sentences of 5 to 9 words), run before any render and never by score, so the clips aren't cherry-picked. Two of the six were later drawn into the signer study, so they are no longer shown here; the other four are, including the one that failed.
 
 | Sentence | Words with a generated clip |
 |---|---|
 | So be aware of that. | so, that |
 | or are you looking to retire? | or, you, look, retire |
-| It's just easier for me to work that way. | it, for, work, that |
 | And this is a tripod. | and, this |
-| You never know what the effects it might have. | you, never, know, what, it |
 | Jasmine rice is a Thai rice. | none |
 
 <img src="docs/figures/demo/clip_1.gif" width="600" alt="Avatar side by side, generated and real: So be aware of that."/>
 
 <img src="docs/figures/demo/clip_0.gif" width="600" alt="Avatar side by side, generated and real: or are you looking to retire?"/>
 
-<img src="docs/figures/demo/clip_2.gif" width="600" alt="Avatar side by side, generated and real: It's just easier for me to work that way."/>
-
 <img src="docs/figures/demo/clip_3.gif" width="600" alt="Avatar side by side, generated and real: And this is a tripod."/>
-
-<img src="docs/figures/demo/clip_5.gif" width="600" alt="Avatar side by side, generated and real: You never know what the effects it might have. First 8 seconds."/>
 
 **What these show, good and bad:**
 
 - **Missing words:** the system has clips only for words it knows, so sentences lose words. "tripod" isn't in its vocabulary, and "Jasmine rice is a Thai rice" has no known word, so the system signs nothing at all for it.
 - **No ASL grammar:** words follow English order, because structure read lower when tried, on an instrument that prefers English order. That doesn't show ASL grammar is wrong for this. Real ASL has its own grammar, and facial expression carries part of it.
-- **Timing:** predicted length often differs from the signer's. In the last clip the real motion runs 14.7 s against our 3.3 s, and only the first 8 s are shown.
+- **Timing:** predicted length often differs from the signer's, sometimes by several times.
 - **Arms:** generated arms can rest or move too fast between words.
 - **Avatar:** a preview rig. It's bald and flat, with hands that can pass through the body, for both sides alike.
 
