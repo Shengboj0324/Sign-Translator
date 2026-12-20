@@ -6722,3 +6722,49 @@ The signer study waits for people anyway: the board, recruiting and the checker'
 - **What comes back:** each rater's answers are entered by the owner as before.
 - **Disclosed:** this departure is disclosed beside any result. The review board still decides on the study as a whole.
 - **Review:** an independent review returned "go with fixes". Its fixes are in: the bar read refuses pilot keys outright, the candidate check reads the set being built, and the messages are clearer. Its tests are added: one sheet argument alone; `bar.rejected`; the same pilot built with the sheet gives the same items and truth; a waived pilot resumes only as it began. Before the fixes, 10 of 14 mutations were caught.
+
+### Road to May 2027: proposed, not started (written 2026-12-20, 08:19 UTC)
+
+**The owner's direction, 2026-12-20.** Reviewers are slow to return answers, and time is short: the work should go on without waiting for them, with a slot kept open for their results whenever they arrive. The target is to be ready before May 2027. Nothing here starts until the owner confirms.
+
+**Where things stand.**
+- **Model:** the official composition form reads 2.40 on C20, against 4.03 for real signing and 2.05 for blank motion. M1 (2.55) is not met, and the instruments can't judge grammar.
+- **Raters:** the pilot is rendered (240 clips, 12-03) and stored in R2. One rater, R01, has their videos and form since 12-03. They were told on 12-06 there is no deadline, and no answers have come back. Seven pilot raters, nine main-read raters and the Deaf checker are still to find.
+- **Code and compute:** main is c914563, CI is green, no pod is running, and 101 GB is free on the Mac. W0–W7 are planned and not started.
+- **Paused since 11-03:** pods, the Gmail checks and YouTube downloads.
+
+**What "ready by May" can mean.** These are two different targets, and the owner chooses.
+- **A. A public research release.** Code, model, avatar demo and the full evaluation record, failures included. The licensing review allows How2Sign and ASLLRP in a first public build. Reachable by May on the current path.
+- **B. A deployable system.** This means clearing the release bar: comprehension lower bound of 70% or more, within 10 points of real signing, negation recovered, wrist speed inside the real-signer span, predicted timing, unseen signers. Only Deaf raters can read it. It needs the main read (9 raters and a checker) and a large gain in quality. That can't be promised by May, and the plan doesn't assume it.
+
+**Phases.** Dates are targets, and every item keeps its declared rule, its independent review and the evidence rule.
+
+| Phase | Dates | Work | Cost | Gate |
+|---|---|---|---|---|
+| 1 | 12-21 to 01-03 | W0 rater support. W1 holdings audit. W5 split of the wrist speed. W2(a) agreement between the two views | Mac, $0-10 | Owner's go |
+| 2 | 01-04 to 01-24 | W2(b, c) finger low-pass. W5 variants. W3 third hand path. W4 handshape benchmark. One candidate form read on D20 | $10-30 | W3 needs MANO registration (owner) |
+| 3 | 01-25 to 02-28 | Generation toward M1, under the evidence rule. W7 re-extraction only if W3 and W4 gate it. W6 fairer instrument only if W3 is unresolved | $100-800 | Evidence rule and review before each pod |
+| 4 | 03-01 to 03-21 | Freeze the release candidate. One read of the C20 reserve (at most 562 sentences). Build the main rater read's packets | $20-50 | Deaf checker's sheet, 9 raters, board decision |
+| 5 | 03-22 to 04-18 | Main rater read, async (about 8.3 h per rater, so offered in parts). Release packaging: serving and latency checks, model card, licensing check of what ships | Raters about $2,600 at $35/h | Phase 4 |
+| 6 | 04-19 to 05-01 | Final study on the test partition, read once. Release decision on target A or B | | Phase 5 |
+
+**The reviewers' slot.** Pilot answers are entered and scored whenever they arrive, and they change priorities:
+- **Word order hurts understanding:** grammar and ordering move ahead of the hand work.
+- **Clips understood but unnatural:** W2 and W5 come first.
+- **Comprehension near chance on every arm:** the avatar and timing are checked before any more generation work.
+- **Released stage by stage:** each returned stage 1 gets its stage 2 within a day.
+- **Raters still missing:** the W0 amendment (certified hearing raters reported apart, a CDI as checker) goes to the owner and the board in phase 1.
+
+**Risks.**
+- **Raters:** with no main read, target B can't be claimed. A release then carries instrument results only, labelled as such.
+- **Data:** the public build excludes ASL Citizen. The recogniser that picks best of 16 (v3d) was trained on it, so a public build needs selection without it, or the owner's consent decision.
+- **The C20 reserve:** it is read once, so a weak candidate wastes it. Phase 4 reads it only after the candidate is frozen.
+
+**Waiting on the owner:**
+1. Go for phase 1.
+2. Target A or B.
+3. Whether to restart the Gmail checks and the YouTube downloads.
+4. MANO registration.
+5. A soft deadline for R01.
+6. Recruiting.
+7. The board's decision.
