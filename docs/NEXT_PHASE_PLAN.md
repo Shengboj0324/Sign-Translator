@@ -6862,10 +6862,10 @@ No leakage was found, and How2Sign test, c00 and C20 were not read. Phase 1 is c
 
   | Path, on the 128,747 hand-frames all three paths share | r with two-view |
   |---|---|
-  | SignAvatars | 0.406 [0.396, 0.415] |
-  | Monocular | 0.335 [0.325, 0.345] |
+  | SignAvatars | 0.406 [0.397, 0.415] |
+  | Monocular | 0.335 [0.325, 0.344] |
 
-  The paired difference is +0.071 [0.063, 0.079], the same bootstrapped by source video. Independent review: go with fixes, all applied (reader amplification, bounded refusal messages, framing, added tests, one alignment rule). On clip-average handshape, monocular is closer in raw terms: 0.70 against 0.56. Above each pair's null the two are similar.
+  The paired difference is +0.071 [0.063, 0.078] by clip-hand and [0.063, 0.080] bootstrapped by YouTube video (187). Independent review: go with fixes, all applied (reader amplification, bounded refusal messages, framing, added tests, one alignment rule). On clip-average handshape, monocular is closer in raw terms: 0.70 against 0.56. Above each pair's null the two are similar.
 - **Caveats for the read:**
   - SignAvatars' thumb barely moves: about 1.5° against 13–22° for the fingers. A monocular-thumb form separates this.
   - Its fingers are calm: 53°/s against 111 on two-view and 190 on monocular. An unsmoothed form is the control.

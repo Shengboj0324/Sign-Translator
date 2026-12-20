@@ -110,7 +110,7 @@ def three_way():
                 return float(np.mean(v)) if v else None
             a, m = r(sa, tv), r(mo, tv)
             if a is not None and m is not None:
-                per.append((s.rsplit("_", 1)[0], a, m))
+                per.append((s[:11], a, m))                  # the YouTube id: How2Sign clip names start with it
     vids = sorted({v for v, _, _ in per})
     d = np.array([a - m for _, a, m in per])
     by = {v: [a - m for w, a, m in per if w == v] for v in vids}

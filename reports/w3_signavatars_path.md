@@ -9,7 +9,7 @@ Build and test only. No instrument read ran, no rule is declared, nothing trains
 - `raw/mono/` and `raw/tv/`: the 500 monocular and two-view states, each hash-checked against its pinned record.
 - `smplx/`: the SMPL-X v1.1 NPZ files. Neutral is sha256 `376021446ddc…`.
 - `states/{fingers,fingers_unsmoothed,fingers_wrist}/`: the converted D20 states, 135 MB per form.
-- `out/`: per-clip rows, `summary.json` (sha `0c998e106cb0…`, after review), `perjoint.json` (`da1f230bf2c1…`), `wristlag.json` (`f2b71ea0b5e2…`), and plots.
+- `out/`: per-clip rows, `summary.json` (sha `d53016234f30…`, after the second review), `perjoint.json` (`da1f230bf2c1…`), `wristlag.json` (`f2b71ea0b5e2…`), and plots.
 
 The aggregate numbers are also in `reports/w3_signavatars_summary.json`. Scripts are in `scripts/w3/`.
 
@@ -28,10 +28,10 @@ The aggregate numbers are also in `reports/w3_signavatars_summary.json`. Scripts
 
   | Same frames for all three paths (128,747 hand-frames) | r over time with two-view |
   |---|---|
-  | SignAvatars | **0.406** [0.396, 0.415] |
-  | Monocular | 0.335 [0.325, 0.345] |
-  | Paired difference, bootstrap by clip-hand (983) | **+0.071** [0.063, 0.079] |
-  | Paired difference, bootstrap by source video (493) | +0.071 [0.063, 0.079] |
+  | SignAvatars | **0.406** [0.397, 0.415] |
+  | Monocular | 0.335 [0.325, 0.344] |
+  | Paired difference, bootstrap by clip-hand (983) | **+0.071** [0.063, 0.078] |
+  | Paired difference, bootstrap by YouTube video (187) | +0.071 [0.063, 0.080] |
 
   Each pair on its own shared frames:
 
@@ -320,7 +320,8 @@ A reviewer who didn't write this code tried 115 hostile pickles and found no way
 - **Refusal messages.** These printed and hashed untrusted values; a 574-byte file hung to the CPU limit. Values are now type-checked before any hash and described by a bounded formatter.
 - **Stream framing.** Data after `STOP` now refuses, and a stream must start with `PROTO` (protocols 2–5). The docstring no longer claims refusal comes before anything is built.
 - **Tests added for checks no test reached:** contiguity, trailing storage bytes, torch magic and version, little-endian, storage keys, a malformed stack at `STOP`, tensor offsets, the memo cap, booleans as a shape, array reconstruction arguments, amplification and huge messages.
-- **The paired comparison is now restated on one frame set,** the 128,747 hand-frames valid in all three paths: +0.071 [0.063, 0.079]. The section above says which frames each number uses.
+- **The paired comparison is now restated on one frame set,** the 128,747 hand-frames valid in all three paths: +0.071 [0.063, 0.078] by clip-hand.
+- **Second review:** the by-video bootstrap first grouped by the clip name without its last part, which kept the clip number (493 groups). It now groups by the YouTube id, the first 11 characters (187 videos): +0.071 [0.063, 0.080]; the reviewer found [0.0624, 0.0792]. The hostile-input tests now run in a child process under a CPU limit, a wall-clock limit and a 2 GiB resident-memory limit. On macOS, which refuses an address-space rlimit, the parent polls the child's memory and kills it. A reader regression now fails the test instead of exhausting the machine: one with the repr bound removed was killed at 2.7 GB after 14 s. The section above says which frames each number uses.
 - **Tests now fail** if the y-up mapping is dropped, if the wrist option ignores the forearm's validity, or if a fingertip id changes (8095 for the right thumb fails).
 - **The unsmoothed stream** is posed with the smoothed fit's betas, expression and translation. Its columns 159–168 are not betas and are never read.
 - **One alignment rule:** SignAvatars' last row must be the video's last frame. A short index with gaps now refuses like a short contiguous one. All 500 D20 clips still pass, since their indices are contiguous and complete.

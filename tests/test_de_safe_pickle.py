@@ -2,7 +2,12 @@
 from collections import OrderedDict
 import io
 import os
+from pathlib import Path
 import pickle
+import subprocess
+import sys
+import tempfile
+import time
 
 import numpy as np
 import pytest
@@ -29,6 +34,62 @@ class _Call:
 
     def __reduce__(self):
         return (self.func, self.args)
+
+
+# ---- hostile inputs run in a child process with CPU, wall-clock and memory limits ----------------------------------------
+# A regression in the reader's bounds (a mutant reached 10.7 GB) must fail the test, not exhaust the machine. The child
+# gets RLIMIT_CPU, and RLIMIT_AS where the kernel accepts it (Linux; macOS refuses it). The parent also polls the child's
+# resident memory and kills it above LIMIT_BYTES, which is the memory limit that holds on macOS.
+LIMIT_CPU_SECONDS = 30
+LIMIT_WALL_SECONDS = 90
+LIMIT_BYTES = 2 * 2 ** 30
+LIMIT_ADDRESS_SPACE = 8 * 2 ** 30          # virtual: importing torch reserves far more than it touches
+
+
+def _resident_bytes(pid: int) -> int:
+    out = subprocess.run(["ps", "-o", "rss=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+    return int(out) * 1024 if out.isdigit() else 0
+
+
+def run_limited(name: str) -> None:
+    """Run this module's function ``name`` in a fresh interpreter under the limits above; fail on any limit or error."""
+    here = Path(__file__).resolve()
+    code = "\n".join((
+        "import resource, sys",
+        f"resource.setrlimit(resource.RLIMIT_CPU, ({LIMIT_CPU_SECONDS}, resource.getrlimit(resource.RLIMIT_CPU)[1]))",
+        "try:",
+        f"    resource.setrlimit(resource.RLIMIT_AS, ({LIMIT_ADDRESS_SPACE}, resource.getrlimit(resource.RLIMIT_AS)[1]))",
+        "except (ValueError, OSError):",
+        "    pass",
+        f"sys.path[:0] = [{str(here.parent)!r}, {str(here.parents[1])!r}]",
+        f"import {here.stem} as tests",
+        f"tests.{name}()",
+    ))
+    with tempfile.TemporaryFile() as err:
+        child = subprocess.Popen([sys.executable, "-W", "error", "-c", code], stdout=subprocess.DEVNULL, stderr=err)
+        start, peak = time.monotonic(), 0
+        while child.poll() is None:
+            peak = max(peak, _resident_bytes(child.pid))
+            if peak > LIMIT_BYTES or time.monotonic() - start > LIMIT_WALL_SECONDS:
+                child.kill()
+                child.wait()
+                pytest.fail(f"{name}: killed at {peak / 2 ** 20:.0f} MiB resident after {time.monotonic() - start:.1f} s")
+            time.sleep(.05)
+        err.seek(0)
+        message = err.read().decode(errors="replace")[-3000:]
+    assert child.returncode == 0, f"{name} exited {child.returncode}:\n{message}"
+
+
+def test_the_limits_stop_a_runaway_child():
+    """The guard itself: a child that keeps allocating is stopped and the test fails, without exhausting memory."""
+    with pytest.raises(pytest.fail.Exception, match="killed|exited"):
+        run_limited("_runaway")
+
+
+def _runaway():
+    hold = []
+    while True:
+        hold.append(np.ones(2 ** 24))                            # 128 MiB a step, touched
 
 
 def _arrays():
@@ -161,11 +222,18 @@ def test_the_refused_payload_is_live(tmp_path):
     assert marker.exists()
 
 
-def test_self_reference_and_non_boolean_bytes_are_refused():
+def _hostile_self_reference():
     looped = {}
     looped["self"] = looped
     with pytest.raises(S.Refused, match="self-referencing"):
         S.load(pickle.dumps(looped, protocol=4))
+
+
+def test_self_reference_is_refused_in_a_limited_process():
+    run_limited("_hostile_self_reference")
+
+
+def test_non_boolean_bytes_are_refused():
     raw = bytearray(pickle.dumps(np.array([True, False, True]), protocol=4))
     at = bytes(raw).index(b"\x01\x00\x01")
     raw[at + 1] = 7
@@ -274,8 +342,7 @@ def test_array_reconstruction_arguments_and_shape_types_are_checked():
         S.load(pickle.dumps(_Built(_reconstruct, (np.ndarray, (0,), b"b"), (1, (True,), np.dtype("<f8"), False, b"\x00" * 8)), protocol=4))
 
 
-def test_shared_nodes_are_built_once_and_depth_and_bytes_are_bounded(monkeypatch):
-    import time
+def _hostile_amplification():
     block = np.zeros(2 ** 17)                                    # 1 MiB
     raw = pickle.dumps([block] * 200, protocol=4)
     assert len(raw) < 2 ** 21
@@ -294,13 +361,16 @@ def test_shared_nodes_are_built_once_and_depth_and_bytes_are_bounded(monkeypatch
         deep = (deep,)
     with pytest.raises(S.Refused, match="nested deeper"):
         S.load(pickle.dumps(deep, protocol=4))
-    monkeypatch.setattr(S, "MAX_MATERIALISED", 1000)
+    S.MAX_MATERIALISED = 1000                                     # this process is the child: nothing to restore
     with pytest.raises(S.Refused, match="exceed"):
         S.load(pickle.dumps(np.zeros(200), protocol=4))
 
 
-def test_refusal_messages_stay_short_and_fast_on_hostile_values():
-    import time
+def test_shared_nodes_are_built_once_and_depth_and_bytes_are_bounded():
+    run_limited("_hostile_amplification")
+
+
+def _hostile_messages():
     from numpy._core.multiarray import _reconstruct
     chain = ()
     for _ in range(60):
@@ -321,3 +391,7 @@ def test_refusal_messages_stay_short_and_fast_on_hostile_values():
     with pytest.raises(S.Refused) as error:
         S.load(long_name)
     assert len(str(error.value)) < 400
+
+
+def test_refusal_messages_stay_short_and_fast_on_hostile_values():
+    run_limited("_hostile_messages")
