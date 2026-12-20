@@ -207,7 +207,7 @@ def plan_jobs(variants, plans, content_perm, orders, *, seconds=None, vocab=None
 
 def render_form(material, job, reference_seconds, model, *, timing: str, total_fit: str = "pad", order=None,
                 gap_seconds=None, sample_id: str = "round15-stage2", space=None, bridge: str = "linear",
-                keep_frames: bool = False):
+                keep_frames: bool = False, squeeze_cap: float | None = None):
     """(state, plan) of one composition from its material under a timing mode (module docstring). ``order``
     reorders a pieces-based composition's matched words (/shuffled); a chained shuffled form is its own job.
     ``space`` (``{"stats", "target"}``): the word clips are put in one signing space first
@@ -215,9 +215,14 @@ def render_form(material, job, reference_seconds, model, *, timing: str, total_f
     ``bridge``: ``linear`` or ``minimum-jerk`` (``compositional.render``). Both are off by default.
     ``keep_frames`` (the rater pilot's shuffled form; off by default): the frames are planned in sentence order, then
     each word keeps its planned core frames and the gap lengths keep their places, so the total is the unshuffled
-    form's and every word's core is resampled to the same frames. Without it ``order`` re-allocates frames by weight."""
+    form's and every word's core is resampled to the same frames. Without it ``order`` re-allocates frames by weight.
+    ``squeeze_cap`` (W5; None, the default, leaves every plan as it was): sign-fitted timing only, the finished plan's
+    cores are raised so that none is squeezed in time beyond the cap (``compositional_grammar.cap_core_squeeze``, against
+    the frame counts of the cores this render resamples); the sentence grows by those frames and the joins are kept."""
     if keep_frames and (order is None or timing == "stage1"):
         raise ValueError("keep_frames moves a planned order: it needs an order and the asllrp or sign-fitted timing")
+    if squeeze_cap is not None and timing != "sign-fitted":
+        raise ValueError("squeeze_cap applies to the sign-fitted timing only")
     if space is not None or bridge != "linear":
         if timing == "stage1":
             raise ValueError("space normalisation and minimum-jerk bridges apply to the asllrp and sign-fitted timings")
@@ -241,6 +246,8 @@ def render_form(material, job, reference_seconds, model, *, timing: str, total_f
             plan = frame_plan([job["targets"][k] for k in planned], reference_seconds, model, total_fit, gap_seconds)
         if keep_frames:
             plan = dict(plan, cores=[plan["cores"][k] for k in idx])
+        if squeeze_cap is not None:
+            plan = cg.cap_core_squeeze(plan, [len(c.timestamps) for c in parts["cores"]], squeeze_cap)
         state = render(parts, plan, sample_id=sample_id, bridge_mode=bridge)
         return state, dict(plan, **({"space": info} if info else {}), bridge=bridge)
     from signtranslator.generation import compositional_grammar as cg
@@ -266,6 +273,8 @@ def render_form(material, job, reference_seconds, model, *, timing: str, total_f
         plan = frame_plan([job["targets"][k] for k in planned], reference_seconds, model, total_fit, gap_seconds)
     if keep_frames:
         plan = dict(plan, cores=[plan["cores"][k] for k in idx])
+    if squeeze_cap is not None:
+        plan = cg.cap_core_squeeze(plan, [len(c.timestamps) for c in parts["cores"]], squeeze_cap)
     return render(parts, plan, sample_id=sample_id), plan
 
 

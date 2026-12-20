@@ -681,6 +681,52 @@ def fitted_plan(weights, gap_ratio_: float, reference_seconds: float, fps: float
                 overlong=fit == "truncated", truncated_signs=int(sum(c == 0 for c in cores)))
 
 
+def squeeze_floor(native_frames: int, cap: float) -> int:
+    """The fewest frames a core of ``native_frames`` frames may be resampled to so that its time squeeze, by steps
+    (``(N - 1) / (n - 1)``: ``compositional.time_scale`` keeps the first and last frames), is at most ``cap``:
+    ``ceil((N - 1) / cap) + 1``, computed exactly on the float's own value (``fractions.Fraction``), so no rounding of
+    ``1 / cap`` adds a frame. A core of 0 or 1 frames has no step: 1."""
+    from fractions import Fraction
+    import math
+    n = int(native_frames)
+    if n < 0:
+        raise ValueError("a core has no negative frame count")
+    if n <= 1:
+        return 1
+    return math.ceil(Fraction(n - 1) / Fraction(cap)) + 1
+
+
+def check_squeeze_cap(cap) -> float:
+    """``cap`` as a float, refused unless finite and at least 1 (a cap below 1 would stretch every core, not limit a
+    squeeze)."""
+    try:
+        cap = float(cap)
+    except (TypeError, ValueError):
+        raise ValueError(f"the core squeeze cap must be a number, not {cap!r}") from None
+    if not np.isfinite(cap) or cap < 1.:
+        raise ValueError(f"the core squeeze cap must be finite and at least 1, not {cap}")
+    return cap
+
+
+def cap_core_squeeze(plan: dict, native_frames, cap: float) -> dict:
+    """A frame plan whose cores are squeezed in time by at most ``cap`` (W5, ``reports/w5_wrist_split.md`` section 5):
+    core k gets ``max(planned_k, squeeze_floor(native_k, cap))`` frames, where ``native_k`` is the frame count of the clip
+    ``compositional.render`` resamples to it. Gaps, lead and trail keep their frames, so the sentence grows by exactly
+    the frames the cores gain and the joins are unchanged. A core already at or below the cap (stretched cores
+    included) keeps its frames; a truncated sign (0 planned frames, an overlong sentence's) stays truncated. The
+    returned plan is a new dict (the input is not changed) with ``frames`` updated and ``squeeze_cap``: the cap, the
+    frames before, the frames added and how many cores were raised."""
+    cap = check_squeeze_cap(cap)
+    native = [int(x) for x in native_frames]
+    if len(native) != len(plan["cores"]):
+        raise ValueError("the plan's cores and the native frame counts differ in number")
+    cores = [c if not c else max(int(c), squeeze_floor(nk, cap)) for c, nk in zip(plan["cores"], native)]
+    added = int(sum(cores) - sum(plan["cores"]))
+    return dict(plan, cores=cores, frames=int(plan["frames"]) + added,
+                squeeze_cap=dict(cap=cap, frames_before=int(plan["frames"]), frames_added=added,
+                                 cores_raised=int(sum(a != b for a, b in zip(cores, plan["cores"])))))
+
+
 # ---- metrics -----------------------------------------------------------------------------------------------------
 
 def levenshtein(a, b) -> int:

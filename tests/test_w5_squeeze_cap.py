@@ -1,0 +1,640 @@
+"""W5: the core squeeze cap (``--core-squeeze-cap``, ``compositional_grammar.cap_core_squeeze``). Off by default and then
+byte-identical; on, no core is squeezed by steps beyond the cap, the sentence grows by exactly what the cores gain and
+the joins keep their frames. Unit tests, the render path, then the real run on the round-15 synthetic store."""
+from fractions import Fraction
+import hashlib
+import json
+import math
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+import scripts.round15_compose_eval as ce
+import scripts.round15_stage2 as r2
+import signtranslator.generation.compositional as comp
+from signtranslator.generation import compositional_grammar as cg
+from tests.test_compositional_baseline import full_state
+from tests.test_round15_stage2 import TIMING, stage2_store, generator_store  # noqa: F401  (fixtures)
+from tests.test_round15_compositional import stubbed  # noqa: F401
+from tests.test_round20_eval import likelihood_stub, put_gains, put_set  # noqa: F401
+from tests.test_round20_phase_b import FORM, d20_cache, d20_report
+
+PREDICTED = f"{FORM}{ce.PREDICTED}"
+
+
+def w5_floor(N, cap):
+    """The W5 report's own formula (scripts/w5/w5_split.py, w5_m0.py)."""
+    return int(np.ceil((N - 1) / cap)) + 1
+
+
+def steps_squeeze(N, n):
+    return Fraction(N - 1, n - 1)
+
+
+def plan(cores, gaps, **kw):
+    return {**dict(cores=list(cores), gaps=list(gaps), lead=0, trail=0, fit="fitted", frames=sum(cores) + sum(gaps),
+                   overlong=False, truncated_signs=0), **kw}
+
+
+def state_sha(state, tmp_path, name):
+    """The saved state's SHA-256 (``MotionState.save``), in a fresh directory (a save never overwrites)."""
+    import tempfile
+    with tempfile.TemporaryDirectory(dir=tmp_path) as t:
+        return state.save(Path(t) / f"{name}.npz")
+
+
+# ---- the floor and the plan ---------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("cap", [1., 1.25, 1.5, 2.])
+def test_the_floor_is_the_w5_reports_formula_on_its_caps(cap):
+    for N in range(1, 2001):
+        assert cg.squeeze_floor(N, cap) == w5_floor(N, cap), N
+
+
+@pytest.mark.parametrize("cap", [1., 1.1, 1.2, 1.25, 1.3, 1.5, 1.7, 2., 3.3])
+def test_the_floor_is_the_fewest_frames_within_the_cap_exactly(cap):
+    c = Fraction(cap)                                     # the float's own value, as the code reads it
+    for N in range(2, 801):
+        n = cg.squeeze_floor(N, cap)
+        assert n >= 2 and steps_squeeze(N, n) <= c       # within the cap
+        assert n == 2 or steps_squeeze(N, n - 1) > c     # and one frame fewer is not
+    assert cg.squeeze_floor(0, cap) == cg.squeeze_floor(1, cap) == 1
+    with pytest.raises(ValueError):
+        cg.squeeze_floor(-1, cap)
+
+
+def test_cap_one_means_no_core_is_squeezed():
+    for N in range(1, 300):
+        assert cg.squeeze_floor(N, 1.) == N
+
+
+@pytest.mark.parametrize("bad", [.99, 0., -1., float("nan"), float("inf"), "x", None])
+def test_caps_below_one_or_not_finite_are_refused(bad):
+    with pytest.raises(ValueError, match="core squeeze cap"):
+        cg.check_squeeze_cap(bad)
+    with pytest.raises(ValueError):
+        cg.cap_core_squeeze(plan([5], []), [10], bad)
+
+
+def test_the_plan_caps_squeezed_cores_and_keeps_everything_else():
+    p = plan([4, 10, 3, 8], [2, 0, 5], body_planned=40., scale=.9)
+    native = [13, 9, 30, 8]          # squeezes by steps 4.0, 0.89 (stretched), 14.5, 1.0
+    out = cg.cap_core_squeeze(p, native, 1.5)
+    assert out["cores"] == [w5_floor(13, 1.5), 10, w5_floor(30, 1.5), 8] == [9, 10, 21, 8]
+    assert out["gaps"] == p["gaps"] and out["lead"] == p["lead"] == 0 and out["trail"] == 0
+    assert out["frames"] == sum(out["cores"]) + sum(out["gaps"]) == p["frames"] + 5 + 18
+    assert out["squeeze_cap"] == dict(cap=1.5, frames_before=p["frames"], frames_added=23, cores_raised=2)
+    assert out["fit"] == "fitted" and out["body_planned"] == 40. and out["scale"] == .9     # the plan's record kept
+    for n, N in zip(out["cores"], native):
+        assert steps_squeeze(N, n) <= Fraction(1.5)
+    # the input is not changed
+    assert p["cores"] == [4, 10, 3, 8] and p["frames"] == 32 and "squeeze_cap" not in p
+
+
+def test_words_already_within_the_cap_are_unchanged_and_nothing_is_added():
+    p = plan([10, 12, 20], [3, 4])
+    out = cg.cap_core_squeeze(p, [10, 15, 11], 1.5)        # 1.0, 14/11 = 1.27, 0.53 (stretched)
+    assert out["cores"] == p["cores"] and out["frames"] == p["frames"]
+    assert out["squeeze_cap"] == dict(cap=1.5, frames_before=p["frames"], frames_added=0, cores_raised=0)
+    # exactly at the cap is within it: 16 native frames on 11 planned is 15/10 = 1.5
+    assert cg.cap_core_squeeze(plan([11], []), [16], 1.5)["cores"] == [11]
+    assert cg.cap_core_squeeze(plan([10], []), [16], 1.5)["cores"] == [11]
+
+
+def test_a_single_word_and_cap_one():
+    out = cg.cap_core_squeeze(plan([7], []), [25], 1.)
+    assert out["cores"] == [25] and out["gaps"] == [] and out["frames"] == 25
+    out = cg.cap_core_squeeze(plan([7], []), [25], 1.25)
+    assert out["cores"] == [w5_floor(25, 1.25)] == [21] and out["frames"] == 21
+    many = cg.cap_core_squeeze(plan([3, 4, 5], [1, 1]), [20, 4, 30], 1.)
+    assert many["cores"] == [20, 4, 30] and many["gaps"] == [1, 1]                    # cap 1: every core at least native
+
+
+def test_truncated_signs_stay_truncated_and_one_frame_clips_need_one_frame():
+    p = plan([1, 1, 0, 0], [0, 0, 0], fit="truncated", overlong=True, truncated_signs=2)
+    out = cg.cap_core_squeeze(p, [20, 1, 20, 20], 1.5)
+    assert out["cores"] == [w5_floor(20, 1.5), 1, 0, 0] and out["truncated_signs"] == 2
+    assert out["frames"] == sum(out["cores"])
+
+
+def test_the_plan_and_native_counts_must_match():
+    with pytest.raises(ValueError, match="differ in number"):
+        cg.cap_core_squeeze(plan([4, 5], [1]), [10], 1.5)
+
+
+def test_random_plans_hold_every_invariant():
+    rng = np.random.default_rng(7)
+    for _ in range(500):
+        k = int(rng.integers(1, 12))
+        weights = list(rng.uniform(.05, 1., k))
+        p = cg.fitted_plan(weights, float(rng.uniform(0, 1.5)), float(rng.uniform(.2, 8.)))
+        native = list(rng.integers(1, 60, k))
+        cap = float(rng.choice([1., 1.25, 1.5, 2., rng.uniform(1, 3)]))
+        out = cg.cap_core_squeeze(p, native, cap)
+        assert out["gaps"] == p["gaps"]
+        assert out["frames"] - p["frames"] == sum(out["cores"]) - sum(p["cores"]) == out["squeeze_cap"]["frames_added"] >= 0
+        for n, n0, N in zip(out["cores"], p["cores"], native):
+            if n0 == 0:
+                assert n == 0
+                continue
+            assert n >= n0 and (N <= 1 or steps_squeeze(N, n) <= Fraction(cap))
+            if N <= 1 or (n0 > 1 and steps_squeeze(N, n0) <= Fraction(cap)):
+                assert n == n0
+            else:
+                assert n == cg.squeeze_floor(N, cap) > n0
+
+
+# ---- the render path ------------------------------------------------------------------------------------------------------
+
+def material_of(frames=(40, 22, 31)):
+    clips = [full_state(k, frames=f, offset=float(k)) for k, f in enumerate(frames)]
+    fractions = dict(entries={"cut": (.25, .75)}, all=(.3, .6))
+    pieces = [dict(state=c, **r2.sign_core(w, c, fractions=fractions, margin=0.)) for w, c in zip(["cut", "go", "cut"], clips)]
+    return dict(pieces=pieces, parts=comp.parts_from_pieces(pieces), segments=[])
+
+
+JOB = dict(words=["cut", "go", "cut"], weights=[.5, .3, .5], targets=[.2, .2, .2], durations=[None] * 3)
+
+
+@pytest.mark.parametrize("order,keep", [(None, False), ([2, 0, 1], False), ([2, 0, 1], True)])
+def test_render_form_off_is_the_old_path_byte_for_byte(tmp_path, order, keep):
+    m = material_of()
+    state, p = r2.render_form(m, JOB, 1.4, {"timing": TIMING}, timing="sign-fitted", order=order, keep_frames=keep)
+    explicit, q = r2.render_form(m, JOB, 1.4, {"timing": TIMING}, timing="sign-fitted", order=order, keep_frames=keep,
+                                 squeeze_cap=None)
+    # the old code: the fitted plan (reordered as it was), rendered
+    idx = order or [0, 1, 2]
+    parts = m["parts"] if order is None else comp.parts_from_pieces(m["pieces"], idx)
+    planned = range(3) if keep else idx
+    old = cg.fitted_plan([JOB["weights"][k] for k in planned], cg.gap_ratio(TIMING), 1.4)
+    if keep:
+        old = dict(old, cores=[old["cores"][k] for k in idx])
+    reference = comp.render(parts, old, sample_id="round15-stage2")
+    assert p == q == old and "squeeze_cap" not in p
+    assert state_sha(state, tmp_path, "a") == state_sha(explicit, tmp_path, "b") == state_sha(reference, tmp_path, "c")
+
+
+@pytest.mark.parametrize("cap", [1., 1.25, 1.5])
+@pytest.mark.parametrize("order", [None, [2, 0, 1]])
+def test_render_form_caps_the_resampled_cores_and_keeps_the_joins(tmp_path, cap, order):
+    m = material_of()
+    base, p0 = r2.render_form(m, JOB, 1.4, {"timing": TIMING}, timing="sign-fitted", order=order)
+    state, p = r2.render_form(m, JOB, 1.4, {"timing": TIMING}, timing="sign-fitted", order=order, squeeze_cap=cap)
+    idx = order or [0, 1, 2]
+    native = [len(m["parts"]["cores"][k].timestamps) for k in idx]
+    assert p["gaps"] == p0["gaps"] and len(state.timestamps) == p["frames"] == p0["frames"] + p["squeeze_cap"]["frames_added"]
+    assert p["squeeze_cap"]["frames_added"] > 0                    # 1.4 s squeezes these clips
+    for n, N in zip(p["cores"], native):
+        assert steps_squeeze(N, n) <= Fraction(cap)
+    # the joins are the same frames: each gap's rendered frames equal the uncapped render's
+    a = b = 0
+    for k in range(3):
+        a += p["cores"][k]
+        b += p0["cores"][k]
+        if k < 2:
+            g = p["gaps"][k]
+            for name in state.channels:
+                np.testing.assert_array_equal(state.channels[name].values[a:a + g], base.channels[name].values[b:b + g])
+            a += g
+            b += g
+    # each core's first and last frames are the native core's (time_scale keeps them)
+    start = 0
+    for k, (n, N) in enumerate(zip(p["cores"], native)):
+        core = (m["parts"]["cores"] if order is None else comp.parts_from_pieces(m["pieces"], idx)["cores"])[k]
+        np.testing.assert_allclose(state.channels["body"].values[start], core.channels["body"].values[0])
+        np.testing.assert_allclose(state.channels["body"].values[start + n - 1], core.channels["body"].values[N - 1])
+        start += n + (p["gaps"][k] if k < 2 else 0)
+
+
+def test_render_form_cap_with_slow_words_adds_nothing(tmp_path):
+    m = material_of((12, 12, 12))
+    base, p0 = r2.render_form(m, JOB, 4., {"timing": TIMING}, timing="sign-fitted")     # long sentence: cores stretched
+    state, p = r2.render_form(m, JOB, 4., {"timing": TIMING}, timing="sign-fitted", squeeze_cap=1.25)
+    assert p["squeeze_cap"]["frames_added"] == 0 and p["cores"] == p0["cores"]
+    assert state_sha(state, tmp_path, "a") == state_sha(base, tmp_path, "b")
+
+
+@pytest.mark.parametrize("cap", [None, 1.25])
+def test_the_minimum_jerk_path_takes_the_cap_too(tmp_path, cap):
+    m = material_of()
+    state, p = r2.render_form(m, JOB, 1.4, {"timing": TIMING}, timing="sign-fitted", bridge="minimum-jerk", squeeze_cap=cap)
+    old = cg.fitted_plan(JOB["weights"], cg.gap_ratio(TIMING), 1.4)
+    native = [len(c.timestamps) for c in m["parts"]["cores"]]
+    if cap is None:
+        assert "squeeze_cap" not in p and p["cores"] == old["cores"]
+        reference = comp.render(m["parts"], old, sample_id="round15-stage2", bridge_mode="minimum-jerk")
+        assert state_sha(state, tmp_path, "a") == state_sha(reference, tmp_path, "b")
+    else:
+        assert p["squeeze_cap"]["frames_added"] > 0 and p["gaps"] == old["gaps"] and len(state.timestamps) == p["frames"]
+        assert all(steps_squeeze(N, n) <= Fraction(cap) for n, N in zip(p["cores"], native))
+
+
+def test_render_form_refuses_the_cap_outside_the_sign_fitted_timing():
+    m = material_of()
+    for timing in ("asllrp", "stage1"):
+        with pytest.raises(ValueError, match="sign-fitted timing only"):
+            r2.render_form(m, JOB, 1.4, {"timing": TIMING}, timing=timing, squeeze_cap=1.5)
+    with pytest.raises(ValueError, match="at least 1"):
+        r2.render_form(m, JOB, 1.4, {"timing": TIMING}, timing="sign-fitted", squeeze_cap=.5)
+
+
+# ---- the run's option ------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("extra,message", [
+    (["--core-squeeze-cap", ".9"], "at least 1"),
+    (["--core-squeeze-cap", "nan"], "at least 1"),
+    (["--core-squeeze-cap", "1.5", "--timing", "asllrp"], "applies to the sign-fitted timing"),
+    (["--core-squeeze-cap", "1.5", "--retime", "continuous"], "--retime continuous has its own plan"),
+    (["--core-squeeze-cap", "1.5", "--export-prefix", "x/"], "not exported"),
+])
+def test_the_options_refusals(tmp_path, stage2_store, capsys, extra, message):  # noqa: F811
+    _, sha, *_ = stage2_store
+    from tests.test_round15_compose_eval import run_args
+    with pytest.raises(SystemExit):
+        ce.main(run_args(tmp_path, sha, *extra, "--output-file", str(tmp_path / "x.json")))
+    assert message in capsys.readouterr().err
+
+
+def test_the_option_is_a_round20_option_and_off_by_default():
+    assert ce.ROUND20_DEFAULTS["core_squeeze_cap"] is None
+    from argparse import Namespace
+    on = Namespace(**{k: d for k, d in ce.ROUND20_DEFAULTS.items()})
+    assert not ce.round20_on(on)
+    on.core_squeeze_cap = 1.5
+    assert ce.round20_on(on)              # so the run renders through render_round20, which passes the cap
+
+
+@pytest.fixture
+def capped(tmp_path, stage2_store, likelihood_stub, monkeypatch):  # noqa: F811
+    """One word cache read four ways on the synthetic store, at the a10 options: margin 0.1 (official), margin 0, margin 0
+    with caps 1.5 and 1.0; plus margin 0 with a cap no core reaches. A spy keeps every render's material and plan."""
+    import torch
+    import validate_sign_recognizer as vsr
+    from signtranslator.generation import composition_v2 as cv2
+    store, sha, *_ = stage2_store
+    put_gains(store)
+    ssha, texts = put_set(store, sha)
+    labels = ["CUT", "ONION", "SALT", "HEAT", "KNIFE", "HALF", "NOW", "STIR"]
+    monkeypatch.setattr(vsr, "load_model", lambda store, run, device: (None, labels, {"checkpoint_key": "r.pt"}))
+    monkeypatch.setattr(vsr, "logits_of", lambda model, states, device, batch=64: torch.zeros(len(states), len(labels)))
+    monkeypatch.setattr(cv2, "fit_duration_model", lambda manifest: dict(
+        corpus=cv2.H2S, partition="train", records=18, intercept=.1, slope=.1, median_abs_error=1.))   # short: cores squeezed
+    cache = d20_cache(tmp_path, store, sha, ssha, "cache/w14b")
+    renders = {}
+    real_render = ce.render_round20
+
+    def spy(args, material, job, seconds, *rest, **kw):
+        state, p = real_render(args, material, job, seconds, *rest, **kw)
+        renders.setdefault(args.output_key, {})[kw["sample_id"]] = dict(material=material, plan=p, state=state)
+        return state, p
+    monkeypatch.setattr(ce, "render_round20", spy)
+    timed = ["--predicted-duration", "--expect-duration-model", ".1,.1,18"]
+    out = {}
+    for name, extra in (("official", ["--core-margin", ".1"]), ("m0", ["--core-margin", "0"]),
+                        ("cap1.5", ["--core-margin", "0", "--core-squeeze-cap", "1.5"]),
+                        ("cap1.25", ["--core-margin", "0", "--core-squeeze-cap", "1.25"]),
+                        ("cap1", ["--core-margin", "0", "--core-squeeze-cap", "1"]),
+                        ("capbig", ["--core-margin", "0", "--core-squeeze-cap", "1000"])):
+        out[name] = d20_report(tmp_path, store, sha, ssha, f"w5/{name}", *cache, *timed, *extra)
+    return dict(store=store, out=out, renders=renders, tmp=tmp_path)
+
+
+def renders_of(capped, name):
+    return capped["renders"][f"w5/{name}-shard0.json"]
+
+
+def test_the_run_with_a_cap_no_core_reaches_is_the_uncapped_run(capped):
+    """Every state and every read equal the margin-0 run's; only the setting and the plan records say a cap was given."""
+    a, b = (capped["out"][n][1][0] for n in ("m0", "capbig"))
+    ra, rb = renders_of(capped, "m0"), renders_of(capped, "capbig")
+    assert sorted(ra) == sorted(rb) and ra
+    for k in ra:
+        assert state_sha(ra[k]["state"], capped["tmp"], "a") == state_sha(rb[k]["state"], capped["tmp"], "b"), k
+        assert rb[k]["plan"]["squeeze_cap"]["frames_added"] == 0
+    capped_blank = ce.BLANK_CAPPED
+    for x, y in zip(a["clips"], b["clips"]):
+        # the capped run's own-length blank is, with nothing added, the blank at predicted length
+        assert y["hypotheses"].pop(capped_blank) == y["hypotheses"][ce.BLANK_PREDICTED]
+        assert y["likelihood"].pop(capped_blank) == y["likelihood"][ce.BLANK_PREDICTED]
+        assert y.pop("frames_blank_capped") == y["frames_blank_predicted"]
+        assert x["hypotheses"] == y["hypotheses"] and x["motion"] == y["motion"] and x["likelihood"] == y["likelihood"]
+        assert capped_blank not in x["hypotheses"] and "frames_blank_capped" not in x
+    assert "core_squeeze_cap" not in a["settings"]["round20"] and b["settings"]["round20"]["core_squeeze_cap"] == 1000.
+
+
+def test_off_the_settings_and_plans_carry_no_cap(capped):
+    for name in ("official", "m0"):
+        merged, (shard,) = capped["out"][name]
+        assert "core_squeeze_cap" not in shard["settings"]["round20"] and "core_squeeze_cap" not in merged["settings"]["round20"]
+        for row in shard["clips"]:
+            for p in row["plans"].values():
+                assert "squeeze_cap" not in p and "squeeze_cap" not in (p.get("predicted") or {})
+
+
+@pytest.mark.parametrize("name,cap", [("cap1.5", 1.5), ("cap1", 1.)])
+def test_every_form_of_the_capped_run_is_capped_and_grows_by_its_cores_only(capped, name, cap):
+    merged, (shard,) = capped["out"][name]
+    assert shard["settings"]["round20"]["core_squeeze_cap"] == cap == merged["settings"]["round20"]["core_squeeze_cap"]
+    capped_r, base_r = renders_of(capped, name), renders_of(capped, "m0")
+    assert sorted(capped_r) == sorted(base_r)
+    grew = 0
+    for k, r in capped_r.items():
+        b = base_r[k]
+        p, p0 = r["plan"], b["plan"]
+        assert p["gaps"] == p0["gaps"] and len(r["state"].timestamps) == p["frames"]
+        assert p["frames"] == p0["frames"] + p["squeeze_cap"]["frames_added"]
+        if "/shuffled" not in k:            # /shuffled reorders the pieces: its cores are checked in the render tests
+            native = [len(c.timestamps) for c in r["material"]["parts"]["cores"]]
+            for n, N in zip(p["cores"], native):
+                assert n == 0 or N <= 1 or steps_squeeze(N, n) <= Fraction(cap), (k, N, n)
+        grew += p["squeeze_cap"]["frames_added"]
+    assert grew > 0
+    # the per-clip plan records: the main form and @predicted, each with its own frames
+    for row in shard["clips"]:
+        if not row["entries"]:
+            continue
+        main, pred = row["plans"][FORM], row["plans"][FORM]["predicted"]
+        assert main["squeeze_cap"]["cap"] == pred["squeeze_cap"]["cap"] == cap
+        assert main["frames"] == main["squeeze_cap"]["frames_before"] + main["squeeze_cap"]["frames_added"]
+        assert pred["frames"] == pred["squeeze_cap"]["frames_before"] + pred["squeeze_cap"]["frames_added"]
+        assert row["motion"][PREDICTED]["seconds"] == pytest.approx(pred["frames"] / 24)
+
+
+@pytest.mark.parametrize("name", ["cap1.5", "cap1"])
+def test_the_capped_form_is_read_against_the_blank_at_its_own_length(capped, name):
+    merged, (shard,) = capped["out"][name]
+    longer = 0
+    for row in shard["clips"]:
+        own = row["motion"][PREDICTED]["seconds"] * 24
+        assert row["frames_blank_capped"] == pytest.approx(own)                # the blank at each clip's capped length
+        longer += row["frames_blank_capped"] > row["frames_blank_predicted"]
+        if not row["entries"]:                                                  # a word-less clip: that blank itself
+            assert row["frames_blank_capped"] == row["frames_blank_predicted"]
+            assert row["hypotheses"][PREDICTED] == row["hypotheses"][ce.BLANK_CAPPED]
+    assert longer > 0
+    assert ce.BLANK_CAPPED not in merged["motion"]
+    ll = merged["likelihood"]["forms"][PREDICTED]
+    assert {"minus_blank_at_own_length", "minus_blank_at_predicted_length"} <= set(ll)
+    assert "minus_blank_at_own_length" in merged["forms"][PREDICTED]
+    assert ce.BLANK_CAPPED in merged["predicted_timing"]["forms"][PREDICTED]["hypothesis_length_ratio"]
+    # uncapped runs keep their forms exactly
+    for other in ("official", "m0"):
+        m = capped["out"][other][0]
+        assert ce.BLANK_CAPPED not in m["forms"] and "minus_blank_at_own_length" not in m["likelihood"]["forms"][PREDICTED]
+
+
+def test_compare_reads_a_capped_form_against_its_own_length_blank(capped):
+    from scripts.round20_compare import blank_of, compare_forms
+    c15, off = capped["out"]["cap1.5"][0], capped["out"]["official"][0]
+    assert blank_of(PREDICTED, c15["likelihood"]["per_form"]) == ce.BLANK_CAPPED
+    assert blank_of(PREDICTED, off["likelihood"]["per_form"]) == ce.BLANK_PREDICTED
+    assert blank_of(FORM, c15["likelihood"]["per_form"]) == "blank"
+    out = compare_forms(c15, PREDICTED, off, PREDICTED, boot=20, declared=("core_margin", "core_squeeze_cap"))
+    assert out["likelihood_minus_blank"]["blanks"] == [ce.BLANK_CAPPED, ce.BLANK_PREDICTED]
+    pa, pb = c15["likelihood"]["per_form"], off["likelihood"]["per_form"]
+    want = np.mean([(x - y) - (u - w) for x, y, u, w in zip(pa[PREDICTED], pa[ce.BLANK_CAPPED], pb[PREDICTED], pb[ce.BLANK_PREDICTED])])
+    assert out["likelihood_minus_blank"]["difference"]["difference"] == pytest.approx(want, abs=1e-4)
+
+
+def test_cap_with_predicted_timing_reads_one_variant(tmp_path, stage2_store, capsys):  # noqa: F811
+    _, sha, *_ = stage2_store
+    from tests.test_round15_compose_eval import run_args
+    with pytest.raises(SystemExit):
+        ce.main(run_args(tmp_path, sha, "--core-squeeze-cap", "1.5", "--predicted-duration", "--output-file", str(tmp_path / "x.json")))
+    assert "reads one variant" in capsys.readouterr().err
+
+
+def test_cap_one_leaves_no_core_squeezed_at_all(capped):
+    for k, r in renders_of(capped, "cap1").items():
+        if "/shuffled" in k:
+            continue
+        native = [len(c.timestamps) for c in r["material"]["parts"]["cores"]]
+        assert all(n == 0 or n >= N for n, N in zip(r["plan"]["cores"], native)), k
+
+
+def test_margin_zero_keeps_the_official_plan(capped):
+    off, m0 = renders_of(capped, "official"), renders_of(capped, "m0")
+    for k in off:
+        assert off[k]["plan"]["cores"] == m0[k]["plan"]["cores"] and off[k]["plan"]["gaps"] == m0[k]["plan"]["gaps"]
+
+
+def test_compare_needs_the_cap_declared_and_same_codes_refuses_it(capped):
+    from scripts.round20_compare import check_pairable, compare_forms, same_codes_check
+    m0, c15 = capped["out"]["m0"][0], capped["out"]["cap1.5"][0]
+    off = capped["out"]["official"][0]
+    with pytest.raises(SystemExit, match="core_squeeze_cap"):
+        check_pairable(c15, m0)
+    check_pairable(c15, m0, ("core_squeeze_cap",))
+    with pytest.raises(SystemExit, match="undeclared"):
+        check_pairable(c15, off, ("core_squeeze_cap",))
+    check_pairable(c15, off, ("core_margin", "core_squeeze_cap"))
+    with pytest.raises(SystemExit, match="declared but absent"):
+        check_pairable(m0, off, ("core_margin", "core_squeeze_cap"))
+    out = compare_forms(c15, PREDICTED, off, PREDICTED, boot=20, declared=("core_margin", "core_squeeze_cap"))
+    assert out["report_only"] is True and "likelihood_minus_blank" in out
+    with pytest.raises(SystemExit, match="core_squeeze_cap"):
+        same_codes_check(capped["out"]["cap1.5"][1][0], capped["out"]["m0"][1][0], first=2)
+
+
+# ---- the pod job --------------------------------------------------------------------------------------------------------------
+
+JOB_FILE = Path(__file__).resolve().parents[1] / "runpod/fleet/w5_variants.sh"
+W5_OUT = "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants"
+STORED_A10 = "acquisition/2026-10-17-v1/youtube-asl-v1/round20/phase-a/a10-predicted-gains-r10-shard0.json"
+
+
+def job(tmp_path, *, declared="d3c1a7e", smoke=False, gpu=True, stored=(), **env):
+    from tests.test_round20_phase_b import on_stubs
+    text = JOB_FILE.read_text()
+    if declared:
+        text = text.replace('W5_DECLARED=""', f'W5_DECLARED="{declared}"')
+    return on_stubs(tmp_path, text, dict(STUB_EXISTS=" ".join(stored), **env), smoke=smoke, gpu=gpu)
+
+
+def runs(commands):
+    return [c for c in commands if c.startswith("scripts/")]
+
+
+def test_the_job_parses_and_refuses_a_full_run_until_declared(tmp_path):
+    import subprocess
+    subprocess.run(["bash", "-n", str(JOB_FILE)], check=True)
+    assert 'W5_DECLARED=""' in JOB_FILE.read_text()                     # the committed file declares nothing
+    code, out, commands = job(tmp_path, declared=None)
+    assert code == 1 and "rule is a draft" in out and "W5-VARIANTS-DONE 1" in out and not runs(commands)
+    code, out, commands = job(tmp_path, declared=None, smoke=True)    # a smoke needs no declaration
+    assert code == 0 and "W5-VARIANTS-DONE 0" in out
+
+
+def test_the_four_arms_are_a10s_list_with_their_margin_and_cap_then_the_verdict(tmp_path):
+    code, out, commands = job(tmp_path)
+    assert code == 0 and "W5-VARIANTS-DONE 0" in out and "ALERT" not in out
+    done = runs(commands)
+    kinds = [next(w for w in ("same-codes", "merge", "run", "w5_variant_verdict") if w in c) for c in done]
+    assert kinds == ["run", "same-codes", "merge", "run", "merge", "run", "merge", "run", "merge", "w5_variant_verdict"]
+    lines = [c for c in done if "round15_compose_eval.py run" in c]
+    for line, (name, opts) in zip(lines, (("official", "--core-margin 0.1"), ("v1", "--core-margin 0"),
+                                         ("v2", "--core-margin 0 --core-squeeze-cap 1.5"),
+                                         ("v3", "--core-margin 0 --core-squeeze-cap 1.25"))):
+        assert line.endswith(f"{opts} --output-key {W5_OUT}/w5-{name}-r10-shard0.json")
+        assert line.count("--core-margin") == 1 and "--clips 500" in line and "--word-cache-n 16" in line
+        assert "cache-w14b-r10/index.json" in line and "--predicted-duration" in line and "--likelihood" in line
+        assert "--checkpoint-key" not in line and "--no-decoder-gains" not in line and "c20" not in line
+    assert f"--b {STORED_A10} --form core_crossfade --first 500" in done[1]
+    assert all("--report-only" in c for c in done if " merge " in c)
+    assert "--declared d3c1a7e" in done[-1] and f"--official {W5_OUT}/w5-official-r10.json" in done[-1]
+
+
+def test_the_variants_run_parsed_by_the_scripts_own_parser(tmp_path, monkeypatch):
+    from tests.test_round20_phase_b import parsed_run
+    _, _, commands = job(tmp_path)
+    lines = [c for c in runs(commands) if "round15_compose_eval.py run" in c]
+    seen = [parsed_run(tmp_path, monkeypatch, line, f"p{k}") for k, line in enumerate(lines)]
+    assert [(x["core_margin"], x["core_squeeze_cap"]) for x in seen] == [(.1, None), (0., None), (0., 1.5), (0., 1.25)]
+
+
+def test_a_failed_reproduction_stops_everything_and_other_hypotheses_only_alert(tmp_path):
+    code, out, commands = job(tmp_path, STUB_SAME="1")
+    assert code == 1 and "does not reproduce the stored a10" in out
+    assert [c for c in runs(commands) if "round15_compose_eval.py run" in c] and len(runs(commands)) == 2
+    code, out, commands = job(tmp_path, STUB_SAME="3")
+    assert code == 0 and "ALERT w5: official main-form hypotheses differ" in out and "w5_variant_verdict" in runs(commands)[-1]
+
+
+def test_a_variant_without_the_official_check_refuses(tmp_path):
+    code, out, commands = job(tmp_path, stored=[f"{W5_OUT}/w5-official-r10.json"])
+    assert code == 1 and "official arm's check is not stored" in out
+
+
+def test_the_smoke_reads_five_clips_under_smoke_and_no_verdict(tmp_path):
+    code, out, commands = job(tmp_path, smoke=True, gpu=False)
+    assert code == 0
+    done = runs(commands)
+    assert all("--clips 5 " in c for c in done if " run " in c) and not any("w5_variant_verdict" in c for c in done)
+    assert all(f"{W5_OUT}/smoke/" in c for c in done if "--output-key" in c)
+    assert "--first 5 " in next(c for c in done if "same-codes" in c)
+
+
+@pytest.mark.parametrize("env,message", [(dict(SET="c20"), "D20 only"), (dict(SMOKE="2"), "SMOKE must be 0 or 1")])
+def test_job_refusals(tmp_path, env, message):
+    code, out, commands = job(tmp_path, **env)
+    assert code == 1 and message in out and not runs(commands)
+
+
+def test_a_full_run_needs_a_gpu(tmp_path):
+    code, out, _ = job(tmp_path, gpu=False)
+    assert code == 1 and "needs a GPU" in out
+
+
+def test_a_failed_pin_stops_before_any_run(tmp_path):
+    code, out, commands = job(tmp_path, STUB_PIN_FAIL=STORED_A10)
+    assert code == 1 and "differs from its pin" in out and not runs(commands)
+
+
+# ---- the verdict ---------------------------------------------------------------------------------------------------------------
+
+@pytest.fixture
+def verdict_inputs(capped, monkeypatch):
+    import scripts.w5_variant_verdict as vv
+    out = capped["out"]
+    reports = dict(official=out["official"][0], v1=out["m0"][0], v2=out["cap1.5"][0], v3=out["cap1.25"][0])
+    shards = dict(official=out["official"][1], v1=out["m0"][1], v2=out["cap1.5"][1], v3=out["cap1.25"][1])
+    cache = reports["official"]["settings"]["round20"]["word_cache"]
+    monkeypatch.setattr(vv, "CACHE", dict(key=cache["key"], sha256=cache["sha256"], n=cache["n"]))
+    monkeypatch.setattr(vv, "D20_SHA", reports["official"]["settings"]["round20"]["sentences"]["sha256"])
+    monkeypatch.setattr(vv, "CLIPS", len(reports["official"]["references"]))
+    return vv, reports, shards
+
+
+def test_the_verdict_reads_each_variant_against_the_official_form(verdict_inputs, monkeypatch):
+    import copy
+    vv, reports, shards = verdict_inputs
+    out = vv.verdict(reports, shards, boot=200, declared="x")
+    assert out["void"] is False and set(out["arms"]) == {"official", "v1", "v2", "v3"}
+    off = reports["official"]
+    for name in vv.VARIANTS:
+        a = out["arms"][name]
+        want = np.nanmean(vv.margins(reports[name]) - vv.margins(off))
+        assert a["likelihood_margin_vs_official"]["difference"] == pytest.approx(want, abs=1e-5)
+        assert a["likelihood_margin_vs_official"]["lower_adjusted"] <= a["likelihood_margin_vs_official"]["ci95"][0]
+        assert a["bleu_vs_official"]["lower_adjusted"] <= a["bleu_vs_official"]["ci95"][0]
+        assert a["wrist_raw_pooled"] == reports[name]["motion"][vv.FORM]["wrist_speed"]
+        assert a["passes"] == all(a["checks"].values())
+    # v2 and v3 read against their own-length blank, v1 and official against blank@predicted
+    poisoned = copy.deepcopy(reports["v2"])
+    poisoned["likelihood"]["per_form"][vv.BLANK_CAPPED] = [x - 1. for x in poisoned["likelihood"]["per_form"][vv.BLANK_CAPPED]]
+    assert vv.margins(poisoned) == pytest.approx(vv.margins(reports["v2"]) + 1.)
+    assert vv.BLANK_CAPPED not in reports["v1"]["likelihood"]["per_form"]
+    assert out["arms"]["v3"]["length_over_official"] >= out["arms"]["v2"]["length_over_official"] >= out["arms"]["v1"]["length_over_official"] == 1.
+    # the choice: least length, then likelihood; forced passes pick v1, then v2 when v1 fails
+    monkeypatch.setattr(vv, "SPAN", (0., 1e9))
+    monkeypatch.setattr(vv, "LIK_MARGIN", 1e9)
+    monkeypatch.setattr(vv, "BLEU_MARGIN", 1e9)
+    monkeypatch.setattr(vv, "SPOT_FLOOR", -1e9)
+    forced = vv.verdict(reports, shards, boot=50)
+    assert forced["passed"] == ["v1", "v2", "v3"] and forced["adopted"] == "v1"
+    monkeypatch.setattr(vv, "LIK_MARGIN", -1e9)                    # nothing can pass
+    assert vv.verdict(reports, shards, boot=50)["adopted"] is None
+    monkeypatch.setattr(vv, "LIK_MARGIN", 1e9)
+    # none passing keeps the official form
+    monkeypatch.setattr(vv, "SPAN", (1e8, 1e9))
+    none = vv.verdict(reports, shards, boot=50)
+    assert none["passed"] == [] and none["adopted"] is None and "official form stays" in none["outcome"]
+    # a different environment or an undeclared setting voids it
+    broken = copy.deepcopy(reports)
+    broken["v2"]["forms"]["real"]["hypotheses"][0] += " x"
+    assert vv.verdict(broken, shards, boot=50)["void"] is True
+    broken = copy.deepcopy(reports)
+    broken["v3"]["settings"]["round20"]["core_squeeze_cap"] = 1.5
+    v = vv.verdict(broken, shards, boot=50)
+    assert v["void"] is True and any("core_squeeze_cap" in r for r in v["void_reasons"])
+    swapped = dict(reports, v1=reports["v2"], v2=reports["v1"])
+    assert vv.verdict(swapped, shards, boot=50)["void"] is True
+
+
+def test_the_verdict_level_is_bonferroni_over_three():
+    import scripts.w5_variant_verdict as vv
+    assert vv.ALPHA / len(vv.VARIANTS) == pytest.approx(.025 / 3) and vv.VARIANTS == ("v1", "v2", "v3")
+    d = np.random.default_rng(1).normal(0, .1, 400)
+    a = vv.paired_likelihood(d, np.zeros(400), boot=4000, level=.025 / 3)
+    assert a["lower_adjusted"] < a["ci95"][0] < a["difference"]
+    assert a["lower_adjusted"] == pytest.approx(d.mean() - 2.394 * d.std(ddof=1) / 20, abs=.004)
+
+
+def test_the_verdicts_bounds_are_at_the_adjusted_level(verdict_inputs):
+    """Each variant's lower bounds are the 0.025/3 percentiles of the same resamples the 95% interval uses."""
+    from sentence_exposure_diagnostic import _draws, bleu_from_stats, bleu_stats
+    vv, reports, shards = verdict_inputs
+    out = vv.verdict(reports, shards, boot=300)
+    off = reports["official"]
+    for name in vv.VARIANTS:
+        d = vv.margins(reports[name]) - vv.margins(off)
+        d = d[np.isfinite(d)]
+        means = d[np.random.default_rng(0).integers(0, len(d), (300, len(d)))].mean(1)
+        lik = out["arms"][name]["likelihood_margin_vs_official"]
+        assert lik["lower_adjusted"] == round(float(np.percentile(means, 100 * .025 / 3)), 5)
+        assert lik["ci95"][0] == round(float(np.percentile(means, 2.5)), 5)
+        refs = off["references"]
+        a, b = bleu_stats(reports[name]["forms"][vv.FORM]["hypotheses"], refs), bleu_stats(off["forms"][vv.FORM]["hypotheses"], refs)
+        diffs = [bleu_from_stats(a[i].sum(0)) - bleu_from_stats(b[i].sum(0)) for i in _draws(len(refs), 0, 300)]
+        assert out["arms"][name]["bleu_vs_official"]["lower_adjusted"] == round(float(np.percentile(diffs, 100 * .025 / 3)), 4)
+    assert out["rule"]["level_per_variant"] == pytest.approx(.025 / 3)
+
+
+def test_no_variant_runs_without_the_official_arm_first(tmp_path):
+    from tests.test_round20_phase_b import on_stubs
+    text = JOB_FILE.read_text().replace('W5_DECLARED=""', 'W5_DECLARED="d3c1a7e"')
+    assert text.count("arm official --core-margin 0.1\n") == 1
+    code, out, commands = on_stubs(tmp_path, text.replace("arm official --core-margin 0.1\n", ""), dict(STUB_EXISTS=""),
+                                   smoke=False, gpu=True)
+    assert code == 1 and "w5 v1: the official arm's check is not stored" in out and not runs(commands)
+
+
+def test_the_verdict_passes_the_adjusted_level_to_both_tests(verdict_inputs, monkeypatch):
+    vv, reports, shards = verdict_inputs
+    levels = []
+    real_lik, real_bleu = vv.paired_likelihood, vv.paired_bleu
+    monkeypatch.setattr(vv, "paired_likelihood", lambda *a, **k: levels.append(("lik", k["level"])) or real_lik(*a, **k))
+    monkeypatch.setattr(vv, "paired_bleu", lambda *a, **k: levels.append(("bleu", k["level"])) or real_bleu(*a, **k))
+    vv.verdict(reports, shards, boot=50)
+    assert sorted(levels) == sorted([("lik", .025 / 3)] * 3 + [("bleu", .025 / 3)] * 3)

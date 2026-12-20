@@ -58,7 +58,7 @@ def _split(spec: str) -> tuple[str, str]:
 
 PAIRING_SETTINGS = ("core_margin", "timing", "total_fit")
 PAIRING_ROUND20 = ("retime", "tempo", "lowpass_hz", "arm_scale", "hold_left", "word_cache", "word_cache_extra", "vocabulary_extra", "oracle_choice",
-                   "no_decoder_gains", "semlex_core", "vocabulary_mix")
+                   "no_decoder_gains", "semlex_core", "vocabulary_mix", "core_squeeze_cap")
 ANY_DIFFERENCE = "any"                  # stored rounds whose own declared rule names the comparison (Round 20 Phase A and B)
 
 
@@ -95,7 +95,8 @@ SOURCE_NOTE = ("meaningful only between forms of the same word source: real word
 GENERATION_SETTINGS = ("checkpoint_key", "generator_mix", "mix_key", "mix_sha256", "corpora", "selection", "timing",
                        "core_margin", "rerank", "total_fit", "guidance", "part_temperature", "model_sha256")
 GENERATION_ROUND20 = ("vocabulary_mix", "semlex_core", "activity_margin", "retime", "tempo", "lowpass_hz", "word_cache",
-                      "no_decoder_gains", "arm_scale", "hold_left", "vocabulary_extra", "word_cache_extra", "oracle_choice")
+                      "no_decoder_gains", "arm_scale", "hold_left", "vocabulary_extra", "word_cache_extra", "oracle_choice",
+                      "core_squeeze_cap")
 
 
 def word_source(report: dict, form: str) -> list[str]:
@@ -221,8 +222,14 @@ def provenance(report: dict) -> dict:
                 vocabulary_mix_key=((s.get("round20") or {}).get("vocabulary_mix") or {}).get("key"))
 
 
+BLANK_CAPPED = "blank@capped"           # round15_compose_eval.BLANK_CAPPED: a --core-squeeze-cap run's own-length blank
+
+
 def blank_of(form: str, likelihood: dict) -> str:
-    """The blank a form's likelihood is read against: the one at its own length where the report has it."""
+    """The blank a form's likelihood is read against: the one at its own length where the report has it (a capped run's
+    @predicted form: ``blank@capped``, at each clip's capped length)."""
+    if PREDICTED in form and BLANK_CAPPED in likelihood:
+        return BLANK_CAPPED
     return f"blank{PREDICTED}" if PREDICTED in form and f"blank{PREDICTED}" in likelihood else "blank"
 
 
