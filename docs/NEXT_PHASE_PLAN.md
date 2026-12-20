@@ -6777,3 +6777,16 @@ The signer study waits for people anyway: the board, recruiting and the checker'
   - the pilot read at the sample found, with its interval and power;
   - self-paced delivery recorded.
 - **Unchanged:** the release bar stays Deaf-only.
+
+**W1 done (2026-12-20, 09:15 UTC).** Report: `reports/w1_holdings_audit.md`, read-only.
+
+- **3D-LEX:** 611 of 1,000 signs usable. 938 have a skeleton, 203 of those are empty, and 124 fail the check against the raw markers. One take per sign. The skeleton is 24 fps and the gloves 120 Hz. 561 glosses with glove-confirmed hands also have WLASL clips (2,017) and Sem-Lex clips (22,690), matched by English label only.
+- **ASLLRP side views:** exist only for RIT. That is 280 sentence utterances from 2 signers, plus 199 citation tokens annotated on both views (sync unverified). ASLLVD and continuous ASLLRP are single-camera.
+- **SignAvatars:** SMPL-X with hand flags for 30,997 How2Sign train front clips. It covers all 500 D20 sentences, frame-aligned 1:1 on 40 sampled clips. CC BY-NC-SA 4.0.
+- **How2Sign D20:** both views are stored. The side view has only Sapiens keypoints: no MediaPipe state.
+- **Hands:** found on 96–99% of D20 frames, about 82–106 px. ASLLVD boxes are about 54 px. WLASL word states see hands on only 39% (left) and 56% (right) of frames.
+
+**Consequences:**
+- **W3:** can use SignAvatars labels instead of WiLoR, so MANO registration isn't needed. Three things come first: an independent review of the non-executing pickle reader, the left/right hand order, and the pose convention checked against SMPL-X v1.1.
+- **W2(a):** needs MediaPipe run on D20's side view to get a second single-camera estimate.
+- **W4:** the 561 glosses above.
