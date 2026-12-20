@@ -6818,3 +6818,23 @@ The squeeze comes from the joins taking 38% of the frames, not from the predicte
 | Margin 0 + those joins | 1.37× | +19% |
 
 Shorter or absent transitions for short words don't help, so they are dropped. Isolated real word clips composed the same way were also fast in an earlier read, so part of the 1.48× may not be the generator's fault.
+
+**W2(a) done (2026-12-20, 09:30 UTC).** Report only.
+- **Where it lives:** the report is `reports/w2a_two_view_fingers.md`, the scripts are `scripts/w2a/`, and the features are in R2 at `round20/w2a-two-view/`.
+- **Method:** the project's own MediaPipe extractor reproduces the stored front states of all 500 D20 clips exactly. On the side view it runs with the front's crop size, because the shoulder-based crop found hands on only 0.2% of frames.
+- **Sync:** How2Sign's front and side clips are offset per video, by −17 to +26 frames (median 3). Each offset was estimated from the wrists and matches the two-view pipeline's lag within ±1 frame on 418 clips. Any new front/side pairing must apply it.
+
+**What the two cameras agree on (417 clips, above the mismatched-clip null):**
+
+| Measure | Raw | 6 Hz | 3 Hz |
+|---|---|---|---|
+| Finger-bend variation shared | 0.29 [0.27, 0.31] | 0.31 | 0.34 |
+| Front finger velocity power confirmed by the side | 1.5% [1.1, 1.9] | 3.4% | 6.5% |
+
+- **Thumb and spread:** 4–11% shared.
+- **Finger speed, dominant hand at 6 Hz:** all front motion runs 10.6× 3D-LEX gloves, and the confirmed part alone 1.9× [1.7, 2.1].
+- **Handshapes:** clip-average handshapes correlate only 0.34 between views.
+
+**For W2(b):** declare cutoffs of 4, 3 and 2 Hz against a 6 Hz reference. 6 Hz loses nothing measurable. 1 Hz serves only as a bracket.
+
+**What it implies:** much of the disagreement is the handshape itself, which no filter removes. This supports W3 and W4.
