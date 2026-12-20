@@ -19,6 +19,9 @@
 # shard or merged report is reused, the rest is made. A draw's arms never run before its cache index is stored.
 # SMOKE=1 (W5_PHASE=draws, W5_POD=0 only): draw 9 on the first 5 D20 clips with a 4-sample cache (choices 1,4), the arms at best
 # of 4, the check on 5 clips, keys under $OUT/smoke/<UTC stamp>/; no verdict, nothing decides on it.
+# Every step runs under a timeout (coreutils timeout; a step past it fails the job: check run 2 h, cache shard 8 h, arm run 2 h,
+# merges and checks 30 min, verdict 2 h), and each draw starts only with at least W5_MIN_FREE_GB (default 20) GB free on the
+# working and temporary disks. A void verdict prints ALERT and the job fails, now and on any rerun that finds it stored.
 # D20 only: nothing here reads C20, the reserve or How2Sign test. Ends with one line: W5-VARIANTS-DONE <0|1>.
 set -uo pipefail
 W5_DECLARED=""        # the plan commit of the stamped declaration; empty: a full run refuses
@@ -38,6 +41,19 @@ uv pip install -q 'transformers==4.57.6' sentencepiece || die "uv pip install fa
 sha() { python -c "import os,sys,hashlib; from signtranslator.data.text_motion_dataset import R2Store; print(hashlib.sha256(R2Store(os.environ).get(sys.argv[1])).hexdigest())" "$1"; }
 exists() { python -c "import os,sys; from signtranslator.data.text_motion_dataset import R2Store; sys.exit(0 if R2Store(os.environ).exists(sys.argv[1]) else 1)" "$1"; }
 pin() { [ "$(sha "$1")" = "$2" ] || die "$1 differs from its pin"; }
+command -v timeout >/dev/null || die "no timeout command on this pod"
+step() { local limit=$1; shift; timeout --kill-after=60 "$limit" "$@"; }     # step LIMIT COMMAND...: one bounded step
+free_gb() { df -Pk "$1" | awk 'NR == 2 { print int($4 / 1048576) }'; }
+disk_ok() {   # disk_ok WHAT: stop unless the working and temporary disks each hold W5_MIN_FREE_GB
+  local need=${W5_MIN_FREE_GB:-20} d gb
+  for d in "$PWD" "${TMPDIR:-/tmp}"; do
+    gb=$(free_gb "$d"); [ -n "$gb" ] && [ "$gb" -ge "$need" ] || die "$1: $d has ${gb:-unknown} GB free, under $need GB"
+  done
+}
+void_stop() {   # void_stop KEY: a stored verdict that is void fails the job
+  python -c "import os,sys,json; from signtranslator.data.text_motion_dataset import R2Store; sys.exit(3 if json.loads(R2Store(os.environ).get(sys.argv[1])).get('void') else 0)" "$1"
+  [ $? = 3 ] && die "w5 verdict VOID (stored at $1)"; return 0
+}
 
 PHASE=${W5_PHASE:-none}
 case ${SMOKE:-0} in 0|1) ;; *) die "SMOKE must be 0 or 1" ;; esac
@@ -70,9 +86,10 @@ V3DCK=$V3D/checkpoints/step-00012000.pt; V3DCKSHA=0c6c10e232037e869f3983ed6df16d
 
 if [ "$PHASE" = verdict ]; then
   V=$OUT/w5-verdict.json
-  if exists $V; then echo "stored: $V"
+  if exists $V; then echo "stored: $V"; void_stop $V
   else
-    python scripts/w5_variant_verdict.py --prefix $OUT --draws 9-32 --declared "$W5_DECLARED" --output-key $V || die "verdict"
+    step 2h python scripts/w5_variant_verdict.py --prefix $OUT --draws 9-32 --declared "$W5_DECLARED" --output-key $V \
+      || die "verdict: void or failed (a void verdict is stored; see its void_reasons)"
     echo "W5 verdict $V $(sha $V)"
   fi
   done_line 0; exit 0
@@ -95,16 +112,18 @@ fi
 # a10's list (runpod/fleet/round20_phase_a.sh, phase a10, ARM=gains) without its cache, best-of and margin; each run gives them
 BASE="--mix-key $R10 --mix-sha256 $R10SHA --sentences-key $D20 --sentences-sha256 $D20SHA \
   --selection stage1 --timing sign-fitted --expect-model-sha256 $MODEL --likelihood --device $DEV \
-  --variants core_crossfade --recognizer-run sign-recognizer-v2 --predicted-duration --expect-duration-model=-0.083,0.3691,18289"
+  --variants core_crossfade --recognizer-run sign-recognizer-v2 --predicted-duration --expect-duration-model=-0.083,0.3691,18289 \
+  --wrist-span-read"
 
 # the reproduction check: the official arm on the stored cache against the stored a10 shard
 CHECK=$OUT/pod$POD-a10-reproduces.json
 if exists $CHECK; then echo "stored: $CHECK"
 else
   PART=$OUT/pod$POD-a10-official-shard0.json
-  exists $PART || python scripts/round15_compose_eval.py run $BASE --clips $CHECKCLIPS --word-cache-key $IDX \
+  disk_ok "pod $POD check"
+  exists $PART || step 2h python scripts/round15_compose_eval.py run $BASE --clips $CHECKCLIPS --word-cache-key $IDX \
     --word-cache-sha256 $IDXSHA --word-cache-n 16 --core-margin 0.1 --output-key $PART || die "run pod $POD check"
-  python scripts/round20_compare.py same-codes --whole-read --a $PART --b $STORED --form core_crossfade --first $CHECKCLIPS \
+  step 30m python scripts/round20_compare.py same-codes --whole-read --a $PART --b $STORED --form core_crossfade --first $CHECKCLIPS \
     --output-key $CHECK
   case $? in
     0) ;;
@@ -119,7 +138,7 @@ cache() {   # cache K: draw K's best-of-16 cache, write-once and resumable per s
   if exists $prefix/index.json; then echo "stored: $prefix/index.json"; CACHED="$CACHED$k "; return 0; fi
   for s in 0 1 2 3; do
     exists $prefix/shard-$s-of-4.json && continue
-    OMP_NUM_THREADS=$(( T / 4 > 0 ? T / 4 : 1 )) python scripts/round20_word_cache.py run --prefix $prefix \
+    OMP_NUM_THREADS=$(( T / 4 > 0 ? T / 4 : 1 )) step 8h python scripts/round20_word_cache.py run --prefix $prefix \
       --mix-key $R10 --mix-sha256 $R10SHA --sentences-key $D20 --sentences-sha256 $D20SHA --clips $CLIPS \
       --checkpoint-key $W14B --generator-mix-sha256 $R14BSHA --samples $SAMPLES --choose $CHOOSE \
       --recognizer-run sign-recognizer-v3d --device $DEV --shards 4 --shard $s --draw $k \
@@ -127,7 +146,7 @@ cache() {   # cache K: draw K's best-of-16 cache, write-once and resumable per s
   done
   for q in "${pids[@]:-}"; do [ -n "$q" ] || continue; wait $q || failed=1; done
   [ $failed = 0 ] || die "draw $k: a cache shard failed (logs $LOGS/w5-cache-$k-*.log); stored shards are kept, rerun resumes"
-  python scripts/round20_word_cache.py merge --prefix $prefix --shards 4 || die "draw $k: cache merge"
+  step 30m python scripts/round20_word_cache.py merge --prefix $prefix --shards 4 || die "draw $k: cache merge"
   CACHED="$CACHED$k "
   echo "W5 draw $k cache $prefix/index.json $(sha $prefix/index.json)"
 }
@@ -138,14 +157,15 @@ arm() {   # arm K NAME OPTIONS...: one write-once run on draw K's cache and its 
   if exists $merged; then echo "stored: $merged (not rerun)"; return 0; fi
   case "$CACHED" in *" $k "*) ;; *) die "draw $k $name: the draw's cache is not stored" ;; esac
   local idxsha; idxsha=$(sha $idx); [ -n "$idxsha" ] || die "draw $k: no hash of $idx"
-  exists $part || python scripts/round15_compose_eval.py run $BASE --clips $CLIPS --word-cache-key $idx \
+  exists $part || step 2h python scripts/round15_compose_eval.py run $BASE --clips $CLIPS --word-cache-key $idx \
     --word-cache-sha256 $idxsha --word-cache-n $N "$@" --output-key $part || die "run draw $k $name"
-  python scripts/round15_compose_eval.py merge --report-only --shard-keys $part --output-key $merged || die "merge draw $k $name"
+  step 30m python scripts/round15_compose_eval.py merge --report-only --shard-keys $part --output-key $merged || die "merge draw $k $name"
   local hash; hash=$(sha $merged); [ -n "$hash" ] || die "w5: no hash of $merged"
   echo "W5 draw $k $name $merged $hash"
 }
 
 for K in $DRAWS; do
+  disk_ok "draw $K"
   cache $K
   arm $K official --core-margin 0.1
   arm $K v1 --core-margin 0

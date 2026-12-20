@@ -54,7 +54,7 @@ def test_the_floor_is_the_w5_reports_formula_on_its_caps(cap):
 
 @pytest.mark.parametrize("cap", [1., 1.1, 1.2, 1.25, 1.3, 1.5, 1.7, 2., 3.3])
 def test_the_floor_is_the_fewest_frames_within_the_cap_exactly(cap):
-    c = Fraction(cap)                                     # the float's own value, as the code reads it
+    c = Fraction(str(cap))                                # the cap's decimal value, as the code reads it
     for N in range(2, 801):
         n = cg.squeeze_floor(N, cap)
         assert n >= 2 and steps_squeeze(N, n) <= c       # within the cap
@@ -62,6 +62,17 @@ def test_the_floor_is_the_fewest_frames_within_the_cap_exactly(cap):
     assert cg.squeeze_floor(0, cap) == cg.squeeze_floor(1, cap) == 1
     with pytest.raises(ValueError):
         cg.squeeze_floor(-1, cap)
+
+
+def test_the_cap_is_read_as_its_decimal_value():
+    """1.65 as a binary float is just below 1.65; read as that float, N = 34 would need 22 frames (33/21 = 1.571 < 1.65 < 33/20)."""
+    assert cg.squeeze_floor(34, 1.65) == 21 and Fraction(33, 20) == Fraction(str(1.65))
+    assert math.ceil(Fraction(33) / Fraction(1.65)) + 1 == 22                       # the float's own value adds a frame
+    assert cg.cap_core_squeeze(plan([10], []), [34], 1.65)["cores"] == [21]
+    for cap in (1.1, 1.3, 1.65, 1.7, 2.2, 3.3):
+        for N in range(2, 400):
+            n = cg.squeeze_floor(N, cap)
+            assert steps_squeeze(N, n) <= Fraction(str(cap)) and (n == 2 or steps_squeeze(N, n - 1) > Fraction(str(cap)))
 
 
 def test_cap_one_means_no_core_is_squeezed():
@@ -138,8 +149,8 @@ def test_random_plans_hold_every_invariant():
             if n0 == 0:
                 assert n == 0
                 continue
-            assert n >= n0 and (N <= 1 or steps_squeeze(N, n) <= Fraction(cap))
-            if N <= 1 or (n0 > 1 and steps_squeeze(N, n0) <= Fraction(cap)):
+            assert n >= n0 and (N <= 1 or steps_squeeze(N, n) <= Fraction(str(cap)))
+            if N <= 1 or (n0 > 1 and steps_squeeze(N, n0) <= Fraction(str(cap))):
                 assert n == n0
             else:
                 assert n == cg.squeeze_floor(N, cap) > n0
@@ -186,7 +197,7 @@ def test_render_form_caps_the_resampled_cores_and_keeps_the_joins(tmp_path, cap,
     assert p["gaps"] == p0["gaps"] and len(state.timestamps) == p["frames"] == p0["frames"] + p["squeeze_cap"]["frames_added"]
     assert p["squeeze_cap"]["frames_added"] > 0                    # 1.4 s squeezes these clips
     for n, N in zip(p["cores"], native):
-        assert steps_squeeze(N, n) <= Fraction(cap)
+        assert steps_squeeze(N, n) <= Fraction(str(cap))
     # the joins are the same frames: each gap's rendered frames equal the uncapped render's
     a = b = 0
     for k in range(3):
@@ -227,7 +238,7 @@ def test_the_minimum_jerk_path_takes_the_cap_too(tmp_path, cap):
         assert state_sha(state, tmp_path, "a") == state_sha(reference, tmp_path, "b")
     else:
         assert p["squeeze_cap"]["frames_added"] > 0 and p["gaps"] == old["gaps"] and len(state.timestamps) == p["frames"]
-        assert all(steps_squeeze(N, n) <= Fraction(cap) for n, N in zip(p["cores"], native))
+        assert all(steps_squeeze(N, n) <= Fraction(str(cap)) for n, N in zip(p["cores"], native))
 
 
 def test_render_form_refuses_the_cap_outside_the_sign_fitted_timing():
@@ -289,7 +300,7 @@ def capped(tmp_path, stage2_store, likelihood_stub, monkeypatch):  # noqa: F811
         renders.setdefault(args.output_key, {})[kw["sample_id"]] = dict(material=material, plan=p, state=state)
         return state, p
     monkeypatch.setattr(ce, "render_round20", spy)
-    timed = ["--predicted-duration", "--expect-duration-model", ".1,.1,18"]
+    timed = ["--predicted-duration", "--expect-duration-model", ".1,.1,18", "--wrist-span-read"]
     out = {}
     for name, extra in (("official", ["--core-margin", ".1"]), ("m0", ["--core-margin", "0"]),
                         ("cap1.5", ["--core-margin", "0", "--core-squeeze-cap", "1.5"]),
@@ -347,7 +358,7 @@ def test_every_form_of_the_capped_run_is_capped_and_grows_by_its_cores_only(capp
         if "/shuffled" not in k:            # /shuffled reorders the pieces: its cores are checked in the render tests
             native = [len(c.timestamps) for c in r["material"]["parts"]["cores"]]
             for n, N in zip(p["cores"], native):
-                assert n == 0 or N <= 1 or steps_squeeze(N, n) <= Fraction(cap), (k, N, n)
+                assert n == 0 or N <= 1 or steps_squeeze(N, n) <= Fraction(str(cap)), (k, N, n)
         grew += p["squeeze_cap"]["frames_added"]
     assert grew > 0
     # the per-clip plan records: the main form and @predicted, each with its own frames
@@ -445,8 +456,14 @@ STORED_A10 = "acquisition/2026-10-17-v1/youtube-asl-v1/round20/phase-a/a10-predi
 STORED_CACHE = "acquisition/2026-10-17-v1/youtube-asl-v1/round20/phase-a/cache-w14b-r10/index.json"
 
 
+TIMEOUT_STUB = ('#!/bin/bash\n[ "$1" = --kill-after=60 ] && shift\necho "TIMEOUT $1 ${3##*/} $4" >> "$STUB_LOG"\n'
+                'shift\nexec "$@"\n')
+
+
 def job(tmp_path, *, declared="d3c1a7e", smoke=False, gpu=True, stored=(), phase="draws", pod="0", text=None, **env):
     from tests.test_round20_phase_b import on_stubs
+    (tmp_path / "stubs").mkdir(exist_ok=True)
+    (tmp_path / "stubs" / "timeout").write_text(TIMEOUT_STUB)              # macOS has none; on_stubs makes it executable
     text = text or JOB_FILE.read_text()
     if declared:
         text = text.replace('W5_DECLARED=""', f'W5_DECLARED="{declared}"')
@@ -516,6 +533,7 @@ def test_each_pod_checks_a10_then_runs_its_six_draws_cache_then_four_arms(tmp_pa
             assert f"--word-cache-key {W5_OUT}/draw{k}-cache/index.json --word-cache-sha256 stubsha --word-cache-n 16 {opts} " in line
             assert line.endswith(f"--output-key {W5_OUT}/draw{k}-{name}-r10-shard0.json")
             assert line.count("--core-margin") == 1 and "--clips 500" in line and "--predicted-duration" in line
+            assert "--wrist-span-read" in line
             assert "--likelihood" in line and "--checkpoint-key" not in line and "c20" not in line
         assert all("--report-only" in c for c in block if kind(c) == "merge")
     # the four pods together run draws 9 to 32, each once
@@ -654,15 +672,134 @@ def test_the_multi_draw_verdict_reads_the_mean_over_draws(draws_inputs, monkeypa
         assert a["likelihood_margin_vs_official"]["draws"] == 3 and len(a["bleu_vs_official"]["per_draw"]) == 3
         assert a["likelihood_margin_vs_official"]["lower_adjusted"] <= a["likelihood_margin_vs_official"]["ci95"][0]
         assert a["passes"] == all(a["checks"].values())
-        assert a["wrist_raw_pooled"] == pytest.approx(np.mean([reports[k][name]["motion"][vv.FORM]["wrist_speed"] for k in DRAWS_T]), abs=1e-4)
+        for rate in ("raw", "3hz"):
+            for side in ("pooled", "left", "right"):
+                assert a["wrist_six"][rate][side] == pytest.approx(
+                    np.mean([reports[k][name]["wrist_six"][vv.FORM][rate][side] for k in DRAWS_T]), abs=1e-5)
+        assert a["bleu_over_own_length_blank"]["report_only"] is True
     # forced passes: least frames first; none passing keeps the official form
-    for k_, v_ in (("SPAN", (0., 1e9)), ("LIK_MARGIN", 1e9), ("BLEU_MARGIN", 1e9), ("SPOT_FLOOR", -1e9)):
-        monkeypatch.setattr(vv, k_, v_)
+    force_all(vv, monkeypatch)
     forced = vv.verdict(reports, shards, checks, boot=50)
     assert forced["passed"] == ["v1", "v2", "v3"] and forced["adopted"] == "v1"
-    monkeypatch.setattr(vv, "SPAN", (1e8, 1e9))
+    monkeypatch.setattr(vv, "SPAN", span_of(1e8, 1e9))
     none = vv.verdict(reports, shards, checks, boot=50)
     assert none["adopted"] is None and "official form stays" in none["outcome"]
+
+
+def span_of(lo, hi, **over):
+    out = {rate: {side: (lo, hi) for side in ("pooled", "left", "right")} for rate in ("raw", "3hz")}
+    for key, v in over.items():
+        rate, side = key.split("_")
+        out[rate][side] = v
+    return out
+
+
+def force_all(vv, monkeypatch):
+    for k_, v_ in (("SPAN", span_of(0., 1e9)), ("LIK_MARGIN", 1e9), ("BLEU_MARGIN", 1e9), ("SPOT_FLOOR", -1e9)):
+        monkeypatch.setattr(vv, k_, v_)
+
+
+def test_the_span_constants_are_the_stored_span_exactly():
+    import hashlib as h
+    import scripts.w5_variant_verdict as vv
+    raw = (Path(__file__).resolve().parents[1] / "reports/wrist_by_signer.json").read_bytes()
+    assert h.sha256(raw).hexdigest() == vv.SPAN_SHA
+    stored = json.loads(raw)["real_signer_span"]["span"]
+    assert {r: {s_: tuple(v) for s_, v in sides.items()} for r, sides in stored.items()} == vv.SPAN
+    assert vv.SPAN["raw"]["pooled"] == (.85933, 1.54568)
+
+
+@pytest.mark.parametrize("reading", ["raw_pooled", "raw_left", "raw_right", "3hz_pooled", "3hz_left", "3hz_right"])
+def test_each_of_the_six_readings_gates_the_wrist(draws_inputs, monkeypatch, reading):
+    vv, reports, shards, checks = draws_inputs
+    force_all(vv, monkeypatch)
+    monkeypatch.setattr(vv, "SPAN", span_of(0., 1e9, **{reading: (1e8, 1e9)}))
+    out = vv.verdict(reports, shards, checks, boot=30)
+    rate, side = reading.split("_")
+    for name in vv.VARIANTS:
+        assert out["arms"][name]["checks"]["wrist_inside_span"] is False and out["arms"][name]["wrist_inside"][rate][side] is False
+    assert out["adopted"] is None
+
+
+def with_hypotheses(reports, arm, make):
+    """Every draw's ``arm`` gets hypotheses ``make(reference, draw index)``."""
+    import scripts.w5_variant_verdict as vv
+    for j, k in enumerate(sorted(reports)):
+        refs = reports[k][arm]["references"]
+        reports[k][arm]["forms"][vv.FORM]["hypotheses"] = [make(r, j) for r in refs]
+
+
+def test_bleu_is_read_with_its_sign_and_gates_adoption(draws_inputs, monkeypatch):
+    """A non-degenerate BLEU: the official form reads each reference plus two words, v1 exactly it, v2 and v3 nothing of it."""
+    import copy
+    vv, reports, shards, checks = draws_inputs
+    reports = copy.deepcopy(reports)
+    with_hypotheses(reports, "official", lambda r, j: r + " zz yy")      # every n-gram of the reference, and two more words
+    with_hypotheses(reports, "v1", lambda r, j: r)
+    with_hypotheses(reports, "v2", lambda r, j: "zz qq")
+    with_hypotheses(reports, "v3", lambda r, j: "zz qq")
+    force_all(vv, monkeypatch)
+    monkeypatch.setattr(vv, "BLEU_MARGIN", .5)
+    out = vv.verdict(reports, shards, checks, boot=60)
+    b1, b2 = out["arms"]["v1"]["bleu_vs_official"], out["arms"]["v2"]["bleu_vs_official"]
+    assert b1["difference"] > 1 and all(x > 0 for x in b1["per_draw"])          # v1 better: a positive difference
+    assert b2["difference"] < -5 and b2["lower_adjusted"] < -.5
+    assert out["arms"]["v1"]["checks"]["bleu_non_inferior"] is True and out["arms"]["v2"]["checks"]["bleu_non_inferior"] is False
+    assert out["arms"]["v2"]["passes"] is False and out["passed"] == ["v1"] and out["adopted"] == "v1"
+    # v1 worse instead: it fails on BLEU alone, everything else forced to pass, and v1 is not adopted
+    with_hypotheses(reports, "v1", lambda r, j: "zz qq")
+    with_hypotheses(reports, "v2", lambda r, j: r)
+    out = vv.verdict(reports, shards, checks, boot=60)
+    assert out["arms"]["v1"]["checks"] == dict(wrist_inside_span=True, likelihood_non_inferior=True, bleu_non_inferior=False,
+                                               spotting_guard=True)
+    assert out["arms"]["v1"]["passes"] is False and out["adopted"] == "v2"
+
+
+def test_swapping_the_official_and_v1_reports_voids_on_the_margin(draws_inputs):
+    vv, reports, shards, checks = draws_inputs
+    swapped = {k: dict(arms, official=arms["v1"], v1=arms["official"]) for k, arms in reports.items()}
+    v = vv.verdict(swapped, shards, checks, boot=20)
+    assert v["void"] is True and v["adopted"] is None
+    assert any("official: core_margin 0.0 (declared 0.1)" in r for r in v["void_reasons"])
+    assert any("v1: core_margin 0.1 (declared 0.0)" in r for r in v["void_reasons"])
+
+
+def test_a_report_of_other_length_voids(draws_inputs, monkeypatch):
+    vv, reports, shards, checks = draws_inputs
+    monkeypatch.setattr(vv, "CLIPS", vv.CLIPS + 1)
+    monkeypatch.setattr(vv, "PODS", {p: c for p, c in vv.PODS.items()})
+    v = vv.verdict(reports, shards, checks, boot=20)
+    assert v["void"] is True and any("clips, not" in r for r in v["void_reasons"])
+
+
+def test_a_missing_span_read_voids(draws_inputs):
+    import copy
+    vv, reports, shards, checks = draws_inputs
+    no = copy.deepcopy(reports)
+    del no[10]["v2"]["wrist_six"]
+    v = vv.verdict(no, shards, checks, boot=20)
+    assert v["void"] is True and any("draw 10 v2: no span read" in r for r in v["void_reasons"])
+
+
+def test_an_unavailable_spotting_guard_never_passes(draws_inputs, monkeypatch):
+    vv, reports, shards, checks = draws_inputs
+    force_all(vv, monkeypatch)
+    none = {k: dict(v, v3=None) for k, v in shards.items()}
+    out = vv.verdict(reports, none, checks, boot=30)
+    assert out["arms"]["v3"]["spotting_vs_official"] is None and out["arms"]["v3"]["spotting_guard_lower_bound"] is None
+    assert out["arms"]["v3"]["checks"]["spotting_guard"] is False and out["arms"]["v3"]["passes"] is False
+    assert out["passed"] == ["v1", "v2"]
+
+
+def test_the_identity_likelihood_check_voids_alone(draws_inputs):
+    """Only a likelihood of an identical form differs (hypotheses equal): still another environment."""
+    import copy
+    vv, reports, shards, checks = draws_inputs
+    for f in vv.IDENTICAL_FORMS:
+        env = copy.deepcopy(reports)
+        env[11]["v1"]["likelihood"]["per_form"][f][1] += 1e-4
+        v = vv.verdict(env, shards, checks, boot=20)
+        assert v["void"] is True and v["void_reasons"] == [f"draw 11 v1: {f} likelihoods differ (another environment)"]
 
 
 def test_a_missing_or_duplicate_draw_is_refused(draws_inputs):
@@ -777,7 +914,8 @@ def test_the_verdict_passes_the_adjusted_level_to_both_tests(draws_inputs, monke
     monkeypatch.setattr(vv, "twoway_mean", lambda *a, **k: levels.append(("mean", k["level"])) or real_mean(*a, **k))
     monkeypatch.setattr(vv, "twoway_bleu", lambda *a, **k: levels.append(("bleu", k["level"])) or real_bleu(*a, **k))
     vv.verdict(reports, shards, checks, boot=30)
-    assert sorted(levels) == sorted([("mean", .025 / 3)] * 3 + [("mean", .025)] * 3 + [("bleu", .025 / 3)] * 3)
+    # each variant: likelihood and BLEU at 0.025/3, the guard at 0.025, and two report-only BLEU reads at 0.025/3
+    assert sorted(levels) == sorted([("mean", .025 / 3)] * 3 + [("mean", .025)] * 3 + [("bleu", .025 / 3)] * 9)
 
 
 def test_the_verdict_main_reads_the_store_and_is_write_once(draws_inputs, tmp_path, capped):
@@ -800,3 +938,102 @@ def test_the_verdict_main_reads_the_store_and_is_write_once(draws_inputs, tmp_pa
         vv.main(argv)
     with pytest.raises(SystemExit, match="named twice"):
         vv.main(argv[:2] + ["--draws", "9,10,10"] + argv[4:-1] + ["w/other.json"])
+
+
+
+def test_every_step_runs_under_its_timeout(tmp_path):
+    code, out, commands = job(tmp_path, pod="1")
+    assert code == 0
+    limits = [c.split()[1:3] for c in commands if c.startswith("TIMEOUT ")]
+    steps = runs(commands)
+    assert len(limits) == len(steps)                                        # every scripts/ step went through timeout
+    by = {}
+    for (limit, script), c in zip(limits, steps):
+        assert script in c
+        by.setdefault((script, kind(c)), set()).add(limit)
+    assert by[("round20_word_cache.py", "cache run")] == {"8h"} and by[("round20_word_cache.py", "cache merge")] == {"30m"}
+    assert by[("round15_compose_eval.py", "run")] == {"2h"} and by[("round15_compose_eval.py", "merge")] == {"30m"}
+    assert by[("round20_compare.py", "same-codes")] == {"30m"}
+    code, out, commands = job(tmp_path, phase="verdict", pod=None, gpu=False)
+    assert [c.split()[1:3] for c in commands if c.startswith("TIMEOUT ")] == [["2h", "w5_variant_verdict.py"]]
+
+
+def test_a_step_past_its_timeout_fails_the_job(tmp_path):
+    code, out, commands = job(tmp_path, pod="2", STUB_FAIL_MATCH="--output-key acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw11-v1")
+    assert code == 1 and "ALERT run draw 11 v1" in out                       # timeout exits non-zero, as any failure
+
+
+def test_a_pod_without_timeout_refuses(tmp_path):
+    from tests.test_round20_phase_b import on_stubs
+    text = JOB_FILE.read_text().replace('W5_DECLARED=""', 'W5_DECLARED="x"').replace("command -v timeout", "command -v no-such-timeout")
+    code, out, commands = on_stubs(tmp_path, text, dict(STUB_EXISTS="", W5_PHASE="draws", W5_POD="0", W5_LOGS=str(tmp_path)), smoke=False, gpu=True)
+    assert code == 1 and "no timeout command" in out and not runs(commands)
+
+
+def test_each_draw_and_the_check_need_free_disk(tmp_path):
+    code, out, commands = job(tmp_path, W5_MIN_FREE_GB="999999")
+    assert code == 1 and "pod 0 check:" in out and "GB free, under 999999 GB" in out and not runs(commands)
+    code, out, commands = job(tmp_path, stored=[f"{W5_OUT}/pod0-a10-reproduces.json"], W5_MIN_FREE_GB="999999")
+    assert code == 1 and "draw 9:" in out and not runs(commands)
+
+
+def test_a_void_or_failed_verdict_fails_the_job(tmp_path):
+    import subprocess
+    code, out, _ = job(tmp_path, phase="verdict", pod=None, gpu=False, STUB_FAIL_MATCH="w5_variant_verdict")
+    assert code == 1 and "ALERT verdict: void or failed" in out and "W5-VARIANTS-DONE 1" in out
+    lines = JOB_FILE.read_text().splitlines()
+    start = next(k for k, x in enumerate(lines) if x.startswith("void_stop() "))
+    fn = "\n".join(lines[start:start + 4])
+    die = next(x for x in lines if x.startswith("die() "))
+    for code_, want in (("3", 1), ("0", 0)):
+        r = subprocess.run(["bash", "-c", f'done_line() {{ echo "DONE $1"; }}\n{die}\npython() {{ return {code_}; }}\n{fn}\nvoid_stop k\necho after'],
+                           capture_output=True, text=True)
+        assert r.returncode == want and (("ALERT w5 verdict VOID" in r.stdout) == (want == 1)) and (("after" in r.stdout) == (want == 0))
+
+
+def test_the_verdict_script_alerts_and_exits_2_on_void(draws_inputs, tmp_path, capped, monkeypatch, capsys):
+    vv, reports, shards, checks = draws_inputs
+    store = capped["store"]
+    for k in DRAWS_T:
+        for arm, rep_ in reports[k].items():
+            r = json.loads(json.dumps(rep_))
+            if (k, arm) == (10, "v2"):
+                r["forms"]["blank"]["hypotheses"][0] += " other"           # another environment
+            store.put(vv.report_key(k, arm, "z"), json.dumps(r).encode())
+            for s_, sh in enumerate(shards[k][arm]):
+                store.put(f"z/draw{k}-{arm}-r10-shard{s_}.json", json.dumps(sh).encode())
+    for pod, c in checks.items():
+        store.put(vv.check_key(pod, "z"), json.dumps(c).encode())
+    argv = ["--prefix", "z", "--draws", "9-11", "--declared", "abc", "--bootstrap", "20",
+            "--store", f"dir:{capped['tmp'] / 'store'}", "--output-key", "z/verdict.json"]
+    assert vv.main(argv) == 2
+    assert "ALERT w5 verdict VOID" in capsys.readouterr().out
+    assert json.loads(store.get("z/verdict.json"))["void"] is True
+
+
+# ---- the span read in the run ----------------------------------------------------------------------------------------------------
+
+def test_the_span_read_is_the_span_scripts_own_clip_read(capped):
+    import wrist_by_signer as wbs
+    merged, (shard,) = capped["out"]["cap1.5"]
+    renders = renders_of(capped, "cap1.5")
+    for row in shard["clips"]:
+        six = row["wrist_six"]
+        assert set(six) == {"real", PREDICTED}
+        key = f"round15-eval-{PREDICTED}:{row['clip']}"
+        if key in renders:
+            want = wbs.clip_row(renders[key]["state"])
+            assert six[PREDICTED] == {rate: {side: want[rate][k] for side, k in ce.SPAN_SIDES.items()} for rate in ("raw", "3hz")}
+    assert shard["settings"]["round20"]["wrist_span_read"] is True
+    m = merged["wrist_six"][PREDICTED]
+    vals = [r["wrist_six"][PREDICTED]["3hz"]["left"] for r in shard["clips"] if r["wrist_six"][PREDICTED]["3hz"]["left"] is not None]
+    assert m["3hz"]["left"] == round(float(np.mean(vals)), 5) and m["3hz"]["left_clips"] == len(vals)
+
+
+def test_the_span_read_is_off_by_default_and_needs_predicted_timing(tmp_path, stage2_store, capsys):  # noqa: F811
+    _, sha, *_ = stage2_store
+    from tests.test_round15_compose_eval import run_args
+    assert ce.ROUND20_DEFAULTS["wrist_span_read"] is False
+    with pytest.raises(SystemExit):
+        ce.main(run_args(tmp_path, sha, "--wrist-span-read", "--output-file", str(tmp_path / "x.json")))
+    assert "give --predicted-duration" in capsys.readouterr().err

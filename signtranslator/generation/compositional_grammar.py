@@ -684,8 +684,9 @@ def fitted_plan(weights, gap_ratio_: float, reference_seconds: float, fps: float
 def squeeze_floor(native_frames: int, cap: float) -> int:
     """The fewest frames a core of ``native_frames`` frames may be resampled to so that its time squeeze, by steps
     (``(N - 1) / (n - 1)``: ``compositional.time_scale`` keeps the first and last frames), is at most ``cap``:
-    ``ceil((N - 1) / cap) + 1``, computed exactly on the float's own value (``fractions.Fraction``), so no rounding of
-    ``1 / cap`` adds a frame. A core of 0 or 1 frames has no step: 1."""
+    ``ceil((N - 1) / cap) + 1``, computed exactly on the cap's decimal value (``Fraction(str(cap))``: 1.65 is 33/20, not
+    the binary float just below it), so no binary rounding adds a frame (cap 1.65, N 34: 21 frames, not 22). A core of 0
+    or 1 frames has no step: 1."""
     from fractions import Fraction
     import math
     n = int(native_frames)
@@ -693,7 +694,7 @@ def squeeze_floor(native_frames: int, cap: float) -> int:
         raise ValueError("a core has no negative frame count")
     if n <= 1:
         return 1
-    return math.ceil(Fraction(n - 1) / Fraction(cap)) + 1
+    return math.ceil(Fraction(n - 1) / Fraction(str(float(cap)))) + 1
 
 
 def check_squeeze_cap(cap) -> float:

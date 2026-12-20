@@ -56,10 +56,21 @@ Parent and mirror were used only in report-only reads and never decided a compos
 
 Each variant is compared with the official arm draw by draw, then averaged over the 24 draws (`scripts/w5_variant_verdict.py`).
 
-**(a) Wrist.** The mean over draws of the pooled raw wrist speed of `core_crossfade@predicted` must lie inside **0.859–1.546** shoulder widths per second. Each draw's value is the merged report's `motion[form].wrist_speed`.
-- **Span status:** from "Real-signer wrist span, rerun with clips counted" (plan, 2026-11-01). It is **unreviewed and read by no rule.** Its first version was held by review, and D20's own signers mostly fail it (D20 pooled passes 2 of 6 readings).
-- **This rule needs that review before the stamp.** If the range changes, the stamped numbers change before any read.
-- The other five readings are reported and don't decide. On the stored draw, V1–V3 pass 6 of 6 and the official form 2 of 6.
+**(a) Wrist: all six readings, as the owner's amended definition says** (plan, "Release bar: wrist condition moved to the real-signer span", 2026-11-01). For each reading, the mean over draws of each draw's clip mean must lie inside the span: pooled, left and right wrist speed, raw and at 3 Hz.
+- **The read:** each composed `core_crossfade@predicted` clip is read by the span script's own clip read (`wrist_by_signer.clip_row`, via `round15_compose_eval --wrist-span-read`). Units are shoulder widths per second.
+- **The span, pinned exactly** (no rounding): `reports/wrist_by_signer.json` sha `78909b93…` (`real_signer_span.span`), made by `scripts/wrist_by_signer.py` at 5d38e92 on branch `comp-a6`. Both files are now on this branch.
+
+| Reading | Raw | 3 Hz |
+|---|---|---|
+| Pooled | 0.85933–1.54568 | 0.72822–1.36361 |
+| Left | 0.90985–1.61506 | 0.77157–1.39871 |
+| Right | 0.79564–1.60822 | 0.67013–1.28867 |
+
+- **Span status:** from "Real-signer wrist span, rerun with clips counted" (plan, 2026-11-01). It is **unreviewed and read by no rule.** Its first version was held by review. **This rule needs that review before the stamp.** If the range changes, the stamped numbers change before any read.
+- **(a) is a necessary floor, not the discriminating test.** On the stored draw, V1–V3 sit inside on 6 of 6 and the official form on 2 of 6. The span is weak in three ways:
+  - **Its top is fragile.** The raw pooled p90 has a group-bootstrap 95% interval of [1.40, 1.79] (10,000 resamples of the 75 groups). V2 (1.370) and V3 (1.293) stay inside even at the interval's low end; V1 (1.445) does not.
+  - **It is partly circular.** 66 of its 75 groups are YouTube channels, and YouTube clips are in the generator's training mix.
+  - **D20's own signers sit below it.** c01 and c05 pass 0 of 6, c03 5 of 6, D20 pooled 2 of 6. A form inside it isn't shown to move like these signers.
 
 **(b) Likelihood margin, primary.** Per sentence: the reference log-likelihood per token minus that of the blank at the form's own length (`blank@predicted`, or `blank@capped` for V2 and V3). The statistic is the mean over draws of each draw's sentence mean of variant minus official.
 - **Bootstrap:** two-way percentile bootstrap, 10,000 resamples, seed 0. Each resample takes 24 draws and 500 sentences with replacement, independently.
@@ -68,7 +79,8 @@ Each variant is compared with the official arm draw by draw, then averaged over 
 
 **(c) BLEU.** Per draw, the corpus-BLEU difference variant minus official on the resampled sentences, averaged over the resampled draws, with the same resamples and level.
 - **Pass:** the lower bound above **−0.50 BLEU**.
-- **Raw, not length-adjusted:** a longer arm isn't credited. BLEU minus the own-length blank's BLEU is reported and doesn't decide.
+- **Raw BLEU can credit length:** a longer arm (V2 +4%, V3 +10%) tends to get longer translations and so a smaller brevity penalty. Raw BLEU therefore includes that gain.
+- **Length-matched, report only:** BLEU over the blank at the form's own length (`blank@capped` for V2 and V3, `blank@predicted` otherwise), compared with the official form's BLEU over its own blank, is reported beside it with the same bootstrap and decides nothing.
 
 **(d) Guard, as A5.** Recogniser v2's paired own-word recall difference, with the same two-way bootstrap. The 95% lower bound must be above −0.02.
 
@@ -91,8 +103,8 @@ On the expected lengths that order is V1, then V2, then V3. The adopted variant 
 - clip sets (ids and references, in order) not identical across every report;
 - a pod's reproduction check missing or not exact.
 
-**Void, written, no arm adopted.**
-- any setting not as section 1 says;
+**Void, written, no arm adopted. The verdict then prints an ALERT line and exits non-zero**, and the job fails, now and on any rerun that finds it stored.
+- any setting not as section 1 says, including a missing span read;
 - real, blank or blank@predicted hypotheses or likelihoods not identical across all 96 reports, which would mean another environment.
 
 **Incomplete and reruns.**
@@ -188,6 +200,8 @@ which equals √(σ²_sentence/S + σ²_draw/K + σ²_residual/(S·K)). A test c
   - `draw{K}-{official,v1,v2,v3}-r10{-shard0,}.json`;
   - `w5-verdict.json`.
 - **Resuming:** the job tests every key before making it. A stored shard, index or arm is reused, and no key is ever rewritten. A draw's arms never run before its cache index is stored.
+- **Bounds:** every step runs under a timeout: check run 2 h, cache shard 8 h, arm run 2 h, merges and same-codes 30 min, verdict 2 h. A step past its limit fails the job, and a rerun resumes.
+- **Disk:** each pod's check and each draw start only with at least 20 GB free on the working and temporary disks (`W5_MIN_FREE_GB`).
 
 **Steps, after the stamp and the reviews.** Times are UTC. Credentials are read only via `.env.r2.local` and the ops scripts.
 
@@ -220,6 +234,7 @@ which equals √(σ²_sentence/S + σ²_draw/K + σ²_residual/(S·K)). A test c
 
 - **`--core-squeeze-cap`** in `scripts/round15_compose_eval.py`, through `round15_stage2.render_form` into `compositional_grammar.cap_core_squeeze`.
   - Off by default. A run without it is byte-identical to main c8a14db on the synthetic store: 32 state hashes, the shard (timing fields aside) and the merged report.
+  - The cap is read as its decimal value (`Fraction(str(cap))`): cap 1.65 with N = 34 gives 21 frames, not 22.
   - Refused with other timings, `--retime continuous`, export, and with more than one variant at predicted timing.
   - Pairing (`round20_compare`) requires the cap to be declared as a difference, and reads a capped @predicted form against `blank@capped`.
 - **Motion reproduced through the run's own parser and render path** on all 500 D20 clips of the stored draw (`scripts/w5/variant_motion.py`, local, R2 read-only).
@@ -228,3 +243,4 @@ which equals √(σ²_sentence/S + σ²_draw/K + σ²_residual/(S·K)). A test c
   - The cap's invariants held on every clip.
 - **`runpod/fleet/w5_variants.sh`:** the four-pod, 24-draw job (sections 1 and 6).
 - **`scripts/w5_variant_verdict.py`:** the rule in section 3, with the two-way bootstrap, refusals and void.
+- **`--wrist-span-read`** (off by default) in `round15_compose_eval.py`: the span's six readings per clip, by `wrist_by_signer.clip_row`.

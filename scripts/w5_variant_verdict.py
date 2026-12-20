@@ -14,7 +14,9 @@ identical across all reports (one environment).
 
 **Per variant against the official form, over the K draws** (one-sided level ``ALPHA / 3``, Bonferroni over three; (b) and (c)
 both required, an intersection-union test):
-(a) wrist: the mean over draws of the merged reports' raw pooled wrist speed of ``core_crossfade@predicted`` inside ``SPAN``;
+(a) wrist: on all six readings of the real-signer span (pooled, left, right; raw and 3 Hz: ``SPAN``, pinned to
+    ``reports/wrist_by_signer.json`` sha ``SPAN_SHA``), the mean over draws of each draw's ``wrist_six`` mean of
+    ``core_crossfade@predicted`` (``round15_compose_eval --wrist-span-read``, the span's own clip read) inside the span;
 (b) likelihood margin (per sentence, likelihood per token minus that of the blank at the form's own length: ``blank@predicted``,
     a capped run's ``blank@capped``): the mean over draws and sentences of variant minus official; two-way percentile bootstrap
     (``BOOT`` resamples, seed 0: draws and sentences resampled independently, each resample's mean over its draws of the
@@ -23,7 +25,9 @@ both required, an intersection-union test):
     draws; the same bootstrap and level: lower bound above ``-BLEU_MARGIN``;
 (d) guard, as A5: recogniser v2's paired own-word recall difference, the same two-way bootstrap, 95% lower bound above
     ``SPOT_FLOOR``.
-The t interval over the K per-draw means is reported for (b) and (c) and decides nothing.
+The t interval over the K per-draw means is reported for (b) and (c) and decides nothing; so is BLEU over the blank at the form's own
+length (raw BLEU includes the gain a longer arm gets from a smaller brevity penalty).
+A void verdict is written, then the script prints an ALERT line and exits 2.
 **Choice:** among variants passing (a)-(d), least frames over all draws, then the higher likelihood-margin point estimate.
 None passing: the official form stays.
 """
@@ -51,7 +55,11 @@ ARMS = dict(official=(.1, None), v1=(0., None), v2=(0., 1.5), v3=(0., 1.25))
 VARIANTS = ("v1", "v2", "v3")
 DRAWS = tuple(range(9, 33))
 # the rule's constants (reports/w5_variant_rule_DRAFT.md); changed only by the stamped declaration, before any read
-SPAN = (.859, 1.546)          # raw pooled, "Real-signer wrist span, rerun with clips counted" (plan, 2026-11-01 17:34 UTC)
+# the real-signer span, exactly as stored ("Real-signer wrist span, rerun with clips counted", plan 2026-11-01 17:34 UTC):
+# reports/wrist_by_signer.json real_signer_span.span, from scripts/wrist_by_signer.py at 5d38e92 (branch comp-a6)
+SPAN_SHA = "78909b935eacb6f0ffd60ce76b330930e38bf914fd362e810f609ab9610b7abb"
+SPAN = {"raw": {"pooled": (.85933, 1.54568), "left": (.90985, 1.61506), "right": (.79564, 1.60822)},
+        "3hz": {"pooled": (.72822, 1.36361), "left": (.77157, 1.39871), "right": (.67013, 1.28867)}}
 LIK_MARGIN = .015             # nats per token
 BLEU_MARGIN = .5
 SPOT_FLOOR = -.02
@@ -130,6 +138,8 @@ def check_arm(k: int, name: str, report: dict) -> list[str]:
         wrong.append(f"draw {k} {name}: not D20 at predicted timing")
     if s.get("clips") != CLIPS or len(report.get("references") or ()) != CLIPS:
         wrong.append(f"draw {k} {name}: {s.get('clips')} clips, not {CLIPS}")
+    if not r.get("wrist_span_read") or FORM not in (report.get("wrist_six") or {}):
+        wrong.append(f"draw {k} {name}: no span read (--wrist-span-read)")
     if s.get("timing") != "sign-fitted" or r.get("retime") != "reference" or s.get("recognizer_run") != "sign-recognizer-v2":
         wrong.append(f"draw {k} {name}: timing, retime or recogniser not as declared")
     if FORM not in report.get("forms", {}):
@@ -233,7 +243,7 @@ def verdict(reports: dict, shards: dict, checks: dict, *, boot: int = BOOT, decl
     check_structure(reports, checks)
     level = ALPHA / len(VARIANTS)
     out = dict(kind="w5-variant-verdict", declared=declared, form=FORM, draws=list(DRAWS),
-               rule=dict(span_raw_pooled=list(SPAN), likelihood_margin=LIK_MARGIN, bleu_margin=BLEU_MARGIN,
+               rule=dict(span=SPAN, span_sha256=SPAN_SHA, likelihood_margin=LIK_MARGIN, bleu_margin=BLEU_MARGIN,
                          spotting_floor=SPOT_FLOOR, alpha_one_sided=ALPHA, variants=len(VARIANTS), level_per_variant=level,
                          bootstrap=boot, resampling="two-way: draws and sentences, independently",
                          choice="least frames over all draws, then the higher likelihood margin"),
@@ -246,9 +256,17 @@ def verdict(reports: dict, shards: dict, checks: dict, *, boot: int = BOOT, decl
     m_off = np.stack([margins(reports[k]["official"]) for k in DRAWS])
     f_off = sum(frames(reports[k]["official"]) for k in DRAWS)
 
-    def wrist(arm):
-        return float(np.mean([reports[k][arm]["motion"][FORM]["wrist_speed"] for k in DRAWS]))
-    arms = {"official": dict(wrist_raw_pooled=round(wrist("official"), 4), likelihood_margin=round(float(np.nanmean(m_off)), 6),
+    def six(arm):
+        return {rate: {side: round(float(np.mean([reports[k][arm]["wrist_six"][FORM][rate][side] for k in DRAWS])), 5)
+                       for side in SPAN[rate]} for rate in SPAN}
+
+    def inside(value):
+        return {rate: {side: bool(SPAN[rate][side][0] <= value[rate][side] <= SPAN[rate][side][1]) for side in SPAN[rate]} for rate in SPAN}
+
+    def blank_hyps(rep):
+        return rep["forms"][BLANK_CAPPED if BLANK_CAPPED in rep["forms"] else BLANK_PREDICTED]["hypotheses"]
+    w_off = six("official")
+    arms = {"official": dict(wrist_six=w_off, wrist_inside=inside(w_off), likelihood_margin=round(float(np.nanmean(m_off)), 6),
                              bleu_per_draw=[reports[k]["official"]["forms"][FORM]["bleu"] for k in DRAWS], frames=f_off)}
     passed = []
     for name in VARIANTS:
@@ -261,13 +279,21 @@ def verdict(reports: dict, shards: dict, checks: dict, *, boot: int = BOOT, decl
         spot = (twoway_mean(np.stack(rv) - np.stack(ro), boot=boot, level=.025)
                 if all(x is not None for x in rv + ro) else None)
         guard_lb = spot["ci95"][0] if spot else None
-        w = wrist(name)
-        checks_ = dict(wrist_inside_span=bool(SPAN[0] <= w <= SPAN[1]),
+        w = six(name)
+        ins = inside(w)
+        # report only: BLEU over the blank at the form's own length, against the official form's over its own
+        own = twoway_bleu([reports[k][name]["forms"][FORM]["hypotheses"] for k in DRAWS],
+                          [blank_hyps(reports[k][name]) for k in DRAWS], refs, boot=boot, level=level)
+        own_off = twoway_bleu([reports[k]["official"]["forms"][FORM]["hypotheses"] for k in DRAWS],
+                              [blank_hyps(reports[k]["official"]) for k in DRAWS], refs, boot=boot, level=level)
+        checks_ = dict(wrist_inside_span=all(v for rate in ins.values() for v in rate.values()),
                        likelihood_non_inferior=bool(lik["lower_adjusted"] > -LIK_MARGIN),
                        bleu_non_inferior=bool(bleu["lower_adjusted"] > -BLEU_MARGIN),
                        spotting_guard=bool(guard_lb is not None and guard_lb > SPOT_FLOOR))
         f = sum(frames(reports[k][name]) for k in DRAWS)
-        arms[name] = dict(checks=checks_, passes=all(checks_.values()), wrist_raw_pooled=round(w, 4),
+        arms[name] = dict(checks=checks_, passes=all(checks_.values()), wrist_six=w, wrist_inside=ins,
+                          bleu_over_own_length_blank=dict(report_only=True, variant=own["difference"], official=own_off["difference"],
+                                                          difference=round(own["difference"] - own_off["difference"], 4)),
                           likelihood_margin=round(float(np.nanmean(m_v)), 6), likelihood_margin_vs_official=lik,
                           bleu_vs_official=bleu, spotting_vs_official=spot, spotting_guard_lower_bound=guard_lb,
                           frames=f, length_over_official=round(f / f_off, 4))
@@ -324,6 +350,9 @@ def main(argv=None) -> int:
     if args.output_key:
         store.put(args.output_key, data)
     print(json.dumps({k: out.get(k) for k in ("void", "void_reasons", "passed", "adopted", "outcome")}), flush=True)
+    if out.get("void"):
+        print(f"ALERT w5 verdict VOID: {'; '.join(out['void_reasons'][:5])}", flush=True)
+        return 2
     return 0
 
 
