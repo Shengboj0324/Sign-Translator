@@ -6790,3 +6790,31 @@ The signer study waits for people anyway: the board, recruiting and the checker'
 - **W3:** can use SignAvatars labels instead of WiLoR, so MANO registration isn't needed. Three things come first: an independent review of the non-executing pickle reader, the left/right hand order, and the pose convention checked against SMPL-X v1.1.
 - **W2(a):** needs MediaPipe run on D20's side view to get a second single-camera estimate.
 - **W4:** the 561 glosses above.
+
+**W5 split done (2026-12-20, 09:40 UTC).** Report only.
+- **Where it lives:** the report is `reports/w5_wrist_split.md` and the scripts are `scripts/w5/`. The outputs are in R2 at `round20/w5-split/`.
+- **How:** every D20 sentence was rebuilt locally. All 494 stored wrist speeds and all 260 exported states match exactly.
+
+**Correction.** The official form (W14b, gains on, best of 16, margin 0.1, predicted timing) runs **2.00×** real wrist speed on D20 (raw, pooled, [1.93, 2.09]). The 1.81× quoted before was A5's added-words form.
+
+**Split of the excess:**
+
+| Source | Factor | Share |
+|---|---|---|
+| Generated words at their own length | 1.48× | 56% [53, 59] |
+| Word cores squeezed in time | 1.44× | 52% [50, 55] |
+| Joins | 0.94× | −8% |
+
+The squeeze comes from the joins taking 38% of the frames, not from the predicted length, which is 0.99× the cores' own length.
+
+**Variants, motion only (no instrument read yet):**
+
+| Variant | Wrist speed | Length |
+|---|---|---|
+| Core margin 0 | **1.65×** | +0% |
+| Margin 0 + squeeze cap 1.5 | 1.56× | +4% |
+| Margin 0 + squeeze cap 1.25 | 1.48× | +10% |
+| Velocity-limited joins at the span's top | 1.67× | +18% |
+| Margin 0 + those joins | 1.37× | +19% |
+
+Shorter or absent transitions for short words don't help, so they are dropped. Isolated real word clips composed the same way were also fast in an earlier read, so part of the 1.48× may not be the generator's fault.
