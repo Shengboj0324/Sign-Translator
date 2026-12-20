@@ -480,7 +480,7 @@ def runs(commands):
 
 
 def kind(c):
-    for w in ("same-codes", "w5_variant_verdict", "round20_word_cache.py merge", "round20_word_cache.py run",
+    for w in ("same-codes", "w5_variant_verdict", "w5_pod_check", "round20_word_cache.py merge", "round20_word_cache.py run",
               "round15_compose_eval.py merge", "round15_compose_eval.py run"):
         if w in c:
             return w.split(".py ")[-1] if "word_cache" not in w else "cache " + w.split()[-1]
@@ -510,10 +510,13 @@ def test_each_pod_checks_a10_then_runs_its_six_draws_cache_then_four_arms(tmp_pa
     clips = 500 if pod == 0 else 32
     # the check: the official arm on the stored cache, against the stored a10 shard, on the pod's first clips
     assert kind(done[0]) == "run" and f"--clips {clips} --word-cache-key {STORED_CACHE} " in done[0]
-    assert "--word-cache-n 16 --core-margin 0.1" in done[0] and done[0].endswith(f"{W5_OUT}/pod{pod}-a10-official-shard0.json")
-    assert done[1].endswith(f"same-codes --whole-read --a {W5_OUT}/pod{pod}-a10-official-shard0.json --b {STORED_A10} "
-                            f"--form core_crossfade --first {clips} --output-key {W5_OUT}/pod{pod}-a10-reproduces.json")
-    rest = done[2:]
+    check = f"{W5_OUT}/pod{pod}-attempt1-check"
+    assert "--word-cache-n 16 --core-margin 0.1" in done[0] and done[0].endswith(f"{check}-shard0.json")
+    assert done[1].endswith(f"same-codes --whole-read --a {check}-shard0.json --b {STORED_A10} "
+                            f"--form core_crossfade --first {clips} --output-key {check}-reproduces.json")
+    assert done[2] == (f"scripts/w5_pod_check.py --run {check}-shard0.json --stored {STORED_A10} --compare {check}-reproduces.json "
+                       f"--clips {clips} --output-key {check}-environment.json")
+    rest = done[3:]
     per_draw = ["cache run"] * 4 + ["cache merge"] + ["run", "merge"] * 4
     assert [kind(c) for c in rest] == per_draw * 6
     for i, k in enumerate(pod_draws(pod)):
@@ -522,16 +525,16 @@ def test_each_pod_checks_a10_then_runs_its_six_draws_cache_then_four_arms(tmp_pa
         block = [c.split(" #OMP=")[0] for c in block]
         shards = sorted(block[:4], key=lambda c: int(c.split("--shard ")[1].split()[0]))   # run in parallel: any order
         for s, c in enumerate(shards):
-            assert f"--prefix {W5_OUT}/draw{k}-cache " in c and f"--shards 4 --shard {s} --draw {k} " in c
+            assert f"--prefix {W5_OUT}/draw{k}-cache/attempt1 " in c and f"--shards 4 --shard {s} --draw {k} " in c
             assert "--samples 16 --choose 4,8,16 --recognizer-run sign-recognizer-v3d" in c and "--no-decoder-gains" not in c
             assert "--clips 500" in c
-        assert block[4].endswith(f"merge --prefix {W5_OUT}/draw{k}-cache --shards 4")
+        assert block[4].endswith(f"merge --prefix {W5_OUT}/draw{k}-cache/attempt1 --shards 4")
         lines = [c for c in block[5:] if kind(c) == "run"]
         for line, (name, opts) in zip(lines, (("official", "--core-margin 0.1"), ("v1", "--core-margin 0"),
                                              ("v2", "--core-margin 0 --core-squeeze-cap 1.5"),
                                              ("v3", "--core-margin 0 --core-squeeze-cap 1.25"))):
-            assert f"--word-cache-key {W5_OUT}/draw{k}-cache/index.json --word-cache-sha256 stubsha --word-cache-n 16 {opts} " in line
-            assert line.endswith(f"--output-key {W5_OUT}/draw{k}-{name}-r10-shard0.json")
+            assert f"--word-cache-key {W5_OUT}/draw{k}-cache/attempt1/index.json --word-cache-sha256 stubsha --word-cache-n 16 {opts} " in line
+            assert line.endswith(f"--output-key {W5_OUT}/draw{k}-attempt1-{name}-r10-shard0.json")
             assert line.count("--core-margin") == 1 and "--clips 500" in line and "--predicted-duration" in line
             assert "--wrist-span-read" in line
             assert "--likelihood" in line and "--checkpoint-key" not in line and "c20" not in line
@@ -553,30 +556,60 @@ def test_the_arms_parse_with_the_scripts_own_parser(tmp_path, monkeypatch):
     assert "--draw 10" in cache_line
 
 
+CHECKED = f"{W5_OUT}/pod0-attempt1-check-environment.json"
+
+
 def test_resuming_reuses_every_stored_key_and_never_rewrites_one(tmp_path):
     k = 9
-    stored = [f"{W5_OUT}/pod0-a10-reproduces.json", f"{W5_OUT}/draw{k}-cache/shard-1-of-4.json",
-              f"{W5_OUT}/draw{k}-cache/shard-3-of-4.json"]
+    stored = [CHECKED, f"{W5_OUT}/draw{k}-cache/attempt1/shard-1-of-4.json", f"{W5_OUT}/draw{k}-cache/attempt1/shard-3-of-4.json"]
     code, out, commands = job(tmp_path, stored=stored)
     done = runs(commands)
-    assert code == 0 and not any("same-codes" in c or "pod0-a10-official" in c for c in done)
-    shards = [c for c in done if kind(c) == "cache run" and f"draw{k}-cache " in c]
+    assert code == 0
+    # a stored check: a 5-clip recheck under a stamped key, then the draws
+    assert "-recheck-" in done[0] and "--clips 5 " in done[0] and "--first 5 " in done[1] and kind(done[2]) == "w5_pod_check"
+    assert "--clips 5 " in done[2] and not any("pod0-attempt1-check-shard0" in c for c in done)
+    shards = [c for c in done if kind(c) == "cache run" and f"draw{k}-cache/attempt1 " in c]
     assert sorted(c.split("--shard ")[1].split()[0] for c in shards) == ["0", "2"]
     # a stored index: no cache work; a stored shard of an arm: only its merge; a stored merged arm: nothing
-    stored = [f"{W5_OUT}/pod0-a10-reproduces.json", f"{W5_OUT}/draw{k}-cache/index.json",
-              f"{W5_OUT}/draw{k}-official-r10-shard0.json", f"{W5_OUT}/draw{k}-v1-r10.json"]
+    stored = [CHECKED, f"{W5_OUT}/draw{k}-cache/attempt1/index.json",
+              f"{W5_OUT}/draw{k}-attempt1-official-r10-shard0.json", f"{W5_OUT}/draw{k}-attempt1-v1-r10.json"]
     _, _, commands = job(tmp_path, stored=stored)
     first = [c for c in runs(commands) if f"draw{k}-" in c]
     assert [kind(c) for c in first] == ["merge", "run", "merge", "run", "merge"]
-    assert f"--shard-keys {W5_OUT}/draw{k}-official-r10-shard0.json" in first[0]
-    assert not any(f"draw{k}-v1-r10" in c for c in first)
+    assert f"--shard-keys {W5_OUT}/draw{k}-attempt1-official-r10-shard0.json" in first[0]
+    assert not any(f"draw{k}-attempt1-v1-r10" in c for c in first)
+
+
+def test_a_draw_final_under_any_attempt_is_skipped_and_a_new_attempt_keeps_the_draw(tmp_path):
+    final = [f"{W5_OUT}/draw9-attempt1-{a}-r10.json" for a in ("official", "v1", "v2", "v3")]
+    code, out, commands = job(tmp_path, stored=final, W5_ATTEMPT="2")
+    done = runs(commands)
+    assert code == 0 and "draw 9 final under attempt 1 (not rerun)" in out
+    assert not any("draw9-" in c for c in done)
+    assert done[0].endswith(f"{W5_OUT}/pod0-attempt2-check-shard0.json")             # a new attempt checks its pod again
+    caches = [c for c in done if kind(c) == "cache run"]
+    assert all("/attempt2 " in c for c in caches) and {c.split("--draw ")[1].split()[0] for c in caches} == {"13", "17", "21", "25", "29"}
+    # three of four arms stored under attempt 1 is not final: attempt 2 makes the draw again, same draw (same seeds)
+    code, out, commands = job(tmp_path, stored=final[:3], W5_ATTEMPT="2")
+    assert any("--prefix " + f"{W5_OUT}/draw9-cache/attempt2 " in c and "--draw 9 " in c for c in runs(commands))
+    for bad in ("0", "6", "x"):
+        code, out, commands = job(tmp_path, W5_ATTEMPT=bad)
+        assert code == 1 and "W5_ATTEMPT must be 1 to 5" in out and not runs(commands)
+
+
+def test_a_different_environment_stops_the_pod_before_any_draw(tmp_path):
+    code, out, commands = job(tmp_path, pod="1", STUB_FAIL_MATCH="w5_pod_check")
+    assert code == 1 and "another environment than the stored a10 read" in out
+    assert not any("cache" in kind(c) for c in runs(commands))
+    code, out, commands = job(tmp_path, pod="1", stored=[f"{W5_OUT}/pod1-attempt1-check-environment.json"], STUB_FAIL_MATCH="w5_pod_check")
+    assert code == 1 and "another environment" in out and not any("cache" in kind(c) for c in runs(commands))   # the recheck too
 
 
 def test_a_failed_reproduction_stops_the_pod_and_other_hypotheses_only_alert(tmp_path):
     code, out, commands = job(tmp_path, pod="2", STUB_SAME="1")
     assert code == 1 and "does not reproduce the stored a10" in out and len(runs(commands)) == 2
     code, out, commands = job(tmp_path, pod="2", STUB_SAME="3")
-    assert code == 0 and "ALERT w5 pod 2: official main-form hypotheses differ" in out
+    assert code == 0 and "ALERT w5 pod 2 check: official main-form hypotheses differ" in out
     assert any("draw11-cache" in c for c in runs(commands))
 
 
@@ -585,6 +618,15 @@ def test_a_failed_cache_shard_stops_before_the_draws_arms(tmp_path):
     assert code == 1 and "draw 12: a cache shard failed" in out
     assert not any(kind(c) in ("run", "merge") and "draw12-" in c for c in runs(commands))
     assert not any("cache merge" in kind(c) for c in runs(commands))
+    assert "the others were stopped" in out
+
+
+def test_a_failed_cache_shard_stops_its_siblings_at_once(tmp_path):
+    import time
+    t = time.time()
+    code, out, commands = job(tmp_path, pod="0", STUB_FAIL_SHARD="1", STUB_HANG="1", stored=[CHECKED])
+    assert code == 1 and "draw 9: a cache shard failed, the others were stopped" in out
+    assert time.time() - t < 25                      # the hanging shards (30 s each) were killed, not waited for
 
 
 def test_the_smoke_is_pod_0_draw_9_on_five_clips_and_no_verdict(tmp_path):
@@ -595,7 +637,7 @@ def test_the_smoke_is_pod_0_draw_9_on_five_clips_and_no_verdict(tmp_path):
     assert all(f"{W5_OUT}/smoke/" in c for c in done if "--output-key" in c or "--prefix" in c)
     assert {c.split("--draw ")[1].split()[0] for c in done if kind(c) == "cache run"} == {"9"}
     assert all("--samples 4 --choose 1,4" in c for c in done if kind(c) == "cache run")
-    assert all("--word-cache-n 4 " in c for c in done if kind(c) == "run" and "draw9-cache" in c)
+    assert all("--word-cache-n 4 " in c for c in done if kind(c) == "run" and "draw9-cache/attempt1" in c)
     assert "--first 5 " in next(c for c in done if "same-codes" in c) and not any("verdict" in c for c in done)
     code, out, _ = job(tmp_path, smoke=True, gpu=False, pod="1")
     assert code == 1 and "a smoke runs on pod 0 only" in out
@@ -645,7 +687,7 @@ def draws_inputs(capped, monkeypatch):
         for arm, (rep, sh) in base.items():
             r, s_ = copy.deepcopy(rep), copy.deepcopy(sh)
             for x in [r] + s_:
-                x["settings"]["round20"]["word_cache"].update(draw=k, sha256=f"cache{k}", key=f"x/draw{k}-cache/index.json")
+                x["settings"]["round20"]["word_cache"].update(draw=k, sha256=f"cache{k}", key=f"x/draw{k}-cache/attempt1/index.json")
             if arm != "official":
                 pf = r["likelihood"]["per_form"]
                 pf[vv.FORM] = [v + .002 * (j - 1) for v in pf[vv.FORM]]
@@ -656,14 +698,19 @@ def draws_inputs(capped, monkeypatch):
     monkeypatch.setattr(vv, "CACHE_N", base["official"][0]["settings"]["round20"]["word_cache"]["n"])
     monkeypatch.setattr(vv, "D20_SHA", base["official"][0]["settings"]["round20"]["sentences"]["sha256"])
     monkeypatch.setattr(vv, "CLIPS", n)
-    monkeypatch.setattr(vv, "PODS", {0: n, 1: 2})
-    checks = {0: dict(same=True, clips=n, form="core_crossfade"), 1: dict(same=True, clips=2, form="core_crossfade")}
+    monkeypatch.setattr(vv, "PODS", {0: n, 1: 2, 2: 2})
+    d20 = base["official"][0]["settings"]["round20"]["sentences"]["sha256"]
+    checks = dict(
+        checks={(p_, 1): dict(check=dict(same=True, clips=c, form="core_crossfade"), environment=dict(ok=True, clips=c))
+                for p_, c in {0: n, 1: 2, 2: 2}.items()},
+        caches={k: dict(sha256=f"cache{k}", settings=dict(vv.RECIPE, draw=k, sentences=dict(sha256=d20))) for k in DRAWS_T},
+        attempts={k: 1 for k in DRAWS_T})
     return vv, reports, shards, checks
 
 
 def test_the_multi_draw_verdict_reads_the_mean_over_draws(draws_inputs, monkeypatch):
     vv, reports, shards, checks = draws_inputs
-    out = vv.verdict(reports, shards, checks, boot=200, declared="x")
+    out = vv.verdict(reports, shards, **checks, boot=200, declared="x")
     assert out["void"] is False and out["draws"] == list(DRAWS_T)
     for name in vv.VARIANTS:
         a = out["arms"][name]
@@ -679,10 +726,10 @@ def test_the_multi_draw_verdict_reads_the_mean_over_draws(draws_inputs, monkeypa
         assert a["bleu_over_own_length_blank"]["report_only"] is True
     # forced passes: least frames first; none passing keeps the official form
     force_all(vv, monkeypatch)
-    forced = vv.verdict(reports, shards, checks, boot=50)
+    forced = vv.verdict(reports, shards, **checks, boot=50)
     assert forced["passed"] == ["v1", "v2", "v3"] and forced["adopted"] == "v1"
     monkeypatch.setattr(vv, "SPAN", span_of(1e8, 1e9))
-    none = vv.verdict(reports, shards, checks, boot=50)
+    none = vv.verdict(reports, shards, **checks, boot=50)
     assert none["adopted"] is None and "official form stays" in none["outcome"]
 
 
@@ -714,7 +761,7 @@ def test_each_of_the_six_readings_gates_the_wrist(draws_inputs, monkeypatch, rea
     vv, reports, shards, checks = draws_inputs
     force_all(vv, monkeypatch)
     monkeypatch.setattr(vv, "SPAN", span_of(0., 1e9, **{reading: (1e8, 1e9)}))
-    out = vv.verdict(reports, shards, checks, boot=30)
+    out = vv.verdict(reports, shards, **checks, boot=30)
     rate, side = reading.split("_")
     for name in vv.VARIANTS:
         assert out["arms"][name]["checks"]["wrist_inside_span"] is False and out["arms"][name]["wrist_inside"][rate][side] is False
@@ -740,7 +787,7 @@ def test_bleu_is_read_with_its_sign_and_gates_adoption(draws_inputs, monkeypatch
     with_hypotheses(reports, "v3", lambda r, j: "zz qq")
     force_all(vv, monkeypatch)
     monkeypatch.setattr(vv, "BLEU_MARGIN", .5)
-    out = vv.verdict(reports, shards, checks, boot=60)
+    out = vv.verdict(reports, shards, **checks, boot=60)
     b1, b2 = out["arms"]["v1"]["bleu_vs_official"], out["arms"]["v2"]["bleu_vs_official"]
     assert b1["difference"] > 1 and all(x > 0 for x in b1["per_draw"])          # v1 better: a positive difference
     assert b2["difference"] < -5 and b2["lower_adjusted"] < -.5
@@ -749,7 +796,7 @@ def test_bleu_is_read_with_its_sign_and_gates_adoption(draws_inputs, monkeypatch
     # v1 worse instead: it fails on BLEU alone, everything else forced to pass, and v1 is not adopted
     with_hypotheses(reports, "v1", lambda r, j: "zz qq")
     with_hypotheses(reports, "v2", lambda r, j: r)
-    out = vv.verdict(reports, shards, checks, boot=60)
+    out = vv.verdict(reports, shards, **checks, boot=60)
     assert out["arms"]["v1"]["checks"] == dict(wrist_inside_span=True, likelihood_non_inferior=True, bleu_non_inferior=False,
                                                spotting_guard=True)
     assert out["arms"]["v1"]["passes"] is False and out["adopted"] == "v2"
@@ -758,7 +805,7 @@ def test_bleu_is_read_with_its_sign_and_gates_adoption(draws_inputs, monkeypatch
 def test_swapping_the_official_and_v1_reports_voids_on_the_margin(draws_inputs):
     vv, reports, shards, checks = draws_inputs
     swapped = {k: dict(arms, official=arms["v1"], v1=arms["official"]) for k, arms in reports.items()}
-    v = vv.verdict(swapped, shards, checks, boot=20)
+    v = vv.verdict(swapped, shards, **checks, boot=20)
     assert v["void"] is True and v["adopted"] is None
     assert any("official: core_margin 0.0 (declared 0.1)" in r for r in v["void_reasons"])
     assert any("v1: core_margin 0.1 (declared 0.0)" in r for r in v["void_reasons"])
@@ -768,7 +815,7 @@ def test_a_report_of_other_length_voids(draws_inputs, monkeypatch):
     vv, reports, shards, checks = draws_inputs
     monkeypatch.setattr(vv, "CLIPS", vv.CLIPS + 1)
     monkeypatch.setattr(vv, "PODS", {p: c for p, c in vv.PODS.items()})
-    v = vv.verdict(reports, shards, checks, boot=20)
+    v = vv.verdict(reports, shards, **checks, boot=20)
     assert v["void"] is True and any("clips, not" in r for r in v["void_reasons"])
 
 
@@ -777,7 +824,7 @@ def test_a_missing_span_read_voids(draws_inputs):
     vv, reports, shards, checks = draws_inputs
     no = copy.deepcopy(reports)
     del no[10]["v2"]["wrist_six"]
-    v = vv.verdict(no, shards, checks, boot=20)
+    v = vv.verdict(no, shards, **checks, boot=20)
     assert v["void"] is True and any("draw 10 v2: no span read" in r for r in v["void_reasons"])
 
 
@@ -785,7 +832,7 @@ def test_an_unavailable_spotting_guard_never_passes(draws_inputs, monkeypatch):
     vv, reports, shards, checks = draws_inputs
     force_all(vv, monkeypatch)
     none = {k: dict(v, v3=None) for k, v in shards.items()}
-    out = vv.verdict(reports, none, checks, boot=30)
+    out = vv.verdict(reports, none, **checks, boot=30)
     assert out["arms"]["v3"]["spotting_vs_official"] is None and out["arms"]["v3"]["spotting_guard_lower_bound"] is None
     assert out["arms"]["v3"]["checks"]["spotting_guard"] is False and out["arms"]["v3"]["passes"] is False
     assert out["passed"] == ["v1", "v2"]
@@ -798,7 +845,7 @@ def test_the_identity_likelihood_check_voids_alone(draws_inputs):
     for f in vv.IDENTICAL_FORMS:
         env = copy.deepcopy(reports)
         env[11]["v1"]["likelihood"]["per_form"][f][1] += 1e-4
-        v = vv.verdict(env, shards, checks, boot=20)
+        v = vv.verdict(env, shards, **checks, boot=20)
         assert v["void"] is True and v["void_reasons"] == [f"draw 11 v1: {f} likelihoods differ (another environment)"]
 
 
@@ -807,20 +854,20 @@ def test_a_missing_or_duplicate_draw_is_refused(draws_inputs):
     vv, reports, shards, checks = draws_inputs
     gone = {k: v for k, v in reports.items() if k != 10}
     with pytest.raises(SystemExit, match="draw 10: no report"):
-        vv.verdict(gone, shards, checks, boot=20)
+        vv.verdict(gone, shards, **checks, boot=20)
     partial = copy.deepcopy(reports)
     del partial[11]["v2"]
     with pytest.raises(SystemExit, match=r"draw 11: no report of \['v2'\]"):
-        vv.verdict(partial, shards, checks, boot=20)
+        vv.verdict(partial, shards, **checks, boot=20)
     twice = copy.deepcopy(reports)
     for arm in twice[11]:
         twice[11][arm]["settings"]["round20"]["word_cache"]["sha256"] = "cache10"     # two draws on one cache
     with pytest.raises(SystemExit, match="draws on one cache"):
-        vv.verdict(twice, shards, checks, boot=20)
+        vv.verdict(twice, shards, **checks, boot=20)
     wrong = copy.deepcopy(reports)
     wrong[10]["v1"]["settings"]["round20"]["word_cache"]["draw"] = 9
     with pytest.raises(SystemExit, match="its word cache is draw 9"):
-        vv.verdict(wrong, shards, checks, boot=20)
+        vv.verdict(wrong, shards, **checks, boot=20)
     with pytest.raises(SystemExit, match="named twice"):
         vv.check_draws([9, 10, 10])
     with pytest.raises(SystemExit, match="not the declared"):
@@ -833,14 +880,20 @@ def test_unequal_clip_sets_and_missing_checks_are_refused(draws_inputs):
     other = copy.deepcopy(reports)
     other[10]["v3"]["signs"] = list(reversed(other[10]["v3"]["signs"]))
     with pytest.raises(SystemExit, match="another clip set"):
-        vv.verdict(other, shards, checks, boot=20)
+        vv.verdict(other, shards, **checks, boot=20)
     other = copy.deepcopy(reports)
     other[11]["official"]["references"] = other[11]["official"]["references"][:-1] + ["x"]
     with pytest.raises(SystemExit, match="another clip set"):
-        vv.verdict(other, shards, checks, boot=20)
-    for bad in ({0: checks[0]}, {**checks, 1: dict(checks[1], same=False)}, {**checks, 0: dict(checks[0], clips=2)}):
-        with pytest.raises(SystemExit, match="reproduction check"):
-            vv.verdict(reports, shards, bad, boot=20)
+        vv.verdict(other, shards, **checks, boot=20)
+    c = checks["checks"]
+    for bad, what in (({(0, 1): c[(0, 1)], (1, 1): c[(1, 1)]}, "reproduction check"),                    # pod 2's missing
+                      ({**c, (1, 1): dict(c[(1, 1)], check=dict(c[(1, 1)]["check"], same=False))}, "reproduction check"),
+                      ({**c, (0, 1): dict(c[(0, 1)], check=dict(c[(0, 1)]["check"], clips=2))}, "reproduction check"),
+                      ({**c, (2, 1): dict(c[(2, 1)], environment=dict(ok=False, clips=2))}, "environment check"),
+                      ({**c, (2, 1): dict(c[(2, 1)], environment=None)}, "environment check"),
+                      ({(p_, 2): v for (p_, a), v in c.items()}, "reproduction check")):        # another attempt's checks
+        with pytest.raises(SystemExit, match=what):
+            vv.verdict(reports, shards, **dict(checks, checks=bad), boot=20)
 
 
 def test_another_environment_or_setting_voids(draws_inputs):
@@ -848,14 +901,14 @@ def test_another_environment_or_setting_voids(draws_inputs):
     vv, reports, shards, checks = draws_inputs
     env = copy.deepcopy(reports)
     env[11]["v2"]["forms"]["blank"]["hypotheses"][0] += " x"
-    v = vv.verdict(env, shards, checks, boot=20)
+    v = vv.verdict(env, shards, **checks, boot=20)
     assert v["void"] is True and any("draw 11 v2: blank hypotheses" in r for r in v["void_reasons"])
     env = copy.deepcopy(reports)
     env[10]["official"]["likelihood"]["per_form"]["real"][0] += 1e-3
-    assert vv.verdict(env, shards, checks, boot=20)["void"] is True
+    assert vv.verdict(env, shards, **checks, boot=20)["void"] is True
     cap = copy.deepcopy(reports)
     cap[9]["v3"]["settings"]["round20"]["core_squeeze_cap"] = 1.5
-    v = vv.verdict(cap, shards, checks, boot=20)
+    v = vv.verdict(cap, shards, **checks, boot=20)
     assert v["void"] is True and any("core_squeeze_cap" in r for r in v["void_reasons"])
 
 
@@ -913,31 +966,97 @@ def test_the_verdict_passes_the_adjusted_level_to_both_tests(draws_inputs, monke
     real_mean, real_bleu = vv.twoway_mean, vv.twoway_bleu
     monkeypatch.setattr(vv, "twoway_mean", lambda *a, **k: levels.append(("mean", k["level"])) or real_mean(*a, **k))
     monkeypatch.setattr(vv, "twoway_bleu", lambda *a, **k: levels.append(("bleu", k["level"])) or real_bleu(*a, **k))
-    vv.verdict(reports, shards, checks, boot=30)
+    vv.verdict(reports, shards, **checks, boot=30)
     # each variant: likelihood and BLEU at 0.025/3, the guard at 0.025, and two report-only BLEU reads at 0.025/3
     assert sorted(levels) == sorted([("mean", .025 / 3)] * 3 + [("mean", .025)] * 3 + [("bleu", .025 / 3)] * 9)
 
 
-def test_the_verdict_main_reads_the_store_and_is_write_once(draws_inputs, tmp_path, capped):
+def put_draws(vv, store, reports, shards, checks, prefix, monkeypatch, *, attempt=1, edit=None):
+    """The draws, their caches and the pods' checks in the synthetic store, as the job writes them."""
+    import hashlib as h
+    monkeypatch.setattr(vv, "W14B", "w14b.pt")
+    store.put("w14b.pt", b"checkpoint")
+    monkeypatch.setattr(vv, "W14B_SHA", h.sha256(b"checkpoint").hexdigest())
+    for k in DRAWS_T:
+        raw = json.dumps(dict(settings=checks["caches"][k]["settings"])).encode()
+        store.put(vv.cache_key(k, attempt, prefix), raw)
+        for arm, rep_ in reports[k].items():
+            r = json.loads(json.dumps(rep_))
+            r["settings"]["round20"]["word_cache"].update(sha256=h.sha256(raw).hexdigest(), key=vv.cache_key(k, attempt, prefix))
+            if edit:
+                edit(k, arm, r)
+            store.put(vv.report_key(k, attempt, arm, prefix), json.dumps(r).encode())
+            for s_, sh in enumerate(shards[k][arm]):
+                sh = json.loads(json.dumps(sh))
+                sh["settings"] = r["settings"]
+                store.put(f"{prefix}/draw{k}-attempt{attempt}-{arm}-r10-shard{s_}.json", json.dumps(sh).encode())
+    for (pod, a), c in checks["checks"].items():
+        store.put(vv.check_key(pod, attempt, prefix), json.dumps(c["check"]).encode())
+        store.put(vv.environment_key(pod, attempt, prefix), json.dumps(c["environment"]).encode())
+
+
+def test_the_verdict_main_reads_the_store_and_is_write_once(draws_inputs, tmp_path, capped, monkeypatch):
     vv, reports, shards, checks = draws_inputs
     store = capped["store"]
-    for k in DRAWS_T:
-        for arm, rep in reports[k].items():
-            store.put(vv.report_key(k, arm, "w"), json.dumps(rep).encode())
-            for s_, sh in enumerate(shards[k][arm]):
-                store.put(f"w/draw{k}-{arm}-r10-shard{s_}.json", json.dumps(sh).encode())
-    for pod, c in checks.items():
-        store.put(vv.check_key(pod, "w"), json.dumps(c).encode())
+    put_draws(vv, store, reports, shards, checks, "w", monkeypatch)
     argv = ["--prefix", "w", "--draws", "9-11", "--declared", "abc", "--bootstrap", "40",
             "--store", f"dir:{capped['tmp'] / 'store'}", "--output-key", "w/verdict.json"]
     assert vv.main(argv) == 0
     v = json.loads(store.get("w/verdict.json"))
     assert v["declared"] == "abc" and v["void"] is False and set(v["arms"]) == {"official", "v1", "v2", "v3"}
     assert v["arms"]["v1"]["spotting_vs_official"] is not None                 # read from the stored shards
+    assert v["attempts"] == {"9": 1, "10": 1, "11": 1}
     with pytest.raises(SystemExit, match="refusing to overwrite"):
         vv.main(argv)
     with pytest.raises(SystemExit, match="named twice"):
         vv.main(argv[:2] + ["--draws", "9,10,10"] + argv[4:-1] + ["w/other.json"])
+    # a draw with no complete attempt is refused
+    monkeypatch.setattr(vv, "DRAWS", (9, 10, 11, 12))
+    with pytest.raises(SystemExit, match="draw 12: no attempt holds all four arms"):
+        vv.main(argv[:2] + ["--draws", "9-12"] + argv[4:-1] + ["w/other2.json"])
+    monkeypatch.setattr(vv, "DRAWS", DRAWS_T)
+    # a second complete attempt of a draw is refused; an incomplete one is ignored
+    for arm in vv.ARMS:
+        store.put(vv.report_key(10, 2, arm, "w"), store.get(vv.report_key(10, 1, arm, "w")))
+    with pytest.raises(SystemExit, match=r"draw 10: attempts \[1, 2\] each hold all four arms"):
+        vv.main(argv[:-1] + ["w/other.json"])
+
+
+def test_the_verdict_reads_the_attempt_that_holds_the_draw(draws_inputs, capped, monkeypatch):
+    vv, reports, shards, checks = draws_inputs
+    store = capped["store"]
+    put_draws(vv, store, reports, shards, checks, "a2", monkeypatch, attempt=2)
+    store.put(vv.report_key(10, 1, "official", "a2"), store.get(vv.report_key(10, 2, "official", "a2")))   # attempt 1 incomplete
+    checks2 = dict(checks, checks={(p_, 2): v for (p_, a), v in checks["checks"].items()})
+    assert vv.main(["--prefix", "a2", "--draws", "9-11", "--declared", "abc", "--bootstrap", "20",
+                    "--store", f"dir:{capped['tmp'] / 'store'}", "--output-key", "a2/verdict.json"]) == 0
+    v = json.loads(store.get("a2/verdict.json"))
+    assert v["attempts"] == {"9": 2, "10": 2, "11": 2} and v["void"] is False and "pod1-attempt2" in v["reproduction_checks"]
+    assert checks2
+
+
+def test_the_cache_recipe_is_checked(draws_inputs, capped, monkeypatch):
+    vv, reports, shards, checks = draws_inputs
+    for key, bad in (("checkpoint_key", "other.pt"), ("generator_mix_sha256", "x"), ("recognizer_run", "sign-recognizer-v2"),
+                     ("samples", 4), ("choose", [1, 4]), ("mix_key", "other.json"), ("no_decoder_gains", True), ("draw", 12)):
+        caches = {k: dict(c, settings=dict(c["settings"], **{key: bad})) for k, c in checks["caches"].items()}
+        v = vv.verdict(reports, shards, **dict(checks, caches=caches), boot=20)
+        assert v["void"] is True and any(f"draw 9 cache" in r for r in v["void_reasons"]), key
+    caches = {**checks["caches"], 10: dict(checks["caches"][10], sha256="other")}
+    v = vv.verdict(reports, shards, **dict(checks, caches=caches), boot=20)
+    assert v["void"] is True and any("draw 10 official: its word cache hash is not the stored cache index's" in r for r in v["void_reasons"])
+    v = vv.verdict(reports, shards, **dict(checks, caches={**checks["caches"], 11: None}), boot=20)
+    assert v["void"] is True and "draw 11: its cache index was not read" in v["void_reasons"]
+
+
+def test_the_verdict_pins_the_generator(draws_inputs, capped, monkeypatch):
+    vv, reports, shards, checks = draws_inputs
+    store = capped["store"]
+    put_draws(vv, store, reports, shards, checks, "g", monkeypatch)
+    monkeypatch.setattr(vv, "W14B_SHA", "0" * 64)
+    with pytest.raises(SystemExit, match="differs from its pin"):
+        vv.main(["--prefix", "g", "--draws", "9-11", "--declared", "a", "--store", f"dir:{capped['tmp'] / 'store'}",
+                 "--output-key", "g/v.json"])
 
 
 
@@ -959,7 +1078,7 @@ def test_every_step_runs_under_its_timeout(tmp_path):
 
 
 def test_a_step_past_its_timeout_fails_the_job(tmp_path):
-    code, out, commands = job(tmp_path, pod="2", STUB_FAIL_MATCH="--output-key acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw11-v1")
+    code, out, commands = job(tmp_path, pod="2", STUB_FAIL_MATCH="--output-key acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw11-attempt1-v1")
     assert code == 1 and "ALERT run draw 11 v1" in out                       # timeout exits non-zero, as any failure
 
 
@@ -973,8 +1092,11 @@ def test_a_pod_without_timeout_refuses(tmp_path):
 def test_each_draw_and_the_check_need_free_disk(tmp_path):
     code, out, commands = job(tmp_path, W5_MIN_FREE_GB="999999")
     assert code == 1 and "pod 0 check:" in out and "GB free, under 999999 GB" in out and not runs(commands)
-    code, out, commands = job(tmp_path, stored=[f"{W5_OUT}/pod0-a10-reproduces.json"], W5_MIN_FREE_GB="999999")
-    assert code == 1 and "draw 9:" in out and not runs(commands)
+    code, out, commands = job(tmp_path, stored=[CHECKED], W5_MIN_FREE_GB="999999")
+    assert code == 1 and "pod 0 recheck-" in out and not runs(commands)               # a resumed pod's recheck too
+    text = JOB_FILE.read_text().replace('  disk_ok "pod $POD $tag"\n', "")
+    code, out, commands = job(tmp_path, stored=[CHECKED], W5_MIN_FREE_GB="999999", text=text)
+    assert code == 1 and "draw 9:" in out and "GB free, under 999999 GB" in out and not any("cache" in kind(c) for c in runs(commands))
 
 
 def test_a_void_or_failed_verdict_fails_the_job(tmp_path):
@@ -983,27 +1105,23 @@ def test_a_void_or_failed_verdict_fails_the_job(tmp_path):
     assert code == 1 and "ALERT verdict: void or failed" in out and "W5-VARIANTS-DONE 1" in out
     lines = JOB_FILE.read_text().splitlines()
     start = next(k for k, x in enumerate(lines) if x.startswith("void_stop() "))
-    fn = "\n".join(lines[start:start + 4])
+    fn = "\n".join(lines[start:start + next(k for k, x in enumerate(lines[start:]) if x == "}") + 1])
     die = next(x for x in lines if x.startswith("die() "))
-    for code_, want in (("3", 1), ("0", 0)):
+    for code_, want, alert in (("3", 1, "ALERT w5 verdict VOID"), ("0", 0, None), ("1", 1, "could not be read"), ("2", 1, "could not be read")):
         r = subprocess.run(["bash", "-c", f'done_line() {{ echo "DONE $1"; }}\n{die}\npython() {{ return {code_}; }}\n{fn}\nvoid_stop k\necho after'],
                            capture_output=True, text=True)
-        assert r.returncode == want and (("ALERT w5 verdict VOID" in r.stdout) == (want == 1)) and (("after" in r.stdout) == (want == 0))
+        assert r.returncode == want and ("after" in r.stdout) == (want == 0), code_
+        assert alert is None or alert in r.stdout
 
 
 def test_the_verdict_script_alerts_and_exits_2_on_void(draws_inputs, tmp_path, capped, monkeypatch, capsys):
     vv, reports, shards, checks = draws_inputs
     store = capped["store"]
-    for k in DRAWS_T:
-        for arm, rep_ in reports[k].items():
-            r = json.loads(json.dumps(rep_))
-            if (k, arm) == (10, "v2"):
-                r["forms"]["blank"]["hypotheses"][0] += " other"           # another environment
-            store.put(vv.report_key(k, arm, "z"), json.dumps(r).encode())
-            for s_, sh in enumerate(shards[k][arm]):
-                store.put(f"z/draw{k}-{arm}-r10-shard{s_}.json", json.dumps(sh).encode())
-    for pod, c in checks.items():
-        store.put(vv.check_key(pod, "z"), json.dumps(c).encode())
+
+    def other_environment(k, arm, r):
+        if (k, arm) == (10, "v2"):
+            r["forms"]["blank"]["hypotheses"][0] += " other"
+    put_draws(vv, store, reports, shards, checks, "z", monkeypatch, edit=other_environment)
     argv = ["--prefix", "z", "--draws", "9-11", "--declared", "abc", "--bootstrap", "20",
             "--store", f"dir:{capped['tmp'] / 'store'}", "--output-key", "z/verdict.json"]
     assert vv.main(argv) == 2
@@ -1023,7 +1141,9 @@ def test_the_span_read_is_the_span_scripts_own_clip_read(capped):
         key = f"round15-eval-{PREDICTED}:{row['clip']}"
         if key in renders:
             want = wbs.clip_row(renders[key]["state"])
-            assert six[PREDICTED] == {rate: {side: want[rate][k] for side, k in ce.SPAN_SIDES.items()} for rate in ("raw", "3hz")}
+            sides = dict(pooled="wrist_speed", left="left_speed", right="right_speed")     # the span's own names, spelled out
+            assert six[PREDICTED] == {rate: {side: want[rate][k] for side, k in sides.items()} for rate in ("raw", "3hz")}
+            assert six[PREDICTED]["raw"]["left"] != six[PREDICTED]["raw"]["right"]          # the sides are told apart
     assert shard["settings"]["round20"]["wrist_span_read"] is True
     m = merged["wrist_six"][PREDICTED]
     vals = [r["wrist_six"][PREDICTED]["3hz"]["left"] for r in shard["clips"] if r["wrist_six"][PREDICTED]["3hz"]["left"] is not None]
@@ -1037,3 +1157,107 @@ def test_the_span_read_is_off_by_default_and_needs_predicted_timing(tmp_path, st
     with pytest.raises(SystemExit):
         ce.main(run_args(tmp_path, sha, "--wrist-span-read", "--output-file", str(tmp_path / "x.json")))
     assert "give --predicted-duration" in capsys.readouterr().err
+
+
+
+def test_the_spotting_guard_reads_variant_minus_official(draws_inputs, monkeypatch):
+    """v1 spots every word on every clip and the official arm none: a positive difference passes; reversed, it fails."""
+    import copy
+    vv, reports, shards, checks = draws_inputs
+    force_all(vv, monkeypatch)
+    monkeypatch.setattr(vv, "SPOT_FLOOR", -.02)
+
+    def recall(arm, value, sh):
+        for k in sh:
+            for shard in sh[k][arm]:
+                for row in shard["clips"]:
+                    row["spotting"][vv.FORM]["own"]["recall"] = value
+    up = copy.deepcopy(shards)
+    recall("v1", 1., up)
+    recall("official", 0., up)
+    out = vv.verdict(reports, up, **checks, boot=40)
+    g = out["arms"]["v1"]["spotting_vs_official"]
+    assert g["difference"] == pytest.approx(1.) and out["arms"]["v1"]["checks"]["spotting_guard"] is True
+    down = copy.deepcopy(shards)
+    recall("v1", 0., down)
+    recall("official", 1., down)
+    out = vv.verdict(reports, down, **checks, boot=40)
+    assert out["arms"]["v1"]["spotting_vs_official"]["difference"] == pytest.approx(-1.)
+    assert out["arms"]["v1"]["checks"]["spotting_guard"] is False and out["arms"]["v1"]["passes"] is False
+
+
+def test_identity_is_read_across_all_reports_not_within_a_draw(draws_inputs):
+    """A whole draw read in another environment (all four arms agree with each other, not with the other draws) voids."""
+    import copy
+    vv, reports, shards, checks = draws_inputs
+    other = copy.deepcopy(reports)
+    for arm in vv.ARMS:
+        other[11][arm]["forms"]["real"]["hypotheses"][0] += " elsewhere"
+    v = vv.verdict(other, shards, **checks, boot=20)
+    assert v["void"] is True and sum("draw 11" in r and "real hypotheses differ" in r for r in v["void_reasons"]) == 4
+    other = copy.deepcopy(reports)
+    for arm in vv.ARMS:
+        other[10][arm]["likelihood"]["per_form"]["blank@predicted"][2] += 1e-6
+    v = vv.verdict(other, shards, **checks, boot=20)
+    assert v["void"] is True and sum("draw 10" in r and "blank@predicted likelihoods differ" in r for r in v["void_reasons"]) == 4
+
+
+# ---- the pod's environment check -----------------------------------------------------------------------------------------------
+
+def env_inputs(n=3):
+    rows = lambda: [dict(clip=i, sign=f"s{i}", likelihood={f: [-1. - i, -9., 5 + i] for f in ("real", "blank", "blank@predicted", "core_crossfade")})
+                    for i in range(n)]
+    compare = dict(same=True, clips=n, hypotheses_identical={"real": n, "blank": n, "blank@predicted": n, "core_crossfade": n - 1})
+    return dict(clips=rows()), dict(clips=rows() + [dict(clip=n, sign="t", likelihood={})]), compare
+
+
+def test_the_environment_check_needs_identical_real_and_blank_reads():
+    from scripts.w5_pod_check import environment_check
+    run, stored, compare = env_inputs()
+    assert environment_check(run, stored, compare, 3)["ok"] is True          # the main form may differ (an alert elsewhere)
+    for f in ("real", "blank", "blank@predicted"):
+        bad = dict(compare, hypotheses_identical=dict(compare["hypotheses_identical"], **{f: 2}))
+        out = environment_check(run, stored, bad, 3)
+        assert out["ok"] is False and any(f"{f}: 2 of 3" in d for d in out["differences"])
+        r2, s2, _ = env_inputs()
+        r2["clips"][1]["likelihood"][f][0] += 1e-9                             # exact equality, as the void rule assumes
+        assert environment_check(r2, s2, compare, 3)["ok"] is False
+        r2, s2, _ = env_inputs()
+        r2["clips"][1]["likelihood"][f][2] += 1                                # the token count too
+        assert environment_check(r2, s2, compare, 3)["ok"] is False
+    r2, s2, _ = env_inputs()
+    r2["clips"][0]["likelihood"]["real"][1] = 0.                               # the mismatched reference depends on N: not read
+    assert environment_check(r2, s2, compare, 3)["ok"] is True
+    assert environment_check(run, stored, dict(compare, same=False), 3)["ok"] is False
+    assert environment_check(run, stored, compare, 4)["ok"] is False           # fewer clips than asked
+    r2, s2, _ = env_inputs()
+    r2["clips"][0]["sign"] = "other"
+    assert environment_check(r2, s2, compare, 3)["ok"] is False
+
+
+def test_the_environment_check_script_writes_once_and_exits_1_on_difference(tmp_path, capsys):
+    from scripts.w5_pod_check import main
+    from train_text_to_motion import make_store
+    store = make_store(f"dir:{tmp_path / 's'}")
+    run, stored, compare = env_inputs()
+    for k, v in (("r.json", run), ("s.json", stored), ("c.json", compare)):
+        store.put(k, json.dumps(v).encode())
+    argv = ["--run", "r.json", "--stored", "s.json", "--compare", "c.json", "--clips", "3", "--store", f"dir:{tmp_path / 's'}"]
+    assert main(argv + ["--output-key", "e.json"]) == 0 and json.loads(store.get("e.json"))["ok"] is True
+    with pytest.raises(SystemExit, match="refusing to overwrite"):
+        main(argv + ["--output-key", "e.json"])
+    run["clips"][0]["likelihood"]["blank"][0] += 1.
+    store.put("r2.json", json.dumps(run).encode())
+    assert main(argv[:1] + ["r2.json"] + argv[2:] + ["--output-key", "e2.json"]) == 1
+    assert "ALERT w5 pod environment differs" in capsys.readouterr().out and not store.exists("e2.json")
+
+
+def test_a_report_on_another_attempts_cache_is_refused(draws_inputs):
+    import copy
+    vv, reports, shards, checks = draws_inputs
+    other = copy.deepcopy(reports)
+    other[10]["v3"]["settings"]["round20"]["word_cache"]["key"] = "x/draw10-cache/attempt2/index.json"
+    with pytest.raises(SystemExit, match=r"draw 10 v3: its word cache .*attempt2.* is not attempt 1's"):
+        vv.verdict(other, shards, **checks, boot=20)
+    with pytest.raises(SystemExit, match="draw 11: no attempt named"):
+        vv.verdict(reports, shards, **dict(checks, attempts={9: 1, 10: 1}), boot=20)

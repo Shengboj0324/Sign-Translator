@@ -40,9 +40,17 @@ The cap raises each core to at least ceil((N − 1)/cap) + 1 frames, where N is 
 - **Each draw's four arms** are composed from that draw's cache only (best of 16), on the same pod.
 
 **The stored cache (a10's single draw) is a reproduction check only, and counts in no mean.** D20 chose the official arm on it.
-- Each pod first reads the official arm on the stored cache: pod 0 on all 500 clips, pods 1–3 on the first 32.
-- The read must equal the stored `a10-predicted-gains-r10` shard exactly in motion and plans, or that pod runs nothing else.
-- If only the main-form hypotheses differ, with equal motion, that is an alert, and real and blank identity is read across all reports instead.
+- **Check, per pod and attempt:** the pod first reads the official arm on the stored cache, pod 0 on all 500 clips and pods 1–3 on the first 32.
+- **Same motion:** the read must equal the stored `a10-predicted-gains-r10` shard exactly in motion and plans.
+- **Same environment:** real, blank and blank@predicted must also read exactly as stored. Their hypotheses must be identical on every checked clip and their per-clip likelihoods (own reference, token count) exactly equal (`scripts/w5_pod_check.py`). Otherwise that pod runs nothing else.
+- **Only the main form differs:** if only the main-form hypotheses differ, with equal motion, that is an alert.
+- **Resumed or replacement pod:** when the check is stored, a 5-clip recheck runs first under a stamped key, so the pod is checked before any draw.
+
+**Attempts (A5's pattern).** `W5_ATTEMPT` (1–5) names an attempt:
+- **Keys:** caches go under `draw{K}-cache/attempt{A}`, arms under `draw{K}-attempt{A}-*`.
+- **Seeds:** every attempt keeps the draw's own seeds. After a device mismatch, a new attempt redraws the same samples on a checked device, and a draw's seeds are never replaced.
+- **Final draws:** a draw whose four merged arms are stored under any attempt is final and skipped.
+- **The verdict** reads each draw's one complete attempt (by its `draw` field and attempt key), and refuses a draw with none or two.
 
 ## 2. Instruments
 
@@ -66,7 +74,10 @@ Each variant is compared with the official arm draw by draw, then averaged over 
 | Left | 0.90985–1.61506 | 0.77157–1.39871 |
 | Right | 0.79564–1.60822 | 0.67013–1.28867 |
 
-- **Span status:** from "Real-signer wrist span, rerun with clips counted" (plan, 2026-11-01). It is **unreviewed and read by no rule.** Its first version was held by review. **This rule needs that review before the stamp.** If the range changes, the stamped numbers change before any read.
+- **Span status:** from "Real-signer wrist span, rerun with clips counted" (plan, 2026-11-01). Its first version was held by review. **The rerun has now had an independent first-pass review**, recorded here. Its conclusions:
+  - the span is **not fit to gate as a discriminating test**;
+  - it is **pinned exactly** (the values above, no outward rounding), **read on all six readings**, and **used as a necessary floor**;
+  - the group bootstrap of its raw pooled top is **[1.404, 1.786]**, reproduced here: 10,000 resamples of the 75 groups.
 - **(a) is a necessary floor, not the discriminating test.** On the stored draw, V1–V3 sit inside on 6 of 6 and the official form on 2 of 6. The span is weak in three ways:
   - **Its top is fragile.** The raw pooled p90 has a group-bootstrap 95% interval of [1.40, 1.79] (10,000 resamples of the 75 groups). V2 (1.370) and V3 (1.293) stay inside even at the interval's low end; V1 (1.445) does not.
   - **It is partly circular.** 66 of its 75 groups are YouTube channels, and YouTube clips are in the generator's training mix.
@@ -74,6 +85,7 @@ Each variant is compared with the official arm draw by draw, then averaged over 
 
 **(b) Likelihood margin, primary.** Per sentence: the reference log-likelihood per token minus that of the blank at the form's own length (`blank@predicted`, or `blank@capped` for V2 and V3). The statistic is the mean over draws of each draw's sentence mean of variant minus official.
 - **Bootstrap:** two-way percentile bootstrap, 10,000 resamples, seed 0. Each resample takes 24 draws and 500 sentences with replacement, independently.
+- **Calibration, checked by simulation in the second independent review:** the two-way bootstrap's adjusted bound gave false-pass rates of 0.80%, 0.20% and 0.20% in the review's three simulated settings, against the nominal 0.83% (0.025/3). It is not anti-conservative there.
 - **Pass:** the lower bound at **0.025/3** (one-sided) above **−0.015 nats**.
 - **Reported, not deciding:** the t interval over the 24 per-draw means.
 
@@ -96,15 +108,17 @@ On the expected lengths that order is V1, then V2, then V3. The adopted variant 
 - (a) is a property of the composed states, not a test.
 - (d) keeps its precedent level, which only makes adoption harder.
 
-**Refused, nothing written.** Any of these stops the verdict:
+**Refused, nothing written.** Any of these stops the verdict (besides the W14b checkpoint's hash, which it pins):
 - a declared draw or arm missing;
 - a draw named twice, or two draws on one cache;
 - a report whose cache isn't its draw's;
 - clip sets (ids and references, in order) not identical across every report;
-- a pod's reproduction check missing or not exact.
+- the reproduction or environment check of a draw's pod and attempt missing or not exact;
+- a draw with no complete attempt, or two.
 
 **Void, written, no arm adopted. The verdict then prints an ALERT line and exits non-zero**, and the job fails, now and on any rerun that finds it stored.
 - any setting not as section 1 says, including a missing span read;
+- a draw's cache not holding the official recipe: W14b step 30000, the W14b generator mix, v3d choosing, 16 samples, choices 4, 8 and 16, gains on, its own draw, D20's entries; or a report's cache hash not the stored index's;
 - real, blank or blank@predicted hypotheses or likelihoods not identical across all 96 reports, which would mean another environment.
 
 **Incomplete and reruns.**
@@ -200,6 +214,7 @@ which equals √(σ²_sentence/S + σ²_draw/K + σ²_residual/(S·K)). A test c
   - `draw{K}-{official,v1,v2,v3}-r10{-shard0,}.json`;
   - `w5-verdict.json`.
 - **Resuming:** the job tests every key before making it. A stored shard, index or arm is reused, and no key is ever rewritten. A draw's arms never run before its cache index is stored.
+- **Cache shards:** they run in parallel, and the first failed shard stops the others at once.
 - **Bounds:** every step runs under a timeout: check run 2 h, cache shard 8 h, arm run 2 h, merges and same-codes 30 min, verdict 2 h. A step past its limit fails the job, and a rerun resumes.
 - **Disk:** each pod's check and each draw start only with at least 20 GB free on the working and temporary disks (`W5_MIN_FREE_GB`).
 

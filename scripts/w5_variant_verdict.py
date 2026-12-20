@@ -7,8 +7,11 @@ four pods' reproduction checks of the stored a10 read. Writes one JSON, write-on
 ``--core-margin 0 --core-squeeze-cap 1.5``; v3 ``--core-margin 0 --core-squeeze-cap 1.25``; every other setting equal
 (``round20_compare.check_pairable``), each draw's four arms from that draw's own cache (``word_cache.draw`` = the draw).
 
-**Refused** (SystemExit, nothing written): a declared draw or arm missing, a draw named twice or two draws on one cache, clip sets
-(ids and references, in order) not identical across every report, a pod's reproduction check missing or not exact.
+**Attempts** (as A5's): each draw has attempts 1-5 (``draw{K}-cache/attempt{A}``, ``draw{K}-attempt{A}-{arm}``), all with the
+draw's own seeds; the verdict reads the one attempt holding all four merged arms, and refuses a draw with none or two.
+**Refused** (SystemExit, nothing written): a declared draw or arm missing, a draw named twice or two draws on one cache, a report
+whose cache is not its draw's attempt, clip sets (ids and references, in order) not identical across every report, or the
+reproduction check or environment check of a draw's pod and attempt missing or not exact.
 **Void** (written, no arm adopted): a setting not as declared; real, blank or blank@predicted hypotheses or likelihoods not
 identical across all reports (one environment).
 
@@ -50,6 +53,14 @@ OUT = "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants"
 D20_SHA = "d311703b748821822f65f8e65c5e6bd81422d5e16231171f0ab1ea54e185dabe"
 CLIPS = 500
 CACHE_N = 16
+# the cache recipe every draw must hold (round20_word_cache.py settings), the official recipe
+R10 = "acquisition/2026-10-17-v1/youtube-asl-v1/round10-mixed-v1/manifest.json"
+W14B = "training-runs/tokens-rvq-d0b-prior-r14b-w14b/checkpoints/step-00030000.pt"
+W14B_SHA = "0a689471fc6ea90277ba29fd96650119e404da6ccc63907978b9e3edaa71e563"
+R14B_SHA = "710a3941dce4abf099a336705203a719f441c8cac5847b0e59ed7679d515eb7d"
+RECIPE = dict(mix_key=R10, checkpoint_key=W14B, generator_mix_sha256=R14B_SHA, recognizer_run="sign-recognizer-v3d", samples=16,
+              choose=[4, 8, 16])
+ATTEMPTS = (1, 2, 3, 4, 5)
 PODS = {0: 500, 1: 32, 2: 32, 3: 32}            # pod -> clips of its reproduction check against the stored a10 shard
 ARMS = dict(official=(.1, None), v1=(0., None), v2=(0., 1.5), v3=(0., 1.25))
 VARIANTS = ("v1", "v2", "v3")
@@ -67,16 +78,25 @@ ALPHA = .025                  # one-sided, family-wise over the three variants
 BOOT = 10000
 
 
-def report_key(draw: int, arm: str, prefix: str = OUT) -> str:
-    return f"{prefix}/draw{draw}-{arm}-r10.json"
+def report_key(draw: int, attempt: int, arm: str, prefix: str = OUT) -> str:
+    return f"{prefix}/draw{draw}-attempt{attempt}-{arm}-r10.json"
 
 
-def cache_key(draw: int, prefix: str = OUT) -> str:
-    return f"{prefix}/draw{draw}-cache/index.json"
+def cache_key(draw: int, attempt: int, prefix: str = OUT) -> str:
+    return f"{prefix}/draw{draw}-cache/attempt{attempt}/index.json"
 
 
-def check_key(pod: int, prefix: str = OUT) -> str:
-    return f"{prefix}/pod{pod}-a10-reproduces.json"
+def check_key(pod: int, attempt: int, prefix: str = OUT) -> str:
+    return f"{prefix}/pod{pod}-attempt{attempt}-check-reproduces.json"
+
+
+def environment_key(pod: int, attempt: int, prefix: str = OUT) -> str:
+    return f"{prefix}/pod{pod}-attempt{attempt}-check-environment.json"
+
+
+def pod_of(draw: int) -> int:
+    """The pod that runs a draw: pod p runs draws p+9, p+13, ... (runpod/fleet/w5_variants.sh)."""
+    return (draw - 9) % 4
 
 
 def margins(report: dict) -> np.ndarray:
@@ -95,18 +115,23 @@ def check_draws(draws) -> list[int]:
     return sorted(draws)
 
 
-def check_structure(reports: dict, checks: dict) -> None:
-    """Refuse: missing draws or arms, two draws on one cache, unequal clip sets, a pod's reproduction check missing or not exact."""
+def check_structure(reports: dict, checks: dict, attempts: dict) -> None:
+    """Refuse: missing draws or arms, two draws on one cache, a cache not the draw's attempt, unequal clip sets, a pod's
+    reproduction or environment check (for that draw's attempt) missing or not exact."""
     for k in DRAWS:
         missing = [a for a in ARMS if a not in reports.get(k, {})]
         if missing:
             raise SystemExit(f"draw {k}: no report of {missing}")
+        if attempts.get(k) not in ATTEMPTS:
+            raise SystemExit(f"draw {k}: no attempt named")
     caches = {}
     for k in DRAWS:
         for a, rep in reports[k].items():
             c = ((rep.get("settings") or {}).get("round20") or {}).get("word_cache") or {}
             if c.get("draw") != k:
                 raise SystemExit(f"draw {k} {a}: its word cache is draw {c.get('draw')}")
+            if not str(c.get("key", "")).endswith(f"/draw{k}-cache/attempt{attempts[k]}/index.json"):
+                raise SystemExit(f"draw {k} {a}: its word cache {c.get('key')} is not attempt {attempts[k]}'s")
             caches.setdefault(c.get("sha256"), set()).add(k)
     shared = [sorted(v) for v in caches.values() if len(v) > 1]
     if shared:
@@ -116,17 +141,39 @@ def check_structure(reports: dict, checks: dict) -> None:
         for a, rep in reports[k].items():
             if rep.get("signs") != first.get("signs") or rep.get("references") != first.get("references"):
                 raise SystemExit(f"draw {k} {a}: another clip set than draw {DRAWS[0]}'s")
-    for pod, clips in PODS.items():
-        c = checks.get(pod)
-        if not c or c.get("same") is not True or c.get("clips") != clips or c.get("form") != "core_crossfade":
-            raise SystemExit(f"pod {pod}: its reproduction check of the stored a10 read ({clips} clips) is missing or not exact")
+    for k in DRAWS:
+        pod, a = pod_of(k), attempts[k]
+        clips = PODS[pod]
+        c = checks.get((pod, a)) or {}
+        r, e = c.get("check") or {}, c.get("environment") or {}
+        if r.get("same") is not True or r.get("clips") != clips or r.get("form") != "core_crossfade":
+            raise SystemExit(f"draw {k}: pod {pod} attempt {a}'s reproduction check of the stored a10 read ({clips} clips) is missing or not exact")
+        if e.get("ok") is not True or e.get("clips") != clips:
+            raise SystemExit(f"draw {k}: pod {pod} attempt {a}'s environment check ({clips} clips) is missing or not exact")
 
 
-def check_arm(k: int, name: str, report: dict) -> list[str]:
+def check_recipe(k: int, cache: dict | None) -> list[str]:
+    """The draw's cache index (``{"sha256", "settings"}``): the official recipe, gains on, this draw, D20."""
+    if not cache:
+        return [f"draw {k}: its cache index was not read"]
+    st = cache.get("settings") or {}
+    wrong = [f"draw {k} cache: {key} {st.get(key)!r} (declared {want!r})" for key, want in RECIPE.items() if st.get(key) != want]
+    if st.get("no_decoder_gains"):
+        wrong.append(f"draw {k} cache: decoded without gains")
+    if st.get("draw") != k:
+        wrong.append(f"draw {k} cache: draw {st.get('draw')}")
+    if (st.get("sentences") or {}).get("sha256") != D20_SHA:
+        wrong.append(f"draw {k} cache: not D20's entries")
+    return wrong
+
+
+def check_arm(k: int, name: str, report: dict, cache: dict | None = None) -> list[str]:
     s = report.get("settings") or {}
     r = s.get("round20") or {}
     margin, cap = ARMS[name]
     wrong = []
+    if cache is not None and (r.get("word_cache") or {}).get("sha256") != cache.get("sha256"):
+        wrong.append(f"draw {k} {name}: its word cache hash is not the stored cache index's")
     if s.get("core_margin") != margin:
         wrong.append(f"draw {k} {name}: core_margin {s.get('core_margin')} (declared {margin})")
     if r.get("core_squeeze_cap") != cap:
@@ -147,9 +194,10 @@ def check_arm(k: int, name: str, report: dict) -> list[str]:
     return wrong
 
 
-def void_reasons(reports: dict) -> list[str]:
+def void_reasons(reports: dict, caches: dict) -> list[str]:
     from round20_compare import check_pairable
-    wrong = [w for k in DRAWS for name, rep in reports[k].items() for w in check_arm(k, name, rep)]
+    wrong = [w for k in DRAWS for w in check_recipe(k, caches.get(k))]
+    wrong += [w for k in DRAWS for name, rep in reports[k].items() for w in check_arm(k, name, rep, caches.get(k))]
     if wrong:
         return wrong
     ref = reports[DRAWS[0]]["official"]
@@ -238,18 +286,23 @@ def frames(report: dict) -> int:
     return int(sum(((r["plans"].get("core_crossfade") or {}).get("predicted") or {}).get("frames", 0) for r in report["per_clip"]))
 
 
-def verdict(reports: dict, shards: dict, checks: dict, *, boot: int = BOOT, declared: str | None = None) -> dict:
-    """``reports`` / ``shards``: {draw: {arm: merged report / its shards}}; ``checks``: {pod: reproduction check}."""
-    check_structure(reports, checks)
+def verdict(reports: dict, shards: dict, checks: dict, caches: dict, attempts: dict, *, boot: int = BOOT,
+            declared: str | None = None) -> dict:
+    """``reports`` / ``shards``: {draw: {arm: merged report / its shards}}; ``checks``: {(pod, attempt): {"check", "environment"}};
+    ``caches``: {draw: {"sha256", "settings"}} of each draw's cache index; ``attempts``: {draw: the attempt read}."""
+    check_structure(reports, checks, attempts)
     level = ALPHA / len(VARIANTS)
     out = dict(kind="w5-variant-verdict", declared=declared, form=FORM, draws=list(DRAWS),
                rule=dict(span=SPAN, span_sha256=SPAN_SHA, likelihood_margin=LIK_MARGIN, bleu_margin=BLEU_MARGIN,
                          spotting_floor=SPOT_FLOOR, alpha_one_sided=ALPHA, variants=len(VARIANTS), level_per_variant=level,
                          bootstrap=boot, resampling="two-way: draws and sentences, independently",
                          choice="least frames over all draws, then the higher likelihood margin"),
-               reproduction_checks={str(p): dict(clips=c.get("clips"), main_hypotheses_differ=len(c.get("main_hypotheses_differ") or []))
-                                    for p, c in checks.items()})
-    void = void_reasons(reports)
+               attempts={str(k): attempts[k] for k in DRAWS},
+               reproduction_checks={f"pod{p}-attempt{a}": dict(clips=(c.get("check") or {}).get("clips"),
+                                                               main_hypotheses_differ=len((c.get("check") or {}).get("main_hypotheses_differ") or []),
+                                                               environment_ok=(c.get("environment") or {}).get("ok"))
+                                    for (p, a), c in checks.items()})
+    void = void_reasons(reports, caches)
     if void:
         return dict(out, void=True, void_reasons=void, adopted=None, passed=[])
     refs = reports[DRAWS[0]]["official"]["references"]
@@ -329,20 +382,28 @@ def main(argv=None) -> int:
         raise SystemExit(f"{args.output_key} exists: refusing to overwrite")
     if args.output_file and Path(args.output_file).exists():
         raise SystemExit(f"{args.output_file} exists: refusing to overwrite")
-    reports, shards, keys = {}, {}, {}
+    import hashlib
+    if hashlib.sha256(store.get(W14B)).hexdigest() != W14B_SHA:
+        raise SystemExit(f"{W14B} differs from its pin: the draws' generator is not the declared one")
+    reports, shards, keys, attempts, caches, checks = {}, {}, {}, {}, {}, {}
     for k in draws:
+        complete = [a for a in ATTEMPTS if all(store.exists(report_key(k, a, arm, args.prefix)) for arm in ARMS)]
+        if len(complete) != 1:
+            raise SystemExit(f"draw {k}: {'no attempt holds' if not complete else f'attempts {complete} each hold'} all four arms")
+        a = attempts[k] = complete[0]
         for arm in ARMS:
-            key = report_key(k, arm, args.prefix)
-            if not store.exists(key):
-                raise SystemExit(f"draw {k}: no report of {arm} ({key})")
+            key = report_key(k, a, arm, args.prefix)
             reports.setdefault(k, {})[arm] = json.loads(store.get(key))
             shards.setdefault(k, {})[arm] = report_shards(store, key, reports[k][arm], None)
             keys[f"{k}:{arm}"] = key
-    checks = {}
-    for pod in PODS:
-        key = check_key(pod, args.prefix)
-        checks[pod] = json.loads(store.get(key)) if store.exists(key) else None
-    out = dict(verdict(reports, shards, checks, boot=args.bootstrap, declared=args.declared), keys=keys)
+        raw = store.get(cache_key(k, a, args.prefix)) if store.exists(cache_key(k, a, args.prefix)) else None
+        caches[k] = dict(sha256=hashlib.sha256(raw).hexdigest(), settings=json.loads(raw)["settings"]) if raw else None
+        pod = pod_of(k)
+        if (pod, a) not in checks:
+            ck, ek = check_key(pod, a, args.prefix), environment_key(pod, a, args.prefix)
+            checks[(pod, a)] = dict(check=json.loads(store.get(ck)) if store.exists(ck) else None,
+                                    environment=json.loads(store.get(ek)) if store.exists(ek) else None)
+    out = dict(verdict(reports, shards, checks, caches, attempts, boot=args.bootstrap, declared=args.declared), keys=keys)
     data = json.dumps(out, indent=1).encode()
     if args.output_file:
         with open(args.output_file, "xb") as f:

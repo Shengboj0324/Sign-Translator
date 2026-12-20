@@ -7,13 +7,18 @@
 #   W5_PHASE=verdict bash runpod/fleet/w5_variants.sh                           (CPU, after all four pods)
 #
 # A full run refuses until W5_DECLARED below holds the plan commit that declares the stamped rule (a reviewed change of this file).
-# Pod p runs draws p+9, p+13, p+17, p+21, p+25, p+29, in that order, after its reproduction check:
-#   check    the official arm (a10's own list, --core-margin 0.1) on the STORED cache, first 500 clips on pod 0 and first 32 on
-#            pods 1-3, against the stored a10 shard (round20_compare same-codes --whole-read). Motion or plans differ -> ALERT, the
-#            pod runs nothing else. Only main-form hypotheses differ (exit 3) -> ALERT logged and the pod goes on (the verdict
-#            reads real and blank identity across all reports). The stored draw counts in no mean.
+# Pod p runs draws p+9, p+13, p+17, p+21, p+25, p+29, in that order, after its reproduction check. W5_ATTEMPT (1-5, default 1)
+# names the attempt, as A5's: a draw final under any attempt (all four merged arms stored) is skipped; otherwise its cache and
+# arms are made under draw{K}-cache/attempt{A} and draw{K}-attempt{A}-*, with the draw's own seeds (a new attempt after a
+# device mismatch redraws the same samples on the right device; a draw's seeds are never replaced):
+#   check    per pod and attempt: the official arm (a10's own list, --core-margin 0.1) on the STORED cache, first 500 clips on
+#            pod 0 and first 32 on pods 1-3, against the stored a10 shard (round20_compare same-codes --whole-read), then
+#            scripts/w5_pod_check.py: real, blank and blank@predicted hypotheses identical on every checked clip and their
+#            likelihoods exactly equal. Motion, plans or any of those differ -> ALERT, the pod runs nothing else. Only main-form
+#            hypotheses differ (exit 3) -> ALERT logged and the pod goes on. When the check is stored, a 5-clip recheck under a
+#            stamped key runs first, so a resumed or replacement pod is checked before any draw. The stored draw counts in no mean.
 #   per draw K: the cache (round20_word_cache.py --draw K, gains on, 16 samples, choices 4,8,16 by v3d, 4 shard processes on the
-#            GPU), then official, v1 (--core-margin 0), v2 (+ --core-squeeze-cap 1.5), v3 (+ --core-squeeze-cap 1.25), each a
+#            GPU; the first failed shard stops the others at once), then official, v1 (--core-margin 0), v2 (+ --core-squeeze-cap 1.5), v3 (+ --core-squeeze-cap 1.25), each a
 #            single-shard round15_compose_eval run on that draw's cache and a --report-only merge.
 # Resumable and write-once: every R2 key is tested before it is made and never overwritten; a stored cache shard, index, arm
 # shard or merged report is reused, the rest is made. A draw's arms never run before its cache index is stored.
@@ -50,9 +55,11 @@ disk_ok() {   # disk_ok WHAT: stop unless the working and temporary disks each h
     gb=$(free_gb "$d"); [ -n "$gb" ] && [ "$gb" -ge "$need" ] || die "$1: $d has ${gb:-unknown} GB free, under $need GB"
   done
 }
-void_stop() {   # void_stop KEY: a stored verdict that is void fails the job
+void_stop() {   # void_stop KEY: a stored verdict that is void, or that cannot be read, fails the job
   python -c "import os,sys,json; from signtranslator.data.text_motion_dataset import R2Store; sys.exit(3 if json.loads(R2Store(os.environ).get(sys.argv[1])).get('void') else 0)" "$1"
-  [ $? = 3 ] && die "w5 verdict VOID (stored at $1)"; return 0
+  local rc=$?
+  [ $rc = 3 ] && die "w5 verdict VOID (stored at $1)"
+  [ $rc = 0 ] || die "w5 verdict at $1 could not be read (exit $rc)"; return 0
 }
 
 PHASE=${W5_PHASE:-none}
@@ -102,7 +109,8 @@ for p in "$R10 $R10SHA" "$D20 $D20SHA" "$W14B $W14BSHA" "$IDX $IDXSHA" "$STORED 
          "$V2/best.json $V2SHA" "$V2CK $V2CKSHA" "$V3D/best.json $V3DSHA" "$V3DCK $V3DCKSHA"; do
   set -- $p; pin "$1" "$2"
 done
-POD=$W5_POD; LOGS=${W5_LOGS:-/root}
+POD=$W5_POD; LOGS=${W5_LOGS:-/root}; ATTEMPT=${W5_ATTEMPT:-1}
+case $ATTEMPT in 1|2|3|4|5) ;; *) die "W5_ATTEMPT must be 1 to 5" ;; esac
 CLIPS=500; SAMPLES=16; CHOOSE=4,8,16; N=16
 DRAWS="$(( POD + 9 )) $(( POD + 13 )) $(( POD + 17 )) $(( POD + 21 )) $(( POD + 25 )) $(( POD + 29 ))"
 CHECKCLIPS=32; [ "$POD" = 0 ] && CHECKCLIPS=500
@@ -115,45 +123,81 @@ BASE="--mix-key $R10 --mix-sha256 $R10SHA --sentences-key $D20 --sentences-sha25
   --variants core_crossfade --recognizer-run sign-recognizer-v2 --predicted-duration --expect-duration-model=-0.083,0.3691,18289 \
   --wrist-span-read"
 
-# the reproduction check: the official arm on the stored cache against the stored a10 shard
-CHECK=$OUT/pod$POD-a10-reproduces.json
-if exists $CHECK; then echo "stored: $CHECK"
+# the reproduction check, per pod and attempt: the official arm on the stored cache against the stored a10 shard, then the
+# environment check (real, blank and blank@predicted hypotheses and likelihoods exactly as stored). Write-once; when stored,
+# a 5-clip recheck under a stamped key still runs first, so a resumed or replacement pod is checked before any draw.
+pod_check() {   # pod_check TAG CLIPS: one check; stops the pod on any difference
+  local tag=$1 clips=$2 part=$OUT/pod$POD-attempt$ATTEMPT-$1-shard0.json compare=$OUT/pod$POD-attempt$ATTEMPT-$1-reproduces.json
+  local envkey=$OUT/pod$POD-attempt$ATTEMPT-$1-environment.json
+  disk_ok "pod $POD $tag"
+  exists $part || step 2h python scripts/round15_compose_eval.py run $BASE --clips $clips --word-cache-key $IDX \
+    --word-cache-sha256 $IDXSHA --word-cache-n 16 --core-margin 0.1 --output-key $part || die "run pod $POD $tag"
+  if ! exists $compare; then
+    step 30m python scripts/round20_compare.py same-codes --whole-read --a $part --b $STORED --form core_crossfade --first $clips \
+      --output-key $compare
+    case $? in
+      0) ;;
+      3) echo "ALERT w5 pod $POD $tag: official main-form hypotheses differ from the stored a10 with equal motion (counts in $compare)" ;;
+      *) die "w5 pod $POD $tag: the official arm does not reproduce the stored a10 read; this pod runs nothing else" ;;
+    esac
+  fi
+  exists $envkey || step 30m python scripts/w5_pod_check.py --run $part --stored $STORED --compare $compare --clips $clips \
+    --output-key $envkey || die "w5 pod $POD $tag: another environment than the stored a10 read; this pod runs nothing else"
+}
+CHECKTAG=check
+if exists $OUT/pod$POD-attempt$ATTEMPT-check-environment.json; then
+  echo "stored: pod $POD attempt $ATTEMPT check; rechecking this pod on 5 clips"
+  pod_check recheck-$(date -u +%Y%m%dT%H%M%SZ) 5
 else
-  PART=$OUT/pod$POD-a10-official-shard0.json
-  disk_ok "pod $POD check"
-  exists $PART || step 2h python scripts/round15_compose_eval.py run $BASE --clips $CHECKCLIPS --word-cache-key $IDX \
-    --word-cache-sha256 $IDXSHA --word-cache-n 16 --core-margin 0.1 --output-key $PART || die "run pod $POD check"
-  step 30m python scripts/round20_compare.py same-codes --whole-read --a $PART --b $STORED --form core_crossfade --first $CHECKCLIPS \
-    --output-key $CHECK
-  case $? in
-    0) ;;
-    3) echo "ALERT w5 pod $POD: official main-form hypotheses differ from the stored a10 with equal motion; going on (counts in $CHECK)" ;;
-    *) die "w5 pod $POD: the official arm does not reproduce the stored a10 read; this pod runs nothing else" ;;
-  esac
+  pod_check check $CHECKCLIPS
 fi
 
-CACHED=" "            # draws whose cache index is stored (found stored, or merged by this run)
-cache() {   # cache K: draw K's best-of-16 cache, write-once and resumable per shard
-  local k=$1 prefix=$OUT/draw$1-cache pids=() failed=0
+ARMS="official v1 v2 v3"
+final_attempt() {   # final_attempt K: the attempt (1-5) holding all four of draw K's merged arms, or nothing
+  local k=$1 a arm all
+  for a in 1 2 3 4 5; do
+    all=1
+    for arm in $ARMS; do exists $OUT/draw$k-attempt$a-$arm-r10.json || { all=0; break; }; done
+    [ $all = 1 ] && { echo $a; return 0; }
+  done
+  return 0
+}
+
+CACHED=" "            # draws whose cache index of this attempt is stored (found stored, or merged by this run)
+cache() {   # cache K: draw K's best-of-16 cache under this attempt, write-once and resumable per shard; same seeds in every attempt
+  local k=$1 prefix=$OUT/draw$1-cache/attempt$ATTEMPT pids=() failed=0 running q ended=" "
   if exists $prefix/index.json; then echo "stored: $prefix/index.json"; CACHED="$CACHED$k "; return 0; fi
   for s in 0 1 2 3; do
     exists $prefix/shard-$s-of-4.json && continue
-    OMP_NUM_THREADS=$(( T / 4 > 0 ? T / 4 : 1 )) step 8h python scripts/round20_word_cache.py run --prefix $prefix \
+    OMP_NUM_THREADS=$(( T / 4 > 0 ? T / 4 : 1 )) timeout --kill-after=60 8h python scripts/round20_word_cache.py run --prefix $prefix \
       --mix-key $R10 --mix-sha256 $R10SHA --sentences-key $D20 --sentences-sha256 $D20SHA --clips $CLIPS \
       --checkpoint-key $W14B --generator-mix-sha256 $R14BSHA --samples $SAMPLES --choose $CHOOSE \
       --recognizer-run sign-recognizer-v3d --device $DEV --shards 4 --shard $s --draw $k \
       --comp-a-job-file runpod/fleet/w5_variants.sh > $LOGS/w5-cache-$k-$s.log 2>&1 & pids+=($!)
   done
-  for q in "${pids[@]:-}"; do [ -n "$q" ] || continue; wait $q || failed=1; done
-  [ $failed = 0 ] || die "draw $k: a cache shard failed (logs $LOGS/w5-cache-$k-*.log); stored shards are kept, rerun resumes"
+  while :; do   # poll every shard: the first failure stops the others at once
+    running=0
+    for q in "${pids[@]:-}"; do
+      [ -n "$q" ] || continue
+      case "$ended" in *" $q "*) continue ;; esac
+      if kill -0 $q 2>/dev/null; then running=1; continue; fi
+      wait $q || failed=1; ended="$ended$q "
+    done
+    if [ $failed = 1 ]; then for q in "${pids[@]:-}"; do [ -n "$q" ] && kill $q 2>/dev/null; done; break; fi
+    [ $running = 0 ] && break
+    sleep 10
+  done
+  wait
+  [ $failed = 0 ] || die "draw $k: a cache shard failed, the others were stopped (logs $LOGS/w5-cache-$k-*.log); stored shards are kept"
   step 30m python scripts/round20_word_cache.py merge --prefix $prefix --shards 4 || die "draw $k: cache merge"
   CACHED="$CACHED$k "
-  echo "W5 draw $k cache $prefix/index.json $(sha $prefix/index.json)"
+  echo "W5 draw $k attempt $ATTEMPT cache $prefix/index.json $(sha $prefix/index.json)"
 }
 
-arm() {   # arm K NAME OPTIONS...: one write-once run on draw K's cache and its report-only merge
+arm() {   # arm K NAME OPTIONS...: one write-once run on draw K's cache of this attempt and its report-only merge
   local k=$1 name=$2; shift 2
-  local part=$OUT/draw$k-$name-r10-shard0.json merged=$OUT/draw$k-$name-r10.json idx=$OUT/draw$k-cache/index.json
+  local part=$OUT/draw$k-attempt$ATTEMPT-$name-r10-shard0.json merged=$OUT/draw$k-attempt$ATTEMPT-$name-r10.json
+  local idx=$OUT/draw$k-cache/attempt$ATTEMPT/index.json
   if exists $merged; then echo "stored: $merged (not rerun)"; return 0; fi
   case "$CACHED" in *" $k "*) ;; *) die "draw $k $name: the draw's cache is not stored" ;; esac
   local idxsha; idxsha=$(sha $idx); [ -n "$idxsha" ] || die "draw $k: no hash of $idx"
@@ -161,16 +205,18 @@ arm() {   # arm K NAME OPTIONS...: one write-once run on draw K's cache and its 
     --word-cache-sha256 $idxsha --word-cache-n $N "$@" --output-key $part || die "run draw $k $name"
   step 30m python scripts/round15_compose_eval.py merge --report-only --shard-keys $part --output-key $merged || die "merge draw $k $name"
   local hash; hash=$(sha $merged); [ -n "$hash" ] || die "w5: no hash of $merged"
-  echo "W5 draw $k $name $merged $hash"
+  echo "W5 draw $k attempt $ATTEMPT $name $merged $hash"
 }
 
 for K in $DRAWS; do
+  F=$(final_attempt $K)
+  if [ -n "$F" ]; then echo "W5 pod $POD draw $K final under attempt $F (not rerun)"; continue; fi
   disk_ok "draw $K"
   cache $K
   arm $K official --core-margin 0.1
   arm $K v1 --core-margin 0
   arm $K v2 --core-margin 0 --core-squeeze-cap 1.5
   arm $K v3 --core-margin 0 --core-squeeze-cap 1.25
-  echo "W5 pod $POD draw $K done"
+  echo "W5 pod $POD draw $K done (attempt $ATTEMPT)"
 done
 done_line 0
