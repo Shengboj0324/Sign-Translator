@@ -23,10 +23,14 @@ from dataclasses import replace
 
 import numpy as np
 
-# (template frame, template convention) <- (source frame, source convention), both swing-IK camera-1 y-up rotations
+# (template frame, template convention) <- (source frame, source convention), both swing-IK camera-1 y-up rotations.
+# The second source is W3's third hand path (``data_engineering.signavatars``): SignAvatars' SMPL-X hand points through
+# the monocular path's own swing IK, so its finger channels are the same joints in the same parameterisation. Only its
+# ``left_hand``/``right_hand`` carry it; every other channel of such a state keeps the monocular layout above.
 EQUIVALENT = {
     ("two-view-triangulated-camera1-y-up", "sapiens-two-view-swing-ik-y-up-v1"):
-        {("camera-aligned-y-up-metres", "mediapipe-tasks-swing-ik-y-up-v1")},
+        {("camera-aligned-y-up-metres", "mediapipe-tasks-swing-ik-y-up-v1"),
+         ("signavatars-smplx-camera-y-up", "signavatars-smplx-fk-swing-ik-y-up-v1")},
 }
 
 
