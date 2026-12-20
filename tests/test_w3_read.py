@@ -120,7 +120,7 @@ def test_a_full_read_needs_the_declared_non_draft_rule(tmp_path):
     sha = hashlib.sha256(rule.read_bytes()).hexdigest()
     assert W.check_declared(sha, rule=rule) == sha
     assert W.RULE == ROOT / "reports" / "w3_read_rule.md"
-    assert (ROOT / "reports" / "w3_read_rule_DRAFT.md").exists()
+    assert W.RULE.exists() and b"DRAFT" not in W.RULE.read_bytes().upper()
 
 
 # ---- the rule's arithmetic and categories --------------------------------------------------------------------------------------
@@ -564,3 +564,83 @@ def test_job_reports_a_failed_mirror_and_keeps_the_verdict(tmp_path):
     status, calls, _ = run_job(tmp_path, W3_DECLARED="x", FAIL_MIRROR="1")
     assert status == 1
     assert any(c.split()[1] == "verdict" for c in d20_calls(calls))
+
+
+# ---- second pass ------------------------------------------------------------------------------------------------------------------
+
+def test_a_stored_form_with_extra_or_missing_clips_is_a_miss_not_a_crash():
+    reads = synthetic_reads(n=12, instrument="parent")
+    stored = {n: stored_like(reads[n]) for n in W.PARENT_CONTROL}
+    extra = dict(stored["blank"], signs=stored["blank"]["signs"] + ["s99"], references=stored["blank"]["references"] + ["x"],
+                 hypotheses=stored["blank"]["hypotheses"] + ["x"], nll=stored["blank"]["nll"] + [[1., 1.]])
+    missing = {k: v[:-1] if isinstance(v, list) and len(v) == 12 else v for k, v in stored["real_two_view"].items()}
+    rows, misses = W.control_rows("parent", reads, dict(stored, blank=extra, real_two_view=missing))
+    assert any(m.startswith("blank") and "other clips" in m for m in misses)
+    assert any(m.startswith("real_two_view") and "other clips" in m for m in misses)
+    duplicated = dict(stored["still_two_view"], signs=stored["still_two_view"]["signs"][:-1] + stored["still_two_view"]["signs"][:1])
+    assert any(m.startswith("still_two_view") for m in W.control_rows("parent", reads, dict(stored, still_two_view=duplicated))[1])
+
+
+def test_a_reordered_stored_form_is_compared_on_its_own_reference_column_only():
+    reads = synthetic_reads(n=12, instrument="parent")
+    stored = {n: stored_like(reads[n]) for n in W.PARENT_CONTROL}
+    form = stored["blank"]
+    order = list(range(12))[::-1]
+    reordered = dict(form, signs=[form["signs"][i] for i in order], references=[form["references"][i] for i in order], hypotheses=[form["hypotheses"][i] for i in order],
+                     nll=[[form["nll"][i][0], form["nll"][i][1] + 5.] for i in order])        # candidate columns drawn by row position differ
+    row = W.aligned_same_read(reads["blank"], reordered)
+    assert row["reordered"] and row["misses"] == [] and row["nll_columns"] == 1
+    same = W.aligned_same_read(reads["blank"], form)
+    assert not same["reordered"] and same["nll_columns"] == 2
+    wrong = dict(reordered, nll=[[r[0] + 1., r[1]] for r in reordered["nll"]])                  # column 0 still decides
+    assert "NLL" in W.aligned_same_read(reads["blank"], wrong)["misses"]
+
+
+def test_a_v1_canary_miss_voids(monkeypatch):
+    reads = synthetic_reads(n=12)
+    for name, form in (("real", "real_two_view"), ("blank", "blank")):
+        monkeypatch.setitem(W.P.CANARY, name, M.bleu_ci_fast(reads[form]["hypotheses"], reads[form]["references"])[0])
+    stored = {n: stored_like(reads[n]) for n in ("real_two_view", "blank", "nearest_two_view", "nearest_monocular", "real_monocular", "still_two_view")}
+    stored["tok_v1_v0_nearest_fill"] = stored_like(reads["nearest_two_view"])
+    canary = canary_report_of(reads)
+    canary["forms"]["real"]["hypotheses"] = ["x"] * 12
+    rows, misses = W.control_rows("v1", reads, stored, canary)
+    assert any(m.startswith("canary real") for m in misses)
+    monkeypatch.setitem(W.P.CANARY, "real", 0.)
+    assert any("canary real BLEU" in m for m in W.control_rows("v1", reads, stored, canary_report_of(reads))[1])
+
+
+def test_each_signavatars_form_takes_the_signavatars_still():
+    for name in ("real_signavatars", "nearest_signavatars", "real_signavatars_monocular_thumb", "real_signavatars_unsmoothed", "real_signavatars_wrist"):
+        assert W.still_of(name) == "still_signavatars"
+    assert W.still_of("real_two_view") == W.still_of("nearest_two_view") == "still_two_view"
+    assert W.still_of("real_monocular") == W.still_of("nearest_monocular") == "still_monocular"
+    assert W.still_of("blank") is None and W.still_of("still_signavatars") is None
+    reads = synthetic_reads(n=12)
+    draws = W.metric_draws(reads, np.random.default_rng(0).integers(0, 12, (20, 12)))
+    assert draws["likelihood_minus_still"]["nearest_signavatars"][0] == pytest.approx(LEVELS["nearest_signavatars"] - LEVELS["still_signavatars"])
+    assert "still_signavatars" not in draws["likelihood_minus_still"]
+
+
+def test_the_verdict_lists_failed_instruments_beside_void_ones(tmp_path):
+    report = dict(instrument_name="v1", code_digest="d", declared_read=False, verdict=None, alerts=[], points={})
+    (tmp_path / "r.json").write_text(json.dumps(report))
+    assert W.main(["verdict", "--reports", str(tmp_path / "r.json"), "--void", "parent", "--failed", "mirror", "--output-file", str(tmp_path / "v.json")]) == 0
+    out = json.loads((tmp_path / "v.json").read_text())
+    assert out["void"] == ["parent"] and out["failed"] == ["mirror"]
+    with pytest.raises(SystemExit, match="each named once"):
+        W.main(["verdict", "--reports", str(tmp_path / "r.json"), "--void", "parent", "--failed", "parent", "--output-file", str(tmp_path / "w.json")])
+    v1 = verdict_of(dict(bleu="two", likelihood_minus_blank="two"))
+    led = W.leads(dict(v1=v1), void=["parent"], failed=["mirror"])
+    assert led["beside"] == dict(parent="void", mirror="failed") and led["decision"] == "two-view-like"
+
+
+def test_job_refuses_any_order_but_v1_first(tmp_path):
+    status, calls, out = run_job(tmp_path, W3_DECLARED="x", INSTRUMENTS="parent v1 mirror")
+    assert status == 1 and "v1 must read first" in out and calls == []
+
+
+def test_job_names_a_failed_mirror_in_the_verdict(tmp_path):
+    status, calls, _ = run_job(tmp_path, W3_DECLARED="x", FAIL_MIRROR="1")
+    verdict = [c for c in d20_calls(calls) if c.split()[1] == "verdict"]
+    assert status == 1 and len(verdict) == 1 and "--failed mirror" in verdict[0]

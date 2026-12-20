@@ -1,6 +1,6 @@
-# W3 read rule — DRAFT (not declared; no clock time)
+# W3 read rule
 
-This is a draft for the owner and the reviewers. It becomes the declared rule only when it is copied to `reports/w3_read_rule.md` without the word "draft", a UTC clock time is added (read from the clock, not guessed), and it is committed before the read. The job refuses a full read unless `W3_DECLARED` is that file's SHA-256. Nothing below has been read on D20.
+The job refuses a full read unless `W3_DECLARED` is this file's SHA-256 (`scripts/w3_read.py preflight`). Nothing below has been read on D20.
 
 ## Question
 

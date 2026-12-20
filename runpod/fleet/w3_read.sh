@@ -118,7 +118,7 @@ run convert --sa-dir "$W/sa" $WRIST_FLAG || { alert "conversion failed"; done_ 1
 run conversion-summary --sa-dir "$W/sa" --output-file "$R/conversion.json" || { alert "conversion summary failed"; done_ 1; }      # hashes and counts only
 reports=()
 voids=()
-failed=0
+fails=()
 for name in $INSTRUMENTS; do
   instrument "$name" "$R/$name" "$W/sa" "" "$R/report-$name.json"
   status=$?
@@ -132,11 +132,12 @@ for name in $INSTRUMENTS; do
     voids+=("$name")
   else
     alert "$name's read failed (status $status): reported failed, v1's verdict stands"
-    failed=1
+    fails+=("$name")
   fi
 done
-run verdict --reports "${reports[@]}" --void ${voids[@]+"${voids[@]}"} --output-file "$R/verdict.json" || { alert "verdict failed"; done_ 1; }
+run verdict --reports "${reports[@]}" --void ${voids[@]+"${voids[@]}"} --failed ${fails[@]+"${fails[@]}"} --output-file "$R/verdict.json" || { alert "verdict failed"; done_ 1; }
 run upload --out-dir "$R" --prefix "$D" || { alert "upload failed"; done_ 1; }
 step echo "spent $(( $(date +%s) - STARTED )) s of $BUDGET_SECONDS"
 [ "${#voids[@]}" = 0 ] || done_ 3
-done_ "$failed"
+[ "${#fails[@]}" = 0 ] || done_ 1
+done_ 0

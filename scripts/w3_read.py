@@ -1,6 +1,6 @@
 """W3 read: does real D20 with SignAvatars' hands read like two-view or like monocular, on v1, its parent and the mirror? Report only: nothing trains, no generated form is read, and nothing here moves M1.
 
-**The rule is ``reports/w3_read_rule.md``** (drafted as ``reports/w3_read_rule_DRAFT.md``). A declared read refuses to start unless that file exists, says nothing of a draft, and its SHA-256 is the one the job is given (``W3_DECLARED``). The reading, the categories and what each leads to are fixed there, before any read; this code computes them (``category``, ``instrument_verdict``, ``leads``) and changes none of them.
+**The rule is ``reports/w3_read_rule.md``.** A declared read refuses to start unless that file exists, says nothing of a draft, and its SHA-256 is the one the job is given (``W3_DECLARED``). The reading, the categories and what each leads to are fixed there, before any read; this code computes them (``category``, ``instrument_verdict``, ``leads``) and changes none of them.
 
 **Forms**, each instrument on the same clips (D20's 500 sentences, each at its own true length, as the stored path reads were), the body always the monocular path's:
 - anchors: ``real_two_view``, ``blank`` (the two-view clip's length), ``real_monocular``, ``nearest_two_view``, ``nearest_monocular``, ``still_two_view``, ``still_monocular``, built exactly as ``symmetric_ft.build_form`` built them for the mirror and ``path_read`` for v1;
@@ -377,13 +377,15 @@ def run_read(args) -> int:
 # ---- controls ------------------------------------------------------------------------------------------------------------------
 
 def aligned_same_read(read: dict, stored: dict) -> dict:
-    """``parent_lib.same_read``, clip by clip, after putting the stored form in this read's order; another set of clips refuses (a miss)."""
-    if sorted(read["signs"]) != sorted(stored["signs"]):
-        raise SystemExit(f"{read.get('form')}: the stored read holds other clips")
+    """``parent_lib.same_read``, clip by clip, after putting the stored form in this read's order; another set of clips, extra or missing, refuses (a miss). When the order had to change, only NLL column 0 (each clip's own reference) is compared: later columns are retrieval candidates drawn by row position, so a reordered match would differ there."""
+    if len(read["signs"]) != len(stored["signs"]) or sorted(read["signs"]) != sorted(stored["signs"]):
+        raise SystemExit(f"{read.get('form')}: the stored read holds other clips ({len(stored['signs'])} against {len(read['signs'])})")
     where = {s: i for i, s in enumerate(stored["signs"])}
     pick = [where[s] for s in read["signs"]]
-    ordered = dict(stored, signs=read["signs"], references=[stored["references"][i] for i in pick], hypotheses=[stored["hypotheses"][i] for i in pick], nll=[stored["nll"][i] for i in pick])
-    return Q.same_read(read, ordered)
+    if pick == list(range(len(pick))):
+        return dict(Q.same_read(read, stored), reordered=False)
+    ordered = dict(stored, signs=read["signs"], references=[stored["references"][i] for i in pick], hypotheses=[stored["hypotheses"][i] for i in pick], nll=[stored["nll"][i][:1] for i in pick])
+    return dict(Q.same_read(dict(read, nll=[row[:1] for row in read["nll"]]), ordered), reordered=True)
 
 
 def compare(reads: dict, stored: dict, pairs) -> tuple[dict, list[str]]:
@@ -573,15 +575,15 @@ LEADS = {
 }
 
 
-def leads(verdicts: dict, void=()) -> dict:
+def leads(verdicts: dict, void=(), failed=()) -> dict:
     """What v1's category leads to, per the declared rule; the parent and the mirror stand beside it and move nothing alone. A void parent or mirror is reported void and changes nothing; a void v1 decides nothing."""
     v1 = verdicts.get("v1")
-    if v1 is None or "v1" in void:
-        return dict(decision=None, void=sorted(void), reason="v1 was not read or its read is void: nothing follows; the rule's route for a void read is a rerun with new code and a recorded cause")
+    if v1 is None or "v1" in void or "v1" in failed:
+        return dict(decision=None, void=sorted(void), failed=sorted(failed), reason="v1 was not read or its read is void: nothing follows; the rule's route for a void read is a rerun with new code and a recorded cause")
     route = LEADS[v1["category"]]
     if v1["category"] == "two-view-like" and v1["smoothness_sensitive"]:
         route += " The calm-finger control falls in another category: part of this may be smoothness, so it counts toward W7 only if W4 is clear."
-    beside = {k: verdicts[k]["category"] for k in ("parent", "mirror") if k in verdicts and k not in void}
+    beside = {k: verdicts[k]["category"] for k in ("parent", "mirror") if k in verdicts and k not in void and k not in failed}
     notes = []
     if beside.get("parent") and beside["parent"] != v1["category"]:
         notes.append("The parent reads otherwise than v1: v1's fit to two-view keypoints is part of what v1 reads.")
@@ -590,7 +592,10 @@ def leads(verdicts: dict, void=()) -> dict:
     for name in sorted(set(void) - {"v1"}):
         beside[name] = "void"
         notes.append(f"{name}'s control failed: its read is void and reported as such; v1's category stands.")
-    return dict(decision=v1["category"], route=route, beside=beside, notes=notes, void=sorted(void))
+    for name in sorted(set(failed) - {"v1"}):
+        beside[name] = "failed"
+        notes.append(f"{name}'s read failed before its report: reported failed; v1's category stands.")
+    return dict(decision=v1["category"], route=route, beside=beside, notes=notes, void=sorted(void), failed=sorted(failed))
 
 
 def restrict(read: dict, signs: list[str]) -> dict:
@@ -681,8 +686,9 @@ def run_verdict(args) -> int:
     L.refuse_existing(None, None, args.output_file)
     reports = [json.loads(Path(p).read_text()) for p in args.reports or []]
     void = [v for v in (args.void or []) if v]
-    if any(v not in INSTRUMENT_NAMES for v in void) or any(r["instrument_name"] in void for r in reports):
-        raise SystemExit(f"--void {void}: instruments without a report")
+    failed = [v for v in (args.failed or []) if v]
+    if any(v not in INSTRUMENT_NAMES for v in void + failed) or any(r["instrument_name"] in void + failed for r in reports) or set(void) & set(failed):
+        raise SystemExit(f"--void {void} --failed {failed}: instruments without a report, each named once")
     if not reports:
         raise SystemExit("no report: nothing to set side by side")
     names = [r["instrument_name"] for r in reports]
@@ -693,7 +699,7 @@ def run_verdict(args) -> int:
     declared = reports[0]["declared_read"]
     verdicts = {r["instrument_name"]: r["verdict"] for r in reports if r.get("verdict")}
     summary = dict(kind=f"{PROBE}-verdict", report_only=True, declared_read=declared, code_digest=reports[0]["code_digest"], instruments={r["instrument_name"]: dict(category=(r["verdict"] or {}).get("category"), alerts=r["alerts"], points=r["points"]) for r in reports},
-                   void=void, leads=leads(verdicts, void) if declared else dict(decision=None, reason="a smoke: plumbing only"))
+                   void=void, failed=failed, leads=leads(verdicts, void, failed) if declared else dict(decision=None, reason="a smoke: plumbing only"))
     L.write_once(None, None, args.output_file, summary)
     print(json.dumps(summary["leads"]), flush=True)
     return 0
@@ -790,6 +796,7 @@ def build_parser() -> argparse.ArgumentParser:
     verdict = sub.add_parser("verdict")
     verdict.add_argument("--reports", nargs="*")
     verdict.add_argument("--void", nargs="*", help="instruments whose control failed: reported void")
+    verdict.add_argument("--failed", nargs="*", help="instruments whose read failed otherwise (status 1): reported failed")
     verdict.add_argument("--output-file", required=True)
     check = sub.add_parser("check")
     check.add_argument("--report", required=True)
