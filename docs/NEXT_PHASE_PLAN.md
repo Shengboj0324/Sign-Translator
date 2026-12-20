@@ -6921,3 +6921,25 @@ The rule is `reports/w3_read_rule.md`, declared before any SignAvatars form has 
 **Controls (report only):** calm fingers, the thumb and the still pose.
 
 **Cost:** about $1 on one L40S, $3.50 worst case.
+
+### W3 read: result (2026-12-20, 17:56 UTC)
+
+Declared read, commit 85ee43d. Pod gd0zqw980ckxw1, one L40S, 3,786 s of job time (about $1.3), then deleted. Every anchor control was exact on all three instruments, with no problems, no void and no failure. Verdict in R2: `round20/w3-read/verdict.json`.
+
+**v1 decides: monocular-like.** On the marks-free pair, SignAvatars hands read no better than our monocular hands:
+
+| Metric | Monocular | SignAvatars | Two-view |
+|---|---|---|---|
+| BLEU | 2.653 | 2.626 | 4.621 |
+| Likelihood margin over blank | 0.041 | 0.033 | 0.234 |
+
+SignAvatars sits at about 0% of the way from monocular to two-view, on both metrics.
+
+**Beside v1:**
+- **Parent:** unresolved. Its two-view and monocular forms read alike (0.152 against 0.152 likelihood).
+- **Mirror:** two-view-like. It is trained on monocular and reads SignAvatars down toward two-view. Its monocular-thumb control rises from 2.71 to 3.67 BLEU, so the mirror is thumb-sensitive.
+
+**What follows, as declared:**
+- Better hands don't recover v1's reading. v1's path gap lies elsewhere: body, wrist, timing, or v1's fit to two-view keypoints.
+- No W7 re-extraction for v1's sake. The work goes to generation (phase 3).
+- W4 (the handshape benchmark) no longer gates W7. It stays a lower-priority check of handshape quality.
