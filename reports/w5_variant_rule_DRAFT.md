@@ -1,6 +1,6 @@
 # W5 phase 2: declared rule for the variant read on D20 (DRAFT)
 
-**Status: DRAFT, not declared.** No clock time is written here; the owner stamps it. Before any read: the owner's stamp, an independent review of this rule and of the code (`--core-squeeze-cap`, `runpod/fleet/w5_variants.sh`, `scripts/w5_variant_verdict.py`), an independent review of the wrist span named in (a), and `W5_DECLARED` set in the job file to the plan commit that declares it. Evaluation only: nothing trains and nothing is generated.
+**Status: DRAFT, not declared.** Section 8, added at the coordinator's request, recommends replacing section 1's single draw and section 3's margins with a multi-draw design at 0.015 nats and 0.50 BLEU. Which one is stamped is the owner's choice. No clock time is written here; the owner stamps it. Before any read: the owner's stamp, an independent review of this rule and of the code (`--core-squeeze-cap`, `runpod/fleet/w5_variants.sh`, `scripts/w5_variant_verdict.py`), an independent review of the wrist span named in (a), and `W5_DECLARED` set in the job file to the plan commit that declares it. Evaluation only: nothing trains and nothing is generated.
 
 ## 1. Arms
 
@@ -153,3 +153,112 @@ The core-margin and cap changes touch every word's core, so they are closest to 
   - The official arm equals the stored a10 per-clip wrist speed and frames on every clip.
   - Ratios to real (494 clips with words) and lengths over true: official 2.002× / 1.198; V1 1.650× / 1.198; V2 1.565× / 1.246; V3 1.477× / 1.316. These match the W5 report's 1.65× +0%, 1.56× +4%, 1.48× +10%.
   - The cap's invariants held on every clip: no core over the cap, joins unchanged, and length grows by the cores' frames.
+
+## 8. Multi-draw design and its power (added on request, before any read)
+
+**Why a single draw is weaker than section 4 says.** Section 4's standard errors resample sentences only. A word draw adds its own variation to every paired difference, and A4 found that a one-draw interval is too narrow. In two stored eight-draw reads on D20 through v1, the draw component of a paired difference is large:
+
+| Proxy, D20, v1, 8 draws | Likelihood: sentence share ρ | Likelihood: draw SD / one-draw SE | BLEU: ρ | BLEU: draw SD / one-draw SE |
+|---|---|---|---|---|
+| A5: top10 − margin0 (added words, no gains) | 0.27 | 2.39 | 0.02 | 0.75 |
+| parent-controls on v1: composition shuffled − composition (same words, order) | 0.41 | 1.46 | 0.16 | 0.96 |
+
+These come from a two-way random-effects decomposition of per-sentence likelihood differences and a sentence bootstrap of corpus BLEU (read only, from stored per-draw reports).
+
+**What the proxies can and can't show.**
+- A5's eight draws are a usable proxy for draw-to-draw variance: same sentences, same recipe (best of 16 by v3d, fresh seeds per draw), same instrument.
+- **Limit 1:** both levers change content (new words; word order). The core margin and cap change only timing on identical words, so their draw component is probably smaller. It is unmeasured.
+- **Limit 2:** A5 is the no-gains form.
+- **Limit 3:** eight draws estimate a draw SD only roughly (about ±25–35%).
+- The table therefore shows both proxies and a no-draw-effect bound.
+
+**Model.** One-draw SE per arm comes from section 4: central likelihood 0.0058 and BLEU 0.175; conservative 0.0065 and 0.187. The SE of the mean of K paired draw differences is
+
+SE_K = SE₁ · √(ρ + (1 − ρ)/K + r²/K), where r = draw SD / SE₁.
+
+- **Test:** for each variant, a one-sided lower bound at 0.025/3 (Bonferroni over three, z = 2.394) above −δ. The bound comes from the two-way bootstrap (sentences jointly across draws, and draws), as in A5.
+- **Joint power** for a truly equal arm is the product of the likelihood and BLEU powers. The two estimates are probably positively related, so this errs low.
+
+**Joint power for a truly equal arm.** Central SE, with conservative SE in brackets. Each cell is likelihood margin / BLEU margin.
+
+| Draws | Draw effect | 0.010 / 0.30 | 0.010 / 0.50 | 0.015 / 0.30 | 0.015 / 0.50 |
+|---|---|---|---|---|---|
+| 1 (sections 1–4) | A5 | 0.01 (0.00) | 0.02 (0.01) | 0.01 (0.01) | 0.04 (0.03) |
+| 1 | shuffle | 0.01 (0.01) | 0.03 (0.02) | 0.02 (0.01) | 0.07 (0.04) |
+| 1 | none | 0.06 (0.04) | 0.17 (0.12) | 0.14 (0.10) | 0.39 (0.28) |
+| 8 | A5 | 0.21 (0.16) | 0.23 (0.18) | 0.49 (0.38) | 0.54 (0.43) |
+| 8 | shuffle | 0.22 (0.16) | 0.34 (0.26) | 0.47 (0.35) | 0.72 (0.59) |
+| 8 | none | 0.68 (0.55) | 0.68 (0.57) | 0.96 (0.90) | 0.97 (0.93) |
+| 16 | A5 | 0.38 (0.30) | 0.39 (0.30) | 0.77 (0.66) | 0.78 (0.66) |
+| 16 | shuffle | 0.37 (0.27) | 0.45 (0.36) | 0.69 (0.56) | 0.84 (0.74) |
+| 24 | A5 | 0.48 (0.38) | 0.48 (0.38) | 0.87 (0.77) | **0.87 (0.77)** |
+| 24 | shuffle | 0.44 (0.33) | 0.50 (0.40) | 0.77 (0.65) | **0.88 (0.79)** |
+| 32 | A5 | 0.55 (0.44) | 0.55 (0.44) | 0.92 (0.83) | 0.92 (0.83) |
+| 32 | shuffle | 0.47 (0.36) | 0.53 (0.42) | 0.81 (0.70) | 0.90 (0.82) |
+
+**Reading the table.**
+- **0.010 nats can't reach 80%** with these 500 sentences, however many draws. The sentence part doesn't shrink with draws: the floor SE₁·√ρ is about 0.0030–0.0037, which caps power near 62–83% even with infinitely many draws. A stricter likelihood margin needs more sentences, and C20 and the reserve stay unread.
+- **0.30 BLEU** reaches 80% only at 32 draws under the shuffle proxy (0.81, conservative 0.70).
+- **0.015 / 0.50** reaches 80% at 24 draws under both proxies with central SE, and at 32 draws with conservative SE.
+- **Eight draws suffice only if the draw effect is near zero** (0.97). Under either proxy, eight draws give 0.54–0.72.
+
+**What the draws would be, exactly.**
+- **Draws 9 to 8 + K** of the official recipe: `round20_word_cache.py run --draw K` with gains on. That means W14b step 30000, 16 samples per D20 entry, choices 4, 8 and 16, chosen by v3d.
+  - Sample k's seed is `rerank.rerank_seeds(round20_lib.draw_seed(entry, K), 16)[k]`, which belongs to no other run.
+  - Draws 1–8 are skipped. Their codes are A5's, because seeds fix the codes and the gains change only the decode, and A5's draws were already read under another form.
+- **The official arm is re-read on every draw:** `--core-margin 0.1` from that draw's cache, beside V1, V2 and V3 from the same cache, all four on the same pod.
+- **The stored a10 single draw is a reproduction check only, and counts in no mean** (as A5's stored read). D20 chose the official arm on that cache, so it isn't fresh.
+  - Each pod first reads the official arm on the stored cache for the first 32 clips; pod 0 reads all 500. These must equal the stored a10 shard exactly in motion and plans, or that pod's draws are void.
+  - Real, blank and blank@predicted hypotheses must be identical across every pod and draw.
+- **Decision statistic:** the mean over draws of the paired difference, with the two-way bootstrap's lower bound at 0.025/3. The t interval over draw means is reported and doesn't decide.
+- **Fixed in advance:** fewer than K finished draws is incomplete, not a smaller test. A failed draw reruns all four arms on the same seeds, and no draw is replaced after any result, as in A5.
+
+**Cost and time on Runpod (estimates, from measured rates, not measured for these jobs).**
+- **Per draw:** the cache takes about 3.9 L40S-hours (705 entries × 16 samples at 2,892 samples/h on 4 processes, Round 20's rate), and the four arm reads about 2.0 h (a10: about 29 min each). So about 5.9 GPU-hours.
+- **Pods:** four L40S secure pods at $1.09/h, $4.36/h in all (under $5). Pod p takes draws 9 + p, 13 + p, 17 + p, … in turn, so each pod runs K/4 draws one after another. Within a draw, the cache runs as 4 shard processes on one GPU, then the four arms run sequentially as single-shard runs, as a10.
+
+| Draws | GPU-hours | Cost, secure | Wall time on 4 pods |
+|---|---|---|---|
+| 8 | about 48 | about $52 | about 12 h |
+| 16 | about 95 | about $104 | about 24 h |
+| **24** | **about 143** | **about $156** | **about 36 h** |
+| 32 | about 190 | about $207 | about 48 h |
+
+**Job commands.**
+
+The multi-draw extension is **not built yet**. Each of these needs build, tests and independent review before the stamp:
+- `W5_DRAWS` in `runpod/fleet/w5_variants.sh`, giving a per-draw cache phase and per-draw arm keys;
+- a K-draw two-way verdict in `scripts/w5_variant_verdict.py`.
+
+The intended interface, per pod, is:
+
+```
+# per draw K on a pod (inside the job): the cache, then the four arms
+for s in 0 1 2 3; do python scripts/round20_word_cache.py run --prefix $O/round20/w5-variants/draw$K-cache \
+  --mix-key $R10 --mix-sha256 $R10SHA --sentences-key $D20 --sentences-sha256 $D20SHA --clips 500 \
+  --checkpoint-key $W14B --generator-mix-sha256 $R14BSHA --samples 16 --choose 4,8,16 \
+  --recognizer-run sign-recognizer-v3d --device cuda --shards 4 --shard $s --draw $K & done; wait
+python scripts/round20_word_cache.py merge --prefix $O/round20/w5-variants/draw$K-cache --shards 4
+# then official, v1, v2, v3 exactly as section 6, with --word-cache-key .../draw$K-cache/index.json and its sha,
+# output keys .../draw$K-{official,v1,v2,v3}-r10[-shard0].json
+
+# launch, Mac, after merge and make_bundle (K = 24: six draws per pod)
+cd ~/.sign-translator-ops
+for p in 0 1 2 3; do
+  D=$(python3 -c "print(' '.join(str(9 + $p + 4*i) for i in range(6)))")
+  GPU_STRICT=1 GPU="NVIDIA L40S" DISK=200 BAD_DCS="US-NC-1 US-MO-1" DCS="SECURE:" \
+    bash run_job_pod.sh w5-draws-$p "W5_POD=$p W5_DRAWS='$D' bash runpod/fleet/w5_variants.sh" >> job_w5-draws-$p.log 2>&1 &
+done
+# then, CPU (Mac or pod): python scripts/w5_variant_verdict.py --draws 9-32 ... --declared <commit> --output-key .../w5-verdict.json
+```
+
+Smoke first: one pod, `SMOKE=1 W5_DRAWS=9`, 5 clips and a 4-sample cache. Secure-only data centres keep the price fixed at $1.09/h per pod.
+
+**Recommendation.** Likelihood margin **0.015 nats** and BLEU margin **0.50**, with **24 fresh draws** (draws 9–32), four arms per draw, on 4 × L40S secure. That is about 143 GPU-hours, about $156 and about 36 h.
+- **Power:** joint power for a truly equal arm is 0.87–0.88 under either proxy with central SE, about 0.77–0.79 with conservative SE, and about 0.99 if the motion levers have no draw effect.
+- **Why not stricter:**
+  - 0.010 nats can't reach 80% on 500 sentences.
+  - 0.30 BLEU needs 32 or more draws and still misses with conservative SE.
+- **Why not 32 draws:** it clears 80% even with conservative SE under both proxies (0.82–0.83), for about $207 and 48 h. Choose it if the owner wants the margin of safety.
+- **Single draw:** under either proxy a single-draw read has under 10% joint power at these margins. It should not be the decision read at the strict margins.
+- **Constants:** the verdict constants would change to `LIK_MARGIN = 0.015` and `BLEU_MARGIN = 0.50`, with a K-draw two-way bootstrap.
