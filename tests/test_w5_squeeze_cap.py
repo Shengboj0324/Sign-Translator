@@ -916,7 +916,7 @@ def test_another_environment_or_setting_voids(draws_inputs):
 
 def test_the_two_way_bootstrap_reproduces_the_power_table_method():
     """On random-effects data with known components, the two-way bootstrap's SE matches the planning formula
-    SE_K = sqrt(sa2 / S + sb2 / K + se2 / (S K)) (reports/w5_variant_rule_DRAFT.md section 8), and its adjusted lower bound
+    SE_K = sqrt(sa2 / S + sb2 / K + se2 / (S K)) (reports/w5_variant_rule.md section 8), and its adjusted lower bound
     sits about z(0.025/3) = 2.394 standard errors below the mean."""
     import scripts.w5_variant_verdict as vv
     rng = np.random.default_rng(3)

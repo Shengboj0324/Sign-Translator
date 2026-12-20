@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # w5_variants.sh — W5 phase 2 on D20: the official composition form and three motion variants at predicted timing over 24 fresh
 # word draws (9 to 32), read by instrument v1 (BLEU, likelihood) and recogniser v2 (spotting guard), then the declared verdict
-# (reports/w5_variant_rule_DRAFT.md, scripts/w5_variant_verdict.py). Evaluation only: NOTHING TRAINS. PREPARED, NOT LAUNCHED.
+# (reports/w5_variant_rule.md, scripts/w5_variant_verdict.py). Evaluation only: NOTHING TRAINS. DECLARED 2026-12-20 15:03 UTC.
 #
 #   W5_PHASE=draws W5_POD=<0..3> [SMOKE=1] bash runpod/fleet/w5_variants.sh     (GPU, one L40S per pod)
 #   W5_PHASE=verdict bash runpod/fleet/w5_variants.sh                           (CPU, after all four pods)
@@ -29,7 +29,7 @@
 # working and temporary disks. A void verdict prints ALERT and the job fails, now and on any rerun that finds it stored.
 # D20 only: nothing here reads C20, the reserve or How2Sign test. Ends with one line: W5-VARIANTS-DONE <0|1>.
 set -uo pipefail
-W5_DECLARED=""        # the plan commit of the stamped declaration; empty: a full run refuses
+W5_DECLARED="49ce09bc9dcf55d401dce8c384fbf33d0b816a9b"        # the plan commit of the stamped declaration; empty: a full run refuses
 ENDED=""
 done_line() { ENDED=1; echo "W5-VARIANTS-DONE $1"; }
 die() { echo "ALERT $*"; done_line 1; exit 1; }

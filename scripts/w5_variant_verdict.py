@@ -1,4 +1,4 @@
-"""W5 phase 2: the verdict of the multi-draw variant read on D20 (reports/w5_variant_rule_DRAFT.md; a DRAFT until it is stamped
+"""W5 phase 2: the verdict of the multi-draw variant read on D20 (reports/w5_variant_rule.md, declared 2026-12-20 15:03 UTC
 and an independent review approves). Reads the stored merged ``round15_compose_eval.py`` reports of every declared draw (``DRAWS``:
 fresh word draws 9 to 32 of the official recipe, W14b best of 16 by v3d, gains on), four arms per draw, their shards, and the
 four pods' reproduction checks of the stored a10 read. Writes one JSON, write-once. Decides nothing beyond the rule below.
@@ -66,7 +66,7 @@ PODS = {0: 500, 1: 32, 2: 32, 3: 32}            # pod -> clips of its reproducti
 ARMS = dict(official=(.1, None), v1=(0., None), v2=(0., 1.5), v3=(0., 1.25))
 VARIANTS = ("v1", "v2", "v3")
 DRAWS = tuple(range(9, 33))
-# the rule's constants (reports/w5_variant_rule_DRAFT.md); changed only by the stamped declaration, before any read
+# the rule's constants (reports/w5_variant_rule.md); changed only by the stamped declaration, before any read
 # the real-signer span, exactly as stored ("Real-signer wrist span, rerun with clips counted", plan 2026-11-01 17:34 UTC):
 # reports/wrist_by_signer.json real_signer_span.span, from scripts/wrist_by_signer.py at 5d38e92 (branch comp-a6)
 SPAN_SHA = "78909b935eacb6f0ffd60ce76b330930e38bf914fd362e810f609ab9610b7abb"
