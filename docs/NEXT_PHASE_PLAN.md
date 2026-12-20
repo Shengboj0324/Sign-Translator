@@ -6846,3 +6846,33 @@ Shorter or absent transitions for short words don't help, so they are dropped. I
 - MediaPipe front landmarks trail the video by about half a frame, which matters for W3.
 
 No leakage was found, and How2Sign test, c00 and C20 were not read. Phase 1 is complete.
+
+**W3 preparation built (2026-12-20, 09:48 UTC).** Build and test only: no instrument read, no pod, nothing written to R2. Report: `reports/w3_signavatars_path.md`.
+
+- **Code:**
+  - `signtranslator/data_engineering/safe_pickle.py` reads SignAvatars' pickles without executing them.
+  - `signtranslator/data_engineering/signavatars.py` converts them: SMPL-X forward kinematics, then the monocular path's own swing IK for the fingers. Everything else, the wrist included, stays monocular.
+  - Scripts are in `scripts/w3/`.
+- **Conventions, verified on all 500 D20 clips:**
+  - Columns 66–110 are the left hand and 111–155 the right.
+  - Values are full axis-angle relative to the SMPL-X hand mean.
+  - Our forward kinematics lands on SignAvatars' own projected keypoints at 0.66 and 0.69 px. Swapped hands give 6.0–6.6 px and a dropped mean 10.2–10.6 px; the verified reading wins on 1000 of 1000 clip-hands.
+- **Coverage:** SignAvatars' flags cover 97.0% (left) and 98.8% (right) of frames. Frames align one to one with the monocular states on all 500 clips.
+- **Agreement with two-view finger flexion over time:**
+
+  | Path | r with two-view |
+  |---|---|
+  | SignAvatars | 0.402 [0.392, 0.411] |
+  | Monocular | 0.335 [0.325, 0.345] |
+
+  The paired difference is +0.067 [0.059, 0.075]. On clip-average handshape, monocular is closer in raw terms: 0.70 against 0.56. Above each pair's null the two are similar.
+- **Caveats for the read:**
+  - SignAvatars' thumb barely moves: about 1.5° against 13–22° for the fingers. A monocular-thumb form separates this.
+  - Its fingers are calm: 53°/s against 111 on two-view and 190 on monocular. An unsmoothed form is the control.
+  - The monocular body trails SignAvatars by about a third of a frame; fingers don't trail.
+- **Before the read:**
+  - an independent review of the reader and the conventions;
+  - a declared rule;
+  - an `EQUIVALENT` entry in `layout_adapter`, with the pin in `tests/test_path_read.py` updated.
+
+  The read itself is estimated at 1–2 L40S hours, about $1–3.
