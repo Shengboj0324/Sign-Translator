@@ -17,7 +17,7 @@ then builds numpy arrays itself, by ``numpy.frombuffer`` on the raw bytes, from 
   ``collections.OrderedDict``) in the outer stream, and exactly the storage classes of ``STORAGES`` inside a torch
   record. A global is a name on the symbolic stack; it is never imported.
 - Shapes of use: a global may appear only in the exact call patterns of numpy arrays and legacy torch tensors
-  (``_materialise``). ``OrderedDict`` only empty (a tensor's backward hooks). Dtypes: little-endian or byte-order-free
+  (``_Builder``). ``OrderedDict`` only empty (a tensor's backward hooks). Dtypes: little-endian or byte-order-free
   ``f4``, ``f8``, ``i4``, ``i8``, ``u1``, ``b1``. A byte count that does not match the stated shape refuses.
 
 **Legacy torch tensors.** ``_load_from_bytes`` holds a legacy ``torch.save`` stream: five pickles (magic number,
@@ -26,7 +26,14 @@ raw elements. Each pickle goes through the same symbolic walk; the object must b
 ``('storage', <StorageClass>, key, location, numel)``; the tensor is that storage's elements at the stated offset,
 size and contiguous stride.
 
-A refusal raises :class:`Refused` before anything is built. Nothing in a refused file runs, whatever it names.
+**Size and shape of what is built.** The stream must start with ``PROTO`` (protocols 2-5) and end at its ``STOP``: data
+after it refuses. A node the stream shares through the memo is built once and shared, never rebuilt per reference;
+nesting deeper than ``MAX_DEPTH`` refuses, a self-reference refuses, and the arrays built may total at most
+``MAX_MATERIALISED`` bytes. Refusal messages quote file values only through :func:`_short`, which type-checks before
+it formats or hashes and bounds what it prints.
+
+A refusal raises :class:`Refused`. Nothing named by the file is ever imported or called, so nothing in a refused file
+runs, whatever it names; arrays already built when a later check refuses are discarded with the refusal.
 """
 
 from __future__ import annotations
@@ -41,6 +48,8 @@ import numpy as np
 
 MAX_BYTES = 256 * 2 ** 20          # a pickle larger than this refuses unread
 MAX_MEMO = 100_000
+MAX_DEPTH = 32                     # nesting of containers and calls; SignAvatars' files nest 4 deep
+MAX_MATERIALISED = 512 * 2 ** 20   # total bytes of the arrays one file may build
 TORCH_MAGIC = 0x1950A86A20F9469CFC6C
 TORCH_PROTOCOL = 1001
 
@@ -63,6 +72,28 @@ DTYPES = {"f4": "<f4", "f8": "<f8", "i4": "<i4", "i8": "<i8", "u1": "u1", "b1": 
 
 class Refused(ValueError):
     """The stream holds something outside the accepted format. Nothing was executed."""
+
+
+def _short(value, depth: int = 0) -> str:
+    """A bounded description of an untrusted value for a refusal message: types are checked before anything is
+    formatted or hashed, long strings and big integers are cut, and containers show at most four items two levels
+    deep, so a shared or huge structure costs nothing to describe."""
+    if value is None or type(value) in (bool, float):
+        return repr(value)
+    if type(value) is int:
+        return repr(value) if -10 ** 18 < value < 10 ** 18 else f"<int of {value.bit_length()} bits>"
+    if type(value) in (str, bytes):
+        return repr(value[:40]) + (f"...<{len(value)}>" if len(value) > 40 else "")
+    if type(value) in (tuple, list):
+        if depth >= 2:
+            return f"<{type(value).__name__} of {len(value)}>"
+        items = ", ".join(_short(v, depth + 1) for v in value[:4])
+        return f"{type(value).__name__}({items}{', ...' if len(value) > 4 else ''})"
+    if type(value) is Global:
+        return f"<global {_short(value.module, 2)}.{_short(value.name, 2)}>"
+    if type(value) is Call:
+        return f"<call of {_short(value.func, depth + 1)}>"
+    return f"<{type(value).__name__}>"
 
 
 @dataclass(frozen=True)
@@ -128,7 +159,7 @@ class _Machine:
         if not isinstance(module, str) or not isinstance(name, str):
             raise Refused("a global named by a non-string")
         if (module, name) not in self.globals_allowed:
-            raise Refused(f"global {module}.{name} is not accepted")
+            raise Refused(f"global {_short(module)}.{_short(name)} is not accepted")
         return Global(module, name)
 
 
@@ -143,21 +174,30 @@ def walk(raw: bytes, *, globals_allowed: frozenset = GLOBALS, persistent_ids: bo
         if len(raw) > MAX_BYTES:
             raise Refused(f"{len(raw)} bytes, over {MAX_BYTES}")
         stream = io.BytesIO(bytes(raw))
+        whole = True
+    else:
+        whole = False
     m = _Machine(globals_allowed, persistent_ids)
+    first = True
     try:
         ops = pickletools.genops(stream)
         for op, arg, _ in ops:
             name = op.name
             if name not in OPCODES:
                 raise Refused(f"opcode {name} is not accepted")
+            if first and name != "PROTO":
+                raise Refused("the stream does not start with a PROTO opcode")
+            first = False
             if name == "PROTO":
-                if arg not in (2, 3, 4, 5):
-                    raise Refused(f"protocol {arg}")
+                if type(arg) is not int or arg not in (2, 3, 4, 5):
+                    raise Refused(f"protocol {_short(arg)}")
             elif name == "FRAME":
                 continue
             elif name == "STOP":
                 if len(m.stack) != 1 or m.marks:
                     raise Refused("STOP with a malformed stack")
+                if whole and stream.read(1):
+                    raise Refused("data after the STOP opcode")
                 return m.stack[0]
             elif name == "MARK":
                 m.marks.append(len(m.stack))
@@ -169,7 +209,7 @@ def walk(raw: bytes, *, globals_allowed: frozenset = GLOBALS, persistent_ids: bo
                 m.memo[arg] = m.top()
             elif name in ("BINGET", "LONG_BINGET"):
                 if arg not in m.memo:
-                    raise Refused(f"memo {arg} unset")
+                    raise Refused(f"memo {_short(arg)} unset")
                 m.stack.append(m.memo[arg])
             elif name == "EMPTY_DICT":
                 m.stack.append({})
@@ -261,13 +301,13 @@ def walk(raw: bytes, *, globals_allowed: frozenset = GLOBALS, persistent_ids: bo
     except Refused:
         raise
     except Exception as error:  # a malformed stream: genops raises ValueError on garbage, EOF, bad args
-        raise Refused(f"malformed pickle stream: {type(error).__name__}: {error}") from None
+        raise Refused(f"malformed pickle stream: {type(error).__name__}: {_short(str(error))}") from None
     raise Refused("no STOP opcode")
 
 
 def _shape(value) -> tuple[int, ...]:
     if not isinstance(value, tuple) or not all(type(v) is int and v >= 0 for v in value):
-        raise Refused(f"shape {value!r}")
+        raise Refused(f"shape {_short(value)}")
     return value
 
 
@@ -276,14 +316,14 @@ def _dtype(call) -> str:
     if not (isinstance(call, Call) and call.func == Global(*NUMPY_DTYPE) and len(call.args) == 3):
         raise Refused("an array dtype that is not a plain numpy dtype")
     code, align, copy = call.args
-    if code not in DTYPES or align is not False or copy is not True:
-        raise Refused(f"dtype {code!r}")
+    if type(code) is not str or code not in DTYPES or align is not False or copy is not True:
+        raise Refused(f"dtype {_short(code)}")
     state = call.state
     if not (isinstance(state, tuple) and len(state) == 8 and state[0] == 3 and state[2:5] == (None, None, None)):
         raise Refused("a structured or unusual dtype")
     order = state[1]
-    if order not in ("<", "|"):
-        raise Refused(f"byte order {order!r}")
+    if type(order) is not str or order not in ("<", "|"):
+        raise Refused(f"byte order {_short(order)}")
     return DTYPES[code]
 
 
@@ -319,7 +359,7 @@ def torch_legacy_storage(raw: bytes) -> np.ndarray:
     magic = walk(None, globals_allowed=frozenset(), stream=stream)
     version = walk(None, globals_allowed=frozenset(), stream=stream)
     info = walk(None, globals_allowed=frozenset(), stream=stream)
-    if magic != TORCH_MAGIC or version != TORCH_PROTOCOL:
+    if type(magic) is not int or magic != TORCH_MAGIC or type(version) is not int or version != TORCH_PROTOCOL:
         raise Refused("not a legacy torch stream")
     if not (isinstance(info, dict) and info.get("little_endian") is True):
         raise Refused("not a little-endian torch stream")
@@ -328,11 +368,11 @@ def torch_legacy_storage(raw: bytes) -> np.ndarray:
     if not isinstance(obj, PersistentId):
         raise Refused("the torch record is not a bare storage")
     pid = obj.pid
-    if not (len(pid) in (5, 6) and pid[0] == "storage" and isinstance(pid[1], Global) and isinstance(pid[2], str)
-            and isinstance(pid[3], str) and type(pid[4]) is int and pid[4] >= 0 and (len(pid) == 5 or pid[5] is None)):
-        raise Refused(f"storage id {pid!r}")
+    if not (len(pid) in (5, 6) and type(pid[0]) is str and pid[0] == "storage" and isinstance(pid[1], Global)
+            and isinstance(pid[2], str) and isinstance(pid[3], str) and type(pid[4]) is int and pid[4] >= 0 and (len(pid) == 5 or pid[5] is None)):
+        raise Refused(f"storage id {_short(pid)}")
     dtype = STORAGES[(pid[1].module, pid[1].name)]
-    if keys != [pid[2]]:
+    if not (type(keys) is list and len(keys) == 1 and type(keys[0]) is str and keys[0] == pid[2]):
         raise Refused("storage keys do not name exactly the one storage")
     head = stream.read(8)
     if len(head) != 8:
@@ -345,7 +385,7 @@ def torch_legacy_storage(raw: bytes) -> np.ndarray:
     return _checked(np.frombuffer(data, dtype=DTYPES[dtype])).copy()
 
 
-def _torch_tensor(call: Call) -> np.ndarray:
+def _torch_tensor(call: Call, storages: dict) -> np.ndarray:
     """``_rebuild_tensor_v2(_load_from_bytes(raw), offset, size, stride, requires_grad, OrderedDict())``."""
     if call.built or len(call.args) not in (6, 7):
         raise Refused("a tensor rebuild with unusual arguments")
@@ -363,44 +403,78 @@ def _torch_tensor(call: Call) -> np.ndarray:
     expected = tuple(math.prod(size[k + 1:]) for k in range(len(size)))
     if len(stride) != len(size) or any(s != e for s, e, n in zip(stride, expected, size) if n > 1):
         raise Refused("a non-contiguous tensor")
-    flat = torch_legacy_storage(storage.args[0])
+    if id(storage) not in storages:              # a storage shared by several tensors is parsed once
+        storages[id(storage)] = torch_legacy_storage(storage.args[0])
+    flat = storages[id(storage)]
     count = math.prod(size)
     if offset + count > len(flat):
         raise Refused("tensor runs past its storage")
     return flat[offset:offset + count].reshape(size).copy()
 
 
-def _materialise(value):
-    if isinstance(value, (str, int, float, bool, bytes)) or value is None:
-        return value
-    if isinstance(value, dict):
-        return {k: _materialise(v) for k, v in value.items()}
-    if isinstance(value, list):
-        return [_materialise(v) for v in value]
-    if isinstance(value, tuple):
-        return tuple(_materialise(v) for v in value)
-    if isinstance(value, Call):
-        if value.func in (Global(*g) for g in NUMPY_RECONSTRUCT):
-            return _numpy_array(value)
-        if value.func == Global(*TORCH_REBUILD):
-            return _torch_tensor(value)
-        if value.func == Global(*ORDERED_DICT) and value.args == () and not value.built:
-            return OrderedDict()
-    raise Refused(f"an object outside the accepted format: {type(value).__name__}"
-                  + (f" {value.func.module}.{value.func.name}" if isinstance(value, Call) else ""))
+class _Builder:
+    """Builds the walked tree. Each node is built once, keyed by identity, so memo sharing never multiplies work or
+    memory; depth, self-reference and the total bytes of built arrays are bounded."""
+
+    def __init__(self) -> None:
+        self.done: dict = {}
+        self.active: set = set()
+        self.storages: dict = {}
+        self.bytes = 0
+        self.keep: list = []          # holds every built node, so no id is reused while building
+
+    def build(self, value, depth: int = 0):
+        if value is None or type(value) in (str, int, float, bool, bytes):
+            return value
+        if depth > MAX_DEPTH:
+            raise Refused(f"nested deeper than {MAX_DEPTH}")
+        key = id(value)
+        if key in self.done:
+            return self.done[key]
+        if key in self.active:
+            raise Refused("a self-referencing object")
+        self.active.add(key)
+        try:
+            out = self._build(value, depth)
+        finally:
+            self.active.discard(key)
+        if isinstance(out, np.ndarray):
+            self.bytes += out.nbytes
+            if self.bytes > MAX_MATERIALISED:
+                raise Refused(f"the arrays built exceed {MAX_MATERIALISED} bytes")
+        self.done[key] = out
+        self.keep.append(value)
+        return out
+
+    def _build(self, value, depth: int):
+        if type(value) is dict:
+            return {k: self.build(v, depth + 1) for k, v in value.items()}
+        if type(value) is list:
+            return [self.build(v, depth + 1) for v in value]
+        if type(value) is tuple:
+            return tuple(self.build(v, depth + 1) for v in value)
+        if type(value) is Call:
+            if value.func in (Global(*g) for g in NUMPY_RECONSTRUCT):
+                return _numpy_array(value)
+            if value.func == Global(*TORCH_REBUILD):
+                return _torch_tensor(value, self.storages)
+            if value.func == Global(*ORDERED_DICT) and value.args == () and not value.built:
+                return OrderedDict()
+        raise Refused(f"an object outside the accepted format: {_short(value)}")
 
 
 def load(raw: bytes):
     """The pickle's content with every array as a numpy array, or :class:`Refused`. Never executes the pickle."""
     tree = walk(raw)
     try:
-        return _materialise(tree)
+        return _Builder().build(tree)
     except Refused:
         raise
     except RecursionError:
         raise Refused("a self-referencing or too deeply nested object") from None
     except Exception as error:
-        raise Refused(f"an object outside the accepted format: {type(error).__name__}: {error}") from None
+        raise Refused(f"an object outside the accepted format: {type(error).__name__}: {_short(str(error))}") from None
 
 
-__all__ = ["Refused", "load", "walk", "torch_legacy_storage", "GLOBALS", "STORAGES", "OPCODES", "MAX_BYTES"]
+__all__ = ["Refused", "load", "walk", "torch_legacy_storage", "GLOBALS", "STORAGES", "OPCODES", "MAX_BYTES",
+           "MAX_DEPTH", "MAX_MATERIALISED", "MAX_MEMO"]

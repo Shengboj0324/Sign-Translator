@@ -703,6 +703,35 @@
    }
   }
  },
+ "three_way_common_frames": {
+  "frames": 128747,
+  "clip_hands": 983,
+  "videos": 493,
+  "sa_tv": {
+   "mean": 0.4055,
+   "lo": 0.396,
+   "hi": 0.4146,
+   "n": 983
+  },
+  "mono_tv": {
+   "mean": 0.3349,
+   "lo": 0.3252,
+   "hi": 0.3445,
+   "n": 983
+  },
+  "paired_by_clip_hand": {
+   "mean": 0.0707,
+   "lo": 0.063,
+   "hi": 0.0785,
+   "n": 983
+  },
+  "paired_by_video": {
+   "mean": 0.0707,
+   "lo": 0.0631,
+   "hi": 0.0785
+  }
+ },
+ "frame_sets": "agreement.* pairs use, per clip-hand, the frames where both paths of that pair have the whole hand (all 15 joints valid); three_way_common_frames uses the frames where all three paths do; mismatched_null pairs clip i with clip i+1 on their first min(T) frames",
  "lag": {
   "lag_sa_mono": {
    "curve": {

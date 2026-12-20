@@ -176,3 +176,148 @@ def test_self_reference_and_non_boolean_bytes_are_refused():
     raw[at] = 2
     with pytest.raises(S.Refused, match="boolean"):
         S.load(bytes(raw))
+
+
+# ---- review fixes (2026-12-20): torch-record checks, stream framing, amplification, bounded messages ------------------
+
+class _Built:
+    """Pickles as ``func(*args)`` followed by ``BUILD state``."""
+
+    def __init__(self, func, args, state):
+        self.func, self.args, self.state = func, args, state
+
+    def __reduce__(self):
+        return (self.func, self.args, self.state)
+
+
+def _x(text: str) -> bytes:
+    data = text.encode()
+    return b"X" + len(data).to_bytes(4, "little") + data
+
+
+def legacy(data: bytes, *, cls="FloatStorage", numel=None, magic=S.TORCH_MAGIC, version=S.TORCH_PROTOCOL,
+           little=True, key="7", keys=None, extra=b"") -> bytes:
+    """A legacy ``torch.save`` stream of one storage, written opcode by opcode so each field can be broken."""
+    itemsize = {"FloatStorage": 4, "BoolStorage": 1, "LongStorage": 8, "HalfStorage": 2}[cls]
+    count = len(data) // itemsize
+    numel = count if numel is None else numel
+    record = (b"\x80\x02(" + _x("storage") + b"ctorch\n" + cls.encode() + b"\n" + _x(key) + _x("cpu")
+              + b"J" + numel.to_bytes(4, "little", signed=True) + b"NtQ.")
+    return (pickle.dumps(magic, protocol=2) + pickle.dumps(version, protocol=2)
+            + pickle.dumps({"protocol_version": 1001, "little_endian": little, "type_sizes": {"int": 4}}, protocol=2)
+            + record + pickle.dumps([key] if keys is None else keys, protocol=2)
+            + np.int64(count).tobytes() + data + extra)
+
+
+def tensor_pickle(raw_storage: bytes, *, offset=0, size=(4,), stride=(1,)) -> bytes:
+    from torch._utils import _rebuild_tensor_v2
+    from torch.storage import _load_from_bytes
+    call = _Call(_rebuild_tensor_v2, (_Call(_load_from_bytes, (raw_storage,)), offset, size, stride, False, OrderedDict()))
+    return pickle.dumps({"t": call}, protocol=4)
+
+
+FLOATS = np.arange(4, dtype="<f4").tobytes()
+
+
+def test_a_hand_written_legacy_record_reads_back():
+    np.testing.assert_array_equal(S.load(tensor_pickle(legacy(FLOATS)))["t"], np.arange(4, dtype=np.float32))
+    np.testing.assert_array_equal(S.load(tensor_pickle(legacy(FLOATS), offset=1, size=(3,)))["t"], [1., 2., 3.])
+    np.testing.assert_array_equal(S.load(tensor_pickle(legacy(FLOATS), size=(2, 2), stride=(2, 1)))["t"], [[0., 1.], [2., 3.]])
+
+
+@pytest.mark.parametrize("storage, tensor, message", [
+    (dict(), dict(size=(2, 2), stride=(1, 2)), "non-contiguous"),
+    (dict(extra=b"\x00"), dict(), "storage length"),
+    (dict(numel=5), dict(), "storage length"),
+    (dict(magic=S.TORCH_MAGIC + 1), dict(), "legacy torch"),
+    (dict(version=1000), dict(), "legacy torch"),
+    (dict(little=False), dict(), "little-endian"),
+    (dict(keys=["8"]), dict(), "keys"),
+    (dict(keys=["7", "7"]), dict(), "keys"),
+    (dict(cls="HalfStorage"), dict(), "not accepted"),
+    (dict(), dict(offset=1), "runs past"),
+    (dict(), dict(offset=-1), "offset"),
+    (dict(), dict(size=(True,)), "shape"),
+])
+def test_every_torch_record_check_refuses(storage, tensor, message):
+    data = np.zeros(2, "<f2").tobytes() if storage.get("cls") == "HalfStorage" else FLOATS
+    with pytest.raises(S.Refused, match=message):
+        S.load(tensor_pickle(legacy(data, **storage), **tensor))
+
+
+def test_stream_framing_is_enforced(monkeypatch):
+    good = pickle.dumps({"a": 1}, protocol=4)
+    assert S.load(good) == {"a": 1}
+    with pytest.raises(S.Refused, match="after the STOP"):
+        S.load(good + b"N.")
+    with pytest.raises(S.Refused, match="PROTO"):
+        S.load(b"K\x01.")
+    with pytest.raises(S.Refused, match="PROTO"):
+        S.load(pickle.dumps(1, protocol=1))
+    with pytest.raises(S.Refused, match="malformed stack"):
+        S.load(b"\x80\x04K\x01K\x02.")
+    monkeypatch.setattr(S, "MAX_MEMO", 2)
+    with pytest.raises(S.Refused, match="memo"):
+        S.load(pickle.dumps({"a": "x", "b": "y", "c": "z"}, protocol=4))
+
+
+def test_array_reconstruction_arguments_and_shape_types_are_checked():
+    from numpy._core.multiarray import _reconstruct
+    state = (1, (1,), np.dtype("<f8"), False, b"\x00" * 8)
+    assert S.load(pickle.dumps(_Built(_reconstruct, (np.ndarray, (0,), b"b"), state), protocol=4)).shape == (1,)
+    for args in ((np.ndarray, (1,), b"b"), (np.ndarray, (0,), b"c"), (np.ndarray, (0,))):
+        with pytest.raises(S.Refused, match="unusual arguments"):
+            S.load(pickle.dumps(_Built(_reconstruct, args, state), protocol=4))
+    with pytest.raises(S.Refused, match="without its state"):
+        S.load(pickle.dumps(_Call(_reconstruct, (np.ndarray, (0,), b"b")), protocol=4))
+    with pytest.raises(S.Refused, match="shape"):
+        S.load(pickle.dumps(_Built(_reconstruct, (np.ndarray, (0,), b"b"), (1, (True,), np.dtype("<f8"), False, b"\x00" * 8)), protocol=4))
+
+
+def test_shared_nodes_are_built_once_and_depth_and_bytes_are_bounded(monkeypatch):
+    import time
+    block = np.zeros(2 ** 17)                                    # 1 MiB
+    raw = pickle.dumps([block] * 200, protocol=4)
+    assert len(raw) < 2 ** 21
+    out = S.load(raw)
+    assert len(out) == 200 and all(a is out[0] for a in out)
+    chain = ()
+    for _ in range(22):
+        chain = (chain, chain)
+    raw = pickle.dumps(chain, protocol=4)
+    assert len(raw) < 1000
+    start = time.perf_counter()
+    out = S.load(raw)
+    assert time.perf_counter() - start < 1. and out[0] is out[1]
+    deep = ()
+    for _ in range(S.MAX_DEPTH + 5):
+        deep = (deep,)
+    with pytest.raises(S.Refused, match="nested deeper"):
+        S.load(pickle.dumps(deep, protocol=4))
+    monkeypatch.setattr(S, "MAX_MATERIALISED", 1000)
+    with pytest.raises(S.Refused, match="exceed"):
+        S.load(pickle.dumps(np.zeros(200), protocol=4))
+
+
+def test_refusal_messages_stay_short_and_fast_on_hostile_values():
+    import time
+    from numpy._core.multiarray import _reconstruct
+    chain = ()
+    for _ in range(60):
+        chain = (chain, chain)
+    hostile = [
+        _Built(_reconstruct, (np.ndarray, (0,), b"b"), (1, chain, np.dtype("<f8"), False, b"")),        # shape
+        _Built(_reconstruct, (np.ndarray, (0,), b"b"), (1, (1,), _Call(np.dtype, ([1, 2], False, True)), False, b"")),
+        _Built(_reconstruct, (np.ndarray, (0,), b"b"), (1, (1,), _Call(np.dtype, (10 ** 4000, False, True)), False, b"")),
+        _Built(_reconstruct, (np.ndarray, (0,), b"b"), (1, (1,), _Call(np.dtype, (chain, False, True)), False, b"")),
+    ]
+    for value in hostile:
+        raw = pickle.dumps({"x": value}, protocol=4)
+        start = time.perf_counter()
+        with pytest.raises(S.Refused) as error:
+            S.load(raw)
+        assert time.perf_counter() - start < 1. and len(str(error.value)) < 400
+    long_name = b"\x80\x04\x8c\x05numpy\x8d" + (10 ** 6).to_bytes(8, "little") + b"a" * 10 ** 6 + b"\x93."
+    with pytest.raises(S.Refused) as error:
+        S.load(long_name)
+    assert len(str(error.value)) < 400

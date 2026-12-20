@@ -12,7 +12,8 @@ the three paths differ only in where the hand points come from. Every other chan
 
 - ``smplx`` is (T, 182): global orient 0-2, body 3-65 (21 joints), **left hand 66-110, right hand 111-155** (15 joints
   each, axis-angle, full 45 values, not PCA), jaw 156-158, betas 159-168, expression 169-178, translation 179-181.
-  ``unsmooth_smplx`` (T, 169) shares columns 0-158. Checked against SignAvatars' own projected keypoints
+  ``unsmooth_smplx`` (T, 169) shares columns 0-158 (pose); its columns 159-168 are not betas and are never read, so
+  the unsmoothed stream is posed with the smoothed fit's betas, expression and translation. Checked against SignAvatars' own projected keypoints
   (``pred_2d``): with this layout, the hand mean added and SMPL-X v1.1's standard fingertip vertices, the unsmoothed
   fit reprojects to them at 0.66 px (left) and 0.69 px (right), median of clip medians over D20's 500 clips; swapped
   hands give 6.0-6.6 px (fingertips 23-24 px) and a dropped mean 10.2-10.6 px (fingertips 34 px), worse on 1000 of 1000
@@ -31,7 +32,7 @@ the three paths differ only in where the hand points come from. Every other chan
   flexion peaks at lag 0 (reports/w3_signavatars_path.md). That offset is kept, not corrected.
 - **Validity.** A hand's finger joints are valid on a frame only where SignAvatars' own flag for that hand is true, the
   frame has a SignAvatars row, and the swing IK is defined. Frames without a row are invalid with zero values, never
-  guessed. A clip whose frame count cannot be matched to the monocular state refuses.
+  guessed. A clip whose last row is not the video's last frame refuses (``video_frames``).
 """
 
 from __future__ import annotations
@@ -260,21 +261,25 @@ def finger_rotations(points: np.ndarray, found: np.ndarray, side: str):
 
 
 def video_frames(clip: SignAvatarsClip, frames: int) -> np.ndarray:
-    """(frames,) the SignAvatars row of each video frame, -1 where it has none. A clip that names a frame past the
-    video, or whose rows do not end where the video does when they start at 0 contiguously, refuses."""
-    rows = np.full(frames, -1, dtype=np.int64)
+    """(frames,) the SignAvatars row of each video frame, -1 where it has none.
+
+    One rule, whether the index has gaps or not: SignAvatars' last row must be the video's last frame. Rows that end
+    early (contiguous or with gaps), that name a frame past the video, or that are absent refuse, since a clip cut or
+    re-timed differently cannot be told from one with missing frames. Gaps inside the span are frames without a row."""
     index = clip.frame_index
-    if len(index) and index[-1] >= frames:
-        raise ValueError(f"SignAvatars names frame {int(index[-1])} of a {frames}-frame clip")
-    if len(index) and np.array_equal(index, np.arange(len(index))) and len(index) != frames:
-        raise ValueError(f"SignAvatars has {len(index)} contiguous frames for a {frames}-frame clip")
+    if not len(index):
+        raise ValueError("SignAvatars has no rows")
+    if index[-1] != frames - 1:
+        raise ValueError(f"SignAvatars ends at frame {int(index[-1])} of a {frames}-frame clip")
+    rows = np.full(frames, -1, dtype=np.int64)
     rows[index] = np.arange(len(index))
     return rows
 
 
 def hands_from_clip(clip: SignAvatarsClip, model: SmplxHandModel, frames: int, *, stream: str = "smplx") -> dict:
-    """Per side, on the video's frames: y-up hand points (frames, 21, 3), the SignAvatars flag (False where no row), and
-    the hand's camera-frame palm orientation in y-up axes (frames, 3, 3) for the wrist option."""
+    """Per side, on the video's frames: (y-up hand points (frames, 21, 3), the SignAvatars flag (frames,), False where
+    there is no row). Points are SMPL-X camera coordinates mapped by ``Y_UP``; the wrist option's palm frame is built
+    from them. Both streams are posed with the smoothed fit's betas and expression."""
     rows = video_frames(clip, frames)
     have = rows >= 0
     vector = clip.stream(stream)

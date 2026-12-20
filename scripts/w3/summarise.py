@@ -94,6 +94,41 @@ for i, s in enumerate(signs):
                 null[key].append(m)
 out["mismatched_null"] = {k: dict(r=boot([m["r"] for m in v]), shape_r=boot([m["shape_r"] for m in v]), mad_deg=boot([m["mad_deg"] for m in v])) for k, v in null.items()}
 
+# the paired comparison on one frame set: frames where SignAvatars, monocular and two-view all have the whole hand
+def three_way():
+    per, frames = [], 0
+    for i, s in enumerate(signs):
+        for side in ("Left", "Right"):
+            b = np.load(W + f"out/bends_{s}_{side}.npz")
+            sa, mo, tv = (b[k].astype(float) for k in ("sa", "mono", "tv"))
+            ok = np.isfinite(sa).all(1) & np.isfinite(mo).all(1) & np.isfinite(tv).all(1)
+            if ok.sum() < 12:
+                continue
+            frames += int(ok.sum())
+            def r(x, y):
+                v = [np.corrcoef(x[ok, j], y[ok, j])[0, 1] for j in range(15) if x[ok, j].std() > 1e-9 and y[ok, j].std() > 1e-9]
+                return float(np.mean(v)) if v else None
+            a, m = r(sa, tv), r(mo, tv)
+            if a is not None and m is not None:
+                per.append((s.rsplit("_", 1)[0], a, m))
+    vids = sorted({v for v, _, _ in per})
+    d = np.array([a - m for _, a, m in per])
+    by = {v: [a - m for w, a, m in per if w == v] for v in vids}
+    boots = []
+    for _ in range(2000):
+        pick = rng.integers(0, len(vids), len(vids))
+        boots.append(np.mean(np.concatenate([by[vids[k]] for k in pick])))
+    return dict(frames=frames, clip_hands=len(per), videos=len(vids),
+                sa_tv=boot([a for _, a, _ in per]), mono_tv=boot([m for _, _, m in per]),
+                paired_by_clip_hand=boot(d), paired_by_video=dict(mean=round(float(d.mean()), 4),
+                lo=round(float(np.percentile(boots, 2.5)), 4), hi=round(float(np.percentile(boots, 97.5)), 4)))
+
+
+out["three_way_common_frames"] = three_way()
+out["frame_sets"] = ("agreement.* pairs use, per clip-hand, the frames where both paths of that pair have the whole hand "
+                     "(all 15 joints valid); three_way_common_frames uses the frames where all three paths do; "
+                     "mismatched_null pairs clip i with clip i+1 on their first min(T) frames")
+
 lags = {}
 for key in ("lag_sa_mono", "lag_sa_tv", "lag_mono_tv"):
     curves = [r["measures"][s][key] for r in ok for s in ("Left", "Right") if r["measures"][s][key]]

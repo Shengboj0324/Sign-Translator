@@ -278,18 +278,86 @@ def test_frames_without_a_signavatars_row_are_invalid_never_guessed():
 
 
 def test_a_clip_that_cannot_be_matched_to_the_video_refuses():
+    """One alignment rule: the last row must be the video's last frame, whether or not the index has gaps."""
     mono, model = monocular(), toy_model(toy_tensors())
-    with pytest.raises(ValueError, match="contiguous"):           # fewer rows than video frames
+    with pytest.raises(ValueError, match="ends at frame"):        # short and contiguous
         SA.signavatars_state(mono, SA.read_clip(sa_payload(T - 1)), model)
-    with pytest.raises(ValueError, match="names frame"):          # more rows than video frames
+    short_gapped = replace(SA.read_clip(sa_payload(4)), frame_index=np.array([0, 2, 4, T - 2]))
+    with pytest.raises(ValueError, match="ends at frame"):        # short with gaps
+        SA.signavatars_state(mono, short_gapped, model)
+    with pytest.raises(ValueError, match="ends at frame"):        # more rows than video frames
         SA.signavatars_state(monocular(T - 1), SA.read_clip(sa_payload(T)), model)
     past = replace(SA.read_clip(sa_payload(3)), frame_index=np.array([0, 4, T]))
-    with pytest.raises(ValueError, match="names frame"):
+    with pytest.raises(ValueError, match="ends at frame"):
         SA.signavatars_state(mono, past, model)
+    spanning = replace(SA.read_clip(sa_payload(3)), frame_index=np.array([2, 5, T - 1]))
+    rows = SA.video_frames(spanning, T)                           # gaps at the start and inside: frames without a row
+    assert rows.tolist() == [-1, -1, 0, -1, -1, 1, -1, -1, 2]
     with pytest.raises(ValueError, match="stream"):
         SA.signavatars_state(mono, clip_of(), model, stream="other")
     with pytest.raises(ValueError, match="thumb"):
         SA.signavatars_state(mono, clip_of(), model, thumb="other")
+
+
+def test_fingertip_vertices_are_pinned():
+    """The ids checked against SignAvatars' projection: the right thumb is 8079, not 8095 (derived from the skinning
+    weights, 4.4 mm away, 1.9-2.4 px off where 8079 is 0.4-0.9 px)."""
+    assert SA.FINGERTIP_VERTICES == {"Left": dict(Thumb=5361, Index=4933, Middle=5058, Ring=5169, Pinky=5286),
+                                     "Right": dict(Thumb=8079, Index=7669, Middle=7794, Ring=7905, Pinky=8022)}
+    assert SA.TIP_ORDER == tuple((s, f) for s in ("Left", "Right") for f in ("Thumb", "Index", "Middle", "Ring", "Pinky"))
+
+
+def test_hand_points_enter_in_y_up_axes():
+    """``hands_from_clip`` maps SMPL-X camera axes (y down, z forward) by (x, y, z) -> (x, -y, -z). Finger rotations
+    cannot see this (it is a proper rotation), so the points and the wrist option's palm are checked directly."""
+    t = toy_tensors()
+    model = toy_model(t)
+    clip = clip_of()
+    coefficients = np.concatenate((clip.smplx[:, 159:169], clip.smplx[:, 169:179]), axis=1)
+    position, _, tips = SA.forward(model, SA.full_pose(clip.smplx, model), coefficients)
+    hands = SA.hands_from_clip(clip, model, T)
+    for side in ("Left", "Right"):
+        camera = SA.hand_points(position, tips, side)
+        expected = camera * np.array([1., -1., -1.])
+        np.testing.assert_allclose(hands[side][0], expected, atol=1e-12)
+        assert not np.allclose(hands[side][0], camera)
+    # the wrist option sees the axes: with the monocular forearm frames, the stored wrist times the forearm is the
+    # palm built from y-up points, and differs from the palm built from camera-axis points
+    mono = monocular()
+    state, _ = SA.signavatars_state(mono, clip, model, wrist=True)
+    body = state.channels["body"]
+    k = body.labels.index("RightHand")
+    forearm, ok = SA._body_world(mono.channels["body"], "RightForearm")
+    R = rotation_6d_to_matrix(torch.from_numpy(np.where(body.valid[:, k, None], body.values[:, k], [1., 0, 0, 0, 1., 0]))).numpy()
+    palm_up, _ = SA.palm_frame(SA.hand_points(position, tips, "Right") * np.array([1., -1., -1.]))
+    palm_cam, _ = SA.palm_frame(SA.hand_points(position, tips, "Right"))
+    v = body.valid[:, k]
+    assert v.any()
+    np.testing.assert_allclose(forearm[v] @ R[v], palm_up[v], atol=1e-6)
+    assert not np.allclose(forearm[v] @ R[v], palm_cam[v], atol=1e-3)
+
+
+def test_the_wrist_is_invalid_where_the_monocular_forearm_is():
+    """A frame whose monocular elbow is not seen has no forearm frame: the SignAvatars wrist must be invalid there even
+    though its palm is valid."""
+    clip = landmarks()
+    visibility = np.array(clip.pose_visibility, copy=True)
+    visibility[4, 13] = 0.                                        # left elbow unseen on frame 4
+    clip = replace(clip, pose_visibility=visibility)
+    mono, _ = canonical_from_landmarks(clip, sample_id="s", source_id="how2sign_video_estimate", source_sha256="a" * 64,
+                                       clock_id="c", inference_method="test")
+    model = toy_model(toy_tensors())
+    state, report = SA.signavatars_state(mono, clip_of(), model, wrist=True)
+    body = state.channels["body"]
+    _, forearm_ok = SA._body_world(mono.channels["body"], "LeftForearm")
+    assert not forearm_ok[4] and forearm_ok[[0, 1, 2, 3, 5]].all()
+    hands = SA.hands_from_clip(clip_of(), model, T)
+    _, palm_ok = SA.palm_frame(hands["Left"][0])
+    assert palm_ok[4] and hands["Left"][1][4]                     # SignAvatars' palm is fine on frame 4
+    k = body.labels.index("LeftHand")
+    assert not body.valid[4, k] and np.all(body.values[4, k] == 0.) and body.confidence[4, k] == 0.
+    assert body.valid[[0, 1, 2, 3, 5], k].all()
+    assert report["left_wrist_frames"] == int((forearm_ok & palm_ok & hands["Left"][1]).sum())
 
 
 def test_the_monocular_thumb_option_keeps_the_monocular_thumb_only():

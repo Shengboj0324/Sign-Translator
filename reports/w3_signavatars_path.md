@@ -9,7 +9,7 @@ Build and test only. No instrument read ran, no rule is declared, nothing trains
 - `raw/mono/` and `raw/tv/`: the 500 monocular and two-view states, each hash-checked against its pinned record.
 - `smplx/`: the SMPL-X v1.1 NPZ files. Neutral is sha256 `376021446ddc…`.
 - `states/{fingers,fingers_unsmoothed,fingers_wrist}/`: the converted D20 states, 135 MB per form.
-- `out/`: per-clip rows, `summary.json` (sha `aa614b55bc51…`), `perjoint.json` (`da1f230bf2c1…`), `wristlag.json` (`f2b71ea0b5e2…`), and plots.
+- `out/`: per-clip rows, `summary.json` (sha `0c998e106cb0…`, after review), `perjoint.json` (`da1f230bf2c1…`), `wristlag.json` (`f2b71ea0b5e2…`), and plots.
 
 The aggregate numbers are also in `reports/w3_signavatars_summary.json`. Scripts are in `scripts/w3/`.
 
@@ -24,7 +24,16 @@ The aggregate numbers are also in `reports/w3_signavatars_summary.json`. Scripts
   - SignAvatars' flags mark the hand valid on **97.0% (left) and 98.8% (right)** of D20's 74,646 frames. Monocular's whole-hand rates are 96.2% and 94.6%.
   - Every clip's frame count equals the monocular state's, and every index is contiguous. No frame is missing, so none had to be marked invalid for that reason.
   - 7 clips have a hand flagged on fewer than half their frames. The other paths lose those hands too: they are out of view.
-- **Agreement with two-view finger flexion** (per-joint bend, 983 clip-hands, bootstrap 95% CI).
+- **Agreement with two-view finger flexion** (per-joint bend, 983 clip-hands, bootstrap 95% CI). **Frame sets:** the headline paired comparison uses one frame set, the 128,747 hand-frames (frames × hands) where all three paths have the whole hand. Each row of the table below uses, per clip-hand, the frames where both paths of that pair have it. The null pairs clip *i* with clip *i*+1 on their first min(T) frames.
+
+  | Same frames for all three paths (128,747 hand-frames) | r over time with two-view |
+  |---|---|
+  | SignAvatars | **0.406** [0.396, 0.415] |
+  | Monocular | 0.335 [0.325, 0.345] |
+  | Paired difference, bootstrap by clip-hand (983) | **+0.071** [0.063, 0.079] |
+  | Paired difference, bootstrap by source video (493) | +0.071 [0.063, 0.079] |
+
+  Each pair on its own shared frames:
 
   | | r over time | Mean abs difference | Clip-average handshape r |
   |---|---|---|---|
@@ -33,7 +42,7 @@ The aggregate numbers are also in `reports/w3_signavatars_summary.json`. Scripts
   | SignAvatars vs monocular | 0.373 | 17.3° | 0.669 |
   | Mismatched-clip null (SignAvatars vs two-view; monocular vs two-view) | 0.002; −0.000 | 25.7°; 27.4° | 0.404; 0.591 |
 
-  - **Over time,** SignAvatars follows two-view better than monocular does: paired difference **+0.067 [0.059, 0.075]** in r and −2.3° in difference. The gain is larger on the left hand (+0.099) than the right (+0.035).
+  - **Over time,** SignAvatars follows two-view better than monocular does: **+0.071 [0.063, 0.079]** on the common frames. On each pair's own frames the paired difference is +0.067 [0.059, 0.075] in r and −2.3° in difference. The gain is larger on the left hand (+0.099) than the right (+0.035), each pair on its own frames.
   - **On clip-average handshape,** monocular sits closer to two-view: 0.70 against 0.56. Above each pair's own null, though, the two are similar: SignAvatars +0.16, monocular +0.11.
 - **Two surprises the instrument read must allow for.**
   - **SignAvatars' thumb barely moves.** It moves about 1.5° over a clip, against 13–22° for the fingers, in both streams. Its thumb joints' bend varies by 0.7–1.2° (SD), against 9.5–12.6° on two-view. A converter option takes the thumb from the monocular state, so the read can separate the fingers from the thumb's absence.
@@ -259,7 +268,7 @@ SignAvatars' gain is in the middle (PIP) and end (DIP) joints of the index, midd
 
 ## 6. What this says, and what it doesn't
 
-- **More like two-view, by this measure.** On finger flexion over time, SignAvatars' hands agree with two-view's somewhat better than monocular's do (+0.067 r), with lower differences and far less fast motion. On clip-average handshape they agree less in raw terms, though about equally above each pair's null.
+- **More like two-view, by this measure.** On finger flexion over time, SignAvatars' hands agree with two-view's somewhat better than monocular's do (+0.071 r on the frames all three share), with lower differences and far less fast motion. On clip-average handshape they agree less in raw terms, though about equally above each pair's null.
 - **It can't say which hand is right.** None of these paths is ground truth: two-view rests on Sapiens keypoints, SignAvatars on its own 2D detector plus an SMPL-X prior. Two paths agreeing doesn't make either correct, and W4's glove benchmark is the independent check.
 - **The thumb is effectively absent from SignAvatars.** A read that finds SignAvatars hands reading like two-view must not credit thumb content. The `thumb="monocular"` form exists to separate the two.
 - **Smoothness is confounded with accuracy.** SignAvatars' hands are smooth, so an instrument that rewards calm fingers could prefer them for that alone. The unsmoothed stream is the control, though it is still about 2.6× calmer than monocular.
@@ -302,3 +311,16 @@ SignAvatars' gain is in the middle (PIP) and end (DIP) joints of the index, midd
     scripts/w3/run_convert.sh                       # 4 shards: states and per-clip rows
     python scripts/w3/summarise.py; python scripts/w3/perjoint.py; python scripts/w3/wristlag.py 125; python scripts/w3/plots.py
     python scripts/w3/conventions.py [sign]         # the pred_2d convention table for one clip
+
+## Corrections after independent review (2026-12-20)
+
+A reviewer who didn't write this code tried 115 hostile pickles and found no way to run code. Verdict: go, with fixes. All are applied on the same branch:
+
+- **Amplification.** The reader rebuilt a memo-shared node once per reference: a 1.05 MB file allocated about 200 MB, and a 251-byte doubling chain took 2.3 s and 531 MB. Each node is now built once and shared. Nesting is capped at 32, self-reference refuses, and the arrays built may total at most 512 MB.
+- **Refusal messages.** These printed and hashed untrusted values; a 574-byte file hung to the CPU limit. Values are now type-checked before any hash and described by a bounded formatter.
+- **Stream framing.** Data after `STOP` now refuses, and a stream must start with `PROTO` (protocols 2–5). The docstring no longer claims refusal comes before anything is built.
+- **Tests added for checks no test reached:** contiguity, trailing storage bytes, torch magic and version, little-endian, storage keys, a malformed stack at `STOP`, tensor offsets, the memo cap, booleans as a shape, array reconstruction arguments, amplification and huge messages.
+- **The paired comparison is now restated on one frame set,** the 128,747 hand-frames valid in all three paths: +0.071 [0.063, 0.079]. The section above says which frames each number uses.
+- **Tests now fail** if the y-up mapping is dropped, if the wrist option ignores the forearm's validity, or if a fingertip id changes (8095 for the right thumb fails).
+- **The unsmoothed stream** is posed with the smoothed fit's betas, expression and translation. Its columns 159–168 are not betas and are never read.
+- **One alignment rule:** SignAvatars' last row must be the video's last frame. A short index with gaps now refuses like a short contiguous one. All 500 D20 clips still pass, since their indices are contiguous and complete.
