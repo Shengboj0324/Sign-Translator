@@ -187,3 +187,13 @@ If the read uses the old 0.8–1.25× band instead of the span, only cap 1.5 + j
 - (c) is measured against real sentence means, which include real transitions and holds. Within-sign real speed was not measured.
 - The span used for "inside" is the unreviewed rerun, and no rule reads it.
 - Velocity limits use the larger wrist chord in the metric's 2D view. A declared variant should set its limit and its units in advance.
+
+## Corrections after independent review (2026-12-20)
+A reviewer who didn't write this report re-derived its headline numbers. The official form's wrist speed matches the stored a10 shard: 1.9974, or 2.004 paired over 492 clips. The rebuild matches the stored per-clip speeds exactly. Margin 0 gives 1.646 [1.59, 1.72].
+
+Corrections:
+- **§1 counted frames and steps together.** Word cores hold 61.6% of frames and 56.6% of steps, because boundary steps count as joins. "Joins 38% … cores 57%" mixed the two.
+- **§2's real-signer reference covers 497 clips, not 500.** Clips 11, 196 and 476 have no value.
+- **The scripts are committed** in `scripts/w5/`, with the same hashes.
+- **Script versions:** the listed script sha (`443da4fb`) is the version after a fix. Clips 0–399 ran on the earlier revision. The difference is a two-line branch for clips with no visible shoulders, and no number changes.
+- **Margin 0 at the same plan is a valid variant.** The plan weights don't depend on the margin (`round15_stage2.py:149-158`), and best of 16 is chosen before cores are cut.

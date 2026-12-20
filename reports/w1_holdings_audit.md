@@ -175,3 +175,13 @@ So ASLLVD hands are about 54 px against 85–99 px on How2Sign. A 256-px hand cr
 - The only synchronised side views in DAI are the RIT pairs. The RIT citation pairs differ in length by 338–568 frames while sharing frame annotations. The 398 multi-view sign clips are missing from the sign-clip zips.
 - WLASL word states show hands on only 39–56% of frames, against more than 90% for ASLLVD and How2Sign.
 - SignAvatars' `smplx` vector puts shape before expression: columns 159–168 are betas and 169–178 are expression. `third_path.py`'s arithmetic had left that order open.
+
+## Corrections after independent review (2026-12-20)
+A reviewer who didn't write this report confirmed its main counts: SignAvatars 30,997 files, 500 of 500 D20 sentences in the default zip, 489 in the shape-optimized one, 3D-LEX 611.
+
+Corrections:
+- **SignAvatars time alignment:** the 1:1 claim rested on one clip. The reviewer checked 12 more: SignAvatars wrists against Sapiens wrists peak at lag 0 in 24 of 24 clip-wrists (r 0.911 at lag 0, 0.74 at ±1). Alignment now holds on 13 clips. Frame counts also match on 12 further clips, from file sizes.
+- **MediaPipe front landmarks trail the video by about half a frame** (against Sapiens: r 0.818 at lag 0, 0.781 at −1, 0.593 at +1), likely from video-mode smoothing. W3 must allow for this in any frame-by-frame comparison with SignAvatars.
+- **RIT sentence front/side pairs are not proven in sync.** Equal frame counts don't establish it: W2(a) found How2Sign pairs with identical timestamps offset by −17 to +26 frames. RIT sentence sync is as unverified as RIT citation sync.
+- **3D-LEX: 611 signs pass validation; it doesn't mean "611 usable".** The conversion report's summary has `phase_exit_approved: false`, and 185 of the 611 are salvaged with no root.
+- **The hand-size comparison mixed estimators:** Sapiens boxes for How2Sign, MediaPipe for ASLLVD. On MediaPipe for both, How2Sign hands are about 1.5–2× larger than ASLLVD hands.

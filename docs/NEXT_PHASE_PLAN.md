@@ -6780,11 +6780,11 @@ The signer study waits for people anyway: the board, recruiting and the checker'
 
 **W1 done (2026-12-20, 09:15 UTC).** Report: `reports/w1_holdings_audit.md`, read-only.
 
-- **3D-LEX:** 611 of 1,000 signs usable. 938 have a skeleton, 203 of those are empty, and 124 fail the check against the raw markers. One take per sign. The skeleton is 24 fps and the gloves 120 Hz. 561 glosses with glove-confirmed hands also have WLASL clips (2,017) and Sem-Lex clips (22,690), matched by English label only.
-- **ASLLRP side views:** exist only for RIT. That is 280 sentence utterances from 2 signers, plus 199 citation tokens annotated on both views (sync unverified). ASLLVD and continuous ASLLRP are single-camera.
-- **SignAvatars:** SMPL-X with hand flags for 30,997 How2Sign train front clips. It covers all 500 D20 sentences, frame-aligned 1:1 on 40 sampled clips. CC BY-NC-SA 4.0.
+- **3D-LEX:** 611 of 1,000 signs pass validation (`phase_exit_approved` is still false, and 185 of them are salvaged with no root). 938 have a skeleton, 203 of those are empty, and 124 fail the check against the raw markers. One take per sign. The skeleton is 24 fps and the gloves 120 Hz. 561 glosses with glove-confirmed hands also have WLASL clips (2,017) and Sem-Lex clips (22,690), matched by English label only.
+- **ASLLRP side views:** exist only for RIT. That is 280 sentence utterances from 2 signers, plus 199 citation tokens annotated on both views. Sync is unverified for both. ASLLVD and continuous ASLLRP are single-camera.
+- **SignAvatars:** SMPL-X with hand flags for 30,997 How2Sign train front clips. It covers all 500 D20 sentences; frame alignment is confirmed at lag 0 on 13 clips after review. CC BY-NC-SA 4.0.
 - **How2Sign D20:** both views are stored. The side view has only Sapiens keypoints: no MediaPipe state.
-- **Hands:** found on 96–99% of D20 frames, about 82–106 px. ASLLVD boxes are about 54 px. WLASL word states see hands on only 39% (left) and 56% (right) of frames.
+- **Hands:** found on 96–99% of D20 frames, about 82–106 px with MediaPipe. With the same estimator, ASLLVD hands are about 1.5–2× smaller. WLASL word states see hands on only 39% (left) and 56% (right) of frames.
 
 **Consequences:**
 - **W3:** can use SignAvatars labels instead of WiLoR, so MANO registration isn't needed. Three things come first: an independent review of the non-executing pickle reader, the left/right hand order, and the pose convention checked against SMPL-X v1.1.
@@ -6832,9 +6832,17 @@ Shorter or absent transitions for short words don't help, so they are dropped. I
 | Front finger velocity power confirmed by the side | 1.5% [1.1, 1.9] | 3.4% | 6.5% |
 
 - **Thumb and spread:** 4–11% shared.
-- **Finger speed, dominant hand at 6 Hz:** all front motion runs 10.6× 3D-LEX gloves, and the confirmed part alone 1.9× [1.7, 2.1].
+- **Finger speed, dominant hand at 6 Hz:** all front motion runs 10.6× 3D-LEX gloves. The confirmed part alone runs roughly 1.5–2.5×, depending on the model. The share measures confirmed motion, not true articulation.
 - **Handshapes:** clip-average handshapes correlate only 0.34 between views.
 
 **For W2(b):** declare cutoffs of 4, 3 and 2 Hz against a 6 Hz reference. 6 Hz loses nothing measurable. 1 Hz serves only as a bracket.
 
 **What it implies:** much of the disagreement is the handshape itself, which no filter removes. This supports W3 and W4.
+
+**Phase 1 review (2026-12-20, 10:00 UTC).** An independent reviewer re-derived the headline numbers of W1, W5 and W2(a). All three are sound with corrections. The corrections are appended to each report and applied above. Their substance:
+- W2(a)'s 1.9× becomes roughly 1.5–2.5×, and its shares are confirmed motion only.
+- RIT sentence sync is unverified.
+- 3D-LEX's 611 pass validation but aren't approved.
+- MediaPipe front landmarks trail the video by about half a frame, which matters for W3.
+
+No leakage was found, and How2Sign test, c00 and C20 were not read. Phase 1 is complete.

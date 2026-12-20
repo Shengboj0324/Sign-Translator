@@ -257,3 +257,16 @@ All paths are under `/private/tmp/claude-501/s/211360666117/scratchpad/w2a/`.
 - Per-clip extraction log, with the reproduction and byte checks: `data/log/*.jsonl`.
 - Per-clip speed rows, with dominant hand and arm travel: `data/feat_rows/*.jsonl`.
 - Per-clip sufficient statistics: `data/stats*.npz`, `data/stats_meta*.json`.
+
+## Corrections after independent review (2026-12-20)
+A reviewer who didn't write this report re-derived the numbers, with the two-view pipeline's lags, a random-pairing null and no swap mask.
+- **Confirmed velocity share:** 1.42% [0.9, 1.9] raw, 3.12% [2.4, 3.8] at 6 Hz, 6.22% at 3 Hz. These agree with the report.
+- **Front extraction:** byte-identical to the stored pipeline, with no left/right swaps.
+- **Side crop:** no scale bias was found.
+
+What changes:
+- **The share is confirmed motion, not true articulation.** The side camera's RMS is higher than the front's, which fits more noise plus a gain below 1. The 1.5–6.5% is what both cameras confirm, not an estimate of real finger motion.
+- **The confirmed-only finger speed is roughly 1.5–2.5× 3D-LEX, depending on the model.** It was given as 1.9× [1.7, 2.1], an interval that covers neither the gain assumption nor the mean-to-RMS assumption. The reviewer's own estimate is about 1.76× [1.5, 2.0]. The dominant hand is also the one nearest the side camera in 287 of 416 clips.
+- **Above 5 Hz, agreement is "not detected", not "pure wobble".** The spectra cover finger bends only, over stretches of at least 2 s.
+- **The low-frequency disagreement can't be pinned on the front camera.** The edge-on side view may be the worse estimate. The pointer to W3 and W4 stands, but not the claim that "no filter removes it".
+- **The far hand is found on 76% of side frames against 92% in front.** The near-versus-far contrast therefore mixes in visibility.
