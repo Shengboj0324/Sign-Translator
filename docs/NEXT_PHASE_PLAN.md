@@ -6988,3 +6988,28 @@ There is no motion-level fingerspelling today. The prior holds all 26 ASLLVD let
 | Two-view | −0.497 | −0.045 nats |
 
 Composition already reads at real monocular's likelihood. A new tokenizer could buy about 0.017 nats, at the cost of retraining both the tokenizer and the prior. A predicted-timing read is designed (about \$2–3, rule drafted) and stays behind levers 1 and 2.
+
+### Phase 3 local tests (2026-12-20, 20:30 UTC)
+
+Report: `reports/phase3_local_tests.md`. Stored D20 reads only.
+- **Rebuild:** all 16 draw × arm compositions rebuilt locally, exactly as stored.
+- **Memory incident:** the first run reached about 52 GB per process. It was redone streaming, at a 0.56 GB peak.
+
+**Lever 1, sentence length at predicted timing: NO-GO.** The BLEU gain at true length is a tempo artefact.
+- **Likelihood over each length's own blank:** top10 +0.0021 [−0.0074, +0.0116]; margin0 −0.0041.
+- **v2 spotting:** drops 0.045 at true length.
+- **BLEU:** rises in a straight line as sentences get shorter, at about +1.3 BLEU per unit of log length, on either side of the true length.
+- **Length models:** the predicted length's 1.198× bias comes from the signer mix (train is mostly c02), not a misfit. Signer-balanced models project +0.17 BLEU but −0.003 nats.
+- **Wrist:** shorter sentences push it from 1.81× to 2.07–2.34× real.
+- **What it implies:** comparing BLEU between forms of different lengths is unsafe. The official 2.40, read at true length, partly reflects tempo.
+
+**Lever 2, best of 8 by a scorer outside v1: below its bar, but a real signal.** The best scorer is draw consensus: pick the draw closest to the other seven.
+
+| Arm | Held-out likelihood gain | Share of v1's own-pick gain (bar 25%) |
+|---|---|---|
+| top10 | +0.043 [+0.027, +0.059] | 18% |
+| margin0 | +0.022 [+0.007, +0.035] | 10% |
+
+To be re-read on W5's 24 fresh draws under a rule declared before they land (below).
+
+**Lever 3, join fit against likelihood: the two arms disagree.** margin0 resolves −0.009 nats per within-sentence SD [−0.017, −0.002]; top10 is unresolved. Re-read on W5's draws.
