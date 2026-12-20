@@ -139,6 +139,8 @@ SETTINGS = ("clips", "shards", "block", "seed", "mix_key", "mix_sha256", "corpor
 REST_ONLY = "/rest_only"
 PREDICTED = "@predicted"             # round 20, report-only: the main form at the text-predicted sentence duration
 BLANK_PREDICTED = f"blank{PREDICTED}"  # the blank at the same predicted length (blank BLEU depends on the frame count)
+BLANK_CAPPED = "blank@capped"        # W5, only with --core-squeeze-cap and --predicted-duration: the blank at each clip's
+                                     # capped @predicted length (a capped form is longer than blank@predicted)
 LOWPASS = "@lowpass"                 # round 20 A6: the main form low-passed, from the same material
 REAL_SCALED = "real@armscale"        # post-S2 A1's control: the real clip with the arm's own scales
 REFINED, RECON = "@refined", "@recon"
@@ -285,8 +287,36 @@ ROUND20_DEFAULTS = dict(sentences_key=None, vocabulary_mix_key=None, semlex_core
                         retime="reference", tempo=1., lowpass_hz=None, word_cache_key=None, likelihood=False,
                         predicted_duration=False, semlex_oracle_tracked=False, lowpass_report_hz=None,
                         no_decoder_gains=False, arm_scale=None, vocabulary_extra_file=None, word_cache_extra_key=None,
-                        oracle_choice_key=None, hold_left_file=None, comp_a_read=False)
+                        oracle_choice_key=None, hold_left_file=None, comp_a_read=False, core_squeeze_cap=None,
+                        wrist_span_read=False)
 COMP_A_OPTIONS = ("comp_a_read", "arm_scale", "hold_left", "vocabulary_extra", "word_cache_extra", "oracle_choice")   # settings.round20 keys, absent when off
+
+
+SPAN_SIDES = dict(pooled="wrist_speed", left="left_speed", right="right_speed")
+SPAN_RATES = ("raw", "3hz")
+
+
+def span_readings(state) -> dict:
+    """The six readings of the real-signer span (``wrist_by_signer``: pooled, left and right wrist speed, raw and at 3 Hz)
+    of one state, by that script's own clip read (``wrist_by_signer.clip_row``), so a composed form is read as the span's
+    real clips were."""
+    from wrist_by_signer import clip_row
+    row = clip_row(state)
+    return {rate: {side: row[rate].get(key) for side, key in SPAN_SIDES.items()} for rate in SPAN_RATES}
+
+
+def wrist_six_report(rows) -> dict:
+    """Per form: each of the six readings' mean over the clips that hold a number, and how many do."""
+    out = {}
+    for form in rows[0]["wrist_six"]:
+        out[form] = {}
+        for rate in SPAN_RATES:
+            out[form][rate] = {}
+            for side in SPAN_SIDES:
+                values = [r["wrist_six"][form][rate][side] for r in rows if r["wrist_six"][form][rate][side] is not None]
+                out[form][rate][side] = round(float(np.mean(values)), 5) if values else None
+                out[form][rate][f"{side}_clips"] = len(values)
+    return out
 
 
 def round20_on(args) -> bool:
@@ -310,6 +340,9 @@ def round20_settings(args, sentence_set, word_cache) -> dict:
                 predicted_duration=args.predicted_duration, semlex_oracle_tracked=args.semlex_oracle_tracked,
                 lowpass_report_hz=args.lowpass_report_hz,
                 **({"no_decoder_gains": True} if args.no_decoder_gains else {}),  # absent: the gains are on
+                **({"core_squeeze_cap": float(args.core_squeeze_cap)}            # W5; absent: no cap
+                   if getattr(args, "core_squeeze_cap", None) is not None else {}),
+                **({"wrist_span_read": True} if getattr(args, "wrist_span_read", False) else {}),   # W5; absent: off
                 **comp_a_settings(args))
 
 
@@ -428,7 +461,8 @@ def render_round20(args, material, job, reference_seconds, model, vocab, *, orde
     else:
         state, plan = r2.render_form(material, job, reference_seconds, model, timing=args.timing,
                                      total_fit=args.total_fit, order=order, sample_id=sample_id, space=space,
-                                     bridge=args.bridge, keep_frames=keep_frames)
+                                     bridge=args.bridge, keep_frames=keep_frames,
+                                     squeeze_cap=getattr(args, "core_squeeze_cap", None))
     if args.lowpass_hz:
         state = cv2.lowpass_state(state, args.lowpass_hz)
     if getattr(args, "arm_scale", None):
@@ -541,7 +575,8 @@ def predicted_report(rows, variants, texts, settings: dict) -> dict:
                                         over_twice_reference=round(float((ratio > 2).mean()), 4)),
             fits=dict(collections.Counter(r["plans"][v]["predicted"]["fit"] for r in timed)),
             hypothesis_length_ratio={n: length_ratio(bleu_stats([r["hypotheses"][n] for r in rows], texts))
-                                     for n in (name, v, "real", "blank", BLANK_PREDICTED)})
+                                     for n in (name, v, "real", "blank", BLANK_PREDICTED)
+                                     + ((BLANK_CAPPED,) if BLANK_CAPPED in rows[0]["hypotheses"] else ())})
     if not forms:
         return {}
     s = settings.get("round20") or {}
@@ -982,7 +1017,8 @@ def run(args) -> dict:
                                                    sample_id=f"round15-eval-{v}{c}:{i}", space=space,
                                                    bridge=args.bridge)
                 if c == "":
-                    plans_out[i][v] = dict(frames=fp["frames"], fit=fp["fit"], overlong=fp["overlong"])
+                    plans_out[i][v] = dict(frames=fp["frames"], fit=fp["fit"], overlong=fp["overlong"],
+                                           **({"squeeze_cap": fp["squeeze_cap"]} if "squeeze_cap" in fp else {}))
                     if comp_on:
                         comp_motion[i][v] = motion_row(states[i], fp, [annotations.get(w) for w in job["words"]])
                         if fp.get("hold"):
@@ -1011,12 +1047,15 @@ def run(args) -> dict:
                 states[i], fp = render_round20(args, material[(v, "", i)], job,
                                                predicted_seconds(r20_info["duration_model"], texts[i]), model, vocab,
                                                order=None, sample_id=f"round15-eval-{v}{PREDICTED}:{i}", space=space)
-                plans_out[i][v]["predicted"] = dict(frames=fp["frames"], fit=fp["fit"])
+                plans_out[i][v]["predicted"] = dict(frames=fp["frames"], fit=fp["fit"],
+                                                    **({"squeeze_cap": fp["squeeze_cap"]} if "squeeze_cap" in fp else {}))
                 if comp_on:
                     comp_motion[i][f"{v}{PREDICTED}"] = motion_row(states[i], fp, [annotations.get(w) for w in job["words"]])
                     if fp.get("hold"):
                         plans_out[i][v]["predicted"]["hold"] = fp["hold"]
             forms[f"{v}{PREDICTED}"] = states
+            if getattr(args, "core_squeeze_cap", None) is not None:      # W5: the blank at each clip's own capped length
+                forms[BLANK_CAPPED] = {i: held(blanks[i], len(states[i].timestamps)) for i in mine}
         if r20 and args.lowpass_report_hz:         # A6: the same rendered main forms, low-passed (same material)
             from signtranslator.generation.composition_v2 import lowpass_state
             forms[f"{v}{LOWPASS}"] = {i: lowpass_state(forms[v][i], args.lowpass_report_hz) for i in mine}
@@ -1148,7 +1187,11 @@ def run(args) -> dict:
             other = sws.score_form([pred], [spot_words[(i + 1) % n]], index)[0]
             spot[v][i] = dict(own=own, mismatched=other)
     motion = {name: dict(zip(mine, motion_rows([states[i] for i in mine], [refs[i] for i in mine], translator_fps)))
-              for name, states in forms.items() if name not in ("blank", BLANK_PREDICTED)}
+              for name, states in forms.items() if name not in ("blank", BLANK_PREDICTED, BLANK_CAPPED)}
+    wrist_six = None
+    if getattr(args, "wrist_span_read", False):        # W5: the real-signer span's six readings, its own clip read
+        wrist_six = {i: {name: span_readings(forms[name][i]) for name in ["real"] + [f"{v}{PREDICTED}" for v in variants]}
+                     for i in mine}
     clock["scoring"] = time.time()
     rows = []
     for i in mine:
@@ -1166,6 +1209,9 @@ def run(args) -> dict:
                                  for v in variants if v in r2.GENERATED} if args.rerank > 1 else None,
                          **({"frames_blank_predicted": len(forms[BLANK_PREDICTED][i].timestamps)}
                             if BLANK_PREDICTED in forms else {}),
+                         **({"frames_blank_capped": len(forms[BLANK_CAPPED][i].timestamps)}
+                            if BLANK_CAPPED in forms else {}),
+                         **({"wrist_six": wrist_six[i]} if wrist_six is not None else {}),
                          **({"comp_a_motion": comp_motion[i]} if comp_on else {}),
                          **({"likelihood": likelihood[i]} if likelihood is not None else {})))
     settings = dict(clips=n, shards=args.shards, block=args.block, seed=args.seed, mix_key=args.mix_key,
@@ -1281,7 +1327,8 @@ def merge(args, store) -> dict:
     for v in variants:                                 # round 20, report-only: present only with --predicted-duration
         if f"{v}{PREDICTED}" in hyps:
             pairs[f"{v}{PREDICTED}"] = {"end_to_end": "end_to_end", "reference_duration": v,
-                                        "blank_at_predicted_length": BLANK_PREDICTED}
+                                        "blank_at_predicted_length": BLANK_PREDICTED,
+                                        **({"blank_at_own_length": BLANK_CAPPED} if BLANK_CAPPED in hyps else {})}
         if f"{v}{LOWPASS}" in hyps:
             pairs[f"{v}{LOWPASS}"] = {"end_to_end": "end_to_end", "unfiltered": v}
     if REAL_SCALED in hyps:
@@ -1324,6 +1371,8 @@ def merge(args, store) -> dict:
     overlong = {v: int(sum(bool((r["plans"].get(v) or {}).get("overlong")) for r in rows)) for v in variants}
     extra = merge_round20(partials, rows, variants)
     extra.update(predicted_report(rows, variants, texts, s))
+    if rows[0].get("wrist_six"):                        # W5: each form's mean of the span's six readings
+        extra["wrist_six"] = wrist_six_report(rows)
     if rows[0].get("comp_a_motion"):
         from comp_a_lib import motion_report
         extra["comp_a_motion"] = motion_report(rows)
@@ -1496,6 +1545,22 @@ def round20_errors(p, args, variants) -> None:
             p.error("--word-cache-key replaces --checkpoint-key (the cache records its prior)")
     if args.predicted_duration and args.timing == "stage1":
         p.error("--predicted-duration applies to the asllrp and sign-fitted timings")
+    if args.wrist_span_read and not args.predicted_duration:
+        p.error("--wrist-span-read reads the @predicted forms: give --predicted-duration")
+    if args.core_squeeze_cap is not None:                 # W5 (reports/w5_wrist_split.md section 5)
+        from signtranslator.generation.compositional_grammar import check_squeeze_cap
+        try:
+            check_squeeze_cap(args.core_squeeze_cap)
+        except ValueError as error:
+            p.error(f"--core-squeeze-cap: {error}")
+        if args.timing != "sign-fitted":
+            p.error("--core-squeeze-cap applies to the sign-fitted timing")
+        if args.retime != "reference":
+            p.error("--core-squeeze-cap caps the sign-fitted plan; --retime continuous has its own plan")
+        if getattr(args, "export_prefix", None):
+            p.error("--core-squeeze-cap is not exported: the rater read's arms do not change")
+        if args.predicted_duration and len(variants) > 1:
+            p.error("--core-squeeze-cap with --predicted-duration reads one variant (its blank@capped is that variant's length)")
     if args.expect_duration_model:
         try:
             parse_duration_pin(args.expect_duration_model)
@@ -1630,6 +1695,14 @@ def main(argv=None) -> int:
                    "accepted gains (head smoothing stays; same seeds). The codes are the gained run's for the sign-fitted "
                    "core_crossfade path only: under asllrp cuts move with the gain, and in core_chained gained cuts feed "
                    "later sampling. Refused without generated words, without accepted gains, or with a refiner")
+    g.add_argument("--wrist-span-read", action="store_true", help="W5 (off by default): also read the real-signer span's six "
+                   "wrist readings (pooled, left, right; raw and 3 Hz; scripts/wrist_by_signer.py's clip read) of real and of "
+                   "each <variant>@predicted, per clip, with each form's means in the merged report (wrist_six)")
+    g.add_argument("--core-squeeze-cap", type=float, help="W5 (reports/w5_wrist_split.md section 5; off by default, and then "
+                   "every plan, state and report is unchanged): sign-fitted timing only, every composed form's plan (main "
+                   "form, controls and @predicted) has each core raised to at least ceil((N - 1) / CAP) + 1 frames, N its "
+                   "clip's own frames, so no core is squeezed in time by more than CAP (by steps); gaps keep their frames "
+                   "and the sentence grows by what the cores gain. CAP >= 1 (1: no core squeezed)")
     q = r.add_argument_group("post-S2 tests A1, A3, A4 (reports/post_s2_plan.md section 3; off by default; D20 only, report-only)")
     q.add_argument("--arm-scale", help="left=F,right=F, each in (0, 1]: every composed form's arms scaled about their sentence "
                    "mean (composition_v2.arm_scale_state), and real@armscale, the real clip with the same scales")
