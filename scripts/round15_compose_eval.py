@@ -170,11 +170,26 @@ def blocks(clips, block: int = 32) -> list[list[int]]:
     return [out[k] for k in sorted(out)]
 
 
-def stage1_selection(texts, vocab) -> tuple[list, list]:
-    """(details, words) of round 15 stage 1's selection, its own code path (``round15_compositional.main``)."""
+def stage1_selection(texts, vocab, expansion: dict | None = None) -> tuple[list, list]:
+    """(details, words) of round 15 stage 1's selection, its own code path (``round15_compositional.main``).
+
+    ``expansion`` (phase 3, ``reports/vocab_expansion.md``; None, the default, is the official selection unchanged):
+    keyword options of ``vocabulary_expansion.expanded_selection`` (contractions, digits, extra_vocab, spelling). A
+    spelled word's words are its letters; ``spelling_groups`` gives each word's group."""
     from signtranslator.generation.compositional import KEPT, selection_details
-    details = [selection_details(t, vocab) for t in texts]
-    return details, [[r["entry"] for r in rows if r["kind"] in KEPT] for rows in details]
+    if not expansion:
+        details = [selection_details(t, vocab) for t in texts]
+        return details, [[r["entry"] for r in rows if r["kind"] in KEPT] for rows in details]
+    from signtranslator.generation.vocabulary_expansion import expanded_selection, words_and_groups
+    details = [expanded_selection(t, vocab, **expansion) for t in texts]
+    return details, [words_and_groups(rows)[0] for rows in details]
+
+
+def spelling_groups(details) -> list[list]:
+    """Each sentence's word groups (``vocabulary_expansion.words_and_groups``): None for a word, a spelled word's
+    index for each of its letters."""
+    from signtranslator.generation.vocabulary_expansion import words_and_groups
+    return [words_and_groups(rows)[1] for rows in details]
 
 
 def check_stage1_report(val, words, stored) -> dict:

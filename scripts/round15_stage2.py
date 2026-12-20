@@ -185,6 +185,8 @@ def plan_jobs(variants, plans, content_perm, orders, *, seconds=None, vocab=None
         out = dict(mode=v, words=list(plan["entries"]), generate=list(plan["generate"]),
                    targets=list(plan["targets"]), weights=list(plan.get("weights") or [1.] * len(plan["entries"])),
                    seeds=seeds, block=block, overlap=overlap)
+        if plan.get("groups") is not None:          # phase-3 spelling (vocabulary_expansion); absent: the job is unchanged
+            out["groups"] = list(plan["groups"])
         out["durations"] = (stage1_durations(v, out["words"], vocab, seconds[i], overlap) if timing == "stage1"
                             else [None] * len(out["words"]))
         return out
@@ -203,6 +205,19 @@ def plan_jobs(variants, plans, content_perm, orders, *, seconds=None, vocab=None
             jobs[(v, "/mismatched_words", i)] = job(v, other, i, word_seeds(i, len(other["entries"]), mismatched=True),
                                                     "mismatched_words") if other["entries"] else None
     return jobs
+
+
+def _fitted(job, planned, model, reference_seconds) -> dict:
+    """The sign-fitted frame plan of ``job``'s words in ``planned`` order: ``compositional_grammar.fitted_plan``, or,
+    when the job carries spelled-word ``groups`` (phase-3 spelling, off by default), ``vocabulary_expansion.
+    spelled_fitted_plan`` (letters at the declared letter timing; identical to ``fitted_plan`` when no group is set)."""
+    from signtranslator.generation import compositional_grammar as cg
+    weights = [job["weights"][k] for k in planned]
+    if job.get("groups") is None:
+        return cg.fitted_plan(weights, cg.gap_ratio(model["timing"]), reference_seconds)
+    from signtranslator.generation.vocabulary_expansion import spelled_fitted_plan
+    return spelled_fitted_plan(weights, [job["groups"][k] for k in planned], cg.gap_ratio(model["timing"]),
+                               reference_seconds)
 
 
 def render_form(material, job, reference_seconds, model, *, timing: str, total_fit: str = "pad", order=None,
@@ -241,7 +256,7 @@ def render_form(material, job, reference_seconds, model, *, timing: str, total_f
             parts = material["parts"] if order is None else parts_from_pieces(material["pieces"], idx)
         planned = range(len(job["words"])) if keep_frames else idx
         if timing == "sign-fitted":
-            plan = cg.fitted_plan([job["weights"][k] for k in planned], cg.gap_ratio(model["timing"]), reference_seconds)
+            plan = _fitted(job, planned, model, reference_seconds)
         else:
             plan = frame_plan([job["targets"][k] for k in planned], reference_seconds, model, total_fit, gap_seconds)
         if keep_frames:
@@ -268,7 +283,7 @@ def render_form(material, job, reference_seconds, model, *, timing: str, total_f
     parts = material["parts"] if order is None else parts_from_pieces(material["pieces"], idx)
     planned = range(len(job["words"])) if keep_frames else idx
     if timing == "sign-fitted":
-        plan = cg.fitted_plan([job["weights"][k] for k in planned], cg.gap_ratio(model["timing"]), reference_seconds)
+        plan = _fitted(job, planned, model, reference_seconds)
     else:
         plan = frame_plan([job["targets"][k] for k in planned], reference_seconds, model, total_fit, gap_seconds)
     if keep_frames:
