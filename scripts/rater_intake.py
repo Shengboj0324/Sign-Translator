@@ -549,7 +549,8 @@ def stage1(args) -> int:
     thin = check_roster(rater["study_roster"], key)
     if thin:
         print("\nNot yet: how2sign-stage2 refuses this roster until every group has at least two raters (" + "; ".join(thin) + "). "
-              "Stage 1 is kept as written and is not final until stage 2 is released.")
+              "To release this rater's stage 2 now, add --allow-thin-roster to the command above: the receipt records it, and the scorer "
+              "still needs two raters per group. Until stage 2 is released, stage 1 is not final.")
     return 0
 
 

@@ -33,6 +33,7 @@ By 2026-12-20 one pilot rater (R01) has the videos and form. The pilot is design
   - the power at that size, from `scripts/rater_pilot_power.py` with the same seed.
 - **Rule for a group with one rater:** it gives no agreement figure. Contrasts are read only where both arms have ratings, and pairs that no rater saw both arms of are flagged as confounded. The scorer already does this.
 - **The pilot remains report only.** Its word-format arms never count toward the release bar.
+- **Stage 2 before a group is full:** a rater's stage 2 may be released before their group has two raters, only explicitly (`how2sign-stage2 --allow-thin-roster`, decided 2026-12-20); the receipt records it with the roster's counts and the time, and every read still needs two raters per group.
 
 ## 4. Self-paced delivery (decided 2026-12-02, recorded here for the board)
 

@@ -387,8 +387,8 @@ def test_stage1_refuses_what_is_not_the_workbook(study):
         ri.main(stage1_args(s, tmp / "renamed.xlsx", tmp / "in"))
 
 
-def test_a_thin_roster_is_flagged_and_how2sign_stage2_still_refuses_it(study, capsys):
-    """With one rater in a group, the release is refused (tests/test_rater_fixes.py): stage1 says so before the owner runs it."""
+def test_a_thin_roster_is_flagged_and_needs_the_flag_to_release(study, capsys):
+    """With one rater in a group the release is refused unless --allow-thin-roster (tests/test_rater_fixes.py): stage1 says so first."""
     s, tmp = study, study["tmp"]
     data = json.loads(s["roster"].read_text())
     del data["R03"]
@@ -398,6 +398,9 @@ def test_a_thin_roster_is_flagged_and_how2sign_stage2_still_refuses_it(study, ca
     printed = capsys.readouterr().out
     assert "Not yet" in printed and "group 0 has 1" in printed
     argv = printed.split("on):\n  ")[1].splitlines()[0].split()[2:]
+    assert "--allow-thin-roster" in printed.split("Not yet")[1]
     with pytest.raises(SystemExit, match="group 0 has 1"):
         packet_main(argv)
     assert not (tmp / "in" / "receipts.json").exists()
+    assert packet_main([*argv, "--allow-thin-roster"]) == 0                              # explicitly released, and recorded
+    assert json.loads((tmp / "in" / "receipts.json").read_text())["thin_roster"][R01]["roster_counts"] == {"0": 1, "1": 2}
