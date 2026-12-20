@@ -58,7 +58,10 @@ defined"), two subcommands, D20 only:
    again at the end; videos are encoded at one constant rate and padded with incompressible bytes (``DELIVERY``, kept in the key), and each
    group's loose videos are deleted once its zip is written and read back.
 3. ``how2sign-stage2``: when a rater returns stage 1, hash it, record the receipt and write that rater's stage 2 sheet
-   (the options and the forced choice). Stage 1 is final once released. A sheet with rows unanswered needs ``--partial``.
+   (the options and the forced choice). Stage 1 is final once released. A sheet with rows unanswered needs ``--partial``. A roster with a group under two
+   raters is refused unless ``--allow-thin-roster`` (self-paced raters return one by one): the receipt then records ``thin_roster`` with the
+   roster's counts and the time, and the scorer still needs two raters per group. ``scripts/rater_intake.py`` turns a self-paced rater's Excel forms
+   into these sheets.
 
 Neither subcommand reads the generators.
 """
@@ -68,6 +71,7 @@ import argparse
 import collections
 import csv
 from dataclasses import replace
+import datetime
 import hashlib
 import io
 import json
@@ -1133,6 +1137,8 @@ def how2sign_stage2(argv) -> int:
     parser.add_argument("--receipts", type=Path, required=True, help="private JSON: {reviewer key: stage 1 hash}; updated. A copy of each released stage 1 sits in released-stage1/ beside it")
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--partial", action="store_true", help="the rater stopped early: release stage 2 on the rows answered")
+    parser.add_argument("--allow-thin-roster", action="store_true", help="release though a group has fewer than two raters on the roster (self-paced "
+                        "raters, decided 2026-12-20): recorded in the receipt with the roster's counts; the scorer still needs two per group")
     args = parser.parse_args(argv)
     key = json.loads(args.key.read_text())
     recorded = key.pop("key_sha256", None)
@@ -1154,8 +1160,10 @@ def how2sign_stage2(argv) -> int:
     if reviewer not in roster or any(groups[a["item_id"]] != roster[reviewer] for a in answers):
         raise SystemExit("this key is not on the roster for this group")
     issues = check_roster(roster, key)
-    if issues:
-        raise SystemExit(f"{args.roster}: {'; '.join(issues)}")
+    unknown = sorted(set(roster.values()) - set(range(key["groups"])))
+    if issues and (unknown or not args.allow_thin_roster):
+        raise SystemExit(f"{args.roster}: {'; '.join(issues)}" + ("" if unknown else ". To release this rater's stage 2 anyway, pass --allow-thin-roster: "
+                                                                   "the receipt records it, and the scorer still needs two raters per group"))
     designed = [i["item_id"] for i in key["items"] if i["group"] == roster[reviewer]]
     answered = {a["item_id"] for a in answers}
     unanswered = [i for i in designed if i not in answered]
@@ -1165,6 +1173,7 @@ def how2sign_stage2(argv) -> int:
                          "--partial: the answered rows then go to stage 2 and stage 1 is final")
     sha = hashlib.sha256(payload).hexdigest()
     receipts = json.loads(args.receipts.read_text()) if args.receipts.exists() else {}
+    first_release = reviewer not in receipts
     released = receipts.setdefault("answers_sha256", {})
     same_answers = stage1_answers_sha256(answers)
     kept_dir = args.receipts.parent / "released-stage1"
@@ -1186,6 +1195,14 @@ def how2sign_stage2(argv) -> int:
         raise SystemExit(f"{path} exists with other content")
     receipts[reviewer] = sha
     released[reviewer] = same_answers
+    if issues and first_release:                         # released on a thin roster, by --allow-thin-roster: recorded at the first release only
+        counts = collections.Counter(roster.values())
+        receipts.setdefault("thin_roster", {})[reviewer] = dict(
+            thin_roster=True, roster_counts={str(g): counts[g] for g in range(key["groups"])},
+            released_utc=datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+    if issues:
+        print(f"WARNING: stage 2 released on a thin roster ({'; '.join(issues)}). Recorded in {args.receipts} at the first release; the "
+              "scorer still needs two raters per group.", file=sys.stderr)
     args.receipts.write_text(json.dumps(receipts, indent=1, sort_keys=True) + "\n")
     print(json.dumps(dict(stage1_sha256=sha, rows=sum(a["viewable"] == "yes" for a in answers), unanswered=len(unanswered), sheet=str(path))))
     return 0

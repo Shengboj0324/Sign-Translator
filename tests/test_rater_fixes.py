@@ -1093,11 +1093,100 @@ def test_a_thin_roster_stops_the_release_and_the_read(tmp_path):
     thin.write_text(json.dumps({r0: 0, rater_of(0, 1): 0, rater_of(1, 0): 1, rater_of(1, 1): 1, rater_of(2, 0): 2}))
     path = tmp_path / "one.csv"
     path.write_bytes(stage1_text(key, 0, r0))
-    with pytest.raises(SystemExit, match="group 2 has 1"):
-        bh.main(["how2sign-stage2", "--key", str(tmp_path / "key.json"), "--roster", str(thin), "--stage1-sheet", str(path), "--receipts", str(tmp_path / "x.json"), "--output-dir", str(tmp_path / "out")])
-    assert not (tmp_path / "x.json").exists()
-    with pytest.raises(SystemExit, match="group 2 has 1"):
+    release = ["how2sign-stage2", "--key", str(tmp_path / "key.json"), "--roster", str(thin), "--stage1-sheet", str(path), "--receipts",
+               str(tmp_path / "x.json"), "--output-dir", str(tmp_path / "out")]
+    with pytest.raises(SystemExit, match="group 2 has 1.*--allow-thin-roster"):        # the default refuses, and names the flag
+        bh.main(release)
+    assert not (tmp_path / "x.json").exists() and not (tmp_path / "out").exists()
+    assert bh.main(release + ["--allow-thin-roster"]) == 0                              # explicitly: released, and recorded
+    assert json.loads((tmp_path / "x.json").read_text())["thin_roster"][r0]["thin_roster"] is True
+    with pytest.raises(SystemExit, match="group 2 has 1"):                            # the read is unchanged: still refused on a thin roster
         sh.main(args + ["--roster", str(thin), "--output", str(tmp_path / "r.json")])
+    unknown = tmp_path / "unknown.json"
+    unknown.write_text(json.dumps({r0: 0, rater_of(0, 1): 0, rater_of(1, 0): 7}))
+    with pytest.raises(SystemExit, match="group 7"):                                  # a group the study lacks: refused even with the flag
+        bh.main([*release[:3], "--roster", str(unknown), *release[5:7], "--receipts", str(tmp_path / "y.json"), "--output-dir",
+                 str(tmp_path / "out2"), "--allow-thin-roster"])
+    assert not (tmp_path / "y.json").exists()
+
+
+def test_a_thin_release_is_recorded_in_the_receipt(tmp_path, capsys):
+    import datetime
+    key = bar_key(12, 3)
+    written_study(tmp_path, key)
+    r0 = rater_of(0, 0)
+    thin = tmp_path / "thin.json"
+    thin.write_text(json.dumps({r0: 0, rater_of(1, 0): 1}))
+    path = tmp_path / "one.csv"
+    path.write_bytes(stage1_text(key, 0, r0))
+    receipts = tmp_path / "thin-receipts.json"
+    release = ["how2sign-stage2", "--key", str(tmp_path / "key.json"), "--roster", str(thin), "--stage1-sheet", str(path), "--receipts",
+               str(receipts), "--output-dir", str(tmp_path / "out"), "--allow-thin-roster"]
+    before = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
+    assert bh.main(release) == 0
+    after = datetime.datetime.now(datetime.timezone.utc)
+    assert "WARNING: stage 2 released on a thin roster" in capsys.readouterr().err
+    record = json.loads(receipts.read_text())
+    thin_record = record["thin_roster"][r0]
+    assert thin_record["thin_roster"] is True and thin_record["roster_counts"] == {"0": 1, "1": 1, "2": 0}
+    stamped = datetime.datetime.strptime(thin_record["released_utc"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
+    assert before <= stamped <= after                                                  # the release's own time, in UTC
+    assert record[r0] == hashlib.sha256(path.read_bytes()).hexdigest() and set(record) == {r0, "answers_sha256", "thin_roster"}
+    assert bh.main(release) == 0                                                       # run again: not a first release, nothing recorded anew
+    assert json.loads(receipts.read_text())["thin_roster"] == {r0: thin_record}
+    full = tmp_path / "full.json"                                                      # a full roster records nothing
+    full.write_text(json.dumps({rater_of(g, k): g for g in range(3) for k in range(2)}))
+    path2 = tmp_path / "two.csv"
+    path2.write_bytes(stage1_text(key, 1, rater_of(1, 1)))
+    assert bh.main([*release[:3], "--roster", str(full), "--stage1-sheet", str(path2), *release[7:]]) == 0
+    thin.write_text(json.dumps({rater_of(1, 1): 1, rater_of(1, 0): 1}))               # then a thin roster: released before, so no record
+    assert bh.main([*release[:3], "--roster", str(thin), "--stage1-sheet", str(path2), *release[7:]]) == 0
+    assert set(json.loads(receipts.read_text())["thin_roster"]) == {r0}
+
+
+def test_the_thin_roster_flag_keeps_every_other_refusal(tmp_path):
+    key = dict(bar_key(12, 3), negation_checkers=["c" * 64], excluded_raters=["e" * 64])
+    written_study(tmp_path, key)
+    receipts = tmp_path / "flag-receipts.json"
+
+    def release(reviewer, roster, group=0):
+        sheet = tmp_path / f"{reviewer[:4]}.csv"
+        sheet.write_bytes(stage1_text(key, group, reviewer))
+        thin = tmp_path / "flag-roster.json"
+        thin.write_text(json.dumps(roster))
+        return bh.main(["how2sign-stage2", "--key", str(tmp_path / "key.json"), "--roster", str(thin), "--stage1-sheet", str(sheet),
+                        "--receipts", str(receipts), "--output-dir", str(tmp_path / "out"), "--allow-thin-roster"])
+    r0 = rater_of(0, 0)
+    with pytest.raises(SystemExit, match="checker"):
+        release("c" * 64, {"c" * 64: 0})
+    with pytest.raises(SystemExit, match="excluded"):
+        release("e" * 64, {"e" * 64: 0})
+    with pytest.raises(SystemExit, match="not on the roster"):                        # a stranger
+        release(r0, {rater_of(1, 0): 1})
+    with pytest.raises(SystemExit, match="not on the roster"):                        # the wrong group
+        release(r0, {r0: 1})
+    assert not receipts.exists()
+    assert release(r0, {r0: 0}) == 0
+
+
+def test_the_score_report_discloses_thin_releases_and_counts_nothing_else(tmp_path):
+    key = bar_key(12, 3)
+    args, roster = written_study(tmp_path, key)
+    common = args + ["--roster", str(tmp_path / "roster.json")]
+    assert sh.main(common + ["--output", str(tmp_path / "plain.json")]) == 0
+    receipts = json.loads((tmp_path / "receipts.json").read_text())
+    r0 = rater_of(0, 0)
+    receipts["thin_roster"] = {r0: dict(thin_roster=True, roster_counts={"0": 1, "1": 0, "2": 0}, released_utc="2026-12-20T12:00:00Z")}
+    (tmp_path / "receipts.json").write_text(json.dumps(receipts))
+    assert sh.main(common + ["--output", str(tmp_path / "thin.json")]) == 0
+    plain, thin = (json.loads((tmp_path / f"{n}.json").read_text()) for n in ("plain", "thin"))
+    assert thin["disclosures"]["thin_roster_releases"] == {r0[:12]: receipts["thin_roster"][r0]}
+    disclosed = [p for p in thin["problems"] if p.get("disclosure")]
+    assert [(p["reviewer_sha256"], p["thin_roster"]) for p in disclosed] == [(r0, True)]
+    thin.pop("disclosures")
+    thin["problems"] = [p for p in thin["problems"] if not p.get("disclosure")]
+    assert thin == plain                                                               # every count, coverage and read unchanged
+    assert "disclosures" not in plain
 
 
 def test_excel_encodings_are_read_and_the_hash_stays_on_the_files_own_bytes():

@@ -221,7 +221,7 @@ Misunderstood items and the notes guide the next round. Free text enters trainin
 
 **Build:**
 - Avatar rendering of round-15 controls (§2c). State export, the How2Sign sentence packet mode and the pilot's word-format arms are built for the first rater read (§10), on test data only so far.
-- A way to print stage 2 pages from a rater's sheet. Today you copy the four sentences by hand, or from the sheet in a mail merge.
+- A way to print stage 2 pages from a rater's sheet. Today you copy the four sentences by hand, or from the sheet in a mail merge. For raters who answer in Excel, `rater_intake.py make-form2` builds their Part 2 form (§12).
 - A per-sentence comparison of the human scores with the instruments (protocol §7). The scorer does not do it.
 - Isolated-word packet mode.
 - Blank and mismatched systems in the packet builder.
@@ -374,3 +374,46 @@ xargs -I{} unzip -j train_rgb_front_clips.zip {} -d checker_clips < clip_names.t
 - `notes`: an answer that changed after reading, a clip that seemed cut off.
 
 Leave `sign`, `english` and `negation_words` as they are. Then hash the filled sheet with `shasum -a 256` and pass it to `how2sign-packet`. The checker's key goes into the study's key, and the tools refuse it as a rater.
+
+## 12. Self-paced raters: forms in and out
+
+Raters who work at their own pace answer in Excel, on videos named `Video 01` to `Video 60` in their order. `scripts/rater_intake.py` makes their forms and turns what comes back into the exact sheets §10's tools read. It sends nothing, writes nothing to R2, and never prints a name or email: from the private consent roster it reads only the reviewer key, the group and the role. Its messages name cells (B6, row 10) and kinds of value, never what a rater wrote, an item id or a key. Keep every file below in your private folder (here `<ops>` = `~/.sign-translator-ops/rater-read-1`), never in the repo.
+
+```
+PY=~/.venvs/sign-translator/bin/python; cd ~/src/Sign-Translator
+KEY=<ops>/pilot-packet/key/key.json; ROSTER=<ops>/consent/roster_private.json
+```
+
+**1. A new rater (after consent, with their code and group in the roster).**
+```
+$PY scripts/rater_intake.py make-form --key $KEY --roster-private $ROSTER --rater R02 --contact <your email> \
+  --videos-zip <ops>/pilot-packet/packet/group-<g>.zip --output-dir <ops>/delivery/R02
+```
+Share only the folder `Sign-Translator Part 1 (R02)` (form and videos), view-only, downloads off. The map, `R02_position_to_item_PRIVATE.csv`, stays with you. Each form carries its key's hash and group in its document properties, and a returned form must carry the same. R01's form was made by hand on 12-02 and carries none: this command makes the same form with the mark, and R01's returned Part 1 needs `--unmarked-form` on `stage1`, which refuses it for any other rater; Part 2 forms are always marked.
+
+**2. Part 1 comes back.** Save the attachment, as it came, to `<ops>/returns/R02/`. Then:
+```
+$PY scripts/rater_intake.py stage1 --key $KEY --roster-private $ROSTER --rater R02 \
+  --map <ops>/delivery/R02/R02_position_to_item_PRIVATE.csv --form "<ops>/returns/R02/<the returned file>.xlsx" --output-dir <ops>/returns
+```
+- **If it lists problems,** nothing was written. Each line names the cell and the question: a blank, a value that isn't on the list, "No" on a row that was answered anyway, rows that were moved or sorted, a formula or Excel error (typing `-NOT GO` makes one), a date or TRUE/FALSE, a number in a display format (50% stored as 0.5), or a look-alike letter or dash. Never guess an answer: ask the rater, fix a copy of the form with their answer, and run it again. Only case and spaces are tidied.
+- **If the rater stopped early,** add `--partial` with the empty rows' video positions (e.g. `--partial 58-60`): the answered rows go on, and Part 1 is final. **A seen video with no translation** needs `--allow-blank-translation <positions>`, only once the rater confirms they had no answer. A position named in either that doesn't fit is refused.
+- **If it passes,** it writes `stage1-R02.csv` (the packet's `sheet.csv` filled in, with the rater's key on every row) and `study_roster.json` (every rater with the same role, by key). It prints the exact `how2sign-stage2` command: run it. Stage 2 is then released and Part 1 is final. **`how2sign-stage2` refuses while any group has fewer than two raters on the roster**, and `stage1` says so ("Not yet"). With R01 alone that is every group. To release anyway, add `--allow-thin-roster` to the printed command (decided 2026-12-20): it prints a warning, and the receipt records `thin_roster` with the roster's counts per group and the time in UTC, at that rater's first release, and the score report lists it under `disclosures`. Scoring is otherwise unchanged: every read still needs two raters per group, and `--bar` still refuses a pilot key. Until stage 2 is released, Part 1 isn't final.
+
+**3. Part 2 goes out.**
+```
+$PY scripts/rater_intake.py make-form2 --key $KEY --roster-private $ROSTER --rater R02 \
+  --map <ops>/delivery/R02/R02_position_to_item_PRIVATE.csv --released <ops>/returns/stage2 \
+  --contact <your email> --output-dir <ops>/delivery/R02
+```
+Email `R02 Part 2 answer form.xlsx`: the videos the rater could see, the four sentences a-d, and a drop-down for the choice. `--released` takes the folder `how2sign-stage2` wrote to and finds this rater's file in it. Don't open that file in Excel: the next step needs it byte for byte.
+
+**4. Part 2 comes back.**
+```
+$PY scripts/rater_intake.py stage2 --key $KEY --roster-private $ROSTER --rater R02 \
+  --map <ops>/delivery/R02/R02_position_to_item_PRIVATE.csv --released <ops>/returns/stage2 \
+  --form "<ops>/returns/R02/<the returned Part 2>.xlsx" --output <ops>/returns/stage2-answers/R02.csv
+```
+It writes the released stage 2 CSV with `choice` filled, the same bytes you would get entering the letters yourself. A changed sentence, a choice that isn't a-d, or a blank is listed and nothing is written; `--partial <positions>` keeps those blanks blank if the rater stopped. Score as in §10, with `--roster <ops>/returns/study_roster.json` and `--stage1-receipts <ops>/returns/receipts.json`.
+
+**Refused outright:** another rater's or group's form or map, a form marked for another key, group or part, a damaged workbook, a map that doesn't match the key, a key that doesn't match its hash, the checker or an excluded rater (as the rater, or anywhere on the study roster), a CSV instead of the workbook, and any output file that already exists with other content.

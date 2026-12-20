@@ -16,3 +16,8 @@ report.json
 roster*.json
 receipts*.json
 passphrases*
+*.xlsx
+*_PRIVATE.csv
+stage1-*.csv
+stage2-*.csv
+study_roster*.json
