@@ -7013,3 +7013,24 @@ Report: `reports/phase3_local_tests.md`. Stored D20 reads only.
 To be re-read on W5's 24 fresh draws under a rule declared before they land (below).
 
 **Lever 3, join fit against likelihood: the two arms disagree.** margin0 resolves −0.009 nats per within-sentence SD [−0.017, −0.002]; top10 is unresolved. Re-read on W5's draws.
+
+### Levers 2 and 3 on W5's draws: declared (2026-12-20 19:24 UTC)
+
+Declared before any of W5's 24 draws exists. No W5 cache or arm has finished: the earliest is expected about 21:30 UTC. Report only for raters. C20, the reserve, test and c00 are not read.
+
+**Data.** W5's draws 9–32, D20, predicted timing. Decisions are on the arm W5 adopts, or on the official arm if none is adopted. All four arms are reported.
+
+**Lever 2: draw consensus.** The draws split into 3 disjoint groups of 8 (9–16, 17–24, 25–32). In each group, per sentence, consensus picks the draw whose composed motion is nearest the other seven. The distance is the frame-aligned mean joint distance, exactly as in `scripts/phase3/`. The scorer has no tuned parameter, so no split is needed.
+- **The statistic:** v1 likelihood margin over each form's own blank, consensus pick minus the group's mean draw, averaged over the 3 groups. Two-way bootstrap over sentences × groups, 10,000 resamples, seed 0.
+- **Candidate** for a declared read (with its K-times generation cost stated) only if all hold:
+  - the one-sided 97.5% lower bound exceeds **+0.010 nats**;
+  - BLEU's lower bound exceeds **−0.50**;
+  - recogniser v2 spotting's 95% lower bound exceeds **−0.02**.
+- **Closed** if the upper bound is below +0.010. Otherwise unresolved.
+- **Report only:** v1's own pick, as an upper bound.
+
+**Lever 3: join fit.** Within each sentence, across the 24 draws, regress v1 likelihood margin on join position discontinuity (z-scored within sentence). The slope's 95% interval is by bootstrap over sentences.
+- **Join-aware choice becomes a candidate** (an all-16-samples cache, about $3.5) only if the slope is negative with its upper bound below 0 on **both** the official arm and the adopted arm.
+- **Closed** if either slope is positive with its lower bound above 0. Otherwise unresolved.
+
+**Who runs it.** A local script on the stored W5 outputs, streaming, single process, capped at 4 GB. Run once, after W5's verdict.
