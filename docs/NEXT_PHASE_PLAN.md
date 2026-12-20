@@ -6989,7 +6989,7 @@ There is no motion-level fingerspelling today. The prior holds all 26 ASLLVD let
 
 Composition already reads at real monocular's likelihood. A new tokenizer could buy about 0.017 nats, at the cost of retraining both the tokenizer and the prior. A predicted-timing read is designed (about \$2–3, rule drafted) and stays behind levers 1 and 2.
 
-### Phase 3 local tests (2026-12-20, 20:30 UTC)
+### Phase 3 local tests (2026-12-20, 19:20 UTC)
 
 Report: `reports/phase3_local_tests.md`. Stored D20 reads only.
 - **Rebuild:** all 16 draw × arm compositions rebuilt locally, exactly as stored.
