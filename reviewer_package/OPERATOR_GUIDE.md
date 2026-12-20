@@ -389,7 +389,7 @@ KEY=<ops>/pilot-packet/key/key.json; ROSTER=<ops>/consent/roster_private.json
 $PY scripts/rater_intake.py make-form --key $KEY --roster-private $ROSTER --rater R02 --contact <your email> \
   --videos-zip <ops>/pilot-packet/packet/group-<g>.zip --output-dir <ops>/delivery/R02
 ```
-Share only the folder `Sign-Translator Part 1 (R02)` (form and videos), view-only, downloads off. The map, `R02_position_to_item_PRIVATE.csv`, stays with you. Each form carries its key's hash and group in its document properties, and a returned form must carry the same. R01's form was made by hand on 12-02 and carries none: this command makes the same form with the mark, and R01's returned Part 1 needs `--unmarked-form`.
+Share only the folder `Sign-Translator Part 1 (R02)` (form and videos), view-only, downloads off. The map, `R02_position_to_item_PRIVATE.csv`, stays with you. Each form carries its key's hash and group in its document properties, and a returned form must carry the same. R01's form was made by hand on 12-02 and carries none: this command makes the same form with the mark, and R01's returned Part 1 needs `--unmarked-form` on `stage1`, which refuses it for any other rater; Part 2 forms are always marked.
 
 **2. Part 1 comes back.** Save the attachment, as it came, to `<ops>/returns/R02/`. Then:
 ```

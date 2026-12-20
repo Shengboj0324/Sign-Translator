@@ -1,5 +1,6 @@
 """Self-paced rater forms (scripts/rater_intake.py): synthetic packets and forms only, never a real rater's data."""
 import csv
+import datetime
 import hashlib
 import io
 import json
@@ -311,6 +312,9 @@ def test_released_stage2_must_be_the_file_how2sign_stage2_wrote(study, capsys):
         ri.main(returned2("group1.xlsx", lambda sh: None, ri.form_mark(s["key"], 1, 2)))
     with pytest.raises(SystemExit, match="no mark"):
         ri.main(returned2("unmarked.xlsx", lambda sh: None, ""))
+    with pytest.raises(SystemExit) as no_flag:                                                # Part 2 has no --unmarked-form at all
+        ri.main([*returned2("unmarked.xlsx", lambda sh: None, ""), "--unmarked-form"])
+    assert no_flag.value.code == 2
     assert not any(p.name.endswith(".xlsx.csv") for p in tmp.iterdir())                       # nothing written on a refusal
     args = returned2("partial.xlsx", lambda sh: setattr(sh.cell(8, 6), "value", None))
     with pytest.raises(SystemExit, match="position 4 is named in --partial, but it is answered"):
@@ -338,6 +342,8 @@ SECRET = "SECRET-ANSWER-TEXT"
     ({**ANSWERS, 1: ("Yes", "x", "Statement", "No", None, 4, None)}, None, r"F5 \(Was a topic set up at the start\?\): blank"),
     ({**ANSWERS, 1: ("Yes", None, "Statement", "No", "No", 4, None)}, None, r"C5 \(What was signed\? \(English or gloss\)\): blank \(position 1\)"),
     ({**ANSWERS, 1: ("Yes", True, "Statement", "No", "No", 4, None)}, None, r"C5 .*: Excel turned this answer into TRUE/FALSE"),
+    ({**ANSWERS, 1: ("Yes", datetime.date(2026, 1, 2), "Statement", "No", "No", 4, None)}, None, r"C5 .*: Excel turned this answer into a date"),
+    ({**ANSWERS, 1: ("Yes", "x", "Statement", "No", "No", 4, datetime.time(1, 2))}, None, r"H5 .*: Excel turned this answer into a date"),
     ({**ANSWERS, 1: ("Yes", "=-NOT GO", "Statement", "No", "No", 4, None)}, None, r"C5 .*: holds a formula"),
     ({**ANSWERS, 1: ("Yes", "#NAME?", "Statement", "No", "No", 4, None)}, None, r"C5 .*: holds an Excel error value"),
     ({**ANSWERS, 1: ("Yes", "x", "Statement", "No", "No", "=4", None)}, None, r"G5 .*: holds a formula"),
@@ -393,6 +399,9 @@ def test_stage1_marks_and_damaged_workbooks(study):
         ri.main(stage1_args(s, unmarked, tmp / "in"))
     assert not (tmp / "in").exists()
     assert ri.main(stage1_args(s, unmarked, tmp / "in", "--unmarked-form")) == 0           # R01's hand-made form
+    with pytest.raises(SystemExit, match="only for R01's hand-made Part 1"):                 # nobody else's
+        ri.main(stage1_args(s, unmarked, tmp / "in-r02", "--unmarked-form", rater="R02"))
+    assert not (tmp / "in-r02").exists()
     good = fill(s["paths"]["form"], tmp / "good.xlsx")
     damaged = tmp / "damaged.xlsx"
     with zipfile.ZipFile(good) as source, zipfile.ZipFile(damaged, "w") as target:

@@ -65,6 +65,9 @@ PART2_INSTRUCTIONS = ("Part 2. Only the videos you could see in Part 1 are liste
                       "Your Part 1 answers stay as they were.")
 
 
+UNMARKED_RATER = "R01"           # the one form made by hand, before marks (2026-12-02): stage1 --unmarked-form takes it and nothing else
+
+
 class Refused(SystemExit):
     """A refusal with a plain message: nothing was written."""
 
@@ -198,8 +201,8 @@ def load_form(path: Path) -> Form:
 def check_mark(form: Form, key: dict, group: int, part: int, *, unmarked: bool) -> None:
     if not form.mark:
         if not unmarked:
-            raise Refused("this form carries no mark of its key and group. Only a form made before marks (R01's Part 1, made by hand on "
-                          "2026-12-02) lacks one: pass --unmarked-form only for such a form")
+            raise Refused(f"this form carries no mark of its key and group. Only {UNMARKED_RATER}'s Part 1, made by hand on 2026-12-02, "
+                          "lacks one: stage1 takes it with --unmarked-form")
         return
     if form.mark != form_mark(key, group, part):
         raise Refused(f"this form was made for another key, group or part (Part {part} of group {group} under this key was expected)")
@@ -638,6 +641,8 @@ def make_form(args) -> int:
 
 
 def stage1(args) -> int:
+    if args.unmarked_form and args.rater != UNMARKED_RATER:
+        raise Refused(f"--unmarked-form is only for {UNMARKED_RATER}'s hand-made Part 1: every other form carries its mark")
     key = load_key(args.key)
     rater = rater_entry(args.roster_private, args.rater, key)
     position_rows = load_map(args.map, key, rater["group"])
@@ -722,7 +727,7 @@ def stage2(args) -> int:
     partial = parse_positions(args.partial, len(position_rows), "--partial")
     form = load_form(args.form)
     check_title(form.values, args.rater, 2)
-    check_mark(form, key, rater["group"], 2, unmarked=args.unmarked_form)
+    check_mark(form, key, rater["group"], 2, unmarked=False)
     choices, problems = read_part2(form, mapped, rows, partial=partial)
     if not problems and not any(choices):
         problems.append(dict(cell="the form", issue="no choice is answered"))
@@ -744,7 +749,7 @@ def main(argv=None) -> int:
         p.add_argument("--key", type=Path, required=True, help="the packet's key/key.json")
         p.add_argument("--roster-private", type=Path, required=True, help="private consent roster {code: {reviewer_sha256, group, role, ...}}")
         p.add_argument("--rater", required=True, help="the rater's code, e.g. R01")
-    unmarked = "only for a form made before forms carried their key's mark (R01's hand-made Part 1)"
+    unmarked = f"{UNMARKED_RATER}'s hand-made Part 1 only (made 2026-12-02, before forms carried their key's mark); refused for any other rater"
     p = commands.add_parser("make-form", help="a rater's Part 1 form and private position map")
     common(p)
     p.add_argument("--contact", required=True, help="who the rater writes to with questions (on the form's help sheet)")
@@ -774,7 +779,6 @@ def main(argv=None) -> int:
     p.add_argument("--form", type=Path, required=True, help="the returned Part 2 .xlsx")
     p.add_argument("--output", type=Path, required=True, help="private: the filled stage 2 CSV")
     p.add_argument("--partial", metavar="POSITIONS", help="the rater stopped early: the blank choices, by video position")
-    p.add_argument("--unmarked-form", action="store_true", help=unmarked)
     p.set_defaults(run=stage2)
     args = parser.parse_args(argv)
     return args.run(args)
