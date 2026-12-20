@@ -33,9 +33,10 @@ N = 9
 JOB = ROOT / "runpod/fleet/path_read.sh"
 SHARD = f"{R.REPORTS}train_rgb_front_clips-shard-000-of-008.json"
 WORDS = [f"w{i}" for i in range(15)]
-# the real pair the adapter declares: nothing here adds to EQUIVALENT
+# the real layouts the adapter declares: nothing here adds to EQUIVALENT
 TWO_VIEW = ("two-view-triangulated-camera1-y-up", "sapiens-two-view-swing-ik-y-up-v1")
 MONOCULAR = ("camera-aligned-y-up-metres", "mediapipe-tasks-swing-ik-y-up-v1")
+SIGNAVATARS = ("signavatars-smplx-camera-y-up", "signavatars-smplx-fk-swing-ik-y-up-v1")      # W3's finger layout
 GROUP_NAMES = ("c01", "c03", "c05")
 CUT = (2, 22)        # a two-view clip's frames of its 24-frame monocular clip
 
@@ -509,7 +510,7 @@ def test_the_real_equivalence_conforms_a_clip_to_the_two_view_layout_with_its_va
     store = DirectoryStore(tmp_path / "s")
     raw = monocular_state(0)
     item = item_of(store, tmp_path, raw)
-    assert ((TWO_VIEW), {MONOCULAR}) == next(iter(layout_adapter.EQUIVALENT.items()))
+    assert layout_adapter.EQUIVALENT == {TWO_VIEW: {MONOCULAR, SIGNAVATARS}}
     ref = two_view_state(0, item["state_sha256"])
     clip, why = R.load_clip(store, item, template_state(), ref, ref.timestamps)
     assert why is None and clip.index == 0 and clip.sign == "s0"
