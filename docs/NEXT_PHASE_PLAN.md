@@ -6876,3 +6876,29 @@ No leakage was found, and How2Sign test, c00 and C20 were not read. Phase 1 is c
   - an `EQUIVALENT` entry in `layout_adapter`, with the pin in `tests/test_path_read.py` updated.
 
   The read itself is estimated at 1–2 L40S hours, about $1–3.
+
+### W5 variant read: declared (2026-12-20 15:03 UTC)
+
+The rule is `reports/w5_variant_rule.md`, declared now, before any of the 24 draws exists or any variant is read on an instrument.
+
+**The read.** Arms on D20 at predicted timing, each read on 24 fresh best-of-16 draws (draws 9–32, official recipe):
+- **official:** margin 0.1;
+- **V1:** margin 0;
+- **V2:** margin 0, squeeze cap 1.5;
+- **V3:** margin 0, squeeze cap 1.25.
+
+**What decides.** v1 decides, on two conditions:
+- likelihood margin non-inferior by 0.015 nats;
+- BLEU non-inferior by 0.50.
+
+Both are tested by a two-way bootstrap (draws × sentences) at 0.025/3, Bonferroni over three variants. There are two further conditions:
+- **(a) A floor:** all six wrist readings inside the pinned real-signer span.
+- **(d) A guard:** recogniser v2 spotting, with its 95% lower bound above −0.02.
+
+If several pass, the one adding the least length wins, then the higher likelihood. If none passes, the official form stays.
+
+**Before any variant runs:** each pod must first reproduce the stored a10 read exactly, in motion and environment.
+
+**Scope.** Report only for raters. C20, the reserve, How2Sign test and c00 are not read.
+
+**Code and cost.** Merge 2dc03f5, after three independent reviews. About $156 and 36 h on 4 × L40S ($4.36/h, under the $5/h cap).

@@ -1,14 +1,12 @@
-# W5 phase 2: declared rule for the variant read on D20 (DRAFT, final design)
+# W5 phase 2: declared rule for the variant read on D20
 
-**Status: DRAFT, not declared.** No clock time is written here; the coordinator stamps it under the owner's delegation.
+**Status: DECLARED 2026-12-20 15:03 UTC**, by the coordinator under the owner's delegation (owner rules of 2026-12-20: full autonomy, accuracy first). Written before any of the 24 draws exists and before any variant is read on instruments. Code: merge 2dc03f5 (branch commits 8e00f79 to 90981d2).
+
+**Reviews done before this declaration:** three independent passes on the code and this rule (go with fixes; all fixes applied; final pass on 90981d2: go after the 32-clip recheck fix), including the wrist span (definition identical to the arms' measure, bounds reproduced, judged a floor only) and a simulation of the two-way bootstrap's calibration.
 
 The design is the coordinator's decision: 24 fresh draws (9–32), likelihood margin 0.015 nats, BLEU margin 0.50, Bonferroni over the three variants, the recogniser spotting guard, and the a10 single draw as a reproduction check only.
 
-**Before any read:**
-- the stamp;
-- an independent review of this rule and of the code (`--core-squeeze-cap`, `runpod/fleet/w5_variants.sh`, `scripts/w5_variant_verdict.py`);
-- an independent review of the wrist span named in (a);
-- `W5_DECLARED` set in the job file to the plan commit that declares it.
+**Before any read (all done except the last, which follows this commit):** the stamp; independent reviews of this rule, the code and the wrist span; `W5_DECLARED` set in the job file to the commit that declares this rule.
 
 Evaluation only: nothing trains. The only generation is the 24 word caches, made with the official recipe.
 
