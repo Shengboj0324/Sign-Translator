@@ -4,9 +4,11 @@
 #   SMOKE=1 bash runpod/fleet/w3_read.sh                      the smoke only: 5 c02 train clips through every step and instrument
 #   W3_DECLARED=<sha256 of reports/w3_read_rule.md> bash runpod/fleet/w3_read.sh    the smoke, then D20
 #
-# Request ONE NVIDIA L40S (the mirror's and v1's stored forms were read on one; `inputs` refuses any other type), at most $5/h all in. BUDGET_SECONDS (default 3 h) bounds the whole job: at the L40S's
-# ~$0.86/h that is under $3. A full run refuses unless W3_DECLARED is the SHA-256 of the committed, non-draft rule (`preflight`).
-# Per instrument: its anchors, then its control (a miss voids that instrument's read, status 3, and no SignAvatars form follows on it), then the SignAvatars forms, then its merge and check.
+# Request ONE NVIDIA L40S (the mirror's and v1's stored forms were read on one; `inputs` refuses any other type), at most $5/h all in. BUDGET_SECONDS (default 3 h) is checked before every step; a step
+# started just under it can run READ_TIMEOUT (1 h) more, so the worst case is 4 h, about $3.50 at the L40S's ~$0.86/h. A full run refuses unless W3_DECLARED is the SHA-256 of the committed, non-draft rule.
+# v1 reads first. Per instrument: anchors, then its control (a miss voids that instrument's read, status 3, and no SignAvatars form follows on it), then the SignAvatars forms, merge and check.
+# A void v1 stops the job (status 3): v1's category decides, so nothing follows. A void or failed parent or mirror is recorded and the job goes on: v1's verdict is still made, the other instrument is
+# reported void (or failed), and the job ends with status 3 (void) or 1 (failed) after uploading, so the operator sees it.
 # SignAvatars and SMPL-X are licensed: they are fetched to $W/sa on this pod's disk, converted there, and never uploaded (`upload` takes only $W/out). The pod is deleted after the job.
 # Outputs are write-once under $D; a failure uploads the work so far to $D/partial/<UTC>/. Ends with W3-READ-DONE <status> (0 done, 1 failed, 2 the smoke stopped the job, 3 a read is void: do not retry).
 [ -f "${R2ENV:-/root/r2env.sh}" ] && source "${R2ENV:-/root/r2env.sh}"
@@ -23,6 +25,7 @@ DEV=${DEVICE:-cuda}
 T=scripts/w3_read.py
 EXPECT_GPU=${EXPECT_GPU:-NVIDIA L40S}
 INSTRUMENTS=${INSTRUMENTS:-v1 parent mirror}
+[ "${INSTRUMENTS%% *}" = v1 ] || { echo "ALERT v1 must read first"; echo "W3-READ-DONE 1"; exit 1; }
 WRIST=${WRIST:-0}
 BUDGET_SECONDS=${BUDGET_SECONDS:-10800}
 STEP_TIMEOUT=${STEP_TIMEOUT:-1800}
@@ -112,14 +115,28 @@ run preflight --final-key "$D/verdict.json" --void-prefix "$D/void" --declared-s
 R=$W/out/d20
 guard || done_ 1
 run convert --sa-dir "$W/sa" $WRIST_FLAG || { alert "conversion failed"; done_ 1; }
+run conversion-summary --sa-dir "$W/sa" --output-file "$R/conversion.json" || { alert "conversion summary failed"; done_ 1; }      # hashes and counts only
 reports=()
+voids=()
+failed=0
 for name in $INSTRUMENTS; do
   instrument "$name" "$R/$name" "$W/sa" "" "$R/report-$name.json"
   status=$?
-  [ "$status" = 0 ] || done_ "$status"
-  reports+=("$R/report-$name.json")
+  if [ "$status" = 0 ]; then
+    reports+=("$R/report-$name.json")
+  elif [ "$name" = v1 ]; then
+    alert "v1's read did not finish (status $status): v1 decides, so nothing follows"
+    done_ "$status"
+  elif [ "$status" = 3 ]; then
+    alert "$name's read is void: reported void, v1's verdict stands"
+    voids+=("$name")
+  else
+    alert "$name's read failed (status $status): reported failed, v1's verdict stands"
+    failed=1
+  fi
 done
-run verdict --reports "${reports[@]}" --output-file "$R/verdict.json" || { alert "verdict failed"; done_ 1; }
+run verdict --reports "${reports[@]}" --void ${voids[@]+"${voids[@]}"} --output-file "$R/verdict.json" || { alert "verdict failed"; done_ 1; }
 run upload --out-dir "$R" --prefix "$D" || { alert "upload failed"; done_ 1; }
 step echo "spent $(( $(date +%s) - STARTED )) s of $BUDGET_SECONDS"
-done_ 0
+[ "${#voids[@]}" = 0 ] || done_ 3
+done_ "$failed"

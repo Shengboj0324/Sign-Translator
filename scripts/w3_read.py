@@ -3,18 +3,20 @@
 **The rule is ``reports/w3_read_rule.md``** (drafted as ``reports/w3_read_rule_DRAFT.md``). A declared read refuses to start unless that file exists, says nothing of a draft, and its SHA-256 is the one the job is given (``W3_DECLARED``). The reading, the categories and what each leads to are fixed there, before any read; this code computes them (``category``, ``instrument_verdict``, ``leads``) and changes none of them.
 
 **Forms**, each instrument on the same clips (D20's 500 sentences, each at its own true length, as the stored path reads were), the body always the monocular path's:
-- anchors: ``real_two_view``, ``blank`` (the two-view clip's length), ``real_monocular``, ``nearest_two_view``, ``nearest_monocular``, built exactly as ``symmetric_ft.build_form`` built them for the mirror and ``path_read`` for v1;
+- anchors: ``real_two_view``, ``blank`` (the two-view clip's length), ``real_monocular``, ``nearest_two_view``, ``nearest_monocular``, ``still_two_view``, ``still_monocular``, built exactly as ``symmetric_ft.build_form`` built them for the mirror and ``path_read`` for v1;
 - ``real_signavatars``: the monocular state with SignAvatars' fingers (``signavatars.signavatars_state``, smoothed stream), conformed and at 24 fps as ``path_read.load_clip`` conforms a monocular clip;
-- ``nearest_signavatars``: that state nearest-filled (``tok_v1.cap_form("v0_nearest_fill")``), the marks-free form the primary measure rests on;
+- ``nearest_signavatars``: that state nearest-filled (``tok_v1.cap_form("v0_nearest_fill")``), the marks-free form the primary measure rests on; ``still_signavatars``, its middle frame held (``path_parts.held_still``), for the still-pose margin, report only;
 - controls: ``real_signavatars_monocular_thumb`` (the thumb, which SignAvatars' fit holds almost still, from monocular) and ``real_signavatars_unsmoothed`` (the per-frame fit: the calm-finger control);
 - optional (``--wrist``): ``real_signavatars_wrist``, SignAvatars' palm against the monocular forearm.
 
 **Inputs, pinned.** SignAvatars' pickles are read by exact zip member and held to the 500 SHA-256 values of ``scripts/w3/signavatars_d20_sha256.json`` (itself pinned here); the SMPL-X model by exact member of its zip and its SHA-256. Conversion runs in the job (``convert``) onto the pod's local disk, outside every uploaded folder: **no converted state is written to R2.** Nothing reads C20, the reserve or How2Sign test: the list is ``s2_lib``'s D20 (or a smoke's c02 train clips), and ``path_read``'s lookup refuses c00 and any other partition.
 
-**Controls, per instrument, before any SignAvatars form is read** (``control``; a miss voids that instrument's read, status 3):
-- v1: real two-view and blank against the pinned canary (``tok_probes.canary_read``), and real monocular 2.849, nearest two-view 4.621 and nearest monocular 2.653 BLEU within 0.05 (the path read);
-- parent: real two-view 2.130, nearest two-view 2.207 and blank 1.058 BLEU within 0.05 (``parent_comp.PLAN``);
-- mirror: its five anchors against its stored report's values and stored forms, by full hashes (``parent_controls.mirror_misses``).
+**Controls, per instrument, before any SignAvatars form is read** (``control``; a miss voids that instrument's read, status 3). Every comparison is exact: hypotheses and per-clip NLL against hash-pinned stored forms (``parent_lib.same_read``'s limits), clip by clip:
+- v1: real two-view and blank against the pinned canary; real two-view, blank, nearest two-view and nearest monocular against the parts job's forms, real monocular against the path read's (``c0af37f3``), still two-view against the sensitivity ladder's (``a5ed3195``), and nearest two-view against ``tok_v1``'s ``v0_nearest_fill`` (``e1bfd0ac``);
+- parent: real two-view, blank, nearest two-view and still two-view against the parts job's parent forms (``parent_lib.STORED_PARENT``);
+- mirror: its seven anchors against its stored report's values and stored forms (``parent_controls.mirror_misses``).
+
+**Order and voids.** v1 reads first and its category decides. A void parent or mirror read is reported void and stops nothing: v1's verdict stands. A void v1 read decides nothing.
 
     python scripts/w3_read.py preflight --out-dir W --final-key K --void-prefix V --declared-sha SHA
     python scripts/w3_read.py convert --sa-dir W/sa [--smoke-train 5]
@@ -46,6 +48,8 @@ sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 
 import parent_comp as C  # noqa: E402
 import parent_controls as PC  # noqa: E402
+import parent_lib as Q  # noqa: E402
+import path_parts as PP  # noqa: E402
 import path_read as R  # noqa: E402
 import s2_lib as L  # noqa: E402
 import symmetric_ft as SYM  # noqa: E402
@@ -67,19 +71,17 @@ SMPLX_MEMBER = "models/smplx/SMPLX_NEUTRAL.npz"
 SMPLX_SHA = "376021446ddc86e99acacd795182bbef903e61d33b76b9d8b359c2b0865bd992"
 SMPLX_CEILING = 200 * 2 ** 20
 INSTRUMENT_NAMES = ("v1", "parent", "mirror")
-ANCHORS = ("real_two_view", "blank", "real_monocular", "nearest_two_view", "nearest_monocular")
+ANCHORS = ("real_two_view", "blank", "real_monocular", "nearest_two_view", "nearest_monocular", "still_two_view", "still_monocular")
 VARIANTS = dict(real_signavatars=dict(stream="smplx", thumb="signavatars", wrist=False),
                 real_signavatars_monocular_thumb=dict(stream="smplx", thumb="monocular", wrist=False),
                 real_signavatars_unsmoothed=dict(stream="unsmooth_smplx", thumb="signavatars", wrist=False),
                 real_signavatars_wrist=dict(stream="smplx", thumb="signavatars", wrist=True))
-SA_FORMS = ("real_signavatars", "nearest_signavatars", "real_signavatars_monocular_thumb", "real_signavatars_unsmoothed")
+SA_FORMS = ("real_signavatars", "nearest_signavatars", "still_signavatars", "real_signavatars_monocular_thumb", "real_signavatars_unsmoothed")
 WRIST_FORM = "real_signavatars_wrist"
 FORMS = ANCHORS + SA_FORMS + (WRIST_FORM,)
 CANDIDATES = C.CANDIDATES
-CONTROL_BLEU = dict(v1=dict(real_monocular=2.849, nearest_two_view=4.621, nearest_monocular=2.653),
-                    parent=dict(real_two_view=C.PLAN["real_bleu"], nearest_two_view=C.PLAN["nearest_bleu"], blank=C.PLAN["blank_bleu"]))
-MIRROR_CONTROL = ("real_two_view", "real_monocular", "nearest_two_view", "nearest_monocular", "blank")
-BLEU_TOLERANCE = P.CANARY["bleu_tolerance"]
+PARENT_CONTROL = C.ANCHORS                     # real_two_view, blank, nearest_two_view, still_two_view: the parts job's parent forms
+MIRROR_CONTROL = PC.MIRROR_ANCHORS
 BOOT = 2000
 # The categories, fixed in the rule before any read: the SignAvatars form's position between the monocular form (0) and
 # the two-view form (1) of the same kind, on one instrument and one metric, with a paired 95% bootstrap interval.
@@ -87,7 +89,9 @@ TWO_VIEW_LIKE, MONOCULAR_LIKE = 2 / 3, 1 / 3
 PAIRS = dict(marks_free=("nearest_signavatars", "nearest_monocular", "nearest_two_view"),
              marked=("real_signavatars", "real_monocular", "real_two_view"))
 CONTROLS = dict(thumb="real_signavatars_monocular_thumb", calm_fingers="real_signavatars_unsmoothed", wrist=WRIST_FORM)
-METRICS = ("bleu", "likelihood_minus_blank")
+METRICS = ("bleu", "likelihood_minus_blank")      # the declared metrics
+STILL_OF = dict(real_two_view="still_two_view", nearest_two_view="still_two_view", real_monocular="still_monocular", nearest_monocular="still_monocular")
+BONFERRONI = 1 - .05 / 3                           # three instruments: report only
 SHARED_FLOOR = 475
 NOT_DECIDED = "report only: the categories are the declared rule's, computed here; nothing trains and no target moves"
 
@@ -173,7 +177,6 @@ def convert_clip(raw_state, clip, model, variants) -> dict:
 def run_convert(args) -> int:
     """Every listed clip's SignAvatars states onto ``--sa-dir`` (local disk: the job never uploads it), with a hash index."""
     from evaluate_text_to_motion import load_state
-    from signtranslator.data_engineering.signavatars import read_clip
     from train_text_to_motion import make_store
     P.check_pins()
     R.check_smoke(args.smoke_train)
@@ -200,7 +203,7 @@ def run_convert(args) -> int:
                     raise SystemExit(f"{sign}: no SignAvatars member, though D20 is pinned whole")
                 index["lost"].append(R.lost_clip(sign, "no_signavatars_member"))
                 continue
-            clip = read_clip(raw, expected_sha256=pins.get(sign))
+            clip = member_clip(raw, sign, pins, declared)
             state = load_state(store, item["state_key"], item["state_sha256"])
             row = dict(sign=sign, index=item["index"], member_sha256=clip.sha256, monocular_sha256=item["state_sha256"], states={}, reports={})
             for variant, (sa_state, report) in convert_clip(state, clip, model, variants).items():
@@ -213,6 +216,18 @@ def run_convert(args) -> int:
             index["clips"][sign] = row
     P.write_report_once(index_path, index)
     print(json.dumps(dict(converted=len(index["clips"]), lost=len(index["lost"]), variants=list(variants), declared_read=declared)), flush=True)
+    return 0
+
+
+def run_conversion_summary(args) -> int:
+    """The conversion index as hashes and counts only, for upload beside the reports: no state, no SignAvatars or SMPL-X value."""
+    index = json.loads((Path(args.sa_dir) / "index.json").read_bytes())
+    clips = {sign: dict(member_sha256=row["member_sha256"], monocular_sha256=row["monocular_sha256"], state_sha256=row["states"],
+                        counts={v: {k: r[k] for k in r if k.endswith("frames") or k == "rows"} for v, r in row["reports"].items()}) for sign, row in index["clips"].items()}
+    summary = dict(kind=f"{PROBE}-conversion-summary", local_states_uploaded=False, declared_read=index["declared_read"], list=index["list"], code_digest=index["code_digest"], model_sha256=index["model_sha256"],
+                   variants=index["variants"], lost=index["lost"], clips=clips, pins_sha256=SA_PINS_SHA)
+    L.write_once(None, None, args.output_file, summary)
+    print(json.dumps(dict(conversion_summary=args.output_file, clips=len(clips))), flush=True)
     return 0
 
 
@@ -262,11 +277,39 @@ def form_names(which: str, wrist: bool) -> list[str]:
 
 
 def build_sa_form(name: str, sa_dir: Path, index: dict, records, refs, template, tokenizer) -> tuple[list[int], list, list]:
-    variant = "real_signavatars" if name == "nearest_signavatars" else name
+    variant = "real_signavatars" if name in ("nearest_signavatars", "still_signavatars") else name
     kept, states = sa_states(sa_dir, index, records, refs, template, variant)
     if name == "nearest_signavatars":
         return kept, [T.cap_form("v0_nearest_fill", s, tokenizer) for s in states], states
+    if name == "still_signavatars":
+        return kept, [PP.held_still(T.cap_form("v0_nearest_fill", s, tokenizer)) for s in states], states
     return kept, states, states
+
+
+def require_control(declared: bool, names, out_dir: Path, instrument: str) -> None:
+    """A declared read reads no SignAvatars form on an instrument without that instrument's passed control of this code."""
+    if declared and any(n not in ANCHORS for n in names):
+        passed_control(out_dir, instrument)
+
+
+def check_every_clip(name: str, kept, records, declared: bool) -> None:
+    if declared and len(kept) != len(records):
+        raise SystemExit(f"{name}: {len(kept)} of {len(records)} D20 clips; every form reads every clip")
+
+
+def member_clip(raw: bytes, sign: str, pins: dict, declared: bool):
+    """A SignAvatars clip from its member's bytes; on a declared read its hash must be the pinned one."""
+    from signtranslator.data_engineering.signavatars import read_clip
+    if declared and sign not in pins:
+        raise SystemExit(f"{sign}: no pinned SignAvatars hash")
+    return read_clip(raw, expected_sha256=pins[sign] if declared else None)
+
+
+def check_voids(store, void_prefix: str, digest: str) -> None:
+    for name in INSTRUMENT_NAMES:
+        key = f"{void_prefix.rstrip('/')}/{name}-{digest}.json"
+        if store.exists(key):
+            raise SystemExit(f"{key}: this code's read of {name} is void; a rerun needs new code")
 
 
 def passed_control(out_dir: Path, instrument: str) -> dict:
@@ -296,8 +339,7 @@ def run_read(args) -> int:
     records, declared, described = L.open_read_list(store, args.smoke_train)
     R.check_lookup_records(records, declared)
     digest, place = code_digest(), P.environment()
-    if declared and any(n not in ANCHORS for n in names):
-        passed_control(out_dir, args.instrument)
+    require_control(declared, names, out_dir, args.instrument)
     texts, signs, groups = [r["text"] for r in records], [r["sign"] for r in records], [r["signer_component"] for r in records]
     refs = L.load_states(store, records)
     clips, template, index = [], None, None
@@ -308,7 +350,7 @@ def run_read(args) -> int:
     if any(n not in ANCHORS for n in names):
         template = template or R.load_template(store)
         index = load_sa_index(Path(args.sa_dir), declared)
-    tokenizer = L.load_tokenizer(store) if any(n.startswith("nearest") for n in names) else None
+    tokenizer = L.load_tokenizer(store) if any(n.startswith(("nearest", "still")) for n in names) else None
     candidates = M.retrieval_candidates(len(texts), CANDIDATES, seed=0)
     reader = PC.load_instrument(args.instrument, store, args)
     for name in names:
@@ -317,8 +359,7 @@ def run_read(args) -> int:
             kept, states, masks = SYM.build_form(name, refs, clips, tokenizer)
         else:
             kept, states, masks = build_sa_form(name, Path(args.sa_dir), index, records, refs, template, tokenizer)
-        if declared and len(kept) != len(records):
-            raise SystemExit(f"{name}: {len(kept)} of {len(records)} D20 clips; every form reads every clip")
+        check_every_clip(name, kept, records, declared)
         built = time.time()
         raw = reader.read(states, texts, candidates[kept], group=args.nll_group)
         validity = [R.part_validity(s) for s in states]
@@ -335,18 +376,65 @@ def run_read(args) -> int:
 
 # ---- controls ------------------------------------------------------------------------------------------------------------------
 
-def bleu_misses(reads: dict, values: dict) -> tuple[dict, list[str]]:
+def aligned_same_read(read: dict, stored: dict) -> dict:
+    """``parent_lib.same_read``, clip by clip, after putting the stored form in this read's order; another set of clips refuses (a miss)."""
+    if sorted(read["signs"]) != sorted(stored["signs"]):
+        raise SystemExit(f"{read.get('form')}: the stored read holds other clips")
+    where = {s: i for i, s in enumerate(stored["signs"])}
+    pick = [where[s] for s in read["signs"]]
+    ordered = dict(stored, signs=read["signs"], references=[stored["references"][i] for i in pick], hypotheses=[stored["hypotheses"][i] for i in pick], nll=[stored["nll"][i] for i in pick])
+    return Q.same_read(read, ordered)
+
+
+def compare(reads: dict, stored: dict, pairs) -> tuple[dict, list[str]]:
+    """Each (this read's form, stored form name) pair through ``aligned_same_read``; a refusal is a miss."""
     rows, misses = {}, []
-    for name, value in values.items():
-        bleu = M.bleu_ci_fast(reads[name]["hypotheses"], reads[name]["references"])[0]
-        rows[name] = dict(bleu=bleu, stored_bleu=value, bleu_gap=round(abs(bleu - value), 4))
-        if rows[name]["bleu_gap"] > BLEU_TOLERANCE:
-            misses.append(f"{name} reads BLEU {bleu}, not the stored {value}")
+    for mine, theirs in pairs:
+        label = mine if mine == theirs else f"{mine}~{theirs}"
+        try:
+            rows[label] = aligned_same_read(reads[mine], stored[theirs])
+        except SystemExit as error:
+            rows[label] = dict(misses=[str(error)])
+        misses += [f"{label} {m}" for m in rows[label]["misses"]]
+    return rows, misses
+
+
+def stored_for(instrument: str, store) -> dict:
+    """The hash-pinned stored forms an instrument's control compares with (a pin failure stops with status 1, nothing voided)."""
+    if instrument == "v1":
+        out = PC.load_v1_stored(store)
+        key, sha = T.STORED_FORMS["v0_nearest_fill"]
+        raw = store.get(key)
+        P.check_sha(raw, sha, key)
+        out["tok_v1_v0_nearest_fill"] = json.loads(raw)
+        return out
+    if instrument == "parent":
+        return {name: Q.stored_form(store, Q.STORED_PARENT, name) for name in PARENT_CONTROL}
+    PC.load_mirror_report(store)
+    return {name: PC.load_mirror_form(store, name) for name in MIRROR_CONTROL}
+
+
+def control_rows(instrument: str, reads: dict, stored: dict, canary_report: dict | None = None, mirror_report: dict | None = None) -> tuple[dict, list[str]]:
+    """Every exact comparison of an instrument's control and its misses. Pure: the stores are read by the caller."""
+    if instrument == "v1":
+        try:
+            canary = P.canary_read(dict(real=reads["real_two_view"], blank=reads["blank"]), canary_report)
+        except SystemExit as error:
+            canary = dict(misses=[str(error)])
+        pairs = [(n, n) for n in ("real_two_view", "blank", "nearest_two_view", "nearest_monocular", "real_monocular", "still_two_view")] + [("nearest_two_view", "tok_v1_v0_nearest_fill")]
+        rows, misses = compare(reads, stored, pairs)
+        return dict(rows, canary=canary), [f"canary {m}" for m in canary["misses"]] + misses
+    if instrument == "parent":
+        return compare(reads, stored, [(n, n) for n in PARENT_CONTROL])
+    rows, misses = {}, []
+    for name in MIRROR_CONTROL:
+        rows[name], missed = PC.mirror_misses(reads[name], name, stored[name], mirror_report["forms"][name]["bleu"])
+        misses += missed
     return rows, misses
 
 
 def run_control(args) -> int:
-    """Exit 3, voiding this instrument's read, unless its anchors reproduce their stored reads. A smoke compares nothing and says so."""
+    """Exit 3, voiding this instrument's read, unless its anchors reproduce their stored reads exactly. A smoke compares nothing and says so."""
     from train_text_to_motion import make_store
     P.check_pins()
     PC.check_instrument(args.instrument)
@@ -360,23 +448,15 @@ def run_control(args) -> int:
         print(json.dumps(result), flush=True)
         return 0
     digest, place = P.check_same_run(reads, f"{args.instrument}'s anchors")
+    stored = stored_for(args.instrument, store)
+    canary_report = mirror_report = None
     if args.instrument == "v1":
         raw = store.get(P.CANARY_REPORT)
         P.check_sha(raw, P.CANARY_REPORT_SHA, P.CANARY_REPORT)
-        try:
-            canary = P.canary_read(dict(real=reads["real_two_view"], blank=reads["blank"]), json.loads(raw))
-        except SystemExit as error:
-            canary = dict(misses=[str(error)])
-        rows, misses = bleu_misses(reads, CONTROL_BLEU["v1"])
-        rows, misses = dict(rows, canary=canary), canary["misses"] + misses
-    elif args.instrument == "parent":
-        rows, misses = bleu_misses(reads, CONTROL_BLEU["parent"])
-    else:
-        report = PC.load_mirror_report(store)
-        rows, misses = {}, []
-        for name in MIRROR_CONTROL:
-            rows[name], missed = PC.mirror_misses(reads[name], name, PC.load_mirror_form(store, name), report["forms"][name]["bleu"])
-            misses += missed
+        canary_report = json.loads(raw)
+    if args.instrument == "mirror":
+        mirror_report = PC.load_mirror_report(store)
+    rows, misses = control_rows(args.instrument, reads, stored, canary_report, mirror_report)
     result = dict(instrument=args.instrument, stored=rows, misses=misses, reproduced=not misses, code_digest=digest, environment=place)
     if not (out / "control.json").exists():
         P.write_report_once(out / "control.json", result)
@@ -405,13 +485,26 @@ def metric_draws(reads: dict, idx: np.ndarray) -> dict:
     """{metric: {form: (point, draws)}} under one joint bootstrap ``idx`` over clips. Likelihood is each clip's NLL under blank minus under the form (nats, own reference), averaged."""
     refs = reads["real_two_view"]["references"]
     blank = np.asarray(reads["blank"]["nll"])[:, 0]
-    out = dict(bleu={}, likelihood_minus_blank={})
+    out = dict(bleu={}, likelihood_minus_blank={}, likelihood_minus_still={})
     for name, read in reads.items():
         stats = M.bleu_statistics(read["hypotheses"], refs)
         out["bleu"][name] = (float(M.bleu_from_statistics(stats.sum(0))), M.bleu_from_statistics(stats[idx].sum(1)))
         d = M.delta_nll(blank, np.asarray(read["nll"])[:, 0])
         out["likelihood_minus_blank"][name] = (float(d.mean()), d[idx].mean(1))
+        still = still_of(name)
+        if still in reads and still != name:
+            ds = M.delta_nll(np.asarray(reads[still]["nll"])[:, 0], np.asarray(read["nll"])[:, 0])
+            out["likelihood_minus_still"][name] = (float(ds.mean()), ds[idx].mean(1))
     return out
+
+
+def still_of(name: str) -> str | None:
+    """The still pose a form's still-pose margin is taken over: its own path's (report only)."""
+    if name in STILL_OF:
+        return STILL_OF[name]
+    if name.startswith(("real_signavatars", "nearest_signavatars")):
+        return "still_signavatars"
+    return None
 
 
 def position(draws: dict, form: str, low: str, high: str) -> dict:
@@ -420,15 +513,20 @@ def position(draws: dict, form: str, low: str, high: str) -> dict:
     with np.errstate(divide="ignore", invalid="ignore"):
         share = (fd - lod) / (hid - lod)
     gap = hid - lod
-    return dict(point=round((f - lo) / (hi - lo), 4) if hi != lo else None, ci95=quantiles(share), ci983=quantiles(share, 1 - .05 / 3),
+    return dict(point=round((f - lo) / (hi - lo), 4) if hi != lo else None, ci95=quantiles(share), ci983=quantiles(share, BONFERRONI),
                 gap=dict(point=round(hi - lo, 5), ci95=quantiles(gap)), form_minus_low=dict(point=round(f - lo, 5), ci95=quantiles(fd - lod)),
                 high_minus_form=dict(point=round(hi - f, 5), ci95=quantiles(hid - fd)))
 
 
+def gap_resolved(gap) -> bool:
+    """The two-view minus monocular gap's interval excludes zero, in either direction: the share is defined both ways (the mirror reads monocular above two-view)."""
+    return gap is not None and (gap[0] > 0 or gap[1] < 0)
+
+
 def category(row: dict, ci: str = "ci95") -> str:
-    """The declared categories for one position: no resolved gap, or no interval, is unresolved; lower bound at or above 2/3 is two-view-like; upper bound at or below 1/3 is monocular-like; an interval inside (0, 1) is between; anything else is unresolved."""
+    """The declared categories for one position: an unresolved gap, or no interval, is unresolved; lower bound at or above 2/3 is two-view-like; upper bound at or below 1/3 is monocular-like; an interval inside (0, 1) is between; anything else is unresolved."""
     gap, interval = row["gap"]["ci95"], row[ci]
-    if gap is None or interval is None or row["point"] is None or not gap[0] > 0:
+    if interval is None or row["point"] is None or not gap_resolved(gap):
         return "unresolved"
     lower, upper = interval
     if lower >= TWO_VIEW_LIKE:
@@ -475,21 +573,24 @@ LEADS = {
 }
 
 
-def leads(verdicts: dict) -> dict:
-    """What v1's category leads to, per the declared rule; the parent and the mirror stand beside it and move nothing alone."""
+def leads(verdicts: dict, void=()) -> dict:
+    """What v1's category leads to, per the declared rule; the parent and the mirror stand beside it and move nothing alone. A void parent or mirror is reported void and changes nothing; a void v1 decides nothing."""
     v1 = verdicts.get("v1")
-    if v1 is None:
-        return dict(decision=None, reason="v1 was not read or its read is void: nothing follows; the rule's route for a void read is a rerun with new code and a recorded cause")
+    if v1 is None or "v1" in void:
+        return dict(decision=None, void=sorted(void), reason="v1 was not read or its read is void: nothing follows; the rule's route for a void read is a rerun with new code and a recorded cause")
     route = LEADS[v1["category"]]
     if v1["category"] == "two-view-like" and v1["smoothness_sensitive"]:
         route += " The calm-finger control falls in another category: part of this may be smoothness, so it counts toward W7 only if W4 is clear."
-    beside = {k: verdicts[k]["category"] for k in ("parent", "mirror") if k in verdicts}
+    beside = {k: verdicts[k]["category"] for k in ("parent", "mirror") if k in verdicts and k not in void}
     notes = []
     if beside.get("parent") and beside["parent"] != v1["category"]:
         notes.append("The parent reads otherwise than v1: v1's fit to two-view keypoints is part of what v1 reads.")
     if beside.get("mirror") == "monocular-like":
         notes.append("The mirror, trained on the monocular path, places SignAvatars hands with monocular: expected of its fit, not evidence on content.")
-    return dict(decision=v1["category"], route=route, beside=beside, notes=notes)
+    for name in sorted(set(void) - {"v1"}):
+        beside[name] = "void"
+        notes.append(f"{name}'s control failed: its read is void and reported as such; v1's category stands.")
+    return dict(decision=v1["category"], route=route, beside=beside, notes=notes, void=sorted(void))
 
 
 def restrict(read: dict, signs: list[str]) -> dict:
@@ -507,11 +608,13 @@ def positions_of(reads: dict, idx: np.ndarray) -> tuple[dict, dict]:
     out = {}
     for pair, (form, low, high) in PAIRS.items():
         out[pair] = {m: position(draws[m], form, low, high) for m in METRICS}
+        if all(f in draws["likelihood_minus_still"] for f in (form, low, high)):
+            out[pair]["likelihood_minus_still"] = dict(position(draws["likelihood_minus_still"], form, low, high), report_only=True)
     for kind, form in CONTROLS.items():
         if form in reads:
             out[kind] = {m: position(draws[m], form, "real_monocular", "real_two_view") for m in METRICS}
             out[kind]["minus_main"] = {m: dict(point=round(draws[m][form][0] - draws[m]["real_signavatars"][0], 5), ci95=quantiles(draws[m][form][1] - draws[m]["real_signavatars"][1])) for m in METRICS}
-    points = {m: {f: round(v[0], 5) for f, v in draws[m].items()} for m in METRICS}
+    points = {m: {f: round(v[0], 5) for f, v in draws[m].items()} for m in (*METRICS, "likelihood_minus_still")}
     return out, points
 
 
@@ -576,7 +679,12 @@ def run_merge(args) -> int:
 def run_verdict(args) -> int:
     """The three instruments' categories side by side and what v1's leads to, per the declared rule."""
     L.refuse_existing(None, None, args.output_file)
-    reports = [json.loads(Path(p).read_text()) for p in args.reports]
+    reports = [json.loads(Path(p).read_text()) for p in args.reports or []]
+    void = [v for v in (args.void or []) if v]
+    if any(v not in INSTRUMENT_NAMES for v in void) or any(r["instrument_name"] in void for r in reports):
+        raise SystemExit(f"--void {void}: instruments without a report")
+    if not reports:
+        raise SystemExit("no report: nothing to set side by side")
     names = [r["instrument_name"] for r in reports]
     if len(set(names)) != len(names) or any(n not in INSTRUMENT_NAMES for n in names):
         raise SystemExit(f"reports of {names}: one per instrument")
@@ -585,7 +693,7 @@ def run_verdict(args) -> int:
     declared = reports[0]["declared_read"]
     verdicts = {r["instrument_name"]: r["verdict"] for r in reports if r.get("verdict")}
     summary = dict(kind=f"{PROBE}-verdict", report_only=True, declared_read=declared, code_digest=reports[0]["code_digest"], instruments={r["instrument_name"]: dict(category=(r["verdict"] or {}).get("category"), alerts=r["alerts"], points=r["points"]) for r in reports},
-                   leads=leads(verdicts) if declared else dict(decision=None, reason="a smoke: plumbing only"))
+                   void=void, leads=leads(verdicts, void) if declared else dict(decision=None, reason="a smoke: plumbing only"))
     L.write_once(None, None, args.output_file, summary)
     print(json.dumps(summary["leads"]), flush=True)
     return 0
@@ -614,10 +722,7 @@ def run_preflight(args) -> int:
     store = make_store(args.store)
     if store.exists(args.final_key):
         raise SystemExit(f"{args.final_key} exists: this read is finished (write-once)")
-    for name in INSTRUMENT_NAMES:
-        key = f"{args.void_prefix.rstrip('/')}/{name}-{code_digest()}.json"
-        if store.exists(key):
-            raise SystemExit(f"{key}: this code's read of {name} is void; a rerun needs new code")
+    check_voids(store, args.void_prefix, code_digest())
     sa_pins()
     print(json.dumps(dict(preflight="clear", code_digest=code_digest(), rule_sha256=rule)), flush=True)
     return 0
@@ -650,6 +755,9 @@ def build_parser() -> argparse.ArgumentParser:
     pre.add_argument("--final-key", required=True)
     pre.add_argument("--void-prefix", required=True)
     pre.add_argument("--declared-sha", required=True)
+    summary = sub.add_parser("conversion-summary", help="the conversion index as hashes and counts only")
+    summary.add_argument("--sa-dir", required=True)
+    summary.add_argument("--output-file", required=True)
     inputs = sub.add_parser("inputs", help="the GPU type and the pins, before any spend")
     inputs.add_argument("--expect-gpu", help="underscores for spaces; another type stops the job")
     conv = sub.add_parser("convert", help="SignAvatars states onto local disk; never uploaded")
@@ -680,7 +788,8 @@ def build_parser() -> argparse.ArgumentParser:
     merge.add_argument("--out-dir", required=True)
     merge.add_argument("--output-file", required=True)
     verdict = sub.add_parser("verdict")
-    verdict.add_argument("--reports", nargs="+", required=True)
+    verdict.add_argument("--reports", nargs="*")
+    verdict.add_argument("--void", nargs="*", help="instruments whose control failed: reported void")
     verdict.add_argument("--output-file", required=True)
     check = sub.add_parser("check")
     check.add_argument("--report", required=True)
@@ -698,7 +807,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
-    return dict(preflight=run_preflight, inputs=run_inputs, convert=run_convert, read=run_read, control=run_control, merge=run_merge, verdict=run_verdict, check=run_check, upload=P.run_upload, **{"upload-log": run_upload_log})[args.command](args)
+    return dict(preflight=run_preflight, inputs=run_inputs, convert=run_convert, **{"conversion-summary": run_conversion_summary}, read=run_read, control=run_control, merge=run_merge, verdict=run_verdict, check=run_check, upload=P.run_upload, **{"upload-log": run_upload_log})[args.command](args)
 
 
 if __name__ == "__main__":

@@ -29,23 +29,28 @@ The body, wrist, face and everything else stay the monocular path's. So the read
   | `real_two_view`, `real_monocular` | Anchors, marked |
   | `nearest_two_view`, `nearest_monocular` | Anchors, marks-free (nearest fill) |
   | `blank` | At the two-view clip's length |
+  | `still_two_view`, `still_monocular` | Each path's still pose: its nearest-filled middle frame held. For the still-pose margin, report only |
   | **`nearest_signavatars`** | The primary form: SignAvatars fingers, smoothed stream, nearest-filled |
   | `real_signavatars` | The same fingers with their own marks |
   | `real_signavatars_unsmoothed` | Calm-finger control |
   | `real_signavatars_monocular_thumb` | Thumb control |
+  | `still_signavatars` | SignAvatars' still pose, report only |
   | `real_signavatars_wrist` | Optional, report only |
 
-- **Inputs.** The 500 SignAvatars members and the SMPL-X model are pinned by SHA-256. They are converted on the pod's disk and never written to R2.
+- **Inputs.** The 500 SignAvatars members and the SMPL-X model are pinned by SHA-256. They are converted on the pod's disk and never written to R2. A copy of the conversion index, hashes and counts only, is uploaded with the reports.
+- **Layout.** The SignAvatars layout is accepted only on the two hand channels. Monocular and two-view inputs are byte-identical to before.
 
 ## Controls before any SignAvatars form
 
 Each instrument's anchors must reproduce their stored reads first. A miss voids that instrument's read (status 3), and no SignAvatars form is read on it.
 
+Every comparison is exact: hypotheses and per-clip NLL, clip by clip, against hash-pinned stored forms, within `parent_lib.same_read`'s limits.
+
 | Instrument | Control |
 |---|---|
-| v1 | Real two-view and blank against the pinned canary (4.493, 1.680; hypotheses and per-clip NLL). Real monocular 2.849, nearest two-view 4.621 and nearest monocular 2.653 BLEU, each within 0.05. |
-| Parent | Real two-view 2.130, nearest two-view 2.207 and blank 1.058 BLEU, each within 0.05. |
-| Mirror | Its five anchors against its stored report's values and stored forms, by full hash. |
+| v1 | Real two-view and blank against the pinned canary (4.493, 1.680). Real two-view, blank, nearest two-view and nearest monocular against the parts job's stored forms. Real monocular against the path read's (`c0af37f3`), still two-view against the sensitivity ladder's (`a5ed3195`). Nearest two-view also against `tok_v1`'s stored nearest fill (`e1bfd0ac`). |
+| Parent | Real two-view, blank, nearest two-view and still two-view against the parts job's stored parent forms. |
+| Mirror | Its seven anchors, stills included, against its stored report's values and stored forms, by full hash. |
 
 ## Primary measure, per instrument
 
@@ -67,7 +72,7 @@ Per instrument and per metric, on the primary pair's 95% interval [lo, hi]:
 
 | Category | Condition |
 |---|---|
-| **Unresolved** | The gap between two-view and monocular isn't resolved: its interval doesn't lie above 0. Checked first. |
+| **Unresolved** | The gap between two-view and monocular isn't resolved: its interval holds 0. Checked first. The gap may have either sign: on the mirror, monocular reads above two-view (BLEU −1.080 [−1.886, −0.323], likelihood −0.262 [−0.292, −0.232]), and the share is then still SignAvatars' place from monocular (0) toward two-view (1). |
 | **Two-view-like** | lo ≥ 2/3 |
 | **Monocular-like** | hi ≤ 1/3 |
 | **Between** | 0 < lo and hi < 1, and neither condition above |
@@ -92,7 +97,12 @@ An interval wholly above 1 is still two-view-like, and one wholly below 0 still 
 - **The parent placing SignAvatars differently from v1:** v1's fit to two-view keypoints is part of what v1 reads.
 - **The mirror placing SignAvatars with monocular:** expected of an instrument trained on that path, and not evidence on content.
 
-**A void read of any instrument decides nothing.** A rerun needs new code and a recorded cause.
+**Order and voids.**
+- v1 reads first.
+- **A void v1 read decides nothing,** and the job stops there.
+- **A void parent or mirror read stops nothing:** v1's category still decides. The void instrument is reported void, and the job ends with status 3 so the operator sees it.
+- A failed parent or mirror read is reported the same way, with status 1.
+- A rerun of a void read needs new code and a recorded cause.
 
 ## The controls, read as stated here
 
@@ -103,6 +113,7 @@ An interval wholly above 1 is still two-view-like, and one wholly below 0 still 
   - It moving toward two-view says the thumb's absence costs SignAvatars on that instrument.
   - It changes no category.
 - **Wrist (optional).** Report only.
+- **Still-pose margin.** Each form's likelihood over its own path's still pose is reported beside the blank margin: two-view and monocular forms over their stills, SignAvatars forms over `still_signavatars`. So is the SignAvatars form's position on that margin. Report only: it decides no category.
 
 ## Multiplicity
 
@@ -127,6 +138,7 @@ An interval wholly above 1 is still two-view-like, and one wholly below 0 still 
 - **Steps:**
   - setup, pins and the smoke, about 15 minutes;
   - conversion, about 5 minutes;
-  - 27 form reads (9 forms on each of 3 instruments) at about 1–1.5 minutes each, about 30–40 minutes;
+  - 36 form reads (12 forms on each of 3 instruments) at about 1–1.5 minutes each, about 40–55 minutes;
   - merges and the verdict, about 5 minutes.
-- **Total:** about 1 hour, **about $1, range $0.80–2.60** within the job's 3-hour budget (`BUDGET_SECONDS`). The measured cost is to be reported beside this estimate.
+- **Total:** about 1.2 hours, **about $1, range $0.80–2.60**. The measured cost is to be reported beside this estimate.
+- **Worst case:** the job checks its 3-hour budget before every step, and a step started just under it can run its 1-hour timeout. So the worst case is **4 hours, about $3.50**, under $5/h throughout.

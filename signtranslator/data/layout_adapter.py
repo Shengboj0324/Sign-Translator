@@ -32,6 +32,8 @@ EQUIVALENT = {
         {("camera-aligned-y-up-metres", "mediapipe-tasks-swing-ik-y-up-v1"),
          ("signavatars-smplx-camera-y-up", "signavatars-smplx-fk-swing-ik-y-up-v1")},
 }
+# A source layout that may stand in only on these channels: W3's finger layout is the hands' alone.
+ONLY_ON = {("signavatars-smplx-camera-y-up", "signavatars-smplx-fk-swing-ik-y-up-v1"): frozenset({"left_hand", "right_hand"})}
 
 
 def _absent_like(template, frames: int, source):
@@ -55,7 +57,8 @@ def conform(state, template):
         elif not c.valid.any():
             channels[name] = _absent_like(ref, frames, c)
         elif (c.labels == ref.labels and c.units == ref.units and c.values.shape[1:] == ref.values.shape[1:]
-              and (c.coordinate_frame, c.convention) in EQUIVALENT.get((ref.coordinate_frame, ref.convention), set())):
+              and (c.coordinate_frame, c.convention) in EQUIVALENT.get((ref.coordinate_frame, ref.convention), set())
+              and name in ONLY_ON.get((c.coordinate_frame, c.convention), (name,))):
             channels[name] = replace(c, coordinate_frame=ref.coordinate_frame, convention=ref.convention)
         else:
             raise ValueError(f"{name}: layout ({c.coordinate_frame}, {c.convention}, {len(c.labels)} labels) has no "
@@ -63,4 +66,4 @@ def conform(state, template):
     return replace(state, channels=channels)
 
 
-__all__ = ["EQUIVALENT", "conform"]
+__all__ = ["EQUIVALENT", "ONLY_ON", "conform"]
