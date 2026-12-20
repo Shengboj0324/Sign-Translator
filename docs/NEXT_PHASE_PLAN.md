@@ -6902,3 +6902,22 @@ If several pass, the one adding the least length wins, then the higher likelihoo
 **Scope.** Report only for raters. C20, the reserve, How2Sign test and c00 are not read.
 
 **Code and cost.** Merge 2dc03f5, after three independent reviews. About $156 and 36 h on 4 × L40S ($4.36/h, under the $5/h cap).
+
+### W3 read: declared (2026-12-20 15:49 UTC)
+
+The rule is `reports/w3_read_rule.md`, declared before any SignAvatars form has been read on D20.
+
+**The read.** Real D20 with SignAvatars' hands, on the monocular body, read on v1, the parent and the mirror. Each instrument's anchors must first reproduce its stored reads exactly.
+
+**What decides.** On the marks-free pair, the SignAvatars form's place between monocular (0) and two-view (1), with a paired 95% bootstrap. BLEU and likelihood margin must agree. Only v1's category leads to a next step:
+
+| v1's category | Next |
+|---|---|
+| Two-view-like | W7 becomes a candidate, only with W4's agreement |
+| Monocular-like | No W7; the work goes to generation |
+| Between | W4 decides |
+| Unresolved | W6 |
+
+**Controls (report only):** calm fingers, the thumb and the still pose.
+
+**Cost:** about $1 on one L40S, $3.50 worst case.

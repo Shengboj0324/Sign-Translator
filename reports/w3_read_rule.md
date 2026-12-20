@@ -1,5 +1,7 @@
 # W3 read rule
 
+**Declared 2026-12-20 15:49 UTC** by the coordinator under the owner's delegation (owner rules of 2026-12-20: full autonomy, accuracy first), after two independent reviews of the code and this rule (go; all findings fixed). Code: merge of branch w3-read (ba66455, 3dee7bb, 3bbf1d7).
+
 The job refuses a full read unless `W3_DECLARED` is this file's SHA-256 (`scripts/w3_read.py preflight`). Nothing below has been read on D20.
 
 ## Question
