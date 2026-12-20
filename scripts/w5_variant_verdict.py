@@ -1,30 +1,31 @@
-"""W5 phase 2: the verdict of the variant read on D20 (reports/w5_variant_rule_DRAFT.md; a DRAFT until the owner stamps it
-and an independent review approves). Reads four stored merged reports of ``round15_compose_eval.py`` (official, v1, v2,
-v3, all ``core_crossfade@predicted`` from the same word cache on one pod) and their shards. Writes one JSON, write-once.
-Decides nothing beyond the rule below; every other number is report only.
+"""W5 phase 2: the verdict of the multi-draw variant read on D20 (reports/w5_variant_rule_DRAFT.md; a DRAFT until it is stamped
+and an independent review approves). Reads the stored merged ``round15_compose_eval.py`` reports of every declared draw (``DRAWS``:
+fresh word draws 9 to 32 of the official recipe, W14b best of 16 by v3d, gains on), four arms per draw, their shards, and the
+four pods' reproduction checks of the stored a10 read. Writes one JSON, write-once. Decides nothing beyond the rule below.
 
-**Arms** (``ARMS``: each report's settings must be exactly these): official ``--core-margin 0.1``; v1 ``--core-margin 0``;
-v2 ``--core-margin 0 --core-squeeze-cap 1.5``; v3 ``--core-margin 0 --core-squeeze-cap 1.25``. Every other setting equal
-(``round20_compare.check_pairable`` with only the declared differences), W14b best of 16 from ``cache-w14b-r10``, D20's 500.
+**Arms** (``ARMS``; each report's settings must be exactly these): official ``--core-margin 0.1``; v1 ``--core-margin 0``; v2
+``--core-margin 0 --core-squeeze-cap 1.5``; v3 ``--core-margin 0 --core-squeeze-cap 1.25``; every other setting equal
+(``round20_compare.check_pairable``), each draw's four arms from that draw's own cache (``word_cache.draw`` = the draw).
 
-**Void** (no arm adopted, the reason recorded): a setting not as declared; real, blank or blank@predicted hypotheses or
-likelihoods not identical across the four reports (one pod, one environment); fewer than 500 clips.
+**Refused** (SystemExit, nothing written): a declared draw or arm missing, a draw named twice or two draws on one cache, clip sets
+(ids and references, in order) not identical across every report, a pod's reproduction check missing or not exact.
+**Void** (written, no arm adopted): a setting not as declared; real, blank or blank@predicted hypotheses or likelihoods not
+identical across all reports (one environment).
 
-**Per variant against the official form** (one-sided level ``ALPHA / 3`` for each of the three variants, Bonferroni; the
-two instrument conditions are both required, an intersection-union test, so no further split):
-(a) wrist: the merged report's mean raw pooled wrist speed of ``core_crossfade@predicted`` (``keypoint_statistics``,
-    shoulder widths per second) inside ``SPAN`` (an exact property of the composed states; reported with all six
-    readings elsewhere);
-(b) likelihood margin, per sentence the reference log-likelihood per token minus that of the blank at the form's own
-    length (``blank@predicted``; a capped run's ``blank@capped``); the mean paired difference variant - official,
-    percentile bootstrap over sentences (``BOOT`` resamples, seed 0): lower bound at ``100 x ALPHA / 3`` percent above
-    ``-LIK_MARGIN``;
-(c) BLEU: the paired corpus-BLEU difference (``sentence_exposure_diagnostic``'s draws, seed 0, ``BOOT``): the same
-    adjusted lower bound above ``-BLEU_MARGIN``;
-(d) guard, as every Round 20 composition rule: recogniser v2's paired recall difference, 95% lower bound above
-    ``SPOT_FLOOR`` (``round20_compare.spotting_guard``).
-**Choice:** among variants passing (a)-(d), least length added over the official form (pooled frames), then the higher
-likelihood-margin point estimate. None passing: the official form stays.
+**Per variant against the official form, over the K draws** (one-sided level ``ALPHA / 3``, Bonferroni over three; (b) and (c)
+both required, an intersection-union test):
+(a) wrist: the mean over draws of the merged reports' raw pooled wrist speed of ``core_crossfade@predicted`` inside ``SPAN``;
+(b) likelihood margin (per sentence, likelihood per token minus that of the blank at the form's own length: ``blank@predicted``,
+    a capped run's ``blank@capped``): the mean over draws and sentences of variant minus official; two-way percentile bootstrap
+    (``BOOT`` resamples, seed 0: draws and sentences resampled independently, each resample's mean over its draws of the
+    per-draw sentence mean): lower bound at ``ALPHA / 3`` above ``-LIK_MARGIN``;
+(c) BLEU: per draw the corpus-BLEU difference variant minus official on the resampled sentences, averaged over the resampled
+    draws; the same bootstrap and level: lower bound above ``-BLEU_MARGIN``;
+(d) guard, as A5: recogniser v2's paired own-word recall difference, the same two-way bootstrap, 95% lower bound above
+    ``SPOT_FLOOR``.
+The t interval over the K per-draw means is reported for (b) and (c) and decides nothing.
+**Choice:** among variants passing (a)-(d), least frames over all draws, then the higher likelihood-margin point estimate.
+None passing: the official form stays.
 """
 from __future__ import annotations
 
@@ -41,19 +42,33 @@ sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 FORM = "core_crossfade@predicted"
 BLANK_PREDICTED, BLANK_CAPPED = "blank@predicted", "blank@capped"
 IDENTICAL_FORMS = ("real", "blank", BLANK_PREDICTED)
-CACHE = dict(key="acquisition/2026-10-17-v1/youtube-asl-v1/round20/phase-a/cache-w14b-r10/index.json",
-             sha256="d316d544b3a76099e6b5960a8c521ec57aa232f583379b09043b8ec17fc9756a", n=16)
+OUT = "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants"
 D20_SHA = "d311703b748821822f65f8e65c5e6bd81422d5e16231171f0ab1ea54e185dabe"
 CLIPS = 500
+CACHE_N = 16
+PODS = {0: 500, 1: 32, 2: 32, 3: 32}            # pod -> clips of its reproduction check against the stored a10 shard
 ARMS = dict(official=(.1, None), v1=(0., None), v2=(0., 1.5), v3=(0., 1.25))
 VARIANTS = ("v1", "v2", "v3")
-# the DRAFT rule's constants (reports/w5_variant_rule_DRAFT.md); changed only by the stamped declaration, before any read
+DRAWS = tuple(range(9, 33))
+# the rule's constants (reports/w5_variant_rule_DRAFT.md); changed only by the stamped declaration, before any read
 SPAN = (.859, 1.546)          # raw pooled, "Real-signer wrist span, rerun with clips counted" (plan, 2026-11-01 17:34 UTC)
-LIK_MARGIN = .020             # nats per token
+LIK_MARGIN = .015             # nats per token
 BLEU_MARGIN = .5
 SPOT_FLOOR = -.02
 ALPHA = .025                  # one-sided, family-wise over the three variants
 BOOT = 10000
+
+
+def report_key(draw: int, arm: str, prefix: str = OUT) -> str:
+    return f"{prefix}/draw{draw}-{arm}-r10.json"
+
+
+def cache_key(draw: int, prefix: str = OUT) -> str:
+    return f"{prefix}/draw{draw}-cache/index.json"
+
+
+def check_key(pod: int, prefix: str = OUT) -> str:
+    return f"{prefix}/pod{pod}-a10-reproduces.json"
 
 
 def margins(report: dict) -> np.ndarray:
@@ -63,115 +78,199 @@ def margins(report: dict) -> np.ndarray:
     return np.array([np.nan if a is None or b is None else a - b for a, b in zip(pf[FORM], pf[blank])], float)
 
 
-def check_arm(name: str, report: dict) -> list[str]:
+def check_draws(draws) -> list[int]:
+    draws = [int(d) for d in draws]
+    if len(set(draws)) != len(draws):
+        raise SystemExit(f"a draw is named twice: {sorted(draws)}")
+    if sorted(draws) != sorted(DRAWS):
+        raise SystemExit(f"the draws are not the declared {DRAWS[0]}..{DRAWS[-1]}: {sorted(draws)}")
+    return sorted(draws)
+
+
+def check_structure(reports: dict, checks: dict) -> None:
+    """Refuse: missing draws or arms, two draws on one cache, unequal clip sets, a pod's reproduction check missing or not exact."""
+    for k in DRAWS:
+        missing = [a for a in ARMS if a not in reports.get(k, {})]
+        if missing:
+            raise SystemExit(f"draw {k}: no report of {missing}")
+    caches = {}
+    for k in DRAWS:
+        for a, rep in reports[k].items():
+            c = ((rep.get("settings") or {}).get("round20") or {}).get("word_cache") or {}
+            if c.get("draw") != k:
+                raise SystemExit(f"draw {k} {a}: its word cache is draw {c.get('draw')}")
+            caches.setdefault(c.get("sha256"), set()).add(k)
+    shared = [sorted(v) for v in caches.values() if len(v) > 1]
+    if shared:
+        raise SystemExit(f"draws on one cache: {shared}")
+    first = reports[DRAWS[0]]["official"]
+    for k in DRAWS:
+        for a, rep in reports[k].items():
+            if rep.get("signs") != first.get("signs") or rep.get("references") != first.get("references"):
+                raise SystemExit(f"draw {k} {a}: another clip set than draw {DRAWS[0]}'s")
+    for pod, clips in PODS.items():
+        c = checks.get(pod)
+        if not c or c.get("same") is not True or c.get("clips") != clips or c.get("form") != "core_crossfade":
+            raise SystemExit(f"pod {pod}: its reproduction check of the stored a10 read ({clips} clips) is missing or not exact")
+
+
+def check_arm(k: int, name: str, report: dict) -> list[str]:
     s = report.get("settings") or {}
     r = s.get("round20") or {}
     margin, cap = ARMS[name]
     wrong = []
     if s.get("core_margin") != margin:
-        wrong.append(f"{name}: core_margin {s.get('core_margin')} (declared {margin})")
+        wrong.append(f"draw {k} {name}: core_margin {s.get('core_margin')} (declared {margin})")
     if r.get("core_squeeze_cap") != cap:
-        wrong.append(f"{name}: core_squeeze_cap {r.get('core_squeeze_cap')} (declared {cap})")
+        wrong.append(f"draw {k} {name}: core_squeeze_cap {r.get('core_squeeze_cap')} (declared {cap})")
     cache = r.get("word_cache") or {}
-    if (cache.get("key"), cache.get("sha256"), cache.get("n")) != (CACHE["key"], CACHE["sha256"], CACHE["n"]) or cache.get("no_decoder_gains"):
-        wrong.append(f"{name}: word cache {cache.get('key')} n {cache.get('n')} (declared W14b best of 16, gains on)")
+    if cache.get("n") != CACHE_N or cache.get("no_decoder_gains"):
+        wrong.append(f"draw {k} {name}: word cache n {cache.get('n')} (declared best of {CACHE_N}, gains on)")
     if not r.get("predicted_duration") or (r.get("sentences") or {}).get("sha256") != D20_SHA:
-        wrong.append(f"{name}: not D20 at predicted timing")
+        wrong.append(f"draw {k} {name}: not D20 at predicted timing")
     if s.get("clips") != CLIPS or len(report.get("references") or ()) != CLIPS:
-        wrong.append(f"{name}: {s.get('clips')} clips, not {CLIPS}")
+        wrong.append(f"draw {k} {name}: {s.get('clips')} clips, not {CLIPS}")
     if s.get("timing") != "sign-fitted" or r.get("retime") != "reference" or s.get("recognizer_run") != "sign-recognizer-v2":
-        wrong.append(f"{name}: timing, retime or recogniser not as declared")
+        wrong.append(f"draw {k} {name}: timing, retime or recogniser not as declared")
     if FORM not in report.get("forms", {}):
-        wrong.append(f"{name}: no {FORM}")
+        wrong.append(f"draw {k} {name}: no {FORM}")
     return wrong
 
 
 def void_reasons(reports: dict) -> list[str]:
     from round20_compare import check_pairable
-    wrong = [w for name, rep in reports.items() for w in check_arm(name, rep)]
+    wrong = [w for k in DRAWS for name, rep in reports[k].items() for w in check_arm(k, name, rep)]
     if wrong:
         return wrong
-    off = reports["official"]
-    for name in VARIANTS:
-        declared = ("core_margin",) + (("core_squeeze_cap",) if ARMS[name][1] is not None else ())
-        try:
-            check_pairable(reports[name], off, declared)
-        except SystemExit as error:
-            wrong.append(f"{name}: {error}")
-        for f in IDENTICAL_FORMS:
-            if reports[name]["forms"][f]["hypotheses"] != off["forms"][f]["hypotheses"]:
-                wrong.append(f"{name}: {f} hypotheses differ from the official arm's (another environment)")
-            if reports[name]["likelihood"]["per_form"][f] != off["likelihood"]["per_form"][f]:
-                wrong.append(f"{name}: {f} likelihoods differ from the official arm's (another environment)")
+    ref = reports[DRAWS[0]]["official"]
+    for k in DRAWS:
+        off = reports[k]["official"]
+        for name in VARIANTS:
+            declared = ("core_margin",) + (("core_squeeze_cap",) if ARMS[name][1] is not None else ())
+            try:
+                check_pairable(reports[k][name], off, declared)
+            except SystemExit as error:
+                wrong.append(f"draw {k} {name}: {error}")
+        for name, rep in reports[k].items():
+            for f in IDENTICAL_FORMS:
+                if rep["forms"][f]["hypotheses"] != ref["forms"][f]["hypotheses"]:
+                    wrong.append(f"draw {k} {name}: {f} hypotheses differ (another environment)")
+                if rep["likelihood"]["per_form"][f] != ref["likelihood"]["per_form"][f]:
+                    wrong.append(f"draw {k} {name}: {f} likelihoods differ (another environment)")
     return wrong
 
 
-def lower(values: np.ndarray, level: float) -> float:
-    return float(np.percentile(values, 100 * level))
+def resamples(K: int, S: int, boot: int, seed: int = 0):
+    """The two-way bootstrap's resamples: (draw indices (boot, K), sentence weights (boot, S)), drawn independently."""
+    rng = np.random.default_rng(seed)
+    draws = rng.integers(0, K, (boot, K))
+    sentences = rng.integers(0, S, (boot, S))
+    weights = np.stack([np.bincount(row, minlength=S) for row in sentences]).astype(float)
+    return draws, weights
 
 
-def paired_likelihood(a: np.ndarray, b: np.ndarray, *, boot: int, level: float) -> dict:
-    ok = np.isfinite(a) & np.isfinite(b)
-    d = (a - b)[ok]
-    rng = np.random.default_rng(0)
-    means = d[rng.integers(0, len(d), (boot, len(d)))].mean(1)
-    return dict(difference=round(float(d.mean()), 5), lower_adjusted=round(lower(means, level), 5),
-                ci95=[round(lower(means, .025), 5), round(lower(means, .975), 5)], n=int(len(d)),
-                se=round(float(d.std(ddof=1) / np.sqrt(len(d))), 5))
+def t_interval(per_draw: np.ndarray, level: float) -> dict:
+    from scipy.stats import t
+    K = len(per_draw)
+    se = float(per_draw.std(ddof=1) / np.sqrt(K))
+    q = float(t.ppf(1 - level, K - 1))
+    return dict(se=round(se, 6), lower_adjusted=round(float(per_draw.mean()) - q * se, 6))
 
 
-def paired_bleu(hyps_a, hyps_b, refs, *, boot: int, level: float) -> dict:
-    from sentence_exposure_diagnostic import _draws, bleu_from_stats, bleu_stats
-    a, b = bleu_stats(hyps_a, refs), bleu_stats(hyps_b, refs)
-    point = bleu_from_stats(a.sum(0)) - bleu_from_stats(b.sum(0))
-    diffs = np.array([bleu_from_stats(a[i].sum(0)) - bleu_from_stats(b[i].sum(0)) for i in _draws(len(refs), 0, boot)])
-    return dict(difference=round(float(point), 4), lower_adjusted=round(lower(diffs, level), 4),
-                ci95=[round(lower(diffs, .025), 4), round(lower(diffs, .975), 4)], se=round(float(diffs.std(ddof=1)), 4))
+def twoway_mean(D: np.ndarray, *, boot: int, level: float, seed: int = 0) -> dict:
+    """``D`` (K draws, S sentences; NaN where missing): the mean over draws of each draw's sentence mean, with the two-way
+    percentile bootstrap: each resample takes K draws and S sentences with replacement, independently."""
+    D = np.asarray(D, float)
+    K, S = D.shape
+    ok = np.isfinite(D)
+    vals = np.where(ok, D, 0.)
+    draws, w = resamples(K, S, boot, seed)
+    num, den = vals @ w.T, ok.astype(float) @ w.T            # (K, boot): per-draw weighted sums
+    per = num / den
+    means = np.take_along_axis(per, draws.T, axis=0).mean(0)
+    per_draw = np.nanmean(np.where(ok, D, np.nan), axis=1)
+    point = float(per_draw.mean())
+    return dict(difference=round(point, 6), lower_adjusted=round(float(np.percentile(means, 100 * level)), 6),
+                ci95=[round(float(np.percentile(means, 2.5)), 6), round(float(np.percentile(means, 97.5)), 6)],
+                se=round(float(means.std(ddof=1)), 6), draws=K, sentences=S, per_draw=[round(float(x), 6) for x in per_draw],
+                t=t_interval(per_draw, level))
+
+
+def twoway_bleu(hyps_a: list, hyps_b: list, refs, *, boot: int, level: float, seed: int = 0) -> dict:
+    """Per draw k the corpus-BLEU difference a_k - b_k; the mean over draws, with the same two-way bootstrap (each resample's
+    sentences weight every draw's statistics; its draws average them)."""
+    from sentence_exposure_diagnostic import bleu_from_stats, bleu_stats
+    A = np.stack([bleu_stats(h, refs) for h in hyps_a])          # (K, S, D)
+    B = np.stack([bleu_stats(h, refs) for h in hyps_b])
+    K, S = A.shape[:2]
+    per_draw = np.array([bleu_from_stats(A[k].sum(0)) - bleu_from_stats(B[k].sum(0)) for k in range(K)])
+    draws, w = resamples(K, S, boot, seed)
+    means = np.empty(boot)
+    for b in range(boot):
+        sa, sb = np.einsum("s,ksd->kd", w[b], A), np.einsum("s,ksd->kd", w[b], B)
+        diff = np.array([bleu_from_stats(sa[k]) - bleu_from_stats(sb[k]) for k in range(K)])
+        means[b] = diff[draws[b]].mean()
+    return dict(difference=round(float(per_draw.mean()), 4), lower_adjusted=round(float(np.percentile(means, 100 * level)), 4),
+                ci95=[round(float(np.percentile(means, 2.5)), 4), round(float(np.percentile(means, 97.5)), 4)],
+                se=round(float(means.std(ddof=1)), 4), draws=K, per_draw=[round(float(x), 4) for x in per_draw],
+                t=t_interval(per_draw, level))
+
+
+def recalls(report: dict, shards) -> np.ndarray | None:
+    from round20_compare import shard_recalls
+    if shards is None:
+        return None
+    r = shard_recalls(report, shards, FORM)
+    return None if r is None else np.array([np.nan if x is None else x for x in r], float)
 
 
 def frames(report: dict) -> int:
-    rows = report["per_clip"]
-    return int(sum(((r["plans"].get("core_crossfade") or {}).get("predicted") or {}).get("frames", 0) for r in rows))
+    return int(sum(((r["plans"].get("core_crossfade") or {}).get("predicted") or {}).get("frames", 0) for r in report["per_clip"]))
 
 
-def verdict(reports: dict, shards: dict, *, boot: int = BOOT, declared: str | None = None) -> dict:
-    from round20_compare import spotting_guard
-    out = dict(kind="w5-variant-verdict", declared=declared, form=FORM,
+def verdict(reports: dict, shards: dict, checks: dict, *, boot: int = BOOT, declared: str | None = None) -> dict:
+    """``reports`` / ``shards``: {draw: {arm: merged report / its shards}}; ``checks``: {pod: reproduction check}."""
+    check_structure(reports, checks)
+    level = ALPHA / len(VARIANTS)
+    out = dict(kind="w5-variant-verdict", declared=declared, form=FORM, draws=list(DRAWS),
                rule=dict(span_raw_pooled=list(SPAN), likelihood_margin=LIK_MARGIN, bleu_margin=BLEU_MARGIN,
-                         spotting_floor=SPOT_FLOOR, alpha_one_sided=ALPHA, variants=len(VARIANTS),
-                         level_per_variant=ALPHA / len(VARIANTS), bootstrap=boot,
-                         choice="least length added over the official form, then the higher likelihood margin"))
+                         spotting_floor=SPOT_FLOOR, alpha_one_sided=ALPHA, variants=len(VARIANTS), level_per_variant=level,
+                         bootstrap=boot, resampling="two-way: draws and sentences, independently",
+                         choice="least frames over all draws, then the higher likelihood margin"),
+               reproduction_checks={str(p): dict(clips=c.get("clips"), main_hypotheses_differ=len(c.get("main_hypotheses_differ") or []))
+                                    for p, c in checks.items()})
     void = void_reasons(reports)
     if void:
         return dict(out, void=True, void_reasons=void, adopted=None, passed=[])
-    level = ALPHA / len(VARIANTS)
-    off = reports["official"]
-    refs = off["references"]
-    m_off = margins(off)
-    f_off = frames(off)
-    arms = {"official": dict(wrist_raw_pooled=off["motion"][FORM]["wrist_speed"],
-                             wrist_ratio_to_real=off["motion_ratio_to_real"][FORM]["wrist_speed"],
-                             likelihood_margin=round(float(np.nanmean(m_off)), 5), bleu=off["forms"][FORM]["bleu"],
-                             frames=f_off, seconds_over_reference=off["predicted_timing"]["forms"][FORM]["seconds_over_reference"]["pooled"])}
+    refs = reports[DRAWS[0]]["official"]["references"]
+    m_off = np.stack([margins(reports[k]["official"]) for k in DRAWS])
+    f_off = sum(frames(reports[k]["official"]) for k in DRAWS)
+
+    def wrist(arm):
+        return float(np.mean([reports[k][arm]["motion"][FORM]["wrist_speed"] for k in DRAWS]))
+    arms = {"official": dict(wrist_raw_pooled=round(wrist("official"), 4), likelihood_margin=round(float(np.nanmean(m_off)), 6),
+                             bleu_per_draw=[reports[k]["official"]["forms"][FORM]["bleu"] for k in DRAWS], frames=f_off)}
     passed = []
     for name in VARIANTS:
-        rep = reports[name]
-        wrist = rep["motion"][FORM]["wrist_speed"]
-        lik = paired_likelihood(margins(rep), m_off, boot=boot, level=level)
-        bleu = paired_bleu(rep["forms"][FORM]["hypotheses"], off["forms"][FORM]["hypotheses"], refs, boot=boot, level=level)
-        guard = spotting_guard(rep, FORM, off, FORM, shards.get(name), shards.get("official"), boot=1000)
-        guard_lb = guard["difference"]["ci95"][0] if guard.get("available") else None
-        checks = dict(wrist_inside_span=bool(wrist is not None and SPAN[0] <= wrist <= SPAN[1]),
-                      likelihood_non_inferior=bool(lik["lower_adjusted"] > -LIK_MARGIN),
-                      bleu_non_inferior=bool(bleu["lower_adjusted"] > -BLEU_MARGIN),
-                      spotting_guard=bool(guard_lb is not None and guard_lb > SPOT_FLOOR))
-        f = frames(rep)
-        arms[name] = dict(checks=checks, passes=all(checks.values()), wrist_raw_pooled=wrist,
-                          wrist_ratio_to_real=rep["motion_ratio_to_real"][FORM]["wrist_speed"],
-                          likelihood_margin=round(float(np.nanmean(margins(rep))), 5), likelihood_margin_vs_official=lik,
-                          bleu=rep["forms"][FORM]["bleu"], bleu_vs_official=bleu, spotting_guard=guard,
-                          spotting_guard_lower_bound=guard_lb, frames=f, length_over_official=round(f / f_off, 4),
-                          seconds_over_reference=rep["predicted_timing"]["forms"][FORM]["seconds_over_reference"]["pooled"])
+        m_v = np.stack([margins(reports[k][name]) for k in DRAWS])
+        lik = twoway_mean(m_v - m_off, boot=boot, level=level)
+        bleu = twoway_bleu([reports[k][name]["forms"][FORM]["hypotheses"] for k in DRAWS],
+                           [reports[k]["official"]["forms"][FORM]["hypotheses"] for k in DRAWS], refs, boot=boot, level=level)
+        rv = [recalls(reports[k][name], shards.get(k, {}).get(name)) for k in DRAWS]
+        ro = [recalls(reports[k]["official"], shards.get(k, {}).get("official")) for k in DRAWS]
+        spot = (twoway_mean(np.stack(rv) - np.stack(ro), boot=boot, level=.025)
+                if all(x is not None for x in rv + ro) else None)
+        guard_lb = spot["ci95"][0] if spot else None
+        w = wrist(name)
+        checks_ = dict(wrist_inside_span=bool(SPAN[0] <= w <= SPAN[1]),
+                       likelihood_non_inferior=bool(lik["lower_adjusted"] > -LIK_MARGIN),
+                       bleu_non_inferior=bool(bleu["lower_adjusted"] > -BLEU_MARGIN),
+                       spotting_guard=bool(guard_lb is not None and guard_lb > SPOT_FLOOR))
+        f = sum(frames(reports[k][name]) for k in DRAWS)
+        arms[name] = dict(checks=checks_, passes=all(checks_.values()), wrist_raw_pooled=round(w, 4),
+                          likelihood_margin=round(float(np.nanmean(m_v)), 6), likelihood_margin_vs_official=lik,
+                          bleu_vs_official=bleu, spotting_vs_official=spot, spotting_guard_lower_bound=guard_lb,
+                          frames=f, length_over_official=round(f / f_off, 4))
         if arms[name]["passes"]:
             passed.append(name)
     adopted = min(passed, key=lambda n: (arms[n]["frames"], -arms[n]["likelihood_margin_vs_official"]["difference"])) if passed else None
@@ -181,8 +280,8 @@ def verdict(reports: dict, shards: dict, *, boot: int = BOOT, declared: str | No
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    for name in ARMS:
-        p.add_argument(f"--{name}", required=True, help=f"the {name} arm's merged report key (its shards: <key>-shard<s>.json)")
+    p.add_argument("--prefix", default=OUT, help="where the draws' reports and the pods' checks are stored")
+    p.add_argument("--draws", default=f"{DRAWS[0]}-{DRAWS[-1]}", help="the declared draws: FIRST-LAST or a comma list")
     p.add_argument("--declared", required=True, help="the plan commit that declares the stamped rule")
     p.add_argument("--bootstrap", type=int, default=BOOT)
     p.add_argument("--store", default="r2")
@@ -191,6 +290,12 @@ def main(argv=None) -> int:
     args = p.parse_args(argv)
     if not (args.output_key or args.output_file):
         p.error("give --output-key or --output-file")
+    if "-" in args.draws and "," not in args.draws:
+        a, b = (int(x) for x in args.draws.split("-"))
+        draws = list(range(a, b + 1))
+    else:
+        draws = [int(x) for x in args.draws.split(",") if x]
+    draws = check_draws(draws)
     from round20_compare import report_shards
     from train_text_to_motion import make_store
     store = make_store(args.store)
@@ -198,10 +303,20 @@ def main(argv=None) -> int:
         raise SystemExit(f"{args.output_key} exists: refusing to overwrite")
     if args.output_file and Path(args.output_file).exists():
         raise SystemExit(f"{args.output_file} exists: refusing to overwrite")
-    keys = {name: getattr(args, name) for name in ARMS}
-    reports = {name: json.loads(store.get(k)) for name, k in keys.items()}
-    shards = {name: report_shards(store, k, reports[name], None) for name, k in keys.items()}
-    out = dict(verdict(reports, shards, boot=args.bootstrap, declared=args.declared), keys=keys)
+    reports, shards, keys = {}, {}, {}
+    for k in draws:
+        for arm in ARMS:
+            key = report_key(k, arm, args.prefix)
+            if not store.exists(key):
+                raise SystemExit(f"draw {k}: no report of {arm} ({key})")
+            reports.setdefault(k, {})[arm] = json.loads(store.get(key))
+            shards.setdefault(k, {})[arm] = report_shards(store, key, reports[k][arm], None)
+            keys[f"{k}:{arm}"] = key
+    checks = {}
+    for pod in PODS:
+        key = check_key(pod, args.prefix)
+        checks[pod] = json.loads(store.get(key)) if store.exists(key) else None
+    out = dict(verdict(reports, shards, checks, boot=args.bootstrap, declared=args.declared), keys=keys)
     data = json.dumps(out, indent=1).encode()
     if args.output_file:
         with open(args.output_file, "xb") as f:

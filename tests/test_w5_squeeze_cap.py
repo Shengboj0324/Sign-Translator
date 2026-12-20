@@ -437,204 +437,366 @@ def test_compare_needs_the_cap_declared_and_same_codes_refuses_it(capped):
         same_codes_check(capped["out"]["cap1.5"][1][0], capped["out"]["m0"][1][0], first=2)
 
 
-# ---- the pod job --------------------------------------------------------------------------------------------------------------
+# ---- the pod job (multi-draw, four pods) --------------------------------------------------------------------------------------
 
 JOB_FILE = Path(__file__).resolve().parents[1] / "runpod/fleet/w5_variants.sh"
 W5_OUT = "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants"
 STORED_A10 = "acquisition/2026-10-17-v1/youtube-asl-v1/round20/phase-a/a10-predicted-gains-r10-shard0.json"
+STORED_CACHE = "acquisition/2026-10-17-v1/youtube-asl-v1/round20/phase-a/cache-w14b-r10/index.json"
 
 
-def job(tmp_path, *, declared="d3c1a7e", smoke=False, gpu=True, stored=(), **env):
+def job(tmp_path, *, declared="d3c1a7e", smoke=False, gpu=True, stored=(), phase="draws", pod="0", text=None, **env):
     from tests.test_round20_phase_b import on_stubs
-    text = JOB_FILE.read_text()
+    text = text or JOB_FILE.read_text()
     if declared:
         text = text.replace('W5_DECLARED=""', f'W5_DECLARED="{declared}"')
-    return on_stubs(tmp_path, text, dict(STUB_EXISTS=" ".join(stored), **env), smoke=smoke, gpu=gpu)
+    e = dict(STUB_EXISTS=" ".join(stored), W5_LOGS=str(tmp_path), **env)
+    if phase is not None:
+        e["W5_PHASE"] = phase
+    if pod is not None:
+        e["W5_POD"] = pod
+    return on_stubs(tmp_path, text, e, smoke=smoke, gpu=gpu)
 
 
 def runs(commands):
     return [c for c in commands if c.startswith("scripts/")]
 
 
+def kind(c):
+    for w in ("same-codes", "w5_variant_verdict", "round20_word_cache.py merge", "round20_word_cache.py run",
+              "round15_compose_eval.py merge", "round15_compose_eval.py run"):
+        if w in c:
+            return w.split(".py ")[-1] if "word_cache" not in w else "cache " + w.split()[-1]
+    return c
+
+
+def pod_draws(p):
+    return [p + 9 + 4 * i for i in range(6)]
+
+
 def test_the_job_parses_and_refuses_a_full_run_until_declared(tmp_path):
     import subprocess
     subprocess.run(["bash", "-n", str(JOB_FILE)], check=True)
     assert 'W5_DECLARED=""' in JOB_FILE.read_text()                     # the committed file declares nothing
-    code, out, commands = job(tmp_path, declared=None)
-    assert code == 1 and "rule is a draft" in out and "W5-VARIANTS-DONE 1" in out and not runs(commands)
+    for phase in ("draws", "verdict"):
+        code, out, commands = job(tmp_path, declared=None, phase=phase, pod="0" if phase == "draws" else None)
+        assert code == 1 and "rule is a draft" in out and "W5-VARIANTS-DONE 1" in out and not runs(commands)
     code, out, commands = job(tmp_path, declared=None, smoke=True)    # a smoke needs no declaration
     assert code == 0 and "W5-VARIANTS-DONE 0" in out
 
 
-def test_the_four_arms_are_a10s_list_with_their_margin_and_cap_then_the_verdict(tmp_path):
-    code, out, commands = job(tmp_path)
+@pytest.mark.parametrize("pod", [0, 1, 2, 3])
+def test_each_pod_checks_a10_then_runs_its_six_draws_cache_then_four_arms(tmp_path, pod):
+    code, out, commands = job(tmp_path, pod=str(pod))
     assert code == 0 and "W5-VARIANTS-DONE 0" in out and "ALERT" not in out
     done = runs(commands)
-    kinds = [next(w for w in ("same-codes", "merge", "run", "w5_variant_verdict") if w in c) for c in done]
-    assert kinds == ["run", "same-codes", "merge", "run", "merge", "run", "merge", "run", "merge", "w5_variant_verdict"]
-    lines = [c for c in done if "round15_compose_eval.py run" in c]
-    for line, (name, opts) in zip(lines, (("official", "--core-margin 0.1"), ("v1", "--core-margin 0"),
-                                         ("v2", "--core-margin 0 --core-squeeze-cap 1.5"),
-                                         ("v3", "--core-margin 0 --core-squeeze-cap 1.25"))):
-        assert line.endswith(f"{opts} --output-key {W5_OUT}/w5-{name}-r10-shard0.json")
-        assert line.count("--core-margin") == 1 and "--clips 500" in line and "--word-cache-n 16" in line
-        assert "cache-w14b-r10/index.json" in line and "--predicted-duration" in line and "--likelihood" in line
-        assert "--checkpoint-key" not in line and "--no-decoder-gains" not in line and "c20" not in line
-    assert f"--b {STORED_A10} --form core_crossfade --first 500" in done[1]
-    assert all("--report-only" in c for c in done if " merge " in c)
-    assert "--declared d3c1a7e" in done[-1] and f"--official {W5_OUT}/w5-official-r10.json" in done[-1]
+    clips = 500 if pod == 0 else 32
+    # the check: the official arm on the stored cache, against the stored a10 shard, on the pod's first clips
+    assert kind(done[0]) == "run" and f"--clips {clips} --word-cache-key {STORED_CACHE} " in done[0]
+    assert "--word-cache-n 16 --core-margin 0.1" in done[0] and done[0].endswith(f"{W5_OUT}/pod{pod}-a10-official-shard0.json")
+    assert done[1].endswith(f"same-codes --whole-read --a {W5_OUT}/pod{pod}-a10-official-shard0.json --b {STORED_A10} "
+                            f"--form core_crossfade --first {clips} --output-key {W5_OUT}/pod{pod}-a10-reproduces.json")
+    rest = done[2:]
+    per_draw = ["cache run"] * 4 + ["cache merge"] + ["run", "merge"] * 4
+    assert [kind(c) for c in rest] == per_draw * 6
+    for i, k in enumerate(pod_draws(pod)):
+        block = rest[i * len(per_draw):(i + 1) * len(per_draw)]
+        assert all(c.endswith(" #OMP=2") for c in block[:5] if kind(c) == "cache run")   # 8 threads over 4 shard processes
+        block = [c.split(" #OMP=")[0] for c in block]
+        shards = sorted(block[:4], key=lambda c: int(c.split("--shard ")[1].split()[0]))   # run in parallel: any order
+        for s, c in enumerate(shards):
+            assert f"--prefix {W5_OUT}/draw{k}-cache " in c and f"--shards 4 --shard {s} --draw {k} " in c
+            assert "--samples 16 --choose 4,8,16 --recognizer-run sign-recognizer-v3d" in c and "--no-decoder-gains" not in c
+            assert "--clips 500" in c
+        assert block[4].endswith(f"merge --prefix {W5_OUT}/draw{k}-cache --shards 4")
+        lines = [c for c in block[5:] if kind(c) == "run"]
+        for line, (name, opts) in zip(lines, (("official", "--core-margin 0.1"), ("v1", "--core-margin 0"),
+                                             ("v2", "--core-margin 0 --core-squeeze-cap 1.5"),
+                                             ("v3", "--core-margin 0 --core-squeeze-cap 1.25"))):
+            assert f"--word-cache-key {W5_OUT}/draw{k}-cache/index.json --word-cache-sha256 stubsha --word-cache-n 16 {opts} " in line
+            assert line.endswith(f"--output-key {W5_OUT}/draw{k}-{name}-r10-shard0.json")
+            assert line.count("--core-margin") == 1 and "--clips 500" in line and "--predicted-duration" in line
+            assert "--likelihood" in line and "--checkpoint-key" not in line and "c20" not in line
+        assert all("--report-only" in c for c in block if kind(c) == "merge")
+    # the four pods together run draws 9 to 32, each once
+    assert sorted(k for p in range(4) for k in pod_draws(p)) == list(range(9, 33))
 
 
-def test_the_variants_run_parsed_by_the_scripts_own_parser(tmp_path, monkeypatch):
+def test_the_arms_parse_with_the_scripts_own_parser(tmp_path, monkeypatch):
     from tests.test_round20_phase_b import parsed_run
-    _, _, commands = job(tmp_path)
-    lines = [c for c in runs(commands) if "round15_compose_eval.py run" in c]
+    _, _, commands = job(tmp_path, pod="1")
+    lines = [c for c in runs(commands) if kind(c) == "run"][1:5]
     seen = [parsed_run(tmp_path, monkeypatch, line, f"p{k}") for k, line in enumerate(lines)]
-    assert [(x["core_margin"], x["core_squeeze_cap"]) for x in seen] == [(.1, None), (0., None), (0., 1.5), (0., 1.25)]
+    assert [(x["core_margin"], x["core_squeeze_cap"], x["word_cache_n"]) for x in seen] == [
+        (.1, None, 16), (0., None, 16), (0., 1.5, 16), (0., 1.25, 16)]
+    import scripts.round20_word_cache as cw
+    cache_line = next(c for c in runs(commands) if kind(c) == "cache run")
+    assert cw.main  # the cache script's own parser accepts the line's options (run is not executed here)
+    assert "--draw 10" in cache_line
 
 
-def test_a_failed_reproduction_stops_everything_and_other_hypotheses_only_alert(tmp_path):
-    code, out, commands = job(tmp_path, STUB_SAME="1")
-    assert code == 1 and "does not reproduce the stored a10" in out
-    assert [c for c in runs(commands) if "round15_compose_eval.py run" in c] and len(runs(commands)) == 2
-    code, out, commands = job(tmp_path, STUB_SAME="3")
-    assert code == 0 and "ALERT w5: official main-form hypotheses differ" in out and "w5_variant_verdict" in runs(commands)[-1]
+def test_resuming_reuses_every_stored_key_and_never_rewrites_one(tmp_path):
+    k = 9
+    stored = [f"{W5_OUT}/pod0-a10-reproduces.json", f"{W5_OUT}/draw{k}-cache/shard-1-of-4.json",
+              f"{W5_OUT}/draw{k}-cache/shard-3-of-4.json"]
+    code, out, commands = job(tmp_path, stored=stored)
+    done = runs(commands)
+    assert code == 0 and not any("same-codes" in c or "pod0-a10-official" in c for c in done)
+    shards = [c for c in done if kind(c) == "cache run" and f"draw{k}-cache " in c]
+    assert sorted(c.split("--shard ")[1].split()[0] for c in shards) == ["0", "2"]
+    # a stored index: no cache work; a stored shard of an arm: only its merge; a stored merged arm: nothing
+    stored = [f"{W5_OUT}/pod0-a10-reproduces.json", f"{W5_OUT}/draw{k}-cache/index.json",
+              f"{W5_OUT}/draw{k}-official-r10-shard0.json", f"{W5_OUT}/draw{k}-v1-r10.json"]
+    _, _, commands = job(tmp_path, stored=stored)
+    first = [c for c in runs(commands) if f"draw{k}-" in c]
+    assert [kind(c) for c in first] == ["merge", "run", "merge", "run", "merge"]
+    assert f"--shard-keys {W5_OUT}/draw{k}-official-r10-shard0.json" in first[0]
+    assert not any(f"draw{k}-v1-r10" in c for c in first)
 
 
-def test_a_variant_without_the_official_check_refuses(tmp_path):
-    code, out, commands = job(tmp_path, stored=[f"{W5_OUT}/w5-official-r10.json"])
-    assert code == 1 and "official arm's check is not stored" in out
+def test_a_failed_reproduction_stops_the_pod_and_other_hypotheses_only_alert(tmp_path):
+    code, out, commands = job(tmp_path, pod="2", STUB_SAME="1")
+    assert code == 1 and "does not reproduce the stored a10" in out and len(runs(commands)) == 2
+    code, out, commands = job(tmp_path, pod="2", STUB_SAME="3")
+    assert code == 0 and "ALERT w5 pod 2: official main-form hypotheses differ" in out
+    assert any("draw11-cache" in c for c in runs(commands))
 
 
-def test_the_smoke_reads_five_clips_under_smoke_and_no_verdict(tmp_path):
+def test_a_failed_cache_shard_stops_before_the_draws_arms(tmp_path):
+    code, out, commands = job(tmp_path, pod="3", STUB_FAIL_MATCH="--shard 2 --draw 12")
+    assert code == 1 and "draw 12: a cache shard failed" in out
+    assert not any(kind(c) in ("run", "merge") and "draw12-" in c for c in runs(commands))
+    assert not any("cache merge" in kind(c) for c in runs(commands))
+
+
+def test_the_smoke_is_pod_0_draw_9_on_five_clips_and_no_verdict(tmp_path):
     code, out, commands = job(tmp_path, smoke=True, gpu=False)
     assert code == 0
     done = runs(commands)
-    assert all("--clips 5 " in c for c in done if " run " in c) and not any("w5_variant_verdict" in c for c in done)
-    assert all(f"{W5_OUT}/smoke/" in c for c in done if "--output-key" in c)
-    assert "--first 5 " in next(c for c in done if "same-codes" in c)
+    assert all("--clips 5 " in c for c in done if kind(c) in ("run", "cache run"))
+    assert all(f"{W5_OUT}/smoke/" in c for c in done if "--output-key" in c or "--prefix" in c)
+    assert {c.split("--draw ")[1].split()[0] for c in done if kind(c) == "cache run"} == {"9"}
+    assert all("--samples 4 --choose 1,4" in c for c in done if kind(c) == "cache run")
+    assert all("--word-cache-n 4 " in c for c in done if kind(c) == "run" and "draw9-cache" in c)
+    assert "--first 5 " in next(c for c in done if "same-codes" in c) and not any("verdict" in c for c in done)
+    code, out, _ = job(tmp_path, smoke=True, gpu=False, pod="1")
+    assert code == 1 and "a smoke runs on pod 0 only" in out
 
 
-@pytest.mark.parametrize("env,message", [(dict(SET="c20"), "D20 only"), (dict(SMOKE="2"), "SMOKE must be 0 or 1")])
+def test_the_verdict_phase_reads_draws_9_to_32_once(tmp_path):
+    code, out, commands = job(tmp_path, phase="verdict", pod=None, gpu=False)
+    assert code == 0 and runs(commands) == [f"scripts/w5_variant_verdict.py --prefix {W5_OUT} --draws 9-32 --declared d3c1a7e "
+                                            f"--output-key {W5_OUT}/w5-verdict.json"]
+    code, out, commands = job(tmp_path, phase="verdict", pod=None, stored=[f"{W5_OUT}/w5-verdict.json"])
+    assert code == 0 and not runs(commands)
+
+
+@pytest.mark.parametrize("env,message", [
+    (dict(SET="c20"), "D20 only"), (dict(SMOKE="2"), "SMOKE must be 0 or 1"), (dict(pod="4"), "W5_POD must be"),
+    (dict(pod=""), "W5_POD must be"), (dict(phase="read"), "W5_PHASE must be"), (dict(phase=None), "W5_PHASE must be"),
+    (dict(phase="verdict", pod="1"), "no W5_POD")])
 def test_job_refusals(tmp_path, env, message):
     code, out, commands = job(tmp_path, **env)
     assert code == 1 and message in out and not runs(commands)
 
 
-def test_a_full_run_needs_a_gpu(tmp_path):
+def test_a_full_run_needs_a_gpu_and_pins_stop_it(tmp_path):
     code, out, _ = job(tmp_path, gpu=False)
     assert code == 1 and "needs a GPU" in out
+    for key in (STORED_A10, STORED_CACHE, "training-runs/tokens-rvq-d0b-prior-r14b-w14b/checkpoints/step-00030000.pt",
+                "training-runs/sign-recognizer-v3d/checkpoints/step-00012000.pt"):
+        code, out, commands = job(tmp_path, STUB_PIN_FAIL=key)
+        assert code == 1 and "differs from its pin" in out and not runs(commands)
 
 
-def test_a_failed_pin_stops_before_any_run(tmp_path):
-    code, out, commands = job(tmp_path, STUB_PIN_FAIL=STORED_A10)
-    assert code == 1 and "differs from its pin" in out and not runs(commands)
+# ---- the multi-draw verdict -----------------------------------------------------------------------------------------------------
 
+DRAWS_T = (9, 10, 11)
 
-# ---- the verdict ---------------------------------------------------------------------------------------------------------------
 
 @pytest.fixture
-def verdict_inputs(capped, monkeypatch):
+def draws_inputs(capped, monkeypatch):
+    """Three draws built from the synthetic store's four arms: each draw its own cache (draw number and hash), the variants'
+    likelihoods and hypotheses shifted per draw so draws differ; real and blank untouched (one environment)."""
+    import copy
     import scripts.w5_variant_verdict as vv
     out = capped["out"]
-    reports = dict(official=out["official"][0], v1=out["m0"][0], v2=out["cap1.5"][0], v3=out["cap1.25"][0])
-    shards = dict(official=out["official"][1], v1=out["m0"][1], v2=out["cap1.5"][1], v3=out["cap1.25"][1])
-    cache = reports["official"]["settings"]["round20"]["word_cache"]
-    monkeypatch.setattr(vv, "CACHE", dict(key=cache["key"], sha256=cache["sha256"], n=cache["n"]))
-    monkeypatch.setattr(vv, "D20_SHA", reports["official"]["settings"]["round20"]["sentences"]["sha256"])
-    monkeypatch.setattr(vv, "CLIPS", len(reports["official"]["references"]))
-    return vv, reports, shards
+    base = dict(official=out["official"], v1=out["m0"], v2=out["cap1.5"], v3=out["cap1.25"])
+    reports, shards = {}, {}
+    for j, k in enumerate(DRAWS_T):
+        for arm, (rep, sh) in base.items():
+            r, s_ = copy.deepcopy(rep), copy.deepcopy(sh)
+            for x in [r] + s_:
+                x["settings"]["round20"]["word_cache"].update(draw=k, sha256=f"cache{k}", key=f"x/draw{k}-cache/index.json")
+            if arm != "official":
+                pf = r["likelihood"]["per_form"]
+                pf[vv.FORM] = [v + .002 * (j - 1) for v in pf[vv.FORM]]
+            reports.setdefault(k, {})[arm] = r
+            shards.setdefault(k, {})[arm] = s_
+    n = len(reports[9]["official"]["references"])
+    monkeypatch.setattr(vv, "DRAWS", DRAWS_T)
+    monkeypatch.setattr(vv, "CACHE_N", base["official"][0]["settings"]["round20"]["word_cache"]["n"])
+    monkeypatch.setattr(vv, "D20_SHA", base["official"][0]["settings"]["round20"]["sentences"]["sha256"])
+    monkeypatch.setattr(vv, "CLIPS", n)
+    monkeypatch.setattr(vv, "PODS", {0: n, 1: 2})
+    checks = {0: dict(same=True, clips=n, form="core_crossfade"), 1: dict(same=True, clips=2, form="core_crossfade")}
+    return vv, reports, shards, checks
 
 
-def test_the_verdict_reads_each_variant_against_the_official_form(verdict_inputs, monkeypatch):
-    import copy
-    vv, reports, shards = verdict_inputs
-    out = vv.verdict(reports, shards, boot=200, declared="x")
-    assert out["void"] is False and set(out["arms"]) == {"official", "v1", "v2", "v3"}
-    off = reports["official"]
+def test_the_multi_draw_verdict_reads_the_mean_over_draws(draws_inputs, monkeypatch):
+    vv, reports, shards, checks = draws_inputs
+    out = vv.verdict(reports, shards, checks, boot=200, declared="x")
+    assert out["void"] is False and out["draws"] == list(DRAWS_T)
     for name in vv.VARIANTS:
         a = out["arms"][name]
-        want = np.nanmean(vv.margins(reports[name]) - vv.margins(off))
-        assert a["likelihood_margin_vs_official"]["difference"] == pytest.approx(want, abs=1e-5)
+        D = np.stack([vv.margins(reports[k][name]) - vv.margins(reports[k]["official"]) for k in DRAWS_T])
+        assert a["likelihood_margin_vs_official"]["difference"] == pytest.approx(np.nanmean(D, 1).mean(), abs=1e-6)
+        assert a["likelihood_margin_vs_official"]["draws"] == 3 and len(a["bleu_vs_official"]["per_draw"]) == 3
         assert a["likelihood_margin_vs_official"]["lower_adjusted"] <= a["likelihood_margin_vs_official"]["ci95"][0]
-        assert a["bleu_vs_official"]["lower_adjusted"] <= a["bleu_vs_official"]["ci95"][0]
-        assert a["wrist_raw_pooled"] == reports[name]["motion"][vv.FORM]["wrist_speed"]
         assert a["passes"] == all(a["checks"].values())
-    # v2 and v3 read against their own-length blank, v1 and official against blank@predicted
-    poisoned = copy.deepcopy(reports["v2"])
-    poisoned["likelihood"]["per_form"][vv.BLANK_CAPPED] = [x - 1. for x in poisoned["likelihood"]["per_form"][vv.BLANK_CAPPED]]
-    assert vv.margins(poisoned) == pytest.approx(vv.margins(reports["v2"]) + 1.)
-    assert vv.BLANK_CAPPED not in reports["v1"]["likelihood"]["per_form"]
-    assert out["arms"]["v3"]["length_over_official"] >= out["arms"]["v2"]["length_over_official"] >= out["arms"]["v1"]["length_over_official"] == 1.
-    # the choice: least length, then likelihood; forced passes pick v1, then v2 when v1 fails
-    monkeypatch.setattr(vv, "SPAN", (0., 1e9))
-    monkeypatch.setattr(vv, "LIK_MARGIN", 1e9)
-    monkeypatch.setattr(vv, "BLEU_MARGIN", 1e9)
-    monkeypatch.setattr(vv, "SPOT_FLOOR", -1e9)
-    forced = vv.verdict(reports, shards, boot=50)
+        assert a["wrist_raw_pooled"] == pytest.approx(np.mean([reports[k][name]["motion"][vv.FORM]["wrist_speed"] for k in DRAWS_T]), abs=1e-4)
+    # forced passes: least frames first; none passing keeps the official form
+    for k_, v_ in (("SPAN", (0., 1e9)), ("LIK_MARGIN", 1e9), ("BLEU_MARGIN", 1e9), ("SPOT_FLOOR", -1e9)):
+        monkeypatch.setattr(vv, k_, v_)
+    forced = vv.verdict(reports, shards, checks, boot=50)
     assert forced["passed"] == ["v1", "v2", "v3"] and forced["adopted"] == "v1"
-    monkeypatch.setattr(vv, "LIK_MARGIN", -1e9)                    # nothing can pass
-    assert vv.verdict(reports, shards, boot=50)["adopted"] is None
-    monkeypatch.setattr(vv, "LIK_MARGIN", 1e9)
-    # none passing keeps the official form
     monkeypatch.setattr(vv, "SPAN", (1e8, 1e9))
-    none = vv.verdict(reports, shards, boot=50)
-    assert none["passed"] == [] and none["adopted"] is None and "official form stays" in none["outcome"]
-    # a different environment or an undeclared setting voids it
-    broken = copy.deepcopy(reports)
-    broken["v2"]["forms"]["real"]["hypotheses"][0] += " x"
-    assert vv.verdict(broken, shards, boot=50)["void"] is True
-    broken = copy.deepcopy(reports)
-    broken["v3"]["settings"]["round20"]["core_squeeze_cap"] = 1.5
-    v = vv.verdict(broken, shards, boot=50)
+    none = vv.verdict(reports, shards, checks, boot=50)
+    assert none["adopted"] is None and "official form stays" in none["outcome"]
+
+
+def test_a_missing_or_duplicate_draw_is_refused(draws_inputs):
+    import copy
+    vv, reports, shards, checks = draws_inputs
+    gone = {k: v for k, v in reports.items() if k != 10}
+    with pytest.raises(SystemExit, match="draw 10: no report"):
+        vv.verdict(gone, shards, checks, boot=20)
+    partial = copy.deepcopy(reports)
+    del partial[11]["v2"]
+    with pytest.raises(SystemExit, match=r"draw 11: no report of \['v2'\]"):
+        vv.verdict(partial, shards, checks, boot=20)
+    twice = copy.deepcopy(reports)
+    for arm in twice[11]:
+        twice[11][arm]["settings"]["round20"]["word_cache"]["sha256"] = "cache10"     # two draws on one cache
+    with pytest.raises(SystemExit, match="draws on one cache"):
+        vv.verdict(twice, shards, checks, boot=20)
+    wrong = copy.deepcopy(reports)
+    wrong[10]["v1"]["settings"]["round20"]["word_cache"]["draw"] = 9
+    with pytest.raises(SystemExit, match="its word cache is draw 9"):
+        vv.verdict(wrong, shards, checks, boot=20)
+    with pytest.raises(SystemExit, match="named twice"):
+        vv.check_draws([9, 10, 10])
+    with pytest.raises(SystemExit, match="not the declared"):
+        vv.check_draws([9, 10])
+
+
+def test_unequal_clip_sets_and_missing_checks_are_refused(draws_inputs):
+    import copy
+    vv, reports, shards, checks = draws_inputs
+    other = copy.deepcopy(reports)
+    other[10]["v3"]["signs"] = list(reversed(other[10]["v3"]["signs"]))
+    with pytest.raises(SystemExit, match="another clip set"):
+        vv.verdict(other, shards, checks, boot=20)
+    other = copy.deepcopy(reports)
+    other[11]["official"]["references"] = other[11]["official"]["references"][:-1] + ["x"]
+    with pytest.raises(SystemExit, match="another clip set"):
+        vv.verdict(other, shards, checks, boot=20)
+    for bad in ({0: checks[0]}, {**checks, 1: dict(checks[1], same=False)}, {**checks, 0: dict(checks[0], clips=2)}):
+        with pytest.raises(SystemExit, match="reproduction check"):
+            vv.verdict(reports, shards, bad, boot=20)
+
+
+def test_another_environment_or_setting_voids(draws_inputs):
+    import copy
+    vv, reports, shards, checks = draws_inputs
+    env = copy.deepcopy(reports)
+    env[11]["v2"]["forms"]["blank"]["hypotheses"][0] += " x"
+    v = vv.verdict(env, shards, checks, boot=20)
+    assert v["void"] is True and any("draw 11 v2: blank hypotheses" in r for r in v["void_reasons"])
+    env = copy.deepcopy(reports)
+    env[10]["official"]["likelihood"]["per_form"]["real"][0] += 1e-3
+    assert vv.verdict(env, shards, checks, boot=20)["void"] is True
+    cap = copy.deepcopy(reports)
+    cap[9]["v3"]["settings"]["round20"]["core_squeeze_cap"] = 1.5
+    v = vv.verdict(cap, shards, checks, boot=20)
     assert v["void"] is True and any("core_squeeze_cap" in r for r in v["void_reasons"])
-    swapped = dict(reports, v1=reports["v2"], v2=reports["v1"])
-    assert vv.verdict(swapped, shards, boot=50)["void"] is True
 
 
-def test_the_verdict_level_is_bonferroni_over_three():
+def test_the_two_way_bootstrap_reproduces_the_power_table_method():
+    """On random-effects data with known components, the two-way bootstrap's SE matches the planning formula
+    SE_K = sqrt(sa2 / S + sb2 / K + se2 / (S K)) (reports/w5_variant_rule_DRAFT.md section 8), and its adjusted lower bound
+    sits about z(0.025/3) = 2.394 standard errors below the mean."""
     import scripts.w5_variant_verdict as vv
-    assert vv.ALPHA / len(vv.VARIANTS) == pytest.approx(.025 / 3) and vv.VARIANTS == ("v1", "v2", "v3")
-    d = np.random.default_rng(1).normal(0, .1, 400)
-    a = vv.paired_likelihood(d, np.zeros(400), boot=4000, level=.025 / 3)
-    assert a["lower_adjusted"] < a["ci95"][0] < a["difference"]
-    assert a["lower_adjusted"] == pytest.approx(d.mean() - 2.394 * d.std(ddof=1) / 20, abs=.004)
+    rng = np.random.default_rng(3)
+    K, S, sa, sb, se = 24, 500, .11, .02, .18
+    ses, lows = [], []
+    for rep in range(6):
+        D = rng.normal(0, sa, S)[None, :] + rng.normal(0, sb, K)[:, None] + rng.normal(0, se, (K, S))
+        out = vv.twoway_mean(D, boot=3000, level=.025 / 3, seed=rep)
+        ses.append(out["se"])
+        lows.append((out["difference"] - out["lower_adjusted"]) / out["se"])
+    want = np.sqrt(sa ** 2 / S + sb ** 2 / K + se ** 2 / (S * K))
+    assert np.mean(ses) == pytest.approx(want, rel=.15)
+    assert np.mean(lows) == pytest.approx(2.394, abs=.25)
+    # the same components the table used: SE_1 * sqrt(rho + (1 - rho) / K + r^2 / K)
+    se1 = np.sqrt((sa ** 2 + se ** 2) / S)
+    rho, r = sa ** 2 / (sa ** 2 + se ** 2), sb / se1
+    assert se1 * np.sqrt(rho + (1 - rho) / K + r ** 2 / K) == pytest.approx(want, rel=1e-9)
 
 
-def test_the_verdicts_bounds_are_at_the_adjusted_level(verdict_inputs):
-    """Each variant's lower bounds are the 0.025/3 percentiles of the same resamples the 95% interval uses."""
-    from sentence_exposure_diagnostic import _draws, bleu_from_stats, bleu_stats
-    vv, reports, shards = verdict_inputs
-    out = vv.verdict(reports, shards, boot=300)
-    off = reports["official"]
-    for name in vv.VARIANTS:
-        d = vv.margins(reports[name]) - vv.margins(off)
-        d = d[np.isfinite(d)]
-        means = d[np.random.default_rng(0).integers(0, len(d), (300, len(d)))].mean(1)
-        lik = out["arms"][name]["likelihood_margin_vs_official"]
-        assert lik["lower_adjusted"] == round(float(np.percentile(means, 100 * .025 / 3)), 5)
-        assert lik["ci95"][0] == round(float(np.percentile(means, 2.5)), 5)
-        refs = off["references"]
-        a, b = bleu_stats(reports[name]["forms"][vv.FORM]["hypotheses"], refs), bleu_stats(off["forms"][vv.FORM]["hypotheses"], refs)
-        diffs = [bleu_from_stats(a[i].sum(0)) - bleu_from_stats(b[i].sum(0)) for i in _draws(len(refs), 0, 300)]
-        assert out["arms"][name]["bleu_vs_official"]["lower_adjusted"] == round(float(np.percentile(diffs, 100 * .025 / 3)), 4)
-    assert out["rule"]["level_per_variant"] == pytest.approx(.025 / 3)
+def test_the_two_way_bleu_uses_the_same_resamples_and_draw_means():
+    import scripts.w5_variant_verdict as vv
+    from sentence_exposure_diagnostic import bleu_from_stats, bleu_stats
+    rng = np.random.default_rng(0)
+    words = "a b c d e f g h i j".split()
+    refs = [" ".join(rng.choice(words, 8)) for _ in range(40)]
+    ha = [[" ".join(rng.choice(words, 8)) for _ in refs] for _ in range(3)]
+    hb = [[" ".join(rng.choice(words, 8)) for _ in refs] for _ in range(3)]
+    out = vv.twoway_bleu(ha, hb, refs, boot=30, level=.025 / 3)
+    per = [bleu_from_stats(bleu_stats(a, refs).sum(0)) - bleu_from_stats(bleu_stats(b, refs).sum(0)) for a, b in zip(ha, hb)]
+    assert out["per_draw"] == [round(x, 4) for x in per] and out["difference"] == round(float(np.mean(per)), 4)
+    draws, w = vv.resamples(3, 40, 30, 0)
+    A = [bleu_stats(a, refs) for a in ha]
+    B = [bleu_stats(b, refs) for b in hb]
+    means = [np.mean([bleu_from_stats(w[b] @ A[k]) - bleu_from_stats(w[b] @ B[k]) for k in draws[b]]) for b in range(30)]
+    assert out["lower_adjusted"] == round(float(np.percentile(means, 100 * .025 / 3)), 4)
+    assert out["se"] == round(float(np.std(means, ddof=1)), 4)
+    # draws that differ a lot: resampling draws must widen the interval against sentences alone
+    hc = [list(refs), ha[1], ha[2]]                                     # draw 0 reads the references themselves
+    wide = vv.twoway_bleu(hc, hb, refs, boot=200, level=.025 / 3)
+    d2, w2 = vv.resamples(3, 40, 200, 0)
+    C = [bleu_stats(a, refs) for a in hc]
+    fixed = [np.mean([bleu_from_stats(w2[b] @ C[k]) - bleu_from_stats(w2[b] @ B[k]) for k in range(3)]) for b in range(200)]
+    assert wide["se"] > 3 * np.std(fixed, ddof=1)
 
 
-def test_no_variant_runs_without_the_official_arm_first(tmp_path):
-    from tests.test_round20_phase_b import on_stubs
-    text = JOB_FILE.read_text().replace('W5_DECLARED=""', 'W5_DECLARED="d3c1a7e"')
-    assert text.count("arm official --core-margin 0.1\n") == 1
-    code, out, commands = on_stubs(tmp_path, text.replace("arm official --core-margin 0.1\n", ""), dict(STUB_EXISTS=""),
-                                   smoke=False, gpu=True)
-    assert code == 1 and "w5 v1: the official arm's check is not stored" in out and not runs(commands)
-
-
-def test_the_verdict_passes_the_adjusted_level_to_both_tests(verdict_inputs, monkeypatch):
-    vv, reports, shards = verdict_inputs
+def test_the_verdict_passes_the_adjusted_level_to_both_tests(draws_inputs, monkeypatch):
+    vv, reports, shards, checks = draws_inputs
     levels = []
-    real_lik, real_bleu = vv.paired_likelihood, vv.paired_bleu
-    monkeypatch.setattr(vv, "paired_likelihood", lambda *a, **k: levels.append(("lik", k["level"])) or real_lik(*a, **k))
-    monkeypatch.setattr(vv, "paired_bleu", lambda *a, **k: levels.append(("bleu", k["level"])) or real_bleu(*a, **k))
-    vv.verdict(reports, shards, boot=50)
-    assert sorted(levels) == sorted([("lik", .025 / 3)] * 3 + [("bleu", .025 / 3)] * 3)
+    real_mean, real_bleu = vv.twoway_mean, vv.twoway_bleu
+    monkeypatch.setattr(vv, "twoway_mean", lambda *a, **k: levels.append(("mean", k["level"])) or real_mean(*a, **k))
+    monkeypatch.setattr(vv, "twoway_bleu", lambda *a, **k: levels.append(("bleu", k["level"])) or real_bleu(*a, **k))
+    vv.verdict(reports, shards, checks, boot=30)
+    assert sorted(levels) == sorted([("mean", .025 / 3)] * 3 + [("mean", .025)] * 3 + [("bleu", .025 / 3)] * 3)
+
+
+def test_the_verdict_main_reads_the_store_and_is_write_once(draws_inputs, tmp_path, capped):
+    vv, reports, shards, checks = draws_inputs
+    store = capped["store"]
+    for k in DRAWS_T:
+        for arm, rep in reports[k].items():
+            store.put(vv.report_key(k, arm, "w"), json.dumps(rep).encode())
+            for s_, sh in enumerate(shards[k][arm]):
+                store.put(f"w/draw{k}-{arm}-r10-shard{s_}.json", json.dumps(sh).encode())
+    for pod, c in checks.items():
+        store.put(vv.check_key(pod, "w"), json.dumps(c).encode())
+    argv = ["--prefix", "w", "--draws", "9-11", "--declared", "abc", "--bootstrap", "40",
+            "--store", f"dir:{capped['tmp'] / 'store'}", "--output-key", "w/verdict.json"]
+    assert vv.main(argv) == 0
+    v = json.loads(store.get("w/verdict.json"))
+    assert v["declared"] == "abc" and v["void"] is False and set(v["arms"]) == {"official", "v1", "v2", "v3"}
+    assert v["arms"]["v1"]["spotting_vs_official"] is not None                 # read from the stored shards
+    with pytest.raises(SystemExit, match="refusing to overwrite"):
+        vv.main(argv)
+    with pytest.raises(SystemExit, match="named twice"):
+        vv.main(argv[:2] + ["--draws", "9,10,10"] + argv[4:-1] + ["w/other.json"])

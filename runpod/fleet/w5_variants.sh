@@ -1,24 +1,25 @@
 #!/usr/bin/env bash
-# w5_variants.sh — W5 phase 2 on D20: the official composition form and three motion variants at predicted timing, read by
-# instrument v1 (BLEU, likelihood) and recogniser v2 (spotting guard), then the declared verdict
-# (reports/w5_variant_rule_DRAFT.md, scripts/w5_variant_verdict.py). Evaluation only: NOTHING TRAINS, nothing is generated
-# (every word comes from the stored cache-w14b-r10, best of 16, gains on). PREPARED, NOT LAUNCHED.
+# w5_variants.sh — W5 phase 2 on D20: the official composition form and three motion variants at predicted timing over 24 fresh
+# word draws (9 to 32), read by instrument v1 (BLEU, likelihood) and recogniser v2 (spotting guard), then the declared verdict
+# (reports/w5_variant_rule_DRAFT.md, scripts/w5_variant_verdict.py). Evaluation only: NOTHING TRAINS. PREPARED, NOT LAUNCHED.
 #
-#   [SMOKE=1] bash runpod/fleet/w5_variants.sh
+#   W5_PHASE=draws W5_POD=<0..3> [SMOKE=1] bash runpod/fleet/w5_variants.sh     (GPU, one L40S per pod)
+#   W5_PHASE=verdict bash runpod/fleet/w5_variants.sh                           (CPU, after all four pods)
 #
-# A full run refuses until W5_DECLARED below holds the plan commit that declares the stamped rule (a reviewed change of
-# this file). One GPU pod (as the stored a10 read: L40S, transformers 4.57.6) runs, in order, each a write-once
-# round15_compose_eval run and a --report-only merge under $OUT:
-#   official  a10's own list (--core-margin 0.1). Its shard must reproduce the stored a10 shard on every clip
-#             (round20_compare same-codes --whole-read): motion or plans differ -> ALERT, nothing else runs; only
-#             main-form hypotheses differ (exit 3) -> ALERT logged and the run goes on (every arm is read on this pod).
-#   v1        --core-margin 0
-#   v2        --core-margin 0 --core-squeeze-cap 1.5
-#   v3        --core-margin 0 --core-squeeze-cap 1.25
-#   verdict   scripts/w5_variant_verdict.py on the four merged reports (full run only).
-# SMOKE=1: the first 5 D20 clips, keys under $OUT/smoke/<UTC stamp>/, checked against the stored a10 shard's first 5;
-# no verdict, and nothing decides on it. D20 only: no option reads C20, the reserve or How2Sign test.
-# Ends with one line: W5-VARIANTS-DONE <0|1>. Any other way out prints ALERT and W5-VARIANTS-DONE 1.
+# A full run refuses until W5_DECLARED below holds the plan commit that declares the stamped rule (a reviewed change of this file).
+# Pod p runs draws p+9, p+13, p+17, p+21, p+25, p+29, in that order, after its reproduction check:
+#   check    the official arm (a10's own list, --core-margin 0.1) on the STORED cache, first 500 clips on pod 0 and first 32 on
+#            pods 1-3, against the stored a10 shard (round20_compare same-codes --whole-read). Motion or plans differ -> ALERT, the
+#            pod runs nothing else. Only main-form hypotheses differ (exit 3) -> ALERT logged and the pod goes on (the verdict
+#            reads real and blank identity across all reports). The stored draw counts in no mean.
+#   per draw K: the cache (round20_word_cache.py --draw K, gains on, 16 samples, choices 4,8,16 by v3d, 4 shard processes on the
+#            GPU), then official, v1 (--core-margin 0), v2 (+ --core-squeeze-cap 1.5), v3 (+ --core-squeeze-cap 1.25), each a
+#            single-shard round15_compose_eval run on that draw's cache and a --report-only merge.
+# Resumable and write-once: every R2 key is tested before it is made and never overwritten; a stored cache shard, index, arm
+# shard or merged report is reused, the rest is made. A draw's arms never run before its cache index is stored.
+# SMOKE=1 (W5_PHASE=draws, W5_POD=0 only): draw 9 on the first 5 D20 clips with a 4-sample cache (choices 1,4), the arms at best
+# of 4, the check on 5 clips, keys under $OUT/smoke/<UTC stamp>/; no verdict, nothing decides on it.
+# D20 only: nothing here reads C20, the reserve or How2Sign test. Ends with one line: W5-VARIANTS-DONE <0|1>.
 set -uo pipefail
 W5_DECLARED=""        # the plan commit of the stamped declaration; empty: a full run refuses
 ENDED=""
@@ -38,79 +39,118 @@ sha() { python -c "import os,sys,hashlib; from signtranslator.data.text_motion_d
 exists() { python -c "import os,sys; from signtranslator.data.text_motion_dataset import R2Store; sys.exit(0 if R2Store(os.environ).exists(sys.argv[1]) else 1)" "$1"; }
 pin() { [ "$(sha "$1")" = "$2" ] || die "$1 differs from its pin"; }
 
+PHASE=${W5_PHASE:-none}
 case ${SMOKE:-0} in 0|1) ;; *) die "SMOKE must be 0 or 1" ;; esac
 [ -z "${SET:-}" ] || [ "$SET" = d20 ] || die "SET: this read is D20 only"
+case $PHASE in
+  draws) case ${W5_POD:-} in 0|1|2|3) ;; *) die "W5_POD must be 0, 1, 2 or 3" ;; esac ;;
+  verdict) [ -z "${W5_POD:-}" ] || die "the verdict reads all four pods' draws: no W5_POD"; [ "${SMOKE:-0}" = 0 ] || die "a smoke has no verdict" ;;
+  *) die "W5_PHASE must be draws or verdict" ;;
+esac
 [ "${SMOKE:-0}" = 1 ] || [ -n "$W5_DECLARED" ] || die "a full run needs W5_DECLARED in this file: the rule is a draft"
-DEV=cpu; command -v nvidia-smi >/dev/null && nvidia-smi -L >/dev/null 2>&1 && DEV=cuda
-[ "$DEV" = cuda ] || [ "${SMOKE:-0}" = 1 ] || die "a full run needs a GPU, as the stored a10 read (DEV=$DEV)"
-echo "W5 device $DEV $( [ "$DEV" = cuda ] && nvidia-smi -L 2>&1 | head -1), transformers $(python -c 'import transformers; print(transformers.__version__)')"
+[ "${SMOKE:-0}" = 0 ] || [ "${W5_POD:-}" = 0 ] || die "a smoke runs on pod 0 only"
 
 O=acquisition/2026-10-17-v1/youtube-asl-v1
 A=$O/round20/phase-a
 OUT=$O/round20/w5-variants
 R10=$O/round10-mixed-v1/manifest.json; R10SHA=ccfd10b8961e95523ac7938c84261c89f22c8ae786af961908fbeba21fa5647a
+R14BSHA=710a3941dce4abf099a336705203a719f441c8cac5847b0e59ed7679d515eb7d     # the generator's mix (W14b)
 D20=$O/round20/d20.json; D20SHA=d311703b748821822f65f8e65c5e6bd81422d5e16231171f0ab1ea54e185dabe
 MODEL=42389ca48d48ac9923843557d66cd3e98c0faf0d5df54a3d5752ddb41f4e6f21      # the declared stage-2 model
+W14B=training-runs/tokens-rvq-d0b-prior-r14b-w14b/checkpoints/step-00030000.pt
+W14BSHA=0a689471fc6ea90277ba29fd96650119e404da6ccc63907978b9e3edaa71e563
 IDX=$A/cache-w14b-r10/index.json; IDXSHA=d316d544b3a76099e6b5960a8c521ec57aa232f583379b09043b8ec17fc9756a
 STORED=$A/a10-predicted-gains-r10-shard0.json; STOREDSHA=659b4f0050e19c0e27e5f924dc56f172ffe9d726330fc1246ebbe886b56cbc49
 BT=training-runs/back-translator-kp2d-uwb-ft-v1; BTSHA=3db49bb084ed499bceffbbd93b83d6f62059da0d6727369c9472b029668b0dba
 BTCK=$BT/checkpoints/step-00009000.pt; BTCKSHA=2e3ded3fa5524371bdf0986c515ebdfffadb8040cb6cf94a67881c4a4326f5d8
 V2=training-runs/sign-recognizer-v2; V2SHA=8989a03b8af3137659f375f1f7c64507a7341061e77b19a5f677cfa230661497
 V2CK=$V2/checkpoints/step-00027000.pt; V2CKSHA=a126bf42c0fa4ce8a00e168efbe785668a9ee98600d1146e0d0503c087ba82fb
-for p in "$R10 $R10SHA" "$D20 $D20SHA" "$IDX $IDXSHA" "$STORED $STOREDSHA" "$BT/best.json $BTSHA" "$BTCK $BTCKSHA" \
-         "$V2/best.json $V2SHA" "$V2CK $V2CKSHA"; do
-  set -- $p; pin "$1" "$2"
-done
-CLIPS=500
-if [ "${SMOKE:-0}" = 1 ]; then OUT=$OUT/smoke/$(date -u +%Y%m%dT%H%M%SZ); CLIPS=5; fi
-# a10's list (runpod/fleet/round20_phase_a.sh, phase a10, ARM=gains) without its margin; each arm gives its own
-BASE="--mix-key $R10 --mix-sha256 $R10SHA --sentences-key $D20 --sentences-sha256 $D20SHA --clips $CLIPS \
-  --selection stage1 --timing sign-fitted --expect-model-sha256 $MODEL --likelihood --device $DEV \
-  --variants core_crossfade --word-cache-key $IDX --word-cache-sha256 $IDXSHA --word-cache-n 16 \
-  --recognizer-run sign-recognizer-v2 --predicted-duration --expect-duration-model=-0.083,0.3691,18289"
+V3D=training-runs/sign-recognizer-v3d; V3DSHA=3b50a8168e9365984a1f5eb42dd1525466e700bae4036c9bb485a23704cd7ba0
+V3DCK=$V3D/checkpoints/step-00012000.pt; V3DCKSHA=0c6c10e232037e869f3983ed6df16df44b3e0a092cbfa34d40ca744cbf00a4e2
 
-CHECK=$OUT/w5-official-r10-reproduces.json
-OFFICIAL_OK=0         # set once the official arm's reproduction check passed (in this run, or stored by an earlier one)
-arm() {   # arm NAME OPTIONS...: one write-once run and its report-only merge; the official arm first
-  local name=$1; shift
-  local part=$OUT/w5-$name-r10-shard0.json merged=$OUT/w5-$name-r10.json
-  if [ "$name" != official ]; then
-    [ "$OFFICIAL_OK" = 1 ] || die "w5 $name: the official arm's check is not stored"
-  fi
-  if exists $merged; then
-    if [ "$name" = official ]; then exists $CHECK || die "w5 $name: the official arm's check is not stored"; OFFICIAL_OK=1; fi
-    echo "stored: $merged (not rerun)"; return 0
-  fi
-  exists $part || python scripts/round15_compose_eval.py run $BASE "$@" --output-key $part || die "run $name"
-  if [ "$name" = official ]; then
-    local check=$CHECK
-    if ! exists $check; then
-      python scripts/round20_compare.py same-codes --whole-read --a $part --b $STORED --form core_crossfade \
-        --first $CLIPS --output-key $check
-      case $? in
-        0) ;;
-        3) echo "ALERT w5: official main-form hypotheses differ from the stored a10 with equal motion; going on (counts in $check)" ;;
-        *) die "w5: the official arm does not reproduce the stored a10 read; nothing else runs" ;;
-      esac
-    fi
-    OFFICIAL_OK=1
-  fi
-  python scripts/round15_compose_eval.py merge --report-only --shard-keys $part --output-key $merged || die "merge $name"
-  local hash; hash=$(sha $merged); [ -n "$hash" ] || die "w5: no hash of $merged"
-  echo "W5 $name $merged $hash"
-}
-
-arm official --core-margin 0.1
-arm v1 --core-margin 0
-arm v2 --core-margin 0 --core-squeeze-cap 1.5
-arm v3 --core-margin 0 --core-squeeze-cap 1.25
-if [ "${SMOKE:-0}" != 1 ]; then
+if [ "$PHASE" = verdict ]; then
   V=$OUT/w5-verdict.json
   if exists $V; then echo "stored: $V"
   else
-    python scripts/w5_variant_verdict.py --official $OUT/w5-official-r10.json --v1 $OUT/w5-v1-r10.json \
-      --v2 $OUT/w5-v2-r10.json --v3 $OUT/w5-v3-r10.json --declared "$W5_DECLARED" --output-key $V || die "verdict"
+    python scripts/w5_variant_verdict.py --prefix $OUT --draws 9-32 --declared "$W5_DECLARED" --output-key $V || die "verdict"
     echo "W5 verdict $V $(sha $V)"
   fi
+  done_line 0; exit 0
 fi
+
+DEV=cpu; command -v nvidia-smi >/dev/null && nvidia-smi -L >/dev/null 2>&1 && DEV=cuda
+[ "$DEV" = cuda ] || [ "${SMOKE:-0}" = 1 ] || die "a full run needs a GPU, as the stored a10 read (DEV=$DEV)"
+echo "W5 pod $W5_POD device $DEV $( [ "$DEV" = cuda ] && nvidia-smi -L 2>&1 | head -1), transformers $(python -c 'import transformers; print(transformers.__version__)')"
+for p in "$R10 $R10SHA" "$D20 $D20SHA" "$W14B $W14BSHA" "$IDX $IDXSHA" "$STORED $STOREDSHA" "$BT/best.json $BTSHA" "$BTCK $BTCKSHA" \
+         "$V2/best.json $V2SHA" "$V2CK $V2CKSHA" "$V3D/best.json $V3DSHA" "$V3DCK $V3DCKSHA"; do
+  set -- $p; pin "$1" "$2"
+done
+POD=$W5_POD; LOGS=${W5_LOGS:-/root}
+CLIPS=500; SAMPLES=16; CHOOSE=4,8,16; N=16
+DRAWS="$(( POD + 9 )) $(( POD + 13 )) $(( POD + 17 )) $(( POD + 21 )) $(( POD + 25 )) $(( POD + 29 ))"
+CHECKCLIPS=32; [ "$POD" = 0 ] && CHECKCLIPS=500
+if [ "${SMOKE:-0}" = 1 ]; then
+  OUT=$OUT/smoke/$(date -u +%Y%m%dT%H%M%SZ); CLIPS=5; SAMPLES=4; CHOOSE=1,4; N=4; DRAWS=9; CHECKCLIPS=5
+fi
+# a10's list (runpod/fleet/round20_phase_a.sh, phase a10, ARM=gains) without its cache, best-of and margin; each run gives them
+BASE="--mix-key $R10 --mix-sha256 $R10SHA --sentences-key $D20 --sentences-sha256 $D20SHA \
+  --selection stage1 --timing sign-fitted --expect-model-sha256 $MODEL --likelihood --device $DEV \
+  --variants core_crossfade --recognizer-run sign-recognizer-v2 --predicted-duration --expect-duration-model=-0.083,0.3691,18289"
+
+# the reproduction check: the official arm on the stored cache against the stored a10 shard
+CHECK=$OUT/pod$POD-a10-reproduces.json
+if exists $CHECK; then echo "stored: $CHECK"
+else
+  PART=$OUT/pod$POD-a10-official-shard0.json
+  exists $PART || python scripts/round15_compose_eval.py run $BASE --clips $CHECKCLIPS --word-cache-key $IDX \
+    --word-cache-sha256 $IDXSHA --word-cache-n 16 --core-margin 0.1 --output-key $PART || die "run pod $POD check"
+  python scripts/round20_compare.py same-codes --whole-read --a $PART --b $STORED --form core_crossfade --first $CHECKCLIPS \
+    --output-key $CHECK
+  case $? in
+    0) ;;
+    3) echo "ALERT w5 pod $POD: official main-form hypotheses differ from the stored a10 with equal motion; going on (counts in $CHECK)" ;;
+    *) die "w5 pod $POD: the official arm does not reproduce the stored a10 read; this pod runs nothing else" ;;
+  esac
+fi
+
+CACHED=" "            # draws whose cache index is stored (found stored, or merged by this run)
+cache() {   # cache K: draw K's best-of-16 cache, write-once and resumable per shard
+  local k=$1 prefix=$OUT/draw$1-cache pids=() failed=0
+  if exists $prefix/index.json; then echo "stored: $prefix/index.json"; CACHED="$CACHED$k "; return 0; fi
+  for s in 0 1 2 3; do
+    exists $prefix/shard-$s-of-4.json && continue
+    OMP_NUM_THREADS=$(( T / 4 > 0 ? T / 4 : 1 )) python scripts/round20_word_cache.py run --prefix $prefix \
+      --mix-key $R10 --mix-sha256 $R10SHA --sentences-key $D20 --sentences-sha256 $D20SHA --clips $CLIPS \
+      --checkpoint-key $W14B --generator-mix-sha256 $R14BSHA --samples $SAMPLES --choose $CHOOSE \
+      --recognizer-run sign-recognizer-v3d --device $DEV --shards 4 --shard $s --draw $k \
+      --comp-a-job-file runpod/fleet/w5_variants.sh > $LOGS/w5-cache-$k-$s.log 2>&1 & pids+=($!)
+  done
+  for q in "${pids[@]:-}"; do [ -n "$q" ] || continue; wait $q || failed=1; done
+  [ $failed = 0 ] || die "draw $k: a cache shard failed (logs $LOGS/w5-cache-$k-*.log); stored shards are kept, rerun resumes"
+  python scripts/round20_word_cache.py merge --prefix $prefix --shards 4 || die "draw $k: cache merge"
+  CACHED="$CACHED$k "
+  echo "W5 draw $k cache $prefix/index.json $(sha $prefix/index.json)"
+}
+
+arm() {   # arm K NAME OPTIONS...: one write-once run on draw K's cache and its report-only merge
+  local k=$1 name=$2; shift 2
+  local part=$OUT/draw$k-$name-r10-shard0.json merged=$OUT/draw$k-$name-r10.json idx=$OUT/draw$k-cache/index.json
+  if exists $merged; then echo "stored: $merged (not rerun)"; return 0; fi
+  case "$CACHED" in *" $k "*) ;; *) die "draw $k $name: the draw's cache is not stored" ;; esac
+  local idxsha; idxsha=$(sha $idx); [ -n "$idxsha" ] || die "draw $k: no hash of $idx"
+  exists $part || python scripts/round15_compose_eval.py run $BASE --clips $CLIPS --word-cache-key $idx \
+    --word-cache-sha256 $idxsha --word-cache-n $N "$@" --output-key $part || die "run draw $k $name"
+  python scripts/round15_compose_eval.py merge --report-only --shard-keys $part --output-key $merged || die "merge draw $k $name"
+  local hash; hash=$(sha $merged); [ -n "$hash" ] || die "w5: no hash of $merged"
+  echo "W5 draw $k $name $merged $hash"
+}
+
+for K in $DRAWS; do
+  cache $K
+  arm $K official --core-margin 0.1
+  arm $K v1 --core-margin 0
+  arm $K v2 --core-margin 0 --core-squeeze-cap 1.5
+  arm $K v3 --core-margin 0 --core-squeeze-cap 1.25
+  echo "W5 pod $POD draw $K done"
+done
 done_line 0
