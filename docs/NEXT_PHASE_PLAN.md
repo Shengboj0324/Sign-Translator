@@ -6963,3 +6963,28 @@ Report: `reports/phase3_research.md`. Read-only research under the evidence-befo
 3. **Join-aware word choice and joins sized by a speed limit.** First test whether bad joins predict lower likelihood within a sentence.
 
 **Not to do:** more end-to-end data, continuous-form words, ASL reordering for M1, chasing BLEU through tempo, reranking with v1 or its relatives, or a single-draw read of the reserve.
+
+### Phase 3: vocabulary coverage and the tokenizer round trip (2026-12-20, 18:45 UTC)
+
+Report: `reports/phase3_coverage_and_tokenizer.md`. Read only; no pod was used.
+
+**Coverage under the official r10 vocabulary.** It covers 57.7% of D20's content words (57.9% on 1,534 val sentences outside C20 and the reserve). 98% of sentences lose at least one content word, and 81% lose at least 30%.
+
+| Step | D20 coverage |
+|---|---|
+| Today | 57.7% |
+| Plus held, generator-permitted glosses (r14b vocabulary, WLASL train, ASLLRP pointing and fingerspelling, contraction mapping) | 88.1% |
+| Plus fingerspelling for names and rare words, and digits as number signs | 92.5–92.8% |
+
+There is no motion-level fingerspelling today. The prior holds all 26 ASLLVD letters, about 2 clips each.
+
+**The tension.** Adding words already lowered v1 once: r14b read −0.244 BLEU and −0.076 nats when generated (A1), and A5's added words were not confirmed. So coverage is a lever for comprehension and the release bar, not a proven M1 lever. Mapping digits to number words is free.
+
+**Tokenizer: no retrain now.** Stored D20 reads at true length give the round-trip cost on v1:
+
+| Path through the tokenizer | BLEU | Likelihood |
+|---|---|---|
+| Real monocular | −0.262 [−0.613, +0.077] | −0.017 nats [−0.026, −0.008] |
+| Two-view | −0.497 | −0.045 nats |
+
+Composition already reads at real monocular's likelihood. A new tokenizer could buy about 0.017 nats, at the cost of retraining both the tokenizer and the prior. A predicted-timing read is designed (about \$2–3, rule drafted) and stays behind levers 1 and 2.
