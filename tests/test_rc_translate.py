@@ -769,3 +769,49 @@ def test_settings_that_change_during_the_render_are_refused(world, monkeypatch, 
     with pytest.raises(SystemExit, match="renderer changed"):
         rc.main(["translate", "--from-state", str(src), "--sha256", sha, "--out", str(video), "--nice", "0", *world["common"]])
     assert not video.exists()
+
+
+# ---- third review: the avatar digest covers the renderer's transitive import closure -----------------------------
+
+def test_the_frozen_avatar_imports_are_the_recomputed_closure():
+    closure = rc.avatar_import_closure()
+    assert rc.AVATAR_IMPORTS == closure, (sorted(set(closure) - set(rc.AVATAR_IMPORTS)), sorted(set(rc.AVATAR_IMPORTS) - set(closure)))
+    assert "signtranslator/data_engineering/landmark_kinematics.py" in closure       # reached only transitively
+    assert "scripts/train_text_to_motion.py" not in closure                          # the store path, excluded
+    assert not any(f.endswith("__init__.py") for f in closure)
+    assert {"scripts/rc_translate.py", "signtranslator/generation/compositional.py"}.isdisjoint(closure)
+
+
+def test_the_closure_follows_function_level_imports_and_re_exports(tmp_path):
+    """A synthetic repo: an import inside a function is followed; ``from pkg import name`` goes to the module that defines
+    the name, not to the package's other imports; the store path is neither pinned nor followed."""
+    files = {
+        "scripts/render_avatar.py": "def f():\n    from signtranslator.pkg import helper\n    import train_text_to_motion\n",
+        "signtranslator/avatar_render/__init__.py": "",
+        "signtranslator/avatar_render/a.py": "from ..pkg.deep import thing\n",
+        "signtranslator/pkg/__init__.py": "from .helpers import helper\nfrom .unrelated import other\n",
+        "signtranslator/pkg/helpers.py": "from signtranslator.pkg import deep\n",
+        "signtranslator/pkg/deep.py": "thing = 1\n",
+        "signtranslator/pkg/unrelated.py": "other = 2\n",
+        "scripts/train_text_to_motion.py": "import store_only\n",
+        "scripts/store_only.py": "",
+    }
+    for name, text in files.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text)
+    assert rc.avatar_import_closure(tmp_path) == ("scripts/render_avatar.py", "signtranslator/avatar_render/a.py",
+                                                  "signtranslator/pkg/deep.py", "signtranslator/pkg/helpers.py")
+
+
+def test_a_transitive_renderer_change_moves_the_digest_and_unrelated_code_does_not(tmp_path):
+    _copy_avatar_code(tmp_path)
+    base = rc.avatar_code_digest(tmp_path)
+    for unrelated in ("scripts/rc_translate.py", "signtranslator/generation/compositional.py"):
+        with open(tmp_path / unrelated, "a") as f:
+            f.write("\n# unrelated\n")
+        assert rc.avatar_code_digest(tmp_path) == base, unrelated
+    path = tmp_path / "signtranslator/data_engineering/landmark_kinematics.py"
+    text = path.read_text()
+    assert "def frame_from_axes" in text
+    path.write_text(text.replace("def frame_from_axes", "def frame_from_axes_changed", 1) + "\nframe_from_axes = frame_from_axes_changed\n")
+    assert rc.avatar_code_digest(tmp_path) != base

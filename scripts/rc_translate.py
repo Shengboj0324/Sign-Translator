@@ -77,7 +77,7 @@ EXPORT_FORM = "core_crossfade@predicted"
 NOTICE = ("Research output. No Deaf reader has evaluated it; it is not a translation and must not be used to communicate. "
           "Words follow English order, unknown words are dropped, and the training data are research-only.")
 #: the canonical SHA-256 (``canonical_sha256``) of configs/rc0/official.json: the one configuration that is official
-OFFICIAL_CONFIG_SHA256 = "3042276526da320e4f7608d89db3e93c7aad8617a727b2fc8fd3919beb8630db"
+OFFICIAL_CONFIG_SHA256 = "a33d55156f51e94dc84523204b3f8f7c788df69793427778cc7cb0ffe7f01e66"
 CONSENSUS_BODY = (0, 1, 2, 3, 4, 5, 6, 27)                     # scripts/phase3/lever23.py: arm chain, each hand's wrist point
 CONSENSUS_HANDS = tuple(range(7, 27)) + tuple(range(28, 48))   # its 40 hand-local points
 
@@ -590,21 +590,139 @@ def render_settings_core_sha256(resolution: int, blender: Path) -> str:
     return ra.payload_sha256({k: v for k, v in payload.items() if k not in ("code_digest", "libraries")})
 
 
-#: the renderer's own code: render_avatar.py, the avatar package, and every module outside it that the package or
-#: render_avatar.py imports directly (rotations, the state format, the skeleton, video timing, landmark conventions ...).
-#: The avatar code digest covers exactly these, so an unrelated change leaves it alone and any renderer change moves it.
-AVATAR_CODE = ("scripts/render_avatar.py", "signtranslator/avatar_render")
-AVATAR_IMPORTS = ("signtranslator/pose/rotations.py", "signtranslator/pose/multichannel.py", "signtranslator/pose/metrics.py",
-                  "signtranslator/generation/stream_render.py", "signtranslator/generation/canonical_skeleton.py",
-                  "signtranslator/data_engineering/video_landmarks.py", "signtranslator/speech/streaming.py",
-                  "signtranslator/motion_transformer/streaming.py", "signtranslator/hand_graph/metrics.py",
-                  "signtranslator/diffusion_gen/constraints.py")
+#: The renderer's own code: render_avatar.py, every module of the avatar package, and the transitive closure of the repo
+#: modules they import (``avatar_import_closure``), frozen here. ``tests/test_rc_translate.py`` recomputes the closure and
+#: fails when it differs, so an import added to the renderer has to be added here (and the pin bumped) on purpose.
+AVATAR_SEEDS = ("scripts/render_avatar.py", "signtranslator/avatar_render")
+AVATAR_EXCLUDED = ("scripts/train_text_to_motion.py",)      # the store's path (make_store), not the render's
+AVATAR_IMPORTS = (                                           # avatar_import_closure(), frozen (39 files)
+    "scripts/render_avatar.py",
+    "signtranslator/avatar_render/collision.py",
+    "signtranslator/avatar_render/dqs.py",
+    "signtranslator/avatar_render/evaluation.py",
+    "signtranslator/avatar_render/gaussian.py",
+    "signtranslator/avatar_render/lod.py",
+    "signtranslator/avatar_render/makehuman.py",
+    "signtranslator/avatar_render/makehuman_attachment.py",
+    "signtranslator/avatar_render/makehuman_eyes.py",
+    "signtranslator/avatar_render/makehuman_face.py",
+    "signtranslator/avatar_render/makehuman_mouth.py",
+    "signtranslator/avatar_render/makehuman_wardrobe.py",
+    "signtranslator/avatar_render/motion_filter.py",
+    "signtranslator/avatar_render/motion_quality.py",
+    "signtranslator/avatar_render/nerf.py",
+    "signtranslator/avatar_render/pacing.py",
+    "signtranslator/avatar_render/retarget.py",
+    "signtranslator/avatar_render/retarget_check.py",
+    "signtranslator/avatar_render/rigged.py",
+    "signtranslator/avatar_render/stream.py",
+    "signtranslator/data_engineering/landmark_kinematics.py",
+    "signtranslator/data_engineering/video_landmarks.py",
+    "signtranslator/diffusion_gen/constraints.py",
+    "signtranslator/eval/provenance.py",
+    "signtranslator/generation/canonical_skeleton.py",
+    "signtranslator/generation/motion_metrics.py",
+    "signtranslator/generation/state_rig.py",
+    "signtranslator/generation/stream_render.py",
+    "signtranslator/hand_graph/hetero_graph.py",
+    "signtranslator/hand_graph/metrics.py",
+    "signtranslator/motion_transformer/streaming.py",
+    "signtranslator/pose/camera.py",
+    "signtranslator/pose/fitting.py",
+    "signtranslator/pose/metrics.py",
+    "signtranslator/pose/mirror.py",
+    "signtranslator/pose/multichannel.py",
+    "signtranslator/pose/rotations.py",
+    "signtranslator/speech/features.py",
+    "signtranslator/speech/streaming.py",
+)
+
+
+def _module_path(root: Path, dotted: str, level: int = 0, here: Path | None = None) -> Path | None:
+    """The repo file of a module name: ``signtranslator.x.y`` under the package, a bare name under ``scripts/``, a
+    relative name from ``here``. A package resolves to its directory; None outside scripts/ and signtranslator/."""
+    if level:
+        base = here.parent
+        for _ in range(level - 1):
+            base = base.parent
+        cand = base.joinpath(*dotted.split(".")) if dotted else base
+    else:
+        parts = dotted.split(".")
+        cand = root.joinpath(*parts) if parts[0] == "signtranslator" else root / "scripts" / Path(*parts)
+    if cand.with_suffix(".py").is_file():
+        return cand.with_suffix(".py")
+    if (cand / "__init__.py").is_file():
+        return cand
+    return None
+
+
+def _defining_module(root: Path, package: Path, name: str, seen=None) -> list[Path]:
+    """Where ``from package import name`` takes ``name`` from: a submodule of that name, or the module the package's
+    ``__init__`` imports it from (followed through further re-exports). Never the ``__init__``'s other imports."""
+    import ast
+    if (package / f"{name}.py").is_file():
+        return [package / f"{name}.py"]
+    if (package / name / "__init__.py").is_file():
+        return []
+    seen = set() if seen is None else seen
+    if package in seen:
+        return []
+    seen.add(package)
+    init = package / "__init__.py"
+    for node in ast.walk(ast.parse(init.read_text())):
+        if isinstance(node, ast.ImportFrom) and any((a.asname or a.name) == name for a in node.names):
+            target = _module_path(root, node.module or "", node.level, init)
+            original = next(a.name for a in node.names if (a.asname or a.name) == name)
+            if target is None:
+                return []
+            return _defining_module(root, target, original, seen) if target.is_dir() else [target]
+    return []                                       # defined in the __init__ itself: no module to follow
+
+
+def _imports_of(root: Path, path: Path) -> list[Path]:
+    """Every repo module ``path`` imports anywhere (top level or inside functions), each ``from X import name`` followed
+    to the module that defines ``name``."""
+    import ast
+    out = []
+    for node in ast.walk(ast.parse(path.read_text())):
+        if isinstance(node, ast.Import):
+            for a in node.names:
+                target = _module_path(root, a.name)
+                if target is not None and not target.is_dir():
+                    out.append(target)
+        elif isinstance(node, ast.ImportFrom):
+            target = _module_path(root, node.module or "", node.level, path)
+            if target is None:
+                continue
+            if target.is_dir():
+                for a in node.names:
+                    out += _defining_module(root, target, a.name)
+            else:
+                out.append(target)
+    return out
+
+
+def avatar_import_closure(root: Path = ROOT) -> tuple[str, ...]:
+    """The renderer's transitive repo-import closure (seeds included), as sorted paths relative to ``root``: within
+    scripts/ and signtranslator/, no package ``__init__``, ``AVATAR_EXCLUDED`` neither included nor followed."""
+    root = Path(root).resolve()
+    seeds = [root / AVATAR_SEEDS[0], *sorted((root / AVATAR_SEEDS[1]).rglob("*.py"))]
+    excluded = {(root / e).resolve() for e in AVATAR_EXCLUDED}
+    seen, todo = set(), [f.resolve() for f in seeds if f.name != "__init__.py"]
+    while todo:
+        f = todo.pop()
+        if f in seen or f in excluded:
+            continue
+        seen.add(f)
+        todo += [g.resolve() for g in _imports_of(root, f) if g.name != "__init__.py"]
+    return tuple(sorted(str(f.relative_to(root)) for f in seen))
 
 
 def avatar_code_files(root: Path = ROOT) -> list[Path]:
+    """The frozen closure, plus any file now in the avatar package (a new renderer file moves the digest)."""
     root = Path(root)
-    files = [root / AVATAR_CODE[0], *sorted((root / AVATAR_CODE[1]).rglob("*.py")), *(root / f for f in AVATAR_IMPORTS)]
-    return [f for f in files if "__pycache__" not in f.parts]
+    files = {root / f for f in AVATAR_IMPORTS} | {f for f in (root / AVATAR_SEEDS[1]).rglob("*.py") if "__pycache__" not in f.parts}
+    return sorted(files)
 
 
 def avatar_code_digest(root: Path = ROOT) -> str:
