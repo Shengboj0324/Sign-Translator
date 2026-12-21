@@ -117,6 +117,9 @@ Candidate and closed cannot both hold: the first needs ΔO's point at or below �
   - **Start marker.** Before v1's first new form is read, the job writes the write-once marker `started/v1-<code digest>-<UTC>.json`, holding the code digest, the rule's SHA-256 and the environment record (Python, torch, transformers, tokenizers, GPU).
   - **Logs.** Neither stdout nor the job log carries an outcome figure: no BLEU, NLL, ΔO, ΔR or q, only counts and status. The figures stay in the reports. A job logs to `logs/smoke-<UTC>.log` until the declared rule's preflight passes, and to `logs/<UTC>.log` from then on.
   - **One pod at a time.** A start marker whose run has no `logs/<UTC>.log` may still be running. The preflight refuses it unless that run is named abandoned (`--abandoned-run`, the job's `ABANDONED_RUNS`), with a cause. The marker step refuses if any other marker stands that its preflight did not see, both before and after it writes its own.
+  - **Naming a run abandoned.** Before naming a run, the operator verifies that its pod is gone (`runpodctl get pod <id>`, or the API). The operator then records `pod <id>` in the cause. The code refuses a cause without a pod id.
+  - **Recovery marker.** `recover --plan` writes the write-once marker `started/recover-<code digest>-<UTC>.json`, the same way the start step does. It refuses while another recovery's marker stands without its run's log, unless that run is named abandoned with a cause.
+  - **Code lock after a fault.** A code fault after the start marker may leave no v1 form stored. The code lock still holds: a rerun is still that code in that environment record. The fix is a new declaration under a new prefix (`round20/tok-rt-read-2/`), with the cause recorded. The lock is never relaxed.
   - **A complete first v1 read** (every form, with its passed control, of one code digest, one rule and one environment record) is never read again, with or without a cause. The preflight refuses every rerun. `recover --from partial/<UTC>` (the job's `RECOVER_FROM`) must name the earliest complete run and be run with the code that read it. It merges, checks and decides from those stored v1 forms alone, with no re-read, and writes the final verdict.
   - **The parent and the mirror in a recovery.** Every `partial/` run is scanned, and only an instrument with no artifact of any kind is read fresh. An artifact is any form, control or report, or this code's void marker. Otherwise:
     - its earliest report, if it stands (declared, this code and rule, its control passed, no alert), is reused;
@@ -129,6 +132,17 @@ Candidate and closed cannot both hold: the first needs ΔO's point at or below �
   - A declared v1 report or verdict under `partial/` without its complete forms refuses any rerun: nothing could reproduce it.
   - **Voids.** After any void marker a rerun also needs a recorded cause, and this code's own void refuses outright.
   - **Finished reads.** The preflight refuses if any key stands under `round20/tok-rt-read/` outside `smoke/`, `partial/`, `logs/`, `void/` and `started/`: a finished or uploaded read is never read again.
+  - **Upload order and the commit key.** Every upload, final or partial, goes in one order:
+    1. a recovery's `recovered-from.json`;
+    2. v1's forms, then v1's control;
+    3. the other instruments' forms and controls;
+    4. builds;
+    5. reports;
+    6. `verdict.json` last. It is the commit key: a read is finished only when it stands.
+
+    A cut leaves either incomplete v1 forms, which a rerun with a cause handles, or complete ones, which recovery handles. It never leaves a report without its forms.
+  - **An interrupted final upload.** With `verdict.json` absent, a recovery may continue only if every key outside the kept folders is byte-identical to the same file in one partial run of its source. That run is the source run itself, or a recovery's run from that source. The recovery's upload skips identical keys and refuses any that differs. Otherwise nothing finishes under this prefix.
+  - **Instruments.** A declared read is exactly v1, the parent and the mirror, in that order (`INSTRUMENTS="v1 parent mirror"`).
 
 ## Report only
 
@@ -172,6 +186,7 @@ Write-once, under `round20/tok-rt-read/`:
 - the forms, build indexes, reports and verdict of a run that finished;
 - the work of a run that failed or was voided, a void or failed build included, under `partial/<UTC>/` only;
 - void markers, under `void/`;
-- logs, under `logs/`.
+- logs, under `logs/`;
+- start and recovery markers, under `started/`.
 
 Every form, build index, control, report and verdict carries this rule's SHA-256 (`rule_sha256`). The code digest covers `scripts/*.py`, `signtranslator/`, the job file, `scripts/w5/variant_motion.py` and this rule. Built states stay on the pod's disk and are never uploaded.

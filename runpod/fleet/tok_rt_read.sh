@@ -5,7 +5,8 @@
 #   TOK_DECLARED=<sha256 of reports/tok_rt_rule.md> bash runpod/fleet/tok_rt_read.sh     the smoke, then D20
 #   RERUN_CAUSE="<what was wrong, what the new code changes>"     needed after any void or any seen v1 read (its artifacts under $D/partial/, a start marker under $D/started/, a declared
 #                                                                 job's log under $D/logs/), written once; a rerun is the same code in the same environment record and its v1 reproduces its first forms
-#   ABANDONED_RUNS="<UTC> ..."     runs whose v1 start marker has no log because their pod is gone (a marker without a log may still be running: preflight refuses it otherwise)
+#   ABANDONED_RUNS="<UTC> ..."     runs whose v1 start marker (or recovery marker) has no log because their pod is gone (a marker without a log may still be running: refused otherwise).
+#                                 Before naming one, verify its pod is gone (runpodctl get pod <id>, or the API) and record "pod <id>" in RERUN_CAUSE; the code refuses a cause without it
 #   TOK_DECLARED=<sha> RECOVER_FROM=partial/<UTC> bash runpod/fleet/tok_rt_read.sh     v1's first read is complete there: merge, check and verdict from its stored forms, no v1 re-read;
 #                                                                                       (the earliest complete run). The parent and the mirror are read fresh only if no partial/ run
 #                                                                                       holds any artifact of theirs; else the first standing report is reused, or it is carried failed or void
@@ -19,6 +20,8 @@
 # instrument: its control forms, then its control (a miss voids that instrument's read, status 3, and no new form follows on it), then the new forms, merge and check.
 # A void v1 stops the job (status 3): v1 decides, so nothing follows. A void or failed parent or mirror is recorded and the job goes on; the verdict names it, and the job ends with status 3 (void) or 1
 # (failed) after uploading. Built states stay on this pod's disk ($W/built, $W/smoke-built) and are never uploaded; their indexes (hashes, rows, controls) are. The pod is deleted after the job.
+# Every upload goes in one order: v1's forms, v1's control, the other instruments' forms and controls, builds, reports, and verdict.json last as the commit key.
+# A recovery's final upload skips keys already stored byte for byte (an interrupted final upload) and refuses any that differs. A declared read is exactly INSTRUMENTS="v1 parent mirror".
 # Outputs are write-once under $D; a failure (a void or failed build included) uploads the work so far to $D/partial/<UTC>/ only. Preflight refuses if any key stands under $D outside smoke/,
 # partial/, logs/, void/ and started/. Before v1's first new form the job writes the write-once marker $D/started/v1-<digest>-<UTC>.json (a second pod refuses while it stands).
 # Outcome figures (BLEU, NLL, ΔO, ΔR, q) are never printed: stdout and the log carry counts and status only; the numbers stay in the reports. The log is $D/logs/smoke-<UTC>.log until the
@@ -165,12 +168,15 @@ fi
 
 # ---- the read: D20, only under the declared rule ----------------------------------------------------------------------------------
 [ -n "${TOK_DECLARED:-}" ] || { alert "TOK_DECLARED is not set: no full read without the declared rule's SHA-256"; done_ 1; }
+[ "$INSTRUMENTS" = "v1 parent mirror" ] || { alert "INSTRUMENTS is '$INSTRUMENTS': a declared read is exactly 'v1 parent mirror'"; done_ 1; }
+abandoned=()
+[ -n "${ABANDONED_RUNS:-}" ] && read -r -a abandoned <<< "$ABANDONED_RUNS" && abandoned=(--abandoned-run "${abandoned[@]}")
 R=$W/out/d20
 if [ -n "${RECOVER_FROM:-}" ]; then
   # v1's first read is complete under $D/$RECOVER_FROM: it stands. Its stored forms are merged, checked and decided; v1 is not read again
+  LOGKEY=$TS                                            # before the plan writes its recovery marker, so the marker's run always has its log
   run recover --plan --from "$RECOVER_FROM" --prefix "$D" --final-key "$D/verdict.json" --declared-sha "$TOK_DECLARED" --out-dir "$R" --missing-file "$W/missing.txt" \
-    || { alert "recover refused"; done_ 1; }
-  LOGKEY=$TS
+    --run "$TS" ${abandoned[@]+"${abandoned[@]}"} ${RERUN_CAUSE:+--cause "$RERUN_CAUSE"} || { alert "recover refused"; done_ 1; }
   voids=()
   fails=()
   missing=$(cat "$W/missing.txt")
@@ -189,7 +195,7 @@ if [ -n "${RECOVER_FROM:-}" ]; then
   fi
   run_in "$MERGE_TIMEOUT" recover --from "$RECOVER_FROM" --prefix "$D" --final-key "$D/verdict.json" --declared-sha "$TOK_DECLARED" --out-dir "$R" \
     --void ${voids[@]+"${voids[@]}"} --failed ${fails[@]+"${fails[@]}"} || { alert "recover failed"; done_ 1; }
-  run_in "$UPLOAD_TIMEOUT" upload --out-dir "$R" --prefix "$D" || { alert "upload failed"; done_ 1; }
+  run_in "$UPLOAD_TIMEOUT" upload --resume --out-dir "$R" --prefix "$D" || { alert "upload failed"; done_ 1; }
   step echo "recovered from $RECOVER_FROM; spent $(( $(date +%s) - STARTED )) s of $BUDGET_SECONDS"
   [ "${#voids[@]}" = 0 ] || done_ 3
   [ "${#fails[@]}" = 0 ] || done_ 1
@@ -197,8 +203,6 @@ if [ -n "${RECOVER_FROM:-}" ]; then
 fi
 cause=()
 [ -n "${RERUN_CAUSE:-}" ] && cause=(--rerun-cause "$RERUN_CAUSE")
-abandoned=()
-[ -n "${ABANDONED_RUNS:-}" ] && read -r -a abandoned <<< "$ABANDONED_RUNS" && abandoned=(--abandoned-run "${abandoned[@]}")
 run preflight --final-key "$D/verdict.json" --void-prefix "$D/void" --prefix "$D" --out-dir "$R" --declared-sha "$TOK_DECLARED" ${cause[@]+"${cause[@]}"} ${abandoned[@]+"${abandoned[@]}"} \
   || { alert "preflight refused"; done_ 1; }
 LOGKEY=$TS

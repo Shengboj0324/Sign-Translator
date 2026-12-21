@@ -44,6 +44,7 @@ import functools
 import hashlib
 import json
 from pathlib import Path
+import re
 import sys
 import time
 
@@ -1235,17 +1236,30 @@ def recovered_runs(store, base: str) -> dict:
     return out
 
 
-def started_markers(store, base: str) -> list[dict]:
-    """Every v1 start marker (``started/v1-<digest>-<run>.json``, written before v1's first new form is read), with its run and whether that run's log stands."""
+MARKER_KINDS = ("v1", "recover")         # started/v1-<digest>-<run>.json before v1's first new form; started/recover-<digest>-<run>.json by a recovery's plan
+POD_ID = re.compile(r"\bpod\s+[a-z0-9]{8,}\b", re.I)                  # the abandoned run's pod id, verified gone, in the cause
+
+
+def started_markers(store, base: str, kind: str = "v1") -> list[dict]:
+    """Every start marker of ``kind`` under ``started/``, with its run and whether that run's log stands (a marker without its run's log may still be running)."""
     out = []
     for key in store.list(f"{base}started/"):
         name = key.rsplit("/", 1)[1]
-        if not (name.startswith("v1-") and name.endswith(".json")) or name.count("-") != 2:
+        parts = name[:-len(".json")].split("-") if name.endswith(".json") else []
+        if len(parts) != 3 or parts[0] not in MARKER_KINDS:
             raise SystemExit(f"{key}: not a start marker this code wrote")
+        if parts[0] != kind:
+            continue
         body = body_of(store, key)
-        run = name[:-len(".json")].split("-")[2]
-        out.append(dict(key=key, run=run, code_digest=body.get("code_digest"), environment=body.get("environment"), logged=store.exists(f"{base}logs/{run}.log")))
+        out.append(dict(key=key, run=parts[2], code_digest=body.get("code_digest"), environment=body.get("environment"), logged=store.exists(f"{base}logs/{parts[2]}.log")))
     return out
+
+
+def check_abandoned(abandoned, cause: str | None) -> None:
+    """Naming a run abandoned needs a cause that records its pod id, after the operator verified the pod is gone (``runpodctl get pod <id>`` or the API)."""
+    if abandoned and not (cause and POD_ID.search(cause)):
+        raise SystemExit(f"--abandoned-run {' '.join(abandoned)}: first verify each run's pod is gone (runpodctl get pod <id>, or the API), then record "
+                         "'pod <id>' in the cause")
 
 
 def declared_logs(store, base: str) -> list[str]:
@@ -1327,6 +1341,7 @@ def check_rerun(store, prefix: str, void_prefix: str, digest: str, cause: str | 
     if orphans:
         raise SystemExit(f"{orphans[0]}: a declared v1 report or verdict stands without its complete forms; nothing can reproduce it, so nothing reads v1 again")
     markers = started_markers(store, base)
+    check_abandoned(abandoned, cause)
     running = [m["run"] for m in markers if not m["logged"] and m["run"] not in abandoned]
     if running:
         raise SystemExit(f"v1's read started in run {running[0]} and that run has no log: it may still be running on another pod. Two pods never read v1 at once; "
@@ -1350,6 +1365,65 @@ def check_rerun(store, prefix: str, void_prefix: str, digest: str, cause: str | 
                                                      tolerance=dict(nll=FIRST_NLL_TOLERANCE, bleu_places=FIRST_BLEU_PLACES), code_digest=digest, rule_sha256=rule_sha256()))
 
 
+FINAL_EXCLUDED = ("recover-plan.json", "recovered-from.json")          # a recovery's own notes: kept in partial/ uploads, never final (the verdict records them)
+
+
+def upload_rank(rel: str) -> tuple:
+    """The upload order inside a run: a recovery's mark first (its copies never land unmarked), v1's forms, v1's control, v1's other files, the other
+    instruments' forms and controls, builds and plans, then reports, and verdict.json last, as the commit key. A cut leaves incomplete v1 forms (a rerun with
+    a cause), or complete ones (recover), never a report without its forms."""
+    parts = rel.split("/")
+    name = parts[-1]
+    if name == "recovered-from.json":
+        return (0, rel)
+    if "v1" in parts[:-1]:
+        return (1 if name.startswith("form-") else 2 if name == "control.json" else 3, rel)
+    if any(i in parts[:-1] for i in INSTRUMENT_NAMES[1:]):
+        return (4, rel)
+    if name == "verdict.json":
+        return (7, rel)
+    if name.startswith("report-"):
+        return (6, rel)
+    return (5, rel)
+
+
+def ordered_uploads(out_dir: Path, prefix: str, final: bool) -> list[tuple[Path, str]]:
+    paths = [q for q in Path(out_dir).rglob("*") if q.is_file() and q.suffix in (".json", ".npz") and q.name not in P.UPLOAD_EXCLUDED and ".tmp" not in q.name
+             and not (final and q.name in FINAL_EXCLUDED)]
+    rels = sorted((str(q.relative_to(out_dir)) for q in paths), key=upload_rank)
+    return [(Path(out_dir) / rel, f"{prefix.rstrip('/')}/{rel}") for rel in rels]
+
+
+def run_upload(args) -> int:
+    """Everything under ``--out-dir`` to ``--prefix``, in ``upload_rank`` order. ``--partial``: a failed job's work, keys already stored left alone. Otherwise
+    final: ``verdict.json`` must be there and goes last, the commit key; write-once, refused whole if any key exists, or (``--resume``, a recovery's upload)
+    keys already stored are skipped if byte-identical and refused whole if any differs."""
+    from train_text_to_motion import make_store
+    store = make_store(args.store)
+    keys = ordered_uploads(Path(args.out_dir), args.prefix, final=not args.partial)
+    if not keys:
+        if args.partial:
+            print(json.dumps(dict(uploaded=0, prefix=args.prefix)), flush=True)
+            return 0
+        raise SystemExit(f"{args.out_dir}: nothing to upload")
+    taken = {k for _, k in keys if store.exists(k)}
+    if not args.partial:
+        if keys[-1][1] != f"{args.prefix.rstrip('/')}/verdict.json":
+            raise SystemExit(f"{args.out_dir}: no verdict.json, the commit key; nothing uploaded")
+        if keys[-1][1] in taken:
+            raise SystemExit(f"{keys[-1][1]} exists: this read is finished (write-once); nothing uploaded")
+        if taken and not args.resume:
+            raise SystemExit(f"{sorted(taken)[0]} exists (write-once); nothing uploaded")
+        differ = [k for q, k in keys if k in taken and store.get(k) != q.read_bytes()]
+        if differ:
+            raise SystemExit(f"{differ[0]} stands with other bytes: an interrupted upload is resumed only with identical files; nothing uploaded")
+    for q, k in keys:
+        if k not in taken:
+            store.put(k, q.read_bytes())
+    print(json.dumps(dict(uploaded=len(keys) - len(taken), kept=len(taken), prefix=args.prefix)), flush=True)
+    return 0
+
+
 def run_start(args) -> int:
     """Before v1's first new form: the write-once start marker ``started/v1-<digest>-<run>.json`` (code digest, rule, environment record). It refuses if any other
     v1 marker stands that this run's preflight did not see (``rerun.json``): two pods never read v1 at once."""
@@ -1359,6 +1433,8 @@ def run_start(args) -> int:
     base = args.prefix.rstrip("/") + "/"
     plan = Path(args.rerun_file)
     known = set(json.loads(plan.read_bytes()).get("started", [])) if plan.exists() else set()
+    if not args.run or "-" in args.run or "/" in args.run:
+        raise SystemExit(f"--run {args.run}: the job's UTC, without '-' or '/'")
     key = f"{base}started/v1-{code_digest()}-{args.run}.json"
     if store.exists(key):
         raise SystemExit(f"{key} exists (write-once)")
@@ -1477,6 +1553,25 @@ def instrument_status(store, base: str, name: str, digest: str, rule: str) -> tu
     return ("failed", None) if other else ("missing", None)
 
 
+def resumable_top(store, base: str, source: str) -> str | None:
+    """Keys under the prefix outside the kept folders, with no verdict.json: an interrupted final upload. Recovery continues only if every one of them is
+    byte-identical to the same file in one partial run (its source run, or a recovery's run from that source); that run, or None if there are none."""
+    top = [k for k in store.list(base) if k[len(base):].split("/", 1)[0] not in KEPT_FOLDERS]
+    if not top:
+        return None
+    root = f"{base}partial/"
+    runs = sorted({k[len(root):].split("/", 1)[0] for k in store.list(root)})
+    want = source.strip("/").split("/")[-1]
+    for run in runs:
+        mark = f"{root}{run}/d20/recovered-from.json"
+        if run != want and not (store.exists(mark) and body_of(store, mark).get("source") == source.strip("/")):
+            continue
+        if all(store.exists(f"{root}{run}/d20/{k[len(base):]}") and store.get(f"{root}{run}/d20/{k[len(base):]}") == store.get(k) for k in top):
+            return run
+    raise SystemExit(f"{top[0]} stands outside {', '.join(f'{f}/' for f in KEPT_FOLDERS)} and no partial run of {source} holds every such key byte for byte: "
+                     "nothing finishes here (write-once); a new declaration under a new prefix does")
+
+
 def run_recover(args) -> int:
     """Finish a read whose first v1 read is complete under ``partial/<UTC>/`` (the earliest such run), without reading v1 again. ``--plan``: the declared rule,
     nothing final standing, then v1's stored forms and control copied to ``--out-dir`` (with ``recovered-from.json``, so a failed recovery's upload is never a
@@ -1491,13 +1586,24 @@ def run_recover(args) -> int:
     base = args.prefix.rstrip("/") + "/"
     if store.exists(args.final_key):
         raise SystemExit(f"{args.final_key} exists: this read is finished (write-once)")
-    stray = [k for k in store.list(base) if k[len(base):].split("/", 1)[0] not in KEPT_FOLDERS]
-    if stray:
-        raise SystemExit(f"{stray[0]} stands outside {', '.join(f'{f}/' for f in KEPT_FOLDERS)}: a read was finished or uploaded here (write-once)")
     root, slot = recover_source(store, args.prefix, args.source)
+    resumes = resumable_top(store, base, args.source)
     if args.plan:
         if (out / "v1").exists() or (out / "recovered-from.json").exists():
             raise SystemExit(f"{out}: a recovery starts in a fresh --out-dir")
+        if not args.run or "-" in args.run or "/" in args.run:
+            raise SystemExit(f"--run {args.run}: a recovery's plan needs the job's UTC, without '-' or '/'")
+        abandoned = tuple(args.abandoned_run or ())
+        check_abandoned(abandoned, args.cause)
+        running = [m["run"] for m in started_markers(store, base, "recover") if not m["logged"] and m["run"] not in abandoned]
+        if running:
+            raise SystemExit(f"a recovery started in run {running[0]} and that run has no log: it may still be running on another pod. If its pod is gone, "
+                             f"name it --abandoned-run {running[0]} with a --cause that records 'pod <id>'")
+        marker = f"{base}started/recover-{code_digest()}-{args.run}.json"
+        if store.exists(marker):
+            raise SystemExit(f"{marker} exists (write-once)")
+        store.put(marker, json.dumps(dict(kind=f"{PROBE}-recover-started", run=args.run, source=args.source, resumes=resumes, abandoned=sorted(abandoned), cause=args.cause,
+                                          code_digest=code_digest(), rule_sha256=rule, environment=P.environment()), indent=1, sort_keys=True).encode())
         status = {name: instrument_status(store, base, name, code_digest(), rule) for name in INSTRUMENT_NAMES[1:]}
         copied = [f"v1/{key.rsplit('/', 1)[1]}" for key in [*(f["key"] for f in slot["forms"].values()), slot["control"]["key"]]] \
             + [f"report-{n}.json" for n, (st, _) in status.items() if st == "reuse"]
@@ -1513,7 +1619,7 @@ def run_recover(args) -> int:
             path = out / "build" / key.rsplit("/", 1)[1]
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(store.get(key))
-        plan = dict(source=args.source, status={n: st for n, (st, _) in status.items()}, reused={n: k for n, (st, k) in status.items() if st == "reuse"},
+        plan = dict(source=args.source, resumes=resumes, marker=marker, status={n: st for n, (st, _) in status.items()}, reused={n: k for n, (st, k) in status.items() if st == "reuse"},
                     void=[n for n, (st, _) in status.items() if st == "void"], failed=[n for n, (st, _) in status.items() if st == "failed"],
                     missing=[n for n, (st, _) in status.items() if st == "missing"])
         P.write_report_once(out / "recover-plan.json", plan)
@@ -1620,6 +1726,7 @@ def build_parser() -> argparse.ArgumentParser:
     upload.add_argument("--out-dir", required=True)
     upload.add_argument("--prefix", required=True)
     upload.add_argument("--partial", action="store_true")
+    upload.add_argument("--resume", action="store_true", help="a recovery's final upload: keys already stored skipped if byte-identical, refused if any differs")
     first = sub.add_parser("first-forms", help="a rerun's v1 against its first stored forms; the first forms are used")
     first.add_argument("--store", default="r2")
     first.add_argument("--out-dir", required=True)
@@ -1636,6 +1743,9 @@ def build_parser() -> argparse.ArgumentParser:
     rec.add_argument("--missing-file")
     rec.add_argument("--void", nargs="*")
     rec.add_argument("--failed", nargs="*")
+    rec.add_argument("--run", help="this job's UTC: the recovery's write-once marker started/recover-<digest>-<run>.json (--plan)")
+    rec.add_argument("--abandoned-run", nargs="*", help="recoveries whose marker has no log because their pod is gone (verified; --cause records 'pod <id>')")
+    rec.add_argument("--cause", help="why the named runs are abandoned, with each one's pod id")
     log = sub.add_parser("upload-log")
     log.add_argument("--store", default="r2")
     log.add_argument("--file", required=True)
@@ -1646,7 +1756,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
     return {"stored-check": run_stored_check, "inputs": run_inputs, "preflight": run_preflight, "build": run_build, "read": run_read, "control": run_control,
-            "merge": run_merge, "verdict": run_verdict, "check": run_check, "first-forms": run_first_forms, "recover": run_recover, "start": run_start, "upload": P.run_upload, "upload-log": W.run_upload_log}[args.command](args)
+            "merge": run_merge, "verdict": run_verdict, "check": run_check, "first-forms": run_first_forms, "recover": run_recover, "start": run_start, "upload": run_upload, "upload-log": W.run_upload_log}[args.command](args)
 
 
 if __name__ == "__main__":
