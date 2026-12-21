@@ -25,12 +25,19 @@ PLACE = dict(gpu="NVIDIA L40S", python="3.12")
 
 # ---- the rule and the constants ---------------------------------------------------------------------------------------------------
 
-def test_the_rule_is_a_draft_and_a_read_refuses_it(tmp_path):
+def test_the_committed_rule_is_a_draft_or_declared_and_a_read_checks_it(tmp_path):
     text = X.RULE.read_text()
     head = text[:4000]
-    assert "DRAFT" in head and "not yet declared" in head and X.declared_time() is None
-    with pytest.raises(SystemExit):
-        X.check_declared(hashlib.sha256(text.encode()).hexdigest())
+    sha = hashlib.sha256(text.encode()).hexdigest()
+    if "not yet declared" in head:                                   # before the declaration: any SHA refuses
+        assert "DRAFT" in head and X.declared_time() is None
+        with pytest.raises(SystemExit):
+            X.check_declared(sha)
+    else:                                                            # after it: one stamp, accepted only with its own SHA
+        assert "draft" not in head.lower() and len(X.DECLARED_LINE.findall(head)) == 1 and X.declared_time() is not None
+        assert X.check_declared(sha) == sha
+        with pytest.raises(SystemExit):
+            X.check_declared("0" * 64)
     with pytest.raises(SystemExit, match="STK_DECLARED"):
         X.check_declared(None)
     rule = tmp_path / "rule.md"
@@ -745,8 +752,8 @@ def test_consensus_runs_only_under_the_declared_rule_and_records_it(tmp_path, mo
     with pytest.raises(SystemExit, match="other code"):
         run_consensus_on(tmp_path / "c", monkeypatch, consensus_store(tmp_path / "c", digest="e" * 64))
     monkeypatch.undo()
-    with pytest.raises(SystemExit):                       # the rule is a draft: check_declared refuses any SHA
-        X.run_consensus(types.SimpleNamespace(store="x", declared_sha=hashlib.sha256(X.RULE.read_bytes()).hexdigest(), prefix="D", plan="p",
+    with pytest.raises(SystemExit):                       # a SHA other than the committed rule's is refused before anything is read
+        X.run_consensus(types.SimpleNamespace(store="x", declared_sha="0" * 64, prefix="D", plan="p",
                                               group=1, work_dir="w", output_file="o"))
 
 
