@@ -28,6 +28,20 @@ line is unchanged and gives the same data, random streams and records):
   signer-disjoint where possible, recorded in run.json) is never read here and is left to the gates.
 - **Guard:** no test-partition record and no How2Sign signer-9 record reaches a dataset (``check_loadable``, at
   assembly and on every load; it raises).
+
+**Release-clean selector** (``--release-clean``, a v3 option; reports/release_licence_audit.md, the replacement for
+recogniser v3d as the best-of-16 word selector in a How2Sign + ASLLRP public build):
+- every corpus, the primary included, is read through the ``entry`` mapping: a clip's label is its English entry as
+  the generator's vocabulary writes it, upper-cased (``recognizer_corpora.entry_label_of``), so the label space is the
+  generator's own word entries and ``round20_lib.entry_label`` finds them unchanged. No ASL Citizen gloss list, gloss
+  map, ASL-LEX code or other run's labels is read (``--labels-from-run`` is refused);
+- ``--primary-corpus NAME`` restricts the primary manifest (the generator mix) to one corpus, and ``corpus=NAME`` does
+  the same for a ``--corpus`` spec, so ASLLVD and RIT come from the very records the generator trained its words on;
+- ``recognizer_corpora.release_check``: labelled corpora only from ``RELEASE_LABELLED_CORPORA`` (ASLLVD, RIT), the
+  conform template's corpus from ``RELEASABLE_CORPORA`` (How2Sign train);
+- run.json records a ``release`` block: the corpora, the label space, and ``release_ready``, which is false while the
+  decoded copies come from a tokenizer outside ``RELEASE_CLEAN_TOKENIZERS`` (today every tokenizer: d2 was trained
+  with YouTube-ASL). Without the option nothing in a run changes.
 """
 from __future__ import annotations
 
@@ -64,7 +78,8 @@ _AUGMENT_RNG = {}
 # Recogniser v3 options: absent from a v2 run's run.json, so the v2 command writes exactly what it always wrote.
 V3_DEFAULTS = dict(corpus=None, holdout_signers=None, exclude_signers=None, whole_clip=None, labels_from_run=None,
                    conform_template=None, recon_prefix=None, recon_index_sha256=None, recon_p=.5,
-                   recon_min_coverage=.95, validity_dropout=0., primary_weight=1.)
+                   recon_min_coverage=.95, validity_dropout=0., primary_weight=1., release_clean=False,
+                   primary_corpus=None)
 
 
 def worker_augment(state):
@@ -159,15 +174,51 @@ def build_v3_data(store, args, cache, prefix):
     from signtranslator.generation import recognizer_corpora as rc
     if args.extra_manifest_key:
         raise SystemExit("--extra-manifest-key is recogniser v2's single extra corpus; with v3 options use --corpus")
-    primary = load_store_manifest(store, args.manifest_key, args.manifest_sha256)
-    specs = [rc.CorpusSpec(args.manifest_key, args.manifest_sha256, "label", float(args.primary_weight))]
-    specs += [rc.parse_corpus_spec(c) for c in args.corpus or ()]
-    if len({s.key for s in specs}) != len(specs):
+    release = bool(getattr(args, "release_clean", False))
+    primary_corpus = getattr(args, "primary_corpus", None)
+    if primary_corpus and not release:
+        raise SystemExit("--primary-corpus is the release-clean selector's option: it needs --release-clean")
+    if release:
+        if not primary_corpus:
+            raise SystemExit("--release-clean needs --primary-corpus (the primary manifest is the generator mix)")
+        if args.labels_from_run:
+            raise SystemExit("--release-clean: the labels are the generator's entries; --labels-from-run is refused")
+    loaded = {}
+
+    def manifest_of(key, sha):
+        if (key, sha) not in loaded:                 # one mixed manifest may serve several corpora: read it once
+            loaded[(key, sha)] = load_store_manifest(store, key, sha)
+        return loaded[(key, sha)]
+    specs = [rc.CorpusSpec(args.manifest_key, args.manifest_sha256, "entry" if release else "label",
+                           float(args.primary_weight), primary_corpus)]
+    try:
+        specs += [rc.parse_corpus_spec(c) for c in args.corpus or ()]
+    except ValueError as error:
+        raise SystemExit(str(error))
+    if len({(s.key, s.corpus) for s in specs}) != len(specs):
         raise SystemExit("a corpus is named twice (the primary manifest always takes part)")
+    if not release and any(s.corpus is not None or s.mapping == "entry" for s in specs):
+        raise SystemExit("corpus=NAME and the entry mapping are the release-clean selector's: they need --release-clean")
+    try:
+        manifests = [rc.filter_corpus(manifest_of(s.key, s.sha256), s.corpus) for s in specs]
+    except ValueError as error:
+        raise SystemExit(str(error))
+    primary = manifests[0]
+    release_info = None
+    if release:
+        template_corpus = split_spec(args.conform_template, "--conform-template")[2] if args.conform_template else None
+        try:
+            rc.release_check([(name, s.mapping) for m, s in zip(manifests, specs)
+                              for name in sorted({rc.corpus_name(m, r) for r in m["records"]})],
+                             [template_corpus] if template_corpus else [])
+        except ValueError as error:
+            raise SystemExit(str(error))
     if store.exists(f"{prefix}/run.json"):
         labels = json.loads(store.get(f"{prefix}/run.json"))["labels"]
     elif args.labels_from_run:
         labels = json.loads(store.get(f"training-runs/{args.labels_from_run}/run.json"))["labels"]
+    elif release:
+        labels = rc.entry_labels(manifests)
     else:
         labels = sorted({r["gloss"]["label"] for r in primary["records"]
                          if r.get("partition") == "train" and (r.get("gloss") or {}).get("label")})
@@ -176,8 +227,7 @@ def build_v3_data(store, args, cache, prefix):
     codes = rc.code_labels(primary, label_set)
     signbank = rc.signbank_targets(gloss_map, label_set) if gloss_map else None
     corpora = []
-    for spec in specs:
-        manifest = primary if spec.key == args.manifest_key else load_store_manifest(store, spec.key, spec.sha256)
+    for spec, manifest in zip(specs, manifests):
         corpora.append((manifest, spec, rc.label_mapper(spec.mapping, label_set, codes=codes, signbank=signbank)))
     try:
         records, summary = rc.assemble(corpora, label_set, holdout=rc.parse_signer_specs(args.holdout_signers),
@@ -210,6 +260,15 @@ def build_v3_data(store, args, cache, prefix):
     template, template_info = (conform_template(store, args.conform_template, cache) if args.conform_template
                                else (None, None))
     summary = dict(summary, recon=recon, template=template_info)
+    if release:
+        tokenizer = ((recon or {}).get("index_config") or {}).get("tokenizer_key") if recon else None
+        blockers = ([] if recon is None or tokenizer in rc.RELEASE_CLEAN_TOKENIZERS else
+                    [f"decoded copies come from {tokenizer or 'an unnamed tokenizer'}, which is not release-clean: "
+                     "retrain the selector on a release-clean tokenizer's copies before shipping it"])
+        release_info = dict(clean_data=True, label_space="generator vocabulary entries, upper-cased (entry mapping)",
+                            labelled_corpora=sorted(summary["corpora"]), template_corpus=(template_info or {}).get("corpus"),
+                            recon_tokenizer=tokenizer, release_ready=not blockers, blockers=blockers)
+        summary = dict(summary, release=release_info)
     rows = sorted((r["corpus"], r["sign"], r["partition"], r["gloss"]["label"], rc.load_digest(r),
                    (r.get("_recon") or {}).get("state_sha256"), r["_weight"]) for r in records)
     digest = rc.data_digest(dict(labels=labels, rows=rows, template=template_info, recon_p=args.recon_p if recon else 0.,
@@ -274,6 +333,9 @@ def main(argv=None) -> int:
     v3.add_argument("--recon-min-coverage", type=float, default=V3_DEFAULTS["recon_min_coverage"])
     v3.add_argument("--validity-dropout", type=float, default=V3_DEFAULTS["validity_dropout"],
                     help="probability of random arm/torso invalidation per training clip (with --augment)")
+    v3.add_argument("--release-clean", action="store_true", help="the release-clean selector: entry labels, ASLLVD and "
+                    "RIT only, How2Sign template (see the module text)")
+    v3.add_argument("--primary-corpus", help="with --release-clean: the primary manifest's one corpus (corpus name)")
     args = parser.parse_args(argv)
     v3_on = is_v3(args)
     if v3_on and args.validity_dropout > 0 and not args.augment:
