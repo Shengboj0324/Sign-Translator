@@ -685,12 +685,15 @@ def run_upload(args) -> int:
 
 
 def run_preflight(args) -> int:
-    """Before the full run: no void marker, and nothing stands outside the kept folders. A stored gate.json does not refuse a rerun: the
-    rerun's must be byte-identical to it (``compare-gate``) or the read is void."""
+    """Before the full run: no void marker, nothing outside the kept folders, and no stored gate.json unless a failed run is waiting to be
+    finished from its stored shards (a stored gate stands: measuring again would only risk voiding a gate already in use). A rerun that
+    finishes a partial run must still produce a gate.json byte-identical to any stored one (``compare-gate``) or the read is void."""
     store = open_store(args.store)
     base = args.prefix.rstrip("/") + "/"
     if gate_voids(store, args.prefix):
         raise SystemExit("the gate is void: a rerun needs new code")
+    if store.exists(base + "gate.json") and not complete_partials(store, args.prefix):
+        raise SystemExit("gate.json stands and no failed run waits to be finished: the gate is done; nothing is measured again")
     kept = ("smoke", "partial", "logs", "runs", "void", "gate.json")
     stray = [k for k in store.list(base) if k[len(base):].split("/", 1)[0] not in kept]
     if stray:

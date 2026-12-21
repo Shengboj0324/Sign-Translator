@@ -235,14 +235,21 @@ def test_uploads_put_gate_json_last():
                                                "inputs/letters-real.json", "gate.json"]
 
 
-def test_preflight_refuses_a_void_or_a_stray_key_but_not_a_stored_gate(tmp_path, monkeypatch):
+def test_preflight_refuses_a_void_a_stray_key_or_a_standing_gate(tmp_path, monkeypatch):
     inner = store_at(tmp_path)
     monkeypatch.setattr(G, "open_store", lambda spec: G.GuardedStore(inner))
     monkeypatch.setattr(G, "code_digest", lambda: "d" * 64)
     inner.put(f"{G.PREFIX}/runs/20261222T000000Z/inputs/lists.json", b"{}")
     inner.put(f"{G.PREFIX}/smoke/x/gate.json", b"{}")
-    inner.put(f"{G.PREFIX}/gate.json", b"{}")                                  # a rerun is checked byte for byte later (A2)
+    assert G.run_preflight(types.SimpleNamespace(store="x", prefix=G.PREFIX)) == 0      # a smoke gate is not the gate
+    inner.put(f"{G.PREFIX}/gate.json", b"{}")
+    with pytest.raises(SystemExit, match="gate is done"):                              # a standing gate: nothing measured again
+        G.run_preflight(types.SimpleNamespace(store="x", prefix=G.PREFIX))
+    partial_run(inner, "20261222T020000Z")                                             # unless a failed run waits to be finished
     assert G.run_preflight(types.SimpleNamespace(store="x", prefix=G.PREFIX)) == 0
+    for k in store_keys(inner, f"{G.PREFIX}/partial/"):
+        (tmp_path / "s" / k).unlink()
+    (tmp_path / "s" / G.PREFIX / "gate.json").unlink()
     inner.put(f"{G.PREFIX}/shards/run-shard-0.json", b"{}")
     with pytest.raises(SystemExit, match="outside"):
         G.run_preflight(types.SimpleNamespace(store="x", prefix=G.PREFIX))
@@ -253,6 +260,10 @@ def test_preflight_refuses_a_void_or_a_stray_key_but_not_a_stored_gate(tmp_path,
 
 
 # ---- A2: a rerun never makes a second gate ------------------------------------------------------------------------------------------
+
+def store_keys(inner, prefix):
+    return list(inner.list(prefix))
+
 
 def partial_run(inner, run, shards=(0, 1), n=2, digest="d" * 64):
     base = f"{G.PREFIX}/partial/{run}/full"
