@@ -107,10 +107,12 @@ Candidate and closed cannot both hold: the first needs Î”O's point at or below â
 
 - **v1.** A void, failed or alerted v1 read decides nothing. A merge alert is either fewer than 475 shared clips or blank reading at or above real two-view.
 - **Parent and mirror.** A void, failed or alerted parent or mirror read is reported as such and changes nothing else. A parent without a usable read fails condition 4.
-- **Reading twice.** The first complete declared v1 report stands. A rerun is allowed only after a void, with a recorded cause.
-  - The preflight refuses a full read if any key stands under `round20/tok-rt-read/` outside `smoke/`, `partial/`, `logs/` and `void/`: a finished or uploaded read is never read again.
-  - It refuses after this code's own void.
-  - It refuses while any void marker, or any declared v1 report or verdict under `partial/`, stands, unless a cause is given (`--rerun-cause`, the job's `RERUN_CAUSE`). The cause is written once to `rerun.json` and uploaded with the read.
+- **Reading twice: the first v1 read stands.** A declared v1 artifact under `partial/` counts as seen: any v1 form of a new form, v1's `control.json`, `report-v1.json` or `verdict.json`. Smoke runs and the other instruments' files do not count.
+  - **A complete first v1 read** (every form, with its passed control, of one code digest, one rule and one environment) is never read again, with or without a cause. The preflight refuses every rerun. `recover --from partial/<UTC>` (the job's `RECOVER_FROM`), run with the code that read them, merges, checks and decides from those stored v1 forms alone, with no re-read, and writes the final verdict. The parent and the mirror are report only: their reports from that run are used if they stand, and they are read fresh if not.
+  - **An incomplete first v1 read** allows a rerun only with a recorded cause (`--rerun-cause`, the job's `RERUN_CAUSE`), written once to `rerun.json` and uploaded with the read. The rerun must be the first forms' code in their environment (the same GPU type), or the preflight refuses. Its v1 must reproduce every stored first v1 form: every per-clip NLL within 1e-4, and corpus BLEU identical to 4 places. Any form beyond that voids the read. Otherwise the stored first forms are the ones used, and the fresh ones are kept beside them.
+  - A declared v1 report or verdict under `partial/` without its complete forms refuses any rerun: nothing could reproduce it.
+  - **Voids.** After any void marker a rerun also needs a recorded cause, and this code's own void refuses outright.
+  - **Finished reads.** The preflight refuses if any key stands under `round20/tok-rt-read/` outside `smoke/`, `partial/`, `logs/` and `void/`: a finished or uploaded read is never read again.
 
 ## Report only
 

@@ -84,7 +84,8 @@ def test_the_committed_rule_states_one_status_and_its_figures():
     text = raw.decode()
     for figure in ("ΔO ≤ −0.020 nats", "ΔR ≤ −0.015 nats", "BLEU ≤ −0.30", "lower bound ≥ −0.010 nats", "lower bound ≥ −0.15", "C2 − C1 > 0.5 × ΔR", "q ≥ 0.5", "q ≤ 0.25", "t = 3.1824",
                    "2,000 resamples, seed 0", "fewer than 475 shared clips", "whole bootstrap interval lie inside that part's region", "nearly unreachable", "unrounded values",
-                   "first complete declared v1 report stands", "`--rerun-cause`", "outside `smoke/`, `partial/`, `logs/` and `void/`", "`partial/<UTC>/` only", "clock and marks",
+                   "the first v1 read stands", "with or without a cause", "`recover --from partial/<UTC>`", "within 1e-4", "identical to 4 places",
+                   "the stored first forms are the ones used", "`--rerun-cause`", "outside `smoke/`, `partial/`, `logs/` and `void/`", "`partial/<UTC>/` only", "clock and marks",
                    "Declared non-gating ALERT", "4.5 to 5 h", "neutral decode path versus the round trip", "`rule_sha256`", "`scripts/w5/variant_motion.py`"):
         assert figure in text, figure
 
@@ -745,6 +746,8 @@ def test_the_script_never_names_c20_the_reserve_or_test():
 STUB = """#!/bin/bash
 echo "$*" >> "$STUB_LOG"
 if [[ "$*" == *" inputs "* && "${FAIL_INPUTS:-0}" = 1 ]]; then exit 1; fi
+if [[ "$*" == *"recover --plan"* ]]; then prev=""; for a in "$@"; do [ "$prev" = "--missing-file" ] && printf "%s" "${STUB_MISSING:-}" > "$a"; prev=$a; done; fi
+if [[ "$*" == *"first-forms"* && "${FIRST_MISS:-0}" = 1 ]]; then exit 3; fi
 if [[ "$*" == *"build --part oracle --draw 2"* && "$*" != *"--smoke-train"* && "${VOID_BUILD:-0}" = 1 ]]; then exit 3; fi
 if [[ "$*" == *"build --part official"* && "$*" != *"--smoke-train"* && "${FAIL_BUILD:-0}" = 1 ]]; then exit 1; fi
 if [[ "$*" == *"build --part monocular"* && "$*" == *"--smoke-train"* && "${VOID_SMOKE_BUILD:-0}" = 1 ]]; then exit 3; fi
@@ -786,7 +789,8 @@ def test_the_job_script_guards():
     assert subprocess.run(["bash", "-n", str(JOB)]).returncode == 0
     assert 'EXPECT_GPU=${EXPECT_GPU:-NVIDIA L40S}' in text and "run inputs --expect-gpu" in text
     smoke_end, full = text.index('if [ "${SMOKE:-0}" = 1 ]'), text.index("TOK_DECLARED is not set")
-    assert smoke_end < full < text.index("run preflight") < text.index('builds "$W/built"')
+    assert smoke_end < full < text.index("run preflight") < text.index('builds "$W/built" "$R/build" ""')
+    assert full < text.index("RECOVER_FROM:-") < text.index("run recover --plan") < text.index("run preflight")          # a recovery never reaches the preflight's reread
     assert '--declared-sha "$TOK_DECLARED"' in text
     assert "timeout -k 60" in text and "BUDGET_SECONDS:-10800" in text and "MIN_FREE_GB" in text and "df -Pk" in text and "READ_TIMEOUT:-3600" in text
     for limit in ("CONTROL_TIMEOUT", "MERGE_TIMEOUT", "UPLOAD_TIMEOUT"):
@@ -1031,49 +1035,270 @@ def test_the_code_digest_covers_the_job_variant_motion_and_the_rule(monkeypatch)
 
 # ---- preflight: write-once prefix, reading twice, the rerun cause ------------------------------------------------------------------
 
+PLACE = dict(gpu="x")
+DIGEST = "d" * 64
+
+
 def test_preflight_refuses_any_key_outside_the_kept_folders(tmp_path):
     from signtranslator.data.text_motion_dataset import DirectoryStore
     store = DirectoryStore(tmp_path / "store")
     for key in ("D/smoke/1/verdict.json", "D/logs/1.log", "D/partial/1/smoke-1/report-v1.json"):
         store.put(key, json.dumps(dict(declared_read=False)).encode())
-    X.check_rerun(store, "D", "D/void", "d" * 64, None, tmp_path / "out")
+    X.check_rerun(store, "D", "D/void", DIGEST, None, tmp_path / "out", PLACE)
     for stray in ("D/verdict.json", "D/d20/report-v1.json", "D/build/build-official.json", "D/smokey/x.json"):
         store.put(stray, b"{}")
         with pytest.raises(SystemExit, match="stands outside"):
-            X.check_rerun(store, "D", "D/void", "d" * 64, "a cause", tmp_path / "out")
+            X.check_rerun(store, "D", "D/void", DIGEST, "a cause", tmp_path / "out", PLACE)
         (tmp_path / "store" / stray).unlink()
     assert not (tmp_path / "out" / "rerun.json").exists()
 
 
-def test_a_rerun_needs_a_cause_after_a_void_or_a_declared_v1_read(tmp_path):
+def test_a_rerun_needs_a_cause_after_a_void(tmp_path):
     from signtranslator.data.text_motion_dataset import DirectoryStore
     store = DirectoryStore(tmp_path / "store")
     out = tmp_path / "out"
     store.put(f"D/void/parent-{'e' * 64}.json", b"{}")                                 # another code's void
     with pytest.raises(SystemExit, match="--rerun-cause"):
-        X.check_rerun(store, "D", "D/void", "d" * 64, None, out)
+        X.check_rerun(store, "D", "D/void", DIGEST, None, out, PLACE)
     with pytest.raises(SystemExit, match="blank"):
-        X.check_rerun(store, "D", "D/void", "d" * 64, "  ", out)
-    X.check_rerun(store, "D", "D/void", "d" * 64, "the parent's control missed: fixed X", out)
+        X.check_rerun(store, "D", "D/void", DIGEST, "  ", out, PLACE)
+    X.check_rerun(store, "D", "D/void", DIGEST, "the parent's control missed: fixed X", out, PLACE)
     first = json.loads((out / "rerun.json").read_text())
     assert first["cause"] == "the parent's control missed: fixed X" and first["voided"] == [f"D/void/parent-{'e' * 64}.json"] and first["rule_sha256"] == X.rule_sha256()
-    X.check_rerun(store, "D", "D/void", "d" * 64, "another cause", out)                 # written once
+    assert first["first_forms"] == {} and first["tolerance"] == dict(nll=1e-4, bleu_places=4)
+    X.check_rerun(store, "D", "D/void", DIGEST, "another cause", out, PLACE)                 # written once
     assert json.loads((out / "rerun.json").read_text()) == first
-    store.put(f"D/void/build-official-{'d' * 64}.json", b"{}")                         # this code's own void: never again, cause or not
+    store.put(f"D/void/build-official-{DIGEST}.json", b"{}")                              # this code's own void: never again, cause or not
     with pytest.raises(SystemExit, match="void"):
-        X.check_rerun(store, "D", "D/void", "d" * 64, "a cause", tmp_path / "out2")
-    clean = DirectoryStore(tmp_path / "clean")
-    for key, declared in (("D/partial/1/d20/report-v1.json", True), ("D/partial/2/d20/verdict.json", True)):
-        clean.put(key, json.dumps(dict(declared_read=declared)).encode())
-        with pytest.raises(SystemExit, match="1 declared v1 reports or verdicts"):
-            X.check_rerun(clean, "D", "D/void", "d" * 64, None, tmp_path / "out3")
-        X.check_rerun(clean, "D", "D/void", "d" * 64, "the job stopped after v1: Y", tmp_path / f"out-{key[10]}")
-        assert json.loads((tmp_path / f"out-{key[10]}" / "rerun.json").read_text())["declared_v1_seen"] == [key]
-        (tmp_path / "clean" / key).unlink()
-    clean.put("D/partial/3/d20/report-parent.json", json.dumps(dict(declared_read=True)).encode())       # not v1's
-    clean.put("D/partial/3/smoke-3/report-v1.json", json.dumps(dict(declared_read=False)).encode())      # a smoke's
-    X.check_rerun(clean, "D", "D/void", "d" * 64, None, tmp_path / "out4")
-    assert not (tmp_path / "out4" / "rerun.json").exists()
+        X.check_rerun(store, "D", "D/void", DIGEST, "a cause", tmp_path / "out2", PLACE)
+
+
+# ---- the first v1 read stands ------------------------------------------------------------------------------------------------------
+
+def put_v1(store, run, names, declared=True, digest=DIGEST, place=PLACE, control=True, reproduced=True, level_shift=0.):
+    """v1's declared forms (and its control) as a run of the job leaves them under D/partial/<run>/d20/."""
+    reads = synthetic_reads(declared=declared)
+    for name in names:
+        read = dict(reads[name], code_digest=digest, environment=place)
+        if level_shift:
+            read["nll"] = [[v + level_shift for v in row] for row in read["nll"]]
+        store.put(f"D/partial/{run}/d20/v1/form-{name}.json", json.dumps(read).encode())
+    if control:
+        store.put(f"D/partial/{run}/d20/v1/control.json", json.dumps(dict(instrument="v1", reproduced=reproduced, code_digest=digest, rule_sha256=X.rule_sha256(), environment=place)).encode())
+    return reads
+
+
+def test_what_counts_as_a_seen_v1_artifact(tmp_path):
+    from signtranslator.data.text_motion_dataset import DirectoryStore
+    store = DirectoryStore(tmp_path / "s")
+    put_v1(store, "T1", ["real_two_view", "d1_oracle_rt_nearest_predicted"], control=False)
+    store.put("D/partial/T1/d20/report-v1.json", json.dumps(dict(declared_read=True)).encode())
+    store.put("D/partial/T1/d20/report-parent.json", json.dumps(dict(declared_read=True)).encode())          # not v1's
+    store.put("D/partial/T1/smoke-T1/v1/form-d1_oracle_rt_nearest_predicted.json", json.dumps(dict(declared_read=False)).encode())      # a smoke's
+    store.put("D/partial/T1/d20/parent/form-d1_oracle_rt_nearest_predicted.json", json.dumps(dict(declared_read=True)).encode())       # the parent's
+    put_v1(store, "T2", ["d2_oracle_noquant_predicted"], declared=False, control=False)                          # not declared
+    runs = X.partial_v1(store, "D/")
+    assert set(runs) == {"T1"} and set(runs["T1"]["forms"]) == {"real_two_view", "d1_oracle_rt_nearest_predicted"}
+    assert X.seen_keys(runs["T1"]) == sorted(["D/partial/T1/d20/v1/form-d1_oracle_rt_nearest_predicted.json", "D/partial/T1/d20/report-v1.json"])     # a control form shows no outcome
+    put_v1(store, "T3", [], control=True)
+    assert X.seen_keys(X.partial_v1(store, "D/")["T3"]) == ["D/partial/T3/d20/v1/control.json"]
+    store.put("D/partial/T4/d20/v1/control.json", json.dumps(dict(instrument="v1", reproduced=True, smoke=True)).encode())      # a smoke's control is no read
+    assert "T4" not in X.partial_v1(store, "D/")
+
+
+def test_probe_3b_a_stored_v1_report_refuses_a_rerun_even_with_a_cause(tmp_path):
+    """The review's probe 3b: a declared report-v1.json under partial/T1 and a cause ('mirror crashed; same code') let a rerun read v1 again."""
+    from signtranslator.data.text_motion_dataset import DirectoryStore
+    store = DirectoryStore(tmp_path / "s")
+    store.put("D/partial/T1/d20/report-v1.json", json.dumps(dict(declared_read=True)).encode())
+    for cause in (None, "mirror crashed; same code"):
+        with pytest.raises(SystemExit, match="without its complete forms"):
+            X.check_rerun(store, "D", "D/void", DIGEST, cause, tmp_path / "o", PLACE)
+    alone = DirectoryStore(tmp_path / "v")
+    alone.put("D/partial/T0/d20/verdict.json", json.dumps(dict(declared_read=True)).encode())                    # a verdict alone too
+    with pytest.raises(SystemExit, match="verdict.json: a declared v1 report or verdict stands without its complete forms"):
+        X.check_rerun(alone, "D", "D/void", DIGEST, "a cause", tmp_path / "o", PLACE)
+    put_v1(store, "T1", X.FORMS)                                                                                 # with its complete forms: recover, never reread
+    for cause in (None, "mirror crashed; same code"):
+        with pytest.raises(SystemExit, match="recover --from partial/T1"):
+            X.check_rerun(store, "D", "D/void", DIGEST, cause, tmp_path / "o", PLACE)
+    assert not (tmp_path / "o" / "rerun.json").exists()
+
+
+def test_probe_3d_v1_forms_without_a_report_are_seen(tmp_path):
+    """The review's probe 3d: v1's new forms under partial/ with no report-v1.json or verdict were not seen, so a rerun needed no cause and re-read them freely."""
+    from signtranslator.data.text_motion_dataset import DirectoryStore
+    store = DirectoryStore(tmp_path / "s")
+    put_v1(store, "T1", list(X.CONTROL_FORMS) + ["nearest_monocular_predicted", "rt_nearest_monocular_predicted"])
+    with pytest.raises(SystemExit, match="3 declared v1 artifacts"):
+        X.check_rerun(store, "D", "D/void", DIGEST, None, tmp_path / "o", PLACE)
+    X.check_rerun(store, "D", "D/void", DIGEST, "the budget ran out in v1's new forms", tmp_path / "o", PLACE)
+    plan = json.loads((tmp_path / "o" / "rerun.json").read_text())
+    assert plan["first_forms"] == {n: f"D/partial/T1/d20/v1/form-{n}.json" for n in ("nearest_monocular_predicted", "rt_nearest_monocular_predicted")}
+    assert "D/partial/T1/d20/v1/control.json" in plan["declared_v1_seen"]
+
+
+def test_a_complete_first_v1_read_is_never_reread(tmp_path):
+    from signtranslator.data.text_motion_dataset import DirectoryStore
+    store = DirectoryStore(tmp_path / "s")
+    put_v1(store, "T2", X.FORMS)
+    for cause in (None, "a cause"):
+        with pytest.raises(SystemExit, match="complete under D/partial/T2/.*no rerun reads v1 again"):
+            X.check_rerun(store, "D", "D/void", DIGEST, cause, tmp_path / "o", PLACE)
+    runs = X.partial_v1(store, "D/")
+    assert X.complete_v1(runs["T2"])
+    for broken in (dict(runs["T2"], control=dict(runs["T2"]["control"], reproduced=False)), dict(runs["T2"], control=None),
+                   dict(runs["T2"], forms={n: f for n, f in runs["T2"]["forms"].items() if n != "d4_oracle_noquant_predicted"}),
+                   dict(runs["T2"], forms=dict(runs["T2"]["forms"], blank=dict(runs["T2"]["forms"]["blank"], code_digest="e" * 64))),
+                   dict(runs["T2"], forms=dict(runs["T2"]["forms"], blank=dict(runs["T2"]["forms"]["blank"], environment=dict(gpu="y")))),
+                   dict(runs["T2"], control=dict(runs["T2"]["control"], rule_sha256="0" * 64))):
+        assert not X.complete_v1(broken)
+
+
+def test_an_incomplete_first_v1_read_reruns_only_with_a_cause_in_its_own_code_and_place(tmp_path):
+    from signtranslator.data.text_motion_dataset import DirectoryStore
+    store = DirectoryStore(tmp_path / "s")
+    put_v1(store, "T1", list(X.CONTROL_FORMS) + ["nearest_monocular_predicted"])
+    put_v1(store, "T2", list(X.CONTROL_FORMS) + ["nearest_monocular_predicted", "official_predicted_recon"])        # a second run: the first stays first
+    with pytest.raises(SystemExit, match="--rerun-cause"):
+        X.check_rerun(store, "D", "D/void", DIGEST, None, tmp_path / "o", PLACE)
+    with pytest.raises(SystemExit, match="other code or in another environment"):
+        X.check_rerun(store, "D", "D/void", "e" * 64, "new code", tmp_path / "o", PLACE)
+    with pytest.raises(SystemExit, match="other code or in another environment"):
+        X.check_rerun(store, "D", "D/void", DIGEST, "another GPU", tmp_path / "o", dict(gpu="y"))
+    X.check_rerun(store, "D", "D/void", DIGEST, "the pod was lost", tmp_path / "o", PLACE)
+    assert json.loads((tmp_path / "o" / "rerun.json").read_text())["first_forms"] == {"nearest_monocular_predicted": "D/partial/T1/d20/v1/form-nearest_monocular_predicted.json",
+                                                                                        "official_predicted_recon": "D/partial/T2/d20/v1/form-official_predicted_recon.json"}
+    # a void v1 control and no new form: a cause, and new code is fine (nothing to reproduce)
+    other = DirectoryStore(tmp_path / "t")
+    put_v1(other, "T1", list(X.CONTROL_FORMS), reproduced=False)
+    other.put(f"D/void/v1-{'e' * 64}.json", b"{}")
+    X.check_rerun(other, "D", "D/void", DIGEST, "v1's control missed: fixed Z", tmp_path / "p", PLACE)
+    assert json.loads((tmp_path / "p" / "rerun.json").read_text())["first_forms"] == {}
+
+
+def first_forms_run(tmp_path, monkeypatch, shift=0., hyps=None):
+    from signtranslator.data.text_motion_dataset import DirectoryStore
+    store = DirectoryStore(tmp_path / "s")
+    monkeypatch.setattr("train_text_to_motion.make_store", lambda spec: store)
+    monkeypatch.setattr(X, "code_digest", lambda: DIGEST)
+    names = ["nearest_monocular_predicted", "d3_oracle_rt_nearest_predicted"]
+    reads = put_v1(store, "T1", names)
+    out = tmp_path / "v1"
+    for name in names:
+        fresh = dict(reads[name], environment=PLACE)
+        if name == names[1]:
+            fresh["nll"] = [[v + shift for v in row] for row in fresh["nll"]]
+            if hyps:
+                fresh["hypotheses"] = hyps(fresh["hypotheses"])
+        P = out / f"form-{name}.json"
+        P.parent.mkdir(parents=True, exist_ok=True)
+        P.write_text(json.dumps(fresh))
+    plan = tmp_path / "rerun.json"
+    plan.write_text(json.dumps(dict(first_forms={n: f"D/partial/T1/d20/v1/form-{n}.json" for n in names})))
+    status = X.main(["first-forms", "--out-dir", str(out), "--rerun-file", str(plan), "--void-prefix", "D/void"])
+    return status, store, out, names
+
+
+def test_a_rerun_within_tolerance_uses_the_first_forms(tmp_path, monkeypatch):
+    status, store, out, names = first_forms_run(tmp_path, monkeypatch, shift=.99e-4)
+    assert status == 0 and json.loads((out / "first-forms.json").read_text())["reproduced"] is True
+    for name in names:
+        assert (out / f"form-{name}.json").read_bytes() == store.get(f"D/partial/T1/d20/v1/form-{name}.json")       # the first forms are the ones used
+        assert (out / "rerun" / f"form-{name}.json").exists()                                                    # the fresh ones kept beside them
+
+
+@pytest.mark.parametrize("shift, hyps, why", [(1.1e-4, None, "per-clip NLL"), (0., lambda h: ["x"] + h[1:], "BLEU")])
+def test_a_rerun_beyond_tolerance_voids_v1(tmp_path, monkeypatch, shift, hyps, why):
+    status, store, out, names = first_forms_run(tmp_path, monkeypatch, shift=shift, hyps=hyps)
+    result = json.loads((out / "first-forms.json").read_text())
+    assert status == 3 and result["reproduced"] is False and any(why in m for m in result["misses"])
+    assert store.exists(f"D/void/v1-{DIGEST}.json")
+    assert json.loads((out / f"form-{names[1]}.json").read_text())["nll"] != json.loads(store.get(f"D/partial/T1/d20/v1/form-{names[1]}.json"))["nll"] or shift == 0.
+
+
+def test_first_forms_without_a_plan_does_nothing(tmp_path):
+    assert X.main(["first-forms", "--out-dir", str(tmp_path), "--rerun-file", str(tmp_path / "none.json"), "--void-prefix", "D/void"]) == 0
+    (tmp_path / "rerun.json").write_text(json.dumps(dict(first_forms={})))
+    assert X.main(["first-forms", "--out-dir", str(tmp_path), "--rerun-file", str(tmp_path / "rerun.json"), "--void-prefix", "D/void"]) == 0
+
+
+def test_first_form_gap_needs_the_same_clips_code_and_place():
+    reads = synthetic_reads(declared=True)
+    a = dict(reads["nearest_monocular_predicted"], environment=PLACE)
+    assert X.first_form_gap(a, json.loads(json.dumps(a))) == []
+    assert X.first_form_gap(a, dict(a, signs=a["signs"][::-1])) == ["nearest_monocular_predicted: other clips or references"]
+    assert X.first_form_gap(a, dict(a, code_digest="e" * 64)) == ["nearest_monocular_predicted: other code or another environment than the first read's"]
+    edge = dict(a, nll=[[v + 1e-4 - 1e-12 for v in row] for row in a["nll"]])
+    assert X.first_form_gap(a, edge) == []
+
+
+def test_recover_finishes_a_complete_first_v1_read_without_rereading_it(tmp_path, monkeypatch):
+    from signtranslator.data.text_motion_dataset import DirectoryStore
+    store = DirectoryStore(tmp_path / "s")
+    monkeypatch.setattr("train_text_to_motion.make_store", lambda spec: store)
+    monkeypatch.setattr(X, "code_digest", lambda: DIGEST)
+    monkeypatch.setattr(X, "check_declared", lambda sha: X.rule_sha256())
+    monkeypatch.setattr(X, "SHARED_FLOOR", 5)
+    put_v1(store, "T1", X.FORMS)
+    parent = dict(declared_report("parent", CANDIDATE, digest=DIGEST), control=dict(reproduced=True))
+    store.put("D/partial/T1/d20/report-parent.json", json.dumps(parent).encode())
+    store.put("D/partial/T1/d20/build/build-oracle-1.json", json.dumps(dict(code_digest=DIGEST, declared_read=True, reproduced=True, notes=["2 of 494 ... non-gating"])).encode())
+    out = tmp_path / "d20"
+    common = ["--from", "partial/T1", "--prefix", "D", "--final-key", "D/verdict.json", "--declared-sha", "x", "--out-dir", str(out)]
+    with pytest.raises(SystemExit, match="no complete declared v1 read"):
+        X.main(["recover", *common[:1], "partial/T0", *common[2:], "--plan", "--missing-file", str(tmp_path / "m.txt")])
+    assert X.main(["recover", *common, "--plan", "--missing-file", str(tmp_path / "m.txt")]) == 0
+    assert (tmp_path / "m.txt").read_text() == "mirror\n"                                          # the parent's stored report stands; the mirror is missing
+    assert sorted(p.name for p in (out / "v1").iterdir()) == sorted([f"form-{n}.json" for n in X.FORMS] + ["control.json"])
+    assert X.main(["recover", *common, "--failed", "mirror"]) == 0
+    verdict = json.loads((out / "verdict.json").read_text())
+    assert verdict["declared_read"] is True and verdict["outcome"]["decision"] in ("candidate", "closed", "unresolved") and verdict["failed"] == ["mirror"]
+    assert verdict["recovered"]["source"] == "partial/T1" and len(verdict["recovered"]["v1_forms"]) == len(X.FORMS) and verdict["notes"] == ["build-oracle-1: 2 of 494 ... non-gating"]
+    report = json.loads((out / "report-v1.json").read_text())
+    assert report["measures"]["delta_o"]["likelihood"]["point"] == pytest.approx(-.03, abs=1e-9) and report["control"]["reproduced"] is True
+    store.put("D/verdict.json", b"{}")
+    with pytest.raises(SystemExit, match="finished"):
+        X.main(["recover", *common, "--plan", "--missing-file", str(tmp_path / "m.txt")])
+
+
+def test_recover_refuses_other_code_an_incomplete_read_or_a_used_out_dir(tmp_path, monkeypatch):
+    from signtranslator.data.text_motion_dataset import DirectoryStore
+    store = DirectoryStore(tmp_path / "s")
+    monkeypatch.setattr("train_text_to_motion.make_store", lambda spec: store)
+    monkeypatch.setattr(X, "check_declared", lambda sha: X.rule_sha256())
+    put_v1(store, "T1", X.FORMS)
+    put_v1(store, "T2", [n for n in X.FORMS if n != "blank"])
+    common = ["--prefix", "D", "--final-key", "D/verdict.json", "--declared-sha", "x", "--plan", "--missing-file", str(tmp_path / "m.txt")]
+    monkeypatch.setattr(X, "code_digest", lambda: "e" * 64)
+    with pytest.raises(SystemExit, match="other code"):
+        X.main(["recover", "--from", "partial/T1", "--out-dir", str(tmp_path / "a"), *common])
+    monkeypatch.setattr(X, "code_digest", lambda: DIGEST)
+    with pytest.raises(SystemExit, match="no complete"):
+        X.main(["recover", "--from", "partial/T2", "--out-dir", str(tmp_path / "b"), *common])
+    with pytest.raises(SystemExit, match="partial/<UTC>"):
+        X.main(["recover", "--from", "T1", "--out-dir", str(tmp_path / "c"), *common])
+    alerted = dict(declared_report("parent", CANDIDATE, ["150 shared clips, under 475"], digest=DIGEST), control=dict(reproduced=True))
+    store.put("D/partial/T1/d20/report-parent.json", json.dumps(alerted).encode())
+    assert X.main(["recover", "--from", "partial/T1", "--out-dir", str(tmp_path / "d"), *common]) == 0
+    assert (tmp_path / "m.txt").read_text() == "parent\nmirror\n" and not (tmp_path / "d" / "report-parent.json").exists()      # an alerted report is read fresh
+    with pytest.raises(SystemExit, match="fresh --out-dir"):
+        X.main(["recover", "--from", "partial/T1", "--out-dir", str(tmp_path / "d"), *common])
+    store.put("E/verdict.json", b"{}")                                                                             # the final key, wherever it is
+    with pytest.raises(SystemExit, match="E/verdict.json exists"):
+        X.main(["recover", "--from", "partial/T1", "--out-dir", str(tmp_path / "e"), *(["--final-key", "E/verdict.json"] + common[4:]), "--prefix", "D"])
+
+
+def test_the_gate_reads_an_unrounded_delta_o_point():
+    """ΔO at -0.019996 nats rounds to -0.02000 at 5 places, which would pass; unrounded it does not reach -0.020."""
+    n = 20
+    base = [read_of([5.] * n) for _ in range(4)]
+    worse = [read_of([5.019996] * n) for _ in range(4)]
+    idx = np.random.default_rng(0).integers(0, n, (50, n))
+    didx = np.random.default_rng(1).integers(0, 4, (50, 4))
+    delta_o = X.draw_pair(worse, base, idx, didx)
+    assert delta_o["likelihood"]["point"] == pytest.approx(-.019996, abs=1e-9) and delta_o["likelihood"]["envelope"][1] < 0
+    assert not X.gates(dict(CANDIDATE, delta_o=dict(CANDIDATE["delta_o"], likelihood=delta_o["likelihood"])), CANDIDATE)["candidate"]["oracle_likelihood"]
 
 
 def test_preflight_refuses_a_finished_read_and_an_undeclared_rule(tmp_path, monkeypatch):
@@ -1089,3 +1314,37 @@ def test_preflight_refuses_a_finished_read_and_an_undeclared_rule(tmp_path, monk
     store.put("E/verdict.json", b"{}")                                                   # the final key, wherever it is
     with pytest.raises(SystemExit, match="finished"):
         X.main(argv)
+
+
+def test_job_holds_a_rerun_to_v1s_first_forms_before_its_merge(tmp_path):
+    status, calls, _ = run_job(tmp_path, TOK_DECLARED="x")
+    d20 = d20_calls(calls)
+    first = [i for i, c in enumerate(d20) if c.split()[1] == "first-forms"]
+    assert status == 0 and len(first) == 1 and "rerun.json" in d20[first[0]]
+    assert d20.index(next(c for c in d20 if "read --instrument v1 --forms new" in c)) < first[0] < d20.index(next(c for c in d20 if "merge --instrument v1" in c))
+    assert not any(c.split()[1] == "first-forms" for c in calls if "--smoke-train" in c or "smoke-" in c)
+    status, calls, out = run_job(tmp_path / "b", TOK_DECLARED="x", FIRST_MISS="1")
+    assert status == 3 and "does not reproduce its first stored forms" in out
+    assert not any("merge --instrument v1" in c for c in d20_calls(calls)) and not any(c.split()[1] == "verdict" for c in d20_calls(calls))
+
+
+def test_job_recovers_without_reading_v1(tmp_path):
+    status, calls, _ = run_job(tmp_path, TOK_DECLARED="x", RECOVER_FROM="partial/T1", STUB_MISSING="mirror")
+    d20 = d20_calls(calls)
+    assert status == 0
+    assert not any(c.split()[1] == "preflight" for c in d20) and not any("--instrument v1" in c for c in d20)
+    recover = [c for c in d20 if c.split()[1] == "recover"]
+    assert len(recover) == 2 and "--plan" in recover[0] and "--plan" not in recover[1] and "--from partial/T1" in recover[1]
+    assert [c.split("--forms ")[1].split()[0] for c in d20 if "read --instrument mirror" in c] == ["control", "new"] and not any("--instrument parent" in c for c in d20)
+    assert d20.index(recover[1]) > max(i for i, c in enumerate(d20) if c.split()[1] in ("read", "merge"))
+    assert [u for u in uploads(d20)] == ["acquisition/2026-10-17-v1/youtube-asl-v1/round20/tok-rt-read"]
+    status, calls, _ = run_job(tmp_path / "b", TOK_DECLARED="x", RECOVER_FROM="partial/T1", STUB_MISSING="")
+    d20 = d20_calls(calls)
+    assert status == 0 and not any(c.split()[1] in ("build", "read") for c in d20)
+    status, calls, _ = run_job(tmp_path / "c", TOK_DECLARED="x", RECOVER_FROM="partial/T1", STUB_MISSING="mirror", FAIL_MIRROR="1")
+    assert status == 1 and "--failed mirror" in [c for c in d20_calls(calls) if c.split()[1] == "recover"][1]
+
+
+def test_job_a_void_build_in_the_first_wait_loop_is_status_3(tmp_path):
+    status, _, out = run_job(tmp_path, TOK_DECLARED="x", VOID_BUILD="1", BUILD_PROCS="2")      # oracle draw 2 is waited on inside the launch loop
+    assert status == 3 and "the whole read is void" in out

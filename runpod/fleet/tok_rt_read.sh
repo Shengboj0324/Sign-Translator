@@ -3,7 +3,9 @@
 #
 #   SMOKE=1 bash runpod/fleet/tok_rt_read.sh                            the smoke only: 5 c02 train clips (and the first 5 D20 sentences' stored words) through every build, form and instrument
 #   TOK_DECLARED=<sha256 of reports/tok_rt_rule.md> bash runpod/fleet/tok_rt_read.sh     the smoke, then D20
-#   RERUN_CAUSE="<what was wrong, what the new code changes>"     needed after any void, or any declared v1 report or verdict under $D/partial/ (written once)
+#   RERUN_CAUSE="<what was wrong, what the new code changes>"     needed after any void or any declared v1 artifact under $D/partial/ (written once); a rerun's v1 must reproduce its first forms
+#   TOK_DECLARED=<sha> RECOVER_FROM=partial/<UTC> bash runpod/fleet/tok_rt_read.sh     v1's first read is complete there: merge, check and verdict from its stored forms, no v1 re-read;
+#                                                                                       the parent and mirror are read fresh only if that run holds no report of theirs
 #
 # Request ONE NVIDIA L40S (the stored reads were read on one; `inputs` refuses any other type), at most $5/h all in. BUDGET_SECONDS (default 3 h) is checked before every spending step. Every step has
 # its own timeout (reads READ_TIMEOUT 1 h, builds BUILD_TIMEOUT 1 h, control CONTROL_TIMEOUT 15 min, merge, check and verdict MERGE_TIMEOUT 10 min each, every upload UPLOAD_TIMEOUT 10 min, each plus a
@@ -121,6 +123,12 @@ instrument() {
   [ "$control" = 0 ] || { alert "$name: the control did not run"; return 1; }
   guard || return 1
   run_read --instrument "$name" --forms new --built "$built" --out-dir "$dir" --resume $smoke $COMMON || { alert "$name: the new forms failed"; return 1; }
+  if [ "$name" = v1 ] && [ -z "$smoke" ]; then          # a rerun's v1 against its first stored forms (rerun.json): a miss voids v1; else the first forms are used
+    run_in "$CONTROL_TIMEOUT" first-forms --out-dir "$dir" --rerun-file "$R/rerun.json" --void-prefix "$D/void"
+    local first=$?
+    [ "$first" != 3 ] || { alert "v1's rerun does not reproduce its first stored forms: its read is void, do not retry"; return 3; }
+    [ "$first" = 0 ] || { alert "v1: the first-forms check did not run"; return 1; }
+  fi
   run_in "$MERGE_TIMEOUT" merge --instrument "$name" --out-dir "$dir" --output-file "$report" || { alert "$name: merge failed"; return 1; }
   run_in "$MERGE_TIMEOUT" check --report "$report" || { alert "$name: check failed: its report stands, read it as broken"; return 1; }
   return 0
@@ -149,6 +157,34 @@ fi
 # ---- the read: D20, only under the declared rule ----------------------------------------------------------------------------------
 [ -n "${TOK_DECLARED:-}" ] || { alert "TOK_DECLARED is not set: no full read without the declared rule's SHA-256"; done_ 1; }
 R=$W/out/d20
+if [ -n "${RECOVER_FROM:-}" ]; then
+  # v1's first read is complete under $D/$RECOVER_FROM: it stands. Its stored forms are merged, checked and decided; v1 is not read again
+  run recover --plan --from "$RECOVER_FROM" --prefix "$D" --final-key "$D/verdict.json" --declared-sha "$TOK_DECLARED" --out-dir "$R" --missing-file "$W/missing.txt" \
+    || { alert "recover refused"; done_ 1; }
+  voids=()
+  fails=()
+  missing=$(cat "$W/missing.txt")
+  if [ -n "$missing" ]; then                            # report only: read fresh, and a void or failed one is named in the verdict
+    builds "$W/built" "$R/build-fresh" "" ""
+    status=$?
+    for name in $missing; do
+      if [ "$status" = 0 ]; then
+        instrument "$name" "$R/$name" "$W/built" "" "$R/report-$name.json"
+        code=$?
+      else
+        code=$status
+      fi
+      [ "$code" = 0 ] || { [ "$code" = 3 ] && voids+=("$name") || fails+=("$name"); alert "$name: not read (status $code): named in the verdict"; }
+    done
+  fi
+  run_in "$MERGE_TIMEOUT" recover --from "$RECOVER_FROM" --prefix "$D" --final-key "$D/verdict.json" --declared-sha "$TOK_DECLARED" --out-dir "$R" \
+    --void ${voids[@]+"${voids[@]}"} --failed ${fails[@]+"${fails[@]}"} || { alert "recover failed"; done_ 1; }
+  run_in "$UPLOAD_TIMEOUT" upload --out-dir "$R" --prefix "$D" || { alert "upload failed"; done_ 1; }
+  step echo "recovered from $RECOVER_FROM; spent $(( $(date +%s) - STARTED )) s of $BUDGET_SECONDS"
+  [ "${#voids[@]}" = 0 ] || done_ 3
+  [ "${#fails[@]}" = 0 ] || done_ 1
+  done_ 0
+fi
 cause=()
 [ -n "${RERUN_CAUSE:-}" ] && cause=(--rerun-cause "$RERUN_CAUSE")
 run preflight --final-key "$D/verdict.json" --void-prefix "$D/void" --prefix "$D" --out-dir "$R" --declared-sha "$TOK_DECLARED" ${cause[@]+"${cause[@]}"} || { alert "preflight refused"; done_ 1; }

@@ -745,8 +745,9 @@ def require_control(declared: bool, names, out_dir: Path, instrument: str) -> No
         passed_control(out_dir, instrument)
 
 
-def passed_control(out_dir: Path, instrument: str) -> dict:
-    control = R.passed_control(out_dir, code_digest(), P.environment())
+def passed_control(out_dir: Path, instrument: str, place: dict | None = None) -> dict:
+    """The instrument's passed control of this code, in this environment (``place``: a recovered read's own environment, by default this machine's)."""
+    control = R.passed_control(out_dir, code_digest(), P.environment() if place is None else place)
     if control.get("instrument") != instrument:
         raise SystemExit(f"{out_dir}/control.json is not {instrument}'s")
     return control
@@ -1057,12 +1058,16 @@ def merge_alerts(reads: dict, shared: int, declared: bool) -> list[str]:
 def run_merge(args) -> int:
     P.check_pins()
     PC.check_instrument(args.instrument)
-    L.refuse_existing(None, None, args.output_file)
-    out_dir = Path(args.out_dir)
-    all_reads = load_reads(out_dir, args.instrument)
+    return merge_instrument(Path(args.out_dir), args.instrument, args.output_file)
+
+
+def merge_instrument(out_dir: Path, instrument: str, output_file, place: dict | None = None) -> int:
+    """One instrument's report from its forms and, on a declared read, its passed control (in ``place``: see ``passed_control``)."""
+    L.refuse_existing(None, None, output_file)
+    all_reads = load_reads(out_dir, instrument)
     first = all_reads["real_two_view"]
     declared = first["declared_read"]
-    control = passed_control(out_dir, args.instrument) if declared else None
+    control = passed_control(out_dir, instrument, place) if declared else None
     common = set.intersection(*(set(r["signs"]) for r in all_reads.values()))
     shared = [s for s in first["signs"] if s in common]
     if len(shared) < 2:
@@ -1070,12 +1075,12 @@ def run_merge(args) -> int:
     reads = {n: restrict(r, shared) for n, r in all_reads.items()}
     measures = primary(reads)
     alerts = merge_alerts(reads, len(shared), declared)
-    report = dict(kind=f"{PROBE}-report", report_only=True, note=NOT_DECIDED, instrument_name=args.instrument, instrument=first["instrument"], declared_read=declared,
+    report = dict(kind=f"{PROBE}-report", report_only=True, note=NOT_DECIDED, instrument_name=instrument, instrument=first["instrument"], declared_read=declared,
                   smoke=None if declared else "SMOKE: plumbing, not a read", list=first["list"], code_digest=first["code_digest"], rule_sha256=rule_sha256(), environment=first["environment"],
                   clips=dict(list=len(first["signs"]), shared=len(shared)), measures=measures, levels=levels_of(reads), control=control, alerts=alerts,
                   resources={n: {k: r.get(k) for k in ("read_seconds", "build_seconds", "peak_rss_bytes", "gpu_peak_reserved_bytes")} for n, r in all_reads.items()})
-    L.write_once(None, None, args.output_file, report)
-    print(json.dumps(dict(merged=args.output_file, instrument=args.instrument, shared=len(shared), delta_r=rounded(measures["delta_r"]["likelihood"]), delta_o=rounded(measures["delta_o"]["likelihood"]), alerts=alerts)), flush=True)
+    L.write_once(None, None, output_file, report)
+    print(json.dumps(dict(merged=str(output_file), instrument=instrument, shared=len(shared), delta_r=rounded(measures["delta_r"]["likelihood"]), delta_o=rounded(measures["delta_o"]["likelihood"]), alerts=alerts)), flush=True)
     return 0
 
 
@@ -1134,10 +1139,15 @@ def outcome(verdicts: dict, void=(), failed=()) -> dict:
 
 
 def run_verdict(args) -> int:
-    L.refuse_existing(None, None, args.output_file)
-    reports = [json.loads(Path(p).read_text()) for p in args.reports or []]
-    void = [v for v in (args.void or []) if v]
-    failed = [v for v in (args.failed or []) if v]
+    return write_verdict(args.reports or [], args.void or [], args.failed or [], args.builds or [], args.output_file)
+
+
+def write_verdict(report_paths, void, failed, builds, output_file, extra: dict | None = None) -> int:
+    """The declared outcome from the instruments' reports, written once; ``extra`` (a recovery's source) is recorded beside it."""
+    L.refuse_existing(None, None, output_file)
+    reports = [json.loads(Path(p).read_text()) for p in report_paths]
+    void = [v for v in void if v]
+    failed = [v for v in failed if v]
     if any(v not in INSTRUMENT_NAMES for v in void + failed) or any(r["instrument_name"] in void + failed for r in reports) or set(void) & set(failed):
         raise SystemExit(f"--void {void} --failed {failed}: instruments without a report, each named once")
     if not reports:
@@ -1151,15 +1161,15 @@ def run_verdict(args) -> int:
     if {r.get("rule_sha256") for r in reports} != {rule}:
         raise SystemExit("the reports were merged under another rule file than this one")
     declared = reports[0]["declared_read"]
-    notes = build_notes(args.builds or [], reports[0]["code_digest"], declared)
+    notes = build_notes(builds, reports[0]["code_digest"], declared)
     alerted = [r["instrument_name"] for r in reports if r["alerts"]]
     measures = {r["instrument_name"]: r["measures"] for r in reports if not r["alerts"]}
     result = outcome(measures, void, failed + [a for a in alerted if a not in failed])
     instruments = {r["instrument_name"]: dict(alerts=r["alerts"], delta_r=r["measures"]["delta_r"], delta_o=r["measures"]["delta_o"], q=r["measures"]["q"], recon=r["measures"]["recon"]) for r in reports}
     summary = dict(kind=f"{PROBE}-verdict", report_only=True, note=NOT_DECIDED, declared_read=declared, code_digest=reports[0]["code_digest"], rule_sha256=rule,
                    instruments=instruments, display=rounded(instruments), void=void, failed=failed, alerted=alerted, notes=notes,
-                   outcome=result if declared else dict(decision=None, reason="a smoke: plumbing only", would_be=result.get("decision")))
-    L.write_once(None, None, args.output_file, summary)
+                   outcome=result if declared else dict(decision=None, reason="a smoke: plumbing only", would_be=result.get("decision")), **(extra or {}))
+    L.write_once(None, None, output_file, summary)
     print(json.dumps(rounded(summary["outcome"]), default=str), flush=True)
     return 0
 
@@ -1176,8 +1186,12 @@ def build_notes(paths, digest: str, declared: bool) -> list[str]:
 
 
 def run_check(args) -> int:
+    return check_report(args.report)
+
+
+def check_report(path) -> int:
     """Exit 3 on broken plumbing (alerts, a declared report without its passed control). It judges no form."""
-    report = json.loads(Path(args.report).read_text())
+    report = json.loads(Path(path).read_text())
     problems = list(report["alerts"])
     if report.get("report_only") is not True:
         problems.append("the report does not say report_only")
@@ -1201,23 +1215,72 @@ def check_voids(store, void_prefix: str, digest: str) -> None:
 KEPT_FOLDERS = ("smoke", "partial", "logs", "void")         # the only folders under the read's prefix that a fresh full read may find
 
 
-def declared_v1_seen(store, base: str) -> list[str]:
-    """Every declared v1 report or verdict a failed run left under ``partial/``: the first complete declared v1 report stands, so a rerun must record its cause."""
-    seen = []
-    for key in store.list(f"{base}partial/"):
-        if key.rsplit("/", 1)[-1] in ("report-v1.json", "verdict.json"):
-            try:
-                body = json.loads(store.get(key))
-            except ValueError:
-                raise SystemExit(f"{key}: unreadable; a rerun cannot tell whether v1 was read")
-            if body.get("declared_read") is True:
-                seen.append(key)
-    return seen
+FIRST_NLL_TOLERANCE = 1e-4          # a rerun's v1 forms against the first stored ones: per-clip NLL, every column
+FIRST_BLEU_PLACES = 4               # and corpus BLEU identical to 4 places
 
 
-def check_rerun(store, prefix: str, void_prefix: str, digest: str, cause: str | None, out: Path) -> None:
-    """Before a full read: nothing stands under the prefix outside smoke/, partial/, logs/ and void/; this code's read was never voided; and after any void, or any
-    declared v1 report or verdict under partial/, a cause is given, written once to ``out/rerun.json`` (uploaded with the read)."""
+def body_of(store, key: str) -> dict:
+    try:
+        return json.loads(store.get(key))
+    except ValueError:
+        raise SystemExit(f"{key}: unreadable; nobody can tell whether v1 was read there")
+
+
+def partial_v1(store, base: str) -> dict:
+    """Every declared v1 artifact a failed or stopped run left under ``partial/<UTC>/d20/``, by run: v1's forms (``forms``, every form, controls included),
+    its control (``control``), its report (``report``) and the verdict (``verdict``). Smoke runs (``smoke-<UTC>/``) and other instruments' files are not v1's read."""
+    root = f"{base}partial/"
+    runs: dict = {}
+    for key in store.list(root):
+        parts = key[len(root):].split("/")
+        if len(parts) < 3 or parts[1] != "d20":
+            continue
+        run, rest = parts[0], "/".join(parts[2:])
+        slot = runs.setdefault(run, dict(forms={}, control=None, report=None, verdict=None))
+        if rest.startswith("v1/form-") and rest.endswith(".json") and rest.count("/") == 1:
+            name = rest[len("v1/form-"):-len(".json")]
+            body = body_of(store, key) if name in FORMS else None
+            if body is not None and body.get("declared_read") is True and body.get("instrument_name") == "v1" and body.get("form") == name:
+                slot["forms"][name] = dict(key=key, code_digest=body.get("code_digest"), rule_sha256=body.get("rule_sha256"), environment=body.get("environment"))
+        elif rest == "v1/control.json":
+            body = body_of(store, key)
+            if body.get("instrument") == "v1" and not body.get("smoke"):
+                slot["control"] = dict(key=key, reproduced=body.get("reproduced") is True, code_digest=body.get("code_digest"), rule_sha256=body.get("rule_sha256"), environment=body.get("environment"))
+        elif rest in ("report-v1.json", "verdict.json"):
+            if body_of(store, key).get("declared_read") is True:
+                slot["report" if rest == "report-v1.json" else "verdict"] = key
+    return {run: slot for run, slot in runs.items() if slot["forms"] or slot["control"] or slot["report"] or slot["verdict"]}
+
+
+def seen_keys(slot: dict) -> list[str]:
+    """What of v1's read a run shows: its forms of the new forms, its control, its report and the verdict (its control forms show no outcome)."""
+    keys = [f["key"] for n, f in slot["forms"].items() if n in NEW_FORMS]
+    return sorted(keys + [k for k in ((slot["control"] or {}).get("key"), slot["report"], slot["verdict"]) if k])
+
+
+def complete_v1(slot: dict) -> bool:
+    """A complete first v1 read: every form, its passed control, one code digest, one rule and one environment among them."""
+    if set(slot["forms"]) != set(FORMS) or not slot["control"] or not slot["control"]["reproduced"]:
+        return False
+    records = [*slot["forms"].values(), slot["control"]]
+    return all(len({json.dumps(r[k], sort_keys=True) for r in records}) == 1 for k in ("code_digest", "rule_sha256", "environment"))
+
+
+def first_forms(runs: dict) -> dict:
+    """Each new form's first stored v1 read: the earliest run holding it (runs are UTC stamps)."""
+    out = {}
+    for run in sorted(runs):
+        for name, form in runs[run]["forms"].items():
+            if name in NEW_FORMS and name not in out:
+                out[name] = form
+    return out
+
+
+def check_rerun(store, prefix: str, void_prefix: str, digest: str, cause: str | None, out: Path, place: dict) -> None:
+    """Before a full read. Nothing stands under the prefix outside smoke/, partial/, logs/ and void/, and this code's read was never voided. The first v1 read
+    stands: a complete one under partial/ refuses any rerun, cause or not (``recover`` finishes it); a v1 report or verdict without its complete forms refuses
+    too. After any void or any seen v1 artifact, a cause is needed, written once to ``out/rerun.json`` (uploaded with the read); with first v1 forms seen, the
+    rerun must be of their code and environment, and ``first-forms`` holds it to them."""
     base = prefix.rstrip("/") + "/"
     stray = [k for k in store.list(base) if k[len(base):].split("/", 1)[0] not in KEPT_FOLDERS]
     if stray:
@@ -1225,12 +1288,145 @@ def check_rerun(store, prefix: str, void_prefix: str, digest: str, cause: str | 
     check_voids(store, void_prefix, digest)
     if cause is not None and not cause.strip():
         raise SystemExit("--rerun-cause is blank: a rerun records what was wrong and what the new code changes")
+    runs = partial_v1(store, base)
+    complete = [run for run in sorted(runs) if complete_v1(runs[run])]
+    if complete:
+        raise SystemExit(f"v1's first read is complete under {base}partial/{complete[0]}/: it stands, and no rerun reads v1 again, cause or not. Finish it with "
+                         f"`recover --from partial/{complete[0]}`")
+    orphans = [k for slot in runs.values() for k in (slot["report"], slot["verdict"]) if k]
+    if orphans:
+        raise SystemExit(f"{orphans[0]}: a declared v1 report or verdict stands without its complete forms; nothing can reproduce it, so nothing reads v1 again")
     voided = store.list(void_prefix.rstrip("/") + "/")
-    seen = declared_v1_seen(store, base)
+    seen = sorted(k for slot in runs.values() for k in seen_keys(slot))
     if (voided or seen) and not cause:
-        raise SystemExit(f"{len(voided)} void markers and {len(seen)} declared v1 reports or verdicts under {base}: a rerun needs --rerun-cause (what was wrong, what the new code changes)")
+        raise SystemExit(f"{len(voided)} void markers and {len(seen)} declared v1 artifacts under {base}: a rerun needs --rerun-cause (what was wrong, what the new code changes)")
+    first = first_forms(runs)
+    other = sorted(n for n, f in first.items() if f["code_digest"] != digest or f["environment"] != place)
+    if other:
+        raise SystemExit(f"first v1 forms {other[:3]} were read by other code or in another environment: a rerun after them must be their code on their GPU type, so it can reproduce them")
     if cause and not (out / "rerun.json").exists():
-        P.write_report_once(out / "rerun.json", dict(kind=f"{PROBE}-rerun", cause=cause, voided=voided, declared_v1_seen=seen, code_digest=digest, rule_sha256=rule_sha256()))
+        P.write_report_once(out / "rerun.json", dict(kind=f"{PROBE}-rerun", cause=cause, voided=voided, declared_v1_seen=seen, first_forms={n: f["key"] for n, f in sorted(first.items())},
+                                                     tolerance=dict(nll=FIRST_NLL_TOLERANCE, bleu_places=FIRST_BLEU_PLACES), code_digest=digest, rule_sha256=rule_sha256()))
+
+
+def first_form_gap(first: dict, fresh: dict) -> list[str]:
+    """A rerun's v1 form against its first stored read: the same clips and references, every per-clip NLL within 1e-4, corpus BLEU identical to 4 places,
+    the same code and environment. Any difference is a miss."""
+    name, misses = first.get("form"), []
+    if first.get("signs") != fresh.get("signs") or first.get("references") != fresh.get("references"):
+        return [f"{name}: other clips or references"]
+    a, b = np.asarray(first["nll"], np.float64), np.asarray(fresh["nll"], np.float64)
+    if a.shape != b.shape:
+        return [f"{name}: NLL of shape {b.shape}, not {a.shape}"]
+    gap = float(np.abs(a - b).max(initial=0.))
+    if not gap <= FIRST_NLL_TOLERANCE:
+        misses.append(f"{name}: per-clip NLL differs by up to {gap:.6g}, over {FIRST_NLL_TOLERANCE}")
+    bleu = [round(stored_bleu(r), FIRST_BLEU_PLACES) for r in (first, fresh)]
+    if bleu[0] != bleu[1]:
+        misses.append(f"{name}: BLEU {bleu[1]} against the first read's {bleu[0]}")
+    if first.get("code_digest") != fresh.get("code_digest") or first.get("environment") != fresh.get("environment"):
+        misses.append(f"{name}: other code or another environment than the first read's")
+    return misses
+
+
+def run_first_forms(args) -> int:
+    """After a rerun's v1 new forms, before its merge: every first stored v1 form (``rerun.json``) must be reproduced (``first_form_gap``); then the first forms
+    are the ones used (each fresh one is kept under ``rerun/``). Any miss voids v1's read: status 3, its void marker."""
+    from train_text_to_motion import make_store
+    out, plan = Path(args.out_dir), Path(args.rerun_file)
+    firsts = json.loads(plan.read_bytes()).get("first_forms", {}) if plan.exists() else {}
+    if not firsts:
+        print(json.dumps(dict(first_forms=0)), flush=True)
+        return 0
+    store = make_store(args.store)
+    rows, misses = {}, []
+    for name, key in sorted(firsts.items()):
+        raw = store.get(key)
+        first, fresh = json.loads(raw), json.loads((out / f"form-{name}.json").read_bytes())
+        missed = first_form_gap(first, fresh)
+        rows[name] = dict(key=key, sha256=hashlib.sha256(raw).hexdigest(), misses=missed)
+        misses += missed
+    result = dict(kind=f"{PROBE}-first-forms", forms=rows, misses=misses, reproduced=not misses, code_digest=code_digest(), rule_sha256=rule_sha256(),
+                  tolerance=dict(nll=FIRST_NLL_TOLERANCE, bleu_places=FIRST_BLEU_PLACES))
+    P.write_report_once(out / "first-forms.json", result)
+    if misses:
+        key = f"{args.void_prefix.rstrip('/')}/v1-{code_digest()}.json"
+        if not store.exists(key):
+            store.put(key, json.dumps(dict(kind=f"{PROBE}-void", instrument="v1", code_digest=code_digest(), environment=P.environment(), first_forms=result), indent=1, sort_keys=True, default=str).encode())
+        print(f"ALERT v1's rerun does not reproduce its first stored forms: {misses[:10]}. Its read is void: no retry", flush=True)
+        return 3
+    for name, key in sorted(firsts.items()):
+        here = out / f"form-{name}.json"
+        (out / "rerun").mkdir(exist_ok=True)
+        here.replace(out / "rerun" / here.name)
+        here.write_bytes(store.get(key))
+    print(json.dumps(dict(first_forms=len(firsts), reproduced=True)), flush=True)
+    return 0
+
+
+def recover_source(store, prefix: str, source: str) -> tuple[str, dict]:
+    """The run under ``partial/`` whose v1 read is complete, of this code and rule: (its folder, its v1 artifacts)."""
+    base = prefix.rstrip("/") + "/"
+    parts = source.strip("/").split("/")
+    if len(parts) != 2 or parts[0] != "partial":
+        raise SystemExit(f"--from {source}: partial/<UTC>")
+    slot = partial_v1(store, base).get(parts[1])
+    if slot is None or not complete_v1(slot):
+        raise SystemExit(f"{base}{source}: no complete declared v1 read (every form and its passed control, one code, rule and environment)")
+    if slot["control"]["code_digest"] != code_digest() or slot["control"]["rule_sha256"] != rule_sha256():
+        raise SystemExit(f"{base}{source}: v1 was read by other code or under another rule; recover with that code")
+    return f"{base}{source.strip('/')}/d20", slot
+
+
+def run_recover(args) -> int:
+    """Finish a read whose first v1 read is complete under ``partial/<UTC>/``, without reading v1 again. ``--plan``: the declared rule, nothing final standing,
+    then v1's stored forms and control, the stored parent and mirror reports (and the builds' summaries) of that run, copied to ``--out-dir``; the instruments with
+    no stored report are written to ``--missing-file`` (the job may read them fresh: they are report only). Then (no ``--plan``): v1's merge from its stored forms
+    in their own environment, its check, and the verdict, written once with its source."""
+    from train_text_to_motion import make_store
+    P.check_pins()
+    rule = check_declared(args.declared_sha)
+    store = make_store(args.store)
+    out = Path(args.out_dir)
+    base = args.prefix.rstrip("/") + "/"
+    if store.exists(args.final_key):
+        raise SystemExit(f"{args.final_key} exists: this read is finished (write-once)")
+    stray = [k for k in store.list(base) if k[len(base):].split("/", 1)[0] not in KEPT_FOLDERS]
+    if stray:
+        raise SystemExit(f"{stray[0]} stands outside {', '.join(f'{f}/' for f in KEPT_FOLDERS)}: a read was finished or uploaded here (write-once)")
+    root, slot = recover_source(store, args.prefix, args.source)
+    if args.plan:
+        if (out / "v1").exists():
+            raise SystemExit(f"{out / 'v1'} exists: a recovery starts in a fresh --out-dir")
+        for key in [*(f["key"] for f in slot["forms"].values()), slot["control"]["key"]]:
+            path = out / "v1" / key.rsplit("/", 1)[1]
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(store.get(key))
+        missing = []
+        for name in INSTRUMENT_NAMES[1:]:
+            key = f"{root}/report-{name}.json"
+            body = body_of(store, key) if store.exists(key) else None
+            if body is not None and body.get("declared_read") is True and body.get("code_digest") == code_digest() and body.get("rule_sha256") == rule and not body.get("alerts") \
+                    and (body.get("control") or {}).get("reproduced") is True:
+                (out / f"report-{name}.json").write_bytes(store.get(key))
+            else:
+                missing.append(name)
+        for key in store.list(f"{root}/build/"):
+            path = out / "build" / key.rsplit("/", 1)[1]
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(store.get(key))
+        Path(args.missing_file).write_text("".join(f"{n}\n" for n in missing))
+        print(json.dumps(dict(recover="planned", source=args.source, v1_forms=len(slot["forms"]), missing=missing)), flush=True)
+        return 0
+    place = slot["control"]["environment"]
+    status = merge_instrument(out / "v1", "v1", out / "report-v1.json", place)
+    if status or check_report(out / "report-v1.json"):
+        raise SystemExit("v1's recovered report does not pass its check")
+    reports = [out / f"report-{n}.json" for n in INSTRUMENT_NAMES if (out / f"report-{n}.json").exists()]
+    builds = sorted(str(p) for folder in ("build", "build-fresh") for p in (out / folder).glob("*.json"))      # the first run's builds and any fresh ones
+    source = dict(recovered=dict(source=args.source, v1_control=slot["control"]["key"], v1_forms={n: f["key"] for n, f in sorted(slot["forms"].items())},
+                                 note="v1 was not read again: its first complete read stands"))
+    return write_verdict([str(p) for p in reports], args.void or [], args.failed or [], builds, out / "verdict.json", source)
 
 
 def run_preflight(args) -> int:
@@ -1240,7 +1436,7 @@ def run_preflight(args) -> int:
     store = make_store(args.store)
     if store.exists(args.final_key):
         raise SystemExit(f"{args.final_key} exists: this read is finished (write-once)")
-    check_rerun(store, args.prefix, args.void_prefix, code_digest(), args.rerun_cause, Path(args.out_dir))
+    check_rerun(store, args.prefix, args.void_prefix, code_digest(), args.rerun_cause, Path(args.out_dir), P.environment())
     print(json.dumps(dict(preflight="clear", code_digest=code_digest(), rule_sha256=rule)), flush=True)
     return 0
 
@@ -1307,6 +1503,22 @@ def build_parser() -> argparse.ArgumentParser:
     upload.add_argument("--out-dir", required=True)
     upload.add_argument("--prefix", required=True)
     upload.add_argument("--partial", action="store_true")
+    first = sub.add_parser("first-forms", help="a rerun's v1 against its first stored forms; the first forms are used")
+    first.add_argument("--store", default="r2")
+    first.add_argument("--out-dir", required=True)
+    first.add_argument("--rerun-file", required=True)
+    first.add_argument("--void-prefix", required=True)
+    rec = sub.add_parser("recover", help="finish a read whose first v1 read is complete under partial/<UTC>/, without reading v1 again")
+    rec.add_argument("--store", default="r2")
+    rec.add_argument("--from", dest="source", required=True, help="partial/<UTC>")
+    rec.add_argument("--prefix", required=True)
+    rec.add_argument("--final-key", required=True)
+    rec.add_argument("--declared-sha", required=True)
+    rec.add_argument("--out-dir", required=True)
+    rec.add_argument("--plan", action="store_true")
+    rec.add_argument("--missing-file")
+    rec.add_argument("--void", nargs="*")
+    rec.add_argument("--failed", nargs="*")
     log = sub.add_parser("upload-log")
     log.add_argument("--store", default="r2")
     log.add_argument("--file", required=True)
@@ -1317,7 +1529,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
     return {"stored-check": run_stored_check, "inputs": run_inputs, "preflight": run_preflight, "build": run_build, "read": run_read, "control": run_control,
-            "merge": run_merge, "verdict": run_verdict, "check": run_check, "upload": P.run_upload, "upload-log": W.run_upload_log}[args.command](args)
+            "merge": run_merge, "verdict": run_verdict, "check": run_check, "first-forms": run_first_forms, "recover": run_recover, "upload": P.run_upload, "upload-log": W.run_upload_log}[args.command](args)
 
 
 if __name__ == "__main__":
