@@ -1,6 +1,6 @@
 # Stacked candidate read: rule for the RC0 headline read
 
-**Status: DRAFT, not yet declared.** Revised after the independent review of 52b334a (no-go; fixes B1–B4 applied). Written 2026-12-21 (UTC), before W5's verdict, before W2(b)'s read, before the levers-2-and-3 re-read and before the vocabulary gate job; none of their outcomes exists. It is declared only after an independent review, by replacing this status line with a declaration line and its UTC time. The job (`runpod/fleet/stacked_read.sh`) refuses a declared read until `STK_DECLARED` is this file's SHA-256 and the status line is replaced (`tok_rt_read.check_declared`).
+**Declared 2026-12-21 15:11 UTC** by the coordinator under the owner's delegation, after two independent reviews (52b334a: no-go, fixes B1–B4; 2c7471d: go to declare). Written before W5's verdict, W2(b)'s read, the levers-2-and-3 re-read and the vocabulary gate job; none of their outcomes existed. The job refuses a declared read unless `STK_DECLARED` is this file's SHA-256 (`tok_rt_read.check_declared`).
 
 Eval only: nothing trains. The only generation is the read's own word caches, made with the official recipe. Code: `scripts/stacked_read.py`, the job above, `scripts/vocab_gate.py` and `runpod/fleet/vocab_gate.sh` (the gate job, section 7), and `round20_word_cache.py --entries-file`.
 
