@@ -840,8 +840,22 @@ def consensus_picks(pair_b: np.ndarray, pair_h: np.ndarray) -> dict:
     return dict(picks=picks, body_median=mb, hands_median=mh)
 
 
-def group_distances(paths: list[Path]) -> tuple[np.ndarray, np.ndarray]:
-    """(S, D, D) body and hand distances from the group's per-draw points files, read one sentence chunk at a time."""
+def resample_points(points: np.ndarray, valid: np.ndarray, frames: int) -> tuple[np.ndarray, np.ndarray]:
+    """(T, P, 2) points and (T, P) validity resampled to ``frames`` in normalised time: points linearly, validity by the nearest frame."""
+    T = len(points)
+    if T == frames:
+        return points, valid
+    src, dst = np.linspace(0., 1., T), np.linspace(0., 1., frames)
+    flat = points.reshape(T, -1)
+    out = np.stack([np.interp(dst, src, flat[:, j]) for j in range(flat.shape[1])], 1).reshape((frames,) + points.shape[1:])
+    near = np.clip(np.rint(dst * (T - 1)).astype(int), 0, T - 1)
+    return out.astype(points.dtype), valid[near]
+
+
+def group_distances(paths: list[Path], *, resample: bool = False) -> tuple[np.ndarray, np.ndarray]:
+    """(S, D, D) body and hand distances from the group's per-draw points files, read one sentence chunk at a time. Draws of a sentence
+    share its frame plan at predicted timing; only under a squeeze cap (W5's V2, V3) can their lengths differ, and then (``resample``) each
+    draw's points are resampled in normalised time to the sentence's shortest draw before the frame-aligned distance."""
     from rc_translate import CONSENSUS_BODY, CONSENSUS_HANDS
     files = [np.load(p, allow_pickle=False) for p in paths]
     offsets = [f["offsets"] for f in files]
@@ -860,7 +874,10 @@ def group_distances(paths: list[Path]) -> tuple[np.ndarray, np.ndarray]:
         for i in range(c0, min(S, c0 + CHUNK)):
             lengths = {len(part[(k, i)][0]) for k in range(D)}
             if len(lengths) != 1:
-                raise SystemExit(f"sentence {i}: the draws are not frame-aligned")
+                if not resample:
+                    raise SystemExit(f"sentence {i}: the draws are not frame-aligned")
+                for k in range(D):
+                    part[(k, i)] = resample_points(*part[(k, i)], min(lengths))
             for a in range(D):
                 for c in range(a + 1, D):
                     pa, pc = part[(a, i)], part[(c, i)]
@@ -902,7 +919,7 @@ def run_consensus(args) -> int:
             p = work / f"g{args.group}-d{k}-{f}.npz"
             p.write_bytes(data)
             paths.append(p)
-        pb, ph = group_distances(paths)
+        pb, ph = group_distances(paths, resample="--core-squeeze-cap" in plan["base_options"])
         out["forms"][f] = consensus_picks(pb, ph)
         for p in paths:
             p.unlink()

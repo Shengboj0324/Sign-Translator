@@ -177,6 +177,7 @@ If no lever is included, nothing is compared. The read then gives the base's mar
 - a failure uploads to `partial/<run>/` only, and a draw seen there is only ever recovered (`recover-draw`).
 
 **Consensus** (CPU, `STK_PHASE=consensus`): per group and per form family, after the group's 8 draws are final. Pairwise frame-aligned body and hand distances on the stored v1-view points, each part divided by its median over every pair in the group, then averaged; the smallest mean distance wins (`scripts/phase3/lever23.py`'s scorer). Written once to `consensus/group{g}.json`.
+- At predicted timing every draw of a sentence shares its frame plan. Only a squeeze cap (W5's V2 or V3 as the base) can make the draws' lengths differ; then each draw's points are first resampled in normalised time to the sentence's shortest draw (points linearly, validity by the nearest frame). Fixed now, before W5's verdict.
 
 **Verdict** (CPU): `verdict.json` last of all. It records:
 - this file's SHA-256 and its declaration time;
@@ -208,7 +209,7 @@ The thresholds are those of `reports/vocab_expansion.md` section 2, fixed in `vo
 - **Samples:** each entry gets 16 fresh samples at draw 200, each read by v3d and v2. From them come draw agreement, v3d's choice and, for letters, the handshapes.
 - **Real letters:** ASLLVD train (50, centroids and copy threshold) and val (9, held out). Never test.
 
-**What it writes:** `gate.json`, once, last of the job's files:
+**What it writes:** its lists, shards and real-letter features under `runs/<run>/`, then `gate.json`, once, last of the job's files. It names its run, so a cut upload leaves only a `runs/<run>/` folder, and a rerun writes under its own run. `gate.json` holds:
 - the admitted entries with their seconds and `admitted_sha256`;
 - every candidate's checks;
 - the G1 targets with `fix_targets_sha256`: stored A5 R5 for D20's 438, the job's 16 samples otherwise;

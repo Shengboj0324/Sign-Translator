@@ -335,6 +335,16 @@ def test_group_distances_read_frame_aligned_points(tmp_path):
     np.savez(tmp_path / "d9.npz", points=np.zeros((10, P, 2), np.float32), valid=np.ones((10, P), bool), offsets=np.array([0, 2, 4, 6, 10]))
     with pytest.raises(SystemExit, match="frame-aligned"):
         X.group_distances(paths[:2] + [tmp_path / "d9.npz"])
+    pb2, _ = X.group_distances(paths[:2] + [tmp_path / "d9.npz"], resample=True)     # a capped base: draws resampled to the shortest
+    assert pb2.shape == (4, 3, 3) and np.isfinite(pb2).sum() == 4 * 6
+
+
+def test_resampled_points_keep_their_ends_and_validity():
+    pts = np.arange(10, dtype=np.float32).reshape(5, 1, 2)
+    val = np.array([[True], [True], [False], [True], [True]])
+    p, v = X.resample_points(pts, val, 3)
+    assert p.shape == (3, 1, 2) and np.allclose(p[0], pts[0]) and np.allclose(p[-1], pts[-1]) and v[:, 0].tolist() == [True, False, True]
+    assert X.resample_points(pts, val, 5)[0] is pts
 
 
 # ---- the per-draw control and the pod's reproduction check ----------------------------------------------------------------------
