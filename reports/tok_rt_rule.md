@@ -1,6 +1,6 @@
 # Tokenizer round-trip read rule
 
-Status: not yet declared. The declaration replaces this line with its UTC stamp, its author and the reviews it follows. The job refuses a full read while the first 4,000 bytes of this file say "not yet declared", and unless `TOK_DECLARED` is this file's SHA-256 (`scripts/tok_rt_read.py preflight`). Nothing below has been read.
+**Declared 2026-12-21 05:02 UTC** by the coordinator, after five independent reviews of the code and rule (17e71a3: go with fixes; ee8c063: one finding; 280972a: two findings; 2b19a0a: go with six robustness fixes; f5281d6: go). The job refuses a full read unless `TOK_DECLARED` is this file's SHA-256 (`scripts/tok_rt_read.py preflight`). Nothing below had been read when this line was written.
 
 Design: `reports/phase3_coverage_and_tokenizer.md`, section 2.3. Code: `scripts/tok_rt_read.py`, job `runpod/fleet/tok_rt_read.sh`.
 
