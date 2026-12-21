@@ -327,7 +327,7 @@ ROUND20_DEFAULTS = dict(sentences_key=None, vocabulary_mix_key=None, semlex_core
                         predicted_duration=False, semlex_oracle_tracked=False, lowpass_report_hz=None,
                         no_decoder_gains=False, arm_scale=None, vocabulary_extra_file=None, word_cache_extra_key=None,
                         oracle_choice_key=None, hold_left_file=None, comp_a_read=False, core_squeeze_cap=None,
-                        wrist_span_read=False, finger_filter=None, finger_filter_report=None)
+                        wrist_span_read=False, finger_filter=None, finger_filter_report=None, nmm=False)
 COMP_A_OPTIONS = ("comp_a_read", "arm_scale", "hold_left", "vocabulary_extra", "word_cache_extra", "oracle_choice")   # settings.round20 keys, absent when off
 
 
@@ -383,7 +383,17 @@ def round20_settings(args, sentence_set, word_cache) -> dict:
                    if getattr(args, "core_squeeze_cap", None) is not None else {}),
                 **({"wrist_span_read": True} if getattr(args, "wrist_span_read", False) else {}),   # W5; absent: off
                 **finger_settings(args),                                         # W2(b); absent: off
+                **nmm_settings(args),                                            # the NMM layer; absent: off
                 **comp_a_settings(args))
+
+
+def nmm_settings(args) -> dict:
+    """The non-manual marker layer's record when ``--nmm`` is on (its version and every parameter), else nothing."""
+    if not getattr(args, "nmm", False):
+        return {}
+    from signtranslator.grammar.nmm_layer import BROW_RAMP_SECONDS, KINEMATICS
+    return {"nmm": dict(KINEMATICS, brow_ramp_seconds=BROW_RAMP_SECONDS,
+                        forms="main forms, @predicted and the reordered /shuffled; the other controls carry no markers")}
 
 
 def finger_settings(args) -> dict:
@@ -489,10 +499,13 @@ def load_segment_pools(store, args, vmanifest, vocab) -> tuple[dict, dict]:
     return asllrp_segments(utterances, gloss, vocab, signbank, codes, semlex)
 
 
-def render_round20(args, material, job, reference_seconds, model, vocab, *, order, sample_id, space, keep_frames=False):
+def render_round20(args, material, job, reference_seconds, model, vocab, *, order, sample_id, space, keep_frames=False,
+                   text=None):
     """(state, plan) of one composition with the round-20 options: ``--retime continuous`` (the continuous-pace plan
     with velocity-bounded bridges and ``--tempo``) or the round-15 rendering, then ``--lowpass-hz``. ``keep_frames``: as
-    ``round15_stage2.render_form``, the frames planned in sentence order and each word keeping its own."""
+    ``round15_stage2.render_form``, the frames planned in sentence order and each word keeping its own. ``--nmm`` (off by
+    default) draws the non-manual markers of ``text`` last (``grammar.nmm_layer.apply_nmm``, its record in the plan's
+    ``nmm``); a call without ``text`` draws none."""
     import round15_stage2 as r2
     from signtranslator.generation import composition_v2 as cv2
     if args.retime == "continuous":
@@ -528,6 +541,12 @@ def render_round20(args, material, job, reference_seconds, model, vocab, *, orde
         words = [job["words"][k] for k in (range(len(job["words"])) if order is None else order)]
         state, info = cv2.hold_left_arm(state, plan, [hold["annotations"].get(w) for w in words], ready=hold["ready"], cap=hold["cap"])
         plan = dict(plan, hold=info)
+    if getattr(args, "nmm", False) and text is not None:      # last: face and head only, on the finished clock
+        from signtranslator.generation.compositional import selection_details
+        from signtranslator.grammar.nmm_layer import apply_nmm
+        rows = selection_details(text, args.nmm_vocab)
+        state, info = apply_nmm(state, plan, text, rows, list(job["words"]), order=order)
+        plan = dict(plan, nmm=info)
     return state, plan
 
 
@@ -690,6 +709,15 @@ def word_provenance(segments, picks) -> list[dict]:
     return out
 
 
+def export_settings(args) -> dict:
+    """The run's arguments as the export index records them. ``nmm`` appears only when on (and the layer's vocabulary
+    never), so a default export's index is byte-identical to one made before the option existed."""
+    return {k: v for k, v in sorted(vars(args).items())
+            if k not in ("output_key", "output_file", "cache_dir", "store", "command", "export_prefix", "export_arm", "nmm_vocab",
+                         "export_word_format", "word_format_seed", "word_format_corpora", "word_format_licence_note")
+            and not (k == "nmm" and not v)}
+
+
 def export_states(store, args, export, forms, jobs, material, val, plans_out, refs, *, model, corpora, sentence_set,
                   generator_mix, word_cache, before_write=None) -> dict:
     """Save each form of the listed clips and write the index (module docstring); returns the index. ``before_write(index)``: run on
@@ -725,9 +753,7 @@ def export_states(store, args, export, forms, jobs, material, val, plans_out, re
                              overlong=plan.get("overlong"),
                              words=([] if job is None
                                     else word_provenance(material[(variant, "", i)]["segments"], picks))))
-    settings = {k: v for k, v in sorted(vars(args).items())
-                if k not in ("output_key", "output_file", "cache_dir", "store", "command", "export_prefix", "export_arm",
-                             "export_word_format", "word_format_seed", "word_format_corpora", "word_format_licence_note")}
+    settings = export_settings(args)
     index = dict(kind="round15-composed-states", arm=args.export_arm, prefix=args.export_prefix,
                  sentences=dict(name=export["name"], sha256=export["sha256"], listed=len(export["signs"])),
                  sentence_set=sentence_set, word_cache=word_cache, generator_mix=generator_mix,
@@ -846,6 +872,8 @@ def run(args) -> dict:
         raise SystemExit("the stage-2 model has no default_seconds: the sign-fitted gap ratio is undefined")
     arm, plan_model = None, model
     selection_vocab = vocab                                    # post-S2 A3: the selection keeps r10's vocabulary
+    if getattr(args, "nmm", False):
+        args.nmm_vocab = selection_vocab                       # the NMM layer reads the selection's own rows
     if getattr(args, "vocabulary_extra_file", None):
         from comp_a_lib import arm_of, extra_vocabulary, load_token_list
         token_list = load_token_list(args.vocabulary_extra_file, args.vocabulary_extra_sha256)
@@ -1066,7 +1094,8 @@ def run(args) -> dict:
                 if r20:
                     states[i], fp = render_round20(args, source, job, seconds[i], model, vocab,
                                                    order=orders[i] if reordered else None,
-                                                   sample_id=f"round15-eval-{v}{c}:{i}", space=space)
+                                                   sample_id=f"round15-eval-{v}{c}:{i}", space=space,
+                                                   text=texts[i] if c == "" or reordered else None)
                 else:
                     states[i], fp = r2.render_form(source, job, seconds[i], model, timing=args.timing,
                                                    total_fit=args.total_fit, order=orders[i] if reordered else None,
@@ -1102,7 +1131,8 @@ def run(args) -> dict:
                     continue
                 states[i], fp = render_round20(args, material[(v, "", i)], job,
                                                predicted_seconds(r20_info["duration_model"], texts[i]), model, vocab,
-                                               order=None, sample_id=f"round15-eval-{v}{PREDICTED}:{i}", space=space)
+                                               order=None, sample_id=f"round15-eval-{v}{PREDICTED}:{i}", space=space,
+                                               text=texts[i])
                 plans_out[i][v]["predicted"] = dict(frames=fp["frames"], fit=fp["fit"],
                                                     **({"squeeze_cap": fp["squeeze_cap"]} if "squeeze_cap" in fp else {}))
                 if comp_on:
@@ -1570,6 +1600,8 @@ def comp_a_errors(p, args, variants) -> None:
 def round20_errors(p, args, variants) -> None:
     """Refuse round-20 options that do not apply (before anything is loaded)."""
     from round20_lib import GLOSS_MANIFEST
+    if getattr(args, "nmm", False) and getattr(args, "vocabulary_extra_file", None):
+        p.error("--nmm reads the selection's own rows: not with --vocabulary-extra-file (its words follow the selection)")
     comp_a_errors(p, args, variants)
     if bool(args.sentences_key) != bool(args.sentences_sha256):
         p.error("--sentences-key and --sentences-sha256 go together")
@@ -1792,6 +1824,11 @@ def main(argv=None) -> int:
                    "form, controls and @predicted) has each core raised to at least ceil((N - 1) / CAP) + 1 frames, N its "
                    "clip's own frames, so no core is squeezed in time by more than CAP (by steps); gaps keep their frames "
                    "and the sentence grows by what the cores gain. CAP >= 1 (1: no core squeezed)")
+    g.add_argument("--nmm", action="store_true", help="the non-manual marker layer (signtranslator/grammar/nmm_layer.py, "
+                   "reports/nmm_layer.md; off by default, and then every plan, state and report is unchanged): negation headshake "
+                   "and lowered brows, wh furrow, yes/no raise and forward tilt, scoped from the English to the plan's words and drawn "
+                   "last on the face and head channels of the main forms, @predicted and the reordered /shuffled; clock, marks and "
+                   "manual channels untouched")
     q = r.add_argument_group("post-S2 tests A1, A3, A4 (reports/post_s2_plan.md section 3; off by default; D20 only, report-only)")
     q.add_argument("--arm-scale", help="left=F,right=F, each in (0, 1]: every composed form's arms scaled about their sentence "
                    "mean (composition_v2.arm_scale_state), and real@armscale, the real clip with the same scales")

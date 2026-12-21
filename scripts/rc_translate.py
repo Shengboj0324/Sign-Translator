@@ -19,13 +19,26 @@
    (``round15_stage2.sign_core``, ``core_margin``), and ``round15_stage2.render_form`` (sign-fitted, ``core_squeeze_cap``)
    fills the length the text-only duration model predicts (``composition_v2.predicted_seconds``). The state is the
    official export's bit for bit (``verify`` checks this on the stored rater export).
-4. **Avatar:** ``scripts/render_avatar.py`` in its own process (the current avatar settings, 768 px), then the video
+4. **Non-manual markers** (``--nmm``, off by default; reports/nmm_layer.md): ``grammar.nmm_layer.apply_nmm`` draws the
+   negation headshake and lowered brows, the wh furrow and the yes/no raise and tilt from the English, on the composed
+   state's face brows and head only, after composition (either branch) and before the state is saved. A sentence with a
+   marker also gets ``<state>.face_baseline.json`` (the composed face's own brow medians), which the render takes as
+   ``--face-baseline-file`` and the full settings check expects. Refused with ``--from-state`` (no text). Without
+   ``--nmm`` every state, record field and render is what it was. An ``--nmm`` state is not the official export's.
+   ``--explicit-face-baseline`` (off by default) writes the file from the state's own brow medians whenever the layer
+   wrote none, so a layer-off rater arm renders with a baseline file too: it draws exactly the default, and for a
+   sentence the layer marks, both arms' files are byte-identical (the layer's input face *is* the layer-off state), so
+   both renders share one full settings hash. The record's ``nmm`` field still says which arm ran: give raters the
+   video only.
+5. **Avatar:** ``scripts/render_avatar.py`` in its own process (the current avatar settings, 768 px), then the video
    is copied to ``--out``.
 
 **The record** (``<out>.json``, or ``--record``): the text, the selection, every word's source, the plan, the predicted
 length, the configuration and its SHA-256, the bundle's SHA-256, the model ids and hashes, the code digest
 (``provenance.code_digest``, the commit) and environment, the render's settings hash and acceptance, and
-wall-clock seconds per step.
+wall-clock seconds per step. With ``--nmm``: ``nmm`` (the layer's version, its parameters' hash, the markers it drew) and
+``output_recipe`` (the configuration's hash and the layer's settings) with its ``output_recipe_sha256``. A baseline file, from either
+option, is ``face_baseline_file`` (path, SHA-256, medians).
 
 **The configuration** (``configs/rc0/official.json``) is pluggable: a file of the same kind with another ``composition``
 (``core_margin``, ``core_squeeze_cap``: W5's variants are in ``configs/rc0/candidates/``), other ``words.caches``, or
@@ -77,7 +90,7 @@ EXPORT_FORM = "core_crossfade@predicted"
 NOTICE = ("Research output. No Deaf reader has evaluated it; it is not a translation and must not be used to communicate. "
           "Words follow English order, unknown words are dropped, and the training data are research-only.")
 #: the canonical SHA-256 (``canonical_sha256``) of configs/rc0/official.json: the one configuration that is official
-OFFICIAL_CONFIG_SHA256 = "a33d55156f51e94dc84523204b3f8f7c788df69793427778cc7cb0ffe7f01e66"
+OFFICIAL_CONFIG_SHA256 = "96aecc9e8179b40bbb9361da9d70571053f2ebea8c50f15b7db9d3e927ce8f42"
 CONSENSUS_BODY = (0, 1, 2, 3, 4, 5, 6, 27)                     # scripts/phase3/lever23.py: arm chain, each hand's wrist point
 CONSENSUS_HANDS = tuple(range(7, 27)) + tuple(range(28, 48))   # its 40 hand-local points
 
@@ -735,6 +748,13 @@ def avatar_code_digest(root: Path = ROOT) -> str:
     return digest.hexdigest()
 
 
+def full_render_settings_sha256(resolution: int, blender: Path, face_baseline_sha256: str | None = None) -> str:
+    """``render_avatar.settings_sha256`` as the render will compute it, with the options its ``main`` builds
+    (``render_options_for``): the defaults, plus the baseline file's hash when ``--face-baseline-file`` is given."""
+    import render_avatar as ra
+    return ra.settings_sha256(resolution, blender=blender, options=ra.render_options_for(face_baseline_file_sha256=face_baseline_sha256))
+
+
 def check_avatar(config: dict, blender: Path) -> dict:
     """Stop unless the renderer here is the configured one: its code digest, the settings core and the Blender version.
     Also returns the full settings hash (code and libraries included), which the render's own record must then equal."""
@@ -750,14 +770,18 @@ def check_avatar(config: dict, blender: Path) -> dict:
     if core != a["render_settings_sha256"]:
         raise SystemExit(f"the avatar render settings here hash to {core}, not the configured {a['render_settings_sha256']}")
     return dict(avatar_code_digest=code, render_settings_core_sha256=core, blender_version=version,
-                render_settings_sha256=ra.settings_sha256(a["resolution"], blender=blender))
+                render_settings_sha256=full_render_settings_sha256(a["resolution"], blender))
 
 
-def render(state_path: Path, sha: str, out_dir: Path, *, resolution: int, blender: Path, nice: int = 10) -> dict:
-    """``render_avatar.py`` in its own process (one BLAS thread, ``nice``); returns its verification record."""
+def render(state_path: Path, sha: str, out_dir: Path, *, resolution: int, blender: Path, nice: int = 10,
+           face_baseline_file: Path | None = None) -> dict:
+    """``render_avatar.py`` in its own process (one BLAS thread, ``nice``); returns its verification record.
+    ``face_baseline_file``: the NMM layer's brow baseline (``--face-baseline-file``); None, the default, passes nothing."""
     env = dict(os.environ, OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", VECLIB_MAXIMUM_THREADS="1")
     cmd = [sys.executable, str(ROOT / "scripts" / "render_avatar.py"), "--state", str(state_path), "--sha256", sha,
            "--out-dir", str(out_dir), "--resolution", str(resolution), "--allow-inferred", "--blender", str(blender)]
+    if face_baseline_file is not None:
+        cmd += ["--face-baseline-file", str(face_baseline_file)]
     if nice > 0 and shutil.which("nice"):
         cmd = ["nice", "-n", str(nice), *cmd]
     done = subprocess.run(cmd, env=env, capture_output=True, text=True)
@@ -808,6 +832,36 @@ def sample_id_for(config: dict, text: str) -> str:
     return f"rc:{config['name']}:{hashlib.sha256(text.encode()).hexdigest()[:16]}"
 
 
+def nmm_settings() -> dict:
+    """The NMM layer's settings as the record and the output recipe name them: its version and its parameters' hash."""
+    from signtranslator.grammar.nmm_layer import BROW_RAMP_SECONDS, KINEMATICS
+    params = dict(KINEMATICS, brow_ramp_seconds=BROW_RAMP_SECONDS)
+    return dict(version=KINEMATICS["version"], parameters_sha256=canonical_sha256(params))
+
+
+def output_recipe(config: dict, nmm: bool) -> dict:
+    """What the output state depends on beyond its words: the configuration (by hash) and the NMM layer when on."""
+    return dict(config_sha256=canonical_sha256(config), nmm=nmm_settings() if nmm else None)
+
+
+def baseline_path(out_state: Path) -> Path:
+    return out_state.with_suffix(".face_baseline.json")
+
+
+def write_face_baseline(rec: dict, medians: dict, out_state: Path, config: dict, args) -> None:
+    """Write the brow baseline file (once), record it as ``face_baseline_file`` and, when a video follows, set the full
+    settings hash the render must report to the one with that file."""
+    payload = (json.dumps(medians, indent=1, sort_keys=True) + "\n").encode()
+    out_state.parent.mkdir(parents=True, exist_ok=True)
+    with open(baseline_path(out_state), "xb") as f:
+        f.write(payload)
+    rec["face_baseline_file"] = dict(path=str(baseline_path(out_state)), sha256=hashlib.sha256(payload).hexdigest(),
+                                     medians=medians)
+    if args.out:
+        rec["avatar_check"]["render_settings_sha256"] = full_render_settings_sha256(
+            config["avatar"]["resolution"], Path(args.blender), rec["face_baseline_file"]["sha256"])
+
+
 def record_path(args) -> Path:
     if args.record:
         return Path(args.record)
@@ -829,7 +883,16 @@ def translate(args) -> dict:
                               if config["status"] == "official" else "")]
     work_dir = Path(args.work_dir)
     out_state = Path(args.state_out) if args.state_out else Path(args.out).with_suffix(".state.npz")
-    for path in (out_state, record_path(args), *((Path(args.out),) if args.out else ())):     # before anything is written
+    nmm = bool(getattr(args, "nmm", False))
+    if nmm:
+        rec["nmm"] = dict(nmm_settings(), on=True)
+        recipe = output_recipe(config, True)
+        rec.update(output_recipe=recipe, output_recipe_sha256=canonical_sha256(recipe))
+        rec.setdefault("warnings", []).append("--nmm: non-manual markers drawn after composition; this state is not the "
+                                              "official export's (reports/nmm_layer.md)")
+    for path in (out_state, record_path(args), *((Path(args.out),) if args.out else ()),
+                 *((baseline_path(out_state),) if nmm or getattr(args, "explicit_face_baseline", False) else ())):
+        # before anything is written
         if path.exists():
             raise SystemExit(f"{path} exists: refusing to overwrite")
     if args.out:
@@ -895,6 +958,20 @@ def translate(args) -> dict:
                            weight_sources=frame_plan["weight_sources"],
                            **({"squeeze_cap": frame_plan["squeeze_cap"]} if "squeeze_cap" in frame_plan else {}))
         rec["sample_id"] = sid
+        if nmm:                                       # after compose (either branch), before the state is saved
+            from signtranslator.grammar.nmm_layer import apply_nmm
+            t = time.time()
+            state, layer = apply_nmm(state, frame_plan, args.text, plan["selection"], plan["entries"])
+            seconds["nmm"] = round(time.time() - t, 3)
+            rec["nmm"].update(markers=layer["markers"], unplaced=layer["unplaced"],
+                              **{k: layer[k] for k in ("peak_yaw_deg", "peak_pitch_deg", "brow_coefficients") if k in layer})
+            if layer["markers"] and layer.get("brow_baseline"):
+                write_face_baseline(rec, layer["brow_baseline"], out_state, config, args)
+    if getattr(args, "explicit_face_baseline", False) and "face_baseline_file" not in rec:
+        # the rater-arm form: the state's own brow medians, which draw exactly the default; for a sentence the layer
+        # marked, its layer-off state has the same medians, so both arms render with the same file and settings hash
+        from signtranslator.grammar.nmm_layer import brow_baseline
+        write_face_baseline(rec, brow_baseline(state), out_state, config, args)
     out_state.parent.mkdir(parents=True, exist_ok=True)
     with open(out_state, "xb") as f:
         with tempfile.TemporaryDirectory() as tmp:
@@ -904,8 +981,10 @@ def translate(args) -> dict:
     if args.out:
         t = time.time()
         render_dir = Path(args.render_dir) if args.render_dir else Path(args.out).with_suffix(".render")
+        baseline = rec.get("face_baseline_file")
         verification = render(out_state, sha, render_dir, resolution=config["avatar"]["resolution"],
-                              blender=Path(args.blender), nice=args.nice)
+                              blender=Path(args.blender), nice=args.nice,
+                              face_baseline_file=Path(baseline["path"]) if baseline else None)
         if verification["render_settings_sha256"] != rec["avatar_check"]["render_settings_sha256"]:
             raise SystemExit(f"the render ran with settings {verification['render_settings_sha256']}, not the "
                              f"{rec['avatar_check']['render_settings_sha256']} checked before it: the renderer changed (no video copied)")
@@ -987,6 +1066,11 @@ def parse_args(argv=None):
     t.add_argument("--sample-id", help=argparse.SUPPRESS)
     t.add_argument("--blender", default=str(DEFAULT_BLENDER))
     t.add_argument("--nice", type=int, default=10, help="niceness of the render process (0: none)")
+    t.add_argument("--nmm", action="store_true", help="draw the non-manual markers (negation, wh, yes/no) after composition "
+                   "(signtranslator/grammar/nmm_layer.py; off by default)")
+    t.add_argument("--explicit-face-baseline", action="store_true", help="always render with a brow baseline file: the "
+                   "state's own medians when the layer wrote none (a rater arm with the layer off), so every arm has one "
+                   "settings-hash form; off by default")
     b = sub.add_parser("build-bundle", help="build (or rebuild into a new file) the configuration's bundle")
     b.add_argument("--out", required=True)
     v = sub.add_parser("verify", help="rebuild stored official states and compare their hashes")
@@ -1003,6 +1087,8 @@ def parse_args(argv=None):
             p.error("give the English text or --from-state, not both")
         if args.sha256 and not args.from_state:
             p.error("--sha256 goes with --from-state")
+        if args.nmm and args.from_state:
+            p.error("--nmm reads the English text: not with --from-state")
         if args.no_render:
             if args.out:
                 p.error("--no-render writes no video: drop --out")

@@ -549,16 +549,25 @@ class RetargetedMotion:
                     fill=self.canonical.fill, face=self.face, options=self.options, accepted_provenance=False)
 
 
-def face_weights(state: MultichannelMotion, *, baseline: str = "clip_median"):
+def face_weights(state: MultichannelMotion, *, baseline: str = "clip_median", fixed_medians: dict | None = None):
     """Per-unit (T,) weights in [0, 1], and a record of what was used.
 
     ``baseline='clip_median'`` subtracts each coefficient's median over the clip's valid
     frames and rescales the remainder to [0, 1] (MediaPipe scores on signing video carry
     large constant offsets, e.g. browDown ≈ 0.8 on neutral faces); ``'none'`` uses raw scores.
+    ``fixed_medians`` (clip_median only; None, the default, changes nothing) gives some coefficients their
+    baseline instead of the clip's own median: the non-manual layer's input face
+    (``grammar.nmm_layer.brow_baseline``), so a marker covering most of the clip is not taken as its neutral.
     The blink channel, when valid, replaces the eyeBlink* face coefficients.
     """
     if baseline not in ("clip_median", "none"):
         raise ValueError("baseline must be 'clip_median' or 'none'")
+    if fixed_medians and baseline != "clip_median":
+        raise ValueError("fixed_medians applies to the clip_median baseline only")
+    fixed_medians = dict(fixed_medians or {})
+    for name, value in fixed_medians.items():
+        if not (isinstance(value, (int, float)) and 0. <= float(value) < 1.):
+            raise ValueError(f"fixed median of {name} must be in [0, 1)")
     frames = len(state.timestamps)
     face, blink = state.channels["face"], state.channels["blink"]
     scores, valid = {}, {}
@@ -573,7 +582,7 @@ def face_weights(state: MultichannelMotion, *, baseline: str = "clip_median"):
             continue
         values = np.clip(scores[name], 0., 1.)
         if baseline == "clip_median":
-            medians[name] = float(np.median(values[valid[name]]))
+            medians[name] = float(fixed_medians[name]) if name in fixed_medians else float(np.median(values[valid[name]]))
             values = np.clip((values - medians[name]) / max(1e-6, 1. - medians[name]), 0., 1.)
         # invalid frames are filled by linear interpolation in time, held at the ends
         t = state.timestamps
@@ -589,6 +598,7 @@ def face_weights(state: MultichannelMotion, *, baseline: str = "clip_median"):
         weights[unit] = np.clip(total, 0., 1.)
     present = sorted(n for n in scores if valid[n].any())
     record = dict(baseline=baseline, baseline_medians=medians, rendered_coefficients=sorted(used),
+                  **({"baseline_fixed": sorted(fixed_medians)} if fixed_medians else {}),
                   unrepresented_present=sorted(n for n in present if n in UNREPRESENTED_BLENDSHAPES),
                   unmapped_present=sorted(n for n in present if n not in used and n not in UNREPRESENTED_BLENDSHAPES),
                   face_valid_frames=int(face.valid.all(axis=1).sum()))
@@ -597,7 +607,8 @@ def face_weights(state: MultichannelMotion, *, baseline: str = "clip_median"):
 
 def retarget_state(rig: MakeHumanRig, binding: RetargetBinding, state: MultichannelMotion, *,
                    allow_inferred: bool, face_units=None, face_baseline: str = "clip_median",
-                   hinge_twist: bool = True, drive_legs: bool = False) -> RetargetedMotion:
+                   hinge_twist: bool = True, drive_legs: bool = False,
+                   face_baseline_medians: dict | None = None) -> RetargetedMotion:
     """Local rotations posing the rig like the state, frame by frame on the state's clock.
 
     Legs are held at their rest relation to the pelvis unless ``drive_legs``: signing
@@ -653,7 +664,7 @@ def retarget_state(rig: MakeHumanRig, binding: RetargetBinding, state: Multichan
     if face_units is not None:
         if face_units.rig_identity != binding.rig_identity:
             raise ValueError("face pose units were bound to a different rig")
-        weights, face_record = face_weights(state, baseline=face_baseline)
+        weights, face_record = face_weights(state, baseline=face_baseline, fixed_medians=face_baseline_medians)
         gaze_valid = {s: state.channels[f"{side.lower()}_gaze"].valid[:, 0] for side, s, _ in SIDES}
         face_index = [index[b] for b in binding.face_bones]
         logs = []

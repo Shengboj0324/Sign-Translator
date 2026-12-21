@@ -175,7 +175,7 @@ sentence whose words are all stored takes about 20–28 s end to end, and each u
 ## 8. Pluggable configuration
 
 **Official means pinned.** A configuration is official only if its canonical SHA-256 is the one in the code
-(`OFFICIAL_CONFIG_SHA256`, `a33d5515…`). Any other file, including one that says `"status": "official"`, runs only with
+(`OFFICIAL_CONFIG_SHA256`, `96aecc9e…`; it was `a33d5515…` until the renderer gained the NMM layer's `--face-baseline-file`, which moved only the avatar code pin). Any other file, including one that says `"status": "official"`, runs only with
 `--allow-candidate`, is recorded as a candidate, and is refused by `verify`.
 
 What `configs/rc0/official.json` pins, and when each pin is checked:
@@ -188,9 +188,9 @@ What `configs/rc0/official.json` pins, and when each pin is checked:
 | Word caches (D20's `d316d544…`, the 1,000's `fecec2d0…`) | SHA-256, plus each cache's recipe settings | When the bundle is built; each stored word by its own SHA-256 when loaded |
 | Decoder gains file (`1437b965…`) and recogniser v3d's run file (`3b50a816…`) | SHA-256 | When built, and again before any local generation |
 | W14b checkpoint (`0a689471…`), v3d checkpoint (`0c6c10e2…`), v3d labels (`4a8be70f…`), the gains actually applied | SHA-256, and equality for the gains | Only when a word is generated here. Stored words name the checkpoint by key in their cache's settings, not by hash |
-| The renderer's own code (`ef63c87a…`: `render_avatar.py`, `signtranslator/avatar_render/`, and their transitive repo-import closure, 40 files, frozen in `AVATAR_IMPORTS` and re-derived by a test) | SHA-256 | Before every render |
+| The renderer's own code (`5ea19db3…`, was `ef63c87a…`: `render_avatar.py`, `signtranslator/avatar_render/`, and their transitive repo-import closure, 40 files, frozen in `AVATAR_IMPORTS` and re-derived by a test) | SHA-256 | Before every render |
 | Avatar settings without code and library versions (`f66db03e…`) and the Blender version | SHA-256 and exact string | Before every render |
-| The full render settings hash, code and libraries included | Read before the render | The render's own record must equal it, or no video is copied |
+| The full render settings hash, code and libraries included (with `--nmm`, also the face baseline file's hash) | Read before the render | The render's own record must equal it, or no video is copied |
 
 Coming changes plug in by configuration, once a declared read adopts them:
 - **W5's slower-wrist variants** (word core margin 0, optionally a core squeeze cap of 1.5 or 1.25) are in

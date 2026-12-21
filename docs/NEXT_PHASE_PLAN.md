@@ -7168,3 +7168,26 @@ Branch `stacked-read`, based on `integration-post-w5`. Nothing has run on a pod.
   - New tests kill B16, B22 and B24; make_plan, the preflight and uploads now also run through a real R2Store on an in-memory client.
 
 **Found while building:** `w2b_finger_read.last_modified` calls `store.s3()`, but on R2 `s3` is a property (the client). The declared W2(b) job's `plan` step would stop with a TypeError on its pods. Fixed on main (665eb09) and merged here.
+
+### Non-manual marker layer: built, off by default, with a data-hygiene breach recorded (2026-12-21)
+
+Branch `worktree-agent-a6dfa5faf4d0af8c9`; report `reports/nmm_layer.md`. Nothing has run on a pod, nothing trains, and no rule is declared.
+
+**The layer** (`signtranslator/grammar/nmm_layer.py`): a rule-based negation headshake with lowered brows, a wh furrow, and a yes/no raise with a forward tilt. Each is scoped from the English to the plan's words and drawn after composition, on the face brows and `head_rotation` only. It is wired as `round15_compose_eval.py --nmm` and `rc_translate.py --nmm`, both off by default. `rc_translate.py --explicit-face-baseline` renders a layer-off arm with its own medians, so both arms share one settings-hash form. Instrument v1 reads no face or head, so it cannot judge the layer; only Deaf raters can (proposed rater arm, report section 6).
+
+**Data-hygiene breach (found by the independent review of 972292f).**
+- **What went wrong:** the first kinematics measurement (8a22418; R2 `round20/nmm/measurement/`) took How2Sign's train CSV and excluded only signer group c00. The validation signers c01, c03 and c05 (`round20_lib.COMPONENTS`) have their rows inside that CSV.
+- **What was read:** 1,834 validation-signer clips: 254 of D20's 500, 513 of C20's, 151 of the 260 rater-draw sentences, and 1,067 others, a superset of the reserve. Their recorded head and brow motion and their English set the first parameters.
+- **What was not read:** no model outcome, score, BLEU, likelihood or rater sheet of any set. v1 ignores face and head. Nothing was trained.
+- **Fix:**
+  - The measurement now takes c02 and c04 only, enforced by component with a test.
+  - It was re-run (12,746 clips; R2 `round20/nmm/measurement-v2/`), and the parameters were re-derived (`nmm-layer-v2`: 12.06° peak-to-peak at 1.20 Hz, onset −0.09 s, yes/no pitch −1.51°, brows a few thousandths).
+- **The old `measurement/nmm_clips.jsonl` (sha256 `ca835ab5…`) holds evaluation-derived rows and must not be used;** it is kept, not deleted. The first renders (`round20/nmm/s1`–`s6`) are superseded by `round20/nmm/v2/`.
+
+**Also fixed after that review:**
+- Negation's brows are now measured against control sentences' own headshakes.
+- The report states that the shake's shape is not negation-specific (controls: 10.9° at 1.14 Hz).
+- A default export's index has no `nmm` key.
+- Triggers: idioms, suggestions, negative and tag questions (yes/no brows, no headshake), "?!", contracted negation words, and tag scope.
+- On the review's 44 probes, false alarms are negation 0/20, wh 1/38 and yes/no 0/33; misses are 0/24, 0/6 and 2/11.
+- New tests kill the review's surviving mutants: all 25 of its L and I mutants are now killed.

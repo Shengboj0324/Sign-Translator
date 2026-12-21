@@ -66,6 +66,16 @@ RENDER_SETTINGS = dict(
     lashes=dict(roughness=.8, specular=.1, alpha_threshold=.5), eye=dict(roughness=.3, specular=.25),
 )
 DEFAULT_OPTIONS = dict(face_baseline="clip_median", hinge_twist=True, drive_legs=False, lossless=False)
+
+
+def render_options_for(*, face_baseline: str = "clip_median", hinge_twist: bool = True, drive_legs: bool = False,
+                   lossless: bool = False, face_baseline_file_sha256: str | None = None) -> dict:
+    """The options a render's settings hash covers, as :func:`main` builds them: :data:`DEFAULT_OPTIONS` by default, and the
+    face baseline file's SHA-256 only when one is given (so a render without one hashes as it always did)."""
+    out = dict(face_baseline=face_baseline, hinge_twist=hinge_twist, drive_legs=drive_legs, lossless=lossless)
+    if face_baseline_file_sha256 is not None:
+        out["face_baseline_file_sha256"] = face_baseline_file_sha256
+    return out
 ACCEPTANCE = {"upper_arm": 5., "forearm": 5., "finger": 10., "thumb": 10.}
 
 
@@ -593,6 +603,9 @@ def main(argv=None) -> int:
     parser.add_argument("--start-seconds", type=float)
     parser.add_argument("--max-seconds", type=float)
     parser.add_argument("--face-baseline", choices=("clip_median", "none"), default="clip_median")
+    parser.add_argument("--face-baseline-file", type=Path,
+                        help="JSON {coefficient: median}: these coefficients' clip-median baselines (the non-manual layer's input face, "
+                             "grammar.nmm_layer.brow_baseline); off by default")
     parser.add_argument("--no-hinge-twist", action="store_true", help="disable the elbow-hinge twist choice")
     parser.add_argument("--drive-legs", action="store_true", help="pose thighs/shins from the state (default: rest)")
     parser.add_argument("--lossless", action="store_true", help="H.264 4:4:4 CRF 0 instead of review 4:2:0")
@@ -604,7 +617,16 @@ def main(argv=None) -> int:
     sys.path.insert(0, str(ROOT))
     import shutil
     import tempfile
-    render_options = dict(face_baseline=args.face_baseline, hinge_twist=not args.no_hinge_twist, drive_legs=args.drive_legs, lossless=args.lossless)
+    baseline_sha = None
+    args.face_baseline_medians = None
+    if args.face_baseline_file is not None:          # off by default: the options, and so the settings hash, are unchanged
+        if args.face_baseline != "clip_median":
+            parser.error("--face-baseline-file applies to --face-baseline clip_median")
+        raw = args.face_baseline_file.read_bytes()
+        args.face_baseline_medians = {str(k): float(v) for k, v in json.loads(raw).items()}
+        baseline_sha = hashlib.sha256(raw).hexdigest()
+    render_options = render_options_for(face_baseline=args.face_baseline, hinge_twist=not args.no_hinge_twist, drive_legs=args.drive_legs,
+                                        lossless=args.lossless, face_baseline_file_sha256=baseline_sha)
     start = settings_payload(args.resolution, blender=args.blender, options=render_options)
     code_at_start = code_commit()
     frozen = Path(tempfile.mkdtemp(prefix="render-frozen-"))
@@ -652,7 +674,8 @@ def _render(args, render_options: dict, settings_at_start: str, code_at_start: d
         if attachment.rig_identity != binding.rig_identity:
             raise SystemExit("attachment fitted to a different rig")
     retarget_options = dict(allow_inferred=args.allow_inferred, face_units=face_units, face_baseline=args.face_baseline,
-                            hinge_twist=not args.no_hinge_twist, drive_legs=args.drive_legs)
+                            hinge_twist=not args.no_hinge_twist, drive_legs=args.drive_legs,
+                            **({"face_baseline_medians": args.face_baseline_medians} if args.face_baseline_medians else {}))
     stored = canonical_motion(state, allow_inferred=args.allow_inferred, rest_locals=binding.rest_locals())
     filled, gaps_filled = fill_gaps(state)
     filtered = filter_state(filled, FILTER_V1)
