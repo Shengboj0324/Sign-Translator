@@ -79,6 +79,10 @@ SET_NAME = "D20-nonrater"
 SET_KEY = f"{PREFIX}/inputs/d20-nonrater.json"
 SET_SHA = "6aab179407b0f5cf878e1735bd8cfe720b6a95ee7de315b77b8b77d09065cb97"   # `sentence-set`, built 2026-12-21 from D20 and the rater export
 SET_SENTENCES = 240
+# the smoke reads none of the 24 draws: a10's stored cache (the draw the local CPU read already covered) against a10's stored shard, as "draw 0"
+SMOKE_CACHE = (f"{O}/round20/phase-a/cache-w14b-r10/index.json", "d316d544b3a76099e6b5960a8c521ec57aa232f583379b09043b8ec17fc9756a")
+SMOKE_SHARD = (f"{O}/round20/phase-a/a10-predicted-gains-r10-shard0.json", "659b4f0050e19c0e27e5f924dc56f172ffe9d726330fc1246ebbe886b56cbc49")
+SMOKE_DRAW = 0
 DRAWS = V.DRAWS                                                     # 9..32, W5's
 PODS = {0: tuple(range(9, 21)), 1: tuple(range(21, 33))}            # pod -> its draws
 ARMS = {"official": ["--core-margin", "0.1"], "v1": ["--core-margin", "0"], "v2": ["--core-margin", "0", "--core-squeeze-cap", "1.5"],
@@ -211,24 +215,21 @@ def base_arm(w5: dict | None) -> str:
 
 
 def make_plan(store, *, smoke: bool = False) -> dict:
-    """The base arm, and per draw the attempt W5's verdict read, its cache and W5's stored shard of the base arm, with their hashes."""
+    """The base arm, and per draw the attempt W5's verdict read, its cache and W5's stored shard of the base arm, with their hashes. A smoke's
+    plan reads none of the 24 draws and needs no W5 verdict: the official form on a10's stored cache against a10's stored shard (``SMOKE_DRAW``)."""
+    if smoke:
+        for key, sha in (SMOKE_CACHE, SMOKE_SHARD):
+            P.check_sha(store.get(key), sha, key)
+        return dict(kind=f"{PROBE}-plan", smoke=True, base_arm="official", options=ARMS["official"], w5_verdict=None,
+                    draws={str(SMOKE_DRAW): dict(attempt=None, cache_key=SMOKE_CACHE[0], cache_sha256=SMOKE_CACHE[1], w5_shard_key=SMOKE_SHARD[0],
+                                                 w5_shard_sha256=SMOKE_SHARD[1])})
     raw = store.get(W5_VERDICT) if store.exists(W5_VERDICT) else None
     w5 = json.loads(raw) if raw is not None else None
-    if smoke and w5 is None:                    # a smoke may run before W5's verdict: the official form, draw 9's first complete attempt
-        arm, attempts = "official", {}
-        for a in V.ATTEMPTS:
-            if store.exists(V.report_key(9, a, "official")):
-                attempts = {"9": a}
-                break
-        if not attempts:
-            raise SystemExit("the smoke needs draw 9's stored official arm")
-    else:
-        arm = base_arm(w5)
-        attempts = w5.get("attempts") or {}
-    draws = (9,) if smoke else DRAWS
-    out = dict(kind=f"{PROBE}-plan", smoke=smoke, base_arm=arm, options=ARMS[arm],
-               w5_verdict=dict(key=W5_VERDICT, sha256=hashlib.sha256(raw).hexdigest()) if raw else None, draws={})
-    for k in draws:
+    arm = base_arm(w5)
+    attempts = w5.get("attempts") or {}
+    out = dict(kind=f"{PROBE}-plan", smoke=False, base_arm=arm, options=ARMS[arm],
+               w5_verdict=dict(key=W5_VERDICT, sha256=hashlib.sha256(raw).hexdigest()), draws={})
+    for k in DRAWS:
         a = attempts.get(str(k))
         if a not in V.ATTEMPTS:
             raise SystemExit(f"draw {k}: W5's verdict names no attempt")
@@ -397,7 +398,8 @@ def run_control(args) -> int:
     stored = T.pinned_json(store, d["w5_shard_key"], d["w5_shard_sha256"])
     st = (mine.get("settings") or {}).get("round20") or {}
     wrong = []
-    if (st.get("word_cache") or {}).get("sha256") != d["cache_sha256"] or (st.get("word_cache") or {}).get("draw") != args.draw:
+    want_draw = None if args.draw == SMOKE_DRAW else args.draw          # a10's cache names no draw
+    if (st.get("word_cache") or {}).get("sha256") != d["cache_sha256"] or (st.get("word_cache") or {}).get("draw") != want_draw:
         wrong.append("the run's cache is not the draw's")
     if st.get("finger_filter_report") != [list(FILTERS[n]) for n in ("E", "W")]:
         wrong.append(f"the run's finger filters are {st.get('finger_filter_report')}")
@@ -543,9 +545,10 @@ def twoway_ratio(A: np.ndarray, B: np.ndarray, *, boot: int, seed: int = 0) -> d
     K, S = A.shape
     per_draw = a.sum(1) / b.sum(1)
     draws, w = V.resamples(K, S, boot, seed)
-    per = (a @ w.T) / (b @ w.T)
-    means = np.take_along_axis(per, draws.T, axis=0).mean(0)
-    return dict(ratio=round(float(per_draw.mean()), 6), ci95=[round(float(np.percentile(means, 2.5)), 6), round(float(np.percentile(means, 97.5)), 6)],
+    with np.errstate(invalid="ignore", divide="ignore"):         # a resample holding none of a draw's sentences: that draw is skipped
+        per = (a @ w.T) / (b @ w.T)
+    means = np.nanmean(np.take_along_axis(per, draws.T, axis=0), axis=0)
+    return dict(ratio=round(float(per_draw.mean()), 6), ci95=[round(float(np.nanpercentile(means, 2.5)), 6), round(float(np.nanpercentile(means, 97.5)), 6)],
                 per_draw=[round(float(x), 6) for x in per_draw])
 
 

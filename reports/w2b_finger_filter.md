@@ -43,7 +43,7 @@ Report only. Nothing trains, no rule is declared, and the filter is off by defau
   | Real single-camera, W | +0.0113 [−0.0016, +0.0255] | **−0.0258 [−0.0440, −0.0078]** |
   | Real single-camera, E | +0.0071 [+0.0007, +0.0136] | −0.0030 [−0.0129, +0.0063] |
 
-- **Recommendation: go for a GPU read of both filters under the draft rule** (`reports/w2b_finger_rule_draft.md`; about 36 L40S-hours, about $39, on 8 fresh draws).
+- **Recommendation: go for a GPU read of both filters under the rule** (`reports/w2b_finger_rule.md`, not yet declared; on W5's 24 stored draws, about 9–11 L40S-hours, about $10–12).
   - **E is expected to pass.** It is v1-neutral on both margins and removes 72% of unconfirmed finger velocity power.
   - **W is expected to fail the clip-specific guard.** It removes 93% of unconfirmed power and looks much calmer, but costs v1 clip-specific likelihood on real signing. It also removes 19% of 3D-LEX's own motion-capture finger speed, so part of what it removes is real fast articulation.
   - **No-go** for turning either filter on by default before that read, and no-go for filtering training targets now.
@@ -234,8 +234,8 @@ Finger speed as drawn (rad/s, after the renderer's filter, from each `verificati
 - **Code** (off by default; `tests/test_finger_filter.py`, `tests/test_finger_filter_eval.py`):
   - `composition_v2.finger_filter_state`, `parse_finger_filter`, `FINGER_FILTER_W2B` and `FINGER_FILTER_EDGE`;
   - `round15_compose_eval.py --finger-filter HZ[,ORDER]`, applied to every composed form;
-  - `--finger-filter-report HZ[,ORDER]`, which adds `<variant>@fingers`: the `@predicted` state with its fingers filtered, paired in the same run with `minus_unfiltered` and `minus_blank_at_predicted_length`;
+  - `--finger-filter-report HZ[,ORDER]`, repeatable, which adds `<variant>@fingers-<hz>-<order>`: the `@predicted` state with its fingers filtered. It is paired in the same run with `minus_unfiltered` and `minus_blank_at_predicted_length`, with v2 spotting and each clip's dominant finger speed;
   - `round20_compare` treats `finger_filter` as a declared difference.
-- **The declared read:** draft in `reports/w2b_finger_rule_draft.md`.
+- **The read:** `reports/w2b_finger_rule.md` (not yet declared), run by `runpod/fleet/w2b_finger_read.sh` and `scripts/w2b_finger_read.py`.
 - **Training targets: not now.** A filter on targets would need a retrain under the evidence rule. Locally, W lowers v1's clip-specific margin on real signing, and E's effect on the generated output is available without retraining. The non-shared low-frequency handshape error (W2(a)) is not something a temporal filter removes, and W3 showed better hands don't move v1.
 - **The speed target against 3D-LEX can't be met by filtering.** The best filter leaves generated fingers at 4.2× 3D-LEX, so finger speed against 3D-LEX stays a diagnostic, not a gate.

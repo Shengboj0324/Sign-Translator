@@ -3,7 +3,7 @@
 # the unfiltered base form in the same run, read by instrument v1 and recogniser v2 (scripts/w2b_finger_read.py; rule reports/w2b_finger_rule.md).
 # Eval only: nothing trains, nothing generates (the caches are W5's, as stored).
 #
-#   W2B_PHASE=draws W2B_POD=<0|1> SMOKE=1 bash runpod/fleet/w2b_finger_read.sh                 the smoke only: draw 9, the set's first 5 sentences
+#   W2B_PHASE=draws W2B_POD=<0|1> SMOKE=1 bash runpod/fleet/w2b_finger_read.sh                 the smoke only: a10's stored cache (none of the 24 draws), the set's first 5 sentences
 #   W2B_PHASE=draws W2B_POD=<0|1> W2B_DECLARED=<sha256 of reports/w2b_finger_rule.md> bash ...  the smoke, then the pod's draws (pod 0: 9-20, pod 1: 21-32)
 #   W2B_PHASE=verdict W2B_DECLARED=<sha> bash ...                                              after both pods: the verdict (CPU is enough), verdict.json last
 #   RERUN_CAUSE="<what was wrong, what the new code changes>"     needed after any void or any earlier declared run of this pod (its start marker or log)
@@ -146,11 +146,11 @@ read_draw() {
   return 0
 }
 
-# ---- smoke: draw 9, the set's first 5 sentences, against W5's stored read ---------------------------------------------------
+# ---- smoke: none of the 24 draws: a10's stored cache ("draw 0") on the set's first 5 sentences, against a10's stored shard -----
 SMOKE_OUT=$W/out/smoke-$RUN
 run plan --smoke --output-file "$SMOKE_OUT/plan.json" --sh-file "$W/smoke-plan.sh" || { alert "smoke plan failed"; done_ 2; }
 source "$W/smoke-plan.sh" || done_ 2
-read_draw 9 "$SMOKE_OUT/draw9" 5 "$SMOKE_OUT/plan.json" "" || { alert "smoke failed"; done_ 2; }
+read_draw 0 "$SMOKE_OUT/draw0" 5 "$SMOKE_OUT/plan.json" "" || { alert "smoke failed"; done_ 2; }
 run_in "$UPLOAD_TIMEOUT" upload --out-dir "$SMOKE_OUT" --prefix "$D/smoke/$RUN" || { alert "smoke upload failed"; done_ 2; }
 if [ "${SMOKE:-0}" = 1 ]; then
   step echo "SMOKE done"

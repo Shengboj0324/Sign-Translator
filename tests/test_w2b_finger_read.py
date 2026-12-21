@@ -88,6 +88,17 @@ def test_the_base_arm_refuses(verdict, why):
         X.base_arm(verdict)
 
 
+def test_the_smoke_plan_reads_none_of_the_draws(tmp_path):
+    from signtranslator.data.text_motion_dataset import DirectoryStore
+    store = DirectoryStore(tmp_path / "s")
+    for key, _ in (X.SMOKE_CACHE, X.SMOKE_SHARD):
+        store.put(key, b"other bytes")
+    with pytest.raises(SystemExit, match="SHA-256"):
+        X.make_plan(store, smoke=True)
+    assert "phase-a" in X.SMOKE_CACHE[0] and "w5-variants" not in X.SMOKE_CACHE[0] + X.SMOKE_SHARD[0] and X.SMOKE_DRAW not in X.DRAWS
+    assert X.SMOKE_CACHE[1].startswith("d316d544") and X.SMOKE_SHARD[1].startswith("659b4f00")
+
+
 def test_the_plan_takes_w5s_attempts_and_hashes(tmp_path):
     from signtranslator.data.text_motion_dataset import DirectoryStore
     store = DirectoryStore(tmp_path / "s")
@@ -117,7 +128,7 @@ def record(k, component="c01"):
 
 def test_the_set_is_d20_minus_the_rater_draw_in_order():
     records = [record(k, ("c01", "c03", "c05")[k % 3]) for k in range(500)]
-    rater = {f"s{k}" for k in range(0, 520, 2)}            # 260 signs
+    rater = {f"s{k}" for k in range(0, 500, 2)} | {f"s{k}" for k in range(481, 500, 2)}      # 260 signs
     out = X.nonrater_payload(dict(set="D20", records=records), records, rater)
     assert out["set"] == "D20-nonrater" and out["sentences"] == 240 and [r["sign"] for r in out["records"]] == [f"s{k}" for k in range(1, 480, 2)]
     assert out["manifest_key"] == X.R10 and out["manifest_sha256"] == X.R10_SHA
@@ -296,11 +307,13 @@ def test_the_margins_bite_at_their_edge():
 
 
 def test_twoway_ratio_is_the_mean_of_per_draw_ratios():
-    A = np.array([[1., 2., np.nan], [2., 2., 2.]])
-    B = np.array([[2., 2., 5.], [4., 4., 4.]])
-    out = X.twoway_ratio(A, B, boot=200)
-    assert out["per_draw"] == [.75, .5] and out["ratio"] == pytest.approx(.625)
-    assert out["ci95"][0] <= .5 + 1e-9 and out["ci95"][1] <= .75 + 1e-9
+    A = np.vstack([np.tile([1., 2.], 25), np.full(50, 2.)])
+    A[0, 7] = np.nan                                                  # a sentence without a speed: left out of its draw's sums
+    B = np.vstack([np.full(50, 2.), np.full(50, 4.)])
+    out = X.twoway_ratio(A, B, boot=300)
+    first = np.nansum(A[0]) / B[0][np.isfinite(A[0])].sum()
+    assert out["per_draw"] == [round(first, 6), .5] and out["ratio"] == pytest.approx((first + .5) / 2, abs=1e-6)
+    assert .5 - 1e-9 <= out["ci95"][0] < out["ratio"] < out["ci95"][1] <= 1. + 1e-9      # no resample leaves the range its sentences span
 
 
 @pytest.mark.parametrize("passed,adopted", [(["E", "W"], "E"), (["W", "E"], "E"), (["W"], "W"), (["E"], "E"), ([], None)])
@@ -556,7 +569,7 @@ if [[ "$*" == *" inputs "* && "${FAIL_INPUTS:-0}" = 1 ]]; then exit 1; fi
 if [[ "$*" == *" plan "* ]]; then
   [[ "$*" != *"--smoke"* && "${NO_W5:-0}" = 1 ]] && exit 1
   sh=$(arg --sh-file "$@"); out=$(arg --output-file "$@"); mkdir -p "$(dirname "$out")"; echo '{}' > "$out"
-  { echo "BASE_ARM=official"; echo "BASE_OPTIONS='--core-margin 0.1'"; for k in $(seq 9 32); do echo "CACHE_KEY_$k=c/$k"; echo "CACHE_SHA_$k=s$k"; done; } > "$sh"; exit 0
+  { echo "BASE_ARM=official"; echo "BASE_OPTIONS='--core-margin 0.1'"; for k in 0 $(seq 9 32); do echo "CACHE_KEY_$k=c/$k"; echo "CACHE_SHA_$k=s$k"; done; } > "$sh"; exit 0
 fi
 if [[ "$*" == *" preflight "* ]]; then [ "${FAIL_PREFLIGHT:-0}" = 1 ] && exit 1; echo "${STUB_TODO:-9 10}" > "$(arg --todo-file "$@")"; exit 0; fi
 if [[ "$*" == *" control "* ]]; then
@@ -582,7 +595,9 @@ def run_job(tmp_path, **env):
     log.write_text("")
     base = dict(PATH=f"{bin_dir}:{os.environ['PATH']}", VENV_BIN=str(bin_dir), ST_REPO=str(ROOT), WORK=str(tmp_path / "w"), R2ENV=str(tmp_path / "none"),
                 STUB_LOG=str(log), MIN_FREE_GB="0", HOME=str(tmp_path))
+    before = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True).stdout
     done = subprocess.run(["bash", str(JOB)], env=dict(base, **env), capture_output=True, text=True, timeout=120)
+    assert subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True).stdout == before   # the stand-ins write nothing in the repository
     return done.returncode, log.read_text().splitlines(), done.stdout
 
 
@@ -595,8 +610,8 @@ def test_the_job_script_guards():
     assert subprocess.run(["bash", "-n", str(JOB)]).returncode == 0
     assert 'EXPECT_GPU=${EXPECT_GPU:-NVIDIA L40S}' in text and "run inputs --expect-gpu" in text and 'GPU_STRICT=1 GPU="NVIDIA L40S"' in text
     smoke_end, full = text.index('if [ "${SMOKE:-0}" = 1 ]'), text.index("W2B_DECLARED is not set: no declared read")
-    assert smoke_end < full < text.index("run preflight") < text.index("run start") < text.index('for k in $TODO')
-    assert text.index("RECOVER_DRAWS") < text.index("run preflight")
+    assert smoke_end < full < text.index("run preflight --declared-sha") < text.index("run start --prefix") < text.index('for k in $TODO')
+    assert full < text.index("recover-draw --prefix") < text.index("run preflight --declared-sha")
     for limit in ("RUN_TIMEOUT", "MERGE_TIMEOUT", "CONTROL_TIMEOUT", "UPLOAD_TIMEOUT", "VERDICT_TIMEOUT", "STEP_TIMEOUT", "BUDGET_SECONDS"):
         assert f"{limit}=${{{limit}:-" in text, limit
     assert "timeout -k 60" in text and "df -Pk" in text and '> "$W/quiet/$name.log" 2>&1' in text
@@ -607,7 +622,8 @@ def test_job_smoke_only(tmp_path):
     assert status == 0 and "W2B-FINGER-READ-DONE 0" in out and "SMOKE done" in out
     assert not sub(calls, "preflight") and not sub(calls, "start")
     runs = [c for c in calls if "round15_compose_eval.py run" in c]
-    assert len(runs) == 1 and "--clips 5" in runs[0] and "--word-cache-key c/9" in runs[0] and "--core-margin 0.1" in runs[0]
+    assert len(runs) == 1 and "--clips 5" in runs[0] and "--word-cache-key c/0" in runs[0] and "--core-margin 0.1" in runs[0]
+    assert "--draw 0" in sub(calls, "control")[0] and "--void-prefix" not in sub(calls, "control")[0]
     assert any("/smoke/" in c for c in sub(calls, "upload")) and "9.999" not in out
 
 
@@ -623,7 +639,9 @@ def test_job_reads_its_todo_draws_in_order_and_prints_no_figure(tmp_path):
     assert [re.search(r"--word-cache-key (\S+)", c).group(1) for c in runs] == ["c/9", "c/10", "c/11"]
     assert all("--finger-filter-report 5,4 --finger-filter-report 1.9,1" in c and "--sentences-sha256 " + X.SET_SHA in c for c in runs)
     order = [c.split()[1] for c in calls if c.split()[1] in ("plan", "preflight", "start", "control", "upload")]
-    assert order.index("preflight") < order.index("start") < order.index("control")
+    assert order[:3] == ["plan", "control", "upload"]                          # the smoke first
+    declared = order[3:]
+    assert declared[:3] == ["plan", "preflight", "start"] and declared[3:] == ["control", "upload"] * 3
     finals = [c.split("--prefix ")[1].split()[0] for c in sub(calls, "upload") if "/draws/" in c]
     assert [f.rsplit("/", 1)[1] for f in finals] == ["draw9", "draw10", "draw11"]
     assert "9.999" not in out and "-1.234" not in out

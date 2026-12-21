@@ -7035,9 +7035,9 @@ Declared before any of W5's 24 draws exists. No W5 cache or arm has finished: th
 
 **Who runs it.** A local script on the stored W5 outputs, streaming, single process, capped at 4 GB. Run once, after W5's verdict.
 
-### W2(b) finger filter: report and draft rule (2026-12-20)
+### W2(b) finger filter: report and rule, not yet declared (2026-12-20)
 
-Report: `reports/w2b_finger_filter.md`. Draft rule, **not declared**: `reports/w2b_finger_rule_draft.md`. Scripts are in `scripts/w2b/`. Local only, R2 read-only except the renders. The 260 rater-draw sentences, C20, the reserve, test and c00 were not read.
+Report: `reports/w2b_finger_filter.md`. Rule, **not yet declared**: `reports/w2b_finger_rule.md`. Scripts are in `scripts/w2b/`. Local only, R2 read-only except the renders. The 260 rater-draw sentences, C20, the reserve, test and c00 were not read.
 
 **The filter: zero-phase 1st-order Butterworth at 1.9 Hz on the finger channels only** (`composition_v2.finger_filter_state`, `FINGER_FILTER_W2B`). The cutoff comes from W2(a)'s two-view confirmation spectrum:
 - Confirmation falls to half its 0 Hz level at 1.89 Hz [1.46, 2.64].
@@ -7079,10 +7079,17 @@ The caveat: v1 was fine-tuned on keypoints from such noisy estimates.
 
 **Code.** Off by default:
 - `round15_compose_eval.py --finger-filter`;
-- `--finger-filter-report`, which adds `<variant>@fingers` paired with the unfiltered `@predicted` form;
+- `--finger-filter-report`, repeatable, which adds `<variant>@fingers-<hz>-<order>` paired with the unfiltered `@predicted` form, with spotting and per-clip finger speed;
 - `finger_filter` is a declared pairing difference in `round20_compare`.
 
 **Recommendation.**
-- **Read E and W on GPU** under the draft rule: 8 fresh draws (33–40) on D20's 240 non-rater sentences. v1 decides, on likelihood over blank and on clip-specific likelihood, each non-inferior at −0.015 nats (Bonferroni over two arms), with the spotting guard. About 36 L40S-hours, about $39.
+- **Read E and W on GPU** under the rule (revised 2026-12-21 at the coordinator's request):
+  - **Draws:** W5's 24 stored draws (9–32), which are fresh for this question.
+  - **Base arm:** W5's adopted arm, or the official form if W5 adopts none.
+  - **Sentences:** D20's 240 non-rater sentences, the set `6aab1794…`.
+  - **Guards:** v1 likelihood over blank and sentence-specific likelihood, each non-inferior at −0.015 nats (Bonferroni over two arms), plus recogniser v2 spotting.
+  - **Adoption:** both pass → E.
+  - **Cost:** about 9–11 L40S-hours, about $10–12, on two pods after W5's pods are gone.
+  - **Code:** the job `runpod/fleet/w2b_finger_read.sh` and `scripts/w2b_finger_read.py`.
 - **E is expected to pass. W is expected to fail the clip-specific guard.**
 - No default-on, and no filtering of training targets, before that read.

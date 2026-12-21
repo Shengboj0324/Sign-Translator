@@ -23,34 +23,46 @@ def test_the_options_are_off_by_default():
     assert "finger_filter" in PAIRING_ROUND20 and "finger_filter" in GENERATION_ROUND20
 
 
-def test_the_report_form_pairs_filtered_with_unfiltered(tmp_path, stage2_store, likelihood_stub, predicted):  # noqa: F811
+def test_the_report_forms_pair_filtered_with_unfiltered(tmp_path, stage2_store, likelihood_stub, predicted):  # noqa: F811
     store, sha, *_ = stage2_store
     ssha, texts = put_set(store, sha)
     base = ["--sentences-key", "sets/d20.json", "--sentences-sha256", ssha, "--variants", "core_crossfade", "--likelihood",
             "--predicted-duration"]
     assert ce.main(run_args(tmp_path, sha, *base, "--output-key", "e/plain.json")) == 0
-    assert ce.main(run_args(tmp_path, sha, *base, "--finger-filter-report", "1.9,1", "--output-key", "e/f.json")) == 0
+    assert ce.main(run_args(tmp_path, sha, *base, "--finger-filter-report", "5,4", "--finger-filter-report", "1.9,1",
+                            "--output-key", "e/f.json")) == 0
     plain, shard = (json.loads(store.get(k)) for k in ("e/plain.json", "e/f.json"))
     assert "finger_filter_report" not in plain["settings"]["round20"] and "finger_filter" not in plain["settings"]["round20"]
     st = shard["settings"]["round20"]
-    assert st["finger_filter_report"] == [1.9, 1] and "finger_filter" not in st
+    assert st["finger_filter_report"] == [[5.0, 4], [1.9, 1]] and "finger_filter" not in st
     rest = dict(st); rest.pop("finger_filter_report")
     assert rest == plain["settings"]["round20"]                                 # nothing else moves
-    form = f"core_crossfade{ce.FINGERS}"
+    pred = f"core_crossfade{ce.PREDICTED}"
+    forms = [ce.fingers_form("core_crossfade", 5., 4), ce.fingers_form("core_crossfade", 1.9, 1)]
+    assert forms == ["core_crossfade@fingers-5-4", "core_crossfade@fingers-1.9-1"]
     moved = 0
     for a, b in zip(plain["clips"], shard["clips"]):
-        assert a["hypotheses"] == {k: v for k, v in b["hypotheses"].items() if k != form}   # every other form as before
-        assert {k: v for k, v in a["likelihood"].items()} == {k: v for k, v in b["likelihood"].items() if k != form}
-        if form in b["likelihood"]:
-            moved += b["likelihood"][form][0] != b["likelihood"][f"core_crossfade{ce.PREDICTED}"][0]
+        assert a["hypotheses"] == {k: v for k, v in b["hypotheses"].items() if k not in forms}   # every other form as before
+        assert a["likelihood"] == {k: v for k, v in b["likelihood"].items() if k not in forms}
+        assert a["spotting"] == {k: v for k, v in b["spotting"].items() if k not in forms}
+        assert "fingers" not in a and set(b["fingers"]["core_crossfade"]["speed"]) == {pred, *forms}
+        speeds = b["fingers"]["core_crossfade"]["speed"]
+        for f in forms:
+            assert set(b["spotting"][f]) == {"own", "mismatched"}
+            moved += b["likelihood"][f][0] != b["likelihood"][pred][0]
+            if speeds[pred] is not None:
+                assert speeds[f] < speeds[pred]                                 # the filter calms the fingers
+        if speeds[pred] is not None:
+            assert speeds[forms[1]] < speeds[forms[0]]                          # 1.9 Hz calmer than 5 Hz
     assert moved > 0                                                            # the stub reads the right hand: filtered
     merge(tmp_path, "e/f.json", "e/fm.json")
     m = json.loads(store.get("e/fm.json"))
-    row = m["likelihood"]["forms"][form]
-    assert {"minus_unfiltered", "minus_blank_at_predicted_length", "minus_blank"} <= set(row)
-    assert form in m["forms"] and form in m["motion"]
-    # wrist motion does not change: the filter touches only the finger channels
-    assert m["motion"][form]["wrist_speed"] == m["motion"][f"core_crossfade{ce.PREDICTED}"]["wrist_speed"]
+    for f in forms:
+        row = m["likelihood"]["forms"][f]
+        assert {"minus_unfiltered", "minus_blank_at_predicted_length", "minus_blank"} <= set(row)
+        assert f in m["forms"] and f in m["motion"]
+        # wrist motion does not change: the filter touches only the finger channels
+        assert m["motion"][f]["wrist_speed"] == m["motion"][pred]["wrist_speed"]
 
 
 def test_the_filter_on_every_composed_form_is_a_declared_difference(tmp_path, stage2_store, likelihood_stub, predicted):  # noqa: F811
@@ -78,6 +90,7 @@ def test_the_filter_on_every_composed_form_is_a_declared_difference(tmp_path, st
 
 @pytest.mark.parametrize("bad", [["--finger-filter", "0"], ["--finger-filter", "13"], ["--finger-filter", "2,9"],
                                  ["--finger-filter-report", "x"], ["--finger-filter-report", "1.9"],
+                                 ["--finger-filter-report", "1.9", "--finger-filter-report", "1.9,1", "--predicted-duration"],
                                  ["--finger-filter-report", "1.9", "--finger-filter", "1.9", "--predicted-duration"]])
 def test_refusals(tmp_path, stage2_store, bad):  # noqa: F811
     store, sha, *_ = stage2_store
