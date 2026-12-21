@@ -68,6 +68,7 @@
   "avatar": {
     "resolution": 768,
     "render_settings_sha256": "f66db03efc05697b46f2ce0634ac1c73bdd41d994fa7f1b35770d6496d6b38b3",
-    "blender_version": "Blender 5.3.0 | build hash: 02f0899d78e3"
+    "blender_version": "Blender 5.3.0 | build hash: 02f0899d78e3",
+    "code_digest": "a10c903d50ca6c2e86dda237590f7167cb34f4411f054b5558eeb9870f779835"
   }
 }

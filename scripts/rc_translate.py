@@ -77,7 +77,7 @@ EXPORT_FORM = "core_crossfade@predicted"
 NOTICE = ("Research output. No Deaf reader has evaluated it; it is not a translation and must not be used to communicate. "
           "Words follow English order, unknown words are dropped, and the training data are research-only.")
 #: the canonical SHA-256 (``canonical_sha256``) of configs/rc0/official.json: the one configuration that is official
-OFFICIAL_CONFIG_SHA256 = "1e17296b8b8c3d7dbcc5e96293c506e0f593b52c88f8c39e49dbcb3a04576e98"
+OFFICIAL_CONFIG_SHA256 = "3042276526da320e4f7608d89db3e93c7aad8617a727b2fc8fd3919beb8630db"
 CONSENSUS_BODY = (0, 1, 2, 3, 4, 5, 6, 27)                     # scripts/phase3/lever23.py: arm chain, each hand's wrist point
 CONSENSUS_HANDS = tuple(range(7, 27)) + tuple(range(28, 48))   # its 40 hand-local points
 
@@ -174,10 +174,11 @@ def config_errors(c) -> list[str]:
                                       and all(isinstance(x, (int, float)) and x > 0 for x in s.values())):
                 errors.append("draw_consensus.scale: {body, hands}, both positive")
     a = c["avatar"]
-    if not isinstance(a, dict) or set(a) != {"resolution", "render_settings_sha256", "blender_version"} \
+    if not isinstance(a, dict) or set(a) != {"resolution", "render_settings_sha256", "blender_version", "code_digest"} \
             or not isinstance(a["resolution"], int) or a["resolution"] < 16 or a["resolution"] % 2 \
-            or not _sha(a["render_settings_sha256"]) or not isinstance(a["blender_version"], str):
-        errors.append("avatar: resolution (an even integer >= 16), render_settings_sha256 (64 hex) and blender_version")
+            or not _sha(a["render_settings_sha256"]) or not isinstance(a["blender_version"], str) or not _sha(a["code_digest"]):
+        errors.append("avatar: resolution (an even integer >= 16), render_settings_sha256 (64 hex), blender_version and "
+                      "code_digest (64 hex)")
     return errors
 
 
@@ -589,17 +590,49 @@ def render_settings_core_sha256(resolution: int, blender: Path) -> str:
     return ra.payload_sha256({k: v for k, v in payload.items() if k not in ("code_digest", "libraries")})
 
 
+#: the renderer's own code: render_avatar.py, the avatar package, and every module outside it that the package or
+#: render_avatar.py imports directly (rotations, the state format, the skeleton, video timing, landmark conventions ...).
+#: The avatar code digest covers exactly these, so an unrelated change leaves it alone and any renderer change moves it.
+AVATAR_CODE = ("scripts/render_avatar.py", "signtranslator/avatar_render")
+AVATAR_IMPORTS = ("signtranslator/pose/rotations.py", "signtranslator/pose/multichannel.py", "signtranslator/pose/metrics.py",
+                  "signtranslator/generation/stream_render.py", "signtranslator/generation/canonical_skeleton.py",
+                  "signtranslator/data_engineering/video_landmarks.py", "signtranslator/speech/streaming.py",
+                  "signtranslator/motion_transformer/streaming.py", "signtranslator/hand_graph/metrics.py",
+                  "signtranslator/diffusion_gen/constraints.py")
+
+
+def avatar_code_files(root: Path = ROOT) -> list[Path]:
+    root = Path(root)
+    files = [root / AVATAR_CODE[0], *sorted((root / AVATAR_CODE[1]).rglob("*.py")), *(root / f for f in AVATAR_IMPORTS)]
+    return [f for f in files if "__pycache__" not in f.parts]
+
+
+def avatar_code_digest(root: Path = ROOT) -> str:
+    """SHA-256 over the renderer's own code (``avatar_code_files``), as ``provenance.code_digest`` hashes: each relative
+    path and its file's SHA-256, in path order. A missing file raises."""
+    root = Path(root).resolve()
+    digest = hashlib.sha256()
+    for path in sorted({f.resolve() for f in avatar_code_files(root)}, key=lambda q: str(q.relative_to(root))):
+        digest.update(str(path.relative_to(root)).encode() + b"\0" + hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
+
+
 def check_avatar(config: dict, blender: Path) -> dict:
-    """Stop unless the renderer here is the configured one: the settings core and the Blender version."""
+    """Stop unless the renderer here is the configured one: its code digest, the settings core and the Blender version.
+    Also returns the full settings hash (code and libraries included), which the render's own record must then equal."""
     import render_avatar as ra
     a = config["avatar"]
+    code = avatar_code_digest()
+    if code != a["code_digest"]:
+        raise SystemExit(f"the avatar renderer's code here hashes to {code}, not the configured {a['code_digest']}")
     version = ra.blender_version(blender)
     if version != a["blender_version"]:
         raise SystemExit(f"Blender here is {version!r}, not the configured {a['blender_version']!r}")
     core = render_settings_core_sha256(a["resolution"], blender)
     if core != a["render_settings_sha256"]:
         raise SystemExit(f"the avatar render settings here hash to {core}, not the configured {a['render_settings_sha256']}")
-    return dict(render_settings_core_sha256=core, blender_version=version)
+    return dict(avatar_code_digest=code, render_settings_core_sha256=core, blender_version=version,
+                render_settings_sha256=ra.settings_sha256(a["resolution"], blender=blender))
 
 
 def render(state_path: Path, sha: str, out_dir: Path, *, resolution: int, blender: Path, nice: int = 10) -> dict:
@@ -755,6 +788,9 @@ def translate(args) -> dict:
         render_dir = Path(args.render_dir) if args.render_dir else Path(args.out).with_suffix(".render")
         verification = render(out_state, sha, render_dir, resolution=config["avatar"]["resolution"],
                               blender=Path(args.blender), nice=args.nice)
+        if verification["render_settings_sha256"] != rec["avatar_check"]["render_settings_sha256"]:
+            raise SystemExit(f"the render ran with settings {verification['render_settings_sha256']}, not the "
+                             f"{rec['avatar_check']['render_settings_sha256']} checked before it: the renderer changed (no video copied)")
         shutil.copyfile(render_dir / "avatar.mp4", args.out)
         seconds["render"] = round(time.time() - t, 2)
         rec["video"] = dict(path=str(args.out), sha256=hashlib.sha256(Path(args.out).read_bytes()).hexdigest(),

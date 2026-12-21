@@ -129,9 +129,10 @@ run 1.198× the true length, pooled (`reports/phase3_research.md`).
 - **One instrument, one word draw.** Different word draws alone moved the same method by 0.59 BLEU (README section 10).
   Back-translator v2 was not accepted, so nothing confirms v1's reading.
 - **No Deaf evaluation result exists.** The rater pilot is rendered and one rater has it, but no answers have come back
-  (plan, "Road to May 2027", 2026-12-20 08:19 UTC). The release bar needs a comprehension lower bound of at least 70%,
-  within 10 points of real signing, negation recovered, wrist speed inside the real-signer span, predicted timing and
-  unseen signers, all read by Deaf raters. **None of these has been measured.**
+  (plan, "Road to May 2027", 2026-12-20 08:19 UTC). The release bar's rater conditions are a comprehension lower bound
+  of at least 70%, within 10 points of real signing, and negation recovered, at predicted timing on unseen signers, all
+  read by Deaf raters. **None of these has been measured.** Its wrist condition is a motion measurement, failed at 2.00×
+  (above).
 
 ## 6. Known failure modes
 
@@ -174,7 +175,7 @@ sentence whose words are all stored takes about 20–28 s end to end, and each u
 ## 8. Pluggable configuration
 
 **Official means pinned.** A configuration is official only if its canonical SHA-256 is the one in the code
-(`OFFICIAL_CONFIG_SHA256`, `1e17296b…`). Any other file, including one that says `"status": "official"`, runs only with
+(`OFFICIAL_CONFIG_SHA256`, `30422765…`). Any other file, including one that says `"status": "official"`, runs only with
 `--allow-candidate`, is recorded as a candidate, and is refused by `verify`.
 
 What `configs/rc0/official.json` pins, and when each pin is checked:
@@ -187,7 +188,9 @@ What `configs/rc0/official.json` pins, and when each pin is checked:
 | Word caches (D20's `d316d544…`, the 1,000's `fecec2d0…`) | SHA-256, plus each cache's recipe settings | When the bundle is built; each stored word by its own SHA-256 when loaded |
 | Decoder gains file (`1437b965…`) and recogniser v3d's run file (`3b50a816…`) | SHA-256 | When built, and again before any local generation |
 | W14b checkpoint (`0a689471…`), v3d checkpoint (`0c6c10e2…`), v3d labels (`4a8be70f…`), the gains actually applied | SHA-256, and equality for the gains | Only when a word is generated here. Stored words name the checkpoint by key in their cache's settings, not by hash |
-| Avatar settings without code and library versions (`f66db03e…`) and the Blender version | SHA-256 and exact string | Before every render. The full settings hash, code included, goes in each render's record |
+| The renderer's own code (`a10c903d…`: `render_avatar.py`, `signtranslator/avatar_render/`, and the modules they import directly) | SHA-256 | Before every render |
+| Avatar settings without code and library versions (`f66db03e…`) and the Blender version | SHA-256 and exact string | Before every render |
+| The full render settings hash, code and libraries included | Read before the render | The render's own record must equal it, or no video is copied |
 
 Coming changes plug in by configuration, once a declared read adopts them:
 - **W5's slower-wrist variants** (word core margin 0, optionally a core squeeze cap of 1.5 or 1.25) are in

@@ -215,7 +215,7 @@ def world(tmp_path, stage2_store, monkeypatch):  # noqa: F811
                       scorer_labels_sha256=rc.canonical_sha256(LABELS))
     import render_avatar as ra
     c["avatar"] = dict(resolution=96, render_settings_sha256=rc.render_settings_core_sha256(96, BLENDER),
-                       blender_version=ra.blender_version(BLENDER))
+                       blender_version=ra.blender_version(BLENDER), code_digest=rc.avatar_code_digest())
     monkeypatch.setattr(rc, "OFFICIAL_CONFIG_SHA256", rc.canonical_sha256(c))   # this world's official configuration
     path = write(tmp_path, c, "config.json")
     config, config_sha = rc.load_config(path)
@@ -502,6 +502,7 @@ def test_each_cache_setting_is_checked(setting, value):
     (lambda c: c.update(stage2_model_sha256="abc"), "stage2_model_sha256"),
     (lambda c: c["avatar"].update(render_settings_sha256="abc"), "avatar"),
     (lambda c: c["avatar"].pop("blender_version"), "avatar"),
+    (lambda c: c["avatar"].update(code_digest="abc"), "code_digest"),
 ])
 def test_pin_formats_are_checked(change, message):
     c = official()
@@ -695,3 +696,76 @@ def test_select_excludes_rater_draw_texts_and_the_readme_rows(tmp_path, monkeypa
     monkeypatch.setattr(demo, "README_DEMO", (readme["key"], "0" * 64))
     with pytest.raises(SystemExit, match="pinned"):
         demo.select(store, bundle)
+
+
+# ---- second review: the renderer is pinned by its own code, its settings and Blender --------------------------------
+
+def _copy_avatar_code(dest: Path, extra=("scripts/rc_translate.py", "signtranslator/generation/compositional.py")) -> None:
+    import shutil
+    for f in rc.avatar_code_files(ROOT) + [ROOT / e for e in extra]:
+        target = dest / f.relative_to(ROOT)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(f, target)
+
+
+def test_the_avatar_code_digest_moves_with_the_renderer_only(tmp_path):
+    _copy_avatar_code(tmp_path)
+    base = rc.avatar_code_digest(tmp_path)
+    assert base == rc.avatar_code_digest(ROOT) == official()["avatar"]["code_digest"]
+    for unrelated in ("scripts/rc_translate.py", "signtranslator/generation/compositional.py"):
+        with open(tmp_path / unrelated, "a") as f:
+            f.write("\n# unrelated change\n")
+        assert rc.avatar_code_digest(tmp_path) == base, unrelated
+    covered = ["scripts/render_avatar.py", "signtranslator/avatar_render/collision.py", "signtranslator/pose/rotations.py",
+               "signtranslator/generation/stream_render.py"]
+    assert {str(f.relative_to(ROOT)) for f in rc.avatar_code_files(ROOT)} >= set(covered)
+    for k, renderer in enumerate(covered):
+        with open(tmp_path / renderer, "a") as f:
+            f.write(f"\n# renderer change {k}\n")
+        changed = rc.avatar_code_digest(tmp_path)
+        assert changed != base, renderer
+        base = changed
+    (tmp_path / "signtranslator/avatar_render/new_module.py").write_text("X = 1\n")   # a new renderer file counts too
+    assert rc.avatar_code_digest(tmp_path) != base
+
+
+@pytest.mark.parametrize("field, value, message", [
+    ("code_digest", "0" * 64, "renderer's code"),
+    ("blender_version", "Blender 0.0.0 | build hash: 000000000000", "Blender here"),      # N7
+    ("render_settings_sha256", "0" * 64, "render settings"),                             # N8
+])
+def test_check_avatar_refuses_another_renderer(world, field, value, message):
+    assert rc.check_avatar(world["config"], BLENDER)["avatar_code_digest"] == world["config"]["avatar"]["code_digest"]
+    c = copy.deepcopy(world["config"])
+    c["avatar"][field] = value
+    with pytest.raises(SystemExit, match=message):
+        rc.check_avatar(c, BLENDER)
+
+
+def test_a_renderer_change_refuses_before_writing_anything(world, monkeypatch, tmp_path):
+    import scripts.rc_translate as rct
+    monkeypatch.setattr(rct, "avatar_code_digest", lambda root=ROOT: "1" * 64)
+    src = tmp_path / "s.npz"
+    from tests.test_generation_signing_space import signer_state
+    sha = signer_state(2, frames=6).save(src)
+    video = tmp_path / "v.mp4"
+    with pytest.raises(SystemExit, match="renderer's code"):
+        rc.main(["translate", "--from-state", str(src), "--sha256", sha, "--out", str(video), *world["common"]])
+    assert not video.exists() and not video.with_suffix(".json").exists() and not video.with_suffix(".state.npz").exists()
+
+
+@pytest.mark.skipif(not BLENDER.exists(), reason="local Blender is not installed")
+def test_settings_that_change_during_the_render_are_refused(world, monkeypatch, tmp_path):
+    """The full settings hash read before the render must equal the one the render recorded."""
+    import render_avatar as ra
+    from signtranslator.avatar_render.makehuman import load_makehuman_rig
+    from signtranslator.avatar_render.retarget_check import raised_arm_points, state_from_points
+    rig = load_makehuman_rig(ROOT / "Sign Translator Stage Documentation/evidence/w1-w2-2026-09-26/source-intake" / "makehuman")
+    pts, visible, hands = raised_arm_points(rig, "Left", frames=3)
+    src = tmp_path / "posable.npz"
+    sha = state_from_points(np.arange(3) / 24., pts, visible, hands, sample_id="rc-settings").save(src)
+    monkeypatch.setattr(ra, "settings_sha256", lambda *a, **k: "2" * 64)   # what this process reads before the render
+    video = tmp_path / "v.mp4"
+    with pytest.raises(SystemExit, match="renderer changed"):
+        rc.main(["translate", "--from-state", str(src), "--sha256", sha, "--out", str(video), "--nice", "0", *world["common"]])
+    assert not video.exists()
