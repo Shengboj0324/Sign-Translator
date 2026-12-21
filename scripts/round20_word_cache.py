@@ -20,6 +20,11 @@ each at its listed typical seconds, under this prefix; the composition takes the
 ``--draw K`` (post-S2 A5; D20, or the release audit's pinned D20-free set, ``release_selector.FREE_SET_KEY``; K >= 1): a fresh word draw of the same recipe. Sample k's seed is ``rerank.rerank_seeds(round20_lib.draw_seed(e, K), N)[k]``, so no
 sample repeats the stored cache's or another draw's; the settings say which draw.
 
+``--entries-file F --entries-sha256 S`` (the stacked read, scripts/stacked_read.py ``entries``; off by default, and then nothing
+changes): the entries are the file's, each at its listed typical seconds (r10's, or an admitted entry's r14b seconds), instead of a sentence
+set's selection; with ``--draw K`` (K in the stacked read's 199-224) it is that read's fresh draw. A single-letter entry has no label (the label
+"I" is the pronoun's): its choice is the prior's PMI.
+
 ``--no-decoder-gains`` (A7): the samples decode without the tokenizer's accepted gains (same seeds and codes; head
 smoothing stays), recorded in the settings and the index. Give it its own ``--prefix``.
 
@@ -111,6 +116,13 @@ def select_entries(args, store):
     from pilot_content_check import validation_sentences
     from round15_compose_eval import stage1_selection
     from round20_lib import load_sentence_set
+    if getattr(args, "entries_file", None):          # the stacked read: the listed entries at their listed seconds, nothing selected
+        raw = Path(args.entries_file).read_bytes()
+        if hashlib.sha256(raw).hexdigest() != args.entries_sha256:
+            raise SystemExit(f"{args.entries_file} does not match --entries-sha256")
+        listed = {e: float(s) for e, s in json.loads(raw)["entries"].items()}
+        vmix = dict(key=args.mix_key, sha256=args.mix_sha256)
+        return sorted(listed), listed, vmix, (), dict(entries_file=args.entries_sha256, count=len(listed))
     with tempfile.TemporaryDirectory() as t:
         path = Path(t) / "m.json"; path.write_bytes(store.get(args.mix_key) + b"\n")
         manifest = load_manifest(path, expected_sha256=args.mix_sha256)
@@ -228,8 +240,8 @@ def run(args) -> dict:
         seeds = rerank_seeds(draw_seed(e, args.draw) if args.draw else entry_seed(e), args.samples)
         for r in loaded.values():
             label = entry_label(e, r["labels"])
-            if getattr(args, "vocabulary_extra_file", None) and len(e) == 1:   # the label "I" is the letter's, not the pronoun's
-                label = None
+            if (getattr(args, "vocabulary_extra_file", None) or getattr(args, "entries_file", None)) and len(e) == 1:
+                label = None                                                   # the label "I" is the pronoun's, not the letter's
             r["label"] = label
         states, reads, pmis = sample_entry_readers(sample, post, [(r["model"], r["index"], r["label"])
                                                                   for r in loaded.values()], e, seconds, seeds,
@@ -286,6 +298,7 @@ def cache_settings(args, run_name, best, labels, ns, vmix, corpora, sentences, t
                     **({"vocabulary_extra": dict(sha256=args.vocabulary_extra_sha256, top=args.vocabulary_extra_top)}
                        if getattr(args, "vocabulary_extra_file", None) else {}),
                     **({"draw": args.draw} if args.draw else {}),
+                    **({"entries_file": args.entries_sha256} if getattr(args, "entries_file", None) else {}),
                     **({"smoke_cover": dict(sha256=args.smoke_cover_sha256, top=args.smoke_cover_top)} if getattr(args, "smoke_cover_file", None) else {}),
                     **({"provenance": __import__("comp_a_lib").provenance_row(args.comp_a_job_file)}
                        if args.draw or getattr(args, "vocabulary_extra_file", None) else {}))
@@ -343,6 +356,8 @@ def main(argv=None) -> int:
     r.add_argument("--smoke-cover-top", type=int)
     r.add_argument("--draw", type=int, help="post-S2 A5: a fresh word draw, numbered from 1; its seeds are no other run's")
     r.add_argument("--comp-a-job-file", default="runpod/fleet/comp_a.sh", help="the job's shell file, part of the code digest in the settings")
+    r.add_argument("--entries-file", help="the stacked read: generate exactly these entries at their listed seconds")
+    r.add_argument("--entries-sha256")
     r.add_argument("--alt-recognizer-run", help="release audit: a second recogniser reads the same samples and chooses "
                    "for a second cache under --alt-prefix")
     r.add_argument("--alt-prefix", help="the second cache's write-once prefix (with --alt-recognizer-run)")
@@ -366,7 +381,13 @@ def main(argv=None) -> int:
             p.error("--vocabulary-mix-key and --vocabulary-mix-sha256 go together")
         if not 0 <= args.shard < args.shards:
             p.error("--shard must be in 0..--shards-1")
-        if args.draw is not None:
+        if bool(args.entries_file) != bool(args.entries_sha256):
+            p.error("--entries-file and --entries-sha256 go together")
+        if args.entries_file and (args.sentences_key or args.vocabulary_extra_file or args.smoke_cover_file or args.vocabulary_mix_key):
+            p.error("--entries-file lists the entries itself: no sentence set, extra list, smoke cover or vocabulary mix")
+        if args.entries_file and args.draw is not None and not 199 <= args.draw <= 224:
+            p.error("--entries-file with --draw: the stacked read's draws are 199 (its smoke) and 201-224")
+        if args.draw is not None and not args.entries_file:
             from comp_a_lib import require_d20
             from release_selector import FREE_SET_KEY, FREE_SET_SHA
             if args.draw < 1:

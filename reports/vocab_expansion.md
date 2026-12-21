@@ -380,3 +380,15 @@ python scripts/vocab/coverage_after.py --r10 $A5/round10-mixed-v1__manifest.json
 **Other numbers:**
 - The 64.1% / 53.4% typical-duration figures compare `training_vocabulary` on round10 and round14b; the review computed them.
 - The letter feasibility figures come from 59 ASLLVD letter states (train and val; test not read), using `core_window` with margin 0 and the dominant hand's 15 6-D joint rotations. That script is scratch only. The gate job makes the check part of `letter_check`'s inputs.
+
+## 7. The gate job, built (2026-12-21)
+
+`scripts/vocab_gate.py` and `runpod/fleet/vocab_gate.sh` (tests: `tests/test_vocab_gate.py`). A measurement under section 2's fixed thresholds; it decides nothing beyond them.
+
+- **Entries:** 706 labelled candidates, the 34 free-fix targets with no stored G1 (reachable on D20 or the stacked read's fresh set), 200 incumbents and 26 letters: 966 entries. Measured locally from text and manifests only.
+- **Samples:** 16 fresh samples each at draw 200, read by v3d and v2, with draw agreement and letter handshapes. Real ASLLVD letters come from train (50) and val (9), never test.
+- **Output:** `gate.json`, once, last of the job's files. It holds the admitted entries (hashed), the G1 targets (hashed), the letter check and the fingerspelling name list on the fresh set (hashed).
+- **No sentence-level read:** no back-translator is loaded, and the store wrapper refuses every `round20/` key but the gate's own inputs.
+- **Cost:** about 4.6–5.3 L40S-hours, $5–6. It may run beside W5 ($5.45/h in all).
+
+**Section 5's D20 read (X1–X3) is replaced** by the stacked read on fresh sentences (`reports/stacked_read_rule.md`, a draft). D20 informed the n't → not fix, so D20 cannot test it. The vocabulary enters as one lever, V, read on 359 FLORES dev sentences no instrument has read.

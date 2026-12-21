@@ -7133,3 +7133,25 @@ Report: `reports/release_licence_audit.md`. Read-only, plus one write-once objec
 - **Draft comparison rule:** in the report, not declared. It needs an accuracy precondition, then 24 fresh draws (101–124) on D20-free at predicted timing. The selector passes if it is non-inferior on v1's likelihood margin (−0.024 nats) and on BLEU (−0.50), with the v2 spotting guard. That costs about 84 L40S hours, roughly \$72–93.
 
 **A full How2Sign + ASLLRP retrain:** tokenizer, prior and selector together come to about 90–130 L40S hours, \$80–140. The quality risk is unmeasured: YouTube-ASL has never been ablated for composed words, and Sem-Lex's addition was worth +0.19 BLEU [−0.07, +0.48]. Nothing is started.
+
+### Vocabulary gate job and the stacked read: built, rule a draft (2026-12-21)
+
+Branch `stacked-read`, based on `integration-post-w5`. Nothing has run on a pod.
+
+**Gate job** (`scripts/vocab_gate.py`, `runpod/fleet/vocab_gate.sh`; `reports/vocab_expansion.md` section 7). A GPU measurement of G0–G4 under the fixed thresholds.
+- **Entries:** 966, each with 16 fresh samples (draw 200), read by v3d and v2.
+- **Output:** `round20/vocab-gate/gate.json`, written once. It holds the hashed admitted list, the G1 targets, the letter check and the fingerspelling name list.
+- **No sentence-level read:** it loads no back-translator and refuses every composed read's key.
+- **Cost:** about 5 L40S-hours, $5–6. It can run beside W5 ($5.45/h in all) once reviewed.
+
+**Stacked read** (`scripts/stacked_read.py`, `runpod/fleet/stacked_read.sh`). Rule: `reports/stacked_read_rule.md`, a **DRAFT**, not declared.
+- **Base:** W5's adopted arm, else the official form.
+- **Levers:** F (W2(b)'s verdict), C (the levers-2-and-3 re-read) and V (`gate.json`). Each is mechanical from its stored verdict, and the plan refuses until all are stored.
+- **Sentences:** How2Sign val has no instrument-fresh row outside D20, the rater draw, C20 and the reserve (the 1,000 and the 300 were read by v1). The draft therefore uses the 359 FLORES-200 dev sentences of 2M-Flores-ASL that no instrument read (set `ffc1449c…`). They are out of domain; the rule states the limits.
+- **Draws:** 24 fresh (201–224), three groups of 8 for consensus.
+- **Primary:** v1 margin over blank at predicted timing, stacked minus base: non-inferiority at −0.015 nats, then superiority.
+- **Guards:** BLEU (−0.50), v2 spotting (−0.02), the sentence-specific margin (−0.015) and W5's wrist floor.
+- **Also reported:** the coverage second read, and a per-lever ablation (report only).
+- **Cost:** about 120–135 L40S-hours, $130–150.
+
+**Found while building:** `w2b_finger_read.last_modified` calls `store.s3()`, but on R2 `s3` is a property (the client). The declared W2(b) job's `plan` step would stop with a TypeError on its pods. Fix it on main before W2(b) launches; the rule file is unchanged by such a fix.
