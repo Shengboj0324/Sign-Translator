@@ -3,21 +3,26 @@
 #
 #   SMOKE=1 bash runpod/fleet/tok_rt_read.sh                            the smoke only: 5 c02 train clips (and the first 5 D20 sentences' stored words) through every build, form and instrument
 #   TOK_DECLARED=<sha256 of reports/tok_rt_rule.md> bash runpod/fleet/tok_rt_read.sh     the smoke, then D20
-#   RERUN_CAUSE="<what was wrong, what the new code changes>"     needed after any void or any declared v1 artifact under $D/partial/ (written once); a rerun's v1 must reproduce its first forms
+#   RERUN_CAUSE="<what was wrong, what the new code changes>"     needed after any void or any seen v1 read (its artifacts under $D/partial/, a start marker under $D/started/, a declared
+#                                                                 job's log under $D/logs/), written once; a rerun is the same code in the same environment record and its v1 reproduces its first forms
+#   ABANDONED_RUNS="<UTC> ..."     runs whose v1 start marker has no log because their pod is gone (a marker without a log may still be running: preflight refuses it otherwise)
 #   TOK_DECLARED=<sha> RECOVER_FROM=partial/<UTC> bash runpod/fleet/tok_rt_read.sh     v1's first read is complete there: merge, check and verdict from its stored forms, no v1 re-read;
-#                                                                                       the parent and mirror are read fresh only if that run holds no report of theirs
+#                                                                                       (the earliest complete run). The parent and the mirror are read fresh only if no partial/ run
+#                                                                                       holds any artifact of theirs; else the first standing report is reused, or it is carried failed or void
 #
 # Request ONE NVIDIA L40S (the stored reads were read on one; `inputs` refuses any other type), at most $5/h all in. BUDGET_SECONDS (default 3 h) is checked before every spending step. Every step has
 # its own timeout (reads READ_TIMEOUT 1 h, builds BUILD_TIMEOUT 1 h, control CONTROL_TIMEOUT 15 min, merge, check and verdict MERGE_TIMEOUT 10 min each, every upload UPLOAD_TIMEOUT 10 min, each plus a
 # 60 s kill grace). True worst case: a read started just under the budget runs 1 h more, then control or merge and check, the verdict and the uploads: about 4.5-5 h, about $5.00-5.55 at $1.11/h.
 # Estimated (not measured on a pod): builds 20-25 min (6 processes), about 40 min of reads per instrument, about 3 h and $2.60-3.90 in all; v1 and the parent finish by about 2.2 h, so the budget would
-# cut the mirror (report only) first. A full run refuses unless TOK_DECLARED is the SHA-256 of the committed, declared rule.
+# cut the mirror (report only; the parent decides condition 4) first. A full run refuses unless TOK_DECLARED is the SHA-256 of the committed, declared rule.
 # Builds first (monocular, official composition, oracle draws 1-4; BUILD_PROCS at a time): a build whose control misses voids the whole read (status 3), nothing is read. Then v1 reads first. Per
 # instrument: its control forms, then its control (a miss voids that instrument's read, status 3, and no new form follows on it), then the new forms, merge and check.
 # A void v1 stops the job (status 3): v1 decides, so nothing follows. A void or failed parent or mirror is recorded and the job goes on; the verdict names it, and the job ends with status 3 (void) or 1
 # (failed) after uploading. Built states stay on this pod's disk ($W/built, $W/smoke-built) and are never uploaded; their indexes (hashes, rows, controls) are. The pod is deleted after the job.
 # Outputs are write-once under $D; a failure (a void or failed build included) uploads the work so far to $D/partial/<UTC>/ only. Preflight refuses if any key stands under $D outside smoke/,
-# partial/, logs/ and void/. Ends with TOK-RT-READ-DONE <status> (0 done, 1 failed, 2 the smoke stopped the job, 3 a read is void: do not retry).
+# partial/, logs/, void/ and started/. Before v1's first new form the job writes the write-once marker $D/started/v1-<digest>-<UTC>.json (a second pod refuses while it stands).
+# Outcome figures (BLEU, NLL, ΔO, ΔR, q) are never printed: stdout and the log carry counts and status only; the numbers stay in the reports. The log is $D/logs/smoke-<UTC>.log until the
+# declared rule's preflight passes, then $D/logs/<UTC>.log (a declared job's log counts as a seen v1 read). Ends with TOK-RT-READ-DONE <status> (0 done, 1 failed, 2 the smoke stopped the job, 3 a read is void: do not retry).
 [ -f "${R2ENV:-/root/r2env.sh}" ] && source "${R2ENV:-/root/r2env.sh}"
 export PATH=${VENV_BIN:-/root/venv/bin}:$PATH
 THREADS=${THREADS:-8}
@@ -45,6 +50,7 @@ MIN_FREE_GB=${MIN_FREE_GB:-20}
 MODEL=$W/model.json
 LOG=$W/tok_rt_read.log
 STARTED=$(date +%s)
+LOGKEY=smoke-$TS          # becomes $TS once the declared rule's preflight passes
 COMMON="--device $DEV --threads $THREADS --instrument-cache $W/instrument --nll-group 4"
 PARTS_LIST="monocular official oracle:1 oracle:2 oracle:3 oracle:4"
 
@@ -76,7 +82,7 @@ finish() {
   if [ "$status" != 0 ] && [ -d "$W/out" ]; then
     timeout -k 60 "$UPLOAD_TIMEOUT" python $T upload --partial --out-dir "$W/out" --prefix "$D/partial/$TS" || alert "partial upload failed"
   fi
-  timeout -k 60 "$UPLOAD_TIMEOUT" python $T upload-log --file "$LOG" --key "$D/logs/$TS.log" || echo "ALERT log upload failed"
+  timeout -k 60 "$UPLOAD_TIMEOUT" python $T upload-log --file "$LOG" --key "$D/logs/$LOGKEY.log" || echo "ALERT log upload failed"
   echo "TOK-RT-READ-DONE $status"
   exit "$status"
 }
@@ -122,6 +128,9 @@ instrument() {
   [ "$control" != 3 ] || { alert "$name: the control failed: its read is void, do not retry"; return 3; }
   [ "$control" = 0 ] || { alert "$name: the control did not run"; return 1; }
   guard || return 1
+  if [ "$name" = v1 ] && [ -z "$smoke" ]; then          # the write-once start marker, before v1's first new form: a second pod refuses while it stands
+    run start --prefix "$D" --run "$TS" --rerun-file "$R/rerun.json" || { alert "v1: the start marker refused"; return 1; }
+  fi
   run_read --instrument "$name" --forms new --built "$built" --out-dir "$dir" --resume $smoke $COMMON || { alert "$name: the new forms failed"; return 1; }
   if [ "$name" = v1 ] && [ -z "$smoke" ]; then          # a rerun's v1 against its first stored forms (rerun.json): a miss voids v1; else the first forms are used
     run_in "$CONTROL_TIMEOUT" first-forms --out-dir "$dir" --rerun-file "$R/rerun.json" --void-prefix "$D/void"
@@ -161,10 +170,11 @@ if [ -n "${RECOVER_FROM:-}" ]; then
   # v1's first read is complete under $D/$RECOVER_FROM: it stands. Its stored forms are merged, checked and decided; v1 is not read again
   run recover --plan --from "$RECOVER_FROM" --prefix "$D" --final-key "$D/verdict.json" --declared-sha "$TOK_DECLARED" --out-dir "$R" --missing-file "$W/missing.txt" \
     || { alert "recover refused"; done_ 1; }
+  LOGKEY=$TS
   voids=()
   fails=()
   missing=$(cat "$W/missing.txt")
-  if [ -n "$missing" ]; then                            # report only: read fresh, and a void or failed one is named in the verdict
+  if [ -n "$missing" ]; then                            # no artifact of theirs anywhere: read fresh (the parent decides condition 4, the mirror is report only); a void or failed one is named
     builds "$W/built" "$R/build-fresh" "" ""
     status=$?
     for name in $missing; do
@@ -187,7 +197,11 @@ if [ -n "${RECOVER_FROM:-}" ]; then
 fi
 cause=()
 [ -n "${RERUN_CAUSE:-}" ] && cause=(--rerun-cause "$RERUN_CAUSE")
-run preflight --final-key "$D/verdict.json" --void-prefix "$D/void" --prefix "$D" --out-dir "$R" --declared-sha "$TOK_DECLARED" ${cause[@]+"${cause[@]}"} || { alert "preflight refused"; done_ 1; }
+abandoned=()
+[ -n "${ABANDONED_RUNS:-}" ] && read -r -a abandoned <<< "$ABANDONED_RUNS" && abandoned=(--abandoned-run "${abandoned[@]}")
+run preflight --final-key "$D/verdict.json" --void-prefix "$D/void" --prefix "$D" --out-dir "$R" --declared-sha "$TOK_DECLARED" ${cause[@]+"${cause[@]}"} ${abandoned[@]+"${abandoned[@]}"} \
+  || { alert "preflight refused"; done_ 1; }
+LOGKEY=$TS
 builds "$W/built" "$R/build" "" "--void-prefix $D/void"
 status=$?
 if [ "$status" != 0 ]; then

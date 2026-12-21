@@ -15,7 +15,7 @@ Stored reads already answer part of it at true length: real monocular, nearest f
 - **Clips.** D20's 500 sentences. C20, the reserve and How2Sign test are not read, and neither is c00. The list is `s2_lib`'s pinned D20. Oracle word records come only from the train records of `asllvd-text-v1`, `rit-text-r6` and `wlasl-text-r6` (`parent_controls.check_word_record`). ASL Citizen and STEM Wiki are not read.
 - **Tokenizer.** d2, step 5000 (`021ee00a`), no gains. Every form uses nearest-valid fill: each untracked frame of a joint holds its nearest tracked value (`tok_v1` `v0_nearest_fill`).
 - **Predicted length.** Each sentence's predicted frames: max(1, round(predicted seconds × 24)), with predicted seconds from the token count (pin −0.083, 0.3691, n 18,289). This is a10's `blank@predicted` length. On D20 it must equal the stored a10 shard's `frames_blank_predicted` on every clip, or the build stops.
-- **Instruments.** v1 (`2e3ded3f`, step 9,000) decides. The parent (`f1ff9446`, step 76,000) and the mirror (`1a996cfc`, step 9,000) report.
+- **Instruments.** v1 (`2e3ded3f`, step 9,000) decides. The parent (`f1ff9446`, step 76,000) decides condition 4 (its ΔO direction) and nothing else. The mirror (`1a996cfc`, step 9,000) is report only.
 
 | Code | Form | Length | Role |
 |---|---|---|---|
@@ -106,13 +106,29 @@ Candidate and closed cannot both hold: the first needs ΔO's point at or below �
 ## Voids, failures and alerts
 
 - **v1.** A void, failed or alerted v1 read decides nothing. A merge alert is either fewer than 475 shared clips or blank reading at or above real two-view.
-- **Parent and mirror.** A void, failed or alerted parent or mirror read is reported as such and changes nothing else. A parent without a usable read fails condition 4.
-- **Reading twice: the first v1 read stands.** A declared v1 artifact under `partial/` counts as seen: any v1 form of a new form, v1's `control.json`, `report-v1.json` or `verdict.json`. Smoke runs and the other instruments' files do not count.
-  - **A complete first v1 read** (every form, with its passed control, of one code digest, one rule and one environment) is never read again, with or without a cause. The preflight refuses every rerun. `recover --from partial/<UTC>` (the job's `RECOVER_FROM`), run with the code that read them, merges, checks and decides from those stored v1 forms alone, with no re-read, and writes the final verdict. The parent and the mirror are report only: their reports from that run are used if they stand, and they are read fresh if not.
-  - **An incomplete first v1 read** allows a rerun only with a recorded cause (`--rerun-cause`, the job's `RERUN_CAUSE`), written once to `rerun.json` and uploaded with the read. The rerun must be the first forms' code in their environment (the same GPU type), or the preflight refuses. Its v1 must reproduce every stored first v1 form: every per-clip NLL within 1e-4, and corpus BLEU identical to 4 places. Any form beyond that voids the read. Otherwise the stored first forms are the ones used, and the fresh ones are kept beside them.
+- **Parent.** The parent decides condition 4. A void, failed or alerted parent read is reported as such and fails condition 4; it changes nothing else.
+- **Mirror.** Only the mirror is report only. A void, failed or alerted mirror read is reported as such and changes nothing.
+- **Reading twice: the first v1 read stands.** A v1 read counts as seen if any of these stand under `round20/tok-rt-read/`:
+  - a declared v1 artifact under `partial/`: any v1 form of a new form, v1's `control.json`, `report-v1.json` or `verdict.json`;
+  - a v1 start marker under `started/`;
+  - a declared job's log under `logs/`.
+
+  Smoke runs, smoke logs (`logs/smoke-<UTC>.log`) and the other instruments' files do not count. Neither do the v1 copies a recovery made, which its run marks with `recovered-from.json`.
+  - **Start marker.** Before v1's first new form is read, the job writes the write-once marker `started/v1-<code digest>-<UTC>.json`, holding the code digest, the rule's SHA-256 and the environment record (Python, torch, transformers, tokenizers, GPU).
+  - **Logs.** Neither stdout nor the job log carries an outcome figure: no BLEU, NLL, ΔO, ΔR or q, only counts and status. The figures stay in the reports. A job logs to `logs/smoke-<UTC>.log` until the declared rule's preflight passes, and to `logs/<UTC>.log` from then on.
+  - **One pod at a time.** A start marker whose run has no `logs/<UTC>.log` may still be running. The preflight refuses it unless that run is named abandoned (`--abandoned-run`, the job's `ABANDONED_RUNS`), with a cause. The marker step refuses if any other marker stands that its preflight did not see, both before and after it writes its own.
+  - **A complete first v1 read** (every form, with its passed control, of one code digest, one rule and one environment record) is never read again, with or without a cause. The preflight refuses every rerun. `recover --from partial/<UTC>` (the job's `RECOVER_FROM`) must name the earliest complete run and be run with the code that read it. It merges, checks and decides from those stored v1 forms alone, with no re-read, and writes the final verdict.
+  - **The parent and the mirror in a recovery.** Every `partial/` run is scanned, and only an instrument with no artifact of any kind is read fresh. An artifact is any form, control or report, or this code's void marker. Otherwise:
+    - its earliest report, if it stands (declared, this code and rule, its control passed, no alert), is reused;
+    - an alerted or otherwise not standing earliest report is carried as failed;
+    - a void marker or a missed control is carried as void;
+    - forms or controls without a report are carried as failed.
+
+    A later recovery reuses the same first reports and never reads again. A recovery that fails uploads only to `partial/<UTC>/`, marked with `recovered-from.json`. Its copies of v1's forms are never a source or a first read, and its copied reports are not the instruments' own.
+  - **An incomplete first v1 read** allows a rerun only with a recorded cause (`--rerun-cause`, the job's `RERUN_CAUSE`), written once to `rerun.json` and uploaded with the read. The rerun must use the same code in the same environment record (Python, torch, transformers, tokenizers, GPU) as the first forms, and as every start marker, or the preflight refuses. With no forms stored, a start marker alone still requires its code and environment record. Its v1 must reproduce every stored first v1 form: every per-clip NLL within 1e-4, and corpus BLEU identical to 4 places. Any form beyond that voids the read. Otherwise the stored first forms are the ones used, and the fresh ones are kept beside them.
   - A declared v1 report or verdict under `partial/` without its complete forms refuses any rerun: nothing could reproduce it.
   - **Voids.** After any void marker a rerun also needs a recorded cause, and this code's own void refuses outright.
-  - **Finished reads.** The preflight refuses if any key stands under `round20/tok-rt-read/` outside `smoke/`, `partial/`, `logs/` and `void/`: a finished or uploaded read is never read again.
+  - **Finished reads.** The preflight refuses if any key stands under `round20/tok-rt-read/` outside `smoke/`, `partial/`, `logs/`, `void/` and `started/`: a finished or uploaded read is never read again.
 
 ## Report only
 
@@ -121,7 +137,7 @@ These decide nothing:
 - O4 − O2: the neutral decode path versus the round trip;
 - R5 − R4 and O3 − O2;
 - R3 − R1: predicted against true timing;
-- every parent and mirror figure;
+- every mirror figure, and every parent figure except its ΔO direction (condition 4);
 - each form's BLEU and margin over its own blank;
 - the stored a4 figure for the official form at true length.
 

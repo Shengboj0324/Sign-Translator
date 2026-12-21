@@ -19,7 +19,7 @@
 - parent: ``d1..d4_oracle_stored`` against parent-controls' stored parent forms;
 - mirror: ``d1..d3_oracle_stored`` against parent-controls' stored mirror forms (draw 4 has none: read, not compared).
 
-**Order and voids.** v1 reads first and decides. A void v1 decides nothing. A void or failed parent leaves v1's outcome but the candidate condition on the parent's direction cannot be met. The mirror is report only.
+**Order and voids.** v1 reads first and decides. A void v1 decides nothing. The parent decides condition 4 (its ΔO direction) and nothing else: a void, failed or alerted parent leaves v1's outcome, but condition 4 cannot be met. Only the mirror is report only.
 
 **Smoke** (``--smoke-train 5``): references and real monocular from 5 c02 train clips; the oracle and the official composition from the first 5 D20 sentences' stored words (no D20 clip or reference is read), as ``parent_controls``' smoke composed. Every build control runs in the smoke against the stored rows of those 5 sentences. The instrument controls compare nothing in a smoke, and say so.
 
@@ -365,14 +365,12 @@ def finish_build(store, args, part: str, index: dict, misses: list[str]) -> int:
     index.setdefault("notes", [])
     P.write_report_once(built / "index.json", index)
     P.write_report_once(Path(args.summary_file), index)
-    print(json.dumps(dict(build=part_dir(part, args.draw), clips=len(index.get("rows", [])), misses=misses[:10], reproduced=not misses)), flush=True)
-    for note in index["notes"]:
-        print(f"ALERT (non-gating) {note}", flush=True)
+    print(json.dumps(dict(build=part_dir(part, args.draw), clips=len(index.get("rows", [])), misses=len(misses), notes=len(index["notes"]), reproduced=not misses)), flush=True)      # counts only: misses and notes stay in the index
     if not misses:
         return 0
     if index["declared_read"]:
         void_marker(store, args.void_prefix, f"build-{part_dir(part, args.draw).replace('/', '-')}", dict(misses=misses))
-    print(f"ALERT the {part_dir(part, args.draw)} build does not reproduce its stored rows: {misses[:10]}. The read is void: nothing is read, no retry", flush=True)
+    print(f"ALERT the {part_dir(part, args.draw)} build does not reproduce its stored rows ({len(misses)} misses, in its index). The read is void: nothing is read, no retry", flush=True)
     return 3
 
 
@@ -801,7 +799,7 @@ def run_read(args) -> int:
                       valid_frame_share=[R.valid_frame_share(s) for s in states], part_validity={part: [v[part] for v in validity] for part in R.PARTS},
                       build_seconds=round(built - started, 2), read_seconds=round(time.time() - built, 2), peak_rss_bytes=P.peak_rss_bytes(), gpu_peak_reserved_bytes=P.gpu_peak_reserved_bytes())
         P.write_report_once(out_dir / f"form-{name}.json", report)
-        print(json.dumps({f"{args.instrument}:{name}": dict(clips=len(kept), bleu=M.bleu_ci_fast(raw["hypotheses"], report["references"])[0], read_seconds=report["read_seconds"])}), flush=True)
+        print(json.dumps({f"{args.instrument}:{name}": dict(clips=len(kept), read_seconds=report["read_seconds"])}), flush=True)      # no figure: the numbers stay in the form
         del states, raw
     return 0
 
@@ -861,7 +859,7 @@ def run_control(args) -> int:
         result = dict(instrument=args.instrument, control="not applicable: a smoke reads train clips; nothing compared", reproduced=True, smoke=True, code_digest=code_digest(), rule_sha256=rule_sha256(), environment=P.environment())
         if not (out / "control.json").exists():
             P.write_report_once(out / "control.json", result)
-        print(json.dumps(result), flush=True)
+        print(json.dumps(dict(instrument=args.instrument, control="smoke", reproduced=True)), flush=True)
         return 0
     digest, place = P.check_same_run(reads, f"{args.instrument}'s control forms")
     stored = W.stored_for(args.instrument, store)
@@ -875,13 +873,13 @@ def run_control(args) -> int:
     result = dict(instrument=args.instrument, stored=rows, added=more, misses=misses + more_misses, reproduced=not (misses + more_misses), code_digest=digest, rule_sha256=rule_sha256(), environment=place)
     if not (out / "control.json").exists():
         P.write_report_once(out / "control.json", result)
-    print(json.dumps(result, default=str), flush=True)
+    print(json.dumps(dict(instrument=args.instrument, reproduced=result["reproduced"], misses=len(result["misses"]))), flush=True)      # counts only: the rows stay in control.json
     if result["reproduced"]:
         return 0
     key = f"{args.void_prefix.rstrip('/')}/{args.instrument}-{digest}.json"
     if not store.exists(key):
         store.put(key, json.dumps(dict(kind=f"{PROBE}-void", instrument=args.instrument, code_digest=digest, environment=place, control=result), indent=1, sort_keys=True, default=str).encode())
-    print(f"ALERT {args.instrument}'s control forms do not reproduce their stored reads: {result['misses'][:10]}. Its read is void: no new form follows on it, no retry", flush=True)
+    print(f"ALERT {args.instrument}'s control forms do not reproduce their stored reads ({len(result['misses'])} misses, in control.json). Its read is void: no new form follows on it, no retry", flush=True)
     return 3
 
 
@@ -1080,7 +1078,7 @@ def merge_instrument(out_dir: Path, instrument: str, output_file, place: dict | 
                   clips=dict(list=len(first["signs"]), shared=len(shared)), measures=measures, levels=levels_of(reads), control=control, alerts=alerts,
                   resources={n: {k: r.get(k) for k in ("read_seconds", "build_seconds", "peak_rss_bytes", "gpu_peak_reserved_bytes")} for n, r in all_reads.items()})
     L.write_once(None, None, output_file, report)
-    print(json.dumps(dict(merged=str(output_file), instrument=instrument, shared=len(shared), delta_r=rounded(measures["delta_r"]["likelihood"]), delta_o=rounded(measures["delta_o"]["likelihood"]), alerts=alerts)), flush=True)
+    print(json.dumps(dict(merged=str(output_file), instrument=instrument, shared=len(shared), alerts=len(alerts))), flush=True)      # no figure: the measures stay in the report
     return 0
 
 
@@ -1170,7 +1168,7 @@ def write_verdict(report_paths, void, failed, builds, output_file, extra: dict |
                    instruments=instruments, display=rounded(instruments), void=void, failed=failed, alerted=alerted, notes=notes,
                    outcome=result if declared else dict(decision=None, reason="a smoke: plumbing only", would_be=result.get("decision")), **(extra or {}))
     L.write_once(None, None, output_file, summary)
-    print(json.dumps(rounded(summary["outcome"]), default=str), flush=True)
+    print(json.dumps(dict(verdict=str(output_file), declared_read=declared, reports=len(reports), void=len(void), failed=len(failed), alerted=len(alerted))), flush=True)      # no outcome: it stays in the verdict
     return 0
 
 
@@ -1198,8 +1196,8 @@ def check_report(path) -> int:
     if report.get("declared_read") and not (report.get("control") or {}).get("reproduced"):
         problems.append("a declared read without its passed control")
     for line in problems:
-        print(f"ALERT {line}", flush=True)
-    print(json.dumps(dict(problems=problems)), flush=True)
+        print(f"ALERT {line}", flush=True)                # alerts are counts and states (shared clips; blank at or above real), never a measure
+    print(json.dumps(dict(problems=len(problems))), flush=True)
     return 3 if problems else 0
 
 
@@ -1212,7 +1210,7 @@ def check_voids(store, void_prefix: str, digest: str) -> None:
             raise SystemExit(f"{key}: this code's read is void; a rerun needs new code")
 
 
-KEPT_FOLDERS = ("smoke", "partial", "logs", "void")         # the only folders under the read's prefix that a fresh full read may find
+KEPT_FOLDERS = ("smoke", "partial", "logs", "void", "started")         # the only folders under the read's prefix that a fresh full read may find
 
 
 FIRST_NLL_TOLERANCE = 1e-4          # a rerun's v1 forms against the first stored ones: per-clip NLL, every column
@@ -1226,14 +1224,44 @@ def body_of(store, key: str) -> dict:
         raise SystemExit(f"{key}: unreadable; nobody can tell whether v1 was read there")
 
 
+def recovered_runs(store, base: str) -> dict:
+    """Runs under ``partial/`` left by a recovery that failed (``d20/recovered-from.json``): {run: the files it copied, relative to its d20/}. Their v1 forms are
+    copies, never a source or a first read; the reports it copied are not the instruments' own."""
+    root, out = f"{base}partial/", {}
+    for key in store.list(root):
+        parts = key[len(root):].split("/")
+        if len(parts) == 3 and parts[1:] == ["d20", "recovered-from.json"]:
+            out[parts[0]] = set(body_of(store, key).get("copied", []))
+    return out
+
+
+def started_markers(store, base: str) -> list[dict]:
+    """Every v1 start marker (``started/v1-<digest>-<run>.json``, written before v1's first new form is read), with its run and whether that run's log stands."""
+    out = []
+    for key in store.list(f"{base}started/"):
+        name = key.rsplit("/", 1)[1]
+        if not (name.startswith("v1-") and name.endswith(".json")) or name.count("-") != 2:
+            raise SystemExit(f"{key}: not a start marker this code wrote")
+        body = body_of(store, key)
+        run = name[:-len(".json")].split("-")[2]
+        out.append(dict(key=key, run=run, code_digest=body.get("code_digest"), environment=body.get("environment"), logged=store.exists(f"{base}logs/{run}.log")))
+    return out
+
+
+def declared_logs(store, base: str) -> list[str]:
+    """Logs of jobs that passed the declared rule's check (a smoke-only job logs as ``logs/smoke-<UTC>.log``): each may have read v1, so each counts as seen."""
+    return [k for k in store.list(f"{base}logs/") if not k.rsplit("/", 1)[1].startswith("smoke-")]
+
+
 def partial_v1(store, base: str) -> dict:
     """Every declared v1 artifact a failed or stopped run left under ``partial/<UTC>/d20/``, by run: v1's forms (``forms``, every form, controls included),
     its control (``control``), its report (``report``) and the verdict (``verdict``). Smoke runs (``smoke-<UTC>/``) and other instruments' files are not v1's read."""
     root = f"{base}partial/"
     runs: dict = {}
+    copies = recovered_runs(store, base)
     for key in store.list(root):
         parts = key[len(root):].split("/")
-        if len(parts) < 3 or parts[1] != "d20":
+        if len(parts) < 3 or parts[1] != "d20" or parts[0] in copies:
             continue
         run, rest = parts[0], "/".join(parts[2:])
         slot = runs.setdefault(run, dict(forms={}, control=None, report=None, verdict=None))
@@ -1276,11 +1304,13 @@ def first_forms(runs: dict) -> dict:
     return out
 
 
-def check_rerun(store, prefix: str, void_prefix: str, digest: str, cause: str | None, out: Path, place: dict) -> None:
+def check_rerun(store, prefix: str, void_prefix: str, digest: str, cause: str | None, out: Path, place: dict, abandoned=()) -> None:
     """Before a full read. Nothing stands under the prefix outside smoke/, partial/, logs/ and void/, and this code's read was never voided. The first v1 read
     stands: a complete one under partial/ refuses any rerun, cause or not (``recover`` finishes it); a v1 report or verdict without its complete forms refuses
     too. After any void or any seen v1 artifact, a cause is needed, written once to ``out/rerun.json`` (uploaded with the read); with first v1 forms seen, the
-    rerun must be of their code and environment, and ``first-forms`` holds it to them."""
+    rerun must be of their code and environment, and ``first-forms`` holds it to them. A v1 start marker counts as a seen v1 read: a cause, and the marker's code
+    and environment record; a marker whose run has no log may still be running (another pod), so it refuses unless that run is named ``abandoned``. A declared
+    job's log counts as seen too."""
     base = prefix.rstrip("/") + "/"
     stray = [k for k in store.list(base) if k[len(base):].split("/", 1)[0] not in KEPT_FOLDERS]
     if stray:
@@ -1296,17 +1326,52 @@ def check_rerun(store, prefix: str, void_prefix: str, digest: str, cause: str | 
     orphans = [k for slot in runs.values() for k in (slot["report"], slot["verdict"]) if k]
     if orphans:
         raise SystemExit(f"{orphans[0]}: a declared v1 report or verdict stands without its complete forms; nothing can reproduce it, so nothing reads v1 again")
+    markers = started_markers(store, base)
+    running = [m["run"] for m in markers if not m["logged"] and m["run"] not in abandoned]
+    if running:
+        raise SystemExit(f"v1's read started in run {running[0]} and that run has no log: it may still be running on another pod. Two pods never read v1 at once; "
+                         f"if its pod is gone, name it --abandoned-run {running[0]} (with a cause)")
     voided = store.list(void_prefix.rstrip("/") + "/")
-    seen = sorted(k for slot in runs.values() for k in seen_keys(slot))
+    seen = sorted([k for slot in runs.values() for k in seen_keys(slot)] + [m["key"] for m in markers] + declared_logs(store, base))
     if (voided or seen) and not cause:
         raise SystemExit(f"{len(voided)} void markers and {len(seen)} declared v1 artifacts under {base}: a rerun needs --rerun-cause (what was wrong, what the new code changes)")
     first = first_forms(runs)
     other = sorted(n for n, f in first.items() if f["code_digest"] != digest or f["environment"] != place)
     if other:
-        raise SystemExit(f"first v1 forms {other[:3]} were read by other code or in another environment: a rerun after them must be their code on their GPU type, so it can reproduce them")
+        raise SystemExit(f"first v1 forms {other[:3]} were read by other code or in another environment record: a rerun after them must be their code in their "
+                         "environment record (Python, torch, transformers, tokenizers, GPU), so it can reproduce them")
+    moved = [m["key"] for m in markers if m["code_digest"] != digest or m["environment"] != place]
+    if moved:
+        raise SystemExit(f"{moved[0]}: v1's read started under other code or another environment record; a rerun must be that code in that environment record "
+                         "(Python, torch, transformers, tokenizers, GPU)")
     if cause and not (out / "rerun.json").exists():
         P.write_report_once(out / "rerun.json", dict(kind=f"{PROBE}-rerun", cause=cause, voided=voided, declared_v1_seen=seen, first_forms={n: f["key"] for n, f in sorted(first.items())},
+                                                     started=[m["key"] for m in markers], abandoned=sorted(abandoned),
                                                      tolerance=dict(nll=FIRST_NLL_TOLERANCE, bleu_places=FIRST_BLEU_PLACES), code_digest=digest, rule_sha256=rule_sha256()))
+
+
+def run_start(args) -> int:
+    """Before v1's first new form: the write-once start marker ``started/v1-<digest>-<run>.json`` (code digest, rule, environment record). It refuses if any other
+    v1 marker stands that this run's preflight did not see (``rerun.json``): two pods never read v1 at once."""
+    from datetime import datetime, timezone
+    from train_text_to_motion import make_store
+    store = make_store(args.store)
+    base = args.prefix.rstrip("/") + "/"
+    plan = Path(args.rerun_file)
+    known = set(json.loads(plan.read_bytes()).get("started", [])) if plan.exists() else set()
+    key = f"{base}started/v1-{code_digest()}-{args.run}.json"
+    if store.exists(key):
+        raise SystemExit(f"{key} exists (write-once)")
+    others = [m["key"] for m in started_markers(store, base) if m["key"] not in known]
+    if others:
+        raise SystemExit(f"{others[0]}: another v1 read started after this run's preflight; two pods never read v1 at once")
+    store.put(key, json.dumps(dict(kind=f"{PROBE}-started", instrument="v1", run=args.run, code_digest=code_digest(), rule_sha256=rule_sha256(), environment=P.environment(),
+                                   started_utc=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")), indent=1, sort_keys=True).encode())
+    others = [m["key"] for m in started_markers(store, base) if m["key"] not in known and m["key"] != key]
+    if others:          # two pods that listed at the same moment: both stop
+        raise SystemExit(f"{others[0]}: another v1 read started at the same time; two pods never read v1 at once")
+    print(json.dumps(dict(started=key)), flush=True)
+    return 0
 
 
 def first_form_gap(first: dict, fresh: dict) -> list[str]:
@@ -1353,7 +1418,7 @@ def run_first_forms(args) -> int:
         key = f"{args.void_prefix.rstrip('/')}/v1-{code_digest()}.json"
         if not store.exists(key):
             store.put(key, json.dumps(dict(kind=f"{PROBE}-void", instrument="v1", code_digest=code_digest(), environment=P.environment(), first_forms=result), indent=1, sort_keys=True, default=str).encode())
-        print(f"ALERT v1's rerun does not reproduce its first stored forms: {misses[:10]}. Its read is void: no retry", flush=True)
+        print(f"ALERT v1's rerun does not reproduce its first stored forms ({len(misses)} misses, in first-forms.json). Its read is void: no retry", flush=True)
         return 3
     for name, key in sorted(firsts.items()):
         here = out / f"form-{name}.json"
@@ -1365,24 +1430,59 @@ def run_first_forms(args) -> int:
 
 
 def recover_source(store, prefix: str, source: str) -> tuple[str, dict]:
-    """The run under ``partial/`` whose v1 read is complete, of this code and rule: (its folder, its v1 artifacts)."""
+    """The earliest run under ``partial/`` whose v1 read is complete, of this code and rule: (its d20 folder, its v1 artifacts). A recovery's copies are never one."""
     base = prefix.rstrip("/") + "/"
     parts = source.strip("/").split("/")
     if len(parts) != 2 or parts[0] != "partial":
         raise SystemExit(f"--from {source}: partial/<UTC>")
-    slot = partial_v1(store, base).get(parts[1])
+    runs = partial_v1(store, base)
+    slot = runs.get(parts[1])
     if slot is None or not complete_v1(slot):
         raise SystemExit(f"{base}{source}: no complete declared v1 read (every form and its passed control, one code, rule and environment)")
+    earliest = min(run for run in runs if complete_v1(runs[run]))
+    if parts[1] != earliest:
+        raise SystemExit(f"{base}{source}: not the earliest complete v1 read (partial/{earliest}); only the first v1 read stands")
     if slot["control"]["code_digest"] != code_digest() or slot["control"]["rule_sha256"] != rule_sha256():
         raise SystemExit(f"{base}{source}: v1 was read by other code or under another rule; recover with that code")
     return f"{base}{source.strip('/')}/d20", slot
 
 
+def instrument_status(store, base: str, name: str, digest: str, rule: str) -> tuple[str, str | None]:
+    """How a recovery treats the parent or the mirror, from every partial run (a recovery's copied reports aside) and this code's void marker:
+    ('reuse', key) for its earliest report if that report stands (declared, this code and rule, its control passed, no alert); ('failed', None) if that report
+    is alerted or otherwise not standing, or if any of its forms or controls stand without a report; ('void', None) for its void marker or a missed control;
+    ('missing', None) only when it has no artifact of any kind: only then is it read fresh."""
+    root, copies = f"{base}partial/", recovered_runs(store, base)
+    reports, other, missed = [], [], False
+    for key in store.list(root):
+        parts = key[len(root):].split("/")
+        if len(parts) < 3 or parts[1] != "d20":
+            continue
+        rest = "/".join(parts[2:])
+        if rest == f"report-{name}.json":
+            if rest not in copies.get(parts[0], ()):
+                reports.append(key)
+        elif rest.startswith(f"{name}/"):
+            other.append(key)
+            if rest == f"{name}/control.json" and body_of(store, key).get("reproduced") is not True:
+                missed = True
+    if store.exists(f"{base}void/{name}-{digest}.json") or missed:
+        return "void", None
+    if reports:
+        key = min(reports)
+        body = body_of(store, key)
+        standing = body.get("declared_read") is True and body.get("code_digest") == digest and body.get("rule_sha256") == rule and not body.get("alerts") \
+            and (body.get("control") or {}).get("reproduced") is True
+        return ("reuse", key) if standing else ("failed", None)
+    return ("failed", None) if other else ("missing", None)
+
+
 def run_recover(args) -> int:
-    """Finish a read whose first v1 read is complete under ``partial/<UTC>/``, without reading v1 again. ``--plan``: the declared rule, nothing final standing,
-    then v1's stored forms and control, the stored parent and mirror reports (and the builds' summaries) of that run, copied to ``--out-dir``; the instruments with
-    no stored report are written to ``--missing-file`` (the job may read them fresh: they are report only). Then (no ``--plan``): v1's merge from its stored forms
-    in their own environment, its check, and the verdict, written once with its source."""
+    """Finish a read whose first v1 read is complete under ``partial/<UTC>/`` (the earliest such run), without reading v1 again. ``--plan``: the declared rule,
+    nothing final standing, then v1's stored forms and control copied to ``--out-dir`` (with ``recovered-from.json``, so a failed recovery's upload is never a
+    source), and each of the parent and the mirror by ``instrument_status``: its first standing report reused, carried void or failed, or (no artifact at all)
+    named in ``--missing-file`` for the job to read fresh. Then (no ``--plan``): v1's merge from its stored forms in their own environment record, its check,
+    and the verdict, written once with its source."""
     from train_text_to_motion import make_store
     P.check_pins()
     rule = check_declared(args.declared_sha)
@@ -1396,28 +1496,39 @@ def run_recover(args) -> int:
         raise SystemExit(f"{stray[0]} stands outside {', '.join(f'{f}/' for f in KEPT_FOLDERS)}: a read was finished or uploaded here (write-once)")
     root, slot = recover_source(store, args.prefix, args.source)
     if args.plan:
-        if (out / "v1").exists():
-            raise SystemExit(f"{out / 'v1'} exists: a recovery starts in a fresh --out-dir")
+        if (out / "v1").exists() or (out / "recovered-from.json").exists():
+            raise SystemExit(f"{out}: a recovery starts in a fresh --out-dir")
+        status = {name: instrument_status(store, base, name, code_digest(), rule) for name in INSTRUMENT_NAMES[1:]}
+        copied = [f"v1/{key.rsplit('/', 1)[1]}" for key in [*(f["key"] for f in slot["forms"].values()), slot["control"]["key"]]] \
+            + [f"report-{n}.json" for n, (st, _) in status.items() if st == "reuse"]
+        P.write_report_once(out / "recovered-from.json", dict(kind=f"{PROBE}-recovered-from", source=args.source, copied=sorted(copied), code_digest=code_digest(), rule_sha256=rule))
         for key in [*(f["key"] for f in slot["forms"].values()), slot["control"]["key"]]:
             path = out / "v1" / key.rsplit("/", 1)[1]
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(store.get(key))
-        missing = []
-        for name in INSTRUMENT_NAMES[1:]:
-            key = f"{root}/report-{name}.json"
-            body = body_of(store, key) if store.exists(key) else None
-            if body is not None and body.get("declared_read") is True and body.get("code_digest") == code_digest() and body.get("rule_sha256") == rule and not body.get("alerts") \
-                    and (body.get("control") or {}).get("reproduced") is True:
+        for name, (st, key) in status.items():
+            if st == "reuse":
                 (out / f"report-{name}.json").write_bytes(store.get(key))
-            else:
-                missing.append(name)
         for key in store.list(f"{root}/build/"):
             path = out / "build" / key.rsplit("/", 1)[1]
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(store.get(key))
-        Path(args.missing_file).write_text("".join(f"{n}\n" for n in missing))
-        print(json.dumps(dict(recover="planned", source=args.source, v1_forms=len(slot["forms"]), missing=missing)), flush=True)
+        plan = dict(source=args.source, status={n: st for n, (st, _) in status.items()}, reused={n: k for n, (st, k) in status.items() if st == "reuse"},
+                    void=[n for n, (st, _) in status.items() if st == "void"], failed=[n for n, (st, _) in status.items() if st == "failed"],
+                    missing=[n for n, (st, _) in status.items() if st == "missing"])
+        P.write_report_once(out / "recover-plan.json", plan)
+        Path(args.missing_file).write_text("".join(f"{n}\n" for n in plan["missing"]))
+        print(json.dumps(dict(recover="planned", source=args.source, v1_forms=len(slot["forms"]), status=plan["status"])), flush=True)
         return 0
+    plan = json.loads((out / "recover-plan.json").read_bytes())
+    if plan["source"] != args.source:
+        raise SystemExit(f"{out}/recover-plan.json is of {plan['source']}, not {args.source}")
+    fresh_void, fresh_failed = [v for v in args.void or [] if v], [v for v in args.failed or [] if v]
+    if any(n not in plan["missing"] for n in fresh_void + fresh_failed):
+        raise SystemExit(f"--void {fresh_void} --failed {fresh_failed}: only an instrument read fresh here can be named")
+    for name in INSTRUMENT_NAMES[1:]:
+        if (out / f"report-{name}.json").exists() and name not in plan["missing"] and name not in plan["reused"]:
+            raise SystemExit(f"{out}/report-{name}.json: {name} is {plan['status'][name]}; it is never read again")
     place = slot["control"]["environment"]
     status = merge_instrument(out / "v1", "v1", out / "report-v1.json", place)
     if status or check_report(out / "report-v1.json"):
@@ -1425,8 +1536,8 @@ def run_recover(args) -> int:
     reports = [out / f"report-{n}.json" for n in INSTRUMENT_NAMES if (out / f"report-{n}.json").exists()]
     builds = sorted(str(p) for folder in ("build", "build-fresh") for p in (out / folder).glob("*.json"))      # the first run's builds and any fresh ones
     source = dict(recovered=dict(source=args.source, v1_control=slot["control"]["key"], v1_forms={n: f["key"] for n, f in sorted(slot["forms"].items())},
-                                 note="v1 was not read again: its first complete read stands"))
-    return write_verdict([str(p) for p in reports], args.void or [], args.failed or [], builds, out / "verdict.json", source)
+                                 instruments=plan["status"], reused=plan["reused"], note="v1 was not read again: its first complete read stands"))
+    return write_verdict([str(p) for p in reports], plan["void"] + fresh_void, plan["failed"] + fresh_failed, builds, out / "verdict.json", source)
 
 
 def run_preflight(args) -> int:
@@ -1436,7 +1547,7 @@ def run_preflight(args) -> int:
     store = make_store(args.store)
     if store.exists(args.final_key):
         raise SystemExit(f"{args.final_key} exists: this read is finished (write-once)")
-    check_rerun(store, args.prefix, args.void_prefix, code_digest(), args.rerun_cause, Path(args.out_dir), P.environment())
+    check_rerun(store, args.prefix, args.void_prefix, code_digest(), args.rerun_cause, Path(args.out_dir), P.environment(), tuple(args.abandoned_run or ()))
     print(json.dumps(dict(preflight="clear", code_digest=code_digest(), rule_sha256=rule)), flush=True)
     return 0
 
@@ -1457,7 +1568,13 @@ def build_parser() -> argparse.ArgumentParser:
     pre.add_argument("--declared-sha", required=True)
     pre.add_argument("--prefix", required=True, help="the read's prefix: nothing may stand under it outside smoke/, partial/, logs/ and void/")
     pre.add_argument("--out-dir", required=True, help="where a rerun's cause is written once (uploaded with the read)")
-    pre.add_argument("--rerun-cause", help="after a void, or a declared v1 report or verdict under partial/: what was wrong and what the new code changes")
+    pre.add_argument("--rerun-cause", help="after a void or any seen v1 read (partial/ artifacts, a start marker, a declared job's log): what was wrong, what changes")
+    pre.add_argument("--abandoned-run", nargs="*", help="runs whose v1 start marker has no log because their pod is gone")
+    start = sub.add_parser("start", help="v1's write-once start marker, before its first new form")
+    start.add_argument("--store", default="r2")
+    start.add_argument("--prefix", required=True)
+    start.add_argument("--run", required=True)
+    start.add_argument("--rerun-file", required=True)
     build = sub.add_parser("build", help="states on local disk only; an index and a summary")
     build.add_argument("--store", default="r2")
     build.add_argument("--part", required=True, choices=PARTS)
@@ -1529,7 +1646,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
     return {"stored-check": run_stored_check, "inputs": run_inputs, "preflight": run_preflight, "build": run_build, "read": run_read, "control": run_control,
-            "merge": run_merge, "verdict": run_verdict, "check": run_check, "first-forms": run_first_forms, "recover": run_recover, "upload": P.run_upload, "upload-log": W.run_upload_log}[args.command](args)
+            "merge": run_merge, "verdict": run_verdict, "check": run_check, "first-forms": run_first_forms, "recover": run_recover, "start": run_start, "upload": P.run_upload, "upload-log": W.run_upload_log}[args.command](args)
 
 
 if __name__ == "__main__":

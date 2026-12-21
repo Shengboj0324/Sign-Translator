@@ -203,7 +203,7 @@ Levels: mono nearest 2.653 / +0.0410; mono round trip 2.391 / +0.0242; two-view 
 - Never C20, the reserve, How2Sign test or c00. ASL Citizen and STEM Wiki are refused by name.
 
 **Code** (built on its own branch; needs line-by-line review and an independent reviewer before any pod, per the project rules):
-- `scripts/tok_rt_read.py`: subcommands `stored-check | inputs | preflight | build | read | control | merge | verdict | check | upload | upload-log`. It reuses `path_read.py`'s read, `tok_v1.cap_form`, `parent_controls`' oracle builder (nearest, round-trip and no-quantiser fills; predicted and true length) and `w3_read.py`'s three-instrument loop and controls.
+- `scripts/tok_rt_read.py`: subcommands `stored-check | inputs | preflight | build | read | control | start | merge | verdict | check | upload | upload-log | first-forms | recover`. It reuses `path_read.py`'s read, `tok_v1.cap_form`, `parent_controls`' oracle builder (nearest, round-trip and no-quantiser fills; predicted and true length) and `w3_read.py`'s three-instrument loop and controls.
 - Job file `runpod/fleet/tok_rt_read.sh`, modelled on `w3_read.sh`: v1 first, budget guard, write-once outputs under `round20/tok-rt-read/`, and `TOK_DECLARED` set to the SHA-256 of the committed rule file `reports/tok_rt_rule.md`.
 
 **Commands** (after code review, the rule committed and the clock-stamped declaration):
