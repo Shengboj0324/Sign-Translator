@@ -66,6 +66,16 @@ RENDER_SETTINGS = dict(
     lashes=dict(roughness=.8, specular=.1, alpha_threshold=.5), eye=dict(roughness=.3, specular=.25),
 )
 DEFAULT_OPTIONS = dict(face_baseline="clip_median", hinge_twist=True, drive_legs=False, lossless=False)
+
+
+def render_options_for(*, face_baseline: str = "clip_median", hinge_twist: bool = True, drive_legs: bool = False,
+                   lossless: bool = False, face_baseline_file_sha256: str | None = None) -> dict:
+    """The options a render's settings hash covers, as :func:`main` builds them: :data:`DEFAULT_OPTIONS` by default, and the
+    face baseline file's SHA-256 only when one is given (so a render without one hashes as it always did)."""
+    out = dict(face_baseline=face_baseline, hinge_twist=hinge_twist, drive_legs=drive_legs, lossless=lossless)
+    if face_baseline_file_sha256 is not None:
+        out["face_baseline_file_sha256"] = face_baseline_file_sha256
+    return out
 ACCEPTANCE = {"upper_arm": 5., "forearm": 5., "finger": 10., "thumb": 10.}
 
 
@@ -607,14 +617,16 @@ def main(argv=None) -> int:
     sys.path.insert(0, str(ROOT))
     import shutil
     import tempfile
-    render_options = dict(face_baseline=args.face_baseline, hinge_twist=not args.no_hinge_twist, drive_legs=args.drive_legs, lossless=args.lossless)
+    baseline_sha = None
     args.face_baseline_medians = None
     if args.face_baseline_file is not None:          # off by default: the options, and so the settings hash, are unchanged
         if args.face_baseline != "clip_median":
             parser.error("--face-baseline-file applies to --face-baseline clip_median")
         raw = args.face_baseline_file.read_bytes()
         args.face_baseline_medians = {str(k): float(v) for k, v in json.loads(raw).items()}
-        render_options["face_baseline_file_sha256"] = hashlib.sha256(raw).hexdigest()
+        baseline_sha = hashlib.sha256(raw).hexdigest()
+    render_options = render_options_for(face_baseline=args.face_baseline, hinge_twist=not args.no_hinge_twist, drive_legs=args.drive_legs,
+                                        lossless=args.lossless, face_baseline_file_sha256=baseline_sha)
     start = settings_payload(args.resolution, blender=args.blender, options=render_options)
     code_at_start = code_commit()
     frozen = Path(tempfile.mkdtemp(prefix="render-frozen-"))

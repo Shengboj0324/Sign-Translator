@@ -113,15 +113,14 @@ Nothing touches the camera or the frame.
 **Options.**
 
 - `round15_compose_eval.py run --nmm` (round-20 group; `ROUND20_DEFAULTS["nmm"] = False`): drawn on the main forms, `@predicted` and the reordered `/shuffled` (its words keep their markers wherever they are shown); the other controls (mismatched words, a re-chained shuffle) carry no markers, because their words are not their sentence's in order. The settings record `round20.nmm` (version and every parameter) only when on. It is refused with `--vocabulary-extra-file`, whose extra words follow the selection. `round20_compare.py` counts `nmm` as a pairing and generation setting, so a report with the layer is never paired with one without it unless the difference is declared.
-- **`rc_translate.py` (branch `integration-post-w5`): where it hooks in.** In `translate`, immediately after `compose(...)` returns `state, frame_plan, segments` (both the single-draw and the `draw_consensus` branch) and before `out_state` is written:
-
-  ```python
-  if args.nmm:
-      from signtranslator.grammar.nmm_layer import apply_nmm
-      state, rec["nmm"] = apply_nmm(state, frame_plan, args.text, plan["selection"], plan["entries"])
-  ```
-
-  `frame_plan` is `render_form`'s sign-fitted plan (`lead` and `trail` 0), and `plan["selection"]` is `stage1_selection`'s rows, so no adapter is needed (`scripts/nmm_renders.py prepare` does exactly this on stored rc records). Three more changes: write `rec["nmm"]["brow_baseline"]` to a file and pass `--face-baseline-file` in `render()`; pass the same option to `check_avatar`'s settings hash, or the post-render hash check refuses the video; refuse `--nmm` with `--from-state` (no text). `verify` is unaffected (`--nmm` off). An `--nmm` state is not the official state, so the record should say so.
+- **`rc_translate.py translate --nmm`** (on main since 8ca5a78; wired 2026-12-21; off by default):
+  - **Where:** `apply_nmm(state, frame_plan, text, plan["selection"], plan["entries"])` runs once after composition, so it covers both the single-draw and the `draw_consensus` branch, and before the state is saved.
+  - **Baseline file:** a sentence with a marker gets `<state>.face_baseline.json` (written once; checked for overwrite before anything is written). `render()` passes it as `--face-baseline-file`. The full settings hash that the render must report is recomputed with that file's hash, through `render_avatar.render_options_for`, the same function `render_avatar.py`'s `main` uses.
+  - **Refused:** with `--from-state`, which has no text.
+  - **Record:** `nmm` holds the version, the parameters' SHA-256, the markers, the peak yaw and pitch, and the baseline file's path, hash and medians. `output_recipe` holds the configuration's hash and the layer's settings, with `output_recipe_sha256` beside it. The layer also adds a warning that the state is not the official export's. Without `--nmm`, none of these fields exist.
+  - **The word-generation recipe (`generation_recipe`) is deliberately unchanged.** It names the local word cache's folder, and the words do not depend on the layer, so adding it there would only split the cache.
+  - **Pins:** `render_avatar.py` and `retarget.py` changed, so the avatar code digest moved from `ef63c87a…` to `5ea19db3…` in `configs/rc0/official.json` and the three W5 candidates. `OFFICIAL_CONFIG_SHA256` moved from `a33d5515…` to `96aecc9e…`; nothing else in the official configuration changed. The import closure (`AVATAR_IMPORTS`) and the settings core (`f66db03e…`) are unchanged.
+  - **Verify:** `rc_translate.py verify --count 20` gives 20/20 on words, frames and SHA-256.
 
 ## 3. What the automatic instruments can and cannot say
 
@@ -140,7 +139,14 @@ Nothing touches the camera or the frame.
 
 ## 5. Tests
 
-`tests/test_nmm_layer.py` (89 tests) and `tests/test_nmm_compose_eval.py` (2: the end-to-end composition run with and without `--nmm`, and its refusal), all passing under `-W error`.
+`tests/test_nmm_layer.py` (89 tests) and `tests/test_nmm_compose_eval.py` (2: the end-to-end composition run with and without `--nmm`, and its refusal), all passing under `-W error`. `tests/test_rc_translate_nmm.py` (9) covers the release candidate path:
+- without `--nmm` no field changes and the official export is still reproduced bit for bit;
+- with it, only the face and head channels move, and the record, output recipe and warning are written;
+- a face without brows moves only the head and writes no baseline file;
+- a sentence without markers gives the same state;
+- the consensus branch is marked too;
+- `--from-state` is refused;
+- with and without the layer, the render gets the baseline file (or none) and the full settings check passes against what `render_avatar.py` computes for those options.
 
 - **Trigger parsing and scope:** a golden table of 29 sentences (negation, clause ends, wh, yes/no, mixed, How2Sign's "it?s", digits, non-triggers such as *know* and *nothingness*); every trigger (13 spellings, curly apostrophe included); tokens equal `normalise`'s.
 - **Scope to words and frames:** plan words, the nearest-word fallback, refusal of misaligned words, frame spans under the plan and under a shuffled order, refusal of a plan that does not describe the state.
@@ -151,7 +157,7 @@ Nothing touches the camera or the frame.
 - **No jitter:** on a still head and on a jittered one, the renderer's 6 Hz shake measure rises by at most 0.03° and under half of real heads' 0.070°. The high-frequency share stays under 1%. The peak acceleration is below the real median inside headshakes. The renderer's head filter keeps at least 95% of the shake.
 - **Fair rendering:** a state rendered with its own baseline file draws exactly the default. The renderer's pinned option list (`test_avatar_fixes.py`) now names `--face-baseline-file`.
 - **Mutants:** 23 source mutants, each a one-place edit loaded from the mutated source. They cover removing each trigger word and the n't rule; the scope starting at the sentence, ending at the trigger or running to the sentence end; dropping punctuation, break-word or coordinator clause ends; punctuation needing no space; the wh rule ignoring the auxiliary or reading only the first word; no contracted wh-words; yes/no needing an auxiliary; openers kept; no nearest-word fallback; frames ending one early; the order ignored. **All 23 are killed** by the golden tables.
-- **Suite:** the full suite under `-W error`: **8,107 passed, 1 skipped, 0 failed** of 8,108 collected (on the code committed with this report). The affected files (the two NMM files, `test_avatar_retarget`, `test_avatar_fixes`, `test_finger_filter_eval`, `test_round20_eval`, `test_round20_predicted`, `test_w5_squeeze_cap`, `test_grammar_motion`) pass on their own as well.
+- **Suite:** the full suite under `-W error`, after merging main (RC0) and wiring `rc_translate --nmm`: **8,445 passed, 1 skipped, 0 failed** (44 min). Before the merge it was 8,107 passed, 1 skipped. The affected files (`test_rc_translate`, `test_rc_translate_nmm`, `test_nmm_layer`, `test_nmm_compose_eval`, `test_avatar_fixes`, `test_avatar_retarget`) give 271 passed on their own.
 
 ## 6. How Deaf raters would judge it: a proposed rater arm
 
