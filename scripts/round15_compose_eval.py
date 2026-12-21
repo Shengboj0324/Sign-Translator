@@ -142,6 +142,30 @@ BLANK_PREDICTED = f"blank{PREDICTED}"  # the blank at the same predicted length 
 BLANK_CAPPED = "blank@capped"        # W5, only with --core-squeeze-cap and --predicted-duration: the blank at each clip's
                                      # capped @predicted length (a capped form is longer than blank@predicted)
 LOWPASS = "@lowpass"                 # round 20 A6: the main form low-passed, from the same material
+FINGERS = "@fingers"                 # W2(b), only with --finger-filter-report and --predicted-duration: <variant>@fingers-<hz>-<order>
+                                     # is <variant>@predicted with its finger channels filtered (composition_v2.finger_filter_state)
+
+
+def finger_specs(args) -> list[tuple[float, int]]:
+    """The --finger-filter-report specs, parsed, in the order given (none when off)."""
+    from signtranslator.generation.composition_v2 import parse_finger_filter
+    return [parse_finger_filter(x) for x in (getattr(args, "finger_filter_report", None) or ())]
+
+
+def fingers_form(variant: str, hz: float, order: int) -> str:
+    """The paired filtered form of ``variant``'s @predicted state: ``<variant>@fingers-<hz>-<order>`` (``core_crossfade@fingers-5-4``)."""
+    return f"{variant}{FINGERS}-{float(hz):g}-{int(order)}"
+
+
+def finger_speed_rows(states: dict, names: list[str]) -> dict:
+    """Per form, the dominant hand's mean geodesic finger speed (rad/s, ``hand_motion_compare.hand_row``'s ``speed_raw``) of one clip. The
+    dominant hand is the first form's (``names[0]``, the unfiltered @predicted state; arm travel decides, which no finger filter changes), so
+    every form is read on the same hand. None where the hand has no row (fewer than 12 whole-hand frames, or a blank)."""
+    from hand_motion_compare import clip_row
+    rows = {name: clip_row(states[name], False) for name in names}
+    side = rows[names[0]]["dominant"]
+    return dict(dominant=side, speed={name: (None if side is None or rows[name]["hands"].get(side) is None
+                                             else rows[name]["hands"][side]["speed_raw"]) for name in names})
 REAL_SCALED = "real@armscale"        # post-S2 A1's control: the real clip with the arm's own scales
 REFINED, RECON = "@refined", "@recon"
 INSTRUMENT = "sign-recognizer-v3d"   # the spotting instrument of the refined rule (recogniser v3 amendment 2)
@@ -288,7 +312,7 @@ ROUND20_DEFAULTS = dict(sentences_key=None, vocabulary_mix_key=None, semlex_core
                         predicted_duration=False, semlex_oracle_tracked=False, lowpass_report_hz=None,
                         no_decoder_gains=False, arm_scale=None, vocabulary_extra_file=None, word_cache_extra_key=None,
                         oracle_choice_key=None, hold_left_file=None, comp_a_read=False, core_squeeze_cap=None,
-                        wrist_span_read=False)
+                        wrist_span_read=False, finger_filter=None, finger_filter_report=None)
 COMP_A_OPTIONS = ("comp_a_read", "arm_scale", "hold_left", "vocabulary_extra", "word_cache_extra", "oracle_choice")   # settings.round20 keys, absent when off
 
 
@@ -343,7 +367,20 @@ def round20_settings(args, sentence_set, word_cache) -> dict:
                 **({"core_squeeze_cap": float(args.core_squeeze_cap)}            # W5; absent: no cap
                    if getattr(args, "core_squeeze_cap", None) is not None else {}),
                 **({"wrist_span_read": True} if getattr(args, "wrist_span_read", False) else {}),   # W5; absent: off
+                **finger_settings(args),                                         # W2(b); absent: off
                 **comp_a_settings(args))
+
+
+def finger_settings(args) -> dict:
+    """W2(b)'s options that are on, and only those: ``finger_filter`` as [hz, order], ``finger_filter_report`` as a list of them. A run
+    without them has exactly the settings it had."""
+    from signtranslator.generation.composition_v2 import parse_finger_filter
+    out = {}
+    if getattr(args, "finger_filter", None):
+        out["finger_filter"] = list(parse_finger_filter(args.finger_filter))
+    if getattr(args, "finger_filter_report", None):
+        out["finger_filter_report"] = [list(x) for x in finger_specs(args)]
+    return out
 
 
 def comp_a_settings(args) -> dict:
@@ -465,6 +502,9 @@ def render_round20(args, material, job, reference_seconds, model, vocab, *, orde
                                      squeeze_cap=getattr(args, "core_squeeze_cap", None))
     if args.lowpass_hz:
         state = cv2.lowpass_state(state, args.lowpass_hz)
+    if getattr(args, "finger_filter", None):          # W2(b): every composed form's finger channels, nothing else
+        hz, order = cv2.parse_finger_filter(args.finger_filter)
+        state = cv2.finger_filter_state(state, hz, order=order)
     if getattr(args, "arm_scale", None):
         from comp_a_lib import parse_arm_scale
         state = cv2.arm_scale_state(state, **parse_arm_scale(args.arm_scale))
@@ -714,7 +754,8 @@ def export_errors(p, args, variants, store) -> None:
     for name in [f for f in args.export_forms.split(",") if f] if args.export_forms else variants:
         variant, _, mark = name.partition("@")
         known = variant in variants and (not mark or (mark == PREDICTED[1:] and args.predicted_duration)
-                                         or (mark == LOWPASS[1:] and args.lowpass_report_hz))
+                                         or (mark == LOWPASS[1:] and args.lowpass_report_hz)
+                                         or name in {fingers_form(variant, *x) for x in finger_specs(args)})
         if not known:
             p.error(f"--export-forms: {name} is not a form of this run")
     if args.export_word_format:
@@ -1056,6 +1097,9 @@ def run(args) -> dict:
             forms[f"{v}{PREDICTED}"] = states
             if getattr(args, "core_squeeze_cap", None) is not None:      # W5: the blank at each clip's own capped length
                 forms[BLANK_CAPPED] = {i: held(blanks[i], len(states[i].timestamps)) for i in mine}
+            for hz, order in finger_specs(args):                        # W2(b): the same @predicted states, fingers filtered
+                from signtranslator.generation.composition_v2 import finger_filter_state
+                forms[fingers_form(v, hz, order)] = {i: finger_filter_state(states[i], hz, order=order) for i in mine}
         if r20 and args.lowpass_report_hz:         # A6: the same rendered main forms, low-passed (same material)
             from signtranslator.generation.composition_v2 import lowpass_state
             forms[f"{v}{LOWPASS}"] = {i: lowpass_state(forms[v][i], args.lowpass_report_hz) for i in mine}
@@ -1178,6 +1222,7 @@ def run(args) -> dict:
     spot = {}
     for v in variants + ([f"{w}{REFINED}" for w in variants] if refining else []) + (
             [f"{w}{PREDICTED}" for w in variants] if r20 and args.predicted_duration else []) + (
+            [fingers_form(w, *x) for w in variants for x in finger_specs(args)] if r20 else []) + (
             ["real", REAL_SCALED] if REAL_SCALED in forms else []):
         spot[v] = {}
         for i in mine:
@@ -1188,6 +1233,10 @@ def run(args) -> dict:
             spot[v][i] = dict(own=own, mismatched=other)
     motion = {name: dict(zip(mine, motion_rows([states[i] for i in mine], [refs[i] for i in mine], translator_fps)))
               for name, states in forms.items() if name not in ("blank", BLANK_PREDICTED, BLANK_CAPPED)}
+    fingers = None
+    if r20 and finger_specs(args):                     # W2(b): each clip's dominant finger speed, unfiltered and filtered
+        fingers = {i: {v: finger_speed_rows({name: forms[name][i] for name in [f"{v}{PREDICTED}"] + [fingers_form(v, *x) for x in finger_specs(args)]},
+                                            [f"{v}{PREDICTED}"] + [fingers_form(v, *x) for x in finger_specs(args)]) for v in variants} for i in mine}
     wrist_six = None
     if getattr(args, "wrist_span_read", False):        # W5: the real-signer span's six readings, its own clip read
         wrist_six = {i: {name: span_readings(forms[name][i]) for name in ["real"] + [f"{v}{PREDICTED}" for v in variants]}
@@ -1212,6 +1261,7 @@ def run(args) -> dict:
                          **({"frames_blank_capped": len(forms[BLANK_CAPPED][i].timestamps)}
                             if BLANK_CAPPED in forms else {}),
                          **({"wrist_six": wrist_six[i]} if wrist_six is not None else {}),
+                         **({"fingers": fingers[i]} if fingers is not None else {}),
                          **({"comp_a_motion": comp_motion[i]} if comp_on else {}),
                          **({"likelihood": likelihood[i]} if likelihood is not None else {})))
     settings = dict(clips=n, shards=args.shards, block=args.block, seed=args.seed, mix_key=args.mix_key,
@@ -1331,6 +1381,8 @@ def merge(args, store) -> dict:
                                         **({"blank_at_own_length": BLANK_CAPPED} if BLANK_CAPPED in hyps else {})}
         if f"{v}{LOWPASS}" in hyps:
             pairs[f"{v}{LOWPASS}"] = {"end_to_end": "end_to_end", "unfiltered": v}
+        for name in [h for h in hyps if h.startswith(f"{v}{FINGERS}-")]:
+            pairs[name] = {"end_to_end": "end_to_end", "unfiltered": f"{v}{PREDICTED}", "blank_at_predicted_length": BLANK_PREDICTED}
     if REAL_SCALED in hyps:
         pairs[REAL_SCALED] = {"real": "real"}
     for flag, cs, names in (("--rule", checks, variants),
@@ -1583,6 +1635,20 @@ def round20_errors(p, args, variants) -> None:
         p.error(f"{', '.join(orphans)}: given without the option they qualify")
     if args.semlex_oracle_tracked and "oracle_stage2" not in variants:
         p.error("--semlex-oracle-tracked draws oracle_stage2's real clips")
+    for flag, spec in [("--finger-filter", args.finger_filter)] + [("--finger-filter-report", x) for x in args.finger_filter_report or ()]:
+        if spec is not None:                          # W2(b) (reports/w2b_finger_filter.md)
+            from signtranslator.generation.composition_v2 import parse_finger_filter
+            try:
+                parse_finger_filter(spec)
+            except ValueError as error:
+                p.error(f"{flag}: {error}")
+    if args.finger_filter_report and len(set(finger_specs(args))) != len(args.finger_filter_report):
+        p.error("--finger-filter-report: a filter is given twice")
+    if args.finger_filter_report is not None:
+        if not args.predicted_duration:
+            p.error("--finger-filter-report filters the @predicted forms: give --predicted-duration")
+        if args.finger_filter is not None:
+            p.error("--finger-filter-report pairs filtered with unfiltered forms: not with --finger-filter")
     if args.lowpass_report_hz is not None:
         if not 0 < args.lowpass_report_hz < 12:
             p.error("--lowpass-report-hz must be in (0, 12) (24 fps)")
@@ -1698,6 +1764,14 @@ def main(argv=None) -> int:
     g.add_argument("--wrist-span-read", action="store_true", help="W5 (off by default): also read the real-signer span's six "
                    "wrist readings (pooled, left, right; raw and 3 Hz; scripts/wrist_by_signer.py's clip read) of real and of "
                    "each <variant>@predicted, per clip, with each form's means in the merged report (wrist_six)")
+    g.add_argument("--finger-filter", help="W2(b) (reports/w2b_finger_filter.md; off by default, and then every plan, state and "
+                   "report is unchanged): HZ or HZ,ORDER (order 1 when absent; the W2(b) filter is 1.9,1): every composed form's "
+                   "finger channels low-passed, zero phase (composition_v2.finger_filter_state); body, wrist, face, clock and "
+                   "marks untouched")
+    g.add_argument("--finger-filter-report", action="append", help="W2(b): HZ or HZ,ORDER, repeatable; for each, also render "
+                   "<variant>@fingers-<hz>-<order>, the <variant>@predicted state with its fingers filtered, paired with the unfiltered "
+                   "@predicted form in one run (likelihood, spotting, and each clip's dominant finger speed); needs --predicted-duration; "
+                   "not with --finger-filter")
     g.add_argument("--core-squeeze-cap", type=float, help="W5 (reports/w5_wrist_split.md section 5; off by default, and then "
                    "every plan, state and report is unchanged): sign-fitted timing only, every composed form's plan (main "
                    "form, controls and @predicted) has each core raised to at least ceil((N - 1) / CAP) + 1 frames, N its "

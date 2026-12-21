@@ -7034,3 +7034,76 @@ Declared before any of W5's 24 draws exists. No W5 cache or arm has finished: th
 - **Closed** if either slope is positive with its lower bound above 0. Otherwise unresolved.
 
 **Who runs it.** A local script on the stored W5 outputs, streaming, single process, capped at 4 GB. Run once, after W5's verdict.
+
+### W2(b) finger filter: report and rule, not yet declared (2026-12-20)
+
+Report: `reports/w2b_finger_filter.md`. Rule, **not yet declared**: `reports/w2b_finger_rule.md`. Scripts are in `scripts/w2b/`. Local only, R2 read-only except the renders. The 260 rater-draw sentences, C20, the reserve, test and c00 were not read.
+
+**The filter: zero-phase 1st-order Butterworth at 1.9 Hz on the finger channels only** (`composition_v2.finger_filter_state`, `FINGER_FILTER_W2B`). The cutoff comes from W2(a)'s two-view confirmation spectrum:
+- Confirmation falls to half its 0 Hz level at 1.89 Hz [1.46, 2.64].
+- A first-order forward-backward Butterworth is the best fit to the relative-Wiener gain (90% of bootstrap draws).
+- At order 1 a run's interior never overshoots. Its end frames can overshoot slightly, by up to about 10% of the range in 3–5 frame runs.
+
+**A conservative second filter:** 4th order at 5 Hz, the confirmation edge (`FINGER_FILTER_EDGE`).
+
+**Real single-camera D20, side camera as witness:**
+
+| Measure | Raw | 1.9 Hz (W) | 5 Hz (E) |
+|---|---|---|---|
+| Unconfirmed finger velocity power kept | 1 | 6.8% | 27.5% |
+| Confirmed finger velocity power kept | 1 | 46% [36, 61] | 80% [65, 103] |
+| Two-view velocity agreement | 1.5% | 6.6% [5.5, 7.6] | 4.1% [3.5, 4.7] |
+
+Handshape levels are kept (97.6% and 102.5%).
+
+**Generated output, the official form, 234 non-rater sentences:**
+
+| Measure | Raw | W | E |
+|---|---|---|---|
+| Dominant finger speed, × raw | 1 | 0.372 [0.362, 0.381] | 0.667 [0.655, 0.678] |
+| × 3D-LEX | 11.4× | 4.2× | 7.6× |
+| Lag-1 velocity autocorrelation | 0.06 | 0.80 | 0.65 |
+
+The generator carries the camera's noise: 73% of its finger velocity power is at or above 5 Hz, against 80% for real single-camera signing.
+
+**v1 on CPU, stored draw.** Local values reproduce the stored GPU reads within 1.5e-4.
+
+| Arm | Over blank | Clip-specific |
+|---|---|---|
+| Generated, W | +0.0070 [−0.0044, +0.0180] | −0.0125 [−0.0273, +0.0015] |
+| Generated, E | +0.0016 | −0.0019 [−0.0097, +0.0048] |
+| Real single-camera, W | | **−0.0258 [−0.044, −0.008]** |
+| Real single-camera, E | **+0.0071 [+0.0007, +0.0136]** | |
+
+The caveat: v1 was fine-tuned on keypoints from such noisy estimates.
+
+**Code.** Off by default:
+- `round15_compose_eval.py --finger-filter`;
+- `--finger-filter-report`, repeatable, which adds `<variant>@fingers-<hz>-<order>` paired with the unfiltered `@predicted` form, with spotting and per-clip finger speed;
+- `finger_filter` is a declared pairing difference in `round20_compare`.
+
+**Recommendation.**
+- **Read E and W on GPU** under the rule (revised 2026-12-21 at the coordinator's request):
+  - **Draws:** W5's 24 stored draws (9–32), which are fresh for this question.
+  - **Base arm:** W5's adopted arm, or the official form if W5 adopts none.
+  - **Sentences:** D20's 240 non-rater sentences, the set `6aab1794…`.
+  - **Guards:** v1 likelihood over blank and sentence-specific likelihood, each non-inferior at −0.015 nats (Bonferroni over two arms), plus recogniser v2 spotting.
+  - **Adoption:** both pass → E.
+  - **Cost:** about 9–11 L40S-hours, about $10–12, on two pods after W5's pods are gone.
+  - **Code:** the job `runpod/fleet/w2b_finger_read.sh` and `scripts/w2b_finger_read.py`.
+- **Independent review of 4b38eaf: no-go with small fixes, all applied (2026-12-21).**
+  - **Verdict refusals:** the verdict refuses controls under another rule, draws read by other code, and a bootstrap other than 10,000.
+  - **Control miss:** the failed draw is promoted, so the verdict is written void; not retried.
+  - **Cut uploads** count as seen. Recovery runs only after the declared preflight, with a resumed byte-identical upload.
+  - **Start and other pod:** the start marker is checked again after writing, and each pod stops before a draw on any void marker.
+- **Second review of 6be617a (2026-12-21):** all seven fixes confirmed, with three new problems, all fixed.
+  - **Cross-pod stop:** it now stops only on void markers. The failure-marker stop could deadlock both pods after one transient failure, so it was dropped.
+  - **Preflight:** it checks every stored `control.json` from both pods against this code and environment record.
+  - **`recover-draw`:** it refuses a stored control by other code, and a stored `reproduced=false` returns void (3).
+  - **Spotting level:** the rule now says why (d) keeps its 95% level.
+  - **Freshness:** only the draws are fresh; both arms were already read locally on a10's draw.
+  - **Recorded:** W5's verdict `LastModified` time.
+  - **Overshoot wording corrected:** a run's interior never overshoots; its ends can, by up to about 10% in 3–5 frame runs.
+  - **Mutants:** new tests kill the review's mutants D24b and D40.
+- **E is expected to pass. W is expected to fail the clip-specific guard.**
+- No default-on, and no filtering of training targets, before that read.

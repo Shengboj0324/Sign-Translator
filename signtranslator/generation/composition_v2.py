@@ -238,6 +238,69 @@ def lowpass_state(state, hz: float, *, fps: float = FPS, order: int = 4):
     return replace(state, channels=channels)
 
 
+# ---- finger filter (W2(b)) ------------------------------------------------------------------------------------------
+
+FINGER_CHANNELS = ("left_hand", "right_hand")
+FINGER_FILTER_W2B = (1.9, 1)          # (Hz, order): reports/w2b_finger_filter.md, from the two-view confirmation spectrum
+FINGER_FILTER_EDGE = (5., 4)          # the confirmation edge: no measurable confirmed finger motion is removed
+
+
+def parse_finger_filter(spec: str) -> tuple[float, int]:
+    """``"HZ"`` or ``"HZ,ORDER"`` (order 1 when absent) -> (hz, order); refuses a cutoff outside (0, 12) at 24 fps or an order
+    outside 1..8."""
+    hz, _, order = str(spec).partition(",")
+    try:
+        hz_, order_ = float(hz), int(order) if order else 1
+    except ValueError as error:
+        raise ValueError(f"finger filter {spec!r}: give HZ or HZ,ORDER") from error
+    if not 0 < hz_ < FPS / 2 or not np.isfinite(hz_):
+        raise ValueError(f"finger filter {spec!r}: the cutoff must be in (0, {FPS / 2:g}) Hz")
+    if not 1 <= order_ <= 8:
+        raise ValueError(f"finger filter {spec!r}: the order must be in 1..8")
+    return hz_, order_
+
+
+def finger_filter_values(values: np.ndarray, valid: np.ndarray, hz: float, *, order: int = 1, fps: float = FPS) -> np.ndarray:
+    """(T, J, 6) finger rotations filtered as ``finger_filter_state`` filters a hand channel: the zero-phase Butterworth over each joint's
+    runs of valid frames (``lowpass_values``, odd padding), each 6D value put back on SO(3) by Gram-Schmidt, a value whose filtered 6D is
+    degenerate kept as its input, and every invalid frame returned exactly as given. float64."""
+    from .compositional import _gram_schmidt
+    values = np.asarray(values, dtype=np.float64)
+    valid = np.asarray(valid, dtype=bool)
+    v, bad = _gram_schmidt(lowpass_values(values, valid, hz, fps=fps, order=order))
+    v = np.where(bad[..., None], values, v)            # a degenerate filtered value: the input's own
+    return np.where(valid[..., None], v, values)        # invalid frames: exactly the input
+
+
+def finger_filter_state(state, hz: float, *, order: int = 1, fps: float = FPS):
+    """``state`` with only its finger channels (``left_hand``, ``right_hand``: the 15 finger joints' local rotations; the wrist
+    rotation lives in ``body`` and is untouched) low-passed: an ``order``-th order Butterworth run forward and backward
+    (zero phase; amplitude gain |H|^2, 0.5 at ``hz``) along time over each joint's runs of valid frames (``finger_filter_values``).
+    Every other channel, the clock, validity, observation and confidence are the input's own objects. A constant run is returned
+    unchanged (unity gain at DC), so a held handshape does not move.
+
+    **Overshoot, order 1.** Away from a run's ends the forward-backward first-order filter is a positive, symmetric kernel, so no
+    interior frame leaves the range its run's values span. The ends are filtered with odd padding (``sosfiltfilt``'s default, kept
+    because the W2(b) evidence was computed with it), and there a frame can overshoot slightly: measured on random runs, only a run's
+    first and last frame (in runs of 5 frames or fewer also the second and second-to-last), by up to about 5% of the run's range, and up
+    to about 10% in runs of 3-5 frames; about 0.005 rad on a 120-frame jittery state. W2(b): reports/w2b_finger_filter.md."""
+    from ..pose.multichannel import CHANNELS
+    hz, order = parse_finger_filter(f"{hz},{order}")
+    t = np.asarray(state.timestamps, dtype=float)
+    if len(t) > 1 and not np.allclose(np.diff(t), 1. / fps, rtol=.01, atol=0.):
+        raise ValueError(f"the finger filter needs a uniform {fps:g} fps clock")
+    channels = dict(state.channels)
+    for name in FINGER_CHANNELS:
+        c = state.channels.get(name)
+        if c is None or not c.valid.any():
+            continue
+        if CHANNELS[name][0] != "rotation_6d_columns":
+            raise ValueError(f"{name} is not a 6D rotation channel")
+        v = finger_filter_values(c.values, c.valid, hz, order=order, fps=fps)
+        channels[name] = replace(c, values=v.astype(c.values.dtype))
+    return replace(state, channels=channels)
+
+
 # ---- arm scale ------------------------------------------------------------------------------------------------------
 
 def _rotation_power(R: np.ndarray, f: float) -> np.ndarray:
