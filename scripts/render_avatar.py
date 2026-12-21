@@ -593,6 +593,9 @@ def main(argv=None) -> int:
     parser.add_argument("--start-seconds", type=float)
     parser.add_argument("--max-seconds", type=float)
     parser.add_argument("--face-baseline", choices=("clip_median", "none"), default="clip_median")
+    parser.add_argument("--face-baseline-file", type=Path,
+                        help="JSON {coefficient: median}: these coefficients' clip-median baselines (the non-manual layer's input face, "
+                             "grammar.nmm_layer.brow_baseline); off by default")
     parser.add_argument("--no-hinge-twist", action="store_true", help="disable the elbow-hinge twist choice")
     parser.add_argument("--drive-legs", action="store_true", help="pose thighs/shins from the state (default: rest)")
     parser.add_argument("--lossless", action="store_true", help="H.264 4:4:4 CRF 0 instead of review 4:2:0")
@@ -605,6 +608,13 @@ def main(argv=None) -> int:
     import shutil
     import tempfile
     render_options = dict(face_baseline=args.face_baseline, hinge_twist=not args.no_hinge_twist, drive_legs=args.drive_legs, lossless=args.lossless)
+    args.face_baseline_medians = None
+    if args.face_baseline_file is not None:          # off by default: the options, and so the settings hash, are unchanged
+        if args.face_baseline != "clip_median":
+            parser.error("--face-baseline-file applies to --face-baseline clip_median")
+        raw = args.face_baseline_file.read_bytes()
+        args.face_baseline_medians = {str(k): float(v) for k, v in json.loads(raw).items()}
+        render_options["face_baseline_file_sha256"] = hashlib.sha256(raw).hexdigest()
     start = settings_payload(args.resolution, blender=args.blender, options=render_options)
     code_at_start = code_commit()
     frozen = Path(tempfile.mkdtemp(prefix="render-frozen-"))
@@ -652,7 +662,8 @@ def _render(args, render_options: dict, settings_at_start: str, code_at_start: d
         if attachment.rig_identity != binding.rig_identity:
             raise SystemExit("attachment fitted to a different rig")
     retarget_options = dict(allow_inferred=args.allow_inferred, face_units=face_units, face_baseline=args.face_baseline,
-                            hinge_twist=not args.no_hinge_twist, drive_legs=args.drive_legs)
+                            hinge_twist=not args.no_hinge_twist, drive_legs=args.drive_legs,
+                            **({"face_baseline_medians": args.face_baseline_medians} if args.face_baseline_medians else {}))
     stored = canonical_motion(state, allow_inferred=args.allow_inferred, rest_locals=binding.rest_locals())
     filled, gaps_filled = fill_gaps(state)
     filtered = filter_state(filled, FILTER_V1)

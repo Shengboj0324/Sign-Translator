@@ -635,8 +635,10 @@ def _source(name: str) -> str:
 def test_renderer_has_no_option_that_could_name_an_arm():
     tree = ast.parse(_source("render_avatar.py"))
     options = {node.args[0].value for node in ast.walk(tree) if isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "add_argument"}
+    # --face-baseline-file (the NMM layer's input brows) names no arm; a rater comparison renders every arm with one, the
+    # layer-off arm with its own medians, which draws exactly the default (tests/test_nmm_layer.py)
     assert options == {"--state", "--key", "--sha256", "--store", "--out-dir", "--blender", "--resolution", "--start-seconds", "--max-seconds",
-                       "--face-baseline", "--no-hinge-twist", "--drive-legs", "--lossless", "--allow-inferred"}
+                       "--face-baseline", "--face-baseline-file", "--no-hinge-twist", "--drive-legs", "--lossless", "--allow-inferred"}
 
 
 def test_renderer_never_decides_on_a_clip_name_or_clock():
