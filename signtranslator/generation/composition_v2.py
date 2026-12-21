@@ -260,16 +260,31 @@ def parse_finger_filter(spec: str) -> tuple[float, int]:
     return hz_, order_
 
 
+def finger_filter_values(values: np.ndarray, valid: np.ndarray, hz: float, *, order: int = 1, fps: float = FPS) -> np.ndarray:
+    """(T, J, 6) finger rotations filtered as ``finger_filter_state`` filters a hand channel: the zero-phase Butterworth over each joint's
+    runs of valid frames (``lowpass_values``, odd padding), each 6D value put back on SO(3) by Gram-Schmidt, a value whose filtered 6D is
+    degenerate kept as its input, and every invalid frame returned exactly as given. float64."""
+    from .compositional import _gram_schmidt
+    values = np.asarray(values, dtype=np.float64)
+    valid = np.asarray(valid, dtype=bool)
+    v, bad = _gram_schmidt(lowpass_values(values, valid, hz, fps=fps, order=order))
+    v = np.where(bad[..., None], values, v)            # a degenerate filtered value: the input's own
+    return np.where(valid[..., None], v, values)        # invalid frames: exactly the input
+
+
 def finger_filter_state(state, hz: float, *, order: int = 1, fps: float = FPS):
     """``state`` with only its finger channels (``left_hand``, ``right_hand``: the 15 finger joints' local rotations; the wrist
     rotation lives in ``body`` and is untouched) low-passed: an ``order``-th order Butterworth run forward and backward
-    (zero phase; amplitude gain |H|^2, 0.5 at ``hz``) along time over each joint's runs of valid frames, then each 6D value
-    put back on SO(3) (``lowpass_state``'s rules). Every other channel, the clock, validity, observation and confidence are
-    the input's own objects. A constant run is returned unchanged (unity gain at DC), so a held handshape does not move; with
-    ``order`` 1 the impulse response is positive, so no filtered value leaves the range its run's values span (no overshoot).
-    W2(b): reports/w2b_finger_filter.md."""
+    (zero phase; amplitude gain |H|^2, 0.5 at ``hz``) along time over each joint's runs of valid frames (``finger_filter_values``).
+    Every other channel, the clock, validity, observation and confidence are the input's own objects. A constant run is returned
+    unchanged (unity gain at DC), so a held handshape does not move.
+
+    **Overshoot, order 1.** Away from a run's ends the forward-backward first-order filter is a positive, symmetric kernel, so no
+    interior frame leaves the range its run's values span. The ends are filtered with odd padding (``sosfiltfilt``'s default, kept
+    because the W2(b) evidence was computed with it), and there a frame can overshoot slightly: measured on random runs, only a run's
+    first and last frame (in runs of 5 frames or fewer also the second and second-to-last), by up to about 5% of the run's range, and up
+    to about 10% in runs of 3-5 frames; about 0.005 rad on a 120-frame jittery state. W2(b): reports/w2b_finger_filter.md."""
     from ..pose.multichannel import CHANNELS
-    from .compositional import _gram_schmidt
     hz, order = parse_finger_filter(f"{hz},{order}")
     t = np.asarray(state.timestamps, dtype=float)
     if len(t) > 1 and not np.allclose(np.diff(t), 1. / fps, rtol=.01, atol=0.):
@@ -281,10 +296,7 @@ def finger_filter_state(state, hz: float, *, order: int = 1, fps: float = FPS):
             continue
         if CHANNELS[name][0] != "rotation_6d_columns":
             raise ValueError(f"{name} is not a 6D rotation channel")
-        v = lowpass_values(c.values, c.valid, hz, fps=fps, order=order)
-        v, bad = _gram_schmidt(v)
-        v = np.where(bad[..., None], c.values, v)
-        v = np.where(c.valid[..., None], v, c.values)
+        v = finger_filter_values(c.values, c.valid, hz, order=order, fps=fps)
         channels[name] = replace(c, values=v.astype(c.values.dtype))
     return replace(state, channels=channels)
 

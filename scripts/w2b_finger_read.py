@@ -105,7 +105,8 @@ BOOT = 10000
 # resamples, seed 0; its output data/evalreal.json sha256 dec08d10de1e854f...): est and 95% interval, fixed before this rule
 TWO_VIEW_SOURCE = "reports/w2b_finger_filter.md section 2; scratch data/evalreal.json sha256 dec08d10de1e854f"
 TWO_VIEW = {"raw": (.0147, .0107, .0186), "E": (.0411, .0349, .047), "W": (.0658, .0552, .076)}
-KEPT_FOLDERS = ("smoke", "partial", "logs", "void", "started", "inputs", "plans", "draws")
+KEPT_FOLDERS = ("smoke", "partial", "logs", "void", "failed", "started", "inputs", "plans", "draws")
+DECLARED_LINE = re.compile(r"^\**Declared (\d{4}-\d{2}-\d{2} \d{2}:\d{2}) UTC", re.M | re.I)
 NOT_DECIDED = "eval only: the declared rule's outcome, computed here; nothing trains, and it is report only for raters"
 
 
@@ -127,6 +128,23 @@ def rule_sha256() -> str:
         return hashlib.sha256(RULE.read_bytes()).hexdigest()
     except OSError as error:
         raise SystemExit(f"no rule file ({error})")
+
+
+def last_modified(store, key: str) -> str | None:
+    """The stored object's LastModified time (UTC, ISO), as the store keeps it: R2's head, a directory store's file time."""
+    from datetime import datetime, timezone
+    if hasattr(store, "s3") and hasattr(store, "bucket"):
+        return store.s3().head_object(Bucket=store.bucket, Key=key)["LastModified"].astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    root = getattr(store, "root", None)
+    if root is not None:
+        return datetime.fromtimestamp((Path(root) / key).stat().st_mtime, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return None
+
+
+def declared_time(rule: Path = RULE) -> str | None:
+    """The rule's declaration time from its declaration line ("Declared YYYY-MM-DD HH:MM UTC"), or None while it is not declared."""
+    m = DECLARED_LINE.search(rule.read_text()[:4000])
+    return f"{m.group(1)} UTC" if m else None
 
 
 def check_declared(sha: str | None, *, rule: Path = RULE) -> str:
@@ -228,7 +246,7 @@ def make_plan(store, *, smoke: bool = False) -> dict:
     arm = base_arm(w5)
     attempts = w5.get("attempts") or {}
     out = dict(kind=f"{PROBE}-plan", smoke=False, base_arm=arm, options=ARMS[arm],
-               w5_verdict=dict(key=W5_VERDICT, sha256=hashlib.sha256(raw).hexdigest()), draws={})
+               w5_verdict=dict(key=W5_VERDICT, sha256=hashlib.sha256(raw).hexdigest(), last_modified=last_modified(store, W5_VERDICT)), draws={})
     for k in DRAWS:
         a = attempts.get(str(k))
         if a not in V.ATTEMPTS:
@@ -265,6 +283,9 @@ def draw_state(store, base: str) -> dict:
     """Per draw: ``final`` (``draws/draw<K>/control.json`` stands) and ``seen`` (a shard of that draw stands under ``partial/<run>/draw<K>/``:
     its outcome could be read; never read again, ``recover-draw`` finishes it)."""
     out = {k: dict(final=store.exists(f"{base}draws/draw{k}/control.json"), seen=[]) for k in DRAWS}
+    for k in DRAWS:                                     # a cut upload: keys under draws/draw<K>/ without its control.json
+        if not out[k]["final"] and store.list(f"{base}draws/draw{k}/"):
+            out[k]["seen"].append(f"draws/draw{k}")
     root = f"{base}partial/"
     for key in store.list(root):
         parts = key[len(root):].split("/")
@@ -280,7 +301,7 @@ def pod_of_run(run: str) -> int | None:
     return int(m.group(1)) if m else None
 
 
-def check_rerun(store, prefix: str, pod: int, digest: str, place: dict, cause: str | None, out: Path, abandoned=()) -> list[int]:
+def check_rerun(store, prefix: str, pod: int, digest: str, place: dict, cause: str | None, out: Path, abandoned=(), recover=()) -> list[int]:
     """Before a pod's declared reads: nothing outside the kept folders; this code never voided; a start marker of this pod without its log
     refuses (it may still run), unless named abandoned (with 'pod <id>' in the cause); any earlier marker, log or void needs a cause, written
     once to ``out/rerun.json``; a seen draw must be recovered, not read. Returns the draws still to read."""
@@ -300,9 +321,16 @@ def check_rerun(store, prefix: str, pod: int, digest: str, place: dict, cause: s
                          f"name it --abandoned-run {running[0]} (with a cause naming the pod)")
     state = draw_state(store, base)
     seen = sorted(k for k in PODS[pod] if state[k]["seen"] and not state[k]["final"])
-    if seen:
-        raise SystemExit(f"draw {seen[0]} was read under {state[seen[0]]['seen'][0]}: its first read stands; finish it with recover-draw, "
-                         "never read it again")
+    named = {}
+    for source in recover:
+        k = recover_draw_of(source)
+        if k not in seen or source.strip("/") not in state[k]["seen"]:
+            raise SystemExit(f"--recover {source}: not a seen, unfinished draw of pod {pod}")
+        named[k] = source
+    unnamed = [k for k in seen if k not in named]
+    if unnamed:
+        raise SystemExit(f"draw {unnamed[0]} was read under {state[unnamed[0]]['seen'][0]}: its first read stands; name it in RECOVER_DRAWS "
+                         "(recover-draw, after this preflight), never read it again")
     earlier = [m["key"] for m in markers] + [k for k in T.declared_logs(store, base) if pod_of_run(k.rsplit("/", 1)[1][:-len(".log")]) == pod]
     voided = store.list(f"{base}void/")
     if (earlier or voided) and not cause:
@@ -315,7 +343,14 @@ def check_rerun(store, prefix: str, pod: int, digest: str, place: dict, cause: s
     if cause and not (out / "rerun.json").exists():
         P.write_report_once(out / "rerun.json", dict(kind=f"{PROBE}-rerun", pod=pod, cause=cause, earlier=earlier, voided=voided, final=final,
                                                      abandoned=sorted(abandoned), code_digest=digest, rule_sha256=rule_sha256()))
-    return [k for k in PODS[pod] if not state[k]["final"]]
+    return [k for k in PODS[pod] if not state[k]["final"] and k not in named]
+
+
+def recover_draw_of(source: str) -> int:
+    m = re.fullmatch(r"(?:partial/\d{8}T\d{6}Zp[01]/draw|draws/draw)(\d+)", source.strip("/"))
+    if not m:
+        raise SystemExit(f"{source}: partial/<run>/draw<K> or draws/draw<K>")
+    return int(m.group(1))
 
 
 def run_preflight(args) -> int:
@@ -325,8 +360,10 @@ def run_preflight(args) -> int:
     if store.exists(f"{args.prefix.rstrip('/')}/verdict.json"):
         raise SystemExit("the verdict stands: this read is finished (write-once)")
     todo = check_rerun(store, args.prefix, args.pod, code_digest(), P.environment(), args.rerun_cause, Path(args.out_dir),
-                       tuple(args.abandoned_run or ()))
+                       tuple(args.abandoned_run or ()), tuple(args.recover or ()))
     Path(args.todo_file).write_text(" ".join(str(k) for k in todo))
+    P.write_report_once(Path(args.out_dir) / "preflight.json", dict(kind=f"{PROBE}-preflight", pod=args.pod, declared_rule_sha256=rule,
+                                                                     code_digest=code_digest(), recover=sorted(args.recover or ()), todo=todo))
     print(json.dumps(dict(preflight="clear", pod=args.pod, draws_to_read=len(todo), code_digest=code_digest(), rule_sha256=rule)), flush=True)
     return 0
 
@@ -350,7 +387,45 @@ def run_start(args) -> int:
     store.put(key, json.dumps(dict(kind=f"{PROBE}-started", pod=pod, run=args.run, code_digest=code_digest(), rule_sha256=rule_sha256(),
                                    environment=P.environment(), started_utc=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")),
                               indent=1, sort_keys=True).encode())
+    others = [m["key"] for m in T.started_markers(store, base) if pod_of_run(m["run"]) == pod and m["key"] not in known and m["key"] != key]
+    if others:          # two runs of one pod that listed at the same moment: both stop
+        raise SystemExit(f"{others[0]}: another start of pod {pod}'s read at the same time")
     print(json.dumps(dict(started=key)), flush=True)
+    return 0
+
+
+def check_others(store, prefix: str, run: str) -> None:
+    """Before each draw: any void marker of the read, or a failure marker of the other pod's latest started run, stops this pod."""
+    base = prefix.rstrip("/") + "/"
+    pod = pod_of_run(run)
+    if pod is None:
+        raise SystemExit(f"--run {run}: <UTC>p<pod>")
+    voided = store.list(f"{base}void/")
+    if voided:
+        raise SystemExit(f"{voided[0]}: the read is void; this pod stops")
+    other = 1 - pod
+    runs = sorted(m["run"] for m in T.started_markers(store, base) if pod_of_run(m["run"]) == other)
+    if runs and store.exists(f"{base}failed/{runs[-1]}.json"):
+        raise SystemExit(f"pod {other}'s run {runs[-1]} failed: this pod stops")
+
+
+def run_others(args) -> int:
+    from train_text_to_motion import make_store
+    check_others(make_store(args.store), args.prefix, args.run)
+    print(json.dumps(dict(others="clear")), flush=True)
+    return 0
+
+
+def run_mark_failed(args) -> int:
+    """The write-once failure marker of a declared run that ended non-zero, so the other pod stops before its next draw."""
+    from train_text_to_motion import make_store
+    store = make_store(args.store)
+    if pod_of_run(args.run) is None:
+        raise SystemExit(f"--run {args.run}: <UTC>p<pod>")
+    key = f"{args.prefix.rstrip('/')}/failed/{args.run}.json"
+    if not store.exists(key):
+        store.put(key, json.dumps(dict(kind=f"{PROBE}-failed", run=args.run, status=args.status, code_digest=code_digest()), sort_keys=True).encode())
+    print(json.dumps(dict(failed=key)), flush=True)
     return 0
 
 
@@ -455,7 +530,11 @@ def run_upload(args) -> int:
             return 0
         raise SystemExit(f"{args.out_dir}: nothing to upload")
     taken = {k for _, k in keys if store.exists(k)}
-    if taken and not args.partial:
+    if getattr(args, "resume", False):                # a cut final upload, resumed: stored keys must be byte-identical
+        differ = [k for q, k in keys if k in taken and store.get(k) != q.read_bytes()]
+        if differ:
+            raise SystemExit(f"{differ[0]} stands with other bytes: nothing uploaded")
+    elif taken and not args.partial:
         raise SystemExit(f"{sorted(taken)[0]} exists (write-once); nothing uploaded")
     for q, k in keys:
         if k not in taken:
@@ -475,35 +554,56 @@ def merge_quietly(shard: Path, output: Path, log: Path, store: str) -> None:
 
 
 def run_recover_draw(args) -> int:
-    """A seen draw's first read stands: its shard (and merged report, merged here if it is missing) from ``partial/<run>/draw<K>/``, the
-    control run again on them, the files promoted to ``draws/draw<K>/`` with ``recovered-from.json`` (control.json last). Nothing is read again."""
+    """A seen draw's first read stands. Only after the declared preflight (its ``preflight.json`` names this source under the declared rule):
+    the draw's files from ``--from`` (``partial/<run>/draw<K>`` or a cut ``draws/draw<K>``) and whatever of it ``draws/draw<K>/`` already
+    holds (the same name with other bytes refuses); merged here if no report stands; its stored control.json kept as it is (first read
+    stands), else the control run on its shard; then a resumed upload to ``draws/draw<K>/`` (stored keys skipped if byte-identical, refused
+    if any differs), control.json last. Nothing is read again. Returns the control's status (3: the draw is void) or the upload's."""
     from train_text_to_motion import make_store
+    rule = check_declared(args.declared_sha)
+    pre = Path(args.preflight_file)
+    if not pre.exists():
+        raise SystemExit("recover-draw runs only after the declared preflight: no preflight.json")
+    body = json.loads(pre.read_bytes())
+    if body.get("declared_rule_sha256") != rule or args.source.strip("/") not in [x.strip("/") for x in body.get("recover", [])]:
+        raise SystemExit(f"the preflight did not clear {args.source} under the declared rule")
     store = make_store(args.store)
     base = args.prefix.rstrip("/") + "/"
-    src = f"{base}{args.source.strip('/')}/"
-    m = re.fullmatch(r"partial/\d{8}T\d{6}Zp[01]/draw(\d+)", args.source.strip("/"))
-    if not m or int(m.group(1)) != args.draw:
-        raise SystemExit(f"--from {args.source}: partial/<run>/draw{args.draw}")
-    if store.exists(f"{base}draws/draw{args.draw}/control.json"):
-        raise SystemExit(f"draw {args.draw} is final")
-    out = Path(args.out_dir) / f"draw{args.draw}"
-    out.mkdir(parents=True, exist_ok=True)
-    names = [k[len(src):] for k in store.list(src) if k[len(src):].startswith("run-") and k.endswith(".json")]
-    shard = [n for n in names if n.endswith("-shard0.json")]
-    report = [n for n in names if not n.endswith("-shard0.json")]
+    k = recover_draw_of(args.source)
+    if k != args.draw:
+        raise SystemExit(f"--from {args.source} is not draw {args.draw}")
+    if store.exists(f"{base}draws/draw{k}/control.json"):
+        raise SystemExit(f"draw {k} is final")
+    files = {}
+    for loc in dict.fromkeys((args.source.strip("/"), f"draws/draw{k}")):
+        folder = f"{base}{loc}/"
+        for key in store.list(folder):
+            name = key[len(folder):]
+            if "/" in name or not (name.startswith("run-") or name == "control.json") or not name.endswith(".json"):
+                continue
+            data = store.get(key)
+            if name in files and files[name] != data:
+                raise SystemExit(f"{name}: two stored copies with other bytes")
+            files[name] = data
+    shard = [n for n in files if n.endswith("-shard0.json")]
+    report = [n for n in files if n.startswith("run-") and not n.endswith("-shard0.json")]
     if len(shard) != 1 or len(report) > 1:
-        raise SystemExit(f"{src}: needs its one shard (found {names})")
-    for n in shard + report:
-        (out / n).write_bytes(store.get(src + n))
+        raise SystemExit(f"draw {k}: needs its one shard (found {sorted(files)})")
+    out = Path(args.out_dir) / f"draw{k}"
+    out.mkdir(parents=True, exist_ok=True)
+    for name, data in files.items():
+        (out / name).write_bytes(data)
     if not report:                                       # the read stopped before its merge: merged here, its printed figures to a file
         report = [shard[0][:-len("-shard0.json")] + ".json"]
-        merge_quietly(out / shard[0], out / report[0], out.parent / f"merge-draw{args.draw}.log", args.store)
-    P.write_report_once(out / "recovered-from.json", dict(kind=f"{PROBE}-recovered", source=args.source, copied=sorted(shard + report)))
-    code = run_control(argparse.Namespace(store=args.store, plan=args.plan, draw=args.draw, shard=str(out / shard[0]),
-                                          output_file=str(out / "control.json"), void_prefix=args.void_prefix))
-    if code:
-        return code
-    return run_upload(argparse.Namespace(store=args.store, out_dir=str(out), prefix=f"{base}draws/draw{args.draw}", partial=False))
+        merge_quietly(out / shard[0], out / report[0], out.parent / f"merge-draw{k}.log", args.store)
+    P.write_report_once(out / "recovered-from.json", dict(kind=f"{PROBE}-recovered", source=args.source.strip("/"), copied=sorted(files)))
+    if "control.json" in files:                          # the first control stands
+        code = 0 if json.loads(files["control.json"]).get("reproduced") is True else 3
+    else:
+        code = run_control(argparse.Namespace(store=args.store, plan=args.plan, draw=k, shard=str(out / shard[0]),
+                                              output_file=str(out / "control.json"), void_prefix=args.void_prefix))
+    up = run_upload(argparse.Namespace(store=args.store, out_dir=str(out), prefix=f"{base}draws/draw{k}", partial=False, resume=True))
+    return code or up
 
 
 # ---- the verdict ---------------------------------------------------------------------------------------------------------------
@@ -610,23 +710,35 @@ def void_reasons(plan: dict, reports: dict, shards: dict, controls: dict, signs:
     return wrong
 
 
-def verdict(plan: dict, reports: dict, shards: dict, controls: dict, signs: list[str], *, boot: int = BOOT) -> dict:
-    """``reports`` / ``shards`` / ``controls``: {draw: merged report / its one shard / its control}. Refuses unless every declared draw is there."""
-    missing = [k for k in DRAWS if k not in reports or k not in shards or k not in controls]
-    if missing:
-        raise SystemExit(f"draws {missing[:5]} are not final: no verdict")
+def verdict(plan: dict, reports: dict, shards: dict, controls: dict, signs: list[str], *, declared: str, boot: int = BOOT) -> dict:
+    """``reports`` / ``shards`` / ``controls``: {draw: merged report / its one shard / its control}; ``declared``: the declared rule's SHA-256.
+    Refused: a control under another rule, or draws read by more than one code or by other code than this. A void (a control miss
+    included) is written whatever draws are missing; otherwise every declared draw must be there."""
+    present = [k for k in DRAWS if k in reports and k in shards and k in controls]
+    other_rule = [k for k in present if controls[k].get("rule_sha256") != declared]
+    if other_rule:
+        raise SystemExit(f"draw {other_rule[0]}: its control names rule {controls[other_rule[0]].get('rule_sha256')}, not the declared {declared}")
+    digests = {controls[k].get("code_digest") for k in present}
+    if present and digests != {code_digest()}:
+        raise SystemExit(f"the draws were read by code {sorted(map(str, digests))}, not this code {code_digest()}")
+    missing = [k for k in DRAWS if k not in present]
     if len(signs) != SET_SENTENCES:
         raise SystemExit(f"{len(signs)} sentences, not {SET_SENTENCES}")
-    out = dict(kind=f"{PROBE}-verdict", base_arm=plan["base_arm"], w5_verdict=plan["w5_verdict"], draws=list(DRAWS), sentences=len(signs),
-               rule=dict(sha256=rule_sha256(), likelihood_margin=LIKELIHOOD_MARGIN, specific_margin=SPECIFIC_MARGIN, spotting_floor=SPOT_FLOOR,
-                         speed_ratio_cap=SPEED_RATIO_CAP, alpha_one_sided=ALPHA, arms=len(FILTERS), level_per_arm=ALPHA / len(FILTERS),
-                         bootstrap=boot, preference=list(PREFERENCE)),
+    out = dict(kind=f"{PROBE}-verdict", base_arm=plan["base_arm"], w5_verdict=plan["w5_verdict"], draws=list(DRAWS), draws_read=present,
+               sentences=len(signs),
+               rule=dict(sha256=rule_sha256(), declared_sha256=declared, declared_utc=declared_time(), likelihood_margin=LIKELIHOOD_MARGIN,
+                         specific_margin=SPECIFIC_MARGIN, spotting_floor=SPOT_FLOOR, speed_ratio_cap=SPEED_RATIO_CAP, alpha_one_sided=ALPHA,
+                         arms=len(FILTERS), level_per_arm=ALPHA / len(FILTERS), bootstrap=boot, preference=list(PREFERENCE)),
                code_digest=code_digest(), note=NOT_DECIDED,
-               controls={str(k): dict(missed=controls[k].get("missed"), hypotheses_differ=controls[k].get("hypotheses_differ"),
-                                      largest_likelihood_gap=controls[k].get("largest_likelihood_gap")) for k in DRAWS})
-    void = void_reasons(plan, reports, shards, controls, signs)
+               controls={str(k): dict(reproduced=controls[k].get("reproduced"), missed=controls[k].get("missed"),
+                                      hypotheses_differ=controls[k].get("hypotheses_differ"),
+                                      largest_likelihood_gap=controls[k].get("largest_likelihood_gap")) for k in present})
+    void = void_reasons(plan, {k: reports[k] for k in present}, {k: shards[k] for k in present}, controls, signs)
     if void:
-        return dict(out, void=True, void_reasons=void, passed=[], adopted=None, outcome="void: no finger filter is adopted")
+        return dict(out, void=True, void_reasons=void, missing_draws=missing, passed=[], adopted=None,
+                    outcome="void: no finger filter is adopted; not retried")
+    if missing:
+        raise SystemExit(f"draws {missing[:5]} are not final: no verdict")
     arms = {name: arm_conditions(matrices(shards, signs, name), name, boot=boot) for name in FILTERS}
     passed = [n for n in PREFERENCE if arms[n]["passes"]]
     adopted = adopt(passed)
@@ -637,6 +749,8 @@ def verdict(plan: dict, reports: dict, shards: dict, controls: dict, signs: list
 def run_verdict(args) -> int:
     from train_text_to_motion import make_store
     declared = check_declared(args.declared_sha)
+    if args.bootstrap != BOOT:
+        raise SystemExit(f"--bootstrap {args.bootstrap}: a declared verdict reads the rule's {BOOT} resamples")
     store = make_store(args.store)
     base = args.prefix.rstrip("/") + "/"
     if store.exists(f"{base}verdict.json"):
@@ -655,7 +769,7 @@ def run_verdict(args) -> int:
             raise SystemExit(f"{folder}: one merged report and one shard, found {names}")
         reports[k], shards[k] = json.loads(store.get(folder + rep[0])), json.loads(store.get(folder + sh[0]))
         controls[k] = json.loads(store.get(folder + "control.json"))
-    out = dict(verdict(plan, reports, shards, controls, signs, boot=args.bootstrap), declared_rule_sha256=declared)
+    out = dict(verdict(plan, reports, shards, controls, signs, declared=declared, boot=args.bootstrap), declared_rule_sha256=declared)
     P.write_report_once(Path(args.output_file), out)
     print(json.dumps(dict(verdict="written", void=out["void"])), flush=True)          # no figure, no adoption, in stdout
     return 2 if out["void"] else 0
@@ -686,6 +800,7 @@ def build_parser() -> argparse.ArgumentParser:
     pre.add_argument("--todo-file", required=True)
     pre.add_argument("--rerun-cause")
     pre.add_argument("--abandoned-run", nargs="*")
+    pre.add_argument("--recover", nargs="*", help="seen draws (partial/<run>/draw<K> or draws/draw<K>) that recover-draw finishes after this preflight")
     st = sub.add_parser("start")
     st.add_argument("--store", default="r2")
     st.add_argument("--prefix", required=True)
@@ -703,6 +818,7 @@ def build_parser() -> argparse.ArgumentParser:
     u.add_argument("--out-dir", required=True)
     u.add_argument("--prefix", required=True)
     u.add_argument("--partial", action="store_true")
+    u.add_argument("--resume", action="store_true", help="a cut final upload: stored keys skipped if byte-identical, refused if any differs")
     r = sub.add_parser("recover-draw")
     r.add_argument("--store", default="r2")
     r.add_argument("--prefix", required=True)
@@ -711,12 +827,23 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--plan", required=True)
     r.add_argument("--out-dir", required=True)
     r.add_argument("--void-prefix")
+    r.add_argument("--declared-sha", required=True)
+    r.add_argument("--preflight-file", required=True, help="this job's declared preflight.json")
     v = sub.add_parser("verdict")
     v.add_argument("--store", default="r2")
     v.add_argument("--prefix", required=True)
     v.add_argument("--declared-sha", required=True)
     v.add_argument("--output-file", required=True)
     v.add_argument("--bootstrap", type=int, default=BOOT)
+    ot = sub.add_parser("others", help="before each draw: the read's void markers and the other pod's failure")
+    ot.add_argument("--store", default="r2")
+    ot.add_argument("--prefix", required=True)
+    ot.add_argument("--run", required=True)
+    mf = sub.add_parser("mark-failed")
+    mf.add_argument("--store", default="r2")
+    mf.add_argument("--prefix", required=True)
+    mf.add_argument("--run", required=True)
+    mf.add_argument("--status", type=int, required=True)
     log = sub.add_parser("upload-log")
     log.add_argument("--store", default="r2")
     log.add_argument("--file", required=True)
@@ -728,7 +855,8 @@ def main(argv=None) -> int:
     import w3_read as W3
     args = build_parser().parse_args(argv)
     return {"sentence-set": run_sentence_set, "inputs": run_inputs, "plan": run_plan, "preflight": run_preflight, "start": run_start,
-            "control": run_control, "upload": run_upload, "recover-draw": run_recover_draw, "verdict": run_verdict,
+            "control": run_control, "upload": run_upload, "recover-draw": run_recover_draw, "verdict": run_verdict, "others": run_others,
+            "mark-failed": run_mark_failed,
             "upload-log": W3.run_upload_log}[args.command](args)
 
 

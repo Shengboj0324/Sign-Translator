@@ -21,6 +21,7 @@ JOB = ROOT / "runpod/fleet/w2b_finger_read.sh"
 SOURCE = (ROOT / "scripts/w2b_finger_read.py").read_text()
 PLACE = dict(gpu="NVIDIA L40S", python="3.12")
 DIGEST = "d" * 64
+DECLARED = "a" * 64
 
 
 # ---- the rule -------------------------------------------------------------------------------------------------------------------
@@ -226,7 +227,8 @@ def draw_files(k, *, lik=None, spec=None, spot=None, speed=None, real=-3., arm="
     report = dict(settings=settings, signs=SIGNS, likelihood=dict(per_form=dict(real=[c["likelihood"]["real"][0] for c in clips],
                                                                                 blank=[-4.] * 240)))
     shard = dict(settings=settings, clips=clips)
-    control = dict(reproduced=True, smoke=False, base_arm=arm, missed=0, hypotheses_differ=0, largest_likelihood_gap=0.)
+    control = dict(reproduced=True, smoke=False, base_arm=arm, missed=0, hypotheses_differ=0, largest_likelihood_gap=0., rule_sha256=DECLARED,
+                   code_digest=X.code_digest())
     return report, shard, control
 
 
@@ -243,7 +245,7 @@ def plan_for(arm="official"):
 
 def decide(boot=400, arm="official", **kw):
     reports, shards, controls = all_draws(arm=arm, **kw)
-    return X.verdict(plan_for(arm), reports, shards, controls, SIGNS, boot=boot)
+    return X.verdict(plan_for(arm), reports, shards, controls, SIGNS, declared=DECLARED, boot=boot)
 
 
 def test_both_arms_passing_adopt_e_the_smaller_change():
@@ -339,7 +341,7 @@ def test_void_reasons(change, why):
     r["settings"] = json.loads(json.dumps(r["settings"]))
     s["settings"] = json.loads(json.dumps(s["settings"])) if why == "not its report's" else r["settings"]
     change(r, s, c)
-    out = X.verdict(plan_for(), reports, shards, controls, SIGNS, boot=50)
+    out = X.verdict(plan_for(), reports, shards, controls, SIGNS, declared=DECLARED, boot=50)
     assert out["void"] and out["adopted"] is None and any(why in v for v in out["void_reasons"]), out["void_reasons"]
 
 
@@ -347,18 +349,63 @@ def test_the_verdict_refuses_missing_draws_or_other_clips():
     reports, shards, controls = all_draws()
     del controls[30]
     with pytest.raises(SystemExit, match="not final"):
-        X.verdict(plan_for(), reports, shards, controls, SIGNS, boot=50)
+        X.verdict(plan_for(), reports, shards, controls, SIGNS, declared=DECLARED, boot=50)
     reports, shards, controls = all_draws()
     shards[9]["clips"] = shards[9]["clips"][:-1]
     with pytest.raises(SystemExit, match="other clips"):
-        X.verdict(plan_for(), reports, shards, controls, SIGNS, boot=50)
+        X.verdict(plan_for(), reports, shards, controls, SIGNS, declared=DECLARED, boot=50)
+
+
+def test_a_control_miss_is_a_void_verdict_whatever_draws_are_missing():
+    reports, shards, controls = all_draws()
+    controls[10]["reproduced"] = False
+    for k in range(11, 33):                                          # the pods stopped after the void draw
+        del reports[k], shards[k], controls[k]
+    out = X.verdict(plan_for(), reports, shards, controls, SIGNS, declared=DECLARED, boot=50)
+    assert out["void"] and out["adopted"] is None and out["draws_read"] == [9, 10] and out["missing_draws"] == list(range(11, 33))
+    assert "not retried" in out["outcome"] and any("did not reproduce" in v for v in out["void_reasons"])
+
+
+def test_the_verdict_refuses_another_rule_or_other_code():
+    for change, why in ((lambda c: c[13].update(rule_sha256="b" * 64), "names rule"),
+                        (lambda c: c[13].update(code_digest="c" * 64), "read by code"),
+                        (lambda c: [c[k].update(code_digest="c" * 64) for k in c], "not this code")):
+        reports, shards, controls = all_draws()
+        change(controls)
+        with pytest.raises(SystemExit, match=why):
+            X.verdict(plan_for(), reports, shards, controls, SIGNS, declared=DECLARED, boot=50)
+
+
+def test_a_declared_verdict_reads_the_rules_bootstrap(tmp_path, monkeypatch):
+    monkeypatch.setattr(X, "check_declared", lambda sha: sha)
+    args = dict(store=f"dir:{tmp_path / 's'}", prefix="D", declared_sha=DECLARED, output_file=str(tmp_path / "v.json"))
+    with pytest.raises(SystemExit, match="bootstrap"):
+        X.run_verdict(types.SimpleNamespace(bootstrap=2000, **args))
+    with pytest.raises(SystemExit, match="not stored"):                  # past the bootstrap check: W5's verdict is the next stop
+        X.run_verdict(types.SimpleNamespace(bootstrap=X.BOOT, **args))
+
+
+def test_the_verdict_records_w5s_stored_time_and_the_declaration(tmp_path):
+    from signtranslator.data.text_motion_dataset import DirectoryStore
+    store = DirectoryStore(tmp_path / "s")
+    store.put(X.W5_VERDICT, json.dumps(w5(attempts={str(k): 1 for k in X.DRAWS})).encode())
+    for k in X.DRAWS:
+        store.put(X.V.cache_key(k, 1), b"c")
+        store.put(X.V.report_key(k, 1, "official")[:-5] + "-shard0.json", b"s")
+    plan = X.make_plan(store)
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", plan["w5_verdict"]["last_modified"])
+    rule = tmp_path / "rule.md"
+    rule.write_text("# rule\n\n**Declared 2026-12-21 22:10 UTC** by the coordinator.\n")
+    assert X.declared_time(rule) == "2026-12-21 22:10 UTC" and X.declared_time(X.RULE) is None
+    out = decide(boot=50)
+    assert "declared_utc" in out["rule"] and out["rule"]["declared_sha256"] == DECLARED
 
 
 def test_the_base_arms_options_are_checked_against_the_plans_arm():
     out = decide(arm="v2")
     assert not out["void"] and out["base_arm"] == "v2"
     reports, shards, controls = all_draws(arm="v2")
-    out = X.verdict(plan_for("official"), reports, shards, controls, SIGNS, boot=50)
+    out = X.verdict(plan_for("official"), reports, shards, controls, SIGNS, declared=DECLARED, boot=50)
     assert out["void"]
 
 
@@ -379,6 +426,13 @@ MUTANTS = [
     ('if c["motion"].get(FORM) != s["motion"].get(FORM):', 'if False:'),
     ('    if w5.get("void"):\n        return "official"', '    if w5.get("void"):\n        return w5.get("adopted") or "official"'),
     ("passed = [n for n in PREFERENCE if arms[n][\"passes\"]]", "passed = [n for n in PREFERENCE if arms[n][\"checks\"][\"likelihood_over_blank\"]]"),
+    # the provenance refusals (review of 4b38eaf, item 1): each removed, and each != flipped
+    ('    if other_rule:\n        raise SystemExit', '    if False:\n        raise SystemExit'),
+    ('if controls[k].get("rule_sha256") != declared]', 'if controls[k].get("rule_sha256") == declared]'),
+    ("    if present and digests != {code_digest()}:", "    if False:"),
+    ("    if present and digests != {code_digest()}:", "    if present and digests == {code_digest()}:"),
+    ("    if args.bootstrap != BOOT:", "    if False:"),
+    ("    if args.bootstrap != BOOT:", "    if args.bootstrap == BOOT:"),
 ]
 
 
@@ -420,7 +474,16 @@ def battery(mod) -> bool:
                 assert lv[:2] == [.0125, .0125]
             reports, shards, controls = all_draws()
             controls[20]["reproduced"] = False
-            assert mod.verdict(plan_for(), reports, shards, controls, SIGNS, boot=50)["void"]
+            assert mod.verdict(plan_for(), reports, shards, controls, SIGNS, declared=DECLARED, boot=50)["void"]
+            for change in (lambda c: c[13].update(rule_sha256="b" * 64), lambda c: c[13].update(code_digest="c" * 64)):
+                reports, shards, controls = all_draws()
+                change(controls)
+                assert refuses(lambda: mod.verdict(plan_for(), reports, shards, controls, SIGNS, declared=DECLARED, boot=50))
+            with pytest.MonkeyPatch.context() as mp:
+                mp.setattr(mod, "check_declared", lambda sha: sha)
+                ns = dict(store="dir:/nonexistent-w2b", prefix="D", declared_sha=DECLARED, output_file="/nonexistent-w2b/v.json")
+                assert refuses(lambda: mod.run_verdict(types.SimpleNamespace(bootstrap=2000, **ns)), "bootstrap")
+                assert refuses(lambda: mod.run_verdict(types.SimpleNamespace(bootstrap=mod.BOOT, **ns)), "not stored")
             stored = dict(clips=[clip("s1")])
             assert not mod.control_rows(dict(clips=[clip("s1", shift=2e-3)]), stored)["reproduced"]
             assert not mod.control_rows(dict(clips=[clip("s1", speed=2.)]), stored)["reproduced"]
@@ -428,8 +491,17 @@ def battery(mod) -> bool:
             return True
         finally:
             X = saved
-    except AssertionError:
+    except (AssertionError, SystemExit):
         return False
+
+
+def refuses(fn, match: str = "") -> bool:
+    """True when ``fn`` stops with a SystemExit whose message holds ``match``."""
+    try:
+        fn()
+    except SystemExit as error:
+        return match in str(error)
+    return False
 
 
 def module_from(source: str):
@@ -493,7 +565,7 @@ def test_a_seen_draw_is_never_read_again(tmp_path, monkeypatch):
     monkeypatch.setattr(X, "rule_sha256", lambda: "r" * 64)
     store = store_at(tmp_path)
     store.put("D/partial/20261222T050000Zp0/draw11/run-20261222T050000Zp0-shard0.json", b"{}")
-    with pytest.raises(SystemExit, match="draw 11 was read .* recover-draw"):
+    with pytest.raises(SystemExit, match="draw 11 was read .*recover-draw"):
         X.check_rerun(store, "D", 0, DIGEST, PLACE, "cause", tmp_path / "o")
     store.put("D/draws/draw11/control.json", b"{}")                                     # recovered: final
     assert 11 not in X.check_rerun(store, "D", 0, DIGEST, PLACE, "cause", tmp_path / "o2")
@@ -572,6 +644,8 @@ if [[ "$*" == *" plan "* ]]; then
   { echo "BASE_ARM=official"; echo "BASE_OPTIONS='--core-margin 0.1'"; for k in 0 $(seq 9 32); do echo "CACHE_KEY_$k=c/$k"; echo "CACHE_SHA_$k=s$k"; done; } > "$sh"; exit 0
 fi
 if [[ "$*" == *" preflight "* ]]; then [ "${FAIL_PREFLIGHT:-0}" = 1 ] && exit 1; echo "${STUB_TODO:-9 10}" > "$(arg --todo-file "$@")"; exit 0; fi
+if [[ "$*" == *" others "* && "${OTHERS_FAIL:-0}" = 1 ]]; then exit 1; fi
+if [[ "$*" == *" recover-draw "* && "${RECOVER_VOID:-0}" = 1 ]]; then exit 3; fi
 if [[ "$*" == *" control "* ]]; then
   out=$(arg --output-file "$@"); echo '{}' > "$out"
   [[ "$*" == *"--draw 10"* && "${VOID_10:-0}" = 1 ]] && exit 3; exit 0
@@ -611,7 +685,8 @@ def test_the_job_script_guards():
     assert 'EXPECT_GPU=${EXPECT_GPU:-NVIDIA L40S}' in text and "run inputs --expect-gpu" in text and 'GPU_STRICT=1 GPU="NVIDIA L40S"' in text
     smoke_end, full = text.index('if [ "${SMOKE:-0}" = 1 ]'), text.index("W2B_DECLARED is not set: no declared read")
     assert smoke_end < full < text.index("run preflight --declared-sha") < text.index("run start --prefix") < text.index('for k in $TODO')
-    assert full < text.index("recover-draw --prefix") < text.index("run preflight --declared-sha")
+    assert full < text.index("run preflight --declared-sha") < text.index("recover-draw --declared-sha") < text.index("run start --prefix")
+    assert text.index("run others --prefix") < text.index('read_draw "$k"') and 'mark-failed --prefix "$D" --run "$RUN"' in text
     for limit in ("RUN_TIMEOUT", "MERGE_TIMEOUT", "CONTROL_TIMEOUT", "UPLOAD_TIMEOUT", "VERDICT_TIMEOUT", "STEP_TIMEOUT", "BUDGET_SECONDS"):
         assert f"{limit}=${{{limit}:-" in text, limit
     assert "timeout -k 60" in text and "df -Pk" in text and '> "$W/quiet/$name.log" 2>&1' in text
@@ -638,21 +713,27 @@ def test_job_reads_its_todo_draws_in_order_and_prints_no_figure(tmp_path):
     runs = [c for c in calls if "round15_compose_eval.py run" in c and "--clips 240" in c]
     assert [re.search(r"--word-cache-key (\S+)", c).group(1) for c in runs] == ["c/9", "c/10", "c/11"]
     assert all("--finger-filter-report 5,4 --finger-filter-report 1.9,1" in c and "--sentences-sha256 " + X.SET_SHA in c for c in runs)
-    order = [c.split()[1] for c in calls if c.split()[1] in ("plan", "preflight", "start", "control", "upload")]
+    order = [c.split()[1] for c in calls if c.split()[1] in ("plan", "preflight", "start", "others", "control", "upload")]
     assert order[:3] == ["plan", "control", "upload"]                          # the smoke first
     declared = order[3:]
-    assert declared[:3] == ["plan", "preflight", "start"] and declared[3:] == ["control", "upload"] * 3
+    assert declared[:3] == ["plan", "preflight", "start"] and declared[3:] == ["others", "control", "upload"] * 3
     finals = [c.split("--prefix ")[1].split()[0] for c in sub(calls, "upload") if "/draws/" in c]
     assert [f.rsplit("/", 1)[1] for f in finals] == ["draw9", "draw10", "draw11"]
     assert "9.999" not in out and "-1.234" not in out
 
 
-def test_job_stops_on_a_void_control_and_uploads_to_partial_only(tmp_path):
+def test_job_promotes_a_void_draw_and_stops(tmp_path):
     status, calls, out = run_job(tmp_path, W2B_PHASE="draws", W2B_POD="0", W2B_DECLARED="x", STUB_TODO="9 10 11", VOID_10="1")
     assert status == 3 and "W2B-FINGER-READ-DONE 3" in out and "do not retry" in out
     ups = [c.split("--prefix ")[1].split()[0] for c in sub(calls, "upload")]
-    assert any(u.endswith("/draws/draw9") for u in ups) and not any("draw10" in u or "draw11" in u for u in ups)
-    assert any("/partial/" in u for u in ups) and not [c for c in calls if "--word-cache-key c/11" in c]
+    assert [u.rsplit("/", 1)[1] for u in ups if "/draws/" in u] == ["draw9", "draw10"]    # the void draw is promoted for the void verdict
+    assert not any("draw11" in u for u in ups) and not [c for c in calls if "--word-cache-key c/11" in c]
+    assert sub(calls, "mark-failed") and "--status 3" in sub(calls, "mark-failed")[0]
+
+
+def test_job_stops_when_the_other_pod_failed(tmp_path):
+    status, calls, out = run_job(tmp_path, W2B_PHASE="draws", W2B_POD="1", W2B_DECLARED="x", STUB_TODO="21 22", OTHERS_FAIL="1")
+    assert status == 1 and "this pod stops" in out and not [c for c in calls if "--clips 240" in c]
 
 
 def test_job_stops_without_w5s_verdict_or_a_preflight(tmp_path):
@@ -662,11 +743,16 @@ def test_job_stops_without_w5s_verdict_or_a_preflight(tmp_path):
     assert status == 1 and not sub(calls, "start") and not [c for c in calls if "--clips 240" in c]
 
 
-def test_job_recovers_before_the_preflight(tmp_path):
-    status, calls, _ = run_job(tmp_path, W2B_PHASE="draws", W2B_POD="0", W2B_DECLARED="x", RECOVER_DRAWS="partial/20261222T050000Zp0/draw12")
+def test_job_recovers_only_after_the_declared_preflight(tmp_path):
+    status, calls, _ = run_job(tmp_path, W2B_PHASE="draws", W2B_POD="0", W2B_DECLARED="x", RECOVER_DRAWS="partial/20261222T050000Zp0/draw12 draws/draw13")
     assert status == 0
     names = [c.split()[1] for c in calls]
-    assert names.index("recover-draw") < names.index("preflight") and "--draw 12" in sub(calls, "recover-draw")[0]
+    assert names.index("preflight") < names.index("recover-draw") < names.index("start")
+    assert "--recover partial/20261222T050000Zp0/draw12 draws/draw13" in sub(calls, "preflight")[0]
+    rec = sub(calls, "recover-draw")
+    assert [re.search(r"--draw (\d+)", c).group(1) for c in rec] == ["12", "13"] and all("--declared-sha x" in c and "preflight.json" in c for c in rec)
+    status, calls, out = run_job(tmp_path / "v", W2B_PHASE="draws", W2B_POD="0", W2B_DECLARED="x", RECOVER_DRAWS="draws/draw13", RECOVER_VOID="1")
+    assert status == 3 and "not retried" in out and not sub(calls, "start")
 
 
 def test_job_verdict_phase(tmp_path):
@@ -678,3 +764,161 @@ def test_job_verdict_phase(tmp_path):
     assert status == 1 and "W2B_DECLARED is not set" in out
     status, _, out = run_job(tmp_path / "p", W2B_PHASE="draws", W2B_POD="2")
     assert status == 1 and "W2B_POD must be 0 or 1" in out
+
+
+# ---- review of 4b38eaf: cut uploads, recovery after the declared preflight, the other pod --------------------------------------
+
+RUN0 = "20261222T050000Zp0"
+
+
+def recover_setup(tmp_path, monkeypatch):
+    """A store with W5's stored shard of draw 11 and a plan; the draw's own files (shard, report, control) as a run left them."""
+    from signtranslator.data.text_motion_dataset import DirectoryStore
+    monkeypatch.setattr(X, "code_digest", lambda: DIGEST)
+    monkeypatch.setattr(X, "rule_sha256", lambda: DECLARED)
+    monkeypatch.setattr(X, "check_declared", lambda sha: sha)
+    monkeypatch.setattr(X.P, "environment", lambda: PLACE)
+    store = DirectoryStore(tmp_path / "s")
+    stored = json.dumps(dict(clips=[clip("s1"), clip("s2")])).encode()
+    store.put("w5/draw11-shard0.json", stored)
+    plan = dict(base_arm="official", smoke=False, draws={"11": dict(w5_shard_key="w5/draw11-shard0.json", w5_shard_sha256=hashlib.sha256(stored).hexdigest(),
+                                                                     cache_sha256="c" * 64)})
+    (tmp_path / "plan.json").write_text(json.dumps(plan))
+    settings = dict(round20=dict(word_cache=dict(sha256="c" * 64, draw=11), finger_filter_report=[[5.0, 4], [1.9, 1]]))
+    files = {f"run-{RUN0}-shard0.json": json.dumps(dict(settings=settings, clips=[clip("s1"), clip("s2")])).encode(),
+             f"run-{RUN0}.json": json.dumps(dict(settings=settings, report=True)).encode()}
+    return store, files
+
+
+def preflight(tmp_path, store, recover, out="o"):
+    todo = X.check_rerun(store, "D", 0, DIGEST, PLACE, "pod abcdefgh12 gone; cut upload", tmp_path / out, (), tuple(recover))
+    P = tmp_path / out / "preflight.json"
+    P.write_text(json.dumps(dict(declared_rule_sha256=DECLARED, recover=list(recover), todo=todo)))
+    return todo, P
+
+
+def recover(tmp_path, source, pre, out="r"):
+    return X.run_recover_draw(types.SimpleNamespace(store=f"dir:{tmp_path / 's'}", prefix="D", source=source, draw=11, plan=str(tmp_path / "plan.json"),
+                                                    out_dir=str(tmp_path / out), void_prefix="D/void", declared_sha=DECLARED, preflight_file=str(pre)))
+
+
+@pytest.mark.parametrize("cut", [1, 2])
+@pytest.mark.parametrize("copy", [None, "no-control", "with-control"])
+def test_a_cut_draw_upload_is_seen_and_recovered_to_final(tmp_path, monkeypatch, cut, copy):
+    store, files = recover_setup(tmp_path, monkeypatch)
+    order = [f"run-{RUN0}-shard0.json", f"run-{RUN0}.json"]                  # the draw's upload order, control.json after them
+    for name in order[:cut]:
+        store.put(f"D/draws/draw11/{name}", files[name])
+    control = None
+    if copy:
+        for name in order:
+            store.put(f"D/partial/{RUN0}/draw11/{name}", files[name])
+        if copy == "with-control":
+            control = json.dumps(dict(reproduced=True, rule_sha256=DECLARED, code_digest=DIGEST, first=True)).encode()
+            store.put(f"D/partial/{RUN0}/draw11/control.json", control)
+    if cut == 1 and copy is None:                                              # no report anywhere: merged on recovery
+        monkeypatch.setattr(X, "merge_quietly", lambda shard, output, log, st: Path(output).write_bytes(files[order[1]]))
+    with pytest.raises(SystemExit, match="draw 11 was read"):
+        X.check_rerun(store, "D", 0, DIGEST, PLACE, "cause", tmp_path / "o0")       # seen: never read again unless named
+    source = f"partial/{RUN0}/draw11" if copy else "draws/draw11"
+    todo, pre = preflight(tmp_path, store, [source])
+    assert 11 not in todo
+    assert recover(tmp_path, source, pre) == 0
+    assert store.exists("D/draws/draw11/control.json") and store.exists("D/draws/draw11/recovered-from.json")
+    for name in order:
+        assert store.get(f"D/draws/draw11/{name}") == files[name]
+    if control is not None:
+        assert store.get("D/draws/draw11/control.json") == control            # the first control stands
+    else:
+        assert json.loads(store.get("D/draws/draw11/control.json"))["reproduced"] is True
+    assert X.draw_state(store, "D/")[11]["final"]
+
+
+def test_nothing_stored_is_not_seen_and_a_differing_copy_refuses(tmp_path, monkeypatch):
+    store, files = recover_setup(tmp_path, monkeypatch)
+    todo, _ = preflight(tmp_path, store, [], out="o1")
+    assert 11 in todo                                                          # cut before the first key: nothing was seen
+    name = f"run-{RUN0}-shard0.json"
+    store.put(f"D/draws/draw11/{name}", files[name])
+    store.put(f"D/partial/{RUN0}/draw11/{name}", files[name] + b" ")
+    source = f"partial/{RUN0}/draw11"
+    _, pre = preflight(tmp_path, store, [source], out="o2")
+    with pytest.raises(SystemExit, match="other bytes"):
+        recover(tmp_path, source, pre)
+
+
+def test_recovery_runs_only_after_the_declared_preflight_that_names_it(tmp_path, monkeypatch):
+    store, files = recover_setup(tmp_path, monkeypatch)
+    for name, data in files.items():
+        store.put(f"D/draws/draw11/{name}", data)
+    with pytest.raises(SystemExit, match="only after the declared preflight"):
+        recover(tmp_path, "draws/draw11", tmp_path / "none.json")
+    (tmp_path / "p.json").write_text(json.dumps(dict(declared_rule_sha256="b" * 64, recover=["draws/draw11"])))
+    with pytest.raises(SystemExit, match="did not clear"):
+        recover(tmp_path, "draws/draw11", tmp_path / "p.json")
+    (tmp_path / "p.json").write_text(json.dumps(dict(declared_rule_sha256=DECLARED, recover=[])))
+    with pytest.raises(SystemExit, match="did not clear"):
+        recover(tmp_path, "draws/draw11", tmp_path / "p.json")
+    with pytest.raises(SystemExit, match="not a seen"):
+        preflight(tmp_path, store, ["draws/draw12"], out="o3")
+
+
+def test_a_recovered_control_miss_is_promoted_and_returns_3(tmp_path, monkeypatch):
+    store, files = recover_setup(tmp_path, monkeypatch)
+    bad = json.loads(files[f"run-{RUN0}-shard0.json"])
+    bad["clips"][0]["likelihood"]["real"][0] += .01
+    store.put(f"D/draws/draw11/run-{RUN0}-shard0.json", json.dumps(bad).encode())
+    store.put(f"D/draws/draw11/run-{RUN0}.json", files[f"run-{RUN0}.json"])
+    _, pre = preflight(tmp_path, store, ["draws/draw11"])
+    assert recover(tmp_path, "draws/draw11", pre) == 3
+    assert json.loads(store.get("D/draws/draw11/control.json"))["reproduced"] is False and store.exists(f"D/void/draw11-{DIGEST}.json")
+
+
+def test_a_resumed_upload_skips_identical_keys_and_refuses_others(tmp_path):
+    store = store_at(tmp_path)
+    d = tmp_path / "draw9"
+    d.mkdir()
+    for name in ("run-Rp0-shard0.json", "run-Rp0.json", "control.json"):
+        (d / name).write_text(name)
+    store.put("D/draws/draw9/run-Rp0-shard0.json", b"run-Rp0-shard0.json")
+    args = dict(store=f"dir:{tmp_path / 's'}", out_dir=str(d), prefix="D/draws/draw9", partial=False)
+    with pytest.raises(SystemExit, match="write-once"):
+        X.run_upload(types.SimpleNamespace(resume=False, **args))
+    assert X.run_upload(types.SimpleNamespace(resume=True, **args)) == 0 and store.get("D/draws/draw9/control.json") == b"control.json"
+    store.put("D/draws/draw9/run-Rp0.json", b"other")
+    (tmp_path / "s" / "D/draws/draw9/control.json").unlink()
+    with pytest.raises(SystemExit, match="other bytes"):
+        X.run_upload(types.SimpleNamespace(resume=True, **args))
+    assert not store.exists("D/draws/draw9/control.json")
+
+
+def test_the_start_marker_checks_again_after_writing(tmp_path, monkeypatch):
+    monkeypatch.setattr(X, "code_digest", lambda: DIGEST)
+    monkeypatch.setattr(X, "rule_sha256", lambda: DECLARED)
+    monkeypatch.setattr(X.P, "environment", lambda: PLACE)
+    from signtranslator.data.text_motion_dataset import DirectoryStore
+    real_put = DirectoryStore.put
+
+    def racing_put(self, key, payload):                                        # another run of pod 0 writes its marker at the same moment
+        if "/started/" in key and "T060000Z" not in key:
+            real_put(self, f"D/started/v1-{DIGEST}-20261222T060000Zp0.json", json.dumps(dict(code_digest=DIGEST, environment=PLACE)).encode())
+        return real_put(self, key, payload)
+    monkeypatch.setattr(DirectoryStore, "put", racing_put)
+    with pytest.raises(SystemExit, match="at the same time"):
+        X.run_start(types.SimpleNamespace(store=f"dir:{tmp_path / 's'}", prefix="D", run=RUN0, out_dir=str(tmp_path / "o")))
+
+
+def test_each_pod_stops_on_a_void_or_the_other_pods_failure(tmp_path, monkeypatch):
+    monkeypatch.setattr(X, "code_digest", lambda: DIGEST)
+    store = store_at(tmp_path)
+    X.check_others(store, "D", RUN0)
+    marker(store, "20261222T050000Zp1")
+    X.run_mark_failed(types.SimpleNamespace(store=f"dir:{tmp_path / 's'}", prefix="D", run="20261222T050000Zp1", status=1))
+    with pytest.raises(SystemExit, match="pod 1's run .* failed"):
+        X.check_others(store, "D", RUN0)
+    X.check_others(store, "D", "20261222T050000Zp1")                           # a pod's own failure is its preflight's business
+    marker(store, "20261222T070000Zp1")                                         # pod 1 restarted after its failure: pod 0 goes on
+    X.check_others(store, "D", RUN0)
+    store.put(f"D/void/draw25-{DIGEST}.json", b"{}")
+    with pytest.raises(SystemExit, match="void"):
+        X.check_others(store, "D", RUN0)

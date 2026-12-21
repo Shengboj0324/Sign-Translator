@@ -11,7 +11,7 @@ Report only. Nothing trains, no rule is declared, and the filter is off by defau
 - **The filter: zero-phase first-order Butterworth on the 15 finger joints at 1.9 Hz** (`composition_v2.finger_filter_state`, `FINGER_FILTER_W2B = (1.9, 1)`). Wrist, arms, face and clock are untouched.
   - Its gain is fitted to the two-view confirmation curve: the share of front-camera finger motion that the side camera confirms, rescaled to 1 at 0 Hz.
   - Confirmation falls to half its 0 Hz level at **1.89 Hz [1.46, 2.64]**. The best fit is order 1 at 1.9 Hz [1.55, 2.45], chosen by 90% of bootstrap draws.
-  - At order 1 the filter has no overshoot and cannot invent a handshape.
+  - At order 1 the interior of a run never overshoots, so the filter can't invent a handshape there. A run's end frames can overshoot slightly (see section 1).
 - **A second, conservative filter: fourth order at 5 Hz** (`FINGER_FILTER_EDGE`). This is the confirmation edge: the last bin whose confirmation lower bound is above 0 is 4.5 Hz, and from 5 Hz upward agreement can't be told from zero.
 - **On real single-camera D20**, with the side camera as an independent witness:
 
@@ -81,7 +81,10 @@ Report only. Nothing trains, no rule is declared, and the filter is off by defau
 
 **Why order 1 rather than the plan's 4th-order cutoffs.**
 - Order 1 is what the curve's shape asks for: confirmation decays slowly, not as a cliff.
-- **No overshoot:** a forward-backward first-order filter is a convolution with a positive, symmetric kernel. Each output is a weighted average of nearby frames, so it never leaves the range of the handshapes around it. A 4th-order filter rings, so it can briefly push a finger past the handshape it is changing to; the test shows this.
+- **The interior never overshoots:** away from a run's ends, a forward-backward first-order filter is a convolution with a positive, symmetric kernel. Each interior output is a weighted average of nearby frames, so it never leaves the range of the run's handshapes.
+  - **Run ends can overshoot slightly.** The ends are filtered with odd padding (`sosfiltfilt`'s default, kept because this evidence was computed with it). Measured on random runs, only a run's first and last frame overshoot (in runs of 5 frames or fewer, also the second and second-to-last). The overshoot reaches about 5% of the run's range, up to about 10% in runs of 3–5 frames, and about 0.005 rad on a 120-frame jittery state.
+  - A test pins the interior property.
+- **A 4th-order filter rings,** so it can briefly push a finger past the handshape it is changing to; the test shows this.
 - **The plan's 4th-order 2 Hz filter** (`b2` below) is close to W on every two-view measure. It is slightly better on level agreement and slightly worse on v1 over blank.
 
 **On the spectral split**, the share of front velocity power kept: W keeps 22% [16, 36] of confirmed and 2.8% of unconfirmed power; E keeps 73% [53, 113] of confirmed. The time-domain reads in section 2 are the primary ones.

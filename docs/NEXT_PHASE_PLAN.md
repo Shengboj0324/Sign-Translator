@@ -7042,7 +7042,7 @@ Report: `reports/w2b_finger_filter.md`. Rule, **not yet declared**: `reports/w2b
 **The filter: zero-phase 1st-order Butterworth at 1.9 Hz on the finger channels only** (`composition_v2.finger_filter_state`, `FINGER_FILTER_W2B`). The cutoff comes from W2(a)'s two-view confirmation spectrum:
 - Confirmation falls to half its 0 Hz level at 1.89 Hz [1.46, 2.64].
 - A first-order forward-backward Butterworth is the best fit to the relative-Wiener gain (90% of bootstrap draws).
-- At order 1 the filter has no overshoot.
+- At order 1 a run's interior never overshoots. Its end frames can overshoot slightly, by up to about 10% of the range in 3–5 frame runs.
 
 **A conservative second filter:** 4th order at 5 Hz, the confirmation edge (`FINGER_FILTER_EDGE`).
 
@@ -7091,5 +7091,15 @@ The caveat: v1 was fine-tuned on keypoints from such noisy estimates.
   - **Adoption:** both pass → E.
   - **Cost:** about 9–11 L40S-hours, about $10–12, on two pods after W5's pods are gone.
   - **Code:** the job `runpod/fleet/w2b_finger_read.sh` and `scripts/w2b_finger_read.py`.
+- **Independent review of 4b38eaf: no-go with small fixes, all applied (2026-12-21).**
+  - **Verdict refusals:** the verdict refuses controls under another rule, draws read by other code, and a bootstrap other than 10,000.
+  - **Control miss:** the failed draw is promoted, so the verdict is written void; not retried.
+  - **Cut uploads** count as seen. Recovery runs only after the declared preflight, with a resumed byte-identical upload.
+  - **Start and other pod:** the start marker is checked again after writing, and each pod stops on a void or the other pod's failure.
+  - **Spotting level:** the rule now says why (d) keeps its 95% level.
+  - **Freshness:** only the draws are fresh; both arms were already read locally on a10's draw.
+  - **Recorded:** W5's verdict `LastModified` time.
+  - **Overshoot wording corrected:** a run's interior never overshoots; its ends can, by up to about 10% in 3–5 frame runs.
+  - **Mutants:** new tests kill the review's mutants D24b and D40.
 - **E is expected to pass. W is expected to fail the clip-specific guard.**
 - No default-on, and no filtering of training targets, before that read.

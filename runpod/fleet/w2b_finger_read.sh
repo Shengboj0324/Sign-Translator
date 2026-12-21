@@ -9,7 +9,8 @@
 #   RERUN_CAUSE="<what was wrong, what the new code changes>"     needed after any void or any earlier declared run of this pod (its start marker or log)
 #   ABANDONED_RUNS="<UTC>p<pod> ..."     runs whose start marker has no log because their pod is gone; verify it first (runpodctl get pod <id>) and record
 #                                        "pod <id>" in RERUN_CAUSE
-#   RECOVER_DRAWS="partial/<UTC>p<pod>/draw<K> ..."   draws whose first read stands under partial/ (a shard was stored): finished from it, never read again
+#   RECOVER_DRAWS="partial/<UTC>p<pod>/draw<K> | draws/draw<K> ..."   draws whose first read stands (a shard stored under partial/, or a cut upload under
+#                                        draws/ without control.json): named to the declared preflight, then finished from it, never read again
 #
 # The base arm is W5's verdict's (its adopted arm, or the official form if it adopts none or is void); no W5 verdict stored, no declared read. Request
 # ONE NVIDIA L40S per pod (GPU_STRICT=1 GPU="NVIDIA L40S"; `inputs` refuses any other type), at most two pods, started only after W5's pods are gone
@@ -20,7 +21,9 @@
 # 4.5-5.5 h and $5-6 per pod, about $10-12 for both; true worst case (a run started just under the budget runs RUN_TIMEOUT more, then merge,
 # control and uploads): about 9.5 h, about $10.50 per pod.
 # Per draw: the run (its output to the pod's disk only), the merge, the control against W5's stored shard of that draw and arm (a miss: a void marker,
-# status 3, the pod stops: do not retry); then the draw's files go to $D/draws/draw<K>/ in order, control.json last, write-once. A failure uploads
+# status 3: the failed draw is still promoted to $D/draws/draw<K>/ with its control.json, so the verdict is written void; not retried); then the
+# draw's files go to $D/draws/draw<K>/ in order, control.json last, write-once. Before each draw the pod stops on any void marker or a failure
+# marker of the other pod's latest run ($D/failed/<run>.json, written by a declared run that ends non-zero). A failure uploads
 # the run's unfinished work to $D/partial/<run>/ only. A draw whose control.json stands is final and never read again; a draw with a shard under
 # partial/ was seen and is only ever recovered. Before its first declared draw the pod writes the write-once marker $D/started/v1-<digest>-<run>.json.
 # Outcome figures (likelihoods, BLEU, recalls, speeds) are never printed: stdout and the uploaded log carry counts and status only; the runs' and
@@ -95,6 +98,9 @@ guard() {
 finish() {
   local status=$?
   trap - EXIT
+  if [ "$status" != 0 ] && [ "$PHASE" = draws ] && [ "$LOGKEY" = "$RUN" ]; then      # a declared run that failed: the other pod stops at its next draw
+    timeout -k 60 "$UPLOAD_TIMEOUT" python $T mark-failed --prefix "$D" --run "$RUN" --status "$status" || alert "failure marker not written"
+  fi
   if [ "$status" != 0 ] && [ -d "$OUT" ] && [ "$PHASE" = draws ]; then
     timeout -k 60 "$UPLOAD_TIMEOUT" python $T upload --partial --out-dir "$OUT" --prefix "$D/partial/$RUN" || alert "partial upload failed"
   fi
@@ -161,27 +167,37 @@ fi
 [ -n "${W2B_DECLARED:-}" ] || { alert "W2B_DECLARED is not set: no declared read without the declared rule's SHA-256"; done_ 1; }
 run plan --output-file "$W/plan.json" --sh-file "$W/plan.sh" || { alert "plan refused (W5's verdict)"; done_ 1; }
 source "$W/plan.sh" || done_ 1
-for src in ${RECOVER_DRAWS:-}; do                  # first reads that stand under partial/: finished from their shard, never read again
-  k=${src##*/draw}
-  run_in "$CONTROL_TIMEOUT" recover-draw --prefix "$D" --from "$src" --draw "$k" --plan "$W/plan.json" --out-dir "$W/recover" --void-prefix "$D/void"
-  code=$?
-  [ "$code" = 0 ] || { alert "recovery of $src ended $code"; done_ "$code"; }
-done
 abandoned=()
 [ -n "${ABANDONED_RUNS:-}" ] && read -r -a abandoned <<< "$ABANDONED_RUNS" && abandoned=(--abandoned-run "${abandoned[@]}")
 cause=()
 [ -n "${RERUN_CAUSE:-}" ] && cause=(--rerun-cause "$RERUN_CAUSE")
+recover=()
+[ -n "${RECOVER_DRAWS:-}" ] && read -r -a recover <<< "$RECOVER_DRAWS" && recover=(--recover "${recover[@]}")
 run preflight --declared-sha "$W2B_DECLARED" --prefix "$D" --pod "$POD" --out-dir "$OUT" --todo-file "$W/todo.txt" ${cause[@]+"${cause[@]}"} \
-  ${abandoned[@]+"${abandoned[@]}"} || { alert "preflight refused"; done_ 1; }
+  ${abandoned[@]+"${abandoned[@]}"} ${recover[@]+"${recover[@]}"} || { alert "preflight refused"; done_ 1; }
 LOGKEY=$RUN
+for src in ${RECOVER_DRAWS:-}; do                  # first reads that stand (partial/<run>/draw<K>, or a cut draws/draw<K>): finished, never read again
+  k=${src##*/draw}
+  run_in "$MERGE_TIMEOUT" recover-draw --declared-sha "$W2B_DECLARED" --preflight-file "$OUT/preflight.json" --prefix "$D" --from "$src" \
+    --draw "$k" --plan "$W/plan.json" --out-dir "$W/recover" --void-prefix "$D/void"
+  code=$?
+  [ "$code" = 3 ] && { alert "draw $k: its control did not reproduce W5's read: the read is void; not retried"; done_ 3; }
+  [ "$code" = 0 ] || { alert "recovery of $src ended $code"; done_ "$code"; }
+done
 TODO=$(cat "$W/todo.txt")
 if [ -n "$TODO" ]; then
   run start --prefix "$D" --run "$RUN" --out-dir "$OUT" || { alert "the start marker refused"; done_ 1; }
 fi
 cp "$W/plan.json" "$OUT/plan.json" || done_ 1
 for k in $TODO; do
+  run others --prefix "$D" --run "$RUN" || { alert "the read is void or the other pod failed: this pod stops"; done_ 1; }
   read_draw "$k" "$OUT/draw$k" 240 "$W/plan.json" "--void-prefix $D/void"
   status=$?
+  if [ "$status" = 3 ]; then                     # the failed draw is promoted (control.json with reproduced=false), so the verdict is written void
+    run_in "$UPLOAD_TIMEOUT" upload --out-dir "$OUT/draw$k" --prefix "$D/draws/draw$k" || alert "draw $k: the void draw's upload failed"
+    mv "$OUT/draw$k" "$W/done/draw$k-$RUN-void" || true
+    done_ 3
+  fi
   [ "$status" = 0 ] || done_ "$status"          # the exit trap uploads this run's unfinished work to $D/partial/$RUN only
   run_in "$UPLOAD_TIMEOUT" upload --out-dir "$OUT/draw$k" --prefix "$D/draws/draw$k" || { alert "draw $k: upload failed"; done_ 1; }
   mv "$OUT/draw$k" "$W/done/draw$k-$RUN" || done_ 1

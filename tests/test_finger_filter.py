@@ -1,5 +1,5 @@
 """W2(b) finger filter (composition_v2.finger_filter_state; reports/w2b_finger_filter.md): zero phase, the clock and the marks
-kept, held poses not moved, no overshoot at order 1, only the finger channels touched, invalid frames and gaps respected, and
+kept, held poses not moved, no overshoot inside a run at order 1, only the finger channels touched, invalid frames and gaps respected, and
 the documented frequency response."""
 from dataclasses import replace
 
@@ -156,3 +156,55 @@ def test_refusals_and_parsing():
     for bad in ("0", "12", "-1", "x", "2,0", "2,9", "2,x", "nan"):
         with pytest.raises(ValueError):
             cv2.parse_finger_filter(bad)
+
+
+def test_the_interior_of_a_run_never_overshoots_and_only_its_ends_may():
+    """Order 1: every frame but a run's ends (first and last; in runs of 5 frames or fewer also the second and second-to-last) stays within
+    the range of its run's angles; the ends overshoot by at most about 10% of the range (odd padding, kept: the evidence used it)."""
+    rng = np.random.default_rng(7)
+    axis = (1., 0., 0.)
+    worst_end = 0.
+    for trial in range(120):
+        T = int(rng.integers(3, 160))
+        kind = trial % 3
+        ang = (rng.normal(0, .3, T) if kind == 0 else np.cumsum(rng.normal(0, .05, T)) if kind == 1 else .4 * np.sign(rng.normal(size=T)))
+        valid = np.ones((T, 15), bool)
+        y = angle_about(cv2.finger_filter_values(to6d(ang[:, None, None] * np.asarray(axis) * np.ones((1, 15, 1))), valid, W, order=1)[:, 3], axis)
+        lo, hi = ang.min(), ang.max()
+        span = max(hi - lo, 1e-9)
+        edge = 2 if T <= 5 else 1
+        inner = y[edge:T - edge]
+        assert not inner.size or (inner.min() >= lo - 1e-9 and inner.max() <= hi + 1e-9), (trial, T)
+        worst_end = max(worst_end, float(max(y.max() - hi, lo - y.min(), 0.) / span))
+    assert worst_end <= .11
+
+
+def test_invalid_frames_come_back_exactly_even_when_not_zero():
+    """The invalid-frame restore (D24b): an invalid frame's value is returned as given, even a non-zero, non-orthonormal one."""
+    T = 60
+    rng = np.random.default_rng(3)
+    values = to6d(np.cumsum(rng.normal(0, .05, (T, 15, 3)), axis=0))
+    valid = np.ones((T, 15), bool)
+    valid[20:26, 4] = False
+    values[20:26, 4] = (2., .5, 0., 0., 3., 1.)                    # not a rotation: Gram-Schmidt would change it
+    out = cv2.finger_filter_values(values, valid, W, order=1)
+    np.testing.assert_array_equal(out[20:26, 4], values[20:26, 4])
+    assert not np.allclose(out[valid], values[valid])                # the valid frames were filtered
+
+
+def test_a_degenerate_filtered_value_keeps_its_input():
+    """The Gram-Schmidt fallback (D40): rotations alternating with their 180-degree turn about y average to a first column of about zero;
+    those frames keep their input instead of an arbitrary direction."""
+    T = 200
+    turn = to6d(np.array([0., np.pi, 0.]))
+    values = np.tile([1., 0., 0., 0., 1., 0.], (T, 15, 1))
+    values[1::2] = turn
+    valid = np.ones((T, 15), bool)
+    from signtranslator.generation.composition_v2 import lowpass_values
+    raw = lowpass_values(values, valid, W, order=1)
+    degenerate = np.linalg.norm(raw[..., :3], axis=-1) < 1e-6
+    assert degenerate.sum() > 100                                    # the interior of the run
+    out = cv2.finger_filter_values(values, valid, W, order=1)
+    np.testing.assert_array_equal(out[degenerate], values[degenerate])
+    a, b = out[..., :3], out[..., 3:]
+    assert np.allclose(np.linalg.norm(a, axis=-1), 1.) and np.allclose((a * b).sum(-1), 0., atol=1e-9)

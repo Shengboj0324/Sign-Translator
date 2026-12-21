@@ -30,7 +30,10 @@ The local evidence is in `reports/w2b_finger_filter.md`. The code is:
 
 **Draws: W5's 24 stored draws, 9 to 32.** Each draw is the cache W5's verdict read: `round20/w5-variants/draw{K}-cache/attempt{A}/index.json`, best of 16 by v3d, gains on, official recipe.
 
-**Why these draws are fresh for this question.** Both filters' cutoffs were fixed from W2(a)'s two-view data. The local checks used A5/D20 stored reads: a10's stored draw, rebuilt. None of this read's filters has ever been applied to these draws, or read on them. W5 reads only its own arms, never a finger filter. The filtered-minus-unfiltered difference is post-processing inside each draw, so W5's reading of the same draws doesn't bias it.
+**Only the draws are fresh for this question.**
+- **The sentences and arms are not new.** Both arms were already read locally, on v1, on these same 240 sentences of a10's stored draw (section 7).
+- **What is fresh are the draws.** Both filters' cutoffs were fixed from W2(a)'s two-view data, and the local checks used A5/D20 stored reads (a10's stored draw, rebuilt). None of this read's filters has ever been applied to draws 9–32, or read on them. W5 reads only its own arms, never a finger filter.
+- **The difference is within-draw post-processing.** Filtered minus unfiltered is computed inside each draw, so W5's reading of the same draws doesn't bias it.
 
 **Sentences: D20's 240 sentences outside the rater draw.**
 - **The set:** `round20/w2b-fingers/inputs/d20-nonrater.json`, sha256 `6aab179407b0f5cf878e1735bd8cfe720b6a95ee7de315b77b8b77d09065cb97`, in D20's order.
@@ -58,11 +61,17 @@ The base form of this run is checked against W5's stored shard of the same draw 
 
 Hypotheses and spotting differences are counted and reported. They don't gate.
 
-**A miss voids the draw.** A void marker is written, the pod stops with status 3, and the read is not retried with this code.
+**A miss voids the read: void; not retried.**
+- A void marker is written.
+- The failed draw is still promoted to `draws/draw{K}/`: its shard, report, and `control.json` with `reproduced` false.
+- The pod stops with status 3, and the other pod stops before its next draw.
+- The verdict is written as void, whatever draws are missing. Nothing is adopted, and the read is not retried with this code.
 
 ## 4. Rule
 
 Every condition below is read per arm over all 24 draws and 240 sentences. The bootstrap is two-way percentile, 10,000 resamples, seed 0. Each resample takes 24 draws and 240 sentences with replacement, independently (`w5_variant_verdict.twoway_mean`). Each instrument condition is one-sided at **0.025/2**, Bonferroni over the two arms.
+
+Spotting (d) keeps its 95% level, as in W5's rule: "(d) keeps its precedent level, which only makes adoption harder." 
 
 - **(a1) Finger speed, the target.** Dominant-hand mean geodesic finger speed, filtered over unfiltered. The hand is chosen by arm travel on the unfiltered state, which no finger filter changes (`hand_motion_compare`, `speed_raw`). The statistic is the mean over draws of each draw's ratio of sentence sums. **Pass:** its 95% upper bound is at most **0.85**.
 - **(a2) Two-view agreement, the target.** Fixed before this rule, from W2(a)'s real single-camera D20 with both views filtered: the filtered lower bound must exceed raw's upper bound.
@@ -83,11 +92,14 @@ Every condition below is read per arm over all 24 draws and 240 sentences. The b
 **What adoption means.** The adopted filter becomes an option of the base form (`--finger-filter`) for later reads and the main rater read's later arms, if the owner and the board agree. Training targets are never filtered under this rule.
 
 **Refused (no verdict written):**
-- a declared draw that isn't final (its `draws/draw{K}/control.json`);
+- a draw's `control.json` naming another rule than the declared SHA-256;
+- draws read by more than one code digest, or by other code than the verdict's own;
+- a `--bootstrap` other than the rule's 10,000 on a declared verdict;
+- with no void reason, a declared draw that isn't final (its `draws/draw{K}/control.json`);
 - a draw folder without exactly one run report and one shard;
 - W5's verdict missing or not its declared read's.
 
-**Void (a verdict is written, nothing is adopted, and the job exits 3):**
+**Void (a verdict is written whatever draws are missing, nothing is adopted, the job exits 3; not retried):**
 - a draw's control didn't reproduce W5's read, or is a smoke's or another arm's;
 - a draw's cache isn't W5's draw, best of 16, gains on;
 - the base arm's options aren't the arm's;
@@ -109,19 +121,32 @@ Every condition below is read per arm over all 24 draws and 240 sentences. The b
 
 **Preflight**, on each pod:
 - the declared SHA;
-- nothing standing outside `smoke/`, `partial/`, `logs/`, `void/`, `started/`, `inputs/`, `plans/` and `draws/`;
+- nothing standing outside `smoke/`, `partial/`, `logs/`, `void/`, `failed/`, `started/`, `inputs/`, `plans/` and `draws/`;
 - no void of this code;
 - no unlogged start marker of the same pod, unless named abandoned with "pod <id>" in the cause;
-- a cause after any earlier declared run or void.
+- a cause after any earlier declared run or void;
+- every seen draw of the pod named in `RECOVER_DRAWS`; otherwise it refuses.
 
-**Start marker.** Each pod writes `started/v1-<digest>-<UTC>p<pod>.json` before its first declared draw.
+**Start marker.** Each pod writes `started/v1-<digest>-<UTC>p<pod>.json` before its first declared draw. It checks again after writing, so two runs of one pod that started at the same moment both stop.
+
+**Before each draw** a pod stops if:
+- any void marker of the read stands; or
+- the other pod's latest run left a failure marker (`failed/<run>.json`). A declared run that ends non-zero writes one.
 
 **Per-draw uploads.** Each draw's files go to `draws/draw{K}/` in order (shard, merged report, then `control.json` last as the draw's commit key), write-once. The verdict job uploads `verdict.json` last of all.
 
 **First read stands.**
-- A draw whose `control.json` stands is final and is never read again.
-- A draw whose shard was uploaded under `partial/<run>/draw{K}/` after a failure was seen, and is never read again. `recover-draw` finishes it from that shard: the merge if needed, then the control again, with `recovered-from.json`.
-- A failure uploads the unfinished work to `partial/<run>/` only.
+- **Final draws.** A draw whose `control.json` stands is final and is never read again.
+- **Seen draws.** A draw is seen, and never read again, if either:
+  - its shard was uploaded under `partial/<run>/draw{K}/` after a failure; or
+  - any key stands under `draws/draw{K}/` without its `control.json` (a cut upload).
+- **Recovery.** `recover-draw` finishes a seen draw, and runs only after the declared preflight that names it, under the declared rule.
+  - It takes the draw's files from that source and from whatever `draws/draw{K}/` already holds. Two copies of one name with different bytes refuse.
+  - It merges if needed. It keeps a stored `control.json` as it is, and otherwise runs the control on the shard. It writes `recovered-from.json`.
+  - It resumes the upload: keys already stored are skipped if byte-identical and refused if any differs, with `control.json` last.
+- **Failures.** A failure uploads the unfinished work to `partial/<run>/` only.
+
+**Recorded in the verdict:** the declared SHA-256 and the rule's declaration time, next to W5's verdict object's stored `LastModified` time, its key and its SHA-256.
 
 **No outcome figures in stdout or the logs.** The runs' and merges' own output stays on the pod.
 
