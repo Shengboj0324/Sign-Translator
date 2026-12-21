@@ -221,6 +221,8 @@ def test_the_merge_needs_every_shard_one_code_and_every_entry_once():
         G.merge_shards([shard(0, 2, rows)], lists)
     with pytest.raises(SystemExit, match="code_digest"):
         G.merge_shards([shard(0, 2, rows[:2]), shard(1, 2, rows[2:], code_digest="D")], lists)
+    with pytest.raises(SystemExit, match="environment"):                        # another GPU or library for one shard (A14)
+        G.merge_shards([shard(0, 2, rows[:2]), shard(1, 2, rows[2:], environment=dict(gpu="other"))], lists)
     with pytest.raises(SystemExit, match="two shards"):
         G.merge_shards([shard(0, 2, rows[:2]), shard(1, 2, rows[1:])], lists)
     with pytest.raises(SystemExit, match="of 1 entries"):
@@ -233,20 +235,81 @@ def test_uploads_put_gate_json_last():
                                                "inputs/letters-real.json", "gate.json"]
 
 
-def test_preflight_refuses_a_standing_gate_or_a_stray_key(tmp_path, monkeypatch):
+def test_preflight_refuses_a_void_or_a_stray_key_but_not_a_stored_gate(tmp_path, monkeypatch):
     inner = store_at(tmp_path)
     monkeypatch.setattr(G, "open_store", lambda spec: G.GuardedStore(inner))
     monkeypatch.setattr(G, "code_digest", lambda: "d" * 64)
     inner.put(f"{G.PREFIX}/runs/20261222T000000Z/inputs/lists.json", b"{}")
     inner.put(f"{G.PREFIX}/smoke/x/gate.json", b"{}")
+    inner.put(f"{G.PREFIX}/gate.json", b"{}")                                  # a rerun is checked byte for byte later (A2)
     assert G.run_preflight(types.SimpleNamespace(store="x", prefix=G.PREFIX)) == 0
     inner.put(f"{G.PREFIX}/shards/run-shard-0.json", b"{}")
     with pytest.raises(SystemExit, match="outside"):
         G.run_preflight(types.SimpleNamespace(store="x", prefix=G.PREFIX))
     (tmp_path / "s" / G.PREFIX / "shards/run-shard-0.json").unlink()
-    inner.put(f"{G.PREFIX}/gate.json", b"{}")
-    with pytest.raises(SystemExit, match="measured once"):
+    inner.put(f"{G.PREFIX}/void/gate-20261222T010000Z.json", b"{}")
+    with pytest.raises(SystemExit, match="void"):
         G.run_preflight(types.SimpleNamespace(store="x", prefix=G.PREFIX))
+
+
+# ---- A2: a rerun never makes a second gate ------------------------------------------------------------------------------------------
+
+def partial_run(inner, run, shards=(0, 1), n=2, digest="d" * 64):
+    base = f"{G.PREFIX}/partial/{run}/full"
+    inner.put(f"{base}/inputs/lists.json", b'{"lists": 1}')
+    inner.put(f"{base}/inputs/letters-real.json", b'{"real": 1}')
+    for k in shards:
+        inner.put(f"{base}/shards/run-shard-{k}.json", json.dumps(dict(shard=k, shards=n, code_digest=digest)).encode())
+    inner.put(f"{G.PREFIX}/partial/{run}/smoke/inputs/lists.json", b"{}")
+
+
+def test_a_failed_runs_complete_shards_are_finished_not_measured_again(tmp_path, monkeypatch):
+    inner = store_at(tmp_path)
+    monkeypatch.setattr(G, "open_store", lambda spec: G.GuardedStore(inner))
+    monkeypatch.setattr(G, "code_digest", lambda: "d" * 64)
+    args = lambda: types.SimpleNamespace(store="x", prefix=G.PREFIX, out_dir=str(tmp_path / "o"), run_file=str(tmp_path / "run.txt"))  # noqa: E731
+    assert G.run_recover(args()) == 4                                           # nothing stored: measure
+    partial_run(inner, "20261222T020000Z", shards=(0,))                          # incomplete: not finished from
+    assert G.run_recover(args()) == 4 and list(G.complete_partials(G.GuardedStore(inner))) == []
+    partial_run(inner, "20261222T030000Z")
+    partial_run(inner, "20261222T040000Z")
+    assert list(G.complete_partials(G.GuardedStore(inner))) == ["20261222T030000Z", "20261222T040000Z"]
+    assert G.run_recover(args()) == 0 and (tmp_path / "run.txt").read_text() == "20261222T030000Z"       # the earliest: first read stands
+    assert sorted(str(q.relative_to(tmp_path / "o")) for q in (tmp_path / "o").rglob("*.json")) == [
+        "inputs/letters-real.json", "inputs/lists.json", "shards/run-shard-0.json", "shards/run-shard-1.json"]
+    inner2 = store_at(tmp_path / "b")
+    partial_run(inner2, "20261222T030000Z", digest="e" * 64)
+    monkeypatch.setattr(G, "open_store", lambda spec: G.GuardedStore(inner2))
+    with pytest.raises(SystemExit, match="other|not this code"):
+        G.run_recover(types.SimpleNamespace(store="x", prefix=G.PREFIX, out_dir=str(tmp_path / "o2"), run_file=str(tmp_path / "r2.txt")))
+
+
+def test_a_reruns_gate_must_be_byte_identical_or_the_gate_is_void(tmp_path, monkeypatch):
+    inner = store_at(tmp_path)
+    monkeypatch.setattr(G, "open_store", lambda spec: G.GuardedStore(inner))
+    monkeypatch.setattr(G, "code_digest", lambda: "d" * 64)
+    mine = tmp_path / "gate.json"
+    mine.write_bytes(b'{"admitted": {}}')
+    ns = lambda: types.SimpleNamespace(store="x", prefix=G.PREFIX, gate=str(mine), run="20261222T050000Z")  # noqa: E731
+    assert G.run_compare_gate(ns()) == 0                                         # none stored: upload it
+    inner.put(f"{G.PREFIX}/gate.json", b'{"admitted": {}}')
+    assert G.run_compare_gate(ns()) == 5 and not G.gate_voids(G.GuardedStore(inner))     # identical: nothing to upload
+    mine.write_bytes(b'{"admitted": {"x": 1}}')
+    assert G.run_compare_gate(ns()) == 3
+    assert G.gate_voids(G.GuardedStore(inner)) == [f"{G.PREFIX}/void/gate-20261222T050000Z.json"]
+    assert inner.get(f"{G.PREFIX}/gate.json") == b'{"admitted": {}}'            # the stored gate is never replaced
+    import stacked_read as S
+    gate = dict(kind=G.PROBE, void=False, admitted={})
+    inner.put(G.GATE_KEY, json.dumps(gate).encode())
+    loaded = S.load_gate(inner)
+    assert loaded["void"] is True and loaded["void_markers"]                    # every reader counts it void
+    assert not S.vocabulary_lever(dict(loaded, smoke=False, draw=G.GATE_DRAW, samples=16, fresh_set=dict(sha256=S.SET_SHA)))
+
+
+def test_gate_json_holds_no_run_stamp():
+    assert '--run "$RUN"' not in JOB.read_text().split("gate() {")[1].split("}")[0]
+    update = SOURCE.split("    gate.update(smoke=lists")[1].split("write_report_once")[0]
+    assert "run" not in update.replace("recipe", "").replace("code_digest", "")
 
 
 # ---- features of a sample --------------------------------------------------------------------------------------------------------
@@ -284,6 +347,11 @@ MUTANTS = [
     ('    return None if part == "letters" else entry_label(entry, labels)', '    return entry_label(entry, labels)'),
     ('    if not round20_allowed(key) or DENIED_RUNS.match(key):', '    if not round20_allowed(key):'),
     ('    return any(key == a or (a.endswith("/") and key.startswith(a)) for a in ALLOWED_ROUND20)', '    return True'),
+    ('    totals = {e: int(r.get("samples") or len(r.get("handshapes") or [])) for e, r in rows.items()}',
+     '    totals = {e: len([h for h in r.get("handshapes") or [] if h is not None]) for e, r in rows.items()}'),
+    ('    return [r["text"] for r in d20["records"] if r["sign"] not in signs and text_key(r["text"]) not in texts]',
+     '    return [r["text"] for r in d20["records"] if r["sign"] not in signs]'),
+    ('    if store.get(key) == mine:', '    if True:'),
 ]
 
 
@@ -304,6 +372,27 @@ def battery(mod) -> bool:
         assert o["extra_vocab"] == {"x": 1.} and "spelling" not in o
         assert mod.label_for("letters", "i", ["I"]) is None
         assert not mod.round20_allowed(f"{O}/round20/phase-a/a10-predicted-gains-r10-shard0.json")
+        # A1: missing handshapes are misses
+        l3, m3, _ = toy()
+        centre, real3, sample = letter_fixture()
+        m3["letters"] = {c: row("letters", c, label=None, handshapes=[sample[c]] * 16) for c in centre}
+        m3["letters"]["a"] = row("letters", "a", label=None, handshapes=[sample["a"]] * 2 + [None] * 14)
+        l3["lists"]["letters"] = {c: 1. for c in centre}
+        g3 = mod.gate_verdict(l3, m3, real3)
+        assert "a" not in g3["letters_passing"] and "b" in g3["letters_passing"]
+        # A3: by clip and by text
+        d20 = dict(records=[dict(sign=f"s{i}", text=t) for i, t in enumerate(["A dog.", "x", "a DOG", "y"] + [f"z{i}" for i in range(259)])])
+        assert mod.nonrater_texts(d20, dict(states=[dict(sign="s0")] + [dict(sign=f"s{i}") for i in range(4, 263)])) == ["x", "y"]
+        # A2: a different rerun gate is void
+        mem = {f"{mod.PREFIX}/gate.json": b"A"}
+        fake = types.SimpleNamespace(get=lambda k: mem[k], exists=lambda k: k in mem, list=lambda p: [k for k in mem if k.startswith(p)],
+                                     put=lambda k, b: mem.__setitem__(k, b))
+        import tempfile
+        with tempfile.TemporaryDirectory() as t, pytest.MonkeyPatch.context() as mp:
+            mp.setattr(mod, "open_store", lambda spec: mod.GuardedStore(fake))
+            mp.setattr(mod, "code_digest", lambda: "d" * 64)
+            Path(t, "g.json").write_bytes(b"B")
+            assert mod.run_compare_gate(types.SimpleNamespace(store="x", prefix=mod.PREFIX, gate=str(Path(t, "g.json")), run="r")) == 3
         store = mod.GuardedStore(types.SimpleNamespace(get=lambda k: b"", exists=lambda k: True, list=lambda p: []))
         try:
             store.get("training-runs/back-translator-kp2d-uwb-ft-v1/best.json")
@@ -338,9 +427,97 @@ def test_the_job_parses_and_keeps_its_guards():
     assert subprocess.run(["bash", "-n", str(JOB)]).returncode == 0
     job = JOB.read_text()
     for needle in ('EXPECT_GPU=${EXPECT_GPU:-NVIDIA L40S}', 'measure "$OUT/smoke" 4 --smoke', 'run preflight --prefix "$D"', 'measure "$OUT/full" 16',
-                   '--prefix "$D/runs/$RUN"', 'mv "$OUT/full/gate.json" "$OUT/gate/gate.json"', 'RUN_TIMEOUT=${RUN_TIMEOUT:-28800}',
+                   '--prefix "$D/runs/$SOURCE_RUN"', 'run recover --prefix "$D"', 'run compare-gate --prefix "$D"', 'mv "$OUT/full/gate.json" "$OUT/gate/gate.json"', 'RUN_TIMEOUT=${RUN_TIMEOUT:-28800}',
                    '"$D/partial/$RUN"', '> "$W/quiet/run-$s.log" 2>&1', 'VOCAB-GATE-DONE'):
         assert needle in job, needle
     smoke, full = job.index('measure "$OUT/smoke"'), job.index('measure "$OUT/full"')
     assert smoke < job.index("run preflight") < full
-    assert job.index('upload --out-dir "$OUT/full"') < job.index('upload --out-dir "$OUT/gate"')     # gate.json last
+    assert job.index('upload --resume --out-dir "$OUT/full"') < job.index('upload --out-dir "$OUT/gate"')     # gate.json last
+    assert job.index("run recover") < job.index('measure "$OUT/full" 16') < job.index("run compare-gate") < job.index('upload --out-dir "$OUT/gate"')
+
+
+
+def letter_fixture():
+    """26 letters whose real train clips are 2.0 apart (so the copy threshold is 2.0) and whose generated samples sit 2.5 off their
+    centroid, nearest their own letter and no copy; held-out clips at their centroids."""
+    centre = {c: np.eye(4)[k % 4] * (10 + 3 * k) for k, c in enumerate("abcdefghijklmnopqrstuvwxyz")}
+    step = np.ones(4)
+    off = np.array([1., -1., 0., 0.]) / np.sqrt(2) * 2.5
+    real = dict(features=dict(train={c: [list(v), list(v + step)] for c, v in centre.items()},
+                              heldout={c: [list(v + step / 2)] for c, v in centre.items() if c in "defghiklm"}))
+    sample = {c: list(v + step / 2 + off) for c, v in centre.items()}
+    return centre, real, sample
+
+
+# ---- A3: the rater draw is left out; A20: incumbents by sha256; A12: the lexicon never reads c00 ----------------------------------
+
+def test_the_rater_draws_texts_are_left_out_by_clip_and_by_text():
+    d20 = dict(records=[dict(sign=f"s{i}", text=t) for i, t in enumerate(["A dog.", "The cat runs.", "a DOG", "Fresh one."] + [f"x{i}" for i in range(259)])])
+    export = dict(states=[dict(sign="s0")] + [dict(sign=f"s{i}") for i in range(4, 263)])
+    assert G.nonrater_texts(d20, export) == ["The cat runs.", "Fresh one."]          # s2 shares s0's text
+    with pytest.raises(SystemExit, match="260"):
+        G.nonrater_texts(d20, dict(states=export["states"][:-1]))
+    assert G.RATER_EXPORT[0] in G.ALLOWED_ROUND20 and G.NONRATER_SENTENCES == 239
+
+
+def test_incumbents_are_ordered_by_sha256_not_by_name():
+    words = ["apple", "banana", "cherry", "dog", "egg", "fish", "goat", "house"]
+    r10 = {w: 1. for w in words}
+    by_sha = sorted(words, key=lambda e: hashlib.sha256(e.encode()).hexdigest())
+    assert by_sha[:3] != sorted(words)[:3]
+    assert G.incumbents([" ".join(words)], r10, [w.upper() for w in words], n=3) == by_sha[:3]
+
+
+def test_the_spelling_lexicon_reads_how2sign_train_without_c00():
+    m10 = dict(records=[dict(corpus=G.H2S, partition="train", signer_component="c02", text="We met Zorbo there."),
+                        dict(corpus=G.H2S, partition="train", signer_component="c00", text="We met Quixa there."),
+                        dict(corpus=G.H2S, partition="val", signer_component="c01", text="We met Plimp there.")])
+    m14 = dict(records=[])
+    import signtranslator.generation.compositional as C
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(C, "isolated_corpora", lambda m: ())
+        mp.setattr(C, "training_vocabulary", lambda m, c: {})
+        lexicon, no_sign = G.spelling_inputs(m10, m14, b"EntryID,LemmaID\nhouse_1,house\n")
+    assert "zorbo" in lexicon["counts"] and "quixa" not in lexicon["counts"] and "plimp" not in lexicon["counts"]
+    assert "house" in no_sign
+
+
+# ---- A1, and the letter check's and G4's boundaries (A06, A23, A24) -------------------------------------------------------------
+
+def test_a_letter_is_judged_over_all_its_samples():
+    lists, merged, _ = toy()
+    centre, real, sample = letter_fixture()
+    merged["letters"] = {c: row("letters", c, label=None, handshapes=[sample[c]] * 16) for c in centre}
+    lists["lists"]["letters"] = {c: 1. for c in centre}
+    gate = G.gate_verdict(lists, merged, real)
+    assert gate["letters"]["valid"] and gate["spelling_allowed"] and "a" in gate["letters_passing"]
+    merged["letters"]["a"] = row("letters", "a", label=None, handshapes=[sample["a"]] * 2 + [None] * 14)    # 2 of 16 measured, both right
+    gate = G.gate_verdict(lists, merged, real)
+    assert gate["letters"]["per_letter"]["a"] == .125 and "a" not in gate["letters_passing"] and "b" in gate["letters_passing"]
+    from signtranslator.generation.vocabulary_expansion import letter_check
+    assert letter_check({"a": [np.zeros(2), np.ones(2)]}, {}, {"a": [np.zeros(2)]}, totals={"a": 4})["per_letter"]["a"] == .25
+    with pytest.raises(ValueError):
+        letter_check({"a": [np.zeros(2), np.ones(2)]}, {}, {"a": [np.zeros(2)] * 3}, totals={"a": 2})
+
+
+def test_agreement_equal_to_its_anchor_passes_g4():
+    from signtranslator.generation.vocabulary_expansion import gate_entry
+    rec = dict(label="L", ranks=[1] * 16, chosen=0, v2_ranks=[1] * 16, agreement=1.5)
+    assert gate_entry(rec, dict(v2_r5=.5, agreement=1.5))["checks"]["G4_draw_agreement"] is True
+    assert gate_entry(dict(rec, agreement=1.5000001), dict(v2_r5=.5, agreement=1.5))["checks"]["G4_draw_agreement"] is False
+    assert gate_entry(dict(rec, agreement=None), dict(v2_r5=.5, agreement=1.5))["checks"]["G4_draw_agreement"] is False      # missing fails
+
+
+def test_the_letter_checks_boundaries():
+    from signtranslator.generation.vocabulary_expansion import letter_check
+    train = {"a": [np.array([0., 0.]), np.array([0., .2])], "b": [np.array([10., 0.]), np.array([10., .2])]}
+    # held-out accuracy exactly 0.5 is valid (>=)
+    held = {"a": [np.array([0., .1])], "b": [np.array([0., .1])]}
+    out = letter_check(train, held, {"a": [np.array([0., 5.])] * 4})
+    assert out["real_accuracy"] == .5 and out["valid"] is True
+    # exactly half the samples copies: not fewer than half, so the letter fails (<)
+    near, far = np.array([0., .2]), np.array([0., 5.])
+    out = letter_check(train, held, {"a": [near, near, far, far]})
+    assert out["per_letter"]["a"] == 1. and out["copy_share"]["a"] == .5 and "a" not in out["passing"]
+    out = letter_check(train, held, {"a": [near, far, far, far]})
+    assert out["copy_share"]["a"] == .25 and "a" in out["passing"]

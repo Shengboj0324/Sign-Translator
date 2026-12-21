@@ -385,9 +385,12 @@ python scripts/vocab/coverage_after.py --r10 $A5/round10-mixed-v1__manifest.json
 
 `scripts/vocab_gate.py` and `runpod/fleet/vocab_gate.sh` (tests: `tests/test_vocab_gate.py`). A measurement under section 2's fixed thresholds; it decides nothing beyond them.
 
-- **Entries:** 706 labelled candidates, the 34 free-fix targets with no stored G1 (reachable on D20 or the stacked read's fresh set), 200 incumbents and 26 letters: 966 entries. Measured locally from text and manifests only.
+- **Entries:** 706 labelled candidates, the 31 free-fix targets with no stored G1, 200 incumbents and 26 letters: 963 entries. Measured locally from text and manifests only.
+  - The targets are those reachable on D20 outside the rater draw, or on the stacked read's fresh set.
+  - **The rater draw's texts are excluded** from incumbent and target selection (review of 52b334a, A3): its 260 clips and every D20 sentence sharing one of their texts. That leaves 239 D20 sentences with 312 labelled official entries; the incumbents are the first 200 of them by sha256.
+- **Letter shares are over all 16 samples** (A1). A sample with no measured handshape counts as a miss.
 - **Samples:** 16 fresh samples each at draw 200, read by v3d and v2, with draw agreement and letter handshapes. Real ASLLVD letters come from train (50) and val (9), never test.
-- **Output:** `gate.json`, once, last of the job's files. It holds the admitted entries (hashed), the G1 targets (hashed), the letter check and the fingerspelling name list on the fresh set (hashed).
+- **Output:** `gate.json`, last of the job's files. A rerun never makes a second gate (A2): it finishes a failed run's complete stored shards, or its `gate.json` must be byte-identical to the stored one, else the gate is void. It holds the admitted entries (hashed), the G1 targets (hashed), the letter check and the fingerspelling name list on the fresh set (hashed).
 - **No sentence-level read:** no back-translator is loaded, and the store wrapper refuses every `round20/` key but the gate's own inputs.
 - **Cost:** about 4.6–5.3 L40S-hours, $5–6. It may run beside W5 ($5.45/h in all).
 

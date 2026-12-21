@@ -41,8 +41,8 @@ def test_the_rule_is_a_draft_and_a_read_refuses_it(tmp_path):
 
 def test_the_rule_names_its_figures_and_pins():
     text = X.RULE.read_text()
-    for figure in (X.SET_SHA, "−0.015 nats", "−0.50", "−0.02", "10,000", "201–224", "359", "f83f419c", "913593177629f5adc04aca2781d4e3c1fec466de",
-                   "49ce09bc", "6974542d", "cd78068d", "draw 200", "966 entries", "$5.45"):
+    for figure in (X.SET_SHA, "−0.015 nats", "−0.50", "−0.02", "10,000", "201–232", "359", "envelope", "0.014", "f83f419c", "913593177629f5adc04aca2781d4e3c1fec466de",
+                   "49ce09bc", "6974542d", "cd78068d", "draw 200", "963 entries", "$5.45", "independent review before it runs", "239 D20 sentences"):
         assert figure in text, figure
     assert (X.NI_MARGIN, X.SPECIFIC_MARGIN, X.BLEU_MARGIN, X.SPOT_FLOOR, X.ALPHA, X.BOOT) == (.015, .015, .5, -.02, .025, 10000)
 
@@ -50,8 +50,10 @@ def test_the_rule_names_its_figures_and_pins():
 def test_draws_groups_and_pods_are_fresh_and_partition_each_other():
     import w5_variant_verdict as V
     import vocab_gate as G
-    assert X.DRAWS == tuple(range(201, 225)) and sorted(sum(map(list, X.PODS.values()), [])) == list(X.DRAWS)
-    assert sorted(sum(map(list, X.GROUPS.values()), [])) == list(X.DRAWS) and all(len(d) == 8 for d in X.GROUPS.values())
+    assert X.DRAWS == tuple(range(201, 233)) and sorted(sum(map(list, X.PODS.values()), [])) == list(X.DRAWS)
+    assert all(len(d) == 8 for d in X.PODS.values())
+    assert sorted(sum(map(list, X.GROUPS.values()), [])) == list(X.DRAWS) and all(len(d) == 8 for d in X.GROUPS.values()) and len(X.GROUPS) == 4
+    assert X.GROUPS[1] == tuple(range(201, 209)) and X.GROUPS[4] == tuple(range(225, 233))
     used = set(range(1, 9)) | set(V.DRAWS) | set(range(101, 125)) | {G.GATE_DRAW, X.SMOKE_DRAW}
     assert not used & set(X.DRAWS) and len({G.GATE_DRAW, X.SMOKE_DRAW}) == 2
 
@@ -88,8 +90,10 @@ def w2b(adopted="E", base="v1", void=False, sha=None):
     return dict(kind="w2b-finger-read-verdict", declared_rule_sha256=sha or X.W2B_RULE_SHA, base_arm=base, adopted=adopted, void=void)
 
 
-def cons(outcome="candidate", base="v1", void=False, declared=None):
-    return dict(kind="levers23-w5-verdict", declared=declared or X.CONSENSUS_DECLARED, decision_arm=base, void=void, lever2=dict(outcome=outcome))
+def cons(outcome="candidate", base="v1", void=False, declared=None, digest="c" * 64):
+    out = dict(kind="levers23-w5-verdict", declared=declared or X.CONSENSUS_DECLARED, decision_arm=base, void=void, lever2=dict(outcome=outcome),
+               code_digest=digest)
+    return {k: v for k, v in out.items() if v is not None}
 
 
 def gate(void=False, **kw):
@@ -116,6 +120,8 @@ def test_each_lever_follows_its_own_stored_verdict():
     (dict(w2b=w2b(base="official")), "not this base"), (dict(w2b=w2b(sha="0" * 64)), "declared verdict"),
     (dict(cons=cons(base="official")), "not this base"), (dict(cons=cons(declared="0" * 40)), "declared levers"),
     (dict(cons=cons(outcome="maybe")), "outcome"), (dict(w2b=w2b(adopted="Z")), "not one of its filters"),
+    (dict(cons=cons(digest=None)), "code digest"), (dict(cons=cons(digest="xyz")), "code digest"),
+    (dict(cons=cons(declared="9135931")), "declared levers"),
     (dict(gate=gate(smoke=True)), "full measurement"), (dict(gate=gate(admitted_sha256="0" * 64)), "own hash"),
     (dict(gate=gate(fresh_set=dict(sha256="0" * 64))), "another fresh set"),
 ])
@@ -181,9 +187,10 @@ def controls(shards, plan, **kw):
             for k in shards}
 
 
-def consensus_files(levers, pick=lambda g, i: i % 8):
+def consensus_files(levers, pick=lambda g, i: i % 8, **kw):
     forms = X.consensus_forms(dict(levers=list(levers)))
-    return {g: dict(draws=list(d), forms={f: dict(picks=[pick(g, i) for i in range(S)]) for f in forms}) for g, d in X.GROUPS.items()}
+    return {g: dict(dict(draws=list(d), forms={f: dict(picks=[pick(g, i) for i in range(S)]) for f in forms}, code_digest=X.code_digest(),
+                         rule_sha256=DECLARED), **kw) for g, d in X.GROUPS.items()}
 
 
 def decide(mod=None, levers=("V",), boot=200, cons_pick=None, **kw):
@@ -200,7 +207,7 @@ def decide(mod=None, levers=("V",), boot=200, cons_pick=None, **kw):
 def test_a_small_gain_is_adopted_non_inferior_and_a_large_one_superior():
     o = decide(delta={"B+V": -.005})                                # inside the margin, below 0: non-inferior, not superior
     assert not o["void"] and o["adopted"] == "B+V" and o["rc0_form"] == "B+V" and not o["primary"]["superior"]
-    assert o["primary"]["units"] == "draws" and o["primary"]["likelihood_margin"]["draws"] == 24
+    assert o["primary"]["units"] == "draws" and o["primary"]["likelihood_margin"]["draws"] == 32 and o["primary"]["likelihood_margin"]["bound"] == "two-way bootstrap"
     o = decide(delta={"B+V": .05})
     assert o["primary"]["superior"] and o["headline"]["superiority_claimed"] and "(superior)" in o["outcome"]
     o = decide(delta={"B+V": -.05})
@@ -224,13 +231,15 @@ def test_the_margin_is_over_each_forms_own_blank():
 
 def test_consensus_rows_are_paired_per_group_against_the_groups_mean_draw():
     o = decide(levers=("C", "V"), delta={"B+V": .01})
-    assert o["primary"]["units"] == "groups" and o["primary"]["likelihood_margin"]["draws"] == 3
+    assert o["primary"]["units"] == "groups" and o["primary"]["likelihood_margin"]["draws"] == 4
+    lm = o["primary"]["likelihood_margin"]
+    assert lm["lower_adjusted"] == min(lm["bootstrap_lower"], lm["t_lower"]) and lm["bound"].startswith("envelope")
     assert set(o["ablation"]) == {"B+C", "B+V"} and o["ablation"]["B+V"]["units"] == "draws" and o["ablation"]["B+C"]["report_only"]
     shards = draws(("C", "V"))
     m = X.values(shards, "B", "margin")
     picks = consensus_files(("C", "V"))
     U = X.unit_matrix(m, consensus=X.picks_of(picks, "B"))
-    assert U.shape == (3, S) and U[1, 5] == m[X.GROUPS[2][5 % 8]][5]
+    assert U.shape == (4, S) and U[1, 5] == m[X.GROUPS[2][5 % 8]][5]
     B = X.base_units(m, grouped=True)
     assert np.allclose(B[2], np.mean([m[k] for k in X.GROUPS[3]], 0))
 
@@ -477,6 +486,19 @@ MUTANTS = [
      '    names = ["B"] + [form_name([x]) for x in composed]'),
     ("        if a is None or b is None or a[2] != b[2] or not abs(float(a[0]) - float(b[0])) <= LIKELIHOOD_TOLERANCE:",
      "        if a is None or b is None or not abs(float(a[0]) - float(b[0])) <= 10 * LIKELIHOOD_TOLERANCE:"),
+    # the review of 52b334a: B1 (consensus under the declared rule), B2 (the envelope), B3, B16, B22, B24, A2 (a voided gate)
+    ('    if foreign:\n        raise SystemExit(f"{foreign[0]}: its consensus picks were written', '    if False:\n        raise SystemExit(f"{foreign[0]}: its consensus picks were written'),
+    ('if f.get("code_digest") != digest or f.get("rule_sha256") != declared]', 'if f.get("code_digest") != digest]'),
+    ('    if foreign:\n        raise SystemExit(f"{foreign[0].split', '    if False:\n        raise SystemExit(f"{foreign[0].split'),
+    ('            if control.get("rule_sha256") != declared or control.get("code_digest") != code_digest():', '            if False:'),
+    ('code_digest=code_digest(), rule_sha256=declared,', 'code_digest=code_digest(), rule_sha256=rule_sha256(),'),
+    ('lower_adjusted=round(min(res["lower_adjusted"], t["lower_adjusted"]), 6),', 'lower_adjusted=res["lower_adjusted"],'),
+    ('    grouped = "C" in row.split("+")\n\n    def mean_of', '    grouped = False\n\n    def mean_of'),
+    ('    if not SHA256.match(str(verdict.get("code_digest") or "")):', '    if False:'),
+    ('    if cover["difference"] < 0:', '    if False:'),
+    ('resample="--core-squeeze-cap" in plan["base_options"])', 'resample=False)'),
+    ('    lik = mean_of("margin", ALPHA)', '    lik = mean_of("margin", .05)'),
+    ('    return dict(gate, void=True, void_markers=voids) if voids else gate', '    return gate'),
 ]
 
 
@@ -514,7 +536,7 @@ def battery(mod) -> bool:
         shards = draws(("C", "V"))
         m = mod.values(shards, "B", "margin")
         assert np.allclose(mod.base_units(m, grouped=True)[0], np.mean([m[k] for k in X.GROUPS[1]], 0))
-        assert mod.unit_matrix(m, consensus={1: [3] * S, 2: [0] * S, 3: [0] * S})[0, 4] == m[X.GROUPS[1][3]][4]
+        assert mod.unit_matrix(m, consensus={1: [3] * S, 2: [0] * S, 3: [0] * S, 4: [0] * S})[0, 4] == m[X.GROUPS[1][3]][4]
         pair = np.full((1, 8, 8), 4.)
         pair[0, 2, :] = pair[0, :, 2] = 1.
         np.fill_diagonal(pair[0], np.nan)
@@ -553,6 +575,7 @@ def battery(mod) -> bool:
                                   likelihood={"blank@predicted": [-3., 0., 12]})])
         assert not mod.smoke_check_rows([dict(sign="s1", plan=dict(frames=90), motion={}, blank=[-3.005, 0., 12])], stored)["reproduced"]
         assert not mod.smoke_check_rows([dict(sign="s1", plan=dict(frames=90), motion={}, blank=[-3., 0., 11])], stored)["reproduced"]
+        assert review_battery(mod)
         return True
     except (AssertionError, SystemExit, KeyError, IndexError, TypeError, ValueError):
         return False
@@ -570,6 +593,49 @@ def alternating(mod, *, own, recall=(0., 0.), boot=400):
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(mod, "SET_SENTENCES", S)
         return mod.verdict(plan, shards, controls(shards, plan), None, RECORDS, declared=DECLARED, r10=R10, options={}, boot=boot)
+
+
+def review_battery(mod) -> bool:
+    """The expectations of the review of 52b334a (B1, B2, B3, B16, B22, B24, a voided gate), on ``mod``."""
+    import tempfile
+    import vocab_gate as G
+    import w5_variant_verdict as V
+    pc, sc = plan_for(("C", "V")), draws(("C", "V"))
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(mod, "SET_SENTENCES", S)
+        for kw in (dict(code_digest="e" * 64), dict(rule_sha256="b" * 64)):
+            files = consensus_files(("C", "V"))
+            files[2].update(kw)
+            assert refuses(lambda: mod.verdict(pc, sc, controls(sc, pc), files, RECORDS, declared=DECLARED, r10=R10, options={}, boot=40))
+        o = mod.verdict(pc, sc, controls(sc, pc), consensus_files(("C", "V")), RECORDS, declared=DECLARED, r10=R10, options={}, boot=80)
+        lm = o["primary"]["likelihood_margin"]
+        assert o["primary"]["units"] == "groups" and lm["lower_adjusted"] == min(lm["bootstrap_lower"], lm["t_lower"])
+        mp.setattr(mod, "coverage_read", lambda *a, **k: dict(difference=-.01))
+        assert mod.verdict(plan_for(("V",)), draws(("V",)), controls(draws(("V",)), plan_for(("V",))), None, RECORDS, declared=DECLARED, r10=R10,
+                           options={}, boot=40)["void"]
+    seen = []
+    real = V.twoway_mean
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(V, "twoway_mean", lambda D, *, boot, level, seed=0: (seen.append(level), real(D, boot=boot, level=level, seed=seed))[1])
+        mod_decide(mod, delta={"B+V": .02}, boot=40)
+    assert seen[:4] == [.025] * 4                       # the base's level, then the primary, the specific margin, spotting
+    D = np.array([[.03], [-.03], [.03], [-.03]]) * np.ones((4, 30))       # group effects only: the t bound lies below the bootstrap's
+    res = V.twoway_mean(D, boot=400, level=.025)
+    assert mod.decision_bound(res, res["per_draw"], grouped=True, level=.025)["lower_adjusted"] < res["lower_adjusted"]
+    assert refuses(lambda: mod.consensus_lever(cons(digest=None), "v1"))
+    with tempfile.TemporaryDirectory() as t, pytest.MonkeyPatch.context() as mp:
+        t = Path(t)
+        out = run_consensus_on(t / "a", mp, consensus_store(t / "a", lengths=[6, 7, 6, 9, 6, 6, 8, 6]), capped=True, mod=mod)
+        assert out["rule_sha256"] == DECLARED
+        assert refuses(lambda: run_consensus_on(t / "b", mp, consensus_store(t / "b", rule="b" * 64), mod=mod))
+        store = store_at(t / "c")
+        store.put("D/consensus/group1.json", json.dumps(dict(code_digest="d" * 64, rule_sha256="b" * 64)).encode())
+        mp.setattr(mod, "rule_sha256", lambda: "r" * 64)
+        assert refuses(lambda: mod.check_rerun(store, "D", 0, "d" * 64, PLACE, None, t / "o", declared=DECLARED))
+        store.put(G.GATE_KEY, json.dumps(dict(kind=G.PROBE)).encode())
+        store.put(f"{G.PREFIX}/void/gate-x.json", b"{}")
+        assert mod.load_gate(store)["void"] is True
+    return True
 
 
 def mod_decide(mod, levers=("V",), boot=200, **kw):
@@ -601,7 +667,8 @@ def test_the_job_parses_and_keeps_its_order():
     for needle in ('EXPECT_GPU=${EXPECT_GPU:-NVIDIA L40S}', "smoke-check --output-file", 'cache 199 "$D/smoke/cache-$RUN"', '--void-prefix "$D/void"',
                    'STK_CACHE_ONLY', 'run plan --output-file "$W/plan.json"', 'run start --prefix "$D" --run "$RUN"', 'run others --prefix "$D"',
                    '"$D/partial/$RUN"', 'CACHE_TIMEOUT=${CACHE_TIMEOUT:-21600}', 'RUN_TIMEOUT=${RUN_TIMEOUT:-7200}', '--store-key "$D/inputs/entries.json"',
-                   'STACKED-READ-DONE', '> "$W/quiet/$name.log" 2>&1'):
+                   'STACKED-READ-DONE', '> "$W/quiet/$name.log" 2>&1', 'consensus --group "$g" --declared-sha "$STK_DECLARED"', 'for g in 1 2 3 4; do',
+                   'BUDGET_SECONDS=${BUDGET_SECONDS:-172800}'):
         assert needle in job, needle
     smoke = job.index("smoke-check --output-file")
     declared = job.index('[ -n "${STK_DECLARED:-}" ] || { alert "STK_DECLARED is not set: no declared read')
@@ -634,3 +701,204 @@ def test_the_blank_is_the_templates_first_frame_held_with_every_channel_invalid(
     b = X.blank_of(template, 30)
     assert len(b.timestamps) == 30 and all(not c.valid.any() for c in b.channels.values())
     assert set(b.channels) == set(template.channels)
+
+
+# ---- B1: consensus under the declared rule only --------------------------------------------------------------------------------
+
+def consensus_store(tmp_path, *, lengths=None, rule=DECLARED, digest=None):
+    """A directory store holding group 1's eight final draws with B's points (``lengths``: frames per draw of sentence 0)."""
+    from rc_translate import CONSENSUS_BODY, CONSENSUS_HANDS
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    store = store_at(tmp_path)
+    P = max(CONSENSUS_BODY + CONSENSUS_HANDS) + 1
+    rng = np.random.default_rng(0)
+    for j, k in enumerate(X.GROUPS[1]):
+        n0 = (lengths or [6] * 8)[j]
+        pts = [rng.normal(size=(n0, P, 2)).astype(np.float32), rng.normal(size=(5, P, 2)).astype(np.float32)]
+        path = tmp_path / f"p{k}.npz"
+        np.savez(path, points=np.concatenate(pts), valid=np.ones((n0 + 5, P), bool), offsets=np.array([0, n0, n0 + 5]))
+        data = path.read_bytes()
+        store.put(f"D/draws/draw{k}/points-B.npz", data)
+        store.put(f"D/draws/draw{k}/run-draw{k}.json", json.dumps(dict(points={"B": hashlib.sha256(data).hexdigest()})).encode())
+        store.put(f"D/draws/draw{k}/control.json", json.dumps(dict(reproduced=True, rule_sha256=rule, code_digest=digest or X.code_digest())).encode())
+    return store
+
+
+def run_consensus_on(tmp_path, monkeypatch, store, *, capped=False, declared=DECLARED, mod=X):
+    import w2b_finger_read as W2B
+    monkeypatch.setattr(mod, "check_declared", lambda sha: sha)
+    monkeypatch.setattr(mod, "open_store", lambda spec: store)
+    plan = tmp_path / "plan.json"
+    plan.write_text(json.dumps(dict(levers=["C"], base_options=W2B.ARMS["v2" if capped else "v1"])))
+    out = tmp_path / f"group1-{capped}.json"
+    mod.run_consensus(types.SimpleNamespace(store="x", declared_sha=declared, prefix="D", plan=str(plan), group=1, work_dir=str(tmp_path / "w"),
+                                            output_file=str(out)))
+    return json.loads(out.read_bytes())
+
+
+def test_consensus_runs_only_under_the_declared_rule_and_records_it(tmp_path, monkeypatch):
+    store = consensus_store(tmp_path)
+    out = run_consensus_on(tmp_path, monkeypatch, store)
+    assert out["rule_sha256"] == DECLARED and out["code_digest"] == X.code_digest() and len(out["forms"]["B"]["picks"]) == 2
+    with pytest.raises(SystemExit, match="another rule"):
+        run_consensus_on(tmp_path / "b", monkeypatch, consensus_store(tmp_path / "b", rule="b" * 64))
+    with pytest.raises(SystemExit, match="other code"):
+        run_consensus_on(tmp_path / "c", monkeypatch, consensus_store(tmp_path / "c", digest="e" * 64))
+    monkeypatch.undo()
+    with pytest.raises(SystemExit):                       # the rule is a draft: check_declared refuses any SHA
+        X.run_consensus(types.SimpleNamespace(store="x", declared_sha=hashlib.sha256(X.RULE.read_bytes()).hexdigest(), prefix="D", plan="p",
+                                              group=1, work_dir="w", output_file="o"))
+
+
+def test_a_capped_base_resamples_the_draws_an_uncapped_one_refuses(tmp_path, monkeypatch):
+    lengths = [6, 7, 6, 9, 6, 6, 8, 6]
+    out = run_consensus_on(tmp_path, monkeypatch, consensus_store(tmp_path, lengths=lengths), capped=True)
+    assert out["capped"] is True and len(out["forms"]["B"]["picks"]) == 2
+    with pytest.raises(SystemExit, match="frame-aligned"):
+        run_consensus_on(tmp_path / "u", monkeypatch, consensus_store(tmp_path / "u", lengths=lengths), capped=False)
+
+
+def test_the_verdict_and_the_preflight_refuse_foreign_consensus_files(tmp_path, monkeypatch):
+    pc = plan_for(("C", "V"))
+    sc = draws(("C", "V"))
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(X, "SET_SENTENCES", S)
+        for kw in (dict(code_digest="e" * 64), dict(rule_sha256="b" * 64)):
+            files = consensus_files(("C", "V"))
+            files[3].update(kw)
+            with pytest.raises(SystemExit, match="consensus picks"):
+                X.verdict(pc, sc, controls(sc, pc), files, RECORDS, declared=DECLARED, r10=R10, options={}, boot=50)
+    monkeypatch.setattr(X, "rule_sha256", lambda: "r" * 64)
+    store = store_at(tmp_path)
+    store.put("D/consensus/group1.json", json.dumps(dict(code_digest="d" * 64, rule_sha256=DECLARED)).encode())
+    assert X.check_rerun(store, "D", 0, "d" * 64, PLACE, None, tmp_path / "o", declared=DECLARED) == list(X.PODS[0])
+    with pytest.raises(SystemExit, match="consensus"):
+        X.check_rerun(store, "D", 0, "d" * 64, PLACE, None, tmp_path / "o2", declared="b" * 64)
+    with pytest.raises(SystemExit, match="consensus"):
+        X.check_rerun(store, "D", 0, "e" * 64, PLACE, None, tmp_path / "o3", declared=DECLARED)
+
+
+# ---- B2: the grouped bound and its calibration -----------------------------------------------------------------------------------
+
+def test_a_grouped_row_decides_on_the_envelope_of_the_bootstrap_and_a_t_interval():
+    import w5_variant_verdict as V
+    rng = np.random.default_rng(0)
+    D = rng.normal(.01, .05, (4, 50)) + rng.normal(0, .02, (4, 1))
+    res = V.twoway_mean(D, boot=500, level=.025)
+    g = X.decision_bound(res, res["per_draw"], grouped=True, level=.025)
+    t = V.t_interval(np.asarray(res["per_draw"]), .025)
+    assert g["lower_adjusted"] == round(min(res["lower_adjusted"], t["lower_adjusted"]), 6) <= res["lower_adjusted"]
+    assert g["ci95"][0] <= res["ci95"][0] and g["ci95"][1] >= res["ci95"][1]
+    assert X.decision_bound(res, res["per_draw"], grouped=False, level=.025)["lower_adjusted"] == res["lower_adjusted"]
+
+
+def test_the_simulated_calibration_runs_and_reports_every_bound():
+    out = X.simulate_bounds(.27, 2.39, grouped=True, reps=40, boot=200)
+    assert out["units"] == 4 and set(out) >= {"bootstrap", "t", "envelope"} and out["envelope"] <= min(out["bootstrap"], out["t"]) + 1e-12
+    assert X.simulate_bounds(.41, 1.46, grouped=False, reps=10, boot=100)["units"] == 32
+
+
+# ---- B16, B24 ---------------------------------------------------------------------------------------------------------------------
+
+def test_a_negative_coverage_voids_the_verdict(monkeypatch):
+    monkeypatch.setattr(X, "coverage_read", lambda *a, **k: dict(base=.5, stacked=.49, difference=-.01, ci95=[-.02, 0.]))
+    o = decide(delta={"B+V": .02})
+    assert o["void"] and "fewer content words" in o["void_reasons"][0] and o["adopted"] is None
+
+
+def test_the_primary_and_every_guard_are_read_at_their_declared_levels(monkeypatch):
+    import w5_variant_verdict as V
+    seen = []
+    real = V.twoway_mean
+    monkeypatch.setattr(V, "twoway_mean", lambda D, *, boot, level, seed=0: (seen.append(level), real(D, boot=boot, level=level, seed=seed))[1])
+    decide(delta={"B+V": .02}, boot=60)
+    assert seen[:4] == [X.ALPHA, X.ALPHA, X.ALPHA, .025] and X.ALPHA == .025       # the base's level, margin, specific, spotting
+
+
+# ---- a real R2Store on an in-memory client (s3 is a property) ----------------------------------------------------------------------
+
+class _Body:
+    def __init__(self, b):
+        self.b = b
+
+    def read(self):
+        return self.b
+
+
+class FakeS3:
+    """boto's client surface R2Store uses: get, put, head (404 when missing), paginated list (two keys a page)."""
+
+    def __init__(self):
+        self.objects, self.calls = {}, []
+
+    def _miss(self, op):
+        from botocore.exceptions import ClientError
+        return ClientError({"Error": {"Code": "NoSuchKey" if op == "GetObject" else "404", "Message": "x"}}, op)
+
+    def get_object(self, Bucket, Key, **kw):
+        self.calls.append(("get", Key))
+        if Key not in self.objects:
+            raise self._miss("GetObject")
+        return {"Body": _Body(self.objects[Key][0])}
+
+    def put_object(self, Bucket, Key, Body, **kw):
+        from datetime import datetime, timezone
+        self.calls.append(("put", Key))
+        self.objects[Key] = (Body if isinstance(Body, bytes) else Body.read(), datetime(2026, 12, 21, 12, 0, tzinfo=timezone.utc))
+        return {}
+
+    def head_object(self, Bucket, Key, **kw):
+        self.calls.append(("head", Key))
+        if Key not in self.objects:
+            raise self._miss("HeadObject")
+        return {"ContentLength": len(self.objects[Key][0]), "LastModified": self.objects[Key][1]}
+
+    def list_objects_v2(self, Bucket, Prefix, ContinuationToken=None, **kw):
+        keys = sorted(k for k in self.objects if k.startswith(Prefix))
+        start = int(ContinuationToken or 0)
+        page = keys[start:start + 2]
+        out = {"Contents": [{"Key": k} for k in page], "IsTruncated": start + 2 < len(keys)}
+        if out["IsTruncated"]:
+            out["NextContinuationToken"] = str(start + 2)
+        return out
+
+
+def fake_r2():
+    from signtranslator.data.text_motion_dataset import R2Store
+    s = R2Store(dict(R2_ENDPOINT_URL="https://example.invalid", R2_BUCKET="b", AWS_ACCESS_KEY_ID="x", AWS_SECRET_ACCESS_KEY="y"))
+    s._client = FakeS3()
+    return s
+
+
+def test_plan_preflight_and_upload_through_a_real_r2store(tmp_path, monkeypatch):
+    import vocab_gate as G
+    store = fake_r2()
+    assert not callable(type(store).__dict__["s3"]) or isinstance(type(store).__dict__["s3"], property)
+    for key, body in ((X.W5_VERDICT, w5("v1")), (X.W2B_VERDICT, w2b("E")), (X.CONSENSUS_VERDICT, cons("candidate")), (G.GATE_KEY, gate())):
+        store.put(key, json.dumps(body).encode())
+    plan = X.make_plan(store)
+    assert plan["levers"] == ["F", "C", "V"] and plan["sources"]["w5"]["last_modified"] == "2026-12-21T12:00:00Z"
+    assert all(v["last_modified"] == "2026-12-21T12:00:00Z" for v in plan["sources"].values())
+    monkeypatch.setattr(X, "open_store", lambda spec: store)
+    monkeypatch.setattr(X, "check_declared", lambda sha: sha)
+    monkeypatch.setattr(X, "rule_sha256", lambda: "r" * 64)
+    from tok_probes import environment
+    for k in ("D/caches/draw201/index.json", "D/inputs/entries.json", "D/consensus/group1.json"):
+        store.put(k, json.dumps(dict(code_digest=X.code_digest(), rule_sha256=DECLARED)).encode())
+    store.put("D/draws/draw201/control.json", json.dumps(dict(code_digest=X.code_digest(), environment=environment())).encode())
+    ns = types.SimpleNamespace(store="x", declared_sha=DECLARED, prefix="D", pod=0, out_dir=str(tmp_path / "o"), todo_file=str(tmp_path / "todo"),
+                               rerun_cause=None, abandoned_run=None, recover=None)
+    assert X.run_preflight(ns) == 0 and (tmp_path / "todo").read_text() == " ".join(str(k) for k in X.PODS[0] if k != 201)
+    d = tmp_path / "up" / "draw205"
+    d.mkdir(parents=True)
+    for name in ("control.json", "run-draw205.json", "points-B.npz"):
+        (d / name).write_bytes(b"{}")
+    calls = len(store.s3.calls)
+    assert X.run_upload(types.SimpleNamespace(store="x", out_dir=str(tmp_path / "up"), prefix="D/draws", partial=False, resume=False)) == 0
+    puts = [k for op, k in store.s3.calls[calls:] if op == "put"]
+    assert puts == ["D/draws/draw205/points-B.npz", "D/draws/draw205/run-draw205.json", "D/draws/draw205/control.json"]
+    with pytest.raises(SystemExit, match="write-once"):
+        X.run_upload(types.SimpleNamespace(store="x", out_dir=str(tmp_path / "up"), prefix="D/draws", partial=False, resume=False))
+    store.put("D/void/draw209-x.json", b"{}")
+    with pytest.raises(SystemExit, match="voided"):
+        X.run_preflight(types.SimpleNamespace(**dict(vars(ns), out_dir=str(tmp_path / "o2"))))

@@ -20,8 +20,8 @@ not the text of any clip of the cross-domain manifest instrument v2's G4 read, a
 FLORES devtest sentence is used. 359 sentences, all of them, in FLORES id order (``SET_SHA``). Section 3 of the rule gives the eligibility
 argument: How2Sign val holds no eligible row outside D20, the rater draw, C20 and the reserve.
 
-**Draws** 201-224, fresh, the official recipe (``round20_word_cache.py run --draw K --entries-file``: W14b, gains on, best of 16 by v3d),
-three groups of 8 (``GROUPS``) for C. Four pods read 6 draws each (``PODS``).
+**Draws** 201-232, fresh, the official recipe (``round20_word_cache.py run --draw K --entries-file``: W14b, gains on, best of 16 by v3d),
+four groups of 8 (``GROUPS``) for C. Four pods read 8 draws each (``PODS``).
 
 **Per draw** (``run-draw``): every form the plan names (``FORM_NAMES``: B, and B+F, B+V, B+F+V as included) composed at predicted timing
 from that draw's cache (``compose_forms``: ``round15_stage2.render_form`` on ``round20_lib.cached_material``, the path of
@@ -33,7 +33,8 @@ normalised) stored per form. ``control`` checks the draw's structure. Uploads go
 (frame-aligned body and hand distances, each divided by its median over every pair of the group, averaged: ``scripts/phase3/lever23.py``).
 
 **Verdict** (``verdict``): primary, guards, second read and ablation (``conditions``, ``ablation``), two-way bootstrap (``BOOT``). Units are
-the 24 draws, or the 3 groups when C is in the stacked form.
+the 32 draws, or the 4 groups when C is in the row; a grouped row decides on the envelope of the two-way bootstrap and a t interval
+over the groups (``decision_bound``).
 
     python scripts/stacked_read.py sentence-set --output-file F
     python scripts/stacked_read.py inputs --expect-gpu NVIDIA_L40S --set-file W/set.json [--upload-set]
@@ -81,8 +82,8 @@ SET_KEY = f"{PREFIX}/inputs/fresh-set.json"
 SET_SHA = "ffc1449c139b01f176669b791df353e81302ad9a86c601e2145c151d92c8a6c2"   # `sentence-set`, built 2026-12-21 from the pinned inputs
 SET_SENTENCES = 359
 # ---- draws, groups, pods ------------------------------------------------------------------------------------------------------
-DRAWS = tuple(range(201, 225))
-GROUPS = {1: tuple(range(201, 209)), 2: tuple(range(209, 217)), 3: tuple(range(217, 225))}
+DRAWS = tuple(range(201, 233))
+GROUPS = {g: tuple(range(193 + 8 * g, 201 + 8 * g)) for g in (1, 2, 3, 4)}       # 201-208, 209-216, 217-224, 225-232
 PODS = {p: DRAWS[p::4] for p in range(4)}
 SMOKE_DRAW = 199                                     # the smoke's word samples: a draw number no read uses
 SMOKE_SENTENCES = 5                                  # How2Sign c02 train sentences (no evaluation set), as tok-rt's smoke
@@ -95,6 +96,7 @@ W2B_RULE_SHA = "f83f419c983b890387b96bb34861aa05b43da82bbfc6f5d040f506bce4f637a5
 CONSENSUS_VERDICT = f"{O}/round20/levers23-w5/verdict.json"
 CONSENSUS_DECLARED = "913593177629f5adc04aca2781d4e3c1fec466de"                     # plan commit 9135931, levers 2 and 3 declared
 CONSENSUS_OUTCOMES = ("candidate", "closed", "unresolved")
+SHA256 = re.compile(r"^[0-9a-f]{64}$")
 A10_CACHE = (f"{O}/round20/phase-a/cache-w14b-r10/index.json", "d316d544b3a76099e6b5960a8c521ec57aa232f583379b09043b8ec17fc9756a")
 A10_SHARD = (f"{O}/round20/phase-a/a10-predicted-gains-r10-shard0.json", "659b4f0050e19c0e27e5f924dc56f172ffe9d726330fc1246ebbe886b56cbc49")
 MODEL_SHA = "42389ca48d48ac9923843557d66cd3e98c0faf0d5df54a3d5752ddb41f4e6f21"
@@ -161,16 +163,9 @@ def open_store(spec: str):
 
 
 def last_modified(store, key: str) -> str | None:
-    """The stored object's LastModified (UTC): R2's head (``store.s3`` is the client, a property), a directory store's file time."""
-    from datetime import datetime, timezone
-    client = getattr(store, "s3", None)
-    if client is not None and hasattr(store, "bucket"):
-        client = client() if callable(client) and not hasattr(client, "head_object") else client
-        return client.head_object(Bucket=store.bucket, Key=key)["LastModified"].astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    root = getattr(store, "root", None)
-    if root is not None:
-        return datetime.fromtimestamp((Path(root) / key).stat().st_mtime, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    return None
+    """The stored object's LastModified (UTC): main's ``w2b_finger_read.last_modified`` (R2Store.s3 is a property, the client)."""
+    import w2b_finger_read as W2B
+    return W2B.last_modified(store, key)
 
 
 # ---- the fresh sentence set ------------------------------------------------------------------------------------------------------
@@ -281,7 +276,12 @@ def run_inputs(args) -> int:
 # ---- the gate's options, the vocabulary and the cache entries ---------------------------------------------------------------------
 
 def load_gate(store) -> dict | None:
-    return json.loads(store.get(G.GATE_KEY)) if store.exists(G.GATE_KEY) else None
+    """The stored gate, counted void when any of the gate's void markers stands (a rerun whose gate.json differed)."""
+    if not store.exists(G.GATE_KEY):
+        return None
+    gate = json.loads(store.get(G.GATE_KEY))
+    voids = G.gate_voids(store)
+    return dict(gate, void=True, void_markers=voids) if voids else gate
 
 
 def check_gate(gate: dict) -> None:
@@ -393,6 +393,8 @@ def consensus_lever(verdict: dict | None, base: str) -> bool:
         raise SystemExit(f"{CONSENSUS_VERDICT} is not stored: the plan waits for the consensus re-read")
     if verdict.get("kind") != "levers23-w5-verdict" or verdict.get("declared") != CONSENSUS_DECLARED:
         raise SystemExit(f"{CONSENSUS_VERDICT} is not the declared levers-2-and-3 re-read")
+    if not SHA256.match(str(verdict.get("code_digest") or "")):
+        raise SystemExit(f"{CONSENSUS_VERDICT} names no code digest: the script that wrote it cannot be named (B3)")
     if verdict.get("decision_arm") != base:
         raise SystemExit(f"the consensus re-read decided on {verdict.get('decision_arm')!r}, not this base {base!r}")
     if verdict.get("void"):
@@ -436,7 +438,8 @@ def make_plan(store) -> dict:
     w5, w5_raw = stored_json(store, W5_VERDICT)
     w2b, w2b_raw = stored_json(store, W2B_VERDICT)
     cons, cons_raw = stored_json(store, CONSENSUS_VERDICT)
-    gate, gate_raw = stored_json(store, G.GATE_KEY)
+    _, gate_raw = stored_json(store, G.GATE_KEY)
+    gate = load_gate(store)
     chosen = levers_of(w5, w2b, cons, gate)
     sources = {}
     for name, key, raw in (("w5", W5_VERDICT, w5_raw), ("w2b", W2B_VERDICT, w2b_raw), ("consensus", CONSENSUS_VERDICT, cons_raw),
@@ -898,13 +901,15 @@ def consensus_forms(plan: dict) -> list[str]:
 
 def run_consensus(args) -> int:
     from tok_probes import write_report_once
+    declared = check_declared(args.declared_sha)
     store = open_store(args.store)
     plan = json.loads(Path(args.plan).read_bytes())
     base = args.prefix.rstrip("/") + "/"
     draws = GROUPS[args.group]
     work = Path(args.work_dir)
     work.mkdir(parents=True, exist_ok=True)
-    out = dict(kind=f"{PROBE}-consensus", group=args.group, draws=list(draws), forms={}, code_digest=code_digest(), rule_sha256=rule_sha256())
+    out = dict(kind=f"{PROBE}-consensus", group=args.group, draws=list(draws), forms={}, code_digest=code_digest(), rule_sha256=declared,
+               capped="--core-squeeze-cap" in plan["base_options"])
     for f in consensus_forms(plan):
         paths = []
         for k in draws:
@@ -912,6 +917,8 @@ def run_consensus(args) -> int:
             control = json.loads(store.get(f"{base}draws/draw{k}/control.json"))
             if not control.get("reproduced"):
                 raise SystemExit(f"draw {k} is not a final, reproduced draw")
+            if control.get("rule_sha256") != declared or control.get("code_digest") != code_digest():
+                raise SystemExit(f"draw {k} was read under another rule or by other code")
             shard = json.loads(store.get(f"{base}draws/draw{k}/run-draw{k}.json"))
             data = store.get(key)
             if hashlib.sha256(data).hexdigest() != shard["points"][f]:
@@ -1050,13 +1057,35 @@ def wrist_floor(base: dict, arm: dict) -> dict:
     return dict(passes=bool(ok), base_inside=bool(inside), base=base, arm=arm)
 
 
-def conditions(shards: dict, row: str, consensus_files: dict | None, references: list[str], *, boot: int) -> dict:
-    """The primary, the guards, and their verdicts for one row against B."""
+def decision_bound(res: dict, per_unit, *, grouped: bool, level: float) -> dict:
+    """The bound a condition decides on. Per draw (32 units): the two-way bootstrap's, as W5's. Per group (4 units, a row with C): the
+    envelope of the two-way bootstrap and a t interval over the group means (tok-read's ``envelope``): the lower of the two lower bounds at
+    ``level``, and the wider 95% interval. ``reports/stacked_read_rule.md`` section 5 gives its simulated calibration."""
     import w5_variant_verdict as V
-    lik = V.twoway_mean(paired(shards, row, "margin", consensus_files), boot=boot, level=ALPHA)
-    spec = V.twoway_mean(paired(shards, row, "specific", consensus_files), boot=boot, level=ALPHA)
-    spot = V.twoway_mean(paired(shards, row, "recall", consensus_files), boot=boot, level=.025)
-    bleu = unit_bleu(shards, row, consensus_files, references, boot=boot, level=ALPHA)
+    if not grouped:
+        return dict(res, bound="two-way bootstrap")
+    x = np.asarray(per_unit, float)
+    t, t95 = V.t_interval(x, level), V.t_interval(x, .025)
+    mean = float(x.mean())
+    upper95 = 2 * mean - t95["lower_adjusted"]
+    return dict(res, bound="envelope of the two-way bootstrap and a t interval over groups", bootstrap_lower=res["lower_adjusted"],
+                t_lower=t["lower_adjusted"], lower_adjusted=round(min(res["lower_adjusted"], t["lower_adjusted"]), 6),
+                ci95=[round(min(res["ci95"][0], t95["lower_adjusted"]), 6), round(max(res["ci95"][1], upper95), 6)])
+
+
+def conditions(shards: dict, row: str, consensus_files: dict | None, references: list[str], *, boot: int) -> dict:
+    """The primary, the guards, and their verdicts for one row against B (``decision_bound``: units per draw, or per group with C)."""
+    import w5_variant_verdict as V
+    grouped = "C" in row.split("+")
+
+    def mean_of(field, level):
+        res = V.twoway_mean(paired(shards, row, field, consensus_files), boot=boot, level=level)
+        return decision_bound(res, res["per_draw"], grouped=grouped, level=level)
+    lik = mean_of("margin", ALPHA)
+    spec = mean_of("specific", ALPHA)
+    spot = mean_of("recall", .025)
+    b = unit_bleu(shards, row, consensus_files, references, boot=boot, level=ALPHA)
+    bleu = decision_bound(b, b["per_unit"], grouped=grouped, level=ALPHA)
     wrist = wrist_floor(wrist_means(shards, "B", None), wrist_means(shards, row, consensus_files))
     checks = dict(non_inferior=bool(lik["lower_adjusted"] > -NI_MARGIN), bleu_guard=bool(bleu["lower_adjusted"] > -BLEU_MARGIN),
                   spotting_guard=bool(spot["ci95"][0] > SPOT_FLOOR), sentence_specific=bool(spec["lower_adjusted"] > -SPECIFIC_MARGIN),
@@ -1064,6 +1093,51 @@ def conditions(shards: dict, row: str, consensus_files: dict | None, references:
     return dict(row=row, units="groups" if "C" in row.split("+") else "draws", checks=checks, passes=all(checks.values()),
                 superior=bool(all(checks.values()) and lik["lower_adjusted"] > 0.), likelihood_margin=lik, sentence_specific=spec,
                 spotting=spot, bleu=bleu, wrist=wrist)
+
+
+# planning-model proxies (reports/w5_variant_rule.md section 4): sentence share rho, draw SD over the one-draw SE r
+PROXIES = dict(a5=(.27, 2.39), shuffle=(.41, 1.46))
+SE1 = .0068                                          # D20's central one-draw SE, scaled to 359 sentences
+
+
+def simulate_bounds(rho: float, r: float, *, grouped: bool, sentences: int = SET_SENTENCES, se1: float = SE1, draw_scale: float = 1.,
+                    reps: int = 2000, boot: int = 1000, seed: int = 0, level: float = ALPHA) -> dict:
+    """How often each lower bound exceeds the true difference (0) under the planning model: per unit and sentence D = s_i + d_u + e,
+    s ~ N(0, rho sigma^2), e ~ N(0, (1 - rho) sigma^2), sigma = se1 sqrt(S). Per draw (32 units): d ~ N(0, (r se1)^2). Per group (4 units,
+    a consensus pick against its group's mean draw): d ~ N(0, (r se1)^2 / 4) (the pick's and the mean's draw effects, 8 draws each) and the
+    residual (1 - rho) sigma^2 (1 + 1/8). ``draw_scale`` multiplies the draw SD (a stress case). Returns the rates of the two-way bootstrap,
+    the t interval and (grouped) their envelope."""
+    import w5_variant_verdict as V
+    rng = np.random.default_rng(seed)
+    U = len(GROUPS) if grouped else len(DRAWS)
+    sigma = se1 * np.sqrt(sentences)
+    d_sd = draw_scale * r * se1 / (2. if grouped else 1.)
+    e_sd = np.sqrt((1 - rho) * sigma ** 2 * ((1 + 1 / 8) if grouped else 1.))
+    hits = dict(bootstrap=0, t=0, envelope=0)
+    for k in range(reps):
+        D = (rng.normal(0, np.sqrt(rho) * sigma, sentences)[None, :] + rng.normal(0, d_sd, U)[:, None]
+             + rng.normal(0, e_sd, (U, sentences)))
+        res = V.twoway_mean(D, boot=boot, level=level, seed=k)
+        env = decision_bound(res, res["per_draw"], grouped=True, level=level)
+        hits["bootstrap"] += res["lower_adjusted"] > 0
+        hits["t"] += env["t_lower"] > 0
+        hits["envelope"] += env["lower_adjusted"] > 0
+    out = {k: round(v / reps, 4) for k, v in hits.items()}
+    return dict(out, units=U, reps=reps, boot=boot, rho=rho, r=r, draw_scale=draw_scale, decides="envelope" if grouped else "bootstrap")
+
+
+def run_calibrate(args) -> int:
+    from tok_probes import write_report_once
+    out = {}
+    for name, (rho, r) in PROXIES.items():
+        for grouped in (True, False):
+            for scale in (1., 2.):
+                out[f"{name}-{'groups' if grouped else 'draws'}-x{scale:g}"] = simulate_bounds(rho, r, grouped=grouped, draw_scale=scale,
+                                                                                                 reps=args.reps, boot=args.boot)
+    write_report_once(Path(args.output_file), dict(kind=f"{PROBE}-calibration", level=ALPHA, results=out))
+    for k, v in out.items():
+        print(k, v, flush=True)
+    return 0
 
 
 def absolute_margin(shards: dict, row: str, consensus_files: dict | None, *, boot: int) -> dict:
@@ -1097,6 +1171,11 @@ def coverage_read(texts: list[str], r10: dict, options: dict, *, boot: int, seed
                 difference=round(float(ks.sum() / cs.sum() - kb.sum() / cb.sum()), 4),
                 ci95=[round(float(np.percentile(diffs, 2.5)), 4), round(float(np.percentile(diffs, 97.5)), 4)],
                 content_tokens=dict(base=int(cb.sum()), stacked=int(cs.sum())))
+
+
+def foreign_consensus(files: dict, declared: str, digest: str) -> list[str]:
+    """Consensus group files not written by this code under the declared rule (B1): any one refuses the preflight and the verdict."""
+    return [f"group {g}" for g, f in sorted(files.items()) if f.get("code_digest") != digest or f.get("rule_sha256") != declared]
 
 
 def void_reasons(plan: dict, shards: dict, controls: dict, consensus_files: dict | None, signs: list[str]) -> list[str]:
@@ -1144,6 +1223,9 @@ def verdict(plan: dict, shards: dict, controls: dict, consensus_files: dict | No
     digests = {controls[k].get("code_digest") for k in present}
     if present and digests != {code_digest()}:
         raise SystemExit(f"the draws were read by code {sorted(map(str, digests))}, not this code {code_digest()}")
+    foreign = foreign_consensus(consensus_files or {}, declared, code_digest())
+    if foreign:
+        raise SystemExit(f"{foreign[0]}: its consensus picks were written by other code or under another rule")
     signs = [r["id"] for r in records]
     references = [r["text"] for r in records]
     out = dict(kind=f"{PROBE}-verdict", base=plan["base"], levers=plan["levers"], stacked=plan["stacked"], sources=plan["sources"],
@@ -1235,7 +1317,8 @@ def draw_state(store, base: str) -> dict:
     return out
 
 
-def check_rerun(store, prefix: str, pod: int, digest: str, place: dict, cause: str | None, out: Path, abandoned=(), recover=()) -> list[int]:
+def check_rerun(store, prefix: str, pod: int, digest: str, place: dict, cause: str | None, out: Path, abandoned=(), recover=(), *,
+                declared: str | None = None) -> list[int]:
     """As W2(b)'s: nothing outside the kept folders; no void of this code; a marker of this pod without its log refuses unless named
     abandoned (with 'pod <id>'); any earlier run or void needs a cause; a seen draw is recovered, never read again; every stored control by
     this code in this environment record. Returns the draws still to read."""
@@ -1255,6 +1338,13 @@ def check_rerun(store, prefix: str, pod: int, digest: str, place: dict, cause: s
                     mixed.append(key)
     if mixed:
         raise SystemExit(f"{mixed[0]}: a stored control.json was written by other code or in another environment record")
+    groups = {}
+    for key in store.list(f"{base}consensus/"):
+        if key.endswith(".json"):
+            groups[key] = T.body_of(store, key)
+    foreign = foreign_consensus(groups, declared, digest)
+    if foreign:
+        raise SystemExit(f"{foreign[0].split(' ', 1)[1]}: a stored consensus file was written by other code or under another rule")
     if cause is not None and not cause.strip():
         raise SystemExit("--rerun-cause is blank")
     T.check_abandoned(abandoned, cause)
@@ -1291,7 +1381,7 @@ def run_preflight(args) -> int:
     if store.exists(f"{args.prefix.rstrip('/')}/verdict.json"):
         raise SystemExit("the verdict stands: this read is finished (write-once)")
     todo = check_rerun(store, args.prefix, args.pod, code_digest(), environment(), args.rerun_cause, Path(args.out_dir),
-                       tuple(args.abandoned_run or ()), tuple(args.recover or ()))
+                       tuple(args.abandoned_run or ()), tuple(args.recover or ()), declared=rule)
     Path(args.todo_file).write_text(" ".join(str(k) for k in todo))
     write_report_once(Path(args.out_dir) / "preflight.json", dict(kind=f"{PROBE}-preflight", pod=args.pod, declared_rule_sha256=rule,
                                                                    code_digest=code_digest(), recover=sorted(args.recover or ()), todo=todo))
@@ -1484,6 +1574,7 @@ def build_parser() -> argparse.ArgumentParser:
     cs.add_argument("--plan", required=True)
     cs.add_argument("--work-dir", required=True)
     cs.add_argument("--output-file", required=True)
+    cs.add_argument("--declared-sha", required=True)
     u = sub.add_parser("upload")
     u.add_argument("--out-dir", required=True)
     u.add_argument("--prefix", required=True)
@@ -1503,6 +1594,10 @@ def build_parser() -> argparse.ArgumentParser:
     v.add_argument("--declared-sha", required=True)
     v.add_argument("--output-file", required=True)
     v.add_argument("--bootstrap", type=int, default=BOOT)
+    cb = sub.add_parser("calibrate", help="the grouped bound's simulated calibration (rule section 5); no store")
+    cb.add_argument("--reps", type=int, default=2000)
+    cb.add_argument("--boot", type=int, default=1000)
+    cb.add_argument("--output-file", required=True)
     ot = sub.add_parser("others")
     ot.add_argument("--prefix", required=True)
     ot.add_argument("--run", required=True)
@@ -1519,7 +1614,7 @@ def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
     return {"sentence-set": run_sentence_set, "inputs": run_inputs, "entries": run_entries, "plan": run_plan, "preflight": run_preflight,
             "start": run_start, "run-draw": run_draw, "control": run_control, "smoke-check": run_smoke_check, "consensus": run_consensus,
-            "upload": run_upload, "recover-draw": run_recover_draw, "verdict": run_verdict, "others": run_others,
+            "upload": run_upload, "recover-draw": run_recover_draw, "verdict": run_verdict, "others": run_others, "calibrate": run_calibrate,
             "upload-log": W3.run_upload_log}[args.command](args)
 
 

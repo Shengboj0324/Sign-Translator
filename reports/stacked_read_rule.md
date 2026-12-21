@@ -1,6 +1,6 @@
 # Stacked candidate read: rule for the RC0 headline read
 
-**Status: DRAFT, not yet declared.** Written 2026-12-21 (UTC), before W5's verdict, before W2(b)'s read, before the levers-2-and-3 re-read and before the vocabulary gate job; none of their outcomes exists. It is declared only after an independent review, by replacing this status line with a declaration line and its UTC time. The job (`runpod/fleet/stacked_read.sh`) refuses a declared read until `STK_DECLARED` is this file's SHA-256 and the status line is replaced (`tok_rt_read.check_declared`).
+**Status: DRAFT, not yet declared.** Revised after the independent review of 52b334a (no-go; fixes B1–B4 applied). Written 2026-12-21 (UTC), before W5's verdict, before W2(b)'s read, before the levers-2-and-3 re-read and before the vocabulary gate job; none of their outcomes exists. It is declared only after an independent review, by replacing this status line with a declaration line and its UTC time. The job (`runpod/fleet/stacked_read.sh`) refuses a declared read until `STK_DECLARED` is this file's SHA-256 and the status line is replaced (`tok_rt_read.check_declared`).
 
 Eval only: nothing trains. The only generation is the read's own word caches, made with the official recipe. Code: `scripts/stacked_read.py`, the job above, `scripts/vocab_gate.py` and `runpod/fleet/vocab_gate.sh` (the gate job, section 7), and `round20_word_cache.py --entries-file`.
 
@@ -25,7 +25,14 @@ Every lever below enters the stacked form only if its own declared read passed. 
 | **V**, vocabulary | `round20/vocab-gate/gate.json` (section 7) | it stands and is not void: free fixes on the gate's G1 targets, the gate-admitted entries, names spelled only if the letter check allows spelling (only passing letters) | void: no V |
 
 - A verdict whose base differs from section 1's base refuses the plan (W2(b) and the consensus re-read both decide on W5's adopted arm, so they agree by construction).
-- **Interface for the consensus re-read.** That re-read is a local script not yet built. This rule reads from it exactly: `kind` `levers23-w5-verdict`, `declared` `913593177629f5adc04aca2781d4e3c1fec466de`, `decision_arm` (the arm it decided on), `void`, and `lever2.outcome` in {candidate, closed, unresolved}. Its script must write these fields; anything else refuses the plan.
+- **Interface for the consensus re-read.** That re-read is a local script not yet built. This rule reads from it exactly:
+  - `kind` `levers23-w5-verdict`;
+  - `declared`: the full declared plan commit, `913593177629f5adc04aca2781d4e3c1fec466de`;
+  - `code_digest`: the SHA-256 code digest of the code that wrote it;
+  - `decision_arm` (the arm it decided on), `void`, and `lever2.outcome` in {candidate, closed, unresolved}.
+
+  A verdict without any of these, or with another declared commit, refuses the plan.
+- **That script needs its own independent review before it runs**, as every declared read's code does. Its verdict is read only if the review is recorded in the plan before the script is run.
 - **V's parts go together.** V is one lever. Free fixes always come with a stored, non-void gate; gated words are whatever the gate admitted (possibly none); spelling is on only if `spelling_allowed`. No V part is chosen after any read.
 
 **Stacked form** = base + every included lever. F filters the composed @predicted state's fingers. V changes only the selection: every official word is kept, in order. C is applied last: per sentence, among a group's 8 draws of the composed form, the draw nearest the other seven.
@@ -65,10 +72,11 @@ If no lever is included, nothing is compared. The read then gives the base's mar
 - **Not used at all:** FLORES devtest (a test split by its own name), which stays unread.
 - **The set: all 359 eligible sentences**, in FLORES id order. `round20/stacked-read/inputs/fresh-set.json`, sha256 `ffc1449c139b01f176669b791df353e81302ad9a86c601e2145c151d92c8a6c2`. Each pod rebuilds it from the pinned inputs and refuses any byte difference.
 
-**Why it is fresh for every model, not only for the instruments.**
-- No generator, tokenizer, recogniser, v1, its parent or the mirror trained on FLORES (r10 and r14b hold no FLORES record, and v2's trainer refuses it).
-- No lever's evidence came from it.
-- Its signers are unseen by every model, though their video is not read here.
+**How fresh it is, and how far that goes.**
+- **No instrument has read these sentences**, and no lever's evidence came from them.
+- **None of the project's own training sets holds them:** r10 and r14b hold no FLORES record, and v2's trainer refuses it.
+- **Pretrained components may have seen this kind of text.** v1's T5 text side and the prior's byte-level text encoder start from pretrained weights or general web text, and Wikinews, Wikivoyage and Wikibooks are common in such corpora. FLORES itself may be in them. So the sentences are not guaranteed unseen by every model.
+- **Why that does not bias the comparison:** the read is paired. Base and stacked forms are read by the same v1 on the same sentence, and any familiarity with the reference text enters both sides. It can still move the absolute margins that the headline also reports.
 
 **What it costs in comparability (known limits, stated before any read):**
 - **Out of How2Sign's domain:** Wikinews, Wikivoyage and Wikibooks prose, 25.5 tokens per sentence against D20's 19.4.
@@ -80,7 +88,7 @@ If no lever is included, nothing is compared. The read then gives the base's mar
 
 ## 4. Reads and the decision
 
-**Draws:** 201–224, 24 fresh word draws, never used by any read (A5 1–8, W5 9–32, the release selector's draft 101–124, the gate 200, the smoke 199). Each is a best-of-16 v3d cache of every entry any form signs on these sentences, by the official recipe: W14b step 30000, gains on, guidance 1.5, seeds `rerank_seeds(draw_seed(e, K), 16)` (`round20_word_cache.py --entries-file`). Three groups of 8 for C: 201–208, 209–216, 217–224.
+**Draws:** 201–232, 32 fresh word draws, never used by any read (A5 1–8, W5 9–32, the release selector's draft 101–124, the gate 200, the smoke 199). Each is a best-of-16 v3d cache of every entry any form signs on these sentences, by the official recipe: W14b step 30000, gains on, guidance 1.5, seeds `rerank_seeds(draw_seed(e, K), 16)` (`round20_word_cache.py --entries-file`). Four groups of 8 for C: 201–208, 209–216, 217–224, 225–232.
 
 **Composed forms per draw**, at predicted timing (the duration model −0.083, 0.3691, 18,289), on the base's margin and squeeze cap, by `rc_translate.compose`'s path:
 - B;
@@ -94,7 +102,9 @@ If no lever is included, nothing is compared. The read then gives the base's mar
 - recogniser v2 own-word recall;
 - the span's six readings.
 
-**Units.** A row without C is paired per draw: 24 units. A row with C is paired per group: 3 units, the consensus pick against the mean of the group's 8 base draws (the expected value of a random draw, as lever 2 measures it). Every interval is the two-way percentile bootstrap: units and sentences resampled independently, 10,000 resamples, seed 0 (`w5_variant_verdict.twoway_mean`).
+**Units and bounds.**
+- **A row without C is paired per draw:** 32 units. Its bound is the two-way percentile bootstrap: draws and sentences resampled independently, 10,000 resamples, seed 0 (`w5_variant_verdict.twoway_mean`), as W5's.
+- **A row with C is paired per group:** 4 units, the consensus pick against the mean of the group's 8 base draws (the expected value of a random draw, as lever 2 measures it). Four units are too few for the bootstrap alone, so a grouped row decides on the **envelope** of the two-way bootstrap and a t interval over the 4 group means (3 degrees of freedom), as tok-read's reads do. The lower of the two lower bounds decides, and the 95% interval is the wider of the two (`stacked_read.decision_bound`). This applies to the primary and to every guard of a grouped row.
 
 **Primary.** Likelihood margin over blank, stacked minus base, paired per unit and sentence: (own − blank)(stacked) − (own − blank)(base).
 - **Non-inferiority (P1):** one-sided 97.5% lower bound above **−0.015 nats** (W5's margin).
@@ -132,26 +142,52 @@ If no lever is included, nothing is compared. The read then gives the base's mar
 
 ## 5. Power and size
 
-**Size:** 359 sentences (all eligible) × 24 draws. The 24 follow from C's definition (groups of 8) and lever 2's three groups; the draw count is fixed whichever levers enter.
+**Size:** 359 sentences (all eligible) × 32 draws, in four groups of 8. Eight per group follows from C's definition. Four groups (not lever 2's three) give the grouped t interval 3 degrees of freedom. The draw count is fixed whichever levers enter.
 
-**Planning formula (W5's):** SE = SE₁ · √(ρ + (1 − ρ)/K + r²/K). SE₁ is D20's one-draw SE scaled to 359 sentences: 0.0068 central, 0.0077 conservative. The table uses A5's proxy (ρ 0.27, r 2.39); the shuffle's (ρ 0.41, r 1.46) gives the same or higher power. FLORES may differ; these are How2Sign figures. P2 at a true +0.015 equals P1 at 0, since both bounds move by 0.015.
+**The planning model (W5's).** Per unit and sentence, D = sᵢ + dᵤ + e:
+- sᵢ ~ N(0, ρσ²) and e ~ N(0, (1 − ρ)σ²), with σ = SE₁√359;
+- per draw, d ~ N(0, (r·SE₁)²);
+- per group (a pick against its group's mean draw), d ~ N(0, (r·SE₁)²/4), and the residual variance is (1 − ρ)σ²(1 + 1/8).
 
-| Units | SE (central / conservative) | P1 passes if true effect 0 | P1 at +0.008 | P2 at +0.015 | P2 at +0.030 |
+SE₁ is D20's one-draw SE scaled to 359 sentences: 0.0068 central, 0.0077 conservative. The proxies are A5's (ρ 0.27, r 2.39) and the shuffle's (ρ 0.41, r 1.46). FLORES may differ; these are How2Sign figures.
+
+**Calibration, by simulation** (`stacked_read.py calibrate`: 4,000 simulated reads, 2,000 resamples each, true difference 0, one-sided level 0.025; Monte Carlo SE about 0.0025). The rate at which each lower bound lies above the true value:
+
+| Proxy, units | Draw SD | Two-way bootstrap | t over units | **Decides** | Its rate |
 |---|---|---|---|---|---|
-| 24 draws (no C) | 0.0050 / 0.0057 | 0.85 / 0.76 | ≥ 0.98 | 0.85 / 0.76 | ≥ 0.99 |
-| 3 groups (with C)* | 0.0069 / 0.0078 | 0.59 / 0.49 | 0.92 / 0.84 | 0.59 / 0.49 | 0.99 / 0.97 |
+| A5, 4 groups | as planned | 0.020 | 0.040 | envelope | **0.014** |
+| A5, 4 groups | doubled | 0.045 | 0.031 | envelope | **0.022** |
+| shuffle, 4 groups | as planned | 0.015 | 0.065 | envelope | **0.014** |
+| shuffle, 4 groups | doubled | 0.026 | 0.046 | envelope | **0.019** |
+| A5, 32 draws | as planned | 0.022 | 0.095 | bootstrap | **0.022** |
+| A5, 32 draws | doubled | 0.026 | 0.047 | bootstrap | **0.026** |
+| shuffle, 32 draws | as planned | 0.024 | 0.203 | bootstrap | **0.024** |
+| shuffle, 32 draws | doubled | 0.024 | 0.098 | bootstrap | **0.024** |
 
-\* Approximation: SE = SE₁ √(ρ + (1 − ρ)(1/3 + 1/24) + r²/12). A pick is one draw per sentence and group; draw effects are taken at twice the base mean's. With three groups the bootstrap's group dimension is coarse, as in lever 2's own declared read.
+- **Every deciding bound is at or within Monte Carlo error of 0.025.**
+- **With 4 groups neither bound alone holds:** the bootstrap reaches 0.045 when draw effects are twice the planned size, and the t interval 0.065 under the shuffle proxy. Their envelope stays at 0.014–0.022.
+- **Over 32 draws, a t interval alone would be badly anti-conservative** (up to 0.20), since it ignores the sentence variance. So the draw rows keep W5's bootstrap.
+
+**Power, by the same simulation** (1,500 simulated reads, 1,000 resamples each). Each cell gives central / conservative SE₁; P2 at a true +0.015 equals P1 at 0.
+
+| Units | P1 passes if true effect 0 | P1 at +0.008 | P2 at +0.015 | P2 at +0.030 |
+|---|---|---|---|---|
+| 32 draws (no C), A5 | 0.88 / 0.80 | ≥ 0.99 | 0.88 / 0.80 | 1.00 |
+| 32 draws (no C), shuffle | 0.87 / 0.79 | ≥ 0.99 | 0.87 / 0.79 | 1.00 |
+| 4 groups (with C), A5 | 0.46 / 0.36 | 0.81 / 0.71 | 0.46 / 0.36 | 0.95 / 0.90 |
+| 4 groups (with C), shuffle | 0.59 / 0.50 | 0.94 / 0.88 | 0.59 / 0.50 | 1.00 / 0.98 |
+
+The envelope costs the grouped rows power; that is its price for holding the level with four units.
 
 - **Expected effects (local, D20):**
   - consensus +0.022 to +0.043 nats (held out, 8 draws);
   - vocabulary about +0.008 (n't → not alone; FLORES has fewer contractions, so V's effect here rests on gated words and names);
   - finger filter E about +0.002.
-- **P1 fails at a true effect of 0** 15% to 51% of the time, so a failure is weak evidence of harm.
+- **P1 fails at a true effect of 0** 12% to 64% of the time, so a failure is weak evidence of harm. With C included it fails at 0 more often than not; with C's expected +0.022 or more, P1 passes in at least 0.95 of simulated reads under either proxy.
 
 ## 6. Running it: write-once, first read stands (W2(b)'s conventions)
 
-**Pods:** four L40S (`GPU_STRICT=1 GPU="NVIDIA L40S"`). Pod p reads draws 201+p, 205+p, …, 221+p.
+**Pods:** four L40S (`GPU_STRICT=1 GPU="NVIDIA L40S"`). Pod p reads draws 201+p, 205+p, …, 229+p (eight each).
 
 **Smoke first, per pod.** Nothing decides on it.
 1. **The engine's reproduction:** the official form composed by this code from a10's stored cache on D20's first 32 sentences must equal a10's stored shard exactly, in plan and motion row, with the blank@predicted likelihood within 1e-3. No composed D20 form is read by any instrument.
@@ -177,6 +213,7 @@ If no lever is included, nothing is compared. The read then gives the base's mar
 - a failure uploads to `partial/<run>/` only, and a draw seen there is only ever recovered (`recover-draw`).
 
 **Consensus** (CPU, `STK_PHASE=consensus`): per group and per form family, after the group's 8 draws are final. Pairwise frame-aligned body and hand distances on the stored v1-view points, each part divided by its median over every pair in the group, then averaged; the smallest mean distance wins (`scripts/phase3/lever23.py`'s scorer). Written once to `consensus/group{g}.json`.
+- `consensus` runs only under the declared SHA (`STK_DECLARED`), and reads only draws whose control names that SHA and this code digest. Each group file records its code digest and the declared SHA. The preflight and the verdict both refuse any consensus file written by other code or under another rule.
 - At predicted timing every draw of a sentence shares its frame plan. Only a squeeze cap (W5's V2 or V3 as the base) can make the draws' lengths differ; then each draw's points are first resampled in normalised time to the sentence's shortest draw (points linearly, validity by the nearest frame). Fixed now, before W5's verdict.
 
 **Verdict** (CPU): `verdict.json` last of all. It records:
@@ -198,18 +235,28 @@ If no lever is included, nothing is compared. The read then gives the base's mar
 | Smoke check | 1 h |
 | Other steps | 30 min |
 
-**Budget:** 36 h per pod, checked before every draw.
+**Budget:** 48 h per pod, checked before every draw.
 
 ## 7. The gate job (a measurement, not a decision read)
 
 The thresholds are those of `reports/vocab_expansion.md` section 2, fixed in `vocabulary_expansion.GATE` and `LETTER_CHECK`. The job (`scripts/vocab_gate.py`, `runpod/fleet/vocab_gate.sh`) measures; the code applies the thresholds.
 
 **What it measures:**
-- **Entries:** 706 labelled candidates, 34 free-fix targets with no stored G1 (r10 entries a free fix reaches on D20 or the fresh set: can, what, numbers 5–40, ordinals, possessive nouns), 200 incumbents and 26 letters. 966 entries in all.
+- **Entries:** 706 labelled candidates, 31 free-fix targets with no stored G1, 200 incumbents and 26 letters: 963 entries in all.
+  - The targets are r10 entries a free fix reaches on D20 outside the rater draw or on the fresh set: what, numbers 5–40, ordinals, possessive nouns.
+  - **The rater draw's texts are left out** of incumbent and target selection. Its 260 clips are excluded, and so is every D20 sentence sharing one of their normalised texts. That leaves 239 D20 sentences, with 312 labelled official entries, from which the 200 incumbents are the first by sha256.
 - **Samples:** each entry gets 16 fresh samples at draw 200, each read by v3d and v2. From them come draw agreement, v3d's choice and, for letters, the handshapes.
 - **Real letters:** ASLLVD train (50, centroids and copy threshold) and val (9, held out). Never test.
+- **A letter's shares are over all 16 of its samples.** A sample with no measured handshape counts as a miss, and as no copy. A letter is never judged on the few samples that happened to be measured.
 
-**What it writes:** its lists, shards and real-letter features under `runs/<run>/`, then `gate.json`, once, last of the job's files. It names its run, so a cut upload leaves only a `runs/<run>/` folder, and a rerun writes under its own run. `gate.json` holds:
+**What it writes:** its lists, shards and real-letter features under `runs/<run>/`, then `gate.json`, last of the job's files. A cut upload leaves only a `runs/<run>/` folder.
+
+**A rerun never makes a second gate:**
+- **A failed run's complete shards are finished, not re-measured.** If a failed full run left lists, real letters and every shard under `partial/<run>/full/`, a rerun finishes the earliest such run from them (`recover`) and measures nothing again. The shards must be this code's.
+- **Otherwise the rerun measures again,** with the same seeds. Its `gate.json` must then be byte-identical to any stored `gate.json` (`compare-gate`), so it holds no run stamp.
+- **A difference voids the gate:** a void marker is written, nothing is uploaded, and every reader, the stacked plan included, counts the gate as void.
+
+`gate.json` holds:
 - the admitted entries with their seconds and `admitted_sha256`;
 - every candidate's checks;
 - the G1 targets with `fix_targets_sha256`: stored A5 R5 for D20's 438, the job's 16 samples otherwise;
@@ -221,12 +268,13 @@ The thresholds are those of `reports/vocab_expansion.md` section 2, fixed in `vo
 - **Under `round20/` it may open only:**
   - its own prefix;
   - `d20.json` (texts, for the incumbents and targets);
+  - the rater export's `index.json` (its signs and texts, to leave the rater draw out);
   - the stacked read's `inputs/`;
   - the eight A5 caches' `index.json` (word-level v3d ranks of D20's entries: the stored G1).
 - **Everything else is refused:** any other `round20/` key, so no shard, report, verdict or composed read. `tests/test_vocab_gate.py` pins this.
-- **D20's texts give only:** the 200 incumbents (official labelled entries by sha256) and the reachable targets.
+- **D20's texts outside the rater draw give only:** the 200 incumbents (official labelled entries by sha256) and the reachable targets.
 
-**Cost:** 966 entries × 16 samples on 4 processes at W5's rate (2,892 samples per hour) is about 5.3 L40S-hours; at the report's 17 s per entry it is 4.6 h. About $5–6 at $1.09/h, plus a 0.3 h smoke; worst case about $11. It may run beside W5's four pods: $4.36 + $1.09 = $5.45 per hour, under $6.
+**Cost:** 963 entries × 16 samples on 4 processes at W5's rate (2,892 samples per hour) is about 5.3 L40S-hours; at the report's 17 s per entry it is 4.6 h. About $5–6 at $1.09/h, plus a 0.3 h smoke; worst case about $11. It may run beside W5's four pods: $4.36 + $1.09 = $5.45 per hour, under $6.
 
 ## 8. Compute for the read (estimate; nothing has run)
 
@@ -234,11 +282,11 @@ The thresholds are those of `reports/vocab_expansion.md` section 2, fixed in `vo
 |---|---|
 | Cache per draw | about 789 official entries plus gated words and letters (about 800–900) × 16 samples: 4.4–5.0 L40S-hours |
 | Read per draw | 4 forms, 359 sentences, v1 and v2: about 0.5 h |
-| 24 draws | about 118–132 L40S-hours |
+| 32 draws | about 157–176 L40S-hours |
 | Smokes | about 4 h |
-| **Total** | **about $130–150** at $1.09/h |
-| Worst case (1.5×) | about $215 |
-| Wall time | about 30–33 h on four pods ($4.36/h); three pods ($3.27/h) while W2(b)'s two run |
+| **Total** | **about $175–195** at $1.09/h (161–180 L40S-hours) |
+| Worst case (1.5×) | about $290 |
+| Wall time | about 40–44 h on four pods ($4.36/h); three pods ($3.27/h) while W2(b)'s two run |
 | Consensus and verdict | CPU, under an hour each |
 
 **Commands, after the declaration** (from `~/.sign-translator-ops`):
@@ -262,5 +310,6 @@ CPU=8 DISK=50 bash run_job_pod.sh stk-verdict "STK_PHASE=verdict STK_DECLARED=<s
   - phase 3's consensus and join reads on A5's draws;
   - the vocabulary's stored-read analysis;
   - the gate's stored refusals of or, so, you, your, at, our, way, need.
-- **Text-only figures of the fresh set:** coverage, length, the 34 reachable targets.
+- **Text-only figures of the fresh set:** coverage, length, the 31 reachable targets.
+- **The simulated calibration and power of section 5.**
 - **Not known:** no verdict of W5, W2(b), the consensus re-read or the gate, and no instrument read of any fresh sentence.

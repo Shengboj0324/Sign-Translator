@@ -87,9 +87,12 @@ PARTS = ("candidates", "incumbents", "targets", "letters")
 SMOKE_LIMITS = dict(candidates=3, incumbents=3, targets=2, letters=3)
 SMOKE_SAMPLES = 4
 TRACK_FRAMES = 32
-# round20/ keys the gate may read: its own prefix, the set lists, the stacked read's fresh set, A5's eight caches. Nothing else under round20/
+# round20/ keys the gate may read: its own prefix, D20's list, the rater export's index (its signs and texts, to leave the rater draw
+# out), the stacked read's fresh set, A5's eight caches. Nothing else under round20/
 # (no composed read, shard, report or verdict), and no back-translator run.
-ALLOWED_ROUND20 = (f"{O}/round20/vocab-gate/", D20[0], f"{O}/round20/stacked-read/inputs/") + tuple(
+RATER_EXPORT = (f"{O}/round20/rater-read-1/w14b-n16-predicted/index.json", "1fec2287838e34392b9c11ff821b1ccc76ac55f70c9b7e86fa75a4f97af34d06")
+NONRATER_SENTENCES = 239            # D20 minus the rater draw's 260 clips and every D20 sentence sharing one of their texts
+ALLOWED_ROUND20 = (f"{O}/round20/vocab-gate/", D20[0], RATER_EXPORT[0], f"{O}/round20/stacked-read/inputs/") + tuple(
     f"{O}/round20/comp-a5/draw{k}-cache/attempt1/index.json" for k in A5_CACHES)
 DENIED_RUNS = re.compile(r"^training-runs/(back-translator|state-back-translator|keypoints-to-text|.*mirror)", re.I)
 NOT_DECIDED = "a measurement of the declared gate: it decides which words the vocabulary expansion may use, and reads no sentence"
@@ -241,6 +244,17 @@ def incumbents(d20_texts, r10: dict, labels, n: int = INCUMBENTS) -> list[str]:
     return labelled[:n]
 
 
+def nonrater_texts(d20: dict, export: dict) -> list[str]:
+    """D20's texts outside the rater draw: neither one of its 260 clips nor a sentence whose normalised text is one of theirs (A3 of the
+    review of 52b334a: incumbents and targets are chosen without the rater draw's texts)."""
+    from round20_lib import text_key
+    signs = {r["sign"] for r in export["states"]}
+    if len(signs) != 260 or not signs <= {r["sign"] for r in d20["records"]}:
+        raise SystemExit(f"the rater draw is {len(signs)} signs, not D20's 260")
+    texts = {text_key(r["text"]) for r in d20["records"] if r["sign"] in signs}
+    return [r["text"] for r in d20["records"] if r["sign"] not in signs and text_key(r["text"]) not in texts]
+
+
 def build_lists(store, *, smoke: bool = False) -> dict:
     import stacked_read as S
     m10, m14 = manifest_at(store, R10), manifest_at(store, R14B)
@@ -251,7 +265,9 @@ def build_lists(store, *, smoke: bool = False) -> dict:
     d20 = json.loads(pinned(store, D20))
     if d20.get("set") != "D20" or len(d20["records"]) != 500:
         raise SystemExit("not D20")
-    d20_texts = [r["text"] for r in d20["records"]]
+    d20_texts = nonrater_texts(d20, json.loads(pinned(store, RATER_EXPORT)))
+    if len(d20_texts) != NONRATER_SENTENCES:
+        raise SystemExit(f"{len(d20_texts)} D20 sentences outside the rater draw, not {NONRATER_SENTENCES}")
     fresh = S.fresh_set(store)
     measured = stored_r5(store)
     targets = [e for e in reachable_targets(d20_texts + [r["text"] for r in fresh["records"]], r10) if e not in measured]
@@ -262,7 +278,8 @@ def build_lists(store, *, smoke: bool = False) -> dict:
     if smoke:
         lists = {p: dict(list(v.items())[:SMOKE_LIMITS[p]]) for p, v in lists.items()}
     return dict(kind=f"{PROBE}-lists", smoke=smoke, draw=GATE_DRAW, lists=lists, stored_r5=measured,
-                fresh_set=dict(key=S.SET_KEY, sha256=S.SET_SHA), inputs=dict(r10=R10[1], r14b=R14B[1], d20=D20[1], labels=V2_RUN[1]),
+                fresh_set=dict(key=S.SET_KEY, sha256=S.SET_SHA), inputs=dict(r10=R10[1], r14b=R14B[1], d20=D20[1], rater_export=RATER_EXPORT[1], labels=V2_RUN[1],
+                            d20_sentences_used=len(d20_texts)),
                 counts={p: len(v) for p, v in lists.items()})
 
 
@@ -467,11 +484,14 @@ def target_g1(entry: str, stored: dict, row: dict | None, rule: dict) -> dict:
     return dict(source="gate", r5=value, label=row.get("label"), passes=value is not None and value >= rule["v3d_r5"])
 
 
-def letter_inputs(rows: dict, real: dict) -> tuple[dict, dict, dict]:
+def letter_inputs(rows: dict, real: dict) -> tuple[dict, dict, dict, dict]:
+    """(train, held-out, measured sample vectors, samples generated per letter): a sample without a handshape is still one of the
+    letter's samples (A1), so the letter's share is over all of them."""
     train = {k: [np.asarray(v, float) for v in vs] for k, vs in real["features"].get("train", {}).items()}
     held = {k: [np.asarray(v, float) for v in vs] for k, vs in real["features"].get("heldout", {}).items()}
     samples = {e: [np.asarray(h, float) for h in r.get("handshapes") or [] if h is not None] for e, r in rows.items()}
-    return train, held, samples
+    totals = {e: int(r.get("samples") or len(r.get("handshapes") or [])) for e, r in rows.items()}
+    return train, held, samples, totals
 
 
 def gate_verdict(lists: dict, merged: dict, real: dict, *, names: list | None = None, rule: dict | None = None) -> dict:
@@ -497,8 +517,8 @@ def gate_verdict(lists: dict, merged: dict, real: dict, *, names: list | None = 
     targets = {e: target_g1(e, lists["stored_r5"], merged["targets"].get(e), rule)
                for e in sorted(set(lists["stored_r5"]) | set(lists["lists"]["targets"]))}
     fix_targets = sorted(e for e, t in targets.items() if t["passes"])
-    train, held, samples = letter_inputs(merged["letters"], real)
-    letters = letter_check(train, held, samples) if train else dict(valid=False, passing=[], spelling_allowed=False, reason="no real letters")
+    train, held, samples, totals = letter_inputs(merged["letters"], real)
+    letters = letter_check(train, held, samples, totals=totals) if train else dict(valid=False, passing=[], spelling_allowed=False, reason="no real letters")
     out = dict(kind=PROBE, void=False, anchors=anchors, rule=rule,
                candidates={e: dict(v, v3d_r5=v.get("v3d_r5"), v2_r5=v.get("v2_r5"), agreement=records[e]["agreement"]) for e, v in verdicts.items()},
                admitted=admitted, admitted_sha256=canonical_sha256(admitted), targets=targets, fix_targets=fix_targets,
@@ -556,10 +576,83 @@ def run_verdict(args) -> int:
         gate["names_sha256"] = canonical_sha256(gate["names"])
     gate.update(smoke=lists["smoke"], draw=GATE_DRAW, samples=shards[0]["samples"], recipe=RECIPE, code_digest=code_digest(),
                 environment=shards[0]["environment"], lists_sha256=shards[0]["lists_sha256"], note=NOT_DECIDED,
-                run=args.run, fresh_set=lists["fresh_set"], inputs=lists["inputs"], letters_real_sha256=hashlib.sha256(Path(args.letters_real).read_bytes()).hexdigest())
+                fresh_set=lists["fresh_set"], inputs=lists["inputs"], letters_real_sha256=hashlib.sha256(Path(args.letters_real).read_bytes()).hexdigest())
     write_report_once(Path(args.output_file), gate)
     print(json.dumps(dict(gate="written", void=gate["void"])), flush=True)           # no admitted count, no figure
     return 2 if gate["void"] else 0
+
+
+# ---- a rerun never makes a second gate (A2 of the review of 52b334a) -----------------------------------------------------------------
+
+def complete_partials(store, prefix: str = PREFIX) -> dict:
+    """{run: {relative name: key}} of every failed full run under ``partial/<run>/full/`` that left lists.json, letters-real.json and
+    all of its shards (``run-shard-<s>.json`` for s in 0..shards-1, the count every shard names)."""
+    base = prefix.rstrip("/") + "/partial/"
+    runs: dict = {}
+    for key in store.list(base):
+        parts = key[len(base):].split("/")
+        if len(parts) >= 3 and parts[1] == "full":
+            runs.setdefault(parts[0], {})["/".join(parts[2:])] = key
+    out = {}
+    for run, files in sorted(runs.items()):
+        if "inputs/lists.json" not in files or "inputs/letters-real.json" not in files:
+            continue
+        shard_files = {n: k for n, k in files.items() if re.fullmatch(r"shards/run-shard-\d+\.json", n)}
+        if not shard_files:
+            continue
+        n = json.loads(store.get(next(iter(shard_files.values()))))["shards"]
+        if sorted(shard_files) == sorted(f"shards/run-shard-{s}.json" for s in range(n)):
+            out[run] = {k: v for k, v in files.items() if k in shard_files or k.startswith("inputs/")}
+    return out
+
+
+def run_recover(args) -> int:
+    """Before measuring: if a failed full run left a complete set of shards in partial/, the first such run (by its UTC stamp) is
+    finished from them: its files are copied to ``--out-dir`` and the job runs the verdict on them, measuring nothing again. Its shards
+    must be this code's. Exit 0 with a run recovered, 4 with none (the job measures)."""
+    store = open_store(args.store)
+    found = complete_partials(store, args.prefix)
+    if not found:
+        print(json.dumps(dict(recovered=None)), flush=True)
+        return 4
+    run, files = next(iter(found.items()))
+    out = Path(args.out_dir)
+    for rel, key in files.items():
+        (out / rel).parent.mkdir(parents=True, exist_ok=True)
+        (out / rel).write_bytes(store.get(key))
+    digests = {json.loads((out / rel).read_bytes()).get("code_digest") for rel in files if rel.startswith("shards/")}
+    if digests != {code_digest()}:
+        raise SystemExit(f"partial/{run}: its shards were measured by code {sorted(map(str, digests))}, not this code {code_digest()}; "
+                         "finishing them needs that code")
+    Path(args.run_file).write_text(run)
+    print(json.dumps(dict(recovered=run, files=len(files))), flush=True)
+    return 0
+
+
+def run_compare_gate(args) -> int:
+    """Before the upload: a gate.json already stored must be byte-identical to this run's, or the read is void (a void marker is
+    written, nothing else). 0: none stored (upload it); 5: an identical one stands (nothing to upload); 3: void."""
+    store = open_store(args.store)
+    key = f"{args.prefix.rstrip('/')}/gate.json"
+    mine = Path(args.gate).read_bytes()
+    if not store.exists(key):
+        print(json.dumps(dict(gate="none stored")), flush=True)
+        return 0
+    if store.get(key) == mine:
+        print(json.dumps(dict(gate="identical")), flush=True)
+        return 5
+    marker = f"{args.prefix.rstrip('/')}/void/gate-{args.run}.json"
+    if not store.exists(marker):
+        store.put(marker, json.dumps(dict(kind=f"{PROBE}-void", run=args.run, reason="a rerun's gate.json differs from the stored one",
+                                          stored_sha256=hashlib.sha256(store.get(key)).hexdigest(), rerun_sha256=hashlib.sha256(mine).hexdigest(),
+                                          code_digest=code_digest()), indent=1, sort_keys=True).encode())
+    print(json.dumps(dict(gate="differs: void")), flush=True)
+    return 3
+
+
+def gate_voids(store, prefix: str = PREFIX) -> list[str]:
+    """The gate's void markers: a stored gate with any of them counts as void for every reader."""
+    return store.list(f"{prefix.rstrip('/')}/void/")
 
 
 # ---- uploads ---------------------------------------------------------------------------------------------------------------------
@@ -592,12 +685,13 @@ def run_upload(args) -> int:
 
 
 def run_preflight(args) -> int:
-    """Before the full run: gate.json must not stand (write-once), and nothing stands outside the kept folders."""
+    """Before the full run: no void marker, and nothing stands outside the kept folders. A stored gate.json does not refuse a rerun: the
+    rerun's must be byte-identical to it (``compare-gate``) or the read is void."""
     store = open_store(args.store)
     base = args.prefix.rstrip("/") + "/"
-    if store.exists(f"{base}gate.json"):
-        raise SystemExit("gate.json stands: the gate is measured once")
-    kept = ("smoke", "partial", "logs", "runs", "gate.json")
+    if gate_voids(store, args.prefix):
+        raise SystemExit("the gate is void: a rerun needs new code")
+    kept = ("smoke", "partial", "logs", "runs", "void", "gate.json")
     stray = [k for k in store.list(base) if k[len(base):].split("/", 1)[0] not in kept]
     if stray:
         raise SystemExit(f"{stray[0]} stands outside the gate's folders")
@@ -626,7 +720,6 @@ def build_parser() -> argparse.ArgumentParser:
     v.add_argument("--letters-real", required=True)
     v.add_argument("--shards-dir", required=True)
     v.add_argument("--output-file", required=True)
-    v.add_argument("--run", help="the job's run stamp: its inputs and shards stand under runs/<run>/")
     u = sub.add_parser("upload")
     u.add_argument("--out-dir", required=True)
     u.add_argument("--prefix", required=True)
@@ -634,10 +727,18 @@ def build_parser() -> argparse.ArgumentParser:
     u.add_argument("--resume", action="store_true", help="stored keys skipped if byte-identical, refused if any differs")
     pf = sub.add_parser("preflight")
     pf.add_argument("--prefix", default=PREFIX)
+    rc = sub.add_parser("recover")
+    rc.add_argument("--prefix", default=PREFIX)
+    rc.add_argument("--out-dir", required=True)
+    rc.add_argument("--run-file", required=True)
+    cg = sub.add_parser("compare-gate")
+    cg.add_argument("--prefix", default=PREFIX)
+    cg.add_argument("--gate", required=True)
+    cg.add_argument("--run", required=True)
     log = sub.add_parser("upload-log")
     log.add_argument("--file", required=True)
     log.add_argument("--key", required=True)
-    for q in (li, lr, r, v, u, pf, log):
+    for q in (li, lr, r, v, u, pf, rc, cg, log):
         q.add_argument("--store", default="r2")
     return p
 
@@ -658,7 +759,8 @@ def main(argv=None) -> int:
         if not 0 <= args.shard < args.shards:
             raise SystemExit("--shard must be in 0..--shards-1")
     return {"lists": run_lists, "letters-real": run_letters_real, "run": run_run, "verdict": run_verdict, "upload": run_upload,
-            "preflight": run_preflight, "upload-log": run_upload_log}[args.command](args)
+            "preflight": run_preflight, "recover": run_recover, "compare-gate": run_compare_gate,
+            "upload-log": run_upload_log}[args.command](args)
 
 
 if __name__ == "__main__":

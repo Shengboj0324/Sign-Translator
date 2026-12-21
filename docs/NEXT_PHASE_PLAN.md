@@ -7154,4 +7154,17 @@ Branch `stacked-read`, based on `integration-post-w5`. Nothing has run on a pod.
 - **Also reported:** the coverage second read, and a per-lever ablation (report only).
 - **Cost:** about 120–135 L40S-hours, $130–150.
 
-**Found while building:** `w2b_finger_read.last_modified` calls `store.s3()`, but on R2 `s3` is a property (the client). The declared W2(b) job's `plan` step would stop with a TypeError on its pods. Fix it on main before W2(b) launches; the rule file is unchanged by such a fix.
+**Independent review of 52b334a (2026-12-21): gate go-with-fixes, stacked read no-go. Every fix is applied; the rule stays undeclared.**
+- **Gate:**
+  - A1: a letter's shares are over all 16 samples.
+  - A2: a rerun finishes a failed run's complete shards, or must reproduce `gate.json` byte for byte, else the gate is void.
+  - A3: the rater draw's texts are excluded from incumbents and targets (239 D20 sentences; 31 targets, 963 entries).
+  - New tests kill A06, A12, A14, A20, A23 and A24.
+- **Stacked read:**
+  - B1: consensus runs only under the declared SHA, and the preflight and the verdict refuse foreign group files.
+  - B2: 32 draws (201–232) in 4 groups. Grouped rows decide on the envelope of the two-way bootstrap and a t interval over groups. Simulated false-pass rates are 0.014–0.026 (rule section 5). Cost is now about $175–195.
+  - B3: the levers-2/3 verdict must carry its code digest and commit 9135931, and that script needs its own independent review before it runs.
+  - B4: the freshness wording is softened: pretrained text components may have seen such text, and the comparison is paired.
+  - New tests kill B16, B22 and B24; make_plan, the preflight and uploads now also run through a real R2Store on an in-memory client.
+
+**Found while building:** `w2b_finger_read.last_modified` calls `store.s3()`, but on R2 `s3` is a property (the client). The declared W2(b) job's `plan` step would stop with a TypeError on its pods. Fixed on main (665eb09) and merged here.

@@ -676,7 +676,7 @@ def copy_share(vectors, train: dict, threshold: float) -> float | None:
     return float(np.mean([np.sqrt(((clips - np.asarray(v, float)) ** 2).sum(1)).min() < threshold for v in vectors]))
 
 
-def letter_check(train: dict, heldout: dict, samples: dict, rule: dict | None = None) -> dict:
+def letter_check(train: dict, heldout: dict, samples: dict, rule: dict | None = None, totals: dict | None = None) -> dict:
     """The declared letter check. ``train`` and ``heldout``: {letter: [handshape vectors of real ASLLVD clips]}
     (train alone builds the centroids and the copy threshold; held-out real clips only test the classifier);
     ``samples``: {letter: [vectors of the prior's generated samples]}.
@@ -687,7 +687,10 @@ def letter_check(train: dict, heldout: dict, samples: dict, rule: dict | None = 
     letter). Spelling may run only if the classifier is valid and at least ``letters_needed`` letters pass; a word is
     spelled only from passing letters. Reported beside it, honestly: which letters the held-out clips cover, and the
     ``HANDSHAPE_AMBIGUOUS`` pairs, whose pass cannot tell the pair apart. Fingerspelling stays unvalidated until a
-    generated-letter read by people or an instrument that sees movement and orientation."""
+    generated-letter read by people or an instrument that sees movement and orientation.
+
+    ``totals`` ({letter: samples generated}; None: the vectors given): the shares' denominators, so a sample with no measured handshape
+    counts as a miss (a letter is never judged on the few samples that happened to be measured) and as no copy."""
     rule = dict(LETTER_CHECK, **(rule or {}))
     cents = letter_centroids(train)
     held = [(k, v) for k, vs in heldout.items() for v in vs]
@@ -696,10 +699,13 @@ def letter_check(train: dict, heldout: dict, samples: dict, rule: dict | None = 
     threshold = copy_threshold(train, rule["copy_quantile"])
     per, copies = {}, {}
     for k, vs in sorted(samples.items()):
+        n = int((totals or {}).get(k, len(vs)))
+        if n < len(vs):
+            raise ValueError(f"letter {k}: {len(vs)} vectors but {n} samples")
         pred = classify_handshapes(vs, cents) if vs else []
-        per[k] = round(float(np.mean([p == k for p in pred])), 4) if pred else None
+        per[k] = round(float(sum(p == k for p in pred)) / n, 4) if n else None
         c = copy_share(vs, train, threshold)
-        copies[k] = None if c is None else round(c, 4)
+        copies[k] = None if not n else round((c or 0.) * len(vs) / n, 4)
     valid = real is not None and real >= rule["real_accuracy"]
     passing = sorted(k for k, sh in per.items() if sh is not None and sh >= rule["sample_share"]
                      and copies[k] is not None and copies[k] < rule["copy_share"])

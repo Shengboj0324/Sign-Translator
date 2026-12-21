@@ -1,23 +1,23 @@
 #!/bin/bash
 # stacked_read.sh — the stacked candidate read (scripts/stacked_read.py; rule reports/stacked_read_rule.md, a DRAFT until declared): the base form W5's
 # verdict adopts plus every lever that passed its own declared read (W2(b)'s finger filter, draw consensus, the gated vocabulary), read by instrument v1
-# and recogniser v2 on the 359 fresh FLORES dev sentences no instrument has read, over 24 fresh draws (201-224). Eval only: nothing trains; the only
+# and recogniser v2 on the 359 fresh FLORES dev sentences no instrument has read, over 32 fresh draws (201-232). Eval only: nothing trains; the only
 # generation is the read's own word caches (the official recipe: W14b, gains on, best of 16 by v3d).
 #
-#   STK_PHASE=draws STK_POD=<0-3> SMOKE=1 bash runpod/fleet/stacked_read.sh                     the smoke only (no fresh sentence, no draw 201-224)
+#   STK_PHASE=draws STK_POD=<0-3> SMOKE=1 bash runpod/fleet/stacked_read.sh                     the smoke only (no fresh sentence, no draw 201-232)
 #   STK_PHASE=draws STK_POD=<0-3> STK_DECLARED=<sha256> STK_CACHE_ONLY=1 bash ...             the smoke, then this pod's caches only (no instrument read
 #                                                                                              of a fresh sentence; needs gate.json, no lever verdict)
 #   STK_PHASE=draws STK_POD=<0-3> STK_DECLARED=<sha256> bash ...                              the smoke, then this pod's draws: cache (if not stored), compose,
 #                                                                                              read, control, upload (needs every lever verdict: the plan)
-#   STK_PHASE=consensus STK_DECLARED=<sha256> bash ...                                        after all 24 draws: each group's consensus picks (CPU)
+#   STK_PHASE=consensus STK_DECLARED=<sha256> bash ...                                        after all 32 draws: each group's consensus picks (CPU)
 #   STK_PHASE=verdict STK_DECLARED=<sha256> bash ...                                          last: the verdict (CPU), verdict.json last
 #   RERUN_CAUSE / ABANDONED_RUNS / RECOVER_DRAWS                                              as W2(b)'s job (runpod/fleet/w2b_finger_read.sh)
 #
-# Pods: four L40S (GPU_STRICT=1 GPU="NVIDIA L40S"; `inputs` refuses any other type). Pod p reads draws 201+p, 205+p, ..., 221+p (six each). Budget: total
+# Pods: four L40S (GPU_STRICT=1 GPU="NVIDIA L40S"; `inputs` refuses any other type). Pod p reads draws 201+p, 205+p, ..., 229+p (eight each). Budget: total
 # Runpod spend under $6/h: alongside W2(b)'s two pods ($2.22/h) at most three of these ($3.27/h); four ($4.36/h) once W2(b)'s pods are gone.
 # Estimated (not measured on a pod): a draw's cache about 4.5 L40S-hours (about 820 entries x 16 samples, W5's rate), its read about 0.5 h (four forms,
-# 359 sentences, v1 and v2); about 5 h per draw, 120 GPU-hours for 24 draws plus about 4 for the smokes: about $135 at $1.09/h; worst case (the budget
-# guard at 1.5x) about $200. Wall time about 30 h on four pods. BUDGET_SECONDS (default 36 h) is checked before every draw.
+# 359 sentences, v1 and v2); about 4.9-5.5 h per draw, 157-176 GPU-hours for 32 draws plus about 4 for the smokes: about $175-195 at $1.09/h; worst case
+# (1.5x) about $290. Wall time about 40-44 h on four pods. BUDGET_SECONDS (default 48 h) is checked before every draw.
 # Timeouts: inputs, plan, entries 30 min; smoke check 1 h; each cache shard CACHE_TIMEOUT 6 h; cache merge 30 min; a draw's run RUN_TIMEOUT 2 h; its
 # control 15 min; each upload 20 min; consensus 2 h per group; verdict 3 h; each plus a 60 s kill grace.
 # Per draw: the run's output (figures) to the pod's disk only; the control (structure only); then the draw's files to $D/draws/draw<K>/ in order (points,
@@ -42,7 +42,7 @@ DEV=${DEVICE:-cuda}
 T=scripts/stacked_read.py
 WC=scripts/round20_word_cache.py
 EXPECT_GPU=${EXPECT_GPU:-NVIDIA L40S}
-BUDGET_SECONDS=${BUDGET_SECONDS:-129600}
+BUDGET_SECONDS=${BUDGET_SECONDS:-172800}
 STEP_TIMEOUT=${STEP_TIMEOUT:-1800}
 CHECK_TIMEOUT=${CHECK_TIMEOUT:-3600}
 CACHE_TIMEOUT=${CACHE_TIMEOUT:-21600}
@@ -119,11 +119,11 @@ if [ "$PHASE" = consensus ] || [ "$PHASE" = verdict ]; then
   LOGKEY=$PHASE-$TS
   run plan --output-file "$W/$PHASE-plan.json" || { alert "plan refused"; done_ 1; }
   if [ "$PHASE" = consensus ]; then
-    for g in 1 2 3; do
+    for g in 1 2 3 4; do
       if timeout -k 60 "$STEP_TIMEOUT" python -c "import sys; sys.path[:0]=['scripts']; from train_text_to_motion import make_store; \
 sys.exit(0 if make_store('r2').exists('$D/consensus/group$g.json') else 1)"; then step echo "group $g: stored"; continue; fi
       mkdir -p "$W/consensus/$g" || done_ 1
-      run_in "$CONSENSUS_TIMEOUT" consensus --group "$g" --prefix "$D" --plan "$W/$PHASE-plan.json" --work-dir "$W/consensus-work" \
+      run_in "$CONSENSUS_TIMEOUT" consensus --group "$g" --declared-sha "$STK_DECLARED" --prefix "$D" --plan "$W/$PHASE-plan.json" --work-dir "$W/consensus-work" \
         --output-file "$W/consensus/$g/group$g.json" || { alert "group $g: consensus failed"; done_ 1; }
       run_in "$UPLOAD_TIMEOUT" upload --out-dir "$W/consensus/$g" --prefix "$D/consensus" || { alert "group $g: upload failed"; done_ 1; }
     done

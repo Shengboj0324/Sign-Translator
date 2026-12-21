@@ -22,7 +22,7 @@ sample repeats the stored cache's or another draw's; the settings say which draw
 
 ``--entries-file F --entries-sha256 S`` (the stacked read, scripts/stacked_read.py ``entries``; off by default, and then nothing
 changes): the entries are the file's, each at its listed typical seconds (r10's, or an admitted entry's r14b seconds), instead of a sentence
-set's selection; with ``--draw K`` (K in the stacked read's 199-224) it is that read's fresh draw. A single-letter entry has no label (the label
+set's selection; with ``--draw K`` (199, its smoke, or 201-232) it is the stacked read's fresh draw. A single-letter entry has no label (the label
 "I" is the pronoun's): its choice is the prior's PMI.
 
 ``--no-decoder-gains`` (A7): the samples decode without the tokenizer's accepted gains (same seeds and codes; head
@@ -385,8 +385,8 @@ def main(argv=None) -> int:
             p.error("--entries-file and --entries-sha256 go together")
         if args.entries_file and (args.sentences_key or args.vocabulary_extra_file or args.smoke_cover_file or args.vocabulary_mix_key):
             p.error("--entries-file lists the entries itself: no sentence set, extra list, smoke cover or vocabulary mix")
-        if args.entries_file and args.draw is not None and not 199 <= args.draw <= 224:
-            p.error("--entries-file with --draw: the stacked read's draws are 199 (its smoke) and 201-224")
+        if args.entries_file and args.draw is not None and not (args.draw == 199 or 201 <= args.draw <= 232):
+            p.error("--entries-file with --draw: the stacked read's draws are 199 (its smoke) and 201-232")
         if args.draw is not None and not args.entries_file:
             from comp_a_lib import require_d20
             from release_selector import FREE_SET_KEY, FREE_SET_SHA
