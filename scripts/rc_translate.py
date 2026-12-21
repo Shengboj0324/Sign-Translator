@@ -1,0 +1,817 @@
+"""Release candidate entry point: English text to an avatar video, with the official composition form and a record.
+
+    rc_translate.py "Thank you for your help." --out video.mp4
+    rc_translate.py translate "..." --out video.mp4 [--config configs/rc0/official.json] [--work-dir DIR]
+    rc_translate.py translate --from-state STATE.npz --out video.mp4        (render a stored generated state)
+    rc_translate.py build-bundle [--config ...] --out FILE                    (reads the store once)
+    rc_translate.py verify [--config ...] --count N                           (rebuilds stored official states)
+
+**What it runs** (each step is the project's own code, the path the official read and the rater export ran):
+1. **Word plan:** ``round15_compose_eval.stage1_selection`` on the r10 vocabulary (longest match to known single-word
+   entries, inflection fallback, stop words dropped, English order); ``round15_stage2.plan_words`` gives each word its
+   weight under the stage-2 model (sha ``42389ca4``).
+2. **Words:** each entry's stored best-of-16 sample from the configured word caches (W14b, chosen by recogniser v3d,
+   generated on GPU). An entry no cache holds is generated here on CPU with the same recipe
+   (``round20_word_cache.sample_entry``: the same seeds, 16 samples, v3d's choice) and cached under ``--work-dir``;
+   ``--missing fail`` refuses instead. A CPU sample follows the GPU's codes, but its decoded values differ by about
+   1e-3, so it is not bit-identical to a stored one, and the record says which words were generated here.
+3. **Composition at predicted timing:** ``round20_lib.cached_material`` cuts each clip to its sign-fitted core
+   (``round15_stage2.sign_core``, ``core_margin``), and ``round15_stage2.render_form`` (sign-fitted, ``core_squeeze_cap``)
+   fills the length the text-only duration model predicts (``composition_v2.predicted_seconds``). The state is the
+   official export's bit for bit (``verify`` checks this on the stored rater export).
+4. **Avatar:** ``scripts/render_avatar.py`` in its own process (the current avatar settings, 768 px), then the video
+   is copied to ``--out``.
+
+**The record** (``<out>.json``, or ``--record``): the text, the selection, every word's source, the plan, the predicted
+length, the configuration and its SHA-256, the bundle's SHA-256, the model ids and hashes, the code digest
+(``provenance.code_digest``, the commit) and environment, the render's settings hash and acceptance, and
+wall-clock seconds per step.
+
+**The configuration** (``configs/rc0/official.json``) is pluggable: a file of the same kind with another ``composition``
+(``core_margin``, ``core_squeeze_cap``: W5's variants are in ``configs/rc0/candidates/``), other ``words.caches``, or
+``draw_consensus`` (a list of word caches, one per draw: the sentence is composed from each draw and the draw nearest the
+others is kept, as phase 3's lever 2 measures it). A configuration whose ``status`` is not ``official`` runs only with
+``--allow-candidate``, and the record says so. ``vocabulary.extension`` (the fingerspelling branch) is refused until that
+code is merged.
+
+**The bundle** holds what the plan and the composition need from the 123 MB evaluation manifest (vocabulary, ASLLVD core
+fractions, the duration fit, the stage-2 model, the caches' chosen samples), each checked against the configuration's
+pins when built. It is built on first use (about 3 GB of memory for a few minutes, store access needed) and kept under
+``--work-dir``.
+
+Research only: no Deaf reader has evaluated this output; see docs/MODEL_CARD.md.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
+
+FPS = 24.
+CONFIG_KIND = "sign-translator-rc-config"
+BUNDLE_KIND = "sign-translator-rc-bundle"
+RECORD_KIND = "sign-translator-rc-record"
+DEFAULT_CONFIG = ROOT / "configs" / "rc0" / "official.json"
+DEFAULT_WORK_DIR = Path(os.path.expanduser("~/.cache/sign-translator/rc"))
+DEFAULT_BLENDER = Path("/Applications/Blender.app/Contents/MacOS/Blender")
+STATUSES = ("official", "candidate")
+SUBCOMMANDS = ("translate", "build-bundle", "verify")
+EXPORT_INDEX = ("acquisition/2026-10-17-v1/youtube-asl-v1/round20/rater-read-1/w14b-n16-predicted/index.json",
+                "1fec2287838e34392b9c11ff821b1ccc76ac55f70c9b7e86fa75a4f97af34d06")
+EXPORT_FORM = "core_crossfade@predicted"
+NOTICE = ("Research output. No Deaf reader has evaluated it; it is not a translation and must not be used to communicate. "
+          "Words follow English order, unknown words are dropped, and the training data are research-only.")
+CONSENSUS_BODY = (0, 1, 2, 3, 4, 5, 6, 27)                     # scripts/phase3/lever23.py: arm chain, each hand's wrist point
+CONSENSUS_HANDS = tuple(range(7, 27)) + tuple(range(28, 48))   # its 40 hand-local points
+
+
+# ---- configuration -------------------------------------------------------------------------------------------------
+
+def canonical_sha256(payload) -> str:
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def _sha(text) -> bool:
+    return isinstance(text, str) and len(text) == 64 and all(c in "0123456789abcdef" for c in text)
+
+
+def _cache_list(name, caches) -> list[str]:
+    errors = []
+    if not isinstance(caches, list) or not caches:
+        return [f"{name}: a non-empty list of {{key, sha256}}"]
+    for k, c in enumerate(caches):
+        if not isinstance(c, dict) or set(c) != {"key", "sha256"} or not isinstance(c["key"], str) or not _sha(c["sha256"]):
+            errors.append(f"{name}[{k}]: needs exactly key and a 64-hex sha256")
+    return errors
+
+
+def config_errors(c) -> list[str]:
+    """Every problem with a configuration (empty: usable)."""
+    if not isinstance(c, dict) or c.get("kind") != CONFIG_KIND:
+        return [f"not a {CONFIG_KIND}"]
+    errors = []
+    top = {"kind", "schema_version", "name", "status", "description", "sources", "vocabulary", "stage2_model_sha256",
+           "duration_model", "words", "composition", "draw_consensus", "avatar"}
+    if set(c) != top:
+        errors.append(f"keys: missing {sorted(top - set(c))}, unknown {sorted(set(c) - top)}")
+        return errors
+    if c["schema_version"] != 1:
+        errors.append("schema_version must be 1")
+    if c["status"] not in STATUSES:
+        errors.append(f"status must be one of {STATUSES}")
+    if not isinstance(c["name"], str) or not c["name"]:
+        errors.append("name: a non-empty string")
+    v = c["vocabulary"]
+    if not isinstance(v, dict) or set(v) != {"mix_key", "mix_sha256", "corpora", "extension"} or not _sha(v.get("mix_sha256")) \
+            or not v.get("corpora"):
+        errors.append("vocabulary: mix_key, a 64-hex mix_sha256, corpora and extension")
+    elif v["extension"] is not None:
+        errors.append("vocabulary.extension: the vocabulary extension with fingerspelling is on a separate branch, not merged; "
+                      "this release candidate cannot run it")
+    if not _sha(c["stage2_model_sha256"]):
+        errors.append("stage2_model_sha256: 64 hex")
+    d = c["duration_model"]
+    if not isinstance(d, dict) or set(d) != {"intercept", "slope", "records"}:
+        errors.append("duration_model: intercept, slope, records")
+    w = c["words"]
+    need = {"generator_checkpoint_key", "generator_checkpoint_sha256", "generator_mix_sha256", "guidance", "part_temperature",
+            "decoder_gains", "samples", "best_of", "scorer", "scorer_checkpoint_key", "scorer_checkpoint_sha256", "caches"}
+    if not isinstance(w, dict) or set(w) != need:
+        errors.append(f"words: exactly {sorted(need)}")
+    else:
+        errors += _cache_list("words.caches", w["caches"])
+        if not (isinstance(w["samples"], int) and isinstance(w["best_of"], int) and 1 <= w["best_of"] <= w["samples"]):
+            errors.append("words: 1 <= best_of <= samples, integers")
+        for k in ("generator_checkpoint_sha256", "generator_mix_sha256", "scorer_checkpoint_sha256"):
+            if not _sha(w[k]):
+                errors.append(f"words.{k}: 64 hex")
+    comp = c["composition"]
+    if not isinstance(comp, dict) or set(comp) != {"variant", "timing", "length", "core_margin", "core_squeeze_cap"}:
+        errors.append("composition: variant, timing, length, core_margin, core_squeeze_cap")
+    else:
+        if (comp["variant"], comp["timing"], comp["length"]) != ("core_crossfade", "sign-fitted", "predicted"):
+            errors.append("composition: this release runs core_crossfade, sign-fitted cores, predicted length only")
+        m = comp["core_margin"]
+        if not isinstance(m, (int, float)) or isinstance(m, bool) or not math.isfinite(m) or m < 0:
+            errors.append("composition.core_margin: a finite number >= 0 (seconds)")
+        if comp["core_squeeze_cap"] is not None:
+            from signtranslator.generation.compositional_grammar import check_squeeze_cap
+            try:
+                check_squeeze_cap(comp["core_squeeze_cap"])
+            except (TypeError, ValueError) as e:
+                errors.append(f"composition.core_squeeze_cap: {e}")
+    dc = c["draw_consensus"]
+    if dc is not None:
+        if not isinstance(dc, dict) or set(dc) - {"draws", "scale"} or "draws" not in dc:
+            errors.append("draw_consensus: draws (one cache list per draw) and optional scale {body, hands}")
+        else:
+            if not isinstance(dc["draws"], list) or len(dc["draws"]) < 3:
+                errors.append("draw_consensus.draws: at least 3 draws (a medoid of two is a tie)")
+            else:
+                for k, caches in enumerate(dc["draws"]):
+                    errors += _cache_list(f"draw_consensus.draws[{k}]", caches)
+            s = dc.get("scale")
+            if s is not None and not (isinstance(s, dict) and set(s) == {"body", "hands"}
+                                      and all(isinstance(x, (int, float)) and x > 0 for x in s.values())):
+                errors.append("draw_consensus.scale: {body, hands}, both positive")
+    a = c["avatar"]
+    if not isinstance(a, dict) or set(a) != {"resolution"} or not isinstance(a["resolution"], int) or a["resolution"] < 16 \
+            or a["resolution"] % 2:
+        errors.append("avatar: resolution, an even integer >= 16")
+    return errors
+
+
+def load_config(path, *, allow_candidate: bool = False) -> tuple[dict, str]:
+    """(configuration, the file's SHA-256), after every check; a candidate needs ``allow_candidate``."""
+    raw = Path(path).read_bytes()
+    try:
+        c = json.loads(raw)
+    except json.JSONDecodeError as e:
+        raise SystemExit(f"{path}: not JSON ({e})")
+    errors = config_errors(c)
+    if errors:
+        raise SystemExit(f"{path}: " + "; ".join(errors))
+    if c["status"] != "official" and not allow_candidate:
+        raise SystemExit(f"{path} is a {c['status']} configuration ({c['name']}), not adopted by a declared read: "
+                         "give --allow-candidate to run it anyway (the record says so)")
+    return c, hashlib.sha256(raw).hexdigest()
+
+
+# ---- stores --------------------------------------------------------------------------------------------------------
+
+class CachingStore:
+    """Read-only view of a store whose objects are kept on local disk by key (callers check every pinned hash).
+    ``put`` is refused: this entry point writes to the store only through ``upload_demo``'s explicit prefix."""
+
+    def __init__(self, inner, directory: Path):
+        self.inner, self.directory = inner, Path(directory)
+
+    def _path(self, key) -> Path:
+        return self.directory / hashlib.sha256(key.encode()).hexdigest()
+
+    def get(self, key):
+        p = self._path(key)
+        if p.exists():
+            return p.read_bytes()
+        data = self.inner.get(key)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(f".{os.getpid()}.tmp")
+        tmp.write_bytes(data)
+        os.replace(tmp, p)
+        return data
+
+    def exists(self, key):
+        return self._path(key).exists() or self.inner.exists(key)
+
+    def put(self, *a, **k):
+        raise RuntimeError("read-only: rc_translate.py writes nothing to the store here")
+
+
+def open_store(spec: str, work_dir: Path):
+    from train_text_to_motion import make_store
+    return CachingStore(make_store(spec), work_dir / "objects")
+
+
+def pinned_json(store, key: str, sha: str):
+    payload = store.get(key)
+    if hashlib.sha256(payload).hexdigest() != sha:
+        raise SystemExit(f"{key} does not match its pinned SHA-256")
+    return json.loads(payload)
+
+
+# ---- bundle --------------------------------------------------------------------------------------------------------
+
+def check_cache_settings(settings: dict, config: dict) -> None:
+    """Stop unless a word cache was built with the configuration's recipe and vocabulary."""
+    w, v = config["words"], config["vocabulary"]
+    want = dict(checkpoint_key=w["generator_checkpoint_key"], generator_mix_sha256=w["generator_mix_sha256"],
+                guidance=w["guidance"], part_temperature=w["part_temperature"], recognizer_run=w["scorer"],
+                recognizer_checkpoint=w["scorer_checkpoint_key"], samples=w["samples"],
+                vocabulary_mix=dict(key=v["mix_key"], sha256=v["mix_sha256"]), corpora=list(v["corpora"]))
+    wrong = [k for k, x in want.items() if settings.get(k) != x]
+    if bool(settings.get("no_decoder_gains")) == bool(w["decoder_gains"]):
+        wrong.append("decoder_gains")
+    if w["best_of"] not in [int(n) for n in settings.get("choose", ())]:
+        wrong.append("choose")
+    if settings.get("vocabulary_extra"):
+        wrong.append("vocabulary_extra")
+    if wrong:
+        raise SystemExit(f"a word cache differs from the configuration in {wrong}")
+
+
+def cache_words(store, caches: list, config: dict) -> dict:
+    """{entry: the chosen sample (key, sha, seed, index, score, scorer, label, cache)} of the caches, in order; an entry
+    held by two caches must have the same chosen sample in both."""
+    n = str(config["words"]["best_of"])
+    out = {}
+    for c in caches:
+        index = pinned_json(store, c["key"], c["sha256"])
+        check_cache_settings(index["settings"], config)
+        for row in index["entries"]:
+            pick = row["chosen"][n]
+            word = dict(state_key=pick["state_key"], state_sha256=pick["state_sha256"], seed=pick["seed"], index=pick["index"],
+                        score=pick["score"], scorer=row["scorer"], label=row["label"], seconds=row["seconds"], cache=c["key"])
+            old = out.get(row["entry"])
+            if old is not None and old["state_sha256"] != word["state_sha256"]:
+                raise SystemExit(f"{row['entry']}: the caches hold different chosen samples ({old['cache']}, {c['key']})")
+            out.setdefault(row["entry"], word)
+    return out
+
+
+def bundle_body_sha256(bundle: dict) -> str:
+    return canonical_sha256({k: v for k, v in bundle.items() if k != "sha256"})
+
+
+def build_bundle(store, config: dict, config_sha: str, *, fit_store=None) -> dict:
+    """Everything the plan and the composition read from the evaluation manifest and the stage-2 fit, each checked
+    against the configuration (module docstring). ``fit_store``: the store ``round15_stage2_fit.fit_model`` reads."""
+    import gc
+    import round15_stage2_fit as fit
+    from signtranslator.generation.compositional import training_vocabulary
+    from signtranslator.generation.composition_v2 import fit_duration_model
+    from s2_lib import load_manifest_at
+    v = config["vocabulary"]
+    corpora = tuple(v["corpora"])
+    model, prep = fit.fit_model(fit_store or store, v["mix_key"], v["mix_sha256"], corpora)
+    if model["sha256"] != config["stage2_model_sha256"]:
+        raise SystemExit(f"the stage-2 model is {model['sha256']}, not the configured {config['stage2_model_sha256']}")
+    vocab = prep["vocab"]
+    del prep
+    gc.collect()
+    manifest = load_manifest_at(store, v["mix_key"], v["mix_sha256"])
+    if training_vocabulary(manifest, corpora) != vocab:
+        raise SystemExit("the vocabulary differs between the stage-2 fit and the manifest")
+    fractions = fit.sign_fractions(manifest, vocab)
+    duration = fit_duration_model(manifest)
+    del manifest
+    gc.collect()
+    pin = config["duration_model"]
+    if (duration["partition"], duration["intercept"], duration["slope"], duration["records"]) != \
+            ("train", pin["intercept"], pin["slope"], pin["records"]):
+        raise SystemExit(f"the duration model is {duration}, not the configured {pin}")
+    words = cache_words(store, config["words"]["caches"], config)
+    outside = sorted(set(words) - set(vocab))
+    if outside:
+        raise SystemExit(f"the word caches hold entries outside the vocabulary: {outside[:5]}")
+    draws = None
+    if config["draw_consensus"]:
+        draws = [cache_words(store, caches, config) for caches in config["draw_consensus"]["draws"]]
+    bundle = dict(kind=BUNDLE_KIND, schema_version=1, config_name=config["name"], config_sha256=canonical_sha256(config),
+                  config_file_sha256=config_sha, vocabulary=vocab, stage2_model=model,
+                  fractions=dict(entries=fractions["entries"], all=list(fractions["all"]), clips=fractions["clips"]),
+                  duration_model=duration, words=words, draws=draws)
+    bundle["sha256"] = bundle_body_sha256(bundle)
+    return bundle
+
+
+def load_bundle(path: Path, config: dict) -> dict:
+    bundle = json.loads(Path(path).read_text())
+    if bundle.get("kind") != BUNDLE_KIND or bundle.get("sha256") != bundle_body_sha256(bundle):
+        raise SystemExit(f"{path}: not an intact bundle")
+    if bundle["config_sha256"] != canonical_sha256(config):
+        raise SystemExit(f"{path} was built for another configuration ({bundle['config_name']})")
+    import round15_stage2_fit as fit
+    fit.check_model(bundle["stage2_model"])
+    return bundle
+
+
+def bundle_path(work_dir: Path, config: dict) -> Path:
+    return work_dir / "bundles" / f"{config['name']}-{canonical_sha256(config)[:16]}.json"
+
+
+def ensure_bundle(args, config, config_sha, store) -> tuple[dict, Path]:
+    path = Path(args.bundle) if args.bundle else bundle_path(args.work_dir, config)
+    if not path.exists():
+        if args.bundle:
+            raise SystemExit(f"{path} does not exist")
+        print(f"building the bundle for {config['name']} (once; reads the store) ...", file=sys.stderr, flush=True)
+        import asllrp_gloss_corpus as agc
+        fit_store = CachingStore(agc._store(args.store), args.work_dir / "objects") if args.store == "r2" else store
+        bundle = build_bundle(store, config, config_sha, fit_store=fit_store)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(f".{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(bundle, sort_keys=True))
+        os.replace(tmp, path)
+    return load_bundle(path, config), path
+
+
+# ---- plan, words, composition ----------------------------------------------------------------------------------------
+
+def plan_text(bundle: dict, text: str) -> dict:
+    """The stage-1 selection of one sentence (the composition's own code path) and its coverage."""
+    from round15_compose_eval import stage1_selection
+    from signtranslator.generation.compositional import KEPT, normalise
+    details, words = stage1_selection([text], bundle["vocabulary"])
+    rows = details[0]
+    kinds = {}
+    for r in rows:
+        kinds[r["kind"]] = kinds.get(r["kind"], 0) + 1
+    content = sum(1 for r in rows if r["kind"] != "stop")
+    kept = sum(len(r.get("tokens") or ()) for r in rows if r["kind"] in KEPT)
+    return dict(tokens=normalise(text), selection=rows, entries=list(words[0]), kinds=kinds,
+                content_tokens_covered=kept, content_tokens=sum(len(r.get("tokens") or ()) for r in rows if r["kind"] != "stop"),
+                content_rows=content)
+
+
+def word_seconds(bundle, entry) -> float:
+    return float(bundle["vocabulary"][entry])
+
+
+def load_word_state(store, key: str, sha: str):
+    """A stored word clip, by key, checked against its hash (the caching store keeps it on disk)."""
+    from evaluate_text_to_motion import load_state
+    return load_state(store, key, sha)
+
+
+def generation_recipe(config: dict, device: str) -> dict:
+    import torch
+    w = config["words"]
+    return dict(checkpoint_key=w["generator_checkpoint_key"], checkpoint_sha256=w["generator_checkpoint_sha256"],
+                generator_mix_sha256=w["generator_mix_sha256"], guidance=w["guidance"], part_temperature=w["part_temperature"],
+                decoder_gains=w["decoder_gains"], samples=w["samples"], best_of=w["best_of"], scorer=w["scorer"],
+                scorer_checkpoint_sha256=w["scorer_checkpoint_sha256"], seeds="rerank_seeds(round20_lib.entry_seed(entry), samples)",
+                device=device, torch=torch.__version__)
+
+
+def generate_entries(entries, bundle, config, store, work_dir: Path, device: str = "cpu", log=print) -> dict:
+    """{entry: (state, word row)} for entries no cache holds: generated with the configuration's recipe and chosen by its
+    scorer (``round20_word_cache.sample_entry``), each kept under ``work_dir/generated/<recipe>/`` so it is made once."""
+    from evaluate_text_to_motion import load_state
+    from round20_lib import entry_label, entry_seed
+    from round20_word_cache import choices, entry_hash, sample_entry
+    from signtranslator.generation.rerank import rerank_seeds
+    from signtranslator.data.text_motion_dataset import DirectoryStore
+    recipe = generation_recipe(config, device)
+    folder = work_dir / "generated" / canonical_sha256(recipe)[:16]
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "recipe.json").write_text(json.dumps(recipe, indent=1, sort_keys=True))
+    local = DirectoryStore(folder)
+    out, todo = {}, []
+    for e in entries:
+        meta = folder / f"{entry_hash(e)}.json"
+        if meta.exists():
+            row = json.loads(meta.read_text())
+            out[e] = (load_state(local, row["state_key"], row["state_sha256"]), row)
+        else:
+            todo.append(e)
+    if not todo:
+        return out
+    import torch
+    from evaluate_text_to_motion import load_generator
+    from exposure_diagnostic import make_post
+    import validate_sign_recognizer as vsr
+    w = config["words"]
+    for key, sha in ((w["generator_checkpoint_key"], w["generator_checkpoint_sha256"]),
+                     (w["scorer_checkpoint_key"], w["scorer_checkpoint_sha256"])):
+        if hashlib.sha256(store.get(key)).hexdigest() != sha:
+            raise SystemExit(f"{key} does not match the configured SHA-256")
+    torch.manual_seed(0)
+    _, _, sample = load_generator(store, w["generator_checkpoint_key"], w["generator_mix_sha256"], device,
+                                  temperature=dict(w["part_temperature"]), decoder_gains=w["decoder_gains"])
+    post = make_post(sample.decoder_gains)
+    recogniser, labels, best = vsr.load_model(store, w["scorer"], device)
+    if best.get("checkpoint_key") != w["scorer_checkpoint_key"]:
+        raise SystemExit(f"{w['scorer']}'s best checkpoint is {best.get('checkpoint_key')}, not the configured one")
+    index = {g: k for k, g in enumerate(labels)}
+    for e in todo:
+        start = time.time()
+        label = entry_label(e, labels)
+        seconds = word_seconds(bundle, e)
+        seeds = rerank_seeds(entry_seed(e), w["samples"])
+        states, probs, logps, ranks, pmis = sample_entry(sample, post, recogniser, index, e, label, seconds, seeds,
+                                                         guidance=w["guidance"], temperature=dict(w["part_temperature"]),
+                                                         device=device)
+        scores = logps if label else pmis
+        k = choices(scores, [w["best_of"]])[str(w["best_of"])]
+        name = f"{entry_hash(e)}-s{k}.npz"
+        with tempfile.TemporaryDirectory() as t:
+            sha = states[k].save(Path(t) / "s.npz")
+            (folder / name).write_bytes((Path(t) / "s.npz").read_bytes())
+        row = dict(state_key=name, state_sha256=sha, seed=seeds[k], index=k, score=scores[k],
+                   scorer="recogniser" if label else "prior_pmi", label=label, seconds=seconds,
+                   cache=f"generated here ({device})", generation_seconds=round(time.time() - start, 2))
+        (folder / f"{entry_hash(e)}.json").write_text(json.dumps(row, indent=1))
+        out[e] = (states[k], row)
+        log(f"generated '{e}' on {device}: {w['samples']} samples in {row['generation_seconds']} s, kept sample {k}")
+    del sample, recogniser
+    return out
+
+
+def resolve_words(entries, bundle, config, store, work_dir: Path, *, missing: str, device: str, words=None, log=print):
+    """({entry: state}, {entry: its source row}) for a sentence's entries: from ``words`` (default: the bundle's caches),
+    else generated here (``missing == "generate"``) or refused (``"fail"``)."""
+    words = bundle["words"] if words is None else words
+    states, rows = {}, {}
+    need = sorted(set(entries))
+    absent = [e for e in need if e not in words]
+    if absent and missing == "fail":
+        raise SystemExit(f"{len(absent)} words have no stored generation: {absent} (--missing generate makes them on {device})")
+    for e in need:
+        if e in words:
+            row = words[e]
+            states[e] = load_word_state(store, row["state_key"], row["state_sha256"])
+            rows[e] = dict(row, source="stored")
+    if absent:
+        for e, (state, row) in generate_entries(absent, bundle, config, store, work_dir, device, log=log).items():
+            states[e], rows[e] = state, dict(row, source="generated_here")
+    return states, rows
+
+
+def compose(bundle: dict, config: dict, plan: dict, states: dict, text: str, *, sample_id: str):
+    """(state, frame plan, material rows) of the configured composition of a planned sentence: the path
+    ``round15_compose_eval.run`` takes for ``core_crossfade@predicted`` with a word cache."""
+    from functools import partial
+    import round15_stage2 as r2
+    from round20_lib import cached_material
+    from signtranslator.generation.compositional import CORE_RULE
+    from signtranslator.generation.composition_v2 import predicted_seconds
+    words = plan["entries"]
+    if not words:
+        raise ValueError("no word of this sentence is in the vocabulary: nothing to sign")
+    model, vocab = bundle["stage2_model"], bundle["vocabulary"]
+    comp = config["composition"]
+    margin = float(comp["core_margin"])
+    planned = r2.plan_words(words, model, vocab, rows=plan["selection"])
+    job = dict(mode="core_crossfade", words=list(words), generate=planned["generate"], targets=planned["targets"],
+               weights=planned["weights"], block="matched")
+    fractions = dict(entries={k: tuple(v) for k, v in bundle["fractions"]["entries"].items()},
+                     all=tuple(bundle["fractions"]["all"]), clips=bundle["fractions"]["clips"])
+    cores = partial(r2.sign_core, fractions=fractions, margin=margin, tighten=False)
+    material = cached_material(job, states, cores=cores, rule=dict(CORE_RULE, margin=margin))
+    seconds = predicted_seconds(bundle["duration_model"], text)
+    state, frame_plan = r2.render_form(material, job, seconds, model, timing="sign-fitted", total_fit="pad",
+                                       sample_id=sample_id, squeeze_cap=comp["core_squeeze_cap"])
+    return state, dict(frame_plan, predicted_seconds=seconds, weights=planned["weights"],
+                       weight_sources=planned["weight_sources"]), material["segments"]
+
+
+def consensus_choice(states, scale=None) -> dict:
+    """The draw whose composed motion is nearest the others (phase 3's lever 2): v1-view points, normalised; per pair the
+    frame-aligned mean distance of the body points and of the hand-local points, each divided by ``scale`` (default:
+    this sentence's own median over pairs), averaged; each draw's mean over the others; the smallest wins (ties: the first)."""
+    import numpy as np
+    from signtranslator.data.keypoints2d import from_state, normalise
+    if len({len(s.timestamps) for s in states}) != 1:
+        raise ValueError("draws of one sentence must share the frame plan")
+    pts = []
+    for s in states:
+        p, valid = from_state(s)
+        pts.append((normalise(p, valid, y_down=False), valid))
+
+    def pair(a, b, idx):
+        ok = a[1][:, idx] & b[1][:, idx]
+        if not ok.any():
+            return np.nan
+        return float(np.linalg.norm(a[0][:, idx] - b[0][:, idx], axis=-1)[ok].mean())
+    D = len(states)
+    body, hands = np.full((D, D), np.nan), np.full((D, D), np.nan)
+    for a in range(D):
+        for b in range(a + 1, D):
+            body[a, b] = body[b, a] = pair(pts[a], pts[b], list(CONSENSUS_BODY))
+            hands[a, b] = hands[b, a] = pair(pts[a], pts[b], list(CONSENSUS_HANDS))
+    iu = np.triu_indices(D, 1)
+    sb = (scale or {}).get("body") or float(np.nanmedian(body[iu])) or 1.
+    sh = (scale or {}).get("hands") or float(np.nanmedian(hands[iu])) or 1.
+    with np.errstate(invalid="ignore"):
+        M = np.nanmean(np.stack([body / sb, hands / sh]), 0)
+        mean = np.nanmean(M, 1)
+    pick = int(np.nanargmin(mean))
+    return dict(pick=pick, distances=[round(float(x), 6) for x in mean], scale=dict(body=sb, hands=sh))
+
+
+# ---- render -------------------------------------------------------------------------------------------------------
+
+def render(state_path: Path, sha: str, out_dir: Path, *, resolution: int, blender: Path, nice: int = 10) -> dict:
+    """``render_avatar.py`` in its own process (one BLAS thread, ``nice``); returns its verification record."""
+    env = dict(os.environ, OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", VECLIB_MAXIMUM_THREADS="1")
+    cmd = [sys.executable, str(ROOT / "scripts" / "render_avatar.py"), "--state", str(state_path), "--sha256", sha,
+           "--out-dir", str(out_dir), "--resolution", str(resolution), "--allow-inferred", "--blender", str(blender)]
+    if nice > 0 and shutil.which("nice"):
+        cmd = ["nice", "-n", str(nice), *cmd]
+    done = subprocess.run(cmd, env=env, capture_output=True, text=True)
+    if done.returncode != 0:
+        raise SystemExit(f"the avatar render failed ({done.returncode}):\n{done.stderr[-3000:]}")
+    return json.loads((out_dir / "verification.json").read_text())
+
+
+def render_summary(v: dict) -> dict:
+    return dict(renderer=v["renderer"], resolution=v["resolution"], frames=v["frames"], video_sha256=v["video_sha256"],
+                render_settings_sha256=v["render_settings_sha256"], code=v["code"], acceptance=v["acceptance"]["passed"],
+                acceptance_groups={g: x["passed"] for g, x in v["acceptance"]["groups"].items()},
+                mirror=v["acceptance"]["mirror"], deterministic_rerender=v["deterministic_rerender"],
+                max_clock_error_seconds=v["verification"]["max_clock_error_seconds"], collision=_collision_flags(v),
+                blender_seconds=round(float(v["blender_seconds"]), 1), limitations=v["limitations"])
+
+
+def _collision_flags(v: dict) -> dict:
+    c = v.get("collision") or {}
+    return {k: c[k] for k in ("over_cap", "covered_after", "flags", "frames_over_cap") if k in c}
+
+
+# ---- the record ---------------------------------------------------------------------------------------------------
+
+def model_ids(config: dict, bundle: dict | None) -> dict:
+    w = config["words"]
+    return dict(prior=dict(name="W14b step 30000", checkpoint_key=w["generator_checkpoint_key"],
+                           sha256=w["generator_checkpoint_sha256"], trained_on_mix_sha256=w["generator_mix_sha256"],
+                           tokenizer="d2 (its weights travel in the prior's checkpoint)"),
+                scorer=dict(name=w["scorer"], checkpoint_key=w["scorer_checkpoint_key"], sha256=w["scorer_checkpoint_sha256"],
+                            note="chooses each word's best of 16; trained in part on ASL Citizen (consent review pending, "
+                                 "owner 2026-10-31)"),
+                stage2_model_sha256=config["stage2_model_sha256"],
+                duration_model=(bundle or {}).get("duration_model") or config["duration_model"],
+                word_caches=w["caches"])
+
+
+def provenance() -> dict:
+    """The code that ran: ``provenance.code_digest`` (every top-level script and the package; the configuration is named by
+    its own hash beside this), the commit and whether the code differs from it, and the environment."""
+    from signtranslator.eval.provenance import code_digest, environment
+    from render_avatar import code_commit
+    commit = code_commit()
+    return dict(code_digest=code_digest(), commit=commit["commit"], dirty=commit["dirty"], environment=environment())
+
+
+def sample_id_for(config: dict, text: str) -> str:
+    return f"rc:{config['name']}:{hashlib.sha256(text.encode()).hexdigest()[:16]}"
+
+
+def record_path(args) -> Path:
+    if args.record:
+        return Path(args.record)
+    base = Path(args.out) if args.out else Path(args.state_out)
+    return base.with_suffix(".json")
+
+
+def translate(args) -> dict:
+    clock = {"start": time.time()}
+    config, config_sha = load_config(args.config, allow_candidate=args.allow_candidate)
+    rec = dict(kind=RECORD_KIND, schema_version=1, notice=NOTICE, created_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+               text=args.text, config=dict(path=str(args.config), name=config["name"], status=config["status"],
+                                            file_sha256=config_sha, sha256=canonical_sha256(config), settings=config),
+               models=model_ids(config, None), provenance=provenance())
+    if config["status"] != "official":
+        rec["warnings"] = [f"candidate configuration {config['name']}: not adopted by a declared read"]
+    work_dir = Path(args.work_dir)
+    out_state = Path(args.state_out) if args.state_out else Path(args.out).with_suffix(".state.npz")
+    if out_state.exists():
+        raise SystemExit(f"{out_state} exists: refusing to overwrite")
+    if args.out and Path(args.out).exists():
+        raise SystemExit(f"{args.out} exists: refusing to overwrite")
+    seconds = {}
+    if args.from_state:
+        from evaluate_text_to_motion import at_rate
+        from signtranslator.pose.multichannel import MultichannelMotion
+        raw = Path(args.from_state).read_bytes()
+        sha = hashlib.sha256(raw).hexdigest()
+        if args.sha256 and sha != args.sha256:
+            raise SystemExit(f"{args.from_state} does not match --sha256")
+        state = at_rate(MultichannelMotion.load(Path(args.from_state), expected_sha256=sha), FPS)
+        rec.update(mode="from_state", source_state=dict(path=str(args.from_state), sha256=sha))
+    else:
+        store = open_store(args.store, work_dir)
+        t = time.time()
+        bundle, bpath = ensure_bundle(args, config, config_sha, store)
+        seconds["bundle"] = round(time.time() - t, 2)
+        rec["models"] = model_ids(config, bundle)
+        rec.update(mode="translate", bundle=dict(path=str(bpath), sha256=bundle["sha256"],
+                                                 vocabulary_entries=len(bundle["vocabulary"]),
+                                                 cached_words=len(bundle["words"])))
+        t = time.time()
+        plan = plan_text(bundle, args.text)
+        rec["selection"] = dict(tokens=plan["tokens"], rows=plan["selection"], entries=plan["entries"],
+                                kinds=plan["kinds"], content_tokens=plan["content_tokens"],
+                                content_tokens_covered=plan["content_tokens_covered"],
+                                unmatched=[" ".join(r["tokens"]) for r in plan["selection"] if r["kind"] == "unmatched"])
+        seconds["plan"] = round(time.time() - t, 3)
+        if not plan["entries"]:
+            rec.update(empty=True, timing_seconds=seconds)
+            _write_record(rec, record_path(args))
+            raise SystemExit("no word of this sentence is in the vocabulary: nothing to sign (record written)")
+        t = time.time()
+        sid = args.sample_id or sample_id_for(config, args.text)
+        if config["draw_consensus"]:
+            candidates = []
+            for k, draw_words in enumerate(bundle["draws"]):
+                st, rows = resolve_words(plan["entries"], bundle, config, store, work_dir, missing="fail",
+                                         device=args.device, words=draw_words)
+                candidates.append((st, rows))
+            composed = [compose(bundle, config, plan, st, args.text, sample_id=sid) for st, _ in candidates]
+            choice = consensus_choice([c[0] for c in composed], config["draw_consensus"].get("scale"))
+            state, frame_plan, segments = composed[choice["pick"]]
+            word_rows = candidates[choice["pick"]][1]
+            rec["draw_consensus"] = choice
+            seconds["words"] = round(time.time() - t, 2)
+        else:
+            states, word_rows = resolve_words(plan["entries"], bundle, config, store, work_dir, missing=args.missing,
+                                              device=args.device, log=lambda m: print(m, file=sys.stderr, flush=True))
+            seconds["words"] = round(time.time() - t, 2)
+            t = time.time()
+            state, frame_plan, segments = compose(bundle, config, plan, states, args.text, sample_id=sid)
+        seconds["compose"] = round(time.time() - t, 3)
+        rec["words"] = [dict(entry=s["word"], core=[s["lo"], s["hi"]], core_reason=s["reason"], clip_frames=s["frames"],
+                             **{k: word_rows[s["word"]].get(k) for k in ("source", "cache", "state_key", "state_sha256", "seed",
+                                                                        "index", "score", "scorer", "label")})
+                        for s in segments]
+        rec["plan"] = dict(predicted_seconds=round(frame_plan["predicted_seconds"], 4), frames=frame_plan["frames"],
+                           seconds=round(frame_plan["frames"] / FPS, 4), cores=list(frame_plan["cores"]),
+                           gaps=list(frame_plan["gaps"]), fit=frame_plan["fit"], weights=frame_plan["weights"],
+                           weight_sources=frame_plan["weight_sources"],
+                           **({"squeeze_cap": frame_plan["squeeze_cap"]} if "squeeze_cap" in frame_plan else {}))
+        rec["sample_id"] = sid
+    out_state.parent.mkdir(parents=True, exist_ok=True)
+    with open(out_state, "xb") as f:
+        with tempfile.TemporaryDirectory() as tmp:
+            sha = state.save(Path(tmp) / "s.npz")
+            f.write((Path(tmp) / "s.npz").read_bytes())
+    rec["state"] = dict(path=str(out_state), sha256=sha, frames=len(state.timestamps), fps=FPS)
+    if args.out:
+        t = time.time()
+        render_dir = Path(args.render_dir) if args.render_dir else Path(args.out).with_suffix(".render")
+        verification = render(out_state, sha, render_dir, resolution=config["avatar"]["resolution"],
+                              blender=Path(args.blender), nice=args.nice)
+        shutil.copyfile(render_dir / "avatar.mp4", args.out)
+        seconds["render"] = round(time.time() - t, 2)
+        rec["video"] = dict(path=str(args.out), sha256=hashlib.sha256(Path(args.out).read_bytes()).hexdigest(),
+                            render_dir=str(render_dir), **render_summary(verification))
+        if not args.keep_frames:
+            shutil.rmtree(render_dir / "frames", ignore_errors=True)
+            shutil.rmtree(render_dir / "rerender", ignore_errors=True)
+    seconds["total"] = round(time.time() - clock["start"], 2)
+    rec["timing_seconds"] = seconds
+    _write_record(rec, record_path(args))
+    return rec
+
+
+def _write_record(rec: dict, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "x") as f:
+        f.write(json.dumps(rec, indent=1, default=float) + "\n")
+    print(str(path), flush=True)
+
+
+# ---- verify -------------------------------------------------------------------------------------------------------
+
+def verify(args) -> dict:
+    """Rebuild the stored official export's states (D20 rater rows, read in memory only: nothing is rendered, written or
+    printed but counts) and compare their SHA-256. Official configuration only."""
+    config, config_sha = load_config(args.config)
+    if config["status"] != "official" or config["draw_consensus"]:
+        raise SystemExit("verify compares the official configuration with its stored export")
+    store = open_store(args.store, Path(args.work_dir))
+    bundle, _ = ensure_bundle(args, config, config_sha, store)
+    export = pinned_json(store, *EXPORT_INDEX)
+    rows = [r for r in export["states"] if r["form"] == EXPORT_FORM and not r["empty"]][:args.count]
+    same = frames_same = cached = 0
+    for r in rows:
+        plan = plan_text(bundle, r["text"])
+        if plan["entries"] != [w["word"] for w in r["words"]]:
+            continue
+        states, rows_ = resolve_words(plan["entries"], bundle, config, store, Path(args.work_dir), missing="fail", device="cpu")
+        cached += 1
+        state, frame_plan, _ = compose(bundle, config, plan, states, r["text"], sample_id=r["sample_id"])
+        with tempfile.TemporaryDirectory() as t:
+            sha = state.save(Path(t) / "s.npz")
+        same += sha == r["state_sha256"]
+        frames_same += frame_plan["frames"] == r["frames"]
+    out = dict(checked=len(rows), same_words=cached, same_frames=frames_same, same_sha256=same)
+    print(json.dumps(out), flush=True)
+    if same != len(rows):
+        raise SystemExit("the rebuilt states differ from the stored export")
+    return out
+
+
+# ---- command line --------------------------------------------------------------------------------------------------
+
+def parse_args(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] not in SUBCOMMANDS and argv[0] not in ("-h", "--help"):
+        argv = ["translate", *argv]
+    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter,
+                                epilog=__doc__)
+    sub = p.add_subparsers(dest="command", required=True)
+    t = sub.add_parser("translate", help="English text (or a stored state) to an avatar video and its record")
+    t.add_argument("text", nargs="?", help="the English sentence")
+    t.add_argument("--from-state", help="render this local canonical-state .npz instead of composing (no text step)")
+    t.add_argument("--sha256", help="--from-state's expected SHA-256")
+    t.add_argument("--out", help="the video to write (.mp4); omit with --no-render")
+    t.add_argument("--no-render", action="store_true", help="stop after the composed state (needs --state-out)")
+    t.add_argument("--state-out", help="where the composed state goes (default: <out>.state.npz)")
+    t.add_argument("--record", help="the record (default: <out>.json)")
+    t.add_argument("--render-dir", help="the render's folder (default: <out>.render)")
+    t.add_argument("--keep-frames", action="store_true", help="keep the rendered PNG frames")
+    t.add_argument("--missing", default="generate", choices=("generate", "fail"),
+                   help="a word no stored cache holds: generate it here (default) or stop")
+    t.add_argument("--device", default="cpu", choices=("cpu",), help="where missing words are generated (MPS: the prior "
+                   "loads float64 buffers MPS refuses)")
+    t.add_argument("--allow-candidate", action="store_true", help="run a configuration not adopted by a declared read")
+    t.add_argument("--sample-id", help=argparse.SUPPRESS)
+    t.add_argument("--blender", default=str(DEFAULT_BLENDER))
+    t.add_argument("--nice", type=int, default=10, help="niceness of the render process (0: none)")
+    b = sub.add_parser("build-bundle", help="build (or rebuild into a new file) the configuration's bundle")
+    b.add_argument("--out", required=True)
+    v = sub.add_parser("verify", help="rebuild stored official states and compare their hashes")
+    v.add_argument("--count", type=int, default=20)
+    for q in (t, b, v):
+        q.add_argument("--config", default=str(DEFAULT_CONFIG))
+        q.add_argument("--work-dir", type=Path, default=DEFAULT_WORK_DIR)
+        q.add_argument("--store", default="r2", help="r2 (R2_* environment) or dir:/path")
+        if q is not b:
+            q.add_argument("--bundle", help="a built bundle (default: <work-dir>/bundles/<config>.json, built on first use)")
+    args = p.parse_args(argv)
+    if args.command == "translate":
+        if bool(args.text) == bool(args.from_state):
+            p.error("give the English text or --from-state, not both")
+        if args.sha256 and not args.from_state:
+            p.error("--sha256 goes with --from-state")
+        if args.no_render:
+            if args.out:
+                p.error("--no-render writes no video: drop --out")
+            if not args.state_out:
+                p.error("--no-render needs --state-out")
+        elif not args.out:
+            p.error("--out is required (or --no-render with --state-out)")
+        elif Path(args.out).suffix.lower() != ".mp4":
+            p.error("--out must name an .mp4 file")
+        if args.text is not None and not args.text.strip():
+            p.error("the text is empty")
+    if args.command == "verify" and args.count < 1:
+        p.error("--count must be at least 1")
+    return args
+
+
+def main(argv=None) -> int:
+    args = parse_args(argv)
+    if args.command == "translate":
+        translate(args)
+    elif args.command == "build-bundle":
+        config, config_sha = load_config(args.config, allow_candidate=True)
+        out = Path(args.out)
+        if out.exists():
+            raise SystemExit(f"{out} exists: refusing to overwrite")
+        import asllrp_gloss_corpus as agc
+        store = open_store(args.store, Path(args.work_dir))
+        fit_store = CachingStore(agc._store(args.store), Path(args.work_dir) / "objects") if args.store == "r2" else store
+        bundle = build_bundle(store, config, config_sha, fit_store=fit_store)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with open(out, "x") as f:
+            f.write(json.dumps(bundle, sort_keys=True))
+        print(f"{out} {bundle['sha256']}", flush=True)
+    else:
+        verify(args)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
