@@ -43,7 +43,7 @@ Report only. Nothing trains, no rule is declared, and the filter is off by defau
   | Real single-camera, W | +0.0113 [−0.0016, +0.0255] | **−0.0258 [−0.0440, −0.0078]** |
   | Real single-camera, E | +0.0071 [+0.0007, +0.0136] | −0.0030 [−0.0129, +0.0063] |
 
-- **Recommendation: go for a GPU read of both filters under the draft rule** (`reports/w2b_finger_rule_draft.md`; about 24 L40S-hours, about $26).
+- **Recommendation: go for a GPU read of both filters under the draft rule** (`reports/w2b_finger_rule_draft.md`; about 36 L40S-hours, about $39, on 8 fresh draws).
   - **E is expected to pass.** It is v1-neutral on both margins and removes 72% of unconfirmed finger velocity power.
   - **W is expected to fail the clip-specific guard.** It removes 93% of unconfirmed power and looks much calmer, but costs v1 clip-specific likelihood on real signing. It also removes 19% of 3D-LEX's own motion-capture finger speed, so part of what it removes is real fast articulation.
   - **No-go** for turning either filter on by default before that read, and no-go for filtering training targets now.
@@ -145,7 +145,7 @@ Report only. Nothing trains, no rule is declared, and the filter is off by defau
 
 **Reading.**
 - **The core median shift is small.** It measures how far a filter moves a word's typical handshape, and it is 3.3° for W and 1.7° for E. For scale, the two cameras disagree on handshape by an RMS of 24.5° (0.428 rad).
-- **The shift comes from short cores.** On the 16 frames before and after a short core, a filter mixes in the joins' handshapes.
+- **The shift comes from short cores.** A filter mixes the joins' handshapes into a short core. Under W the shift falls with core length: 0.073 rad for cores of 6–8 frames, 0.061 for 9–11, 0.057 for 12–15, 0.049 for 16–23 and 0.031 for 24 or more.
 - **Hold snapping was rejected as a bracket.** It holds each core's middle half at the core's median handshape. It removes every within-word handshape change, which is linguistically wrong for signs with an internal handshape change, and it still leaves jitter at the edges (autocorrelation 0.13).
 
 ## 4. Instrument v1 on CPU (`v1_slim.py`, `v1local.py`, `v1summary.py`, `v1dose_summary.py`)

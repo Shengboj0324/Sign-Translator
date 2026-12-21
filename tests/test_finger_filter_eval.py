@@ -7,6 +7,7 @@ import pytest
 import scripts.round15_compose_eval as ce
 from tests.test_round15_compose_eval import run_args
 from tests.test_round15_stage2 import stage2_store, generator_store  # noqa: F401  (fixtures)
+from tests.test_round15_compositional import stubbed  # noqa: F401
 from tests.test_round20_eval import likelihood_stub, merge, put_set  # noqa: F401  (fixture)
 
 
