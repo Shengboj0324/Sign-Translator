@@ -142,6 +142,8 @@ BLANK_PREDICTED = f"blank{PREDICTED}"  # the blank at the same predicted length 
 BLANK_CAPPED = "blank@capped"        # W5, only with --core-squeeze-cap and --predicted-duration: the blank at each clip's
                                      # capped @predicted length (a capped form is longer than blank@predicted)
 LOWPASS = "@lowpass"                 # round 20 A6: the main form low-passed, from the same material
+FINGERS = "@fingers"                 # W2(b), only with --finger-filter-report and --predicted-duration: <variant>@predicted with
+                                     # its finger channels filtered (composition_v2.finger_filter_state), from the same state
 REAL_SCALED = "real@armscale"        # post-S2 A1's control: the real clip with the arm's own scales
 REFINED, RECON = "@refined", "@recon"
 INSTRUMENT = "sign-recognizer-v3d"   # the spotting instrument of the refined rule (recogniser v3 amendment 2)
@@ -288,7 +290,7 @@ ROUND20_DEFAULTS = dict(sentences_key=None, vocabulary_mix_key=None, semlex_core
                         predicted_duration=False, semlex_oracle_tracked=False, lowpass_report_hz=None,
                         no_decoder_gains=False, arm_scale=None, vocabulary_extra_file=None, word_cache_extra_key=None,
                         oracle_choice_key=None, hold_left_file=None, comp_a_read=False, core_squeeze_cap=None,
-                        wrist_span_read=False)
+                        wrist_span_read=False, finger_filter=None, finger_filter_report=None)
 COMP_A_OPTIONS = ("comp_a_read", "arm_scale", "hold_left", "vocabulary_extra", "word_cache_extra", "oracle_choice")   # settings.round20 keys, absent when off
 
 
@@ -343,7 +345,15 @@ def round20_settings(args, sentence_set, word_cache) -> dict:
                 **({"core_squeeze_cap": float(args.core_squeeze_cap)}            # W5; absent: no cap
                    if getattr(args, "core_squeeze_cap", None) is not None else {}),
                 **({"wrist_span_read": True} if getattr(args, "wrist_span_read", False) else {}),   # W5; absent: off
+                **finger_settings(args),                                         # W2(b); absent: off
                 **comp_a_settings(args))
+
+
+def finger_settings(args) -> dict:
+    """W2(b)'s options that are on, as [hz, order], and only those: a run without them has exactly the settings it had."""
+    from signtranslator.generation.composition_v2 import parse_finger_filter
+    return {k: list(parse_finger_filter(getattr(args, k))) for k in ("finger_filter", "finger_filter_report")
+            if getattr(args, k, None)}
 
 
 def comp_a_settings(args) -> dict:
@@ -465,6 +475,9 @@ def render_round20(args, material, job, reference_seconds, model, vocab, *, orde
                                      squeeze_cap=getattr(args, "core_squeeze_cap", None))
     if args.lowpass_hz:
         state = cv2.lowpass_state(state, args.lowpass_hz)
+    if getattr(args, "finger_filter", None):          # W2(b): every composed form's finger channels, nothing else
+        hz, order = cv2.parse_finger_filter(args.finger_filter)
+        state = cv2.finger_filter_state(state, hz, order=order)
     if getattr(args, "arm_scale", None):
         from comp_a_lib import parse_arm_scale
         state = cv2.arm_scale_state(state, **parse_arm_scale(args.arm_scale))
@@ -714,7 +727,8 @@ def export_errors(p, args, variants, store) -> None:
     for name in [f for f in args.export_forms.split(",") if f] if args.export_forms else variants:
         variant, _, mark = name.partition("@")
         known = variant in variants and (not mark or (mark == PREDICTED[1:] and args.predicted_duration)
-                                         or (mark == LOWPASS[1:] and args.lowpass_report_hz))
+                                         or (mark == LOWPASS[1:] and args.lowpass_report_hz)
+                                         or (mark == FINGERS[1:] and getattr(args, "finger_filter_report", None)))
         if not known:
             p.error(f"--export-forms: {name} is not a form of this run")
     if args.export_word_format:
@@ -1056,6 +1070,10 @@ def run(args) -> dict:
             forms[f"{v}{PREDICTED}"] = states
             if getattr(args, "core_squeeze_cap", None) is not None:      # W5: the blank at each clip's own capped length
                 forms[BLANK_CAPPED] = {i: held(blanks[i], len(states[i].timestamps)) for i in mine}
+            if getattr(args, "finger_filter_report", None):              # W2(b): the same @predicted states, fingers filtered
+                from signtranslator.generation.composition_v2 import finger_filter_state, parse_finger_filter
+                hz, order = parse_finger_filter(args.finger_filter_report)
+                forms[f"{v}{FINGERS}"] = {i: finger_filter_state(states[i], hz, order=order) for i in mine}
         if r20 and args.lowpass_report_hz:         # A6: the same rendered main forms, low-passed (same material)
             from signtranslator.generation.composition_v2 import lowpass_state
             forms[f"{v}{LOWPASS}"] = {i: lowpass_state(forms[v][i], args.lowpass_report_hz) for i in mine}
@@ -1331,6 +1349,9 @@ def merge(args, store) -> dict:
                                         **({"blank_at_own_length": BLANK_CAPPED} if BLANK_CAPPED in hyps else {})}
         if f"{v}{LOWPASS}" in hyps:
             pairs[f"{v}{LOWPASS}"] = {"end_to_end": "end_to_end", "unfiltered": v}
+        if f"{v}{FINGERS}" in hyps:
+            pairs[f"{v}{FINGERS}"] = {"end_to_end": "end_to_end", "unfiltered": f"{v}{PREDICTED}",
+                                      "blank_at_predicted_length": BLANK_PREDICTED}
     if REAL_SCALED in hyps:
         pairs[REAL_SCALED] = {"real": "real"}
     for flag, cs, names in (("--rule", checks, variants),
@@ -1583,6 +1604,18 @@ def round20_errors(p, args, variants) -> None:
         p.error(f"{', '.join(orphans)}: given without the option they qualify")
     if args.semlex_oracle_tracked and "oracle_stage2" not in variants:
         p.error("--semlex-oracle-tracked draws oracle_stage2's real clips")
+    for flag, spec in (("--finger-filter", args.finger_filter), ("--finger-filter-report", args.finger_filter_report)):
+        if spec is not None:                          # W2(b) (reports/w2b_finger_filter.md)
+            from signtranslator.generation.composition_v2 import parse_finger_filter
+            try:
+                parse_finger_filter(spec)
+            except ValueError as error:
+                p.error(f"{flag}: {error}")
+    if args.finger_filter_report is not None:
+        if not args.predicted_duration:
+            p.error("--finger-filter-report filters the @predicted forms: give --predicted-duration")
+        if args.finger_filter is not None:
+            p.error("--finger-filter-report pairs filtered with unfiltered forms: not with --finger-filter")
     if args.lowpass_report_hz is not None:
         if not 0 < args.lowpass_report_hz < 12:
             p.error("--lowpass-report-hz must be in (0, 12) (24 fps)")
@@ -1698,6 +1731,13 @@ def main(argv=None) -> int:
     g.add_argument("--wrist-span-read", action="store_true", help="W5 (off by default): also read the real-signer span's six "
                    "wrist readings (pooled, left, right; raw and 3 Hz; scripts/wrist_by_signer.py's clip read) of real and of "
                    "each <variant>@predicted, per clip, with each form's means in the merged report (wrist_six)")
+    g.add_argument("--finger-filter", help="W2(b) (reports/w2b_finger_filter.md; off by default, and then every plan, state and "
+                   "report is unchanged): HZ or HZ,ORDER (order 1 when absent; the W2(b) filter is 1.9,1): every composed form's "
+                   "finger channels low-passed, zero phase (composition_v2.finger_filter_state); body, wrist, face, clock and "
+                   "marks untouched")
+    g.add_argument("--finger-filter-report", help="W2(b): HZ or HZ,ORDER; also render <variant>@fingers, the <variant>@predicted "
+                   "state with its fingers filtered, paired with the unfiltered @predicted form in one run (needs "
+                   "--predicted-duration; not with --finger-filter)")
     g.add_argument("--core-squeeze-cap", type=float, help="W5 (reports/w5_wrist_split.md section 5; off by default, and then "
                    "every plan, state and report is unchanged): sign-fitted timing only, every composed form's plan (main "
                    "form, controls and @predicted) has each core raised to at least ceil((N - 1) / CAP) + 1 frames, N its "

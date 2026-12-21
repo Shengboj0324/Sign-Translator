@@ -58,7 +58,7 @@ def _split(spec: str) -> tuple[str, str]:
 
 PAIRING_SETTINGS = ("core_margin", "timing", "total_fit")
 PAIRING_ROUND20 = ("retime", "tempo", "lowpass_hz", "arm_scale", "hold_left", "word_cache", "word_cache_extra", "vocabulary_extra", "oracle_choice",
-                   "no_decoder_gains", "semlex_core", "vocabulary_mix", "core_squeeze_cap")
+                   "no_decoder_gains", "semlex_core", "vocabulary_mix", "core_squeeze_cap", "finger_filter")
 ANY_DIFFERENCE = "any"                  # stored rounds whose own declared rule names the comparison (Round 20 Phase A and B)
 
 
@@ -96,7 +96,7 @@ GENERATION_SETTINGS = ("checkpoint_key", "generator_mix", "mix_key", "mix_sha256
                        "core_margin", "rerank", "total_fit", "guidance", "part_temperature", "model_sha256")
 GENERATION_ROUND20 = ("vocabulary_mix", "semlex_core", "activity_margin", "retime", "tempo", "lowpass_hz", "word_cache",
                       "no_decoder_gains", "arm_scale", "hold_left", "vocabulary_extra", "word_cache_extra", "oracle_choice",
-                      "core_squeeze_cap")
+                      "core_squeeze_cap", "finger_filter")
 
 
 def word_source(report: dict, form: str) -> list[str]:

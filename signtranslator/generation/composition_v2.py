@@ -238,6 +238,57 @@ def lowpass_state(state, hz: float, *, fps: float = FPS, order: int = 4):
     return replace(state, channels=channels)
 
 
+# ---- finger filter (W2(b)) ------------------------------------------------------------------------------------------
+
+FINGER_CHANNELS = ("left_hand", "right_hand")
+FINGER_FILTER_W2B = (1.9, 1)          # (Hz, order): reports/w2b_finger_filter.md, from the two-view confirmation spectrum
+FINGER_FILTER_EDGE = (5., 4)          # the confirmation edge: no measurable confirmed finger motion is removed
+
+
+def parse_finger_filter(spec: str) -> tuple[float, int]:
+    """``"HZ"`` or ``"HZ,ORDER"`` (order 1 when absent) -> (hz, order); refuses a cutoff outside (0, 12) at 24 fps or an order
+    outside 1..8."""
+    hz, _, order = str(spec).partition(",")
+    try:
+        hz_, order_ = float(hz), int(order) if order else 1
+    except ValueError as error:
+        raise ValueError(f"finger filter {spec!r}: give HZ or HZ,ORDER") from error
+    if not 0 < hz_ < FPS / 2 or not np.isfinite(hz_):
+        raise ValueError(f"finger filter {spec!r}: the cutoff must be in (0, {FPS / 2:g}) Hz")
+    if not 1 <= order_ <= 8:
+        raise ValueError(f"finger filter {spec!r}: the order must be in 1..8")
+    return hz_, order_
+
+
+def finger_filter_state(state, hz: float, *, order: int = 1, fps: float = FPS):
+    """``state`` with only its finger channels (``left_hand``, ``right_hand``: the 15 finger joints' local rotations; the wrist
+    rotation lives in ``body`` and is untouched) low-passed: an ``order``-th order Butterworth run forward and backward
+    (zero phase; amplitude gain |H|^2, 0.5 at ``hz``) along time over each joint's runs of valid frames, then each 6D value
+    put back on SO(3) (``lowpass_state``'s rules). Every other channel, the clock, validity, observation and confidence are
+    the input's own objects. A constant run is returned unchanged (unity gain at DC), so a held handshape does not move; with
+    ``order`` 1 the impulse response is positive, so no filtered value leaves the range its run's values span (no overshoot).
+    W2(b): reports/w2b_finger_filter.md."""
+    from ..pose.multichannel import CHANNELS
+    from .compositional import _gram_schmidt
+    hz, order = parse_finger_filter(f"{hz},{order}")
+    t = np.asarray(state.timestamps, dtype=float)
+    if len(t) > 1 and not np.allclose(np.diff(t), 1. / fps, rtol=.01, atol=0.):
+        raise ValueError(f"the finger filter needs a uniform {fps:g} fps clock")
+    channels = dict(state.channels)
+    for name in FINGER_CHANNELS:
+        c = state.channels.get(name)
+        if c is None or not c.valid.any():
+            continue
+        if CHANNELS[name][0] != "rotation_6d_columns":
+            raise ValueError(f"{name} is not a 6D rotation channel")
+        v = lowpass_values(c.values, c.valid, hz, fps=fps, order=order)
+        v, bad = _gram_schmidt(v)
+        v = np.where(bad[..., None], c.values, v)
+        v = np.where(c.valid[..., None], v, c.values)
+        channels[name] = replace(c, values=v.astype(c.values.dtype))
+    return replace(state, channels=channels)
+
+
 # ---- arm scale ------------------------------------------------------------------------------------------------------
 
 def _rotation_power(R: np.ndarray, f: float) -> np.ndarray:
