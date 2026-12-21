@@ -32,9 +32,12 @@ before any outcome is opened. The capped arms' invariants are checked as variant
 
 **Order, first read stands.** ``plan`` (W5's verdict, the decision arm, every input pinned) -> ``run``: compose and prove
 (outcome-blind, resumable from the work directory), the consensus picks and join features (outcome-blind, stored before any
-outcome), then the write-once marker ``outcomes-read.json`` and only then W5's likelihoods, hypotheses and spotting ->
-``statistics.json`` -> ``verdict``: the gates -> ``verdict.json``, written last. A stored marker refuses a second run; a stored
-verdict refuses everything. Figures never go to stdout: only counts and states.
+outcome), a memory headroom check, then the write-once marker ``outcomes-read.json``, an attempt record ``attempts/attempt-<n>.json``
+and only then W5's likelihoods, hypotheses and spotting -> ``statistics.json`` -> ``verdict``: the gates -> ``verdict.json``, written
+last. A failure after the marker is finished by a later run from the stored features, under the same code digest and stored plan
+(nothing is left to choose; each attempt is recorded). Stored statistics refuse a second run; a stored verdict refuses everything.
+The verdict carries ``declared`` (the full plan commit, as ``stacked_read`` reads it), ``declared_rule`` and ``reviewed_code_digest``.
+Figures never go to stdout: only counts and states.
 
 Data scope: D20 only, as the rule says. W5's D20 reads hold all 500 D20 rows, the 260 rater-draw rows among them; the rule
 reads D20, so they are read, and counted in ``rows``. C20, the reserve, How2Sign test and c00 are never read.
@@ -69,9 +72,9 @@ import w2b_finger_read as WB  # noqa: E402
 import w5_variant_verdict as V  # noqa: E402
 from signtranslator.eval import provenance  # noqa: E402
 
-PROBE = "lever23-w5"
+PROBE = "levers23-w5"                  # main's stacked_read reads kind "levers23-w5-verdict" under round20/levers23-w5/
 O = "acquisition/2026-10-17-v1/youtube-asl-v1"
-PREFIX = f"{O}/round20/lever23-w5"
+PREFIX = f"{O}/round20/levers23-w5"
 PLAN_KEY = f"{PREFIX}/plan.json"
 FEATURES_KEY = f"{PREFIX}/features.json"
 MARKER_KEY = f"{PREFIX}/outcomes-read.json"
@@ -109,6 +112,7 @@ CI95_TAIL = .025            # a 95% interval's tails: spotting's 95% lower bound
 K_COST = "lever 2 at K = 8: eight word-cache generations (eight draws) per sentence instead of one, then one consensus pick"
 LEVER3_COST = "an all-16-samples cache, about $3.5 (the rule's figure)"
 RSS_CAP = 4 * 2 ** 30
+OUTCOME_HEADROOM = 2 ** 30   # the outcomes phase: 96 reports and shards parsed one at a time, the arrays and the 10,000-resample bootstraps
 # W5's run line (runpod/fleet/w5_variants.sh BASE, at DEV=cpu: composition never touches the device), then each run's cache and arm
 R10, R10_SHA = V.R10, WB.R10_SHA
 D20_KEY, D20_SHA = WB.D20_KEY, V.D20_SHA
@@ -159,7 +163,8 @@ def check_rule(path: Path = ROOT / RULE_DOC) -> str:
     return sha
 
 
-def declared() -> dict:
+def declared_rule() -> dict:
+    """The rule's place: ``declared`` itself is the full plan commit (``stacked_read.CONSENSUS_DECLARED`` reads it)."""
     return dict(commit=DECLARED_COMMIT, section=RULE_HEADING, doc=RULE_DOC, section_sha256=RULE_SHA256)
 
 
@@ -231,7 +236,7 @@ def make_plan(store) -> dict:
     w5 = json.loads(raw) if raw is not None else None
     arm = WB.base_arm(w5)
     attempts = w5.get("attempts") or {}
-    out = dict(kind=f"{PROBE}-plan", declared=declared(), code_digest=code_digest(), decision_arm=arm,
+    out = dict(kind=f"{PROBE}-plan", declared=DECLARED_COMMIT, declared_rule=declared_rule(), code_digest=code_digest(), decision_arm=arm,
                lever3_arms=sorted({"official", arm}, key=ARMS.index), groups=[list(g) for g in GROUPS],
                w5_verdict=dict(key=W5_VERDICT, sha256=sha256(raw), last_modified=WB.last_modified(store, W5_VERDICT),
                                declared=w5.get("declared"), void=bool(w5.get("void")), adopted=w5.get("adopted")),
@@ -915,44 +920,85 @@ def statistics(outcomes: dict, features: dict, *, boot: int = BOOT) -> dict:
     return out
 
 
+def attempt_key(n: int) -> str:
+    return f"{PREFIX}/attempts/attempt-{n}.json"
+
+
+def stored_attempts(store) -> list[int]:
+    out = []
+    for key in store.list(f"{PREFIX}/attempts/"):
+        m = key.rsplit("/", 1)[1]
+        if m.startswith("attempt-") and m.endswith(".json") and m[len("attempt-"):-len(".json")].isdigit():
+            out.append(int(m[len("attempt-"):-len(".json")]))
+    return sorted(out)
+
+
+def check_headroom() -> None:
+    """Before the marker: the outcomes and the bootstrap need about ``OUTCOME_HEADROOM`` more than the peak so far. A run that has
+    composed may stop here; the next run reuses its proven draws without composing, at a lower peak."""
+    if P.peak_rss_bytes() + OUTCOME_HEADROOM > RSS_CAP:
+        raise SystemExit(f"peak RSS leaves under {OUTCOME_HEADROOM / 2 ** 30:.0f} GB below the 4 GB cap before the outcomes: run again "
+                         "(the proven draws and the stored features are reused; no outcome was opened)")
+
+
 def run_read(store, plan: dict, work: Path, *, composer_factory, boot: int = BOOT, log=print) -> dict:
-    """compose and prove -> features (stored) -> marker -> outcomes -> statistics (stored). Returns the statistics payload."""
+    """compose and prove -> features (stored) -> headroom -> marker -> attempt record -> outcomes -> statistics (stored).
+    A marker standing without statistics (a failure after the outcomes were opened) is finished from the stored features under
+    the same code digest and the same stored plan: nothing is left to choose; each attempt is recorded, write-once.
+    Returns the statistics payload."""
+    from datetime import datetime, timezone
     if store.exists(VERDICT_KEY):
         raise SystemExit("the verdict stands: this read is finished (write-once)")
-    if store.exists(MARKER_KEY) or store.exists(STATISTICS_KEY):
-        raise SystemExit(f"{MARKER_KEY} stands: the outcomes were opened once; the first read stands (no rerun)")
-    work = Path(work)
-    composer = None
-    for k in DRAWS:
-        row = plan["draws"][str(k)]
-        record = local_record(work, k, row)
-        if record is None:
-            if composer is None:
-                composer = composer_factory()
-            composed = composer.compose_draw(k)
-            save_arrays(work, k, composed)
-            record = motion_record(k, row, composed, work)
-            save_record(work, k, record)
-            if hasattr(composer.store, "forget"):
-                composer.store.forget(composed["keys"])
-            del composed
-        put_once(store, motion_key(k), dumps(record), identical_ok=True)
-        log(json.dumps(dict(draw=k, composed="proven", arms=len(record["arms"]))))
-        check_rss(f"draw {k}")
-    del composer
-    feats = make_features(work, log=log)
-    put_once(store, FEATURES_KEY, dumps(features_payload(feats)), identical_ok=True)
+    if store.exists(STATISTICS_KEY):
+        raise SystemExit(f"{STATISTICS_KEY} stands: the first read stands (no rerun)")
+    plan_sha = sha256(store.get(PLAN_KEY))
+    if store.exists(MARKER_KEY):          # the outcomes were opened: finish from what is stored, never compose or choose again
+        marker = json.loads(store.get(MARKER_KEY))
+        if marker.get("code_digest") != code_digest() or marker.get("plan_sha256") != plan_sha:
+            raise SystemExit(f"{MARKER_KEY} was written by other code or under another plan: the read cannot be finished by this code")
+        if not store.exists(FEATURES_KEY) or sha256(store.get(FEATURES_KEY)) != marker.get("features_sha256"):
+            raise SystemExit(f"{FEATURES_KEY} is not the one the marker names")
+        recomputed = True
+        log(json.dumps(dict(resume="after the marker", attempts_before=len(stored_attempts(store)))))
+    else:
+        recomputed = False
+        work = Path(work)
+        composer = None
+        for k in DRAWS:
+            row = plan["draws"][str(k)]
+            record = local_record(work, k, row)
+            if record is None:
+                if composer is None:
+                    composer = composer_factory()
+                composed = composer.compose_draw(k)
+                save_arrays(work, k, composed)
+                record = motion_record(k, row, composed, work)
+                save_record(work, k, record)
+                if hasattr(composer.store, "forget"):
+                    composer.store.forget(composed["keys"])
+                del composed
+            put_once(store, motion_key(k), dumps(record), identical_ok=True)
+            log(json.dumps(dict(draw=k, composed="proven", arms=len(record["arms"]))))
+            check_rss(f"draw {k}")
+        del composer
+        feats = make_features(work, log=log)
+        put_once(store, FEATURES_KEY, dumps(features_payload(feats)), identical_ok=True)
+        del feats
+        check_headroom()
+        put_once(store, MARKER_KEY, dumps(dict(kind=f"{PROBE}-outcomes-read", code_digest=code_digest(), plan_sha256=plan_sha,
+                                               features_sha256=sha256(store.get(FEATURES_KEY)),
+                                               opened_utc=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))))
     feats = features_from_payload(json.loads(store.get(FEATURES_KEY)))          # what is stored is what is used
-    from datetime import datetime, timezone
-    put_once(store, MARKER_KEY, dumps(dict(kind=f"{PROBE}-outcomes-read", code_digest=code_digest(), plan_sha256=sha256(store.get(PLAN_KEY)),
-                                           features_sha256=sha256(store.get(FEATURES_KEY)),
-                                           opened_utc=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))))
+    n = (max(stored_attempts(store)) if stored_attempts(store) else 0) + 1
+    put_once(store, attempt_key(n), dumps(dict(kind=f"{PROBE}-attempt", attempt=n, recomputed=recomputed, code_digest=code_digest(),
+                                               plan_sha256=plan_sha, features_sha256=sha256(store.get(FEATURES_KEY)),
+                                               started_utc=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))))
     outcomes = load_outcomes(store, plan, log=log)
     rows = row_counts(store, plan, outcomes["signs"], feats)
     stats = statistics(outcomes, feats, boot=boot)
-    payload = dict(kind=f"{PROBE}-statistics", code_digest=code_digest(), plan_sha256=sha256(store.get(PLAN_KEY)),
+    payload = dict(kind=f"{PROBE}-statistics", code_digest=code_digest(), plan_sha256=plan_sha,
                    features_sha256=sha256(store.get(FEATURES_KEY)), bootstrap=boot, seed=SEED, void_reasons=outcomes["void"],
-                   rows=rows, arms=stats)
+                   rows=rows, arms=stats, attempt=n, attempts=[attempt_key(k) for k in stored_attempts(store)])
     put_once(store, STATISTICS_KEY, dumps(payload))
     return payload
 
@@ -997,8 +1043,9 @@ def make_verdict(plan: dict, stats: dict) -> dict:
     void = list(stats.get("void_reasons") or [])
     by_arm = stats["arms"]
     lev3 = {a: by_arm[a]["lever3"] for a in ARMS}
-    out = dict(kind=f"{PROBE}-verdict", declared=declared(), code_digest=code_digest(), decision_arm=arm, void=bool(void),
-               void_reasons=void, w5_verdict=plan["w5_verdict"], plan_sha256=stats["plan_sha256"],
+    out = dict(kind=f"{PROBE}-verdict", declared=DECLARED_COMMIT, declared_rule=declared_rule(), code_digest=code_digest(),
+               reviewed_code_digest=code_digest(), decision_arm=arm, void=bool(void), void_reasons=void, w5_verdict=plan["w5_verdict"],
+               attempt=stats.get("attempt"), attempts=stats.get("attempts"), plan_sha256=stats["plan_sha256"],
                features_sha256=stats["features_sha256"], rows=stats["rows"], bootstrap=stats["bootstrap"], seed=stats["seed"],
                note=NOT_DECIDED,
                rule=dict(groups=[list(g) for g in GROUPS], likelihood_floor=LIK_FLOOR, bleu_floor=BLEU_FLOOR, spotting_floor=SPOT_FLOOR,

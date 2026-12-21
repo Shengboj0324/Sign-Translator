@@ -220,7 +220,7 @@ def test_the_decision_arm_is_w2bs_function_and_needs_w5s_declared_verdict(tmp_pa
         assert p["decision_arm"] == arm and p["lever3_arms"] == lever3
         assert p["w5_verdict"]["key"] == X.W5_VERDICT and p["w5_verdict"]["last_modified"] == "2026-12-22T03:04:06Z"
         assert p["w5_verdict"]["sha256"] == hashlib.sha256(store.get(X.W5_VERDICT)).hexdigest()
-        assert p["declared"]["commit"] == X.DECLARED_COMMIT and len(p["draws"]) == 24
+        assert p["declared"] == X.DECLARED_COMMIT and p["declared_rule"]["section"] == X.RULE_HEADING and len(p["draws"]) == 24
 
 
 def test_the_read_names_only_d20_and_w5s_inputs():
@@ -229,7 +229,7 @@ def test_the_read_names_only_d20_and_w5s_inputs():
     low = SOURCE.lower()
     for name in ("c20", "reserve", "how2sign_test", "test-signer"):
         assert f'"{name}' not in low and f"/{name}" not in low, name
-    assert X.D20_SHA == V.D20_SHA and X.PREFIX.endswith("/round20/lever23-w5") and X.W5 == V.OUT
+    assert X.D20_SHA == V.D20_SHA and X.PREFIX.endswith("/round20/levers23-w5") and X.W5 == V.OUT
 
 
 def test_shard_rows_keep_no_outcome():
@@ -313,6 +313,11 @@ def test_lever3_slope_is_within_sentence_on_z_scores_and_bootstrapped_at_seed_0(
     short = np.full((24, 3), np.nan)
     short[:2] = 1.
     assert X.lever3_arm(np.zeros((24, 3)), short, boot=10)["sentences"] == 0
+    few = np.full((24, 3), np.nan)                     # at least 3 draws with both values: 2 are not counted, 3 are
+    few[:2, 0] = (1., 2.)
+    few[:3, 1] = (1., 2., 4.)
+    few[:, 2] = np.linspace(1, 2, 24)
+    assert X.lever3_arm(np.random.default_rng(0).normal(size=(24, 3)), few, boot=10)["sentences"] == 2
 
 
 def test_consensus_is_phase3s_distance_per_group():
@@ -426,8 +431,10 @@ def test_the_read_end_to_end_on_r2(world, tmp_path, monkeypatch, capsys):
     assert not re.search(r"\d\.\d", out)
     v = json.loads(store.get(X.VERDICT_KEY))
     assert v == json.loads((tmp_path / "v.json").read_bytes())
-    assert v["kind"] == "lever23-w5-verdict" and v["declared"]["commit"] == X.DECLARED_COMMIT and v["declared"]["section"] == X.RULE_HEADING
-    assert v["code_digest"] == X.code_digest() and v["decision_arm"] == "v2" and v["void"] is False
+    assert v["kind"] == "levers23-w5-verdict" and v["declared"] == "913593177629f5adc04aca2781d4e3c1fec466de"
+    assert v["declared_rule"] == dict(commit=X.DECLARED_COMMIT, section=X.RULE_HEADING, doc=X.RULE_DOC, section_sha256=X.RULE_SHA256)
+    assert v["code_digest"] == v["reviewed_code_digest"] == X.code_digest() and v["decision_arm"] == "v2" and v["void"] is False
+    assert v["attempt"] == 1 and v["attempts"] == [X.attempt_key(1)]
     assert v["lever2"]["outcome"] == "candidate" and v["lever2"]["cost"] and set(v["lever2"]["statistics"]) == set(X.ARMS)
     assert v["lever3"]["outcome"] == "candidate" and v["lever3"]["deciding_arms"] == ["official", "v2"]
     assert v["lever3"]["statistics"]["v1"]["slope"] > 0                    # reported, decides nothing
@@ -435,7 +442,9 @@ def test_the_read_end_to_end_on_r2(world, tmp_path, monkeypatch, capsys):
     assert v["w5_verdict"]["last_modified"] == w5["LastModified"].strftime("%Y-%m-%dT%H:%M:%SZ")
     assert v["w5_verdict"]["sha256"] == hashlib.sha256(store.get(X.W5_VERDICT)).hexdigest() and v["w5_verdict"]["key"] == X.W5_VERDICT
     keys = sorted(k for k in store.s3.objects if k.startswith(X.PREFIX + "/"))
-    assert keys == sorted([X.PLAN_KEY, X.FEATURES_KEY, X.MARKER_KEY, X.STATISTICS_KEY, X.VERDICT_KEY] + [X.motion_key(k) for k in X.DRAWS])
+    assert keys == sorted([X.PLAN_KEY, X.FEATURES_KEY, X.MARKER_KEY, X.attempt_key(1), X.STATISTICS_KEY, X.VERDICT_KEY]
+                          + [X.motion_key(k) for k in X.DRAWS])
+    assert X.PREFIX == "acquisition/2026-10-17-v1/youtube-asl-v1/round20/levers23-w5"
     assert store.s3.objects[X.VERDICT_KEY][1] == max(t for k, (_, t) in store.s3.objects.items() if k.startswith(X.PREFIX))   # last
     # first read stands
     with pytest.raises(SystemExit, match="verdict stands"):
@@ -446,19 +455,81 @@ def test_the_read_end_to_end_on_r2(world, tmp_path, monkeypatch, capsys):
         X.main(["plan"])
 
 
+class NeverCompose(FakeComposer):
+    def compose_draw(self, k, clips=None):
+        raise AssertionError("composed again")
+
+
 def test_features_are_stored_before_the_marker_and_the_marker_before_any_outcome(world, tmp_path, monkeypatch):
     store = world
     seen = {}
+    real = X.load_outcomes
 
     def opened(st, plan, **kw):
-        seen.update(features=st.exists(X.FEATURES_KEY), marker=st.exists(X.MARKER_KEY), stats=st.exists(X.STATISTICS_KEY))
+        seen.update(features=st.exists(X.FEATURES_KEY), marker=st.exists(X.MARKER_KEY), attempt=st.exists(X.attempt_key(1)),
+                    stats=st.exists(X.STATISTICS_KEY))
         raise RuntimeError("cut after the marker")
     monkeypatch.setattr(X, "load_outcomes", opened)
     with pytest.raises(RuntimeError):
         read(store, tmp_path)
-    assert seen == dict(features=True, marker=True, stats=False)
-    with pytest.raises(SystemExit, match="first read stands"):           # the outcomes were opened: no rerun
+    assert seen == dict(features=True, marker=True, attempt=True, stats=False)
+    features = store.get(X.FEATURES_KEY)
+    # another code, or another plan: the opened read cannot be finished
+    plan = X.stored_plan(store)
+    with monkeypatch.context() as mp:
+        mp.setattr(X, "code_digest", lambda: "0" * 64)
+        with pytest.raises(SystemExit, match="differs from the plan made now"):
+            X.stored_plan(store)                                        # the plan names the code too
+        with pytest.raises(SystemExit, match="other code"):
+            X.run_read(store, plan, tmp_path / "work", composer_factory=NeverCompose, boot=200)
+    marker = json.loads(store.get(X.MARKER_KEY))
+    store.s3.objects[X.MARKER_KEY] = (X.dumps(dict(marker, features_sha256="f" * 64)), store.s3.objects[X.MARKER_KEY][1])
+    with pytest.raises(SystemExit, match="not the one the marker names"):
+        X.run_read(store, X.stored_plan(store), tmp_path / "work", composer_factory=NeverCompose, boot=200)
+    store.s3.objects[X.MARKER_KEY] = (X.dumps(marker), store.s3.objects[X.MARKER_KEY][1])
+    # a second cut, then the finish: from the stored features, nothing composed, every attempt recorded once
+    with pytest.raises(RuntimeError):
+        X.run_read(store, X.stored_plan(store), tmp_path / "work", composer_factory=NeverCompose, boot=200)
+    monkeypatch.setattr(X, "load_outcomes", real)
+    payload = X.run_read(store, X.stored_plan(store), tmp_path / "work", composer_factory=NeverCompose, boot=200)
+    assert store.get(X.FEATURES_KEY) == features and json.loads(store.get(X.MARKER_KEY)) == marker
+    assert X.stored_attempts(store) == [1, 2, 3] and payload["attempt"] == 3 and payload["attempts"] == [X.attempt_key(n) for n in (1, 2, 3)]
+    assert [json.loads(store.get(X.attempt_key(n)))["recomputed"] for n in (1, 2, 3)] == [False, True, True]
+    # the same statistics as a read never cut
+    clean = r2_store()
+    monkeypatch.setattr(X.WB, "RATER_EXPORT_SHA", put_world(clean))
+    _, uncut, _, _ = read(clean, tmp_path / "clean")
+    assert payload["arms"] == uncut["arms"] and payload["rows"] == uncut["rows"]
+    with pytest.raises(SystemExit, match="first read stands"):
+        X.run_read(store, X.stored_plan(store), tmp_path / "work", composer_factory=NeverCompose, boot=200)
+    with pytest.raises(SystemExit, match="write-once"):
+        X.put_once(store, X.attempt_key(2), b"{}")
+
+
+def test_the_marker_waits_for_memory_headroom(world, tmp_path, monkeypatch):
+    store = world
+    monkeypatch.setattr(X.P, "peak_rss_bytes", lambda: X.RSS_CAP - X.OUTCOME_HEADROOM + 1)
+    with pytest.raises(SystemExit, match="below the 4 GB cap before the outcomes"):
         read(store, tmp_path)
+    assert store.exists(X.FEATURES_KEY) and not store.exists(X.MARKER_KEY) and not X.stored_attempts(store)
+    monkeypatch.setattr(X.P, "peak_rss_bytes", lambda: X.RSS_CAP - X.OUTCOME_HEADROOM)
+    _, payload, _, comp = read(store, tmp_path)
+    assert comp.calls == [] and payload["attempt"] == 1                    # the proven draws reused, then read
+
+
+def test_stacked_reads_the_verdict(world, tmp_path, monkeypatch):
+    import stacked_read as SR
+    assert SR.CONSENSUS_VERDICT == X.VERDICT_KEY and SR.CONSENSUS_DECLARED == X.DECLARED_COMMIT
+    store = world
+    plan, payload, _, _ = read(store, tmp_path)
+    v = json.loads(X.dumps(X.make_verdict(plan, payload)))
+    assert v["lever2"]["outcome"] == "candidate" and SR.consensus_lever(v, "v2") is True
+    void = json.loads(X.dumps(X.make_verdict(plan, dict(payload, void_reasons=["draw 9 v1: another clip set"]))))
+    assert void["void"] and SR.consensus_lever(void, "v2") is False
+    with pytest.raises(SystemExit, match="not this base"):
+        SR.consensus_lever(v, "official")
+    closed = dict(v, lever2=dict(v["lever2"], outcome="closed"))
+    assert SR.consensus_lever(closed, "v2") is False
 
 
 def test_a_cut_before_the_marker_resumes_without_recomposing(world, tmp_path):
@@ -515,6 +586,108 @@ def test_no_adopted_arm_decides_on_the_official_arm(tmp_path, monkeypatch):
     assert X.make_verdict(plan, payload)["lever3"]["outcome"] == "closed"
 
 
+# ---- the composer's proof and refusals, on stand-ins for the compose path ---------------------------------------------------------
+
+CF = 10
+FP = dict(frames=CF, fit="pad", overlong=False, cores=[4, 4], gaps=[2], lead=0, trail=0)
+
+
+def composer_stand_ins(mp):
+    """The compose path's calls replaced: one fixed two-word rendering; the proof code and phase 3's join measure stay real."""
+    import compositional_baseline
+    import evaluate_text_to_motion
+    import round15_compose_eval as ce
+    import round20_lib
+    from signtranslator.data import keypoints2d
+    from signtranslator.generation import composition_v2
+    state = types.SimpleNamespace(timestamps=np.arange(CF) / 24.)
+    mp.setattr(ce, "render_round20", lambda x, m, job, secs, model, vocab, **kw: (state, dict(FP)))
+    mp.setattr(ce, "load_word_cache", lambda store, x, vocab, corpora, need: ({}, {w: None for w in need}))
+    mp.setattr(round20_lib, "cached_material", lambda job, states, cores=None, rule=None: dict(
+        segments=[dict(word=w, reason="sign-fitted", cached=True) for w in job["words"]], pieces=[],
+        parts=dict(cores=[types.SimpleNamespace(timestamps=np.zeros(6)) for _ in job["words"]])))
+    mp.setattr(compositional_baseline, "motion_rows", lambda states, refs, fps: [dict(seconds=len(st.timestamps) / 24., wrist_speed=1.5) for st in states])
+    mp.setattr(evaluate_text_to_motion, "at_rate", lambda st, fps: st)
+    mp.setattr(keypoints2d, "from_state", lambda st: (np.random.default_rng(1).normal(size=(len(st.timestamps), 48, 2)),
+                                                      np.ones((len(st.timestamps), 48), bool)))
+    mp.setattr(keypoints2d, "normalise", lambda p, v, y_down: p)
+    mp.setattr(composition_v2, "predicted_seconds", lambda d, t: 1.)
+
+
+def stored_row(plan_frames=CF, wrist=1.5):
+    import round15_compose_eval as ce
+    segments = [dict(word=w, reason="sign-fitted", cached=True) for w in ("A", "B")]
+    plan = dict(frames=CF, fit="pad", overlong=False, round20=ce.clip_round20(FP, segments), predicted=dict(frames=plan_frames, fit="pad"))
+    return dict(clip=1, sign="s1", plans={"core_crossfade": plan}, frames_reference=CF,
+                motion={"core_crossfade": dict(seconds=CF / 24., wrist_speed=1.5), X.FORM: dict(seconds=CF / 24., wrist_speed=wrist)},
+                likelihood={X.FORM: [0., 0., 0.]})
+
+
+def compose_one(row) -> dict:
+    """One draw of two clips (one without words) through ``Composer.compose_draw``, the official arm, against ``row``."""
+    comp = object.__new__(X.Composer)
+    settings = dict(core_margin=.1, round20=dict(core_squeeze_cap=None, word_cache=dict(key="k/index.json", sha256="a" * 64, draw=9)))
+    shard = json.dumps(dict(settings=settings, clips=[dict(clip=0, sign="s0", plans={}, motion={}, frames_reference=CF), row])).encode()
+    index = json.dumps(dict(entries=[dict(entry=w, chosen={"16": dict(state_key=f"st/{w}")}) for w in ("A", "B")])).encode()
+    comp.__dict__.update(store=types.SimpleNamespace(get=lambda key: index), line=lambda d, a: X.run_line("k/index.json", "a" * 64, a),
+                         shard=lambda d, a: shard, log=lambda line: None, arms=("official",), cache_draw=True, signs=["s0", "s1"],
+                         val=[dict(sign="s0"), dict(sign="s1")], jobs=[None, dict(words=["A", "B"])], ref_frames=[CF, CF],
+                         seconds=[CF / 24.] * 2, texts=["", "a b"], duration=None, model=None, vocab=None, fractions=None, corpora=())
+    with pytest.MonkeyPatch.context() as mp:
+        composer_stand_ins(mp)
+        return comp.compose_draw(9)
+
+
+def test_the_composer_proves_plan_and_motion_against_the_stored_row():
+    out = compose_one(stored_row())
+    assert out["checks"]["official"] == dict(clips_equal=1, empty=1)
+    o = out["arms"]["official"]
+    assert list(o["offsets"]) == [0, 0, CF] and list(o["empty"]) == [True, False] and np.isfinite(o["seam"][1])
+    for row, what in ((stored_row(plan_frames=CF + 1), "plan"), (stored_row(wrist=1.6), "motion_predicted"),
+                      (dict(stored_row(), frames_reference=CF + 1), "frames_reference")):
+        with pytest.raises(SystemExit, match=f"differs from W5's stored row \\({what}\\)"):
+            compose_one(row)
+    bad = stored_row()
+    bad["motion"]["core_crossfade"]["wrist_speed"] = 1.4
+    with pytest.raises(SystemExit, match="motion_true"):
+        compose_one(bad)
+
+
+def test_the_composer_refuses_a_c00_record():
+    import round20_lib
+    from signtranslator.data_engineering import corpus_manifest
+    from signtranslator.generation import compositional
+
+    def stop(*a, **k):
+        raise RuntimeError("past the record checks")
+    for records, expected in (([dict(sign="a", signer_component="c01"), dict(sign="b", signer_component="c00")], SystemExit),
+                              ([dict(sign="a", signer_component="c01")], RuntimeError)):
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr(X, "pinned", lambda store, key, sha: json.dumps(dict(set="D20")).encode())
+            mp.setattr(corpus_manifest, "load_manifest", lambda path, expected_sha256=None: None)
+            mp.setattr(round20_lib, "load_sentence_set", lambda d20, manifest, key, sha: records)
+            mp.setattr(compositional, "isolated_corpora", stop)
+            with pytest.raises(expected) as caught:
+                X.Composer(None, lambda d, a: X.run_line("k", "a" * 64, a), lambda d, a: b"")
+            if expected is SystemExit:
+                assert "c00" in str(caught.value)
+
+
+def test_the_verdict_refuses_statistics_of_other_code(world, monkeypatch):
+    store = world
+    store.put(X.PLAN_KEY, X.dumps(X.make_plan(store)))
+    monkeypatch.setattr("train_text_to_motion.make_store", lambda spec: store)
+    for change, match in ((dict(code_digest="0" * 64), "other code"), (dict(plan_sha256="0" * 64), "another plan"),
+                          (dict(bootstrap=200), "resamples"), (dict(seed=1), "resamples")):
+        stats = dict(code_digest=X.code_digest(), plan_sha256=X.sha256(store.get(X.PLAN_KEY)), bootstrap=X.BOOT, seed=X.SEED, **{})
+        stats.update(change)
+        store.s3.objects.pop(X.STATISTICS_KEY, None)
+        store.put(X.STATISTICS_KEY, X.dumps(stats))
+        with pytest.raises(SystemExit, match=match):
+            X.main(["verdict"])
+    assert not store.exists(X.VERDICT_KEY)
+
+
 # ---- mutants of the decision code: each must break the battery --------------------------------------------------------------------
 
 MUTANTS = [
@@ -546,7 +719,19 @@ MUTANTS = [
     ("SEED = 0\n", "SEED = 1\n"),
     ("    rng = np.random.default_rng(seed)\n    draws = rng.integers(0, S, (boot, S))", "    rng = np.random.default_rng(seed + 1)\n    draws = rng.integers(0, S, (boot, S))"),
     ("    if stats.get(\"bootstrap\") != BOOT or stats.get(\"seed\") != SEED:", "    if False:"),
-    ("    if store.exists(MARKER_KEY) or store.exists(STATISTICS_KEY):", "    if store.exists(STATISTICS_KEY):"),
+    ("    if store.exists(STATISTICS_KEY):\n        raise SystemExit(f\"{STATISTICS_KEY} stands", "    if False:\n        raise SystemExit(f\"{STATISTICS_KEY} stands"),
+    ("        if marker.get(\"code_digest\") != code_digest() or marker.get(\"plan_sha256\") != plan_sha:", "        if False:"),
+    ("    if P.peak_rss_bytes() + OUTCOME_HEADROOM > RSS_CAP:", "    if P.peak_rss_bytes() > RSS_CAP:"),
+    # the review's survivors of 9e8bf58 (G20, G21, G23, G26)
+    ("                same = dict(plan=normal(plan) == normal((row[\"plans\"] or {}).get(VARIANT)),", "                same = dict(plan=True,"),
+    ("                            motion_predicted=normal(mp) == normal(row[\"motion\"].get(FORM)),", "                            motion_predicted=True,"),
+    ("    if stats.get(\"code_digest\") != code_digest() or stats.get(\"plan_sha256\") != sha256(store.get(PLAN_KEY)):",
+     "    if stats.get(\"plan_sha256\") != sha256(store.get(PLAN_KEY)):"),
+    ("        if any(r.get(\"signer_component\") == \"c00\" for r in self.val):", "        if False:"),
+    ("                            motion_true=normal(mt) == normal(row[\"motion\"].get(VARIANT)),", "                            motion_true=True,"),
+    ("                            frames_reference=self.ref_frames[i] == row[\"frames_reference\"])", "                            frames_reference=True)"),
+    ("        if ok.sum() < 3:", "        if ok.sum() < 2:"),
+    ("KEPT_ROW_FIELDS = (\"clip\", \"sign\", \"plans\", \"motion\", \"frames_reference\")", "KEPT_ROW_FIELDS = (\"clip\", \"sign\", \"plans\", \"motion\", \"frames_reference\", \"likelihood\")"),
     ("spot.append(rg[p, np.arange(len(cols))] - np.nanmean(rg, 0))", "spot.append(rg[p, np.arange(len(cols))] - np.nanmin(rg, 0))"),
     ("return bleu_from_stats(A) - float(np.mean([bleu_from_stats(b) for b in B]))", "return bleu_from_stats(A) - float(np.min([bleu_from_stats(b) for b in B]))"),
     ("M = np.nanmean(np.stack([pair_b[i] / mb, pair_h[i] / mh]), 0)", "M = np.nanmean(np.stack([pair_b[i] / mb, pair_h[i]]), 0)"),
@@ -567,6 +752,7 @@ def battery(mod) -> bool:
         test_consensus_picks_the_lowest_and_the_first_on_a_tie()
         test_bleu_and_spotting_follow_the_pick()
         test_consensus_is_phase3s_distance_per_group()
+        test_shard_rows_keep_no_outcome()
         store = r2_store()
         with pytest.MonkeyPatch.context() as mp:
             mp.setattr(mod.WB, "RATER_EXPORT_SHA", put_world(store))
@@ -576,11 +762,23 @@ def battery(mod) -> bool:
                                                          bootstrap=200, seed=0)))
             mp.setattr("train_text_to_motion.make_store", lambda spec: store)
             assert refuses(lambda: mod.main(["verdict"]), "resamples")
+            store.s3.objects.pop(mod.STATISTICS_KEY)
+            store.put(mod.STATISTICS_KEY, mod.dumps(dict(code_digest="0" * 64, plan_sha256=mod.sha256(store.get(mod.PLAN_KEY)),
+                                                         bootstrap=mod.BOOT, seed=0)))
+            assert refuses(lambda: mod.main(["verdict"]), "other code")
+            assert refuses(lambda: mod.run_read(store, {}, Path("/nonexistent-l23"), composer_factory=FakeComposer), "first read stands")
             fresh = r2_store()
-            fresh.put(mod.MARKER_KEY, b"{}")
-            assert refuses(lambda: mod.run_read(fresh, {}, Path("/nonexistent-l23"), composer_factory=FakeComposer), "first read stands")
+            fresh.put(mod.PLAN_KEY, b"{}")
+            fresh.put(mod.MARKER_KEY, mod.dumps(dict(code_digest="0" * 64, plan_sha256=mod.sha256(b"{}"))))
+            assert refuses(lambda: mod.run_read(fresh, {}, Path("/nonexistent-l23"), composer_factory=FakeComposer), "other code")
+            mp.setattr(mod.P, "peak_rss_bytes", lambda: mod.RSS_CAP)
+            assert refuses(mod.check_headroom, "headroom") or refuses(mod.check_headroom, "below the 4 GB cap")
+            mp.setattr(mod.P, "peak_rss_bytes", lambda: 0)
+            mod.check_headroom()
+        test_the_composer_proves_plan_and_motion_against_the_stored_row()
+        test_the_composer_refuses_a_c00_record()
         return True
-    except (AssertionError, SystemExit):
+    except (Exception, SystemExit, pytest.fail.Exception):   # a failed expectation, a refusal, a pytest.raises miss (the code itself passes)
         return False
     finally:
         X = saved
