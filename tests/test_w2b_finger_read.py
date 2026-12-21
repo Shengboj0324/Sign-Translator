@@ -39,12 +39,20 @@ def test_a_read_needs_the_declared_rule(tmp_path):
     assert X.check_declared(hashlib.sha256(rule.read_bytes()).hexdigest(), rule=rule) == hashlib.sha256(rule.read_bytes()).hexdigest()
 
 
-def test_the_committed_rule_is_not_yet_declared_and_names_its_figures():
+def test_the_committed_rule_is_declared_or_not_yet_and_names_its_figures():
     text = X.RULE.read_text()
     head = text[:4000]
-    assert "\nStatus: not yet declared.\n" in head and "draft" not in head.lower()
-    with pytest.raises(SystemExit, match="not yet declared"):
-        X.check_declared(hashlib.sha256(text.encode()).hexdigest())
+    sha = hashlib.sha256(text.encode()).hexdigest()
+    assert "draft" not in head.lower()
+    if "\nStatus: not yet declared.\n" in head:                     # before the declaration: a full read refuses
+        assert X.declared_time(X.RULE) is None
+        with pytest.raises(SystemExit, match="not yet declared"):
+            X.check_declared(sha)
+    else:                                                           # after it: exactly one stamp, accepted only with its own SHA
+        assert "not yet declared" not in head.lower() and len(X.DECLARED_LINE.findall(head)) == 1
+        assert X.check_declared(sha) == sha
+        with pytest.raises(SystemExit):
+            X.check_declared("0" * 64)
     assert X.SET_SHA in text and "49ce09bc" in text and X.W5_DECLARED.startswith("49ce09bc")
     for figure in ("−0.015 nats", "0.025/2", "−0.02", "0.85", "5 Hz, 4th order", "1.9 Hz, 1st order", "9 to 32", "1e-3", "10,000"):
         assert figure in text, figure
@@ -396,7 +404,11 @@ def test_the_verdict_records_w5s_stored_time_and_the_declaration(tmp_path):
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", plan["w5_verdict"]["last_modified"])
     rule = tmp_path / "rule.md"
     rule.write_text("# rule\n\n**Declared 2026-12-21 22:10 UTC** by the coordinator.\n")
-    assert X.declared_time(rule) == "2026-12-21 22:10 UTC" and X.declared_time(X.RULE) is None
+    assert X.declared_time(rule) == "2026-12-21 22:10 UTC"
+    committed = X.declared_time(X.RULE)                          # None before the declaration, its stamp after
+    head = X.RULE.read_text()[:4000]
+    assert (committed is None and "not yet declared" in head) or (
+        committed is not None and re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC", committed) and "not yet declared" not in head.lower())
     out = decide(boot=50)
     assert "declared_utc" in out["rule"] and out["rule"]["declared_sha256"] == DECLARED
 
