@@ -95,6 +95,9 @@ W2B_VERDICT = f"{O}/round20/w2b-fingers/verdict.json"
 W2B_RULE_SHA = "f83f419c983b890387b96bb34861aa05b43da82bbfc6f5d040f506bce4f637a5"      # reports/w2b_finger_rule.md, declared 12-21 10:52 UTC
 CONSENSUS_VERDICT = f"{O}/round20/levers23-w5/verdict.json"
 CONSENSUS_DECLARED = "913593177629f5adc04aca2781d4e3c1fec466de"                     # plan commit 9135931, levers 2 and 3 declared
+# The reviewed levers-2/3 script (scripts/lever23_w5_read.py at main 1d1ca95, two independent reviews): its code digest. The re-read runs
+# from a frozen worktree at that commit, so a version changed after review cannot write a verdict this plan accepts (rule B3).
+CONSENSUS_REVIEWED_DIGEST = "32ad6947de290e7846ecbcd7670033406f5d13ca3a0c3c0d946157c5fc48a332"
 CONSENSUS_OUTCOMES = ("candidate", "closed", "unresolved")
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 A10_CACHE = (f"{O}/round20/phase-a/cache-w14b-r10/index.json", "d316d544b3a76099e6b5960a8c521ec57aa232f583379b09043b8ec17fc9756a")
@@ -395,6 +398,8 @@ def consensus_lever(verdict: dict | None, base: str) -> bool:
         raise SystemExit(f"{CONSENSUS_VERDICT} is not the declared levers-2-and-3 re-read")
     if not SHA256.match(str(verdict.get("code_digest") or "")):
         raise SystemExit(f"{CONSENSUS_VERDICT} names no code digest: the script that wrote it cannot be named (B3)")
+    if verdict["code_digest"] != CONSENSUS_REVIEWED_DIGEST:
+        raise SystemExit(f"{CONSENSUS_VERDICT} was written by code other than the reviewed levers-2/3 script (B3)")
     if verdict.get("decision_arm") != base:
         raise SystemExit(f"the consensus re-read decided on {verdict.get('decision_arm')!r}, not this base {base!r}")
     if verdict.get("void"):

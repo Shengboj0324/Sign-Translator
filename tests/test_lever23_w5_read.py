@@ -523,6 +523,10 @@ def test_stacked_reads_the_verdict(world, tmp_path, monkeypatch):
     store = world
     plan, payload, _, _ = read(store, tmp_path)
     v = json.loads(X.dumps(X.make_verdict(plan, payload)))
+    monkeypatch.setattr(SR, "CONSENSUS_REVIEWED_DIGEST", "c" * 64)      # a verdict from code other than the reviewed script is refused
+    with pytest.raises(SystemExit, match="reviewed levers-2/3 script"):
+        SR.consensus_lever(v, "v2")
+    monkeypatch.setattr(SR, "CONSENSUS_REVIEWED_DIGEST", v["code_digest"])
     assert v["lever2"]["outcome"] == "candidate" and SR.consensus_lever(v, "v2") is True
     void = json.loads(X.dumps(X.make_verdict(plan, dict(payload, void_reasons=["draw 9 v1: another clip set"]))))
     assert void["void"] and SR.consensus_lever(void, "v2") is False

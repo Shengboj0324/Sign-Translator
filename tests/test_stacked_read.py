@@ -97,7 +97,7 @@ def w2b(adopted="E", base="v1", void=False, sha=None):
     return dict(kind="w2b-finger-read-verdict", declared_rule_sha256=sha or X.W2B_RULE_SHA, base_arm=base, adopted=adopted, void=void)
 
 
-def cons(outcome="candidate", base="v1", void=False, declared=None, digest="c" * 64):
+def cons(outcome="candidate", base="v1", void=False, declared=None, digest=X.CONSENSUS_REVIEWED_DIGEST):
     out = dict(kind="levers23-w5-verdict", declared=declared or X.CONSENSUS_DECLARED, decision_arm=base, void=void, lever2=dict(outcome=outcome),
                code_digest=digest)
     return {k: v for k, v in out.items() if v is not None}
@@ -909,3 +909,10 @@ def test_plan_preflight_and_upload_through_a_real_r2store(tmp_path, monkeypatch)
     store.put("D/void/draw209-x.json", b"{}")
     with pytest.raises(SystemExit, match="voided"):
         X.run_preflight(types.SimpleNamespace(**dict(vars(ns), out_dir=str(tmp_path / "o2"))))
+
+
+def test_the_consensus_verdict_must_come_from_the_reviewed_script():
+    assert X.SHA256.match(X.CONSENSUS_REVIEWED_DIGEST)
+    assert X.consensus_lever(cons(), "v1") is True
+    with pytest.raises(SystemExit, match="reviewed levers-2/3 script"):
+        X.consensus_lever(cons(digest="c" * 64), "v1")
