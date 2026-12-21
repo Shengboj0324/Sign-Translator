@@ -198,7 +198,7 @@ Three non-rater D20 sentences, chosen on generated finger speed (one fast, two a
 - 220, "Tip number one, for determining your signature scent.", 69 frames;
 - 226, "From the side, squat and hop, squat and hop.", 78 frames.
 
-**How they were rendered.** `render_avatar.py` unchanged (EEVEE, its own render-side filter included), one at a time under `nice`, from commit RENDER_COMMIT. Each sentence has three versions:
+**How they were rendered.** `render_avatar.py` unchanged (EEVEE, its own render-side filter included), one at a time under `nice`, from commit ef893f8. All nine share one render-settings hash, `cef9b5ee…`. Each sentence has three versions:
 - `before`: the official state;
 - `edge`: E;
 - `after`: W.
@@ -215,10 +215,19 @@ Finger speed as drawn (rad/s, after the renderer's filter, from each `verificati
 | 220 | before | 1.40 | 2.46 | 2.6 | 5.5 | 45 / 55 |
 | 220 | E | 1.24 | 2.18 | 2.0 | 4.3 | 46 / 56 |
 | 220 | W | 0.72 | 1.22 | 1.3 | 2.9 | 43 / 52 |
+| 226 | before | 1.85 | 1.23 | 6.3 | 2.1 | 52 / 47 |
+| 226 | E | 1.64 | 1.15 | 3.9 | 2.0 | 53 / 47 |
+| 226 | W | 1.02 | 0.74 | 2.5 | 1.8 | 46 / 42 |
 
-RENDER_TABLE_226
+**Reading.** As drawn, W lowers finger speed by 33–51% and E by 7–16%. W also narrows the finger range by up to 12%, so its calmer hands come partly from smaller handshape excursions. E's visual change is small because the renderer already filters fingers lightly.
 
-**R2 keys** (write-once): RENDER_KEYS
+
+**R2 keys.** Write-once, all under `acquisition/2026-10-17-v1/youtube-asl-v1/round20/noise/`:
+- `INDEX.json`: states, hashes and drawn speeds;
+- `{410,220,226}-{before,edge,after}/avatar.mp4` and `verification.json`;
+- `states/{clip}-{kind}.npz`.
+
+**Local previews** (before | E | W side by side, 256 px panels): `/private/tmp/claude-501/s/211360666117/scratchpad/w2b/renders/previews/{410,220,226}-before-edge-after.mp4`.
 
 ## 6. What this changes
 
