@@ -202,26 +202,26 @@ Levels: mono nearest 2.653 / +0.0410; mono round trip 2.391 / +0.0242; two-view 
 - v1 (2e3ded3f), parent and mirror checkpoints as in `scripts/w3_read.py`.
 - Never C20, the reserve, How2Sign test or c00. ASL Citizen and STEM Wiki are refused by name.
 
-**Code to build** (not written; needs line-by-line review and an independent reviewer before any pod, per the project rules):
-- `scripts/tok_rt_read.py`: subcommands `stored-check | inputs | smoke | build | read | control | merge | check`. It reuses `path_read.py`'s read and merge, `tok_v1.cap_form`, `parent_controls`' oracle builder (with a `round_trip=none|neutral|nearest` switch and a `--length predicted|true` switch), and `w3_read.py`'s three-instrument loop.
-- Job file `runpod/fleet/tok_rt_read.sh`, modelled on `w3_read.sh`: v1 first, budget guard, write-once outputs under `round20/tok-rt-read/`, and `TOKRT_DECLARED` set to the SHA-256 of the committed rule file `reports/tok_rt_read_rule.md`.
+**Code** (built on its own branch; needs line-by-line review and an independent reviewer before any pod, per the project rules):
+- `scripts/tok_rt_read.py`: subcommands `stored-check | inputs | preflight | build | read | control | start | merge | verdict | check | upload | upload-log | first-forms | recover`. It reuses `path_read.py`'s read, `tok_v1.cap_form`, `parent_controls`' oracle builder (nearest, round-trip and no-quantiser fills; predicted and true length) and `w3_read.py`'s three-instrument loop and controls.
+- Job file `runpod/fleet/tok_rt_read.sh`, modelled on `w3_read.sh`: v1 first, budget guard, write-once outputs under `round20/tok-rt-read/`, and `TOK_DECLARED` set to the SHA-256 of the committed rule file `reports/tok_rt_rule.md`.
 
 **Commands** (after code review, the rule committed and the clock-stamped declaration):
 
 ```
-# local (Mac, nice, 1 BLAS thread)
-python scripts/tok_rt_read.py stored-check          # pins: path-read R1/R2, tok-probes v0/v1, parent-controls O4 draws 1-4, a10, a4
-python scripts/tok_rt_read.py smoke --clips 5        # c02 train clips only, CPU, every form and instrument
-# pod
+# local (Mac, nice, 1 BLAS thread): read-only, every pin and stored figure
+python scripts/tok_rt_read.py stored-check
+# pod: the smoke alone (5 c02 train clips, and the first 5 D20 sentences' stored words, through every build, form and instrument)
 cd ~/.sign-translator-ops && GPU_STRICT=1 GPU="NVIDIA L40S" DISK=100 BAD_DCS="US-NC-1 US-MO-1" DCS="SECURE: COMMUNITY:" \
   bash run_job_pod.sh tok-rt-smoke "SMOKE=1 bash runpod/fleet/tok_rt_read.sh"
+# pod: the smoke, then D20 under the declared rule
 cd ~/.sign-translator-ops && GPU_STRICT=1 GPU="NVIDIA L40S" DISK=100 BAD_DCS="US-NC-1 US-MO-1" DCS="SECURE: COMMUNITY:" \
-  bash run_job_pod.sh tok-rt-read "TOKRT_DECLARED=<sha256 of reports/tok_rt_read_rule.md> bash runpod/fleet/tok_rt_read.sh"
+  bash run_job_pod.sh tok-rt-read "TOK_DECLARED=<sha256 of reports/tok_rt_rule.md> bash runpod/fleet/tok_rt_read.sh"
 ```
 
 **Cost.**
 - About 34 built forms (3 real mono, 4 draws × 6 oracle, 2 composition, plus controls), each built once at about 55–60 s on GPU (path-read pace). About 100 reads at about 35 s across the three instruments. Word-clip fetch and caching takes about 20 min.
-- Total about 2–2.5 h on one L40S, about **$2–3** at $0.86–1.11/h. With `BUDGET_SECONDS` 3 h plus a 1 h read timeout, the worst case is about $4.5 (≤ $5/h, a single pod).
+- Total about 2–2.5 h on one L40S, about **$2–3** at $0.86–1.11/h. With `BUDGET_SECONDS` 3 h, a 1 h read timeout and the per-step timeouts after it, the true worst case is about 4.5–5 h, about $5.00–5.55 (≤ $5/h, a single pod); `reports/tok_rt_rule.md` has the build's measured estimate.
 
 **Power.** The per-clip SD of the mono likelihood difference is 0.104 nats, so the 95% half-width on 500 clips is about 0.009 nats. A true loss of 0.015 nats has its upper bound below 0 about 90% of the time.
 
