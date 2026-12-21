@@ -11,7 +11,7 @@
 ### Run
 
 ```bash
-# once: the project environment, Blender 5.2 at /Applications/Blender.app, and read access to the project's store
+# once: the project environment, Blender 5.3.0 at /Applications/Blender.app (the configuration pins the version), and read access to the project's store
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
 nice python scripts/rc_translate.py "Where can I buy a train ticket?" --out ticket.mp4
 ```

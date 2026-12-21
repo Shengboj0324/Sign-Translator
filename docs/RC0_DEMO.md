@@ -1,6 +1,6 @@
 # RC0 demo set
 
-There are eight sentences, rendered with the official configuration (`configs/rc0/official.json`) at commit 4ec2730.
+There are eight sentences, rendered with the official configuration (`configs/rc0/official.json`, its earlier file `a2542a1a…`, before the pins were added) at commit 4ec2730.
 The machine-readable set is `configs/rc0/demo_set.json`, and the tool is `scripts/rc0_demo.py`.
 
 ## The rule, fixed before any demo render
@@ -50,6 +50,33 @@ section 6, and the set wasn't chosen to hide them.
   of bytes and SHA-256. `INDEX.json` at the prefix lists the set (sha `7f6588af…`, 566 objects).
 - **In the repository:** only small contact sheets (four frames each), in `docs/figures/rc0-demo/`. These are rendered
   avatar images, with no video of a real person.
+
+## Which code made the stored records
+
+| Commit | What it is | Code digest (`provenance.code_digest`) | Render code digest |
+|---|---|---|---|
+| `4ec2730` | Rendered the demo; every stored record names it, clean | `07977272…` | `5c77d1e4…` |
+| `1b8c398` | Reviewed; differs by one docstring line | `a7f4209e…` | `86d75b75…` |
+| `ce243d1` | Review fixes: checks and pins only | `4427a30d…` | `9bbc23e7…` |
+
+**Why `4ec2730` and `1b8c398` differ.** The only change is one docstring line in `scripts/round20_word_cache.py`
+(`sample_entry`), so that a source-scan test passes:
+
+```
+-    ``rc_translate.py`` for an entry no stored cache holds."""
++    the release candidate entry point (scripts/rc_*.py) for an entry no stored cache holds."""
+```
+
+**After the review fixes.** `ce243d1` adds checks and pins only. `official.json` gained pin fields, so its file hash in
+the stored records (`a2542a1a…`) is the earlier file's. At `ce243d1`, all eight demo states were recomposed with
+`--no-render`, and all eight have the stored SHA-256. *ticket* was generated again on CPU under the new cache key and came
+out identical.
+
+**The stored note.** `…/rc0-demo/NOTE-2026-12-21-commits.json` (sha `da466220…`) records this, written once next to
+`INDEX.json`, which is unchanged.
+
+**The CPU-generated word.** *ticket*, generated on the Mac at `4ec2730` (sample 13, sha `518079b0…`), is archived with its
+row and recipe under `…/rc0-demo/new-2/generated-words/` (written once, with its own `INDEX.json`).
 
 **Timing.** Each sentence took 20–26 s end to end on the Mac, one at a time under `nice`. The one uncached word,
 *ticket*, took 39 s to generate on CPU on the first run, and was cached for the second.

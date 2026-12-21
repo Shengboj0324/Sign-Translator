@@ -6,8 +6,17 @@ research-only or non-commercial terms, and the weights are not released.
 
 Every number in this card is copied from a recorded read. The source is named beside it: a section of
 [`NEXT_PHASE_PLAN.md`](NEXT_PHASE_PLAN.md) (by its heading and time), a committed report in `reports/`, or the
-[README](../README.md). Nothing here is newly measured except the speed figures in section 7, which come from this
-build's own runs.
+[README](../README.md).
+
+**Measured for this build** (2026-12-21, on the Mac; not reads of any declared rule):
+- the speeds and memory in section 7;
+- `verify` rebuilding 260 of 260 stored official export states with identical SHA-256;
+- the 1,030 stored words: the union of the two word caches' entries (705 and 894), whose 569 shared entries hold the
+  same chosen sample;
+- the CPU-against-GPU difference of about 1e-3 for a locally generated word. This was a one-off probe: two entries
+  (*answer*, *bad*), sample 0 regenerated on CPU, largest absolute difference per channel 2e-5 to 1.9e-3, same frame
+  count, different SHA-256;
+- the installed Blender, 5.3.0 (build 02f0899d78e3), which every RC0 render records.
 
 ## 1. What the system does
 
@@ -22,8 +31,10 @@ avatar. It writes a JSON record with the configuration, its hashes, the model id
    16"; README section 4.4). For 1,030 entries the chosen sample is stored. Any other word is generated on the Mac's CPU
    with the same recipe.
 3. **Composition.** Each clip is cut to its sign core (sign-fitted cores, margin 0.1 s). The cores are crossfaded into
-   one sentence whose length a text-only model predicts: `seconds = -0.083 + 0.3691 x tokens`, fitted on 18,289
-   How2Sign train records (plan, "Phase a10 declared", 2026-10-31 23:47 UTC).
+   one sentence whose length a text-only model predicts: `seconds = max(-0.083 + 0.3691 x tokens, 0.5)`, a least-squares
+   fit on 18,289 How2Sign train records with a 0.5 s floor (`reports/round20_dev.md`, line 148; the pin
+   `--expect-duration-model=-0.083,0.3691,18289` is in plan, "Rater read 1: tool fixes and the official arm's export",
+   2026-11-02 21:17 UTC).
 4. **Avatar.** The motion is retargeted onto a MakeHuman rig and rendered headless in Blender (EEVEE, 768 px, one fixed
    front camera). See [`AVATAR_RENDER.md`](AVATAR_RENDER.md).
 
@@ -52,11 +63,12 @@ section 5). The corpora, their use here, and their terms:
 |---|---|---|---|
 | How2Sign | Generator, tokenizer, the duration model, sentence evaluation | CC BY-NC 4.0 (README section 13) | Non-commercial |
 | YouTube-ASL | Generator, tokenizer | ID list and annotations CC BY 4.0; the videos stay under YouTube's Terms of Service | Videos and features are not redistributed |
-| ASLLRP DAI 2: ASLLVD, RIT, continuous signing | Generator, the stage-2 timing model, word cores | ASLLRP Sign Bank Data Terms of Use; written permission for non-commercial release of weights, with attribution wording still awaiting ASLLRP's review ([`releases/research-v2b-planner-v2.MODEL_CARD.md`](../releases/research-v2b-planner-v2.MODEL_CARD.md)) | Research and non-commercial |
+| ASLLRP DAI 2: ASLLVD, RIT, continuous signing | Generator, the stage-2 timing model, word cores | ASLLRP Sign Bank Data Terms of Use. Permission granted on 2026-10-23 for an earlier release (the planner build in [`releases/research-v2b-planner-v2.MODEL_CARD.md`](../releases/research-v2b-planner-v2.MODEL_CARD.md)): non-commercial release of weights trained in part on ASLLRP/DAI 2, on condition that ASLLRP reviews the attribution wording first. Whether it covers this generator has not been asked | Research and non-commercial |
 | WLASL | Generator, recogniser | Research terms | Research only |
 | One further lexical corpus | Generator, recogniser | Not named here pending approval under its terms (README section 5) | Research only |
-| ASL Citizen | **Recogniser v3d only**, which chooses each word's best of 16 | Consent covers sign language recognition; a release needs written permission | Research only. Using a model trained on it to choose generated words is on the consent list for review once the model is finished (plan, "Consent finding", 2026-10-31 22:36 UTC, superseded the same night by the owner's decision) |
-| ASL STEM Wiki, 2M-Flores-ASL | Instruments only, never the generator | Microsoft Research License (STEM Wiki); CC BY-SA 4.0 (2M-Flores) | Research only |
+| ASL Citizen | **Recogniser v3d only**, which chooses each word's best of 16 | Microsoft Research Licence Terms: non-commercial research only, no distribution of the data or modifications, use consistent with the consent (plan, source table near its start) | Research only. Using a model trained on it to choose generated words is on the consent list for review once the model is finished (plan, "Consent finding", 2026-10-31 22:36 UTC, superseded the same night by the owner's decision) |
+| ASL STEM Wiki | Instruments only, never the generator (README section 5) | Not restated here | Research only |
+| 2M-Flores-ASL | Held-out instrument domain only | CC BY-SA 4.0, as its manifest records it (`reports/instrument_v2_dev.md`, line 133) | Share-alike |
 
 **Plainly:** this system rests on research-only and non-commercial data. The weights are **not released**, and the code
 is Apache-2.0. Video of real people stays in private storage and is never redistributed. The demo videos show only the
@@ -86,15 +98,17 @@ length**, the length of the real recording:
 | Minus the same words shuffled | +0.609 [+0.262, +0.948] |
 | Minus other sentences' words | +1.238 [+0.89, +1.567] |
 | Likelihood above blank (real: +0.3102) | +0.0765 [+0.0525, +0.099] |
-| Wrist speed, against real | 2.64× |
+| Wrist speed against real, true length (measured on motion, no rater) | 2.64× |
 
 Milestone M1 (2.55) was **not met**, and there was no retry.
 
 **What RC0 actually ships is predicted timing, which reads lower.** A deployed system can't know the recording's
 length, so RC0 uses the predicted length. On D20, predicted timing reads about **0.3–0.4 BLEU lower** than true length:
 A5's form gives 2.402 at predicted timing against 2.780 at true length, a mean over 8 draws
-(`reports/phase3_research.md`). The official form itself read 1.985 [1.615, 2.359] at predicted length on D20, against
-2.328 at true length (README section 1 and section 7.2). C20 has **not** been read at predicted timing. Predicted lengths
+(`reports/phase3_research.md`). The README's 2.855 [2.371, 3.283] for the same form at true length (README section 7.2) is
+its first draw alone (plan, "A3 generated, top 10: passes its rule", 2026-11-01 06:33 UTC); 2.780 is the mean of the eight draws (plan,
+"A5 result: added words not confirmed over eight draws", 2026-11-01 21:03 UTC), so the gap on eight draws is 0.38, not 0.45. The official form itself read 1.985
+[1.615, 2.359] at predicted length on D20, against 2.328 at true length (README section 1 and section 7.2). C20 has **not** been read at predicted timing. Predicted lengths
 run 1.198× the true length, pooled (`reports/phase3_research.md`).
 
 **Limits of these numbers:**
@@ -104,10 +118,11 @@ run 1.198× the true length, pooled (`reports/phase3_research.md`).
   not the official arm). Much of the score is the instrument recognising English order, not signed content.
 - **A still pose reads close.** A still frame of a real clip reads 2.22 on v1 (same section), so BLEU near 2.4 is weak
   evidence on its own.
-- **Wrists move 2.00× real speed.** On D20, at predicted timing, the official form's wrists move 2.00× [1.93, 2.09] the
-  real signers' speed (`reports/w5_wrist_split.md`). The release bar asks for speed inside the real-signer span
-  (README section 6). Most of the excess comes from the generated words themselves (1.48×) and from word cores squeezed
-  in time (1.44×).
+- **Wrists: measured at 2.00× real speed.** On D20, at predicted timing, the official form's wrists were measured at
+  2.00× [1.93, 2.09] the real signers' speed (`reports/w5_wrist_split.md`). That is a motion measurement, not a judgement
+  of signing. The release bar's wrist condition (inside the real-signer span, README section 6) is therefore failed. Its
+  comprehension conditions are **unmeasured**, not passed or failed. Most of the excess comes from the generated words
+  themselves (1.48×) and from word cores squeezed in time (1.44×).
 - **Vocabulary covers 57.7% of content words.** The r10 vocabulary signs 57.7% of D20's content (non-stop) tokens, and
   57.9% on 1,534 val sentences outside C20 and the reserve. 81% of sentences lose at least 30% of their content words
   (`reports/phase3_coverage_and_tokenizer.md`).
@@ -158,9 +173,21 @@ sentence whose words are all stored takes about 20–28 s end to end, and each u
 
 ## 8. Pluggable configuration
 
-`configs/rc0/official.json` pins every input by SHA-256: the vocabulary mix, the stage-2 model (`42389ca4…`), the
-duration fit, the W14b checkpoint (`0a689471…`), recogniser v3d (`0c6c10e2…`) and the two word caches (D20's and the
-1,000's).
+**Official means pinned.** A configuration is official only if its canonical SHA-256 is the one in the code
+(`OFFICIAL_CONFIG_SHA256`, `1e17296b…`). Any other file, including one that says `"status": "official"`, runs only with
+`--allow-candidate`, is recorded as a candidate, and is refused by `verify`.
+
+What `configs/rc0/official.json` pins, and when each pin is checked:
+
+| Pin | Kind | Checked |
+|---|---|---|
+| Vocabulary mix (`ccfd10b8…`) | SHA-256 | When the bundle is built |
+| Stage-2 model (`42389ca4…`) | SHA-256 of the fitted model | When built and every time the bundle loads |
+| Duration fit | Coefficients and record count (-0.083, 0.3691, 18,289), not a hash | When built and every time the bundle loads |
+| Word caches (D20's `d316d544…`, the 1,000's `fecec2d0…`) | SHA-256, plus each cache's recipe settings | When the bundle is built; each stored word by its own SHA-256 when loaded |
+| Decoder gains file (`1437b965…`) and recogniser v3d's run file (`3b50a816…`) | SHA-256 | When built, and again before any local generation |
+| W14b checkpoint (`0a689471…`), v3d checkpoint (`0c6c10e2…`), v3d labels (`4a8be70f…`), the gains actually applied | SHA-256, and equality for the gains | Only when a word is generated here. Stored words name the checkpoint by key in their cache's settings, not by hash |
+| Avatar settings without code and library versions (`f66db03e…`) and the Blender version | SHA-256 and exact string | Before every render. The full settings hash, code included, goes in each render's record |
 
 Coming changes plug in by configuration, once a declared read adopts them:
 - **W5's slower-wrist variants** (word core margin 0, optionally a core squeeze cap of 1.5 or 1.25) are in
