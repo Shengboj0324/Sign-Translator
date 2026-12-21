@@ -532,3 +532,21 @@ def test_the_letter_checks_boundaries():
     assert out["per_letter"]["a"] == 1. and out["copy_share"]["a"] == .5 and "a" not in out["passing"]
     out = letter_check(train, held, {"a": [near, far, far, far]})
     assert out["copy_share"]["a"] == .25 and "a" in out["passing"]
+
+
+def test_the_smoke_keeps_three_letters_with_two_train_clips_each(monkeypatch, tmp_path):
+    """The pod's smoke (2026-12-21 15:24) failed: the first 6 train rows were 6 letters with one clip each, and the copy threshold needs
+    a letter with two train clips. The smoke now keeps three letters with two clips each, so the full verdict path runs in the smoke."""
+    rows = [(l, dict(id=f"{l}{i}")) for l in "abcdefg" for i in range(1 if l in "abd" else 3)]
+    monkeypatch.setattr(G, "letter_records", lambda m10: {"train": rows, "heldout": rows[:2]})
+    monkeypatch.setattr(G, "manifest_at", lambda store, key: None)
+    monkeypatch.setattr(G, "open_store", lambda spec: None)
+    import s2_lib
+    monkeypatch.setattr(s2_lib, "load_states", lambda store, recs: [r["id"] for r in recs])
+    monkeypatch.setattr(G, "handshape", lambda state: [float(len(state))])
+    out = tmp_path / "lr.json"
+    assert G.run_letters_real(types.SimpleNamespace(store="x", smoke=True, output_file=str(out))) == 0
+    train = json.loads(out.read_text())["features"]["train"]
+    assert sorted(train) == ["c", "e", "f"] and all(len(v) == 2 for v in train.values())
+    from signtranslator.generation.vocabulary_expansion import copy_threshold, LETTER_CHECK
+    assert copy_threshold(train, LETTER_CHECK["copy_quantile"]) is not None

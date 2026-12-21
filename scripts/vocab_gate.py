@@ -432,8 +432,12 @@ def run_letters_real(args) -> int:
     m10 = manifest_at(store, R10)
     out = {}
     for role, rows in letter_records(m10).items():
-        if args.smoke:
-            rows = rows[:6]
+        if args.smoke:                       # 3 letters with two clips each, so the copy threshold (two train clips of a letter) exists
+            by = {}
+            for letter, r in rows:
+                by.setdefault(letter, []).append((letter, r))
+            keep = [ls[:2] for _, ls in sorted(by.items()) if len(ls) >= 2][:3]
+            rows = [x for ls in keep for x in ls] or rows[:6]
         states = load_states(store, [r for _, r in rows])
         vecs = {}
         for (letter, _), state in zip(rows, states):
