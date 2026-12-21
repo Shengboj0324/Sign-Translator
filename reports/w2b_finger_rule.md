@@ -1,6 +1,6 @@
 # W2(b): rule for the finger-filter read on W5's draws
 
-Status: not yet declared.
+**Declared 2026-12-21 10:52 UTC** by the coordinator under the owner's delegation, after three independent reviews (4b38eaf: no-go, seven fixes; 6be617a: no-go, three fixes; a0cee0a: go). W5's verdict did not exist when this line was written; no W5 draw had been read by any finger filter.
 
 The coordinator declares it under the owner's delegation, after an independent review, by replacing the status line above with the declaration line and its UTC time. The job (`runpod/fleet/w2b_finger_read.sh`) refuses a declared read until `W2B_DECLARED` is this file's SHA-256 and the status line is replaced (`tok_rt_read.check_declared`). It also refuses until W5's verdict is stored.
 
