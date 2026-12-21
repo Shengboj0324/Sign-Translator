@@ -134,7 +134,7 @@ def last_modified(store, key: str) -> str | None:
     """The stored object's LastModified time (UTC, ISO), as the store keeps it: R2's head, a directory store's file time."""
     from datetime import datetime, timezone
     if hasattr(store, "s3") and hasattr(store, "bucket"):
-        return store.s3().head_object(Bucket=store.bucket, Key=key)["LastModified"].astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        return store.s3.head_object(Bucket=store.bucket, Key=key)["LastModified"].astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")   # s3: a property (the client)
     root = getattr(store, "root", None)
     if root is not None:
         return datetime.fromtimestamp((Path(root) / key).stat().st_mtime, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")

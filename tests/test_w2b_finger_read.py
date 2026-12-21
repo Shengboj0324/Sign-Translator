@@ -971,3 +971,24 @@ def test_recovery_refuses_a_stored_control_by_other_code_and_keeps_a_stored_miss
     (tmp_path / "b" / "o" / "preflight.json").write_text(json.dumps(dict(declared_rule_sha256=DECLARED, recover=[source])))
     with pytest.raises(SystemExit, match="written by other code"):
         recover(tmp_path / "b", source, tmp_path / "b" / "o" / "preflight.json")
+
+
+def test_last_modified_reads_an_r2_store_whose_client_is_a_property():
+    """R2Store.s3 is a property returning the boto3 client (not a method): calling it raised TypeError on the pods' plan step."""
+    from datetime import datetime, timezone
+
+    class Client:
+        def head_object(self, Bucket, Key):
+            assert (Bucket, Key) == ("bkt", "some/key")
+            return {"LastModified": datetime(2026, 12, 22, 1, 2, 3, tzinfo=timezone.utc)}
+
+    class R2Like:
+        bucket = "bkt"
+
+        @property
+        def s3(self):
+            return Client()
+
+    assert X.last_modified(R2Like(), "some/key") == "2026-12-22T01:02:03Z"
+    from signtranslator.data.text_motion_dataset import R2Store
+    assert isinstance(R2Store.__dict__["s3"], property)      # the real store's client is a property, as the fake's
