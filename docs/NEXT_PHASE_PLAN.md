@@ -7107,3 +7107,64 @@ The caveat: v1 was fine-tuned on keypoints from such noisy estimates.
   - **Mutants:** new tests kill the review's mutants D24b and D40.
 - **E is expected to pass. W is expected to fail the clip-specific guard.**
 - No default-on, and no filtering of training targets, before that read.
+
+### Release licence audit and a release-clean selector (2026-12-20)
+
+Report: `reports/release_licence_audit.md`. Read-only, plus one write-once object, `round20/release-audit/d20-free.json`. No pod.
+
+**What blocks a How2Sign + ASLLRP public build:**
+- **Tokenizer d2 (and its parent s8):** trained on `round3c-mixed-v1`, of which YouTube-ASL is 151.2 of 190.3 training hours.
+- **Prior W14b (and F12, L11c):** trained on `round14b-mixed-v1` and `round10-mixed-v1`. Those hold YouTube-ASL (151.2 of 202.7 h), Sem-Lex and WLASL. The byte-level text encoder is inside the prior.
+- **Selector v3d:** 90% of its training clips are not releasable (ASL Citizen, Sem-Lex, WLASL), its labels are ASL Citizen glosses, and it trained on d2-decoded copies.
+- **r10 vocabulary:** 278 entries are WLASL-only. Dropping them takes the kept-token share on D20-free from 47.6% to 43.3%. Shipping the ASLLRP-derived word list needs Neidle's written scope.
+- **Stage-2 model 42389ca4:** a refit without the ASL Citizen gloss map and ASL-LEX is needed (CPU).
+- **Outside the 10-24 review:** MPIIFaceGaze (CC BY-NC-SA, the gaze calibration) and the MediaPipe Tasks models.
+
+**Clean:**
+- the length predictor (How2Sign train);
+- the selection and composition code;
+- the gains data (to be refitted for a new tokenizer);
+- the avatar (CC0 assets).
+
+**Release-clean selector, built and tested locally:**
+- **How it is trained:** `train_sign_recognizer.py --release-clean`, on the generator mix's ASLLVD and RIT text records only. Its labels are the generator's own entries, and How2Sign train serves only as the template.
+- **Paired caches:** `round20_word_cache.py --alt-recognizer-run` gives two caches from the same samples.
+- **Tools:** `scripts/release_selector.py` holds `free-set` and `accuracy`.
+- **Draft comparison rule:** in the report, not declared. It needs an accuracy precondition, then 24 fresh draws (101–124) on D20-free at predicted timing. The selector passes if it is non-inferior on v1's likelihood margin (−0.024 nats) and on BLEU (−0.50), with the v2 spotting guard. That costs about 84 L40S hours, roughly \$72–93.
+
+**A full How2Sign + ASLLRP retrain:** tokenizer, prior and selector together come to about 90–130 L40S hours, \$80–140. The quality risk is unmeasured: YouTube-ASL has never been ablated for composed words, and Sem-Lex's addition was worth +0.19 BLEU [−0.07, +0.48]. Nothing is started.
+
+### Vocabulary gate job and the stacked read: built, rule a draft (2026-12-21)
+
+Branch `stacked-read`, based on `integration-post-w5`. Nothing has run on a pod.
+
+**Gate job** (`scripts/vocab_gate.py`, `runpod/fleet/vocab_gate.sh`; `reports/vocab_expansion.md` section 7). A GPU measurement of G0–G4 under the fixed thresholds.
+- **Entries:** 966, each with 16 fresh samples (draw 200), read by v3d and v2.
+- **Output:** `round20/vocab-gate/gate.json`, written once. It holds the hashed admitted list, the G1 targets, the letter check and the fingerspelling name list.
+- **No sentence-level read:** it loads no back-translator and refuses every composed read's key.
+- **Cost:** about 5 L40S-hours, $5–6. It can run beside W5 ($5.45/h in all) once reviewed.
+
+**Stacked read** (`scripts/stacked_read.py`, `runpod/fleet/stacked_read.sh`). Rule: `reports/stacked_read_rule.md`, a **DRAFT**, not declared.
+- **Base:** W5's adopted arm, else the official form.
+- **Levers:** F (W2(b)'s verdict), C (the levers-2-and-3 re-read) and V (`gate.json`). Each is mechanical from its stored verdict, and the plan refuses until all are stored.
+- **Sentences:** How2Sign val has no instrument-fresh row outside D20, the rater draw, C20 and the reserve (the 1,000 and the 300 were read by v1). The draft therefore uses the 359 FLORES-200 dev sentences of 2M-Flores-ASL that no instrument read (set `ffc1449c…`). They are out of domain; the rule states the limits.
+- **Draws:** 24 fresh (201–224), three groups of 8 for consensus.
+- **Primary:** v1 margin over blank at predicted timing, stacked minus base: non-inferiority at −0.015 nats, then superiority.
+- **Guards:** BLEU (−0.50), v2 spotting (−0.02), the sentence-specific margin (−0.015) and W5's wrist floor.
+- **Also reported:** the coverage second read, and a per-lever ablation (report only).
+- **Cost:** about 120–135 L40S-hours, $130–150.
+
+**Independent review of 52b334a (2026-12-21): gate go-with-fixes, stacked read no-go. Every fix is applied; the rule stays undeclared.**
+- **Gate:**
+  - A1: a letter's shares are over all 16 samples.
+  - A2: a rerun finishes a failed run's complete shards, or must reproduce `gate.json` byte for byte, else the gate is void.
+  - A3: the rater draw's texts are excluded from incumbents and targets (239 D20 sentences; 31 targets, 963 entries).
+  - New tests kill A06, A12, A14, A20, A23 and A24.
+- **Stacked read:**
+  - B1: consensus runs only under the declared SHA, and the preflight and the verdict refuse foreign group files.
+  - B2: 32 draws (201–232) in 4 groups. Grouped rows decide on the envelope of the two-way bootstrap and a t interval over groups. Simulated false-pass rates are 0.014–0.026 (rule section 5). Cost is now about $175–195.
+  - B3: the levers-2/3 verdict must carry its code digest and commit 9135931, and that script needs its own independent review before it runs.
+  - B4: the freshness wording is softened: pretrained text components may have seen such text, and the comparison is paired.
+  - New tests kill B16, B22 and B24; make_plan, the preflight and uploads now also run through a real R2Store on an in-memory client.
+
+**Found while building:** `w2b_finger_read.last_modified` calls `store.s3()`, but on R2 `s3` is a property (the client). The declared W2(b) job's `plan` step would stop with a TypeError on its pods. Fixed on main (665eb09) and merged here.
