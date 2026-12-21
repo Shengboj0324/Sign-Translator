@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OFFICIAL = ROOT / "configs" / "rc0" / "official.json"
 CANDIDATES = sorted((ROOT / "configs" / "rc0" / "candidates").glob("*.json"))
 BLENDER = Path("/Applications/Blender.app/Contents/MacOS/Blender")
+LABELS = ["CUT", "ONION", "SALT", "HEAT", "KNIFE", "HALF", "NOW"]        # tests/test_round15_compose_eval.export_setup's
 
 
 def official():
@@ -184,7 +185,10 @@ def world(tmp_path, stage2_store, monkeypatch):  # noqa: F811
     import round15_stage2_fit as fit
     from s2_lib import load_manifest_at
     from signtranslator.generation import composition_v2 as cv2
+    from fit_tokenizer_gains import decoder_gains_key
+    from tests.test_round20_eval import put_gains
     store, sha, s1, oracle, argv = stage2_store
+    put_gains(store)                                     # the tiny prior's tokenizer has accepted gains, as W14b's does
     monkeypatch.setattr(cv2, "fit_duration_model", lambda manifest: dict(        # the fixture has no How2Sign train text
         corpus=cv2.H2S, partition="train", records=18, intercept=.4, slope=.5, median_abs_error=1.))
     args, export, info = export_setup(tmp_path, store, sha, monkeypatch, signs_of=(0, 1, 2, 3))
@@ -196,6 +200,8 @@ def world(tmp_path, stage2_store, monkeypatch):  # noqa: F811
     model, _ = fit.fit_model(fit.agc._store(f"dir:{tmp_path / 'store'}"), "mix.json", sha, tuple(s["corpora"]))
     duration = cv2.fit_duration_model(load_manifest_at(store, "mix.json", sha))
     store.put("r.pt", b"recogniser weights")
+    store.put("training-runs/sign-recognizer-v3d/best.json", b'{"checkpoint_key": "r.pt"}')
+    gains_key = decoder_gains_key("training-runs/tok/checkpoints/step-00000001.pt")
     c = official()
     c["vocabulary"].update(mix_key="mix.json", mix_sha256=sha, corpora=s["corpora"])
     c["stage2_model_sha256"] = model["sha256"]
@@ -203,8 +209,14 @@ def world(tmp_path, stage2_store, monkeypatch):  # noqa: F811
     c["words"].update(generator_checkpoint_key="prior.pt", generator_checkpoint_sha256=hashlib.sha256(store.get("prior.pt")).hexdigest(),
                       generator_mix_sha256=s["generator_mix_sha256"], samples=3, best_of=3, scorer_checkpoint_key="r.pt",
                       scorer_checkpoint_sha256=hashlib.sha256(b"recogniser weights").hexdigest(),
-                      caches=[dict(key="cache/w/index.json", sha256=info["cache_sha"])])
-    c["avatar"]["resolution"] = 96
+                      caches=[dict(key="cache/w/index.json", sha256=info["cache_sha"])], decoder_gains_key=gains_key,
+                      decoder_gains_sha256=hashlib.sha256(store.get(gains_key)).hexdigest(),
+                      scorer_run_sha256=hashlib.sha256(store.get("training-runs/sign-recognizer-v3d/best.json")).hexdigest(),
+                      scorer_labels_sha256=rc.canonical_sha256(LABELS))
+    import render_avatar as ra
+    c["avatar"] = dict(resolution=96, render_settings_sha256=rc.render_settings_core_sha256(96, BLENDER),
+                       blender_version=ra.blender_version(BLENDER))
+    monkeypatch.setattr(rc, "OFFICIAL_CONFIG_SHA256", rc.canonical_sha256(c))   # this world's official configuration
     path = write(tmp_path, c, "config.json")
     config, config_sha = rc.load_config(path)
     rstore = rc.open_store(f"dir:{tmp_path / 'store'}", tmp_path / "work")
@@ -292,8 +304,6 @@ def test_a_candidate_configuration_is_marked_in_the_record(world):
 
 
 def test_an_uncached_word_is_generated_here_once_or_refused(world, monkeypatch):
-    import torch
-    import validate_sign_recognizer as vsr
     import scripts.round20_word_cache as cw
     missing = sorted(set(world["bundle"]["vocabulary"]) - set(world["bundle"]["words"]))
     assert missing, "the fixture's vocabulary is all cached"
@@ -301,16 +311,13 @@ def test_an_uncached_word_is_generated_here_once_or_refused(world, monkeypatch):
     out = world["tmp"] / "gen" / "a.state.npz"
     with pytest.raises(SystemExit, match="no stored generation"):
         rc.main(["translate", word, "--no-render", "--state-out", str(out), "--missing", "fail", *world["common"]])
-    labels = ["CUT", "ONION", "SALT", "STIR", "KNIFE", "HEAT", "HALF", "NOW", word.upper()]
-    monkeypatch.setattr(vsr, "load_model", lambda store, run, device: (None, labels, {"checkpoint_key": "r.pt"}))
-    monkeypatch.setattr(vsr, "logits_of", lambda model, states, device, batch=64: torch.stack(
-        [torch.tensor([float(np.abs(s.channels["right_hand"].values).mean()) * (k + 1) for k in range(len(labels))])
-         for s in states]))
     assert rc.main(["translate", word, "--no-render", "--state-out", str(out), *world["common"]]) == 0
     rec = json.loads(out.with_suffix(".json").read_text())
     (row,) = rec["words"]
     assert row["entry"] == word and row["source"] == "generated_here" and row["cache"] == "generated here (cpu)"
-    assert row["scorer"] == "recogniser" and row["label"] == word.upper() and 0 <= row["index"] < 3
+    from round20_lib import entry_label
+    label = entry_label(word, LABELS)
+    assert row["scorer"] == ("recogniser" if label else "prior_pmi") and row["label"] == label and 0 <= row["index"] < 3
     from round20_lib import entry_seed
     from signtranslator.generation.rerank import rerank_seeds
     assert row["seed"] == rerank_seeds(entry_seed(word), 3)[row["index"]]
@@ -347,17 +354,17 @@ def test_draw_consensus_composes_every_draw_and_keeps_the_central_one(world):
         rc.consensus_choice([base, signer_state(1, frames=21)])
     c = copy.deepcopy(world["config"])                       # three identical draws: all at distance 0, the first kept
     c["draw_consensus"] = dict(draws=[c["words"]["caches"]] * 3)
-    c["name"] = "rc-test-consensus"
+    c.update(name="rc-test-consensus", status="candidate")
     path = write(world["tmp"], c, "consensus.json")
     import round15_stage2_fit as fit
-    config, sha = rc.load_config(path)
+    config, sha = rc.load_config(path, allow_candidate=True)
     bundle = rc.build_bundle(world["rstore"], config, sha, fit_store=fit.agc._store(f"dir:{world['tmp'] / 'store'}"))
     (world["tmp"] / "cb.json").write_text(json.dumps(bundle))
     common = [str(path) if a == str(world["path"]) else str(world["tmp"] / "cb.json") if a == str(world["bpath"]) else a
               for a in world["common"]]
     text = next(r["text"] for r in world["exported"]["states"] if not r["empty"])
     out = world["tmp"] / "cons" / "a.state.npz"
-    assert rc.main(["translate", text, "--no-render", "--state-out", str(out), *common]) == 0
+    assert rc.main(["translate", text, "--no-render", "--state-out", str(out), "--allow-candidate", *common]) == 0
     rec = json.loads(out.with_suffix(".json").read_text())
     assert rec["draw_consensus"]["pick"] == 0 and rec["draw_consensus"]["distances"] == [0., 0., 0.]
 
@@ -414,3 +421,277 @@ def test_the_committed_demo_set_follows_its_rule():
     assert [r["text"] for r in rows if r["id"].startswith("new-")] == list(demo.NEW)
     assert all(r["why_allowed"] for r in rows) and not set(r["sign"] for r in d20) & set(d["rule"]["excluded_readme"])
     assert all(demo.PREFIX.endswith("/round20/rc0-demo") for _ in [0])
+
+
+# ---- review fixes: official pin, up-front refusals, pins, golden refactor, verify, select, cache key ------------------
+
+def test_the_official_configuration_is_pinned_by_its_canonical_hash():
+    c = official()
+    assert rc.canonical_sha256(c) == rc.OFFICIAL_CONFIG_SHA256 and rc.is_official(c)
+    config, _ = rc.load_config(OFFICIAL)
+    assert rc.effective_status(config) == "official"
+
+
+def test_a_file_that_claims_official_but_differs_is_a_candidate(tmp_path):
+    c = official()
+    c["composition"]["core_margin"] = 0.               # still says "official"
+    assert c["status"] == "official" and not rc.is_official(c) and rc.effective_status(c) == "candidate"
+    path = write(tmp_path, c)
+    with pytest.raises(SystemExit, match="not the pinned official configuration"):
+        rc.load_config(path)
+    rc.load_config(path, allow_candidate=True)          # runs only as a candidate
+    with pytest.raises(SystemExit, match="pinned official"):
+        rc.verify(rc.parse_args(["verify", "--config", str(path), "--work-dir", str(tmp_path / "w"), "--store",
+                                 f"dir:{tmp_path}"]))
+
+
+def test_a_claimed_official_world_config_is_recorded_as_candidate(world, monkeypatch):
+    monkeypatch.setattr(rc, "OFFICIAL_CONFIG_SHA256", "0" * 64)
+    text = next(r["text"] for r in world["exported"]["states"] if not r["empty"])
+    out = world["tmp"] / "claim" / "a.state.npz"
+    with pytest.raises(SystemExit, match="--allow-candidate"):
+        rc.main(["translate", text, "--no-render", "--state-out", str(out), *world["common"]])
+    assert rc.main(["translate", text, "--no-render", "--state-out", str(out), "--allow-candidate", *world["common"]]) == 0
+    rec = json.loads(out.with_suffix(".json").read_text())
+    assert rec["config"]["status"] == "candidate" and rec["config"]["declared_status"] == "official"
+    assert "not the pinned official" in rec["warnings"][0]
+
+
+def test_an_existing_record_is_refused_before_anything_is_written(world):
+    text = next(r["text"] for r in world["exported"]["states"] if not r["empty"])
+    out = world["tmp"] / "pre" / "a.state.npz"
+    out.parent.mkdir()
+    out.with_suffix(".json").write_text("{}")
+    with pytest.raises(SystemExit, match="a.state.json exists"):
+        rc.main(["translate", text, "--no-render", "--state-out", str(out), *world["common"]])
+    assert not out.exists() and out.with_suffix(".json").read_text() == "{}"
+
+
+def test_created_utc_is_utc(world):
+    import datetime as dt
+    text = next(r["text"] for r in world["exported"]["states"] if not r["empty"])
+    out = world["tmp"] / "utc" / "a.state.npz"
+    assert rc.main(["translate", text, "--no-render", "--state-out", str(out), *world["common"]]) == 0
+    stamp = json.loads(out.with_suffix(".json").read_text())["created_utc"]
+    when = dt.datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.timezone.utc)
+    assert abs((dt.datetime.now(dt.timezone.utc) - when).total_seconds()) < 600
+
+
+@pytest.mark.parametrize("setting, value", [
+    ("checkpoint_key", "other.pt"), ("generator_mix_sha256", "e" * 64), ("guidance", 2.),
+    ("part_temperature", {"body": 1.}), ("recognizer_run", "sign-recognizer-v2"), ("recognizer_checkpoint", "x.pt"),
+    ("samples", 8), ("vocabulary_mix", {"key": "m", "sha256": "f" * 64}), ("corpora", ["x"]), ("no_decoder_gains", True),
+    ("choose", [4, 8]), ("vocabulary_extra", {"sha256": "1" * 64, "top": 10}),
+])
+def test_each_cache_setting_is_checked(setting, value):
+    c = official()
+    settings = cache_index(c, {})["settings"]
+    rc.check_cache_settings(settings, c)
+    with pytest.raises(SystemExit, match="decoder_gains" if setting == "no_decoder_gains" else setting):
+        rc.check_cache_settings(dict(settings, **{setting: value}), c)
+
+
+@pytest.mark.parametrize("change, message", [
+    (lambda c: c["composition"].update(variant="core_chained"), "core_crossfade"),
+    (lambda c: c["words"].update(generator_checkpoint_sha256="abc"), "generator_checkpoint_sha256"),
+    (lambda c: c["words"].update(scorer_checkpoint_sha256="abc"), "scorer_checkpoint_sha256"),
+    (lambda c: c["words"].update(decoder_gains_sha256="abc"), "decoder_gains_sha256"),
+    (lambda c: c["words"].update(scorer_run_sha256="abc"), "scorer_run_sha256"),
+    (lambda c: c["words"].update(scorer_labels_sha256="abc"), "scorer_labels_sha256"),
+    (lambda c: c["vocabulary"].update(mix_sha256="abc"), "vocabulary"),
+    (lambda c: c.update(stage2_model_sha256="abc"), "stage2_model_sha256"),
+    (lambda c: c["avatar"].update(render_settings_sha256="abc"), "avatar"),
+    (lambda c: c["avatar"].pop("blender_version"), "avatar"),
+])
+def test_pin_formats_are_checked(change, message):
+    c = official()
+    change(c)
+    assert any(message in e for e in rc.config_errors(c)), rc.config_errors(c)
+
+
+def _swap_pin(world, monkeypatch, section, key, value):
+    c = copy.deepcopy(world["config"])
+    (c[section] if section else c)[key] = value
+    monkeypatch.setattr(rc, "OFFICIAL_CONFIG_SHA256", rc.canonical_sha256(c))
+    return c
+
+
+@pytest.mark.parametrize("key", ["generator_checkpoint_sha256", "scorer_checkpoint_sha256", "scorer_run_sha256",
+                                 "decoder_gains_sha256", "scorer_labels_sha256"])
+def test_generation_refuses_a_wrong_pin(world, monkeypatch, key):
+    c = _swap_pin(world, monkeypatch, "words", key, "0" * 64)
+    missing = sorted(set(world["bundle"]["vocabulary"]) - set(world["bundle"]["words"]))
+    with pytest.raises(SystemExit, match="configured" if key != "scorer_labels_sha256" else "labels"):
+        rc.generate_entries(missing[:1], world["bundle"], c, world["rstore"], world["tmp"] / "pinwork")
+
+
+def test_generation_refuses_another_scorer_checkpoint_or_other_gains(world, monkeypatch):
+    import validate_sign_recognizer as vsr
+    missing = sorted(set(world["bundle"]["vocabulary"]) - set(world["bundle"]["words"]))[:1]
+    monkeypatch.setattr(vsr, "load_model", lambda store, run, device: (None, LABELS, {"checkpoint_key": "other.pt"}))
+    with pytest.raises(SystemExit, match="best checkpoint"):
+        rc.generate_entries(missing, world["bundle"], world["config"], world["rstore"], world["tmp"] / "w1")
+    gains_key = world["config"]["words"]["decoder_gains_key"]
+    payload = json.loads(world["store"].get(gains_key))
+    other = json.dumps(dict(payload, gains={k: v + .5 for k, v in payload["gains"].items()})).encode()
+    world["store"].put("g/other.json", other)
+    c = copy.deepcopy(world["config"])
+    c["words"].update(decoder_gains_key="g/other.json", decoder_gains_sha256=hashlib.sha256(other).hexdigest())
+    with pytest.raises(SystemExit, match="applied gains"):
+        rc.generate_entries(missing, world["bundle"], c, world["rstore"], world["tmp"] / "w2")
+
+
+def test_bundle_build_and_load_recheck_the_stage2_and_duration_pins(world):
+    import round15_stage2_fit as fit
+    fs = fit.agc._store(f"dir:{world['tmp'] / 'store'}")
+    for change in (lambda c: c["duration_model"].update(slope=.6), lambda c: c["duration_model"].update(records=19),
+                   lambda c: c["words"].update(decoder_gains_sha256="0" * 64),
+                   lambda c: c["words"].update(scorer_run_sha256="0" * 64)):
+        c = copy.deepcopy(world["config"])
+        change(c)
+        with pytest.raises(SystemExit):
+            rc.build_bundle(world["rstore"], c, "x", fit_store=fs)
+    for field, value, message in (("stage2_model", None, "stage-2"), ("duration_model", None, "duration")):
+        b = copy.deepcopy(world["bundle"])
+        if field == "stage2_model":                            # a self-consistent model, but not the configured one
+            from signtranslator.generation import compositional_grammar as cg
+            body = {k: v for k, v in b["stage2_model"].items() if k != "sha256"}
+            body["timing"] = dict(body["timing"], gap=body["timing"]["gap"] + .01)
+            b["stage2_model"] = dict(body, sha256=cg.model_sha256(body))
+        else:
+            b["duration_model"] = dict(b["duration_model"], slope=b["duration_model"]["slope"] + .1)
+        b["sha256"] = rc.bundle_body_sha256(b)
+        path = world["tmp"] / f"b-{field}.json"
+        path.write_text(json.dumps(b))
+        with pytest.raises(SystemExit, match=message):
+            rc.load_bundle(path, world["config"])
+
+
+def test_the_local_word_cache_key_follows_samples_code_and_gains():
+    c = official()
+    base = rc.generation_key(rc.generation_recipe(c, "cpu", code_digest="a" * 64))
+    assert base == rc.generation_key(rc.generation_recipe(copy.deepcopy(c), "cpu", code_digest="a" * 64))
+    assert base != rc.generation_key(rc.generation_recipe(c, "cpu", code_digest="b" * 64))
+    for section, key, value in (("words", "samples", 8), ("words", "decoder_gains_sha256", "1" * 64),
+                                ("words", "decoder_gains", False), ("words", "guidance", 2.),
+                                ("words", "scorer_labels_sha256", "2" * 64), ("vocabulary", "mix_sha256", "3" * 64)):
+        other = copy.deepcopy(c)
+        other[section][key] = value
+        assert rc.generation_key(rc.generation_recipe(other, "cpu", code_digest="a" * 64)) != base, key
+    assert rc.generation_key(rc.generation_recipe(c, "cuda", code_digest="a" * 64)) != base
+
+
+def _old_entry_loop(sample, post, recogniser, index, e, label, seconds, seeds, *, guidance, temperature, device):
+    """main 1371c6e's per-entry loop of round20_word_cache.run, verbatim but for its arguments: the golden reference."""
+    import torch
+    from signtranslator.generation.motion_rvq import generate_rvq_motion
+    from signtranslator.generation.rerank import word_pmi
+    from signtranslator.pose.resample import resample_motion
+    from evaluate_text_to_motion import at_rate
+    import validate_sign_recognizer as vsr
+    FPS = 24.
+    states, probs, logps, ranks, pmis = [], [], [], [], []
+    for s in seeds:
+        raw, codes = generate_rvq_motion(sample.prior, sample.tokenizer, [e], fps=FPS, durations=[seconds],
+                                         guidance=guidance, temperature=temperature, seed=s,
+                                         return_codes=True)
+        state = post(resample_motion(raw[0], FPS))
+        states.append(state)
+        if label:
+            logits = vsr.logits_of(recogniser, [at_rate(state, FPS)], device)[0].double()
+            lp = torch.log_softmax(logits, 0)
+            logps.append(float(lp[index[label]]))
+            probs.append(round(float(lp[index[label]].exp()), 6))
+            ranks.append(int((lp > lp[index[label]]).sum()) + 1)
+        else:
+            pmis.append(word_pmi(sample.prior, e, codes[0], seconds)["pmi_per_code"])
+    return states, probs, logps, ranks, pmis
+
+
+def test_the_refactored_cache_shard_equals_the_old_loop(world, tmp_path):
+    """Golden: a cache shard from today's run() (non-default guidance and temperatures) against 1371c6e's loop."""
+    from evaluate_text_to_motion import load_generator
+    from exposure_diagnostic import make_post
+    from round20_lib import entry_label, entry_seed
+    from scripts.round20_word_cache import main as cache_main
+    from signtranslator.generation.rerank import rerank_seeds
+    import validate_sign_recognizer as vsr
+    store = world["store"]
+    temps = "body=0.9,left_hand=1.3,right_hand=0.8,face=1.2"
+    sha = world["config"]["vocabulary"]["mix_sha256"]
+    d20_sha = hashlib.sha256(store.get("sets/d20.json")).hexdigest()
+    assert cache_main(["run", "--store", f"dir:{world['tmp'] / 'store'}", "--prefix", "cache/g", "--mix-key", "mix.json",
+                       "--mix-sha256", sha, "--sentences-key", "sets/d20.json", "--sentences-sha256", d20_sha, "--clips", "4",
+                       "--checkpoint-key", "prior.pt", "--samples", "3", "--choose", "1,3", "--guidance", "2.25",
+                       "--part-temperature", temps, "--device", "cpu"]) == 0
+    shard = json.loads(store.get("cache/g/shard-0-of-1.json"))
+    temperature = {k: float(v) for k, v in (x.split("=") for x in temps.split(","))}
+    _, _, sample = load_generator(store, "prior.pt", sha, "cpu", temperature=temperature)
+    post = make_post(sample.decoder_gains)
+    recogniser, labels, _ = vsr.load_model(store, "sign-recognizer-v3d", "cpu")
+    index = {g: k for k, g in enumerate(labels)}
+    assert shard["entries"] and any(r["label"] for r in shard["entries"]) and any(not r["label"] for r in shard["entries"])
+    for row in shard["entries"]:
+        e = row["entry"]
+        seeds = rerank_seeds(entry_seed(e), 3)
+        states, probs, logps, ranks, pmis = _old_entry_loop(sample, post, recogniser, index, e, entry_label(e, labels),
+                                                            row["seconds"], seeds, guidance=2.25, temperature=temperature,
+                                                            device="cpu")
+        assert row["seeds"] == seeds and row["probabilities"] == probs and row["log_probabilities"] == logps
+        assert row["ranks"] == ranks and row["scores"] == (logps if row["label"] else pmis)
+        for n, pick in row["chosen"].items():
+            assert states[pick["index"]].save(tmp_path / f"{row['entry']}-{n}.npz") == pick["state_sha256"]
+
+
+def test_verify_passes_on_the_export_and_fails_on_a_tampered_state(world, monkeypatch):
+    sha = hashlib.sha256(world["store"].get("x/p/index.json")).hexdigest()
+    monkeypatch.setattr(rc, "EXPORT_INDEX", ("x/p/index.json", sha))
+    args = ["verify", "--count", "10", *world["common"]]
+    out = rc.verify(rc.parse_args(args))
+    n = sum(not r["empty"] for r in world["exported"]["states"])
+    assert out == dict(checked=n, same_words=n, same_frames=n, same_sha256=n)
+    tampered = copy.deepcopy(world["exported"])
+    row = next(r for r in tampered["states"] if not r["empty"])
+    row["state_sha256"] = "0" * 64
+    data = json.dumps(tampered).encode()
+    world["store"].put("x/t/index.json", data)
+    monkeypatch.setattr(rc, "EXPORT_INDEX", ("x/t/index.json", hashlib.sha256(data).hexdigest()))
+    with pytest.raises(SystemExit, match="differ"):
+        rc.verify(rc.parse_args(args))
+    words = copy.deepcopy(world["exported"])                  # a row whose words differ is a failure, not a skip
+    row = next(r for r in words["states"] if not r["empty"])
+    row["words"] = row["words"][:-1] + [dict(row["words"][-1], word="zebra")]
+    data = json.dumps(words).encode()
+    world["store"].put("x/w/index.json", data)
+    monkeypatch.setattr(rc, "EXPORT_INDEX", ("x/w/index.json", hashlib.sha256(data).hexdigest()))
+    with pytest.raises(SystemExit, match="differ"):
+        rc.verify(rc.parse_args(args))
+
+
+def test_select_excludes_rater_draw_texts_and_the_readme_rows(tmp_path, monkeypatch):
+    import scripts.rc0_demo as demo
+    from signtranslator.data.text_motion_dataset import DirectoryStore
+    store = DirectoryStore(tmp_path)
+    words = "cut onion salt heat knife half now".split()
+    rows = [dict(sign=f"s{k}", text=f"Cut the {words[k % 7]} and salt it now please {k}", signer_component="c01")
+            for k in range(12)]
+    rows.append(dict(sign="dup", text=rows[0]["text"].upper() + "!", signer_component="c03"))  # a draw text, another clip
+    d20 = put(store, "d20.json", dict(records=rows))
+    export = put(store, "exp.json", dict(sentence_set=dict(sha256=d20["sha256"]),
+                                         states=[dict(sign="s0", text=rows[0]["text"]), dict(sign="s1", text=rows[1]["text"])]))
+    readme = put(store, "readme.json", dict(states=[dict(sign="s2", text=rows[2]["text"])]))
+    monkeypatch.setattr(demo, "D20", (d20["key"], d20["sha256"]))
+    monkeypatch.setattr(demo, "README_DEMO", (readme["key"], readme["sha256"]))
+    monkeypatch.setattr(demo, "DRAW_ROWS", 2)
+    import rc_translate                                      # the module rc0_demo imports by its top-level name
+    monkeypatch.setattr(rc_translate, "EXPORT_INDEX", (export["key"], export["sha256"]))
+    monkeypatch.setattr(demo, "PICK", 9)                      # every eligible row: s3 .. s11
+    monkeypatch.setattr(demo, "TOKENS", (4, 12))
+    bundle = dict(vocabulary={w: 1. for w in words})
+    got = demo.select(store, bundle)
+    signs = {r["sign"] for r in got["sentences"] if r["sign"]}
+    assert got["rule"]["eligible"] == 9 and signs == {f"s{k}" for k in range(3, 12)}
+    assert "dup" not in signs and "s2" not in signs and got["rule"]["excluded_readme"] == ["s2"]
+    monkeypatch.setattr(demo, "README_DEMO", (readme["key"], "0" * 64))
+    with pytest.raises(SystemExit, match="pinned"):
+        demo.select(store, bundle)

@@ -37,9 +37,13 @@
       "face": 1.0
     },
     "decoder_gains": true,
+    "decoder_gains_key": "training-runs/tokens-rvq-d0b-r3d-d2/decoder-gains-step-00005000.json",
+    "decoder_gains_sha256": "1437b965490ba5dd41b61e3411fb807615cc2431c9a775c8d88d51899c895f45",
     "samples": 16,
     "best_of": 16,
     "scorer": "sign-recognizer-v3d",
+    "scorer_run_sha256": "3b50a8168e9365984a1f5eb42dd1525466e700bae4036c9bb485a23704cd7ba0",
+    "scorer_labels_sha256": "4a8be70f2e91d76c7bf67f3a72019a54f2c9c285bd801b5a44783ac6b18e88ac",
     "scorer_checkpoint_key": "training-runs/sign-recognizer-v3d/checkpoints/step-00012000.pt",
     "scorer_checkpoint_sha256": "0c6c10e232037e869f3983ed6df16df44b3e0a092cbfa34d40ca744cbf00a4e2",
     "caches": [
@@ -62,6 +66,8 @@
   },
   "draw_consensus": null,
   "avatar": {
-    "resolution": 768
+    "resolution": 768,
+    "render_settings_sha256": "f66db03efc05697b46f2ce0634ac1c73bdd41d994fa7f1b35770d6496d6b38b3",
+    "blender_version": "Blender 5.3.0 | build hash: 02f0899d78e3"
   }
 }

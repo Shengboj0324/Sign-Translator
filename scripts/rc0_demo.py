@@ -37,7 +37,9 @@ sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 PREFIX = "acquisition/2026-10-17-v1/youtube-asl-v1/round20/rc0-demo"
 D20 = ("acquisition/2026-10-17-v1/youtube-asl-v1/round20/d20.json",
        "d311703b748821822f65f8e65c5e6bd81422d5e16231171f0ab1ea54e185dabe")
-README_DEMO = ("acquisition/2026-10-17-v1/youtube-asl-v1/round20/readme-demo-2026-11-01/index.json",)
+README_DEMO = ("acquisition/2026-10-17-v1/youtube-asl-v1/round20/readme-demo-2026-11-01/index.json",
+               "979351628f74e512e9694d54d92afa8c338cde394ac143dbdbebb82013933954")
+DRAW_ROWS = 260
 SEED = 20270103
 PICK = 6
 TOKENS = (4, 10)
@@ -58,9 +60,9 @@ def select(store, bundle: dict) -> dict:
         raise SystemExit("the rater export was drawn from another D20")
     draw_signs = {r["sign"] for r in export["states"]}
     draw_texts = {text_key(r["text"]) for r in export["states"]}
-    if len(draw_signs) != 260:
-        raise SystemExit(f"the rater export lists {len(draw_signs)} sentences, not 260")
-    readme = {r["sign"] for r in json.loads(store.get(README_DEMO[0]))["states"]}
+    if len(draw_signs) != DRAW_ROWS:
+        raise SystemExit(f"the rater export lists {len(draw_signs)} sentences, not {DRAW_ROWS}")
+    readme = {r["sign"] for r in rc.pinned_json(store, *README_DEMO)["states"]}
     if {r["signer_component"] for r in d20["records"]} - {"c01", "c03", "c05"}:
         raise SystemExit("D20 holds a signer group outside c01/c03/c05")
     eligible = []

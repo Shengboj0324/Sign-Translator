@@ -36,8 +36,12 @@ code is merged.
 
 **The bundle** holds what the plan and the composition need from the 123 MB evaluation manifest (vocabulary, ASLLVD core
 fractions, the duration fit, the stage-2 model, the caches' chosen samples), each checked against the configuration's
-pins when built. It is built on first use (about 3 GB of memory for a few minutes, store access needed) and kept under
-``--work-dir``.
+pins when built. It is built on first use (measured: 12 s and a 1.4 GB peak on the Mac, store access needed) and kept
+under ``--work-dir``. Loading it re-checks the stage-2 model's hash and the duration fit against the configuration.
+
+**Official means pinned.** Only a configuration whose canonical SHA-256 is ``OFFICIAL_CONFIG_SHA256`` (the committed
+``configs/rc0/official.json``) is official. Any other file, one that calls itself official included, is a candidate:
+refused without ``--allow-candidate``, recorded as a candidate with it, and refused by ``verify``.
 
 Research only: no Deaf reader has evaluated this output; see docs/MODEL_CARD.md.
 """
@@ -72,6 +76,8 @@ EXPORT_INDEX = ("acquisition/2026-10-17-v1/youtube-asl-v1/round20/rater-read-1/w
 EXPORT_FORM = "core_crossfade@predicted"
 NOTICE = ("Research output. No Deaf reader has evaluated it; it is not a translation and must not be used to communicate. "
           "Words follow English order, unknown words are dropped, and the training data are research-only.")
+#: the canonical SHA-256 (``canonical_sha256``) of configs/rc0/official.json: the one configuration that is official
+OFFICIAL_CONFIG_SHA256 = "1e17296b8b8c3d7dbcc5e96293c506e0f593b52c88f8c39e49dbcb3a04576e98"
 CONSENSUS_BODY = (0, 1, 2, 3, 4, 5, 6, 27)                     # scripts/phase3/lever23.py: arm chain, each hand's wrist point
 CONSENSUS_HANDS = tuple(range(7, 27)) + tuple(range(28, 48))   # its 40 hand-local points
 
@@ -126,14 +132,16 @@ def config_errors(c) -> list[str]:
         errors.append("duration_model: intercept, slope, records")
     w = c["words"]
     need = {"generator_checkpoint_key", "generator_checkpoint_sha256", "generator_mix_sha256", "guidance", "part_temperature",
-            "decoder_gains", "samples", "best_of", "scorer", "scorer_checkpoint_key", "scorer_checkpoint_sha256", "caches"}
+            "decoder_gains", "decoder_gains_key", "decoder_gains_sha256", "samples", "best_of", "scorer", "scorer_run_sha256",
+            "scorer_labels_sha256", "scorer_checkpoint_key", "scorer_checkpoint_sha256", "caches"}
     if not isinstance(w, dict) or set(w) != need:
         errors.append(f"words: exactly {sorted(need)}")
     else:
         errors += _cache_list("words.caches", w["caches"])
         if not (isinstance(w["samples"], int) and isinstance(w["best_of"], int) and 1 <= w["best_of"] <= w["samples"]):
             errors.append("words: 1 <= best_of <= samples, integers")
-        for k in ("generator_checkpoint_sha256", "generator_mix_sha256", "scorer_checkpoint_sha256"):
+        for k in ("generator_checkpoint_sha256", "generator_mix_sha256", "scorer_checkpoint_sha256", "decoder_gains_sha256",
+                  "scorer_run_sha256", "scorer_labels_sha256"):
             if not _sha(w[k]):
                 errors.append(f"words.{k}: 64 hex")
     comp = c["composition"]
@@ -166,14 +174,25 @@ def config_errors(c) -> list[str]:
                                       and all(isinstance(x, (int, float)) and x > 0 for x in s.values())):
                 errors.append("draw_consensus.scale: {body, hands}, both positive")
     a = c["avatar"]
-    if not isinstance(a, dict) or set(a) != {"resolution"} or not isinstance(a["resolution"], int) or a["resolution"] < 16 \
-            or a["resolution"] % 2:
-        errors.append("avatar: resolution, an even integer >= 16")
+    if not isinstance(a, dict) or set(a) != {"resolution", "render_settings_sha256", "blender_version"} \
+            or not isinstance(a["resolution"], int) or a["resolution"] < 16 or a["resolution"] % 2 \
+            or not _sha(a["render_settings_sha256"]) or not isinstance(a["blender_version"], str):
+        errors.append("avatar: resolution (an even integer >= 16), render_settings_sha256 (64 hex) and blender_version")
     return errors
 
 
+def is_official(config: dict) -> bool:
+    """Official only if it is the pinned configuration, whatever its ``status`` says."""
+    return config.get("status") == "official" and canonical_sha256(config) == OFFICIAL_CONFIG_SHA256
+
+
+def effective_status(config: dict) -> str:
+    return "official" if is_official(config) else "candidate"
+
+
 def load_config(path, *, allow_candidate: bool = False) -> tuple[dict, str]:
-    """(configuration, the file's SHA-256), after every check; a candidate needs ``allow_candidate``."""
+    """(configuration, the file's SHA-256), after every check; anything but the pinned official configuration needs
+    ``allow_candidate``."""
     raw = Path(path).read_bytes()
     try:
         c = json.loads(raw)
@@ -182,8 +201,10 @@ def load_config(path, *, allow_candidate: bool = False) -> tuple[dict, str]:
     errors = config_errors(c)
     if errors:
         raise SystemExit(f"{path}: " + "; ".join(errors))
-    if c["status"] != "official" and not allow_candidate:
-        raise SystemExit(f"{path} is a {c['status']} configuration ({c['name']}), not adopted by a declared read: "
+    if not is_official(c) and not allow_candidate:
+        claim = (" it says official, but it is not the pinned official configuration (OFFICIAL_CONFIG_SHA256);"
+                 if c["status"] == "official" else "")
+        raise SystemExit(f"{path} is a candidate configuration ({c['name']}), not adopted by a declared read;{claim} "
                          "give --allow-candidate to run it anyway (the record says so)")
     return c, hashlib.sha256(raw).hexdigest()
 
@@ -269,6 +290,13 @@ def cache_words(store, caches: list, config: dict) -> dict:
     return out
 
 
+def check_object(store, key: str, sha: str) -> bytes:
+    data = store.get(key)
+    if hashlib.sha256(data).hexdigest() != sha:
+        raise SystemExit(f"{key} does not match the configured SHA-256")
+    return data
+
+
 def bundle_body_sha256(bundle: dict) -> str:
     return canonical_sha256({k: v for k, v in bundle.items() if k != "sha256"})
 
@@ -300,6 +328,8 @@ def build_bundle(store, config: dict, config_sha: str, *, fit_store=None) -> dic
     if (duration["partition"], duration["intercept"], duration["slope"], duration["records"]) != \
             ("train", pin["intercept"], pin["slope"], pin["records"]):
         raise SystemExit(f"the duration model is {duration}, not the configured {pin}")
+    check_object(store, config["words"]["decoder_gains_key"], config["words"]["decoder_gains_sha256"])
+    check_object(store, f"training-runs/{config['words']['scorer']}/best.json", config["words"]["scorer_run_sha256"])
     words = cache_words(store, config["words"]["caches"], config)
     outside = sorted(set(words) - set(vocab))
     if outside:
@@ -323,6 +353,12 @@ def load_bundle(path: Path, config: dict) -> dict:
         raise SystemExit(f"{path} was built for another configuration ({bundle['config_name']})")
     import round15_stage2_fit as fit
     fit.check_model(bundle["stage2_model"])
+    if bundle["stage2_model"]["sha256"] != config["stage2_model_sha256"]:
+        raise SystemExit(f"{path}: its stage-2 model is not the configured {config['stage2_model_sha256'][:12]}")
+    d, pin = bundle["duration_model"], config["duration_model"]
+    if (d.get("partition"), d.get("intercept"), d.get("slope"), d.get("records")) != \
+            ("train", pin["intercept"], pin["slope"], pin["records"]):
+        raise SystemExit(f"{path}: its duration fit is not the configured {pin}")
     return bundle
 
 
@@ -374,14 +410,21 @@ def load_word_state(store, key: str, sha: str):
     return load_state(store, key, sha)
 
 
-def generation_recipe(config: dict, device: str) -> dict:
+def generation_recipe(config: dict, device: str, code_digest: str | None = None) -> dict:
+    """Everything a locally generated word depends on; its hash names the local word cache's folder, so a change to
+    any of it (the samples, the gains, a pin, the code) makes a new folder instead of reusing old words."""
     import torch
+    if code_digest is None:
+        from signtranslator.eval.provenance import code_digest as digest
+        code_digest = digest()
     w = config["words"]
-    return dict(checkpoint_key=w["generator_checkpoint_key"], checkpoint_sha256=w["generator_checkpoint_sha256"],
-                generator_mix_sha256=w["generator_mix_sha256"], guidance=w["guidance"], part_temperature=w["part_temperature"],
-                decoder_gains=w["decoder_gains"], samples=w["samples"], best_of=w["best_of"], scorer=w["scorer"],
-                scorer_checkpoint_sha256=w["scorer_checkpoint_sha256"], seeds="rerank_seeds(round20_lib.entry_seed(entry), samples)",
-                device=device, torch=torch.__version__)
+    return dict({k: w[k] for k in sorted(w) if k != "caches"}, vocabulary=config["vocabulary"],
+                seeds="rerank_seeds(round20_lib.entry_seed(entry), samples)", device=device, torch=torch.__version__,
+                code_digest=code_digest)
+
+
+def generation_key(recipe: dict) -> str:
+    return canonical_sha256(recipe)[:16]
 
 
 def generate_entries(entries, bundle, config, store, work_dir: Path, device: str = "cpu", log=print) -> dict:
@@ -393,7 +436,7 @@ def generate_entries(entries, bundle, config, store, work_dir: Path, device: str
     from signtranslator.generation.rerank import rerank_seeds
     from signtranslator.data.text_motion_dataset import DirectoryStore
     recipe = generation_recipe(config, device)
-    folder = work_dir / "generated" / canonical_sha256(recipe)[:16]
+    folder = work_dir / "generated" / generation_key(recipe)
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "recipe.json").write_text(json.dumps(recipe, indent=1, sort_keys=True))
     local = DirectoryStore(folder)
@@ -413,16 +456,21 @@ def generate_entries(entries, bundle, config, store, work_dir: Path, device: str
     import validate_sign_recognizer as vsr
     w = config["words"]
     for key, sha in ((w["generator_checkpoint_key"], w["generator_checkpoint_sha256"]),
-                     (w["scorer_checkpoint_key"], w["scorer_checkpoint_sha256"])):
-        if hashlib.sha256(store.get(key)).hexdigest() != sha:
-            raise SystemExit(f"{key} does not match the configured SHA-256")
+                     (w["scorer_checkpoint_key"], w["scorer_checkpoint_sha256"]),
+                     (f"training-runs/{w['scorer']}/best.json", w["scorer_run_sha256"])):
+        check_object(store, key, sha)
+    pinned_gains = json.loads(check_object(store, w["decoder_gains_key"], w["decoder_gains_sha256"]))["gains"]
     torch.manual_seed(0)
     _, _, sample = load_generator(store, w["generator_checkpoint_key"], w["generator_mix_sha256"], device,
                                   temperature=dict(w["part_temperature"]), decoder_gains=w["decoder_gains"])
+    if w["decoder_gains"] and dict(sample.decoder_gains or {}) != dict(pinned_gains):
+        raise SystemExit(f"the generator applied gains {sample.decoder_gains}, not the pinned {w['decoder_gains_key']}")
     post = make_post(sample.decoder_gains)
     recogniser, labels, best = vsr.load_model(store, w["scorer"], device)
     if best.get("checkpoint_key") != w["scorer_checkpoint_key"]:
         raise SystemExit(f"{w['scorer']}'s best checkpoint is {best.get('checkpoint_key')}, not the configured one")
+    if canonical_sha256(list(labels)) != w["scorer_labels_sha256"]:
+        raise SystemExit(f"{w['scorer']}'s labels are not the configured ones")
     index = {g: k for k, g in enumerate(labels)}
     for e in todo:
         start = time.time()
@@ -532,6 +580,28 @@ def consensus_choice(states, scale=None) -> dict:
 
 # ---- render -------------------------------------------------------------------------------------------------------
 
+def render_settings_core_sha256(resolution: int, blender: Path) -> str:
+    """``render_avatar.settings_payload`` without its code digest and library versions: the render table, filter,
+    collision correction, encoder, options, resolution and assets. The configuration pins this and the Blender version;
+    the full settings hash, code included, is in each render's record."""
+    import render_avatar as ra
+    payload = ra.settings_payload(resolution, blender=blender)
+    return ra.payload_sha256({k: v for k, v in payload.items() if k not in ("code_digest", "libraries")})
+
+
+def check_avatar(config: dict, blender: Path) -> dict:
+    """Stop unless the renderer here is the configured one: the settings core and the Blender version."""
+    import render_avatar as ra
+    a = config["avatar"]
+    version = ra.blender_version(blender)
+    if version != a["blender_version"]:
+        raise SystemExit(f"Blender here is {version!r}, not the configured {a['blender_version']!r}")
+    core = render_settings_core_sha256(a["resolution"], blender)
+    if core != a["render_settings_sha256"]:
+        raise SystemExit(f"the avatar render settings here hash to {core}, not the configured {a['render_settings_sha256']}")
+    return dict(render_settings_core_sha256=core, blender_version=version)
+
+
 def render(state_path: Path, sha: str, out_dir: Path, *, resolution: int, blender: Path, nice: int = 10) -> dict:
     """``render_avatar.py`` in its own process (one BLAS thread, ``nice``); returns its verification record."""
     env = dict(os.environ, OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", VECLIB_MAXIMUM_THREADS="1")
@@ -598,17 +668,21 @@ def translate(args) -> dict:
     clock = {"start": time.time()}
     config, config_sha = load_config(args.config, allow_candidate=args.allow_candidate)
     rec = dict(kind=RECORD_KIND, schema_version=1, notice=NOTICE, created_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-               text=args.text, config=dict(path=str(args.config), name=config["name"], status=config["status"],
+               text=args.text, config=dict(path=str(args.config), name=config["name"], status=effective_status(config),
+                                            declared_status=config["status"],
                                             file_sha256=config_sha, sha256=canonical_sha256(config), settings=config),
                models=model_ids(config, None), provenance=provenance())
-    if config["status"] != "official":
-        rec["warnings"] = [f"candidate configuration {config['name']}: not adopted by a declared read"]
+    if not is_official(config):
+        rec["warnings"] = [f"candidate configuration {config['name']}: not adopted by a declared read"
+                           + (" (it says official, but is not the pinned official configuration)"
+                              if config["status"] == "official" else "")]
     work_dir = Path(args.work_dir)
     out_state = Path(args.state_out) if args.state_out else Path(args.out).with_suffix(".state.npz")
-    if out_state.exists():
-        raise SystemExit(f"{out_state} exists: refusing to overwrite")
-    if args.out and Path(args.out).exists():
-        raise SystemExit(f"{args.out} exists: refusing to overwrite")
+    for path in (out_state, record_path(args), *((Path(args.out),) if args.out else ())):     # before anything is written
+        if path.exists():
+            raise SystemExit(f"{path} exists: refusing to overwrite")
+    if args.out:
+        rec["avatar_check"] = check_avatar(config, Path(args.blender))
     seconds = {}
     if args.from_state:
         from evaluate_text_to_motion import at_rate
@@ -707,8 +781,8 @@ def verify(args) -> dict:
     """Rebuild the stored official export's states (D20 rater rows, read in memory only: nothing is rendered, written or
     printed but counts) and compare their SHA-256. Official configuration only."""
     config, config_sha = load_config(args.config)
-    if config["status"] != "official" or config["draw_consensus"]:
-        raise SystemExit("verify compares the official configuration with its stored export")
+    if not is_official(config) or config["draw_consensus"]:
+        raise SystemExit("verify compares the pinned official configuration with its stored export")
     store = open_store(args.store, Path(args.work_dir))
     bundle, _ = ensure_bundle(args, config, config_sha, store)
     export = pinned_json(store, *EXPORT_INDEX)
@@ -717,7 +791,7 @@ def verify(args) -> dict:
     for r in rows:
         plan = plan_text(bundle, r["text"])
         if plan["entries"] != [w["word"] for w in r["words"]]:
-            continue
+            continue                                     # counted: same_words falls short, and verify fails below
         states, rows_ = resolve_words(plan["entries"], bundle, config, store, Path(args.work_dir), missing="fail", device="cpu")
         cached += 1
         state, frame_plan, _ = compose(bundle, config, plan, states, r["text"], sample_id=r["sample_id"])
@@ -727,7 +801,7 @@ def verify(args) -> dict:
         frames_same += frame_plan["frames"] == r["frames"]
     out = dict(checked=len(rows), same_words=cached, same_frames=frames_same, same_sha256=same)
     print(json.dumps(out), flush=True)
-    if same != len(rows):
+    if not rows or same != len(rows) or cached != len(rows) or frames_same != len(rows):
         raise SystemExit("the rebuilt states differ from the stored export")
     return out
 
