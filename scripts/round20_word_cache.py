@@ -146,12 +146,37 @@ def select_entries(args, store):
     return entries, vocab, vmix, corpora, sentences
 
 
-def run(args) -> dict:
+def sample_entry(sample, post, recogniser, index, entry, label, seconds, seeds, *, guidance, temperature, device):
+    """(states, probabilities, log-probabilities, ranks, PMIs) of one entry's samples, one per seed: each generated as the
+    composition generates a word, then scored by the recogniser (``label`` given: its log-probability of the label, unrounded,
+    the choice's score) or by the prior's own teacher-forced PMI (no label). ``run`` calls this; so does
+    the release candidate entry point (scripts/rc_*.py) for an entry no stored cache holds."""
     import torch
     from signtranslator.generation.motion_rvq import generate_rvq_motion
-    from signtranslator.generation.rerank import rerank_seeds, word_pmi
+    from signtranslator.generation.rerank import word_pmi
     from signtranslator.pose.resample import resample_motion
-    from evaluate_text_to_motion import at_rate, load_generator
+    from evaluate_text_to_motion import at_rate
+    import validate_sign_recognizer as vsr
+    states, probs, logps, ranks, pmis = [], [], [], [], []
+    for s in seeds:
+        raw, codes = generate_rvq_motion(sample.prior, sample.tokenizer, [entry], fps=FPS, durations=[seconds],
+                                         guidance=guidance, temperature=temperature, seed=s, return_codes=True)
+        state = post(resample_motion(raw[0], FPS))
+        states.append(state)
+        if label:
+            logits = vsr.logits_of(recogniser, [at_rate(state, FPS)], device)[0].double()
+            lp = torch.log_softmax(logits, 0)
+            logps.append(float(lp[index[label]]))                    # unrounded: the choice's score
+            probs.append(round(float(lp[index[label]].exp()), 6))     # display only
+            ranks.append(int((lp > lp[index[label]]).sum()) + 1)
+        else:
+            pmis.append(word_pmi(sample.prior, entry, codes[0], seconds)["pmi_per_code"])
+    return states, probs, logps, ranks, pmis
+
+
+def run(args) -> dict:
+    from signtranslator.generation.rerank import rerank_seeds
+    from evaluate_text_to_motion import load_generator
     from exposure_diagnostic import make_post
     from round20_lib import draw_seed, entry_label, entry_seed
     from train_text_to_motion import make_store
@@ -178,21 +203,9 @@ def run(args) -> dict:
             label = None
         seconds = float(vocab[e])
         seeds = rerank_seeds(draw_seed(e, args.draw) if args.draw else entry_seed(e), args.samples)
-        states, probs, logps, ranks, pmis = [], [], [], [], []
-        for s in seeds:
-            raw, codes = generate_rvq_motion(sample.prior, sample.tokenizer, [e], fps=FPS, durations=[seconds],
-                                             guidance=args.guidance, temperature=temperature, seed=s,
-                                             return_codes=True)
-            state = post(resample_motion(raw[0], FPS))
-            states.append(state)
-            if label:
-                logits = vsr.logits_of(recogniser, [at_rate(state, FPS)], args.device)[0].double()
-                lp = torch.log_softmax(logits, 0)
-                logps.append(float(lp[index[label]]))                    # unrounded: the choice's score
-                probs.append(round(float(lp[index[label]].exp()), 6))     # display only
-                ranks.append(int((lp > lp[index[label]]).sum()) + 1)
-            else:
-                pmis.append(word_pmi(sample.prior, e, codes[0], seconds)["pmi_per_code"])
+        states, probs, logps, ranks, pmis = sample_entry(sample, post, recogniser, index, e, label, seconds, seeds,
+                                                         guidance=args.guidance, temperature=temperature,
+                                                         device=args.device)
         scores = logps if label else pmis
         chosen = {}
         for n, k in choices(scores, ns).items():

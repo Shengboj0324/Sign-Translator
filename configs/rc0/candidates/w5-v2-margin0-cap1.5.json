@@ -1,0 +1,74 @@
+{
+  "kind": "sign-translator-rc-config",
+  "schema_version": 1,
+  "name": "rc0-w5-v2-margin0-cap1.5",
+  "status": "candidate",
+  "description": "W5 variant V2: the official form with word core margin 0 and core squeeze cap 1.5. NOT ADOPTED: runs only with --allow-candidate until the W5 read (reports/w5_variant_rule.md) adopts it.",
+  "sources": [
+    "docs/NEXT_PHASE_PLAN.md, 'W5 variant read: declared' (2026-12-20 15:03 UTC)",
+    "reports/w5_variant_rule.md"
+  ],
+  "vocabulary": {
+    "mix_key": "acquisition/2026-10-17-v1/youtube-asl-v1/round10-mixed-v1/manifest.json",
+    "mix_sha256": "ccfd10b8961e95523ac7938c84261c89f22c8ae786af961908fbeba21fa5647a",
+    "corpora": [
+      "asllvd-text-v1",
+      "rit-text-r6",
+      "wlasl-text-r6",
+      "semlex-text-v1"
+    ],
+    "extension": null
+  },
+  "stage2_model_sha256": "42389ca48d48ac9923843557d66cd3e98c0faf0d5df54a3d5752ddb41f4e6f21",
+  "duration_model": {
+    "intercept": -0.083,
+    "slope": 0.3691,
+    "records": 18289
+  },
+  "words": {
+    "generator_checkpoint_key": "training-runs/tokens-rvq-d0b-prior-r14b-w14b/checkpoints/step-00030000.pt",
+    "generator_checkpoint_sha256": "0a689471fc6ea90277ba29fd96650119e404da6ccc63907978b9e3edaa71e563",
+    "generator_mix_sha256": "710a3941dce4abf099a336705203a719f441c8cac5847b0e59ed7679d515eb7d",
+    "guidance": 1.5,
+    "part_temperature": {
+      "body": 1.1,
+      "left_hand": 1.1,
+      "right_hand": 1.1,
+      "face": 1.0
+    },
+    "decoder_gains": true,
+    "decoder_gains_key": "training-runs/tokens-rvq-d0b-r3d-d2/decoder-gains-step-00005000.json",
+    "decoder_gains_sha256": "1437b965490ba5dd41b61e3411fb807615cc2431c9a775c8d88d51899c895f45",
+    "samples": 16,
+    "best_of": 16,
+    "scorer": "sign-recognizer-v3d",
+    "scorer_run_sha256": "3b50a8168e9365984a1f5eb42dd1525466e700bae4036c9bb485a23704cd7ba0",
+    "scorer_labels_sha256": "4a8be70f2e91d76c7bf67f3a72019a54f2c9c285bd801b5a44783ac6b18e88ac",
+    "scorer_checkpoint_key": "training-runs/sign-recognizer-v3d/checkpoints/step-00012000.pt",
+    "scorer_checkpoint_sha256": "0c6c10e232037e869f3983ed6df16df44b3e0a092cbfa34d40ca744cbf00a4e2",
+    "caches": [
+      {
+        "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/phase-a/cache-w14b-r10/index.json",
+        "sha256": "d316d544b3a76099e6b5960a8c521ec57aa232f583379b09043b8ec17fc9756a"
+      },
+      {
+        "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/phase-b/cache-w14b-gains-val1000-n16/index.json",
+        "sha256": "fecec2d0e97988b02f4267b7cf795b80ec61e6383b336d903398479f8269fd6a"
+      }
+    ]
+  },
+  "composition": {
+    "variant": "core_crossfade",
+    "timing": "sign-fitted",
+    "length": "predicted",
+    "core_margin": 0.0,
+    "core_squeeze_cap": 1.5
+  },
+  "draw_consensus": null,
+  "avatar": {
+    "resolution": 768,
+    "render_settings_sha256": "f66db03efc05697b46f2ce0634ac1c73bdd41d994fa7f1b35770d6496d6b38b3",
+    "blender_version": "Blender 5.3.0 | build hash: 02f0899d78e3",
+    "code_digest": "ef63c87afafe331aec97706b60b8df104878ba366f6af7dec67e7e1b56b89852"
+  }
+}

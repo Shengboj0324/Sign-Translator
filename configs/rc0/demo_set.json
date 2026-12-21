@@ -1,0 +1,98 @@
+{
+ "kind": "rc0-demo-set",
+ "rule": {
+  "seed": 20270103,
+  "pick": 6,
+  "tokens": [
+   4,
+   10
+  ],
+  "d20": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/d20.json",
+   "sha256": "d311703b748821822f65f8e65c5e6bd81422d5e16231171f0ab1ea54e185dabe"
+  },
+  "rater_export": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/rater-read-1/w14b-n16-predicted/index.json",
+   "sha256": "1fec2287838e34392b9c11ff821b1ccc76ac55f70c9b7e86fa75a4f97af34d06"
+  },
+  "eligible": 70,
+  "excluded_readme": [
+   "0Fdg59G2-SI_6-2-rgb_front",
+   "0FrdEk0KBzg_5-1-rgb_front",
+   "1oXGJIpW3h8_12-11-rgb_front",
+   "5UsVsSkd3JY_2-3-rgb_front",
+   "EQEjh8_dXSk_25-3-rgb_front",
+   "EQEjh8_dXSk_35-3-rgb_front"
+  ],
+  "new": [
+   "Thank you for helping me today.",
+   "Where can I buy a train ticket?"
+  ]
+ },
+ "sentences": [
+  {
+   "id": "d20-1",
+   "text": "I recommend maybe use a clip.",
+   "source": "How2Sign val (D20)",
+   "sign": "ezKICyY-HKY_12-2-rgb_front",
+   "signer_component": "c01",
+   "why_allowed": "How2Sign val, D20 (signer groups c01/c03/c05: not c00, not test); not one of the rater draw's 260 rows (clip or text); D20 is disjoint from C20 and the reserve in clips and texts"
+  },
+  {
+   "id": "d20-2",
+   "text": "It grows in nice close bunches.",
+   "source": "How2Sign val (D20)",
+   "sign": "1p2RAtkTCxY_1-11-rgb_front",
+   "signer_component": "c05",
+   "why_allowed": "How2Sign val, D20 (signer groups c01/c03/c05: not c00, not test); not one of the rater draw's 260 rows (clip or text); D20 is disjoint from C20 and the reserve in clips and texts"
+  },
+  {
+   "id": "d20-3",
+   "text": "Make believe you have a jump rope.\"",
+   "source": "How2Sign val (D20)",
+   "sign": "dJkZC7IchGs_15-1-rgb_front",
+   "signer_component": "c01",
+   "why_allowed": "How2Sign val, D20 (signer groups c01/c03/c05: not c00, not test); not one of the rater draw's 260 rows (clip or text); D20 is disjoint from C20 and the reserve in clips and texts"
+  },
+  {
+   "id": "d20-4",
+   "text": "So, you get that look there.",
+   "source": "How2Sign val (D20)",
+   "sign": "0GJk5oID0PA_20-3-rgb_front",
+   "signer_component": "c03",
+   "why_allowed": "How2Sign val, D20 (signer groups c01/c03/c05: not c00, not test); not one of the rater draw's 260 rows (clip or text); D20 is disjoint from C20 and the reserve in clips and texts"
+  },
+  {
+   "id": "d20-5",
+   "text": "You can find it almost anywhere.",
+   "source": "How2Sign val (D20)",
+   "sign": "fCF65sNmII8_8-3-rgb_front",
+   "signer_component": "c03",
+   "why_allowed": "How2Sign val, D20 (signer groups c01/c03/c05: not c00, not test); not one of the rater draw's 260 rows (clip or text); D20 is disjoint from C20 and the reserve in clips and texts"
+  },
+  {
+   "id": "d20-6",
+   "text": "So what are the things that plants really needs?",
+   "source": "How2Sign val (D20)",
+   "sign": "a-WMWISI12s_5-2-rgb_front",
+   "signer_component": "c01",
+   "why_allowed": "How2Sign val, D20 (signer groups c01/c03/c05: not c00, not test); not one of the rater draw's 260 rows (clip or text); D20 is disjoint from C20 and the reserve in clips and texts"
+  },
+  {
+   "id": "new-1",
+   "text": "Thank you for helping me today.",
+   "source": "new everyday sentence",
+   "sign": null,
+   "signer_component": null,
+   "why_allowed": "written for this demo on 2026-12-21, not from any corpus, so in no test partition, C20 or reserve; its text matches no D20 sentence and no rater-draw row"
+  },
+  {
+   "id": "new-2",
+   "text": "Where can I buy a train ticket?",
+   "source": "new everyday sentence",
+   "sign": null,
+   "signer_component": null,
+   "why_allowed": "written for this demo on 2026-12-21, not from any corpus, so in no test partition, C20 or reserve; its text matches no D20 sentence and no rater-draw row"
+  }
+ ]
+}
