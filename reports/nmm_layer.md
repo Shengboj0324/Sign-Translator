@@ -184,6 +184,7 @@ Nothing touches the camera or the frame.
 - How2Sign is interpreted instructional monologue; its questions are often rhetorical. ASLLRP's annotated non-manuals (DAI 2) could replace the onset proxy with real sign-aligned onsets.
 - The headshake is one fixed waveform at one amplitude. Real shakes vary (7–30° peak to peak, 5th–95th pct.), and negation strength isn't modelled.
 - Rhetorical questions, conditionals, topics, role shift and mouth morphemes are not drawn.
+- "Why don't you …?" and "Why don't we …?" are read as suggestions and get no marker at all, not even wh brows. This is a deliberate choice for Deaf raters to judge.
 
 ## 5. Tests
 
