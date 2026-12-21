@@ -7034,3 +7034,29 @@ Declared before any of W5's 24 draws exists. No W5 cache or arm has finished: th
 - **Closed** if either slope is positive with its lower bound above 0. Otherwise unresolved.
 
 **Who runs it.** A local script on the stored W5 outputs, streaming, single process, capped at 4 GB. Run once, after W5's verdict.
+
+### Release licence audit and a release-clean selector (2026-12-20)
+
+Report: `reports/release_licence_audit.md`. Read-only, plus one write-once object, `round20/release-audit/d20-free.json`. No pod.
+
+**What blocks a How2Sign + ASLLRP public build:**
+- **Tokenizer d2 (and its parent s8):** trained on `round3c-mixed-v1`, of which YouTube-ASL is 151.2 of 190.3 training hours.
+- **Prior W14b (and F12, L11c):** trained on `round14b-mixed-v1` and `round10-mixed-v1`. Those hold YouTube-ASL (151.2 of 202.7 h), Sem-Lex and WLASL. The byte-level text encoder is inside the prior.
+- **Selector v3d:** 90% of its training clips are not releasable (ASL Citizen, Sem-Lex, WLASL), its labels are ASL Citizen glosses, and it trained on d2-decoded copies.
+- **r10 vocabulary:** 278 entries are WLASL-only. Dropping them takes the kept-token share on D20-free from 47.6% to 43.3%. Shipping the ASLLRP-derived word list needs Neidle's written scope.
+- **Stage-2 model 42389ca4:** a refit without the ASL Citizen gloss map and ASL-LEX is needed (CPU).
+- **Outside the 10-24 review:** MPIIFaceGaze (CC BY-NC-SA, the gaze calibration) and the MediaPipe Tasks models.
+
+**Clean:**
+- the length predictor (How2Sign train);
+- the selection and composition code;
+- the gains data (to be refitted for a new tokenizer);
+- the avatar (CC0 assets).
+
+**Release-clean selector, built and tested locally:**
+- **How it is trained:** `train_sign_recognizer.py --release-clean`, on the generator mix's ASLLVD and RIT text records only. Its labels are the generator's own entries, and How2Sign train serves only as the template.
+- **Paired caches:** `round20_word_cache.py --alt-recognizer-run` gives two caches from the same samples.
+- **Tools:** `scripts/release_selector.py` holds `free-set` and `accuracy`.
+- **Draft comparison rule:** in the report, not declared. It needs an accuracy precondition, then 24 fresh draws (101–124) on D20-free at predicted timing. The selector passes if it is non-inferior on v1's likelihood margin (−0.024 nats) and on BLEU (−0.50), with the v2 spotting guard. That costs about 84 L40S hours, roughly \$72–93.
+
+**A full How2Sign + ASLLRP retrain:** tokenizer, prior and selector together come to about 90–130 L40S hours, \$80–140. The quality risk is unmeasured: YouTube-ASL has never been ablated for composed words, and Sem-Lex's addition was worth +0.19 BLEU [−0.07, +0.48]. Nothing is started.

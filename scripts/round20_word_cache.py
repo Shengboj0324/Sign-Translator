@@ -17,7 +17,7 @@ is the entry's own).
 ``--vocabulary-extra-file/-sha256/-top`` (post-S2 A3; D20 only): only the list's new entries the sentences select are generated,
 each at its listed typical seconds, under this prefix; the composition takes them with ``--word-cache-extra-key``.
 
-``--draw K`` (post-S2 A5; D20 only; K >= 1): a fresh word draw of the same recipe. Sample k's seed is ``rerank.rerank_seeds(round20_lib.draw_seed(e, K), N)[k]``, so no
+``--draw K`` (post-S2 A5; D20, or the release audit's pinned D20-free set, ``release_selector.FREE_SET_KEY``; K >= 1): a fresh word draw of the same recipe. Sample k's seed is ``rerank.rerank_seeds(round20_lib.draw_seed(e, K), N)[k]``, so no
 sample repeats the stored cache's or another draw's; the settings say which draw.
 
 ``--no-decoder-gains`` (A7): the samples decode without the tokenizer's accepted gains (same seeds and codes; head
@@ -31,6 +31,12 @@ tiny are still ordered. An entry without a label falls back to the prior's own t
 on the sampled codes). **Choice** for each N of ``--choose`` (each <= ``--samples``): the best of samples 0..N-1
 (``rerank.choose``: on a tie, the lower sample index), so N = 4, 8, 16 come from one run.
 The chosen samples are stored (``<prefix>/states/<entry hash>-s<k>.npz``) with every score.
+
+``--alt-recognizer-run R --alt-prefix P`` (the release-clean selector's comparison, reports/release_licence_audit.md;
+off by default, and then nothing changes): every sample is generated once and read by both recognisers, and a second,
+complete cache is written under ``P``: the same entries, seeds and samples, each entry's choice made by ``R`` (an
+entry ``R`` cannot label falls back to the prior's PMI, as always). Both shards' settings name the other cache
+(``paired_cache``), so two compositions built from them differ only where the selectors chose differently.
 
 **Circularity:** a composition built from this cache is chosen by the cache's recogniser, so its word spotting by that
 recogniser is circular; ``round15_compose_eval.py`` marks it, and recogniser v2 spotting is the independent guard.
@@ -167,59 +173,87 @@ def run(args) -> dict:
     _, _, sample = load_generator(store, args.checkpoint_key, gen_sha, args.device, temperature=temperature,
                                   decoder_gains=not args.no_decoder_gains)
     post = make_post(sample.decoder_gains)
-    recogniser, labels, best = vsr.load_model(store, args.recognizer_run, args.device)
-    index = {g: k for k, g in enumerate(labels)}
+    alt = getattr(args, "alt_recognizer_run", None)
+    readers = [(args.prefix, args.recognizer_run)] + ([(args.alt_prefix, alt)] if alt else [])
+    loaded = {}
+    for prefix, run_name in readers:
+        recogniser, labels, best = vsr.load_model(store, run_name, args.device)
+        loaded[prefix] = dict(model=recogniser, labels=labels, best=best, index={g: k for k, g in enumerate(labels)},
+                              rows=[])
     ns = sorted({int(x) for x in args.choose.split(",") if x})
     start = time.time()
-    rows = []
     for j, e in enumerate(mine):
-        label = entry_label(e, labels)
-        if getattr(args, "vocabulary_extra_file", None) and len(e) == 1:   # the label "I" is the letter's, not the pronoun's
-            label = None
         seconds = float(vocab[e])
         seeds = rerank_seeds(draw_seed(e, args.draw) if args.draw else entry_seed(e), args.samples)
-        states, probs, logps, ranks, pmis = [], [], [], [], []
+        for r in loaded.values():
+            label = entry_label(e, r["labels"])
+            if getattr(args, "vocabulary_extra_file", None) and len(e) == 1:   # the label "I" is the letter's, not the pronoun's
+                label = None
+            r["now"] = dict(label=label, probs=[], logps=[], ranks=[])
+        states, pmis = [], []
         for s in seeds:
             raw, codes = generate_rvq_motion(sample.prior, sample.tokenizer, [e], fps=FPS, durations=[seconds],
                                              guidance=args.guidance, temperature=temperature, seed=s,
                                              return_codes=True)
             state = post(resample_motion(raw[0], FPS))
             states.append(state)
-            if label:
-                logits = vsr.logits_of(recogniser, [at_rate(state, FPS)], args.device)[0].double()
-                lp = torch.log_softmax(logits, 0)
-                logps.append(float(lp[index[label]]))                    # unrounded: the choice's score
-                probs.append(round(float(lp[index[label]].exp()), 6))     # display only
-                ranks.append(int((lp > lp[index[label]]).sum()) + 1)
-            else:
+            for r in loaded.values():
+                now = r["now"]
+                if now["label"]:
+                    logits = vsr.logits_of(r["model"], [at_rate(state, FPS)], args.device)[0].double()
+                    lp = torch.log_softmax(logits, 0)
+                    at = lp[r["index"][now["label"]]]
+                    now["logps"].append(float(at))                         # unrounded: the choice's score
+                    now["probs"].append(round(float(at.exp()), 6))         # display only
+                    now["ranks"].append(int((lp > at).sum()) + 1)
+            if not all(r["now"]["label"] for r in loaded.values()):       # the prior's PMI: once per sample, if needed
                 pmis.append(word_pmi(sample.prior, e, codes[0], seconds)["pmi_per_code"])
-        scores = logps if label else pmis
-        chosen = {}
-        for n, k in choices(scores, ns).items():
-            key = f"{args.prefix}/states/{entry_hash(e)}-s{k}.npz"
-            with tempfile.TemporaryDirectory() as t:
-                path = Path(t) / "s.npz"
-                sha = states[k].save(path)
-                payload = path.read_bytes()
-            if store.exists(key):
-                if hashlib.sha256(store.get(key)).hexdigest() != sha:
-                    raise SystemExit(
-                        f"{key} exists with other content: written once. A shard saves only at its end, so this is a shard "
-                        "repeated after a lost pod, on a device that samples other bits. Nothing is deleted: finish this "
-                        "prefix on the GPU type its stored states came from (the shard logs name it), or build the whole "
-                        "cache again under a new --prefix")
-            else:
-                store.put(key, payload)
-            chosen[n] = dict(index=k, seed=seeds[k], score=scores[k], state_key=key, state_sha256=sha)
-        rows.append(dict(entry=e, label=label, scorer="recogniser" if label else "prior_pmi", seconds=seconds,
-                         seeds=seeds, scores=scores, log_probabilities=logps, probabilities=probs, ranks=ranks,
-                         chosen=chosen))
+        for prefix, r in loaded.items():
+            now = r["now"]
+            scores = now["logps"] if now["label"] else pmis
+            chosen = {}
+            for n, k in choices(scores, ns).items():
+                key = f"{prefix}/states/{entry_hash(e)}-s{k}.npz"
+                with tempfile.TemporaryDirectory() as t:
+                    path = Path(t) / "s.npz"
+                    sha = states[k].save(path)
+                    payload = path.read_bytes()
+                if store.exists(key):
+                    if hashlib.sha256(store.get(key)).hexdigest() != sha:
+                        raise SystemExit(
+                            f"{key} exists with other content: written once. A shard saves only at its end, so this is a "
+                            "shard repeated after a lost pod, on a device that samples other bits. Nothing is deleted: "
+                            "finish this prefix on the GPU type its stored states came from (the shard logs name it), or "
+                            "build the whole cache again under a new --prefix")
+                else:
+                    store.put(key, payload)
+                chosen[n] = dict(index=k, seed=seeds[k], score=scores[k], state_key=key, state_sha256=sha)
+            r["rows"].append(dict(entry=e, label=now["label"], scorer="recogniser" if now["label"] else "prior_pmi",
+                                  seconds=seconds, seeds=seeds, scores=scores, log_probabilities=now["logps"],
+                                  probabilities=now["probs"], ranks=now["ranks"], chosen=chosen))
         if (j + 1) % 25 == 0 or j + 1 == len(mine):
             print(f"{j + 1}/{len(mine)} entries ({time.time() - start:.0f} s)", flush=True)
-    settings = dict(mix_key=args.mix_key, mix_sha256=args.mix_sha256, vocabulary_mix=vmix, corpora=list(corpora),
+    seconds = round(time.time() - start, 1)
+    payloads = {}
+    for prefix, run_name in readers:
+        r = loaded[prefix]
+        other = [(p, n) for p, n in readers if p != prefix]
+        settings = cache_settings(args, run_name, r["best"], r["labels"], ns, vmix, corpora, sentences, total, gen_sha,
+                                  temperature)
+        if other:                                    # present only with --alt-recognizer-run
+            settings["paired_cache"] = dict(prefix=other[0][0], recognizer_run=other[0][1],
+                                            note="the same entries, seeds and samples; only the choice differs")
+        payloads[prefix] = dict(kind="round20-word-cache-shard", shard=args.shard, settings=settings,
+                                entries=r["rows"], seconds=seconds)
+    return payloads if alt else payloads[args.prefix]
+
+
+def cache_settings(args, run_name, best, labels, ns, vmix, corpora, sentences, total, gen_sha, temperature) -> dict:
+    """One cache's settings (``run``): those of a single-recogniser run, with ``run_name`` as its recogniser."""
+    return dict(mix_key=args.mix_key, mix_sha256=args.mix_sha256, vocabulary_mix=vmix, corpora=list(corpora),
                     sentences=sentences, entries_total=total, limit=args.limit, checkpoint_key=args.checkpoint_key,
                     generator_mix_sha256=gen_sha, samples=args.samples, choose=ns, guidance=args.guidance,
-                    part_temperature=temperature, recognizer_run=args.recognizer_run,
+                    part_temperature=temperature, recognizer_run=run_name,
                     recognizer_checkpoint=best.get("checkpoint_key") if isinstance(best, dict) else None,
                     shards=args.shards, labels=len(labels),
                     **({"no_decoder_gains": True} if args.no_decoder_gains else {}),  # absent: the gains are on
@@ -229,8 +263,6 @@ def run(args) -> dict:
                     **({"smoke_cover": dict(sha256=args.smoke_cover_sha256, top=args.smoke_cover_top)} if getattr(args, "smoke_cover_file", None) else {}),
                     **({"provenance": __import__("comp_a_lib").provenance_row(args.comp_a_job_file)}
                        if args.draw or getattr(args, "vocabulary_extra_file", None) else {}))
-    return dict(kind="round20-word-cache-shard", shard=args.shard, settings=settings, entries=rows,
-                seconds=round(time.time() - start, 1))
 
 
 def merge(args, store) -> dict:
@@ -285,6 +317,9 @@ def main(argv=None) -> int:
     r.add_argument("--smoke-cover-top", type=int)
     r.add_argument("--draw", type=int, help="post-S2 A5: a fresh word draw, numbered from 1; its seeds are no other run's")
     r.add_argument("--comp-a-job-file", default="runpod/fleet/comp_a.sh", help="the job's shell file, part of the code digest in the settings")
+    r.add_argument("--alt-recognizer-run", help="release audit: a second recogniser reads the same samples and chooses "
+                   "for a second cache under --alt-prefix")
+    r.add_argument("--alt-prefix", help="the second cache's write-once prefix (with --alt-recognizer-run)")
     m = sub.add_parser("merge")
     m.add_argument("--shards", type=int, default=1)
     for q in (r, m):
@@ -307,12 +342,14 @@ def main(argv=None) -> int:
             p.error("--shard must be in 0..--shards-1")
         if args.draw is not None:
             from comp_a_lib import require_d20
+            from release_selector import FREE_SET_KEY, FREE_SET_SHA
             if args.draw < 1:
                 p.error("--draw: numbered from 1")
             try:
                 require_d20(args.sentences_key, args.sentences_sha256)
-            except SystemExit as stop:
-                p.error(str(stop))
+            except SystemExit as stop:          # the release audit's D20 without the rater draw is D20's subset
+                if (args.sentences_key, args.sentences_sha256) != (FREE_SET_KEY, FREE_SET_SHA):
+                    p.error(str(stop))
         if args.vocabulary_extra_file or args.vocabulary_extra_sha256 or args.vocabulary_extra_top:
             from comp_a_lib import TOPS, require_d20
             if not (args.vocabulary_extra_file and args.vocabulary_extra_sha256) or args.vocabulary_extra_top not in TOPS:
@@ -335,9 +372,28 @@ def main(argv=None) -> int:
                 require_d20(args.sentences_key, args.sentences_sha256)
             except SystemExit as stop:
                 p.error(str(stop))
+        if bool(args.alt_recognizer_run) != bool(args.alt_prefix):
+            p.error("--alt-recognizer-run and --alt-prefix go together")
+        if args.alt_prefix and (args.alt_prefix.rstrip("/") == args.prefix.rstrip("/")
+                                or args.alt_recognizer_run == args.recognizer_run):
+            p.error("--alt-prefix and --alt-recognizer-run must differ from --prefix and --recognizer-run")
+        prefixes = [args.prefix] + ([args.alt_prefix] if args.alt_prefix else [])
+        for prefix in prefixes:
+            key = f"{prefix}/shard-{args.shard}-of-{args.shards}.json"
+            if store.exists(key) or store.exists(f"{prefix}/index.json"):
+                raise SystemExit(f"{key} (or the merged index) exists: refusing to overwrite")
+        if args.alt_prefix:
+            payloads = run(args)
+            for prefix in prefixes:                  # both shards are checked before either is written
+                if store.exists(f"{prefix}/shard-{args.shard}-of-{args.shards}.json"):
+                    raise SystemExit(f"{prefix}: a shard appeared during the run: refusing to overwrite")
+            for prefix in prefixes:
+                key = f"{prefix}/shard-{args.shard}-of-{args.shards}.json"
+                data = json.dumps(payloads[prefix], indent=1).encode()
+                store.put(key, data)
+                print(f"{key} {hashlib.sha256(data).hexdigest()}", flush=True)
+            return 0
         key = f"{args.prefix}/shard-{args.shard}-of-{args.shards}.json"
-        if store.exists(key) or store.exists(f"{args.prefix}/index.json"):
-            raise SystemExit(f"{key} (or the merged index) exists: refusing to overwrite")
         payload = run(args)
     else:
         key = f"{args.prefix}/index.json"

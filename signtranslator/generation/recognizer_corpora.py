@@ -8,7 +8,22 @@ given as ``KEY@SHA:MAPPING[:WEIGHT]`` and each mapped into that label space exac
   that code (Sem-Lex; ASL Citizen alike). Codes ``""`` and ``"NA"`` map nothing;
 - ``signbank``: the Sign Bank gloss maps to exactly one label through the ``method == "exact"`` entries of the Sign Bank
   <-> ASL Citizen gloss map (ASLLVD, RIT; recogniser v2's rule, ``train_sign_recognizer.with_extra_corpus``);
-- ``upper``: the record's ``gloss.label`` upper-cased is a label, spelled exactly (WLASL).
+- ``upper``: the record's ``gloss.label`` upper-cased is a label, spelled exactly (WLASL);
+- ``entry``: the record's English text as the generator's vocabulary writes an entry (``compositional.normalise``,
+  words joined by one space), upper-cased, is a label (``entry_label_of``). This is the release-clean label space: the
+  labels are the generator's own word entries, so no other corpus's gloss list or gloss map is needed
+  (``round20_lib.entry_label`` finds an entry's label by the same rule).
+
+A spec may restrict a mixed manifest to one of its corpora (``KEY@SHA:MAPPING:WEIGHT:corpus=NAME``, ``filter_corpus``),
+so the generator's own training mix can serve its isolated corpora one by one.
+
+**Release-clean data** (``release_check``; the first public build, docs/NEXT_PHASE_PLAN.md and
+reports/release_licence_audit.md): every labelled corpus must be in ``RELEASE_LABELLED_CORPORA`` (ASLLVD and RIT
+citation signs, both ASLLRP / DAI 2, read through the generator mix's text records) with the ``entry`` mapping, and
+any other corpus the run touches (the conform template) in ``RELEASABLE_CORPORA`` (those two, ASLLRP plan lines and
+How2Sign). ASL Citizen, ASL STEM Wiki, Sem-Lex, WLASL, YouTube-ASL, the NVIDIA set and DAI-only material outside
+ASLLRP are refused, and so are the ``label``, ``asllex``, ``signbank`` and ``upper`` mappings, which all reach the
+ASL Citizen label space or a research-only corpus.
 
 Partitions: ``train`` stays ``train``; ``val`` is split into ``select:<corpus>`` (checkpoint selection) and
 ``gate:<corpus>`` (the instrument gates; ``split_validation``: signer-disjoint halves where the corpus validates on
@@ -29,12 +44,23 @@ import json
 import re
 from typing import Callable, Iterable, Mapping
 
-MAPPINGS = ("label", "asllex", "signbank", "upper")
+MAPPINGS = ("label", "asllex", "signbank", "upper", "entry")
 FORBIDDEN_PARTITIONS = ("test", "heldout_official")
 HOW2SIGN_TEST_COMPONENTS = ("c00",)          # How2Sign signer 9's component: the generator's untouched final test
 HOW2SIGN_TEST_SIGNERS = ("9", "h2s-9")
 NO_CODE = ("", "NA", None)
 _SHA = re.compile(r"^[0-9a-f]{64}$")
+_CORPUS_FILTER = re.compile(r"^corpus=([A-Za-z0-9._-]+)$")
+# The first public build is How2Sign + ASLLRP only (licensing review, 2026-10-24). Corpus names as the manifests write
+# them: the generator mix's ASLLRP-family text corpora, the ASLLRP sign manifests, ASLLRP plan lines and How2Sign.
+RELEASABLE_CORPORA = frozenset({"asllvd-text-v1", "rit-text-r6", "asllvd-dai2-signs-v1", "rit-dai2-signs-v2",
+                                "asllrp-dai2-plan-v2", "how2sign-two-view-text-v1"})
+# Corpora a release-clean recogniser may take labels from: isolated ASLLRP citation signs whose records carry the
+# generator's English entry text (round10-mixed-v1's asllvd-text-v1 and rit-text-r6).
+RELEASE_LABELLED_CORPORA = frozenset({"asllvd-text-v1", "rit-text-r6"})
+# Tokenizers whose own training data is releasable. None exists yet (d2 was trained on round3c-mixed-v1, which holds
+# YouTube-ASL), so decoded copies keep a run from being release-ready until a clean tokenizer is listed here.
+RELEASE_CLEAN_TOKENIZERS: frozenset = frozenset()
 
 
 @dataclass(frozen=True)
@@ -43,28 +69,91 @@ class CorpusSpec:
     sha256: str
     mapping: str
     weight: float = 1.
+    corpus: str | None = None          # a mixed manifest restricted to this corpus (``filter_corpus``); None: all
 
     def to_dict(self) -> dict:
-        return dict(key=self.key, sha256=self.sha256, mapping=self.mapping, weight=self.weight)
+        out = dict(key=self.key, sha256=self.sha256, mapping=self.mapping, weight=self.weight)
+        return dict(out, corpus=self.corpus) if self.corpus is not None else out    # earlier runs' records unchanged
 
 
 def parse_corpus_spec(text: str) -> CorpusSpec:
-    """``KEY@SHA:MAPPING[:WEIGHT]``; the key may hold ``/`` but not ``@``."""
+    """``KEY@SHA:MAPPING[:WEIGHT[:corpus=NAME]]``; the key may hold ``/`` but not ``@``."""
+    usage = f"--corpus {text!r}: expected KEY@SHA:MAPPING[:WEIGHT[:corpus=NAME]]"
     if text.count("@") != 1:
-        raise ValueError(f"--corpus {text!r}: expected KEY@SHA:MAPPING[:WEIGHT]")
+        raise ValueError(usage)
     key, rest = text.split("@")
     parts = rest.split(":")
-    if not key or len(parts) not in (2, 3):
-        raise ValueError(f"--corpus {text!r}: expected KEY@SHA:MAPPING[:WEIGHT]")
+    if not key or len(parts) not in (2, 3, 4):
+        raise ValueError(usage)
     sha, mapping = parts[0], parts[1]
     if not _SHA.fullmatch(sha):
         raise ValueError(f"--corpus {text!r}: {sha!r} is not a SHA-256")
     if mapping not in MAPPINGS:
         raise ValueError(f"--corpus {text!r}: mapping must be one of {MAPPINGS}")
-    weight = float(parts[2]) if len(parts) == 3 else 1.
+    try:
+        weight = float(parts[2]) if len(parts) >= 3 else 1.
+    except ValueError:
+        raise ValueError(usage) from None
     if not weight > 0 or weight != weight or weight == float("inf"):
         raise ValueError(f"--corpus {text!r}: the weight must be a positive finite number")
-    return CorpusSpec(key, sha, mapping, weight)
+    corpus = None
+    if len(parts) == 4:
+        match = _CORPUS_FILTER.fullmatch(parts[3])
+        if not match:
+            raise ValueError(usage)
+        corpus = match.group(1)
+    return CorpusSpec(key, sha, mapping, weight, corpus)
+
+
+def filter_corpus(manifest: Mapping, name: str | None) -> Mapping:
+    """``manifest`` with only the records of corpus ``name`` (``corpus_name``); ``name`` None: unchanged. A filter that
+    keeps no record is refused (a misspelt corpus must not train on nothing)."""
+    if name is None:
+        return manifest
+    records = [r for r in manifest["records"] if corpus_name(manifest, r) == name]
+    if not records:
+        raise ValueError(f"corpus={name}: the manifest holds no record of that corpus")
+    return dict(manifest, records=records)
+
+
+def entry_label_of(record: Mapping) -> str | None:
+    """The ``entry`` mapping's label of a record: its text normalised as the generator's vocabulary entries
+    (``compositional.normalise``, words joined by one space), upper-cased; None without words."""
+    from .compositional import normalise
+    words = normalise(record.get("text") or "")
+    return " ".join(words).upper() if words else None
+
+
+def entry_labels(manifests: Iterable[Mapping]) -> list[str]:
+    """The release-clean label space: the sorted distinct ``entry_label_of`` labels of the training records (with
+    usable continuous channels) of ``manifests``, each already restricted to its corpus."""
+    from ..data_engineering.corpus_manifest import usable_channels
+    out = set()
+    for manifest in manifests:
+        for r in manifest["records"]:
+            if r.get("partition") != "train" or not usable_channels(r, "continuous"):
+                continue
+            label = entry_label_of(r)
+            if label:
+                out.add(label)
+    return sorted(out)
+
+
+def release_check(labelled: Iterable[tuple[str, str]], others: Iterable[str] = ()) -> None:
+    """Refuse a release-clean run that touches anything outside the first public build's data: ``labelled`` is
+    (corpus name, mapping) per labelled corpus, ``others`` the names of every other corpus read (the conform template).
+    Raises ``ValueError`` naming every breach."""
+    breaches = []
+    for name, mapping in labelled:
+        if name not in RELEASE_LABELLED_CORPORA:
+            breaches.append(f"{name}: not a release-clean labelled corpus (allowed: {sorted(RELEASE_LABELLED_CORPORA)})")
+        if mapping != "entry":
+            breaches.append(f"{name}: mapping {mapping!r} (a release-clean run labels by the generator's entries only)")
+    for name in others:
+        if name not in RELEASABLE_CORPORA:
+            breaches.append(f"{name}: not releasable (allowed: {sorted(RELEASABLE_CORPORA)})")
+    if breaches:
+        raise ValueError("release-clean data refused: " + "; ".join(breaches))
 
 
 def parse_signer_specs(items: Iterable[str] | None) -> dict[str, tuple[str, ...]]:
@@ -169,6 +258,8 @@ def label_mapper(mapping: str, labels, *, codes: Mapping | None = None,
         if signbank is None:
             raise ValueError("the signbank mapping needs the gloss map")
         return lambda r: one(signbank.get((r.get("gloss") or {}).get("label")))
+    if mapping == "entry":
+        return lambda r: (lambda label: label if label in labels else None)(entry_label_of(r))
     raise ValueError(f"unknown mapping {mapping!r}")
 
 
@@ -362,6 +453,8 @@ def data_digest(payload: Mapping) -> str:
     return hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()
 
 
-__all__ = ["CorpusSpec", "MAPPINGS", "FORBIDDEN_PARTITIONS", "parse_corpus_spec", "parse_signer_specs", "corpus_name",
+__all__ = ["CorpusSpec", "MAPPINGS", "FORBIDDEN_PARTITIONS", "RELEASABLE_CORPORA", "RELEASE_LABELLED_CORPORA",
+           "RELEASE_CLEAN_TOKENIZERS", "filter_corpus", "entry_label_of", "entry_labels", "release_check",
+           "parse_corpus_spec", "parse_signer_specs", "corpus_name",
            "signer_of", "signer_matches", "is_how2sign_test_signer", "check_loadable", "code_labels",
            "signbank_targets", "label_mapper", "assemble", "load_digest", "recon_lookup", "attach_recon", "data_digest"]
