@@ -536,7 +536,7 @@ def test_preflight_refuses_any_key_outside_the_kept_folders(tmp_path, monkeypatc
     monkeypatch.setattr(X, "rule_sha256", lambda: "r" * 64)
     store = store_at(tmp_path)
     for key in ("D/smoke/1/x.json", "D/inputs/d20-nonrater.json", "D/draws/draw9/control.json", "D/logs/smoke-x.log"):
-        store.put(key, b"{}")
+        store.put(key, json.dumps(dict(code_digest=DIGEST, environment=PLACE)).encode())
     assert X.check_rerun(store, "D", 0, DIGEST, PLACE, None, tmp_path / "o") == [k for k in X.PODS[0] if k != 9]
     for stray in ("D/verdict.json", "D/draw9/x.json"):
         store.put(stray, b"{}")
@@ -567,7 +567,7 @@ def test_a_seen_draw_is_never_read_again(tmp_path, monkeypatch):
     store.put("D/partial/20261222T050000Zp0/draw11/run-20261222T050000Zp0-shard0.json", b"{}")
     with pytest.raises(SystemExit, match="draw 11 was read .*recover-draw"):
         X.check_rerun(store, "D", 0, DIGEST, PLACE, "cause", tmp_path / "o")
-    store.put("D/draws/draw11/control.json", b"{}")                                     # recovered: final
+    store.put("D/draws/draw11/control.json", json.dumps(dict(code_digest=DIGEST, environment=PLACE)).encode())      # recovered: final
     assert 11 not in X.check_rerun(store, "D", 0, DIGEST, PLACE, "cause", tmp_path / "o2")
     store.put("D/partial/20261222T050000Zp1/draw25/plan.json", b"{}")                    # no shard: not seen
     assert 25 in X.check_rerun(store, "D", 1, DIGEST, PLACE, None, tmp_path / "o3")
@@ -583,7 +583,7 @@ def test_a_void_of_this_code_or_another_place_refuses(tmp_path, monkeypatch):
     store = store_at(tmp_path / "b")
     marker(store, "20261222T050000Zp0", place=dict(PLACE, gpu="NVIDIA A40"))
     store.put("D/logs/20261222T050000Zp0.log", b"x")
-    store.put("D/draws/draw9/control.json", b"{}")
+    store.put("D/draws/draw9/control.json", json.dumps(dict(code_digest=DIGEST, environment=PLACE)).encode())
     with pytest.raises(SystemExit, match="same environment"):
         X.check_rerun(store, "D", 0, DIGEST, PLACE, "cause", tmp_path / "o2")
 
@@ -686,7 +686,7 @@ def test_the_job_script_guards():
     smoke_end, full = text.index('if [ "${SMOKE:-0}" = 1 ]'), text.index("W2B_DECLARED is not set: no declared read")
     assert smoke_end < full < text.index("run preflight --declared-sha") < text.index("run start --prefix") < text.index('for k in $TODO')
     assert full < text.index("run preflight --declared-sha") < text.index("recover-draw --declared-sha") < text.index("run start --prefix")
-    assert text.index("run others --prefix") < text.index('read_draw "$k"') and 'mark-failed --prefix "$D" --run "$RUN"' in text
+    assert text.index("run others --prefix") < text.index('read_draw "$k"') and "mark-failed" not in text and "failed/" not in text
     for limit in ("RUN_TIMEOUT", "MERGE_TIMEOUT", "CONTROL_TIMEOUT", "UPLOAD_TIMEOUT", "VERDICT_TIMEOUT", "STEP_TIMEOUT", "BUDGET_SECONDS"):
         assert f"{limit}=${{{limit}:-" in text, limit
     assert "timeout -k 60" in text and "df -Pk" in text and '> "$W/quiet/$name.log" 2>&1' in text
@@ -728,10 +728,10 @@ def test_job_promotes_a_void_draw_and_stops(tmp_path):
     ups = [c.split("--prefix ")[1].split()[0] for c in sub(calls, "upload")]
     assert [u.rsplit("/", 1)[1] for u in ups if "/draws/" in u] == ["draw9", "draw10"]    # the void draw is promoted for the void verdict
     assert not any("draw11" in u for u in ups) and not [c for c in calls if "--word-cache-key c/11" in c]
-    assert sub(calls, "mark-failed") and "--status 3" in sub(calls, "mark-failed")[0]
+    assert not sub(calls, "mark-failed")
 
 
-def test_job_stops_when_the_other_pod_failed(tmp_path):
+def test_job_stops_when_the_read_is_void(tmp_path):
     status, calls, out = run_job(tmp_path, W2B_PHASE="draws", W2B_POD="1", W2B_DECLARED="x", STUB_TODO="21 22", OTHERS_FAIL="1")
     assert status == 1 and "this pod stops" in out and not [c for c in calls if "--clips 240" in c]
 
@@ -814,7 +814,7 @@ def test_a_cut_draw_upload_is_seen_and_recovered_to_final(tmp_path, monkeypatch,
         for name in order:
             store.put(f"D/partial/{RUN0}/draw11/{name}", files[name])
         if copy == "with-control":
-            control = json.dumps(dict(reproduced=True, rule_sha256=DECLARED, code_digest=DIGEST, first=True)).encode()
+            control = json.dumps(dict(reproduced=True, rule_sha256=DECLARED, code_digest=DIGEST, environment=PLACE, first=True)).encode()
             store.put(f"D/partial/{RUN0}/draw11/control.json", control)
     if cut == 1 and copy is None:                                              # no report anywhere: merged on recovery
         monkeypatch.setattr(X, "merge_quietly", lambda shard, output, log, st: Path(output).write_bytes(files[order[1]]))
@@ -908,17 +908,54 @@ def test_the_start_marker_checks_again_after_writing(tmp_path, monkeypatch):
         X.run_start(types.SimpleNamespace(store=f"dir:{tmp_path / 's'}", prefix="D", run=RUN0, out_dir=str(tmp_path / "o")))
 
 
-def test_each_pod_stops_on_a_void_or_the_other_pods_failure(tmp_path, monkeypatch):
+def test_each_pod_stops_only_on_a_void(tmp_path, monkeypatch):
     monkeypatch.setattr(X, "code_digest", lambda: DIGEST)
     store = store_at(tmp_path)
     X.check_others(store, "D", RUN0)
-    marker(store, "20261222T050000Zp1")
-    X.run_mark_failed(types.SimpleNamespace(store=f"dir:{tmp_path / 's'}", prefix="D", run="20261222T050000Zp1", status=1))
-    with pytest.raises(SystemExit, match="pod 1's run .* failed"):
-        X.check_others(store, "D", RUN0)
-    X.check_others(store, "D", "20261222T050000Zp1")                           # a pod's own failure is its preflight's business
-    marker(store, "20261222T070000Zp1")                                         # pod 1 restarted after its failure: pod 0 goes on
+    marker(store, "20261222T050000Zp1")                                         # the other pod's run started and stopped without a log:
+    store.put(f"D/partial/20261222T050000Zp1/plan.json", b"{}")                 # a failure of pod 1 does not stop pod 0 (no deadlock)
     X.check_others(store, "D", RUN0)
+    X.check_others(store, "D", "20261222T050000Zp1")
+    assert not hasattr(X, "run_mark_failed") and "failed" not in X.KEPT_FOLDERS
     store.put(f"D/void/draw25-{DIGEST}.json", b"{}")
-    with pytest.raises(SystemExit, match="void"):
-        X.check_others(store, "D", RUN0)
+    for run in (RUN0, "20261222T050000Zp1"):
+        with pytest.raises(SystemExit, match="void"):
+            X.check_others(store, "D", run)
+
+
+@pytest.mark.parametrize("where", ["D/draws/draw23/control.json", "D/partial/20261222T050000Zp1/draw25/control.json",
+                                   "D/partial/20261222T050000Zp0/draw9/control.json"])
+@pytest.mark.parametrize("field,value", [("code_digest", "c" * 64), ("environment", dict(PLACE, gpu="NVIDIA A40")), ("environment", None)])
+def test_preflight_refuses_a_stored_control_from_other_code_or_place(tmp_path, monkeypatch, where, field, value):
+    monkeypatch.setattr(X, "rule_sha256", lambda: DECLARED)
+    store = store_at(tmp_path)
+    store.put("D/draws/draw22/control.json", json.dumps(dict(code_digest=DIGEST, environment=PLACE)).encode())   # same code and place: fine
+    X.check_rerun(store, "D", 0, DIGEST, PLACE, None, tmp_path / "o0")
+    body = dict(code_digest=DIGEST, environment=PLACE)
+    body[field] = value
+    store.put(where, json.dumps(body).encode())
+    if where.startswith("D/partial/"):
+        store.put(where.replace("control.json", f"run-{where.split('/')[2]}-shard0.json"), b"{}")
+    with pytest.raises(SystemExit, match="other code or in another environment"):
+        X.check_rerun(store, "D", 0, DIGEST, PLACE, "pod abcdefgh12 gone", tmp_path / "o1", (), ())
+
+
+def test_recovery_refuses_a_stored_control_by_other_code_and_keeps_a_stored_miss_void(tmp_path, monkeypatch):
+    store, files = recover_setup(tmp_path, monkeypatch)
+    for name, data in files.items():
+        store.put(f"D/partial/{RUN0}/draw11/{name}", data)
+    source = f"partial/{RUN0}/draw11"
+    miss = dict(reproduced=False, rule_sha256=DECLARED, code_digest=DIGEST, environment=PLACE)
+    store.put(f"D/partial/{RUN0}/draw11/control.json", json.dumps(miss).encode())
+    _, pre = preflight(tmp_path, store, [source])
+    assert recover(tmp_path, source, pre) == 3                                   # N11: a stored control miss stays void
+    assert json.loads(store.get("D/draws/draw11/control.json"))["reproduced"] is False
+    store2, files2 = recover_setup(tmp_path / "b", monkeypatch)
+    for name, data in files2.items():
+        store2.put(f"D/partial/{RUN0}/draw11/{name}", data)
+    other = dict(miss, reproduced=True, code_digest="c" * 64)
+    store2.put(f"D/partial/{RUN0}/draw11/control.json", json.dumps(other).encode())
+    (tmp_path / "b" / "o").mkdir(parents=True)
+    (tmp_path / "b" / "o" / "preflight.json").write_text(json.dumps(dict(declared_rule_sha256=DECLARED, recover=[source])))
+    with pytest.raises(SystemExit, match="written by other code"):
+        recover(tmp_path / "b", source, tmp_path / "b" / "o" / "preflight.json")

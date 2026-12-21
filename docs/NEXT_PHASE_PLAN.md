@@ -7095,7 +7095,11 @@ The caveat: v1 was fine-tuned on keypoints from such noisy estimates.
   - **Verdict refusals:** the verdict refuses controls under another rule, draws read by other code, and a bootstrap other than 10,000.
   - **Control miss:** the failed draw is promoted, so the verdict is written void; not retried.
   - **Cut uploads** count as seen. Recovery runs only after the declared preflight, with a resumed byte-identical upload.
-  - **Start and other pod:** the start marker is checked again after writing, and each pod stops on a void or the other pod's failure.
+  - **Start and other pod:** the start marker is checked again after writing, and each pod stops before a draw on any void marker.
+- **Second review of 6be617a (2026-12-21):** all seven fixes confirmed, with three new problems, all fixed.
+  - **Cross-pod stop:** it now stops only on void markers. The failure-marker stop could deadlock both pods after one transient failure, so it was dropped.
+  - **Preflight:** it checks every stored `control.json` from both pods against this code and environment record.
+  - **`recover-draw`:** it refuses a stored control by other code, and a stored `reproduced=false` returns void (3).
   - **Spotting level:** the rule now says why (d) keeps its 95% level.
   - **Freshness:** only the draws are fresh; both arms were already read locally on a10's draw.
   - **Recorded:** W5's verdict `LastModified` time.

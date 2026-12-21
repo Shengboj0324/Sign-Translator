@@ -22,8 +22,8 @@
 # control and uploads): about 9.5 h, about $10.50 per pod.
 # Per draw: the run (its output to the pod's disk only), the merge, the control against W5's stored shard of that draw and arm (a miss: a void marker,
 # status 3: the failed draw is still promoted to $D/draws/draw<K>/ with its control.json, so the verdict is written void; not retried); then the
-# draw's files go to $D/draws/draw<K>/ in order, control.json last, write-once. Before each draw the pod stops on any void marker or a failure
-# marker of the other pod's latest run ($D/failed/<run>.json, written by a declared run that ends non-zero). A failure uploads
+# draw's files go to $D/draws/draw<K>/ in order, control.json last, write-once. Before each draw the pod stops on any void marker (only a void:
+# the other pod's failure does not stop it). A failure uploads
 # the run's unfinished work to $D/partial/<run>/ only. A draw whose control.json stands is final and never read again; a draw with a shard under
 # partial/ was seen and is only ever recovered. Before its first declared draw the pod writes the write-once marker $D/started/v1-<digest>-<run>.json.
 # Outcome figures (likelihoods, BLEU, recalls, speeds) are never printed: stdout and the uploaded log carry counts and status only; the runs' and
@@ -98,9 +98,6 @@ guard() {
 finish() {
   local status=$?
   trap - EXIT
-  if [ "$status" != 0 ] && [ "$PHASE" = draws ] && [ "$LOGKEY" = "$RUN" ]; then      # a declared run that failed: the other pod stops at its next draw
-    timeout -k 60 "$UPLOAD_TIMEOUT" python $T mark-failed --prefix "$D" --run "$RUN" --status "$status" || alert "failure marker not written"
-  fi
   if [ "$status" != 0 ] && [ -d "$OUT" ] && [ "$PHASE" = draws ]; then
     timeout -k 60 "$UPLOAD_TIMEOUT" python $T upload --partial --out-dir "$OUT" --prefix "$D/partial/$RUN" || alert "partial upload failed"
   fi
@@ -190,7 +187,7 @@ if [ -n "$TODO" ]; then
 fi
 cp "$W/plan.json" "$OUT/plan.json" || done_ 1
 for k in $TODO; do
-  run others --prefix "$D" --run "$RUN" || { alert "the read is void or the other pod failed: this pod stops"; done_ 1; }
+  run others --prefix "$D" --run "$RUN" || { alert "the read is void: this pod stops"; done_ 1; }
   read_draw "$k" "$OUT/draw$k" 240 "$W/plan.json" "--void-prefix $D/void"
   status=$?
   if [ "$status" = 3 ]; then                     # the failed draw is promoted (control.json with reproduced=false), so the verdict is written void

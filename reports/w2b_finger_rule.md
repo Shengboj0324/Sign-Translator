@@ -121,17 +121,16 @@ Spotting (d) keeps its 95% level, as in W5's rule: "(d) keeps its precedent leve
 
 **Preflight**, on each pod:
 - the declared SHA;
-- nothing standing outside `smoke/`, `partial/`, `logs/`, `void/`, `failed/`, `started/`, `inputs/`, `plans/` and `draws/`;
+- nothing standing outside `smoke/`, `partial/`, `logs/`, `void/`, `started/`, `inputs/`, `plans/` and `draws/`;
 - no void of this code;
 - no unlogged start marker of the same pod, unless named abandoned with "pod <id>" in the cause;
 - a cause after any earlier declared run or void;
-- every seen draw of the pod named in `RECOVER_DRAWS`; otherwise it refuses.
+- every seen draw of the pod named in `RECOVER_DRAWS`; otherwise it refuses;
+- every stored `control.json` under `draws/` and `partial/`, from both pods, written by this code digest in this environment record (Python, torch, transformers, tokenizers, GPU). Any difference refuses before anything is spent, so the two pods can't mix code. `recover-draw` also refuses a stored `control.json` written by other code.
 
 **Start marker.** Each pod writes `started/v1-<digest>-<UTC>p<pod>.json` before its first declared draw. It checks again after writing, so two runs of one pod that started at the same moment both stop.
 
-**Before each draw** a pod stops if:
-- any void marker of the read stands; or
-- the other pod's latest run left a failure marker (`failed/<run>.json`). A declared run that ends non-zero writes one.
+**Before each draw** a pod stops if any void marker of the read stands. Only a void stops it. A failure of the other pod doesn't, so one transient failure can't stop both pods for good; each pod's own rerun goes through its preflight.
 
 **Per-draw uploads.** Each draw's files go to `draws/draw{K}/` in order (shard, merged report, then `control.json` last as the draw's commit key), write-once. The verdict job uploads `verdict.json` last of all.
 

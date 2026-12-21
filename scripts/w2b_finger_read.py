@@ -105,7 +105,7 @@ BOOT = 10000
 # resamples, seed 0; its output data/evalreal.json sha256 dec08d10de1e854f...): est and 95% interval, fixed before this rule
 TWO_VIEW_SOURCE = "reports/w2b_finger_filter.md section 2; scratch data/evalreal.json sha256 dec08d10de1e854f"
 TWO_VIEW = {"raw": (.0147, .0107, .0186), "E": (.0411, .0349, .047), "W": (.0658, .0552, .076)}
-KEPT_FOLDERS = ("smoke", "partial", "logs", "void", "failed", "started", "inputs", "plans", "draws")
+KEPT_FOLDERS = ("smoke", "partial", "logs", "void", "started", "inputs", "plans", "draws")
 DECLARED_LINE = re.compile(r"^\**Declared (\d{4}-\d{2}-\d{2} \d{2}:\d{2}) UTC", re.M | re.I)
 NOT_DECIDED = "eval only: the declared rule's outcome, computed here; nothing trains, and it is report only for raters"
 
@@ -311,6 +311,10 @@ def check_rerun(store, prefix: str, pod: int, digest: str, place: dict, cause: s
         raise SystemExit(f"{stray[0]} stands outside {', '.join(f'{f}/' for f in KEPT_FOLDERS)}: a verdict or other file stands (write-once)")
     if store.exists(f"{base}void/read-{digest}.json") or any(store.exists(f"{base}void/draw{k}-{digest}.json") for k in PODS[pod]):
         raise SystemExit("this code's read was voided: a rerun needs new code")
+    stored_controls = mixed_controls(store, base, digest, place)
+    if stored_controls:
+        raise SystemExit(f"{stored_controls[0]}: a stored control.json was written by other code or in another environment record; every draw of "
+                         "this read, on both pods, is read by one code in one environment record")
     if cause is not None and not cause.strip():
         raise SystemExit("--rerun-cause is blank")
     T.check_abandoned(abandoned, cause)
@@ -344,6 +348,18 @@ def check_rerun(store, prefix: str, pod: int, digest: str, place: dict, cause: s
         P.write_report_once(out / "rerun.json", dict(kind=f"{PROBE}-rerun", pod=pod, cause=cause, earlier=earlier, voided=voided, final=final,
                                                      abandoned=sorted(abandoned), code_digest=digest, rule_sha256=rule_sha256()))
     return [k for k in PODS[pod] if not state[k]["final"] and k not in named]
+
+
+def mixed_controls(store, base: str, digest: str, place: dict) -> list[str]:
+    """Every stored control.json under draws/ and partial/ (both pods) whose code digest or environment record is not ``digest`` / ``place``."""
+    out = []
+    for folder in ("draws/", "partial/"):
+        for key in store.list(f"{base}{folder}"):
+            if key.endswith("/control.json"):
+                body = T.body_of(store, key)
+                if body.get("code_digest") != digest or body.get("environment") != place:
+                    out.append(key)
+    return out
 
 
 def recover_draw_of(source: str) -> int:
@@ -395,37 +411,20 @@ def run_start(args) -> int:
 
 
 def check_others(store, prefix: str, run: str) -> None:
-    """Before each draw: any void marker of the read, or a failure marker of the other pod's latest started run, stops this pod."""
+    """Before each draw: any void marker of the read stops this pod. Only a void stops it: a failure of the other pod does not, so one
+    transient failure can't stop both pods for good (each pod's own rerun is its preflight's business)."""
     base = prefix.rstrip("/") + "/"
-    pod = pod_of_run(run)
-    if pod is None:
+    if pod_of_run(run) is None:
         raise SystemExit(f"--run {run}: <UTC>p<pod>")
     voided = store.list(f"{base}void/")
     if voided:
         raise SystemExit(f"{voided[0]}: the read is void; this pod stops")
-    other = 1 - pod
-    runs = sorted(m["run"] for m in T.started_markers(store, base) if pod_of_run(m["run"]) == other)
-    if runs and store.exists(f"{base}failed/{runs[-1]}.json"):
-        raise SystemExit(f"pod {other}'s run {runs[-1]} failed: this pod stops")
 
 
 def run_others(args) -> int:
     from train_text_to_motion import make_store
     check_others(make_store(args.store), args.prefix, args.run)
     print(json.dumps(dict(others="clear")), flush=True)
-    return 0
-
-
-def run_mark_failed(args) -> int:
-    """The write-once failure marker of a declared run that ended non-zero, so the other pod stops before its next draw."""
-    from train_text_to_motion import make_store
-    store = make_store(args.store)
-    if pod_of_run(args.run) is None:
-        raise SystemExit(f"--run {args.run}: <UTC>p<pod>")
-    key = f"{args.prefix.rstrip('/')}/failed/{args.run}.json"
-    if not store.exists(key):
-        store.put(key, json.dumps(dict(kind=f"{PROBE}-failed", run=args.run, status=args.status, code_digest=code_digest()), sort_keys=True).encode())
-    print(json.dumps(dict(failed=key)), flush=True)
     return 0
 
 
@@ -597,8 +596,11 @@ def run_recover_draw(args) -> int:
         report = [shard[0][:-len("-shard0.json")] + ".json"]
         merge_quietly(out / shard[0], out / report[0], out.parent / f"merge-draw{k}.log", args.store)
     P.write_report_once(out / "recovered-from.json", dict(kind=f"{PROBE}-recovered", source=args.source.strip("/"), copied=sorted(files)))
-    if "control.json" in files:                          # the first control stands
-        code = 0 if json.loads(files["control.json"]).get("reproduced") is True else 3
+    if "control.json" in files:                          # the first control stands, if this code wrote it
+        first = json.loads(files["control.json"])
+        if first.get("code_digest") != code_digest():
+            raise SystemExit(f"draw {k}: its stored control.json was written by other code ({first.get('code_digest')}), not {code_digest()}")
+        code = 0 if first.get("reproduced") is True else 3
     else:
         code = run_control(argparse.Namespace(store=args.store, plan=args.plan, draw=k, shard=str(out / shard[0]),
                                               output_file=str(out / "control.json"), void_prefix=args.void_prefix))
@@ -835,15 +837,10 @@ def build_parser() -> argparse.ArgumentParser:
     v.add_argument("--declared-sha", required=True)
     v.add_argument("--output-file", required=True)
     v.add_argument("--bootstrap", type=int, default=BOOT)
-    ot = sub.add_parser("others", help="before each draw: the read's void markers and the other pod's failure")
+    ot = sub.add_parser("others", help="before each draw: the read's void markers")
     ot.add_argument("--store", default="r2")
     ot.add_argument("--prefix", required=True)
     ot.add_argument("--run", required=True)
-    mf = sub.add_parser("mark-failed")
-    mf.add_argument("--store", default="r2")
-    mf.add_argument("--prefix", required=True)
-    mf.add_argument("--run", required=True)
-    mf.add_argument("--status", type=int, required=True)
     log = sub.add_parser("upload-log")
     log.add_argument("--store", default="r2")
     log.add_argument("--file", required=True)
@@ -856,7 +853,6 @@ def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
     return {"sentence-set": run_sentence_set, "inputs": run_inputs, "plan": run_plan, "preflight": run_preflight, "start": run_start,
             "control": run_control, "upload": run_upload, "recover-draw": run_recover_draw, "verdict": run_verdict, "others": run_others,
-            "mark-failed": run_mark_failed,
             "upload-log": W3.run_upload_log}[args.command](args)
 
 
