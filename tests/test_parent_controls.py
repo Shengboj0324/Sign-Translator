@@ -1981,7 +1981,7 @@ def test_a_terminated_job_kills_its_reads_and_prints_its_done_line(tmp_path):
         for pid in started:
             os.kill(pid, 0)
         job.terminate()
-        out, _ = job.communicate(timeout=30)
+        out, _ = job.communicate(timeout=120)                    # loaded CI runners took over 30 s to drain
     finally:
         job.kill()
         job.communicate()

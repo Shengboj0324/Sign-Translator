@@ -82,14 +82,16 @@ def run_limited(name: str) -> None:
 
 def test_the_limits_stop_a_runaway_child():
     """The guard itself: a child that keeps allocating is stopped and the test fails, without exhausting memory."""
-    with pytest.raises(pytest.fail.Exception, match="killed|exited"):
+    # The parent's resident-memory poll kills it (pytest.fail), or the kernel stops it first (a nonzero exit, as on
+    # CI runners where compressed or jetsam-killed pages hide the growth): both are a stopped child.
+    with pytest.raises((pytest.fail.Exception, AssertionError), match="killed|exited"):
         run_limited("_runaway")
 
 
 def _runaway():
     hold = []
     while True:
-        hold.append(np.ones(2 ** 24))                            # 128 MiB a step, touched
+        hold.append(np.random.default_rng(len(hold)).random(2 ** 24))   # 128 MiB a step, touched, incompressible
 
 
 def _arrays():
