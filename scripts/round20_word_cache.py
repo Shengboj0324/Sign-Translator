@@ -150,7 +150,7 @@ def sample_entry(sample, post, recogniser, index, entry, label, seconds, seeds, 
     """(states, probabilities, log-probabilities, ranks, PMIs) of one entry's samples, one per seed: each generated as the
     composition generates a word, then scored by the recogniser (``label`` given: its log-probability of the label, unrounded,
     the choice's score) or by the prior's own teacher-forced PMI (no label). ``run`` calls this; so does
-    ``rc_translate.py`` for an entry no stored cache holds."""
+    the release candidate entry point (scripts/rc_*.py) for an entry no stored cache holds."""
     import torch
     from signtranslator.generation.motion_rvq import generate_rvq_motion
     from signtranslator.generation.rerank import word_pmi
