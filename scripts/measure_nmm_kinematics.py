@@ -1,9 +1,12 @@
 """Measure the kinematics of negation headshakes and question brows on real How2Sign train signing (the NMM layer's
 parameters, ``signtranslator.grammar.nmm_layer``).
 
-**Data.** How2Sign's realigned **train** CSV only (no val, no test: D20, C20, the reserve and the 260 rater-draw
-sentences are all drawn from val), every clip of fold component **c00 excluded**
-(``fold-plan.json``'s ``sample_components``). States: ``derived/how2sign-video-estimate-v1`` (MediaPipe face
+**Data.** How2Sign's realigned **train** CSV, signer groups **c02 and c04 only** (``fold-plan.json``'s
+``sample_components``; ``MEASURED_COMPONENTS``, enforced by ``check_rows`` before any state is read). The project's
+validation signers c01, c03 and c05 (``round20_lib.COMPONENTS``) have their rows inside How2Sign's train CSV, and D20,
+C20, the reserve and the rater draw are drawn from them, so the CSV partition alone does not keep evaluation clips out;
+c00 is the held-out signer. (v1 of this measurement, 2026-12-21, excluded only c00 and read 1,834 validation-signer
+clips; reports/nmm_layer.md, "Data-hygiene breach".) States: ``derived/how2sign-video-estimate-v1`` (MediaPipe face
 blendshapes and ``head_rotation``, the channels the renderer draws). Each sentence is classed by the layer's own English
 rules (``nmm_layer.english_scopes``): negation, wh, yes/no (only sentences with exactly one marker type), or control
 (no marker and no ``?``).
@@ -25,7 +28,10 @@ session every marker sentence and up to ``--controls`` control sentences (SHA-25
 **Brow and pitch displacement** of a marker clip: its clip median minus its session's control baseline (the median of
 the session's control clips' medians; sessions with fewer than 2 control clips dropped). The layer's delta per marker is
 the median over marker clips; 95% intervals are cluster bootstraps over sessions (2,000 draws). Control clips' own
-displacement (leave-one-out against their session's other controls) is reported beside it.
+displacement (leave-one-out against their session's other controls) is reported beside it. **Negation's brows** are
+read inside the sentence's own headshakes, and the same is read inside control sentences' headshakes: a head turning
+alone moves MediaPipe's brow readings, so the negation delta is the difference of the two medians
+(``negation_in_headshake_minus_control``; independent cluster bootstraps).
 
 **Onset proxy.** How2Sign has no sign-level timing. The negated sign's time is taken as the trigger token's position
 in the English times the clip's duration (linear alignment); the onset is the headshake's start minus that time (the
@@ -57,7 +63,34 @@ sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 CSV_KEY = "acquisition/2026-10-17-v1/how2sign-public/how2sign_realigned_train.csv"
 STATES = "acquisition/2026-10-17-v1/derived/how2sign-video-estimate-v1"
 PLAN = ROOT / "Sign Translator Stage Documentation/evidence/w1-fold-plan-2026-10-17/fold-plan.json"
-EXCLUDED_COMPONENTS = ("c00",)
+#: Signer groups measured: c02 and c04 only. c00 is the held-out signer; c01, c03 and c05 are the validation signers
+#: (``round20_lib.COMPONENTS``: D20, C20, the reserve and the rater draw come from them), and their rows sit inside
+#: How2Sign's *train* CSV, so the partition alone does not keep them out.
+MEASURED_COMPONENTS = ("c02", "c04")
+FORBIDDEN_COMPONENTS = ("c00",)          # with round20_lib.COMPONENTS, added in forbidden_components()
+
+
+def forbidden_components() -> tuple[str, ...]:
+    from round20_lib import COMPONENTS
+    out = tuple(sorted(set(FORBIDDEN_COMPONENTS) | set(COMPONENTS)))
+    assert not set(out) & set(MEASURED_COMPONENTS)
+    return out
+
+
+def eligible(rows, components: dict) -> list:
+    """The rows of the measured signer groups only; every other component (and any row the fold plan does not name) is
+    dropped. ``check_rows`` then refuses anything else that reaches a measurement."""
+    return [r for r in rows if components.get(r["SENTENCE_NAME"]) in MEASURED_COMPONENTS]
+
+
+def check_rows(rows, components: dict) -> None:
+    """Stop if any row is not of a measured signer group (c00 and the validation signers c01, c03, c05 above all)."""
+    forbidden = set(forbidden_components())
+    bad = [r["SENTENCE_NAME"] for r in rows if components.get(r["SENTENCE_NAME"]) not in MEASURED_COMPONENTS]
+    hit = sorted({components.get(n) for n in bad})
+    if bad:
+        raise SystemExit(f"{len(bad)} rows outside {MEASURED_COMPONENTS} (components {hit}; forbidden {sorted(forbidden)}): "
+                         "refused before any state is read")
 BROWS = ("browDownLeft", "browDownRight", "browInnerUp", "browOuterUpLeft", "browOuterUpRight")
 SG_WINDOW, SG_ORDER = 5, 2
 
@@ -193,6 +226,24 @@ def cluster_ci(values, groups, stat=np.median, draws: int = 2000, seed: int = 0)
     return float(stat(values)), [float(np.percentile(stats, 2.5)), float(np.percentile(stats, 97.5))]
 
 
+def diff_ci(a, ga, b, gb, draws: int = 2000, seed: int = 0):
+    """(median(a) - median(b), [lo, hi]): each group resampled by its own clusters, independently."""
+    a, b, ga, gb = np.asarray(a, float), np.asarray(b, float), np.asarray(ga), np.asarray(gb)
+    est = float(np.median(a) - np.median(b))
+    if len(a) < 3 or len(b) < 3:
+        return est, [None, None]
+    rng = np.random.default_rng(seed)
+    ia = {g: np.flatnonzero(ga == g) for g in np.unique(ga)}
+    ib = {g: np.flatnonzero(gb == g) for g in np.unique(gb)}
+    ua, ub = list(ia), list(ib)
+    stats = []
+    for _ in range(draws):
+        pa = np.concatenate([ia[g] for g in rng.choice(ua, len(ua))])
+        pb = np.concatenate([ib[g] for g in rng.choice(ub, len(ub))])
+        stats.append(np.median(a[pa]) - np.median(b[pb]))
+    return est, [float(np.percentile(stats, 2.5)), float(np.percentile(stats, 97.5))]
+
+
 def quantiles(x) -> list:
     return np.percentile(x, [5, 25, 50, 75, 95]).round(4).tolist() if len(x) else []
 
@@ -282,6 +333,7 @@ def summarise(results) -> dict:
         if prows:
             pitch[k] = dict(clips=len(prows), **dict(zip(("median_deg", "ci95"), cluster_ci(prows, pgroups))),
                             p25_50_75=np.percentile(prows, [25, 50, 75]).round(3).tolist())
+    in_shake = {}
     for k in ("negation", "control"):                 # brows during the clip's own headshakes, same baselines
         rows, groups = [], []
         for s, mine in by_session.items():
@@ -295,8 +347,15 @@ def summarise(results) -> dict:
                 base = {b: np.median([c["brow_median"][b] for c in pool]) for b in BROWS}
                 rows.append({b: r["brow_in_shake"][b] - base[b] for b in BROWS}); groups.append(s)
         if rows:
+            in_shake[k] = (rows, groups)
             brows[f"{k}_in_headshake"] = dict(clips=len(rows), sessions=len(set(groups)), **{
                 b: dict(zip(("median", "ci95"), cluster_ci([x[b] for x in rows], groups))) for b in BROWS})
+    if len(in_shake) == 2:            # a headshake's rotation alone moves MediaPipe's brows: the control's shakes are the null
+        (nr, ng), (cr, cg) = in_shake["negation"], in_shake["control"]
+        brows["negation_in_headshake_minus_control"] = dict(
+            note="median brow displacement inside negated sentences' headshakes minus the same inside control sentences' "
+                 "headshakes; 95%: independent cluster bootstraps over sessions",
+            **{b: dict(zip(("median", "ci95"), diff_ci([x[b] for x in nr], ng, [x[b] for x in cr], cg))) for b in BROWS})
     for k in ("negation", "wh", "yes_no"):
         if k in brows and "control" in brows:
             brows[k]["auc_vs_control"] = dict(
@@ -324,11 +383,12 @@ def main(argv=None) -> int:
     rows = list(csv.DictReader(io.StringIO(raw.decode()), delimiter="\t"))
     components = json.loads(PLAN.read_text())["sample_components"]
     total = len(rows)
-    rows = [r for r in rows if r["SENTENCE_NAME"] in components and components[r["SENTENCE_NAME"]] not in EXCLUDED_COMPONENTS]
+    rows = eligible(rows, components)
+    check_rows(rows, components)
     chosen, sample = choose(rows, args.negation_clips, args.controls)
     if args.limit:
         chosen = chosen[:args.limit]
-    assert not any(components[r["SENTENCE_NAME"]] in EXCLUDED_COMPONENTS for r in chosen)
+    check_rows(chosen, components)
     print(f"{len(chosen)} clips from {sample['sessions']} sessions", flush=True)
     results, t0 = [], time.time()
     with concurrent.futures.ThreadPoolExecutor(args.workers) as pool:
@@ -339,7 +399,9 @@ def main(argv=None) -> int:
     summary = summarise(results)
     summary.update(kind="nmm-kinematics-v1", csv=dict(key=CSV_KEY, sha256=hashlib.sha256(raw).hexdigest(),
                                                       rows=total, kept_rows=len(rows)),
-                   states=STATES, excluded_components=list(EXCLUDED_COMPONENTS), sample=sample,
+                   states=STATES, measured_components=list(MEASURED_COMPONENTS),
+                   forbidden_components=list(forbidden_components()),
+                   by_component={c: sum(components[r["SENTENCE_NAME"]] == c for r in chosen) for c in MEASURED_COMPONENTS}, sample=sample,
                    partition="train", detector=dict(reversals=3, amplitude_deg=6., half_cycle_s=[.1, .6], smooth_hz=8.),
                    acceleration_filter=dict(savgol_window=SG_WINDOW, savgol_order=SG_ORDER))
     args.output.parent.mkdir(parents=True, exist_ok=True)

@@ -10,13 +10,20 @@ channels only. Nothing is learned and nothing is sampled: the same text, plan an
   a scope that runs to the end of its clause. The headshake spreads over the negated predicate (Neidle et al. 1996;
   Pfau: without manual NOT it must cover the VP), so the scope is the trigger and what follows it, not the subject
   before it. A clause ends at ``, ; : . ? !``, before a subordinator or ``but`` (``CLAUSE_BREAK_WORDS``), and before
-  ``and``/``or`` followed by a subject pronoun (a new clause: "I don't smoke and I don't drink"). Drawn as a
-  side-to-side headshake with lowered brows.
-* **wh**: a sentence ending in ``?`` that holds a wh-word (``WH_WORDS``) and does not open with an auxiliary (after
+  ``and``/``or`` followed by a subject pronoun (a new clause: "I don't smoke and I don't drink"). Contracted forms
+  count ("Nobody's perfect"). Not triggers: a negation word inside a fixed phrase (``IDIOMS``: "not only", "no
+  problem", "never mind", "no doubt", "I can't wait!" / "can't wait to"), and in a question an n't auxiliary that opens
+  its clause before a subject ("Isn't it nice?", "You like it, don't you?"): a negative polar or tag question asks for
+  agreement and negates nothing, so it gets the yes/no brows and **no headshake** (the yes/no brows would win over
+  negation's anyway, ``BROW_PRIORITY``). Drawn as a side-to-side headshake with lowered brows.
+* **Questions**: a sentence whose final punctuation holds a ``?`` ("Is it OK?!"). A question opening with "why don't
+  you/we" is a suggestion (``SUGGESTIONS``) and gets no marker at all.
+* **wh**: a question that holds a wh-word (``WH_WORDS``) and does not open with an auxiliary (after
   discourse openers): "Do you know where it is?" asks yes or no. Scope: the whole question (the wh-furrow spreads
   over its clause). Drawn as furrowed brows.
-* **yes_no**: any other sentence ending in ``?``. Scope: the whole question. Drawn as raised brows and a slight
-  forward head tilt.
+* **yes_no**: any other question. Scope: the whole question, except that a final clause opening with an auxiliary
+  after an earlier clause is a tag or afterthought question and is the scope alone ("I'm not sure, are you?": the
+  negation covers *not sure*, the brows *are you*). Drawn as raised brows and a slight forward head tilt.
 
 A topic marker is not drawn: English has no reliable surface trigger for an ASL topic (left dislocation, "as for",
 fronted objects are rare and ambiguous), and How2Sign's English does not mark them.
@@ -34,11 +41,14 @@ headshake starts ``shake_onset_seconds`` from the first covered core (measured; 
 end and lasts at least ``shake_min_seconds`` plus a half cycle (lengthened forward, then backward, inside the clip).
 
 **Kinematics** (``KINEMATICS``) are measured on real How2Sign train signing (``scripts/measure_nmm_kinematics.py``,
-``reports/nmm_kinematics.json``; signer group c00 and every non-train partition excluded), by the same channels the
+``reports/nmm_kinematics.json``; signer groups c02 and c04 only: c00 is held out and c01, c03, c05 are the validation
+signers whose rows sit in How2Sign's train CSV), by the same channels the
 renderer draws: MediaPipe blendshape coefficients (``browDown*``, ``browInnerUp``, ``browOuterUp*``) and
 ``head_rotation``. Each brow delta is the median displacement of marker sentences' brows from their recording
-session's control sentences, in raw coefficient units (negation: inside the sentence's own headshakes; questions: the
-whole clip); a coefficient whose 95% interval holds 0 is not moved. The headshake's peak-to-peak yaw and frequency are
+session's control sentences, in raw coefficient units; for negation, inside the sentence's own headshakes minus the
+same inside control sentences' headshakes (a turning head alone moves MediaPipe's brow readings); for questions, the
+whole clip. A coefficient whose 95% interval holds 0 is not moved. The headshake's shape is not specific to negation:
+control sentences' headshakes are nearly as wide and as fast; negated sentences only shake more often. The headshake's peak-to-peak yaw and frequency are
 the medians of the headshakes detected (``grammar_motion.nmm.oscillation_spans``) in negated sentences; the yes/no tilt
 is their pitch displacement. The measured brow deltas are small (MediaPipe reads How2Sign brows weakly), so drawn at
 these values the brows barely move: a stronger brow is a rater-arm question, not a default.
@@ -71,19 +81,19 @@ import numpy as np
 #: The layer's parameters: ``kinematics_from_measurement(reports/nmm_kinematics.json)`` (a test holds them equal). Brow
 #: deltas are raw MediaPipe coefficient units; pitch in ``grammar_motion.nmm.head_angles_deg``'s degrees (negative: chin down).
 KINEMATICS = dict(
-    version="nmm-layer-v1",
-    shake_peak_to_peak_deg=12.058,     # negated sentences' headshakes: median 12.06 deg, 95% 11.75-12.47 (1,826 shakes)
-    shake_frequency_hz=1.2,            # median 1.20 Hz, 95% 1.20-1.26
-    shake_onset_seconds=-0.0521,       # proxy: -0.05 s, 95% -0.16 to 0.04 (control null -0.44, -0.58 to -0.31)
+    version="nmm-layer-v2",            # v2: signer groups c02/c04 only, control-subtracted negation brows, revised triggers
+    shake_peak_to_peak_deg=12.058,     # negated sentences' headshakes: median 12.06 deg, 95% 11.71-12.49 (1,564 shakes)
+    shake_frequency_hz=1.2,            # median 1.20 Hz, 95% 1.20-1.26 (controls: 10.95 deg at 1.14 Hz: not negation-specific)
+    shake_onset_seconds=-0.0863,       # proxy: -0.09 s, 95% -0.21 to 0.01 (control null -0.44, -0.60 to -0.27)
     shake_min_seconds=0.75,            # first-to-last extremum duration, 25th percentile (median 0.96 s)
     brow=dict(
-        negation=dict(browDownLeft=0.0057, browDownRight=0.0054, browInnerUp=-0.0022, browOuterUpLeft=-0.0152,
-                      browOuterUpRight=-0.0336),
-        wh=dict(browDownLeft=0.006, browDownRight=0.0046, browInnerUp=-0.002, browOuterUpLeft=-0.0125,
-                browOuterUpRight=-0.0326),
-        yes_no=dict(browDownLeft=-0.0048, browDownRight=-0.0027, browInnerUp=0.0148, browOuterUpLeft=0.0404,
-                    browOuterUpRight=0.0586)),
-    tilt_pitch_deg=dict(yes_no=-1.3881),
+        negation=dict(browDownLeft=0.0041, browDownRight=0.0046, browInnerUp=-0.0018, browOuterUpLeft=-0.012,
+                      browOuterUpRight=-0.0217),
+        wh=dict(browDownLeft=0.007, browDownRight=0.0053, browInnerUp=-0.0038, browOuterUpLeft=-0.0238,
+                browOuterUpRight=-0.0466),
+        yes_no=dict(browDownLeft=-0.0042, browDownRight=-0.0024, browInnerUp=0.0145, browOuterUpLeft=0.0378,
+                    browOuterUpRight=0.0599)),
+    tilt_pitch_deg=dict(yes_no=-1.5137),
 )
 BROW_RAMP_SECONDS = .2                 # anticipatory brow onset (Schlenker & Lamberton: 0.2-0.3 s before the sign)
 BROW_COEFFICIENTS = ("browDownLeft", "browDownRight", "browInnerUp", "browOuterUpLeft", "browOuterUpRight")
@@ -109,12 +119,26 @@ CLAUSE_BREAK_WORDS = frozenset({"but", "because", "although", "though", "while",
 COORDINATORS = frozenset({"and", "or"})
 SUBJECT_PRONOUNS = frozenset({"i", "you", "he", "she", "it", "we", "they"})
 
+#: Fixed phrases whose negation word negates no predicate: (tokens, the tokens that may follow; None: any). "can't wait"
+#: is eagerness only before the clause's end or "to" ("I can't wait to see you"); before anything else it negates
+#: ("I can't wait for the bus any longer").
+END = "<end>"
+IDIOMS = (
+    (("not", "only"), None), (("no", "problem"), None), (("no", "problems"), None), (("no", "worries"), None),
+    (("never", "mind"), None), (("no", "doubt"), None), (("can't", "wait"), frozenset({END, "to"})),
+)
+#: A question opening (after discourse openers) with one of these is a suggestion: no marker at all.
+SUGGESTIONS = (("why", "don't", "you"), ("why", "don't", "we"))
+#: Subjects after which a clause-initial n't auxiliary asks rather than negates ("Isn't it nice?", "..., don't you?").
+QUESTION_SUBJECTS = SUBJECT_PRONOUNS | frozenset({"that", "this", "there", "these", "those"})
+
 _TOKEN = re.compile(r"[a-z0-9]+(?:'[a-z0-9]+)*")      # compositional._TOKEN
 _APOSTROPHES = ("’", "‘", "ʼ", "â\u0080\u0099", "`")  # compositional._APOSTROPHES
 
 
 def is_negation_trigger(token: str) -> bool:
-    return token in NEGATION_WORDS or token.endswith("n't")
+    """A negation word, contracted forms included (nobody's, nothing's), or any n't contraction."""
+    return token in NEGATION_WORDS or token.split("'")[0] in NEGATION_WORDS or token.endswith("n't")
 
 
 def is_auxiliary(token: str) -> bool:
@@ -175,8 +199,8 @@ def sentence_ends(text: str) -> dict[int, str]:
         last = i + 1 == len(matches)
         marks = [c for c in _marks(lowered[m.end():] if last else lowered[m.end():matches[i + 1].start()], last)
                  if c in SENTENCE_END]
-        if marks or last:
-            ends[sentence] = marks[-1] if marks else ""
+        if marks or last:              # a question whatever else ends it ("Is it OK?!", "Really!?")
+            ends[sentence] = "?" if "?" in marks else marks[-1] if marks else ""
             sentence += 1
     return ends
 
@@ -196,29 +220,66 @@ class Scope:
     trigger: int | None = None
 
 
+def idiom_tokens(tokens) -> set[int]:
+    """Indices of tokens inside a fixed phrase of ``IDIOMS`` (within one clause)."""
+    out = set()
+    for k in range(len(tokens)):
+        for phrase, follow in IDIOMS:
+            n = len(phrase)
+            window = tokens[k:k + n]
+            if len(window) < n or tuple(t.text for t in window) != phrase or len({t.clause for t in window}) > 1:
+                continue
+            nxt = tokens[k + n] if k + n < len(tokens) and tokens[k + n].clause == window[-1].clause else None
+            if follow is None or (nxt is None and END in follow) or (nxt is not None and nxt.text in follow):
+                out.update(t.index for t in window)
+    return out
+
+
+def _content(tokens):
+    return [t for t in tokens if t.text not in OPENERS]
+
+
+def question_auxiliaries(mine) -> set[int]:
+    """In a question, n't auxiliaries that open their clause before a subject: they ask, not negate."""
+    out = set()
+    for c in sorted({t.clause for t in mine}):
+        clause = _content([t for t in mine if t.clause == c])
+        if len(clause) >= 2 and clause[0].text.endswith("n't") and clause[1].text in QUESTION_SUBJECTS:
+            out.add(clause[0].index)
+    return out
+
+
 def english_scopes(text: str) -> list[Scope]:
     """Every marker of ``text`` with its token scope, in order of start (module docstring)."""
     tokens = tokenize(text)
     if not tokens:
         return []
     ends = sentence_ends(text)
+    idioms = idiom_tokens(tokens)
     out: list[Scope] = []
     for s in sorted({t.sentence for t in tokens}):
         mine = [t for t in tokens if t.sentence == s]
+        question = ends.get(s) == "?"
+        content = _content(mine)
+        if question and any(tuple(t.text for t in content[:len(p)]) == p for p in SUGGESTIONS):
+            continue                                  # "Why don't you sit down?": a suggestion
+        asking = question_auxiliaries(mine) if question else set()
         lo, hi = mine[0].index, mine[-1].index
         negations = []
         for t in mine:
-            if is_negation_trigger(t.text):
+            if is_negation_trigger(t.text) and t.index not in idioms and t.index not in asking:
                 end = max(u.index for u in mine if u.clause == t.clause)
                 if negations and t.index <= negations[-1][1]:
                     negations[-1] = (negations[-1][0], max(end, negations[-1][1]), negations[-1][2])
                 else:
                     negations.append((t.index, end, t.index))
         out += [Scope("negation", a, b, s, trig) for a, b, trig in negations]
-        if ends.get(s) == "?":
-            content = [t.text for t in mine if t.text not in OPENERS]
-            aux_first = bool(content) and is_auxiliary(content[0])
+        if question:
+            aux_first = bool(content) and is_auxiliary(content[0].text)
             wh = any(wh_word(t.text) for t in mine) and not aux_first
+            last = _content([t for t in mine if t.clause == mine[-1].clause])
+            if not wh and last and last[0].clause != mine[0].clause and is_auxiliary(last[0].text):
+                lo = min(t.index for t in mine if t.clause == mine[-1].clause)     # "I'm not sure, are you?": the tag
             out.append(Scope("wh" if wh else "yes_no", lo, hi, s))
     return sorted(out, key=lambda x: (x.lo, MARKERS.index(x.marker)))
 
@@ -441,10 +502,12 @@ def draw(markers, t: np.ndarray, kinematics: dict | None = None) -> Drawn:
 
 
 def apply_drawn(state, drawn: Drawn):
-    """The state with ``drawn`` added to its face and head channels (valid frames only); all else unchanged."""
+    """(state, counts): ``drawn`` added to the face and head channels on their valid frames only, all else unchanged;
+    ``counts`` holds the head frames and the brow values (frame, coefficient) written."""
     from ..generation.motion_metrics import _matrices
     channels = dict(state.channels)
     tag = f"+{KINEMATICS['version']}"
+    counts = dict(head_frames=0, brow_values=0)
     if drawn.brows:
         face = state.channels["face"]
         values = face.values.copy()
@@ -455,11 +518,13 @@ def apply_drawn(state, drawn: Drawn):
             j = labels.index(name)
             ok = face.valid[:, j]
             values[ok, j, 0] = np.clip(values[ok, j, 0] + delta[ok], 0., 1.).astype(values.dtype)
+            counts["brow_values"] += int((ok & (delta != 0)).sum())
         channels["face"] = replace(face, values=values, source_id=face.source_id + tag)
     if drawn.yaw_deg.any() or drawn.pitch_deg.any():
         head = state.channels["head_rotation"]
         ok = head.valid[:, 0]
         moved = ok & ((drawn.yaw_deg != 0) | (drawn.pitch_deg != 0))
+        counts["head_frames"] = int(moved.sum())
         if moved.any():
             values = head.values.copy()
             R = _matrices(head.values[moved, 0].astype(np.float64))
@@ -467,9 +532,9 @@ def apply_drawn(state, drawn: Drawn):
             values[moved, 0] = np.concatenate((R[..., 0], R[..., 1]), -1).astype(values.dtype)
             channels["head_rotation"] = replace(head, values=values, source_id=head.source_id + tag)
     if all(channels[name] is state.channels[name] for name in channels):
-        return state
+        return state, counts
     from ..pose.multichannel import MultichannelMotion
-    return MultichannelMotion(state.timestamps, state.clock_id, state.sample_id, channels, state.schema_version)
+    return MultichannelMotion(state.timestamps, state.clock_id, state.sample_id, channels, state.schema_version), counts
 
 
 def apply_nmm(state, plan: dict, text: str, rows, words, *, order=None, kinematics: dict | None = None):
@@ -483,8 +548,8 @@ def apply_nmm(state, plan: dict, text: str, rows, words, *, order=None, kinemati
     if not markers:
         return state, record
     drawn = draw(markers, np.asarray(state.timestamps, dtype=np.float64), kinematics)
-    out = apply_drawn(state, drawn)
-    record.update(peak_yaw_deg=round(float(np.abs(drawn.yaw_deg).max()), 4),
+    out, counts = apply_drawn(state, drawn)
+    record.update(written=counts, peak_yaw_deg=round(float(np.abs(drawn.yaw_deg).max()), 4),
                   peak_pitch_deg=round(float(np.abs(drawn.pitch_deg).max()), 4),
                   brow_coefficients=sorted(drawn.brows), brow_baseline=brow_baseline(state))
     return out, record
@@ -498,8 +563,8 @@ def kinematics_from_measurement(summary: dict) -> dict:
     * onset: the proxy's median for negated sentences if its 95% interval and the control proxy's do not overlap,
       else 0 (the shake starts with the negated sign);
     * each brow coefficient a marker may move (``MARKER_BROWS``): negation from the brows inside negated sentences'
-      headshakes, wh and yes/no from the whole question's clip median; the median displacement if its 95% interval
-      excludes 0, else 0 (not drawn);
+      headshakes minus the brows inside control sentences' headshakes (``negation_in_headshake_minus_control``), wh
+      and yes/no from the whole question's clip median; the median if its 95% interval excludes 0, else 0 (not drawn);
     * yes/no pitch: the median displacement if its interval excludes 0, else 0.
     """
     def sure(entry):
@@ -512,7 +577,7 @@ def kinematics_from_measurement(summary: dict) -> dict:
     separated = bool(n and c and None not in n["ci95"] + c["ci95"]
                      and (n["ci95"][1] < c["ci95"][0] or c["ci95"][1] < n["ci95"][0]))
     brows = summary["brow_displacement"]
-    source = dict(negation="negation_in_headshake", wh="wh", yes_no="yes_no")
+    source = dict(negation="negation_in_headshake_minus_control", wh="wh", yes_no="yes_no")
     return dict(
         version=KINEMATICS["version"],
         shake_peak_to_peak_deg=round(float(head["peak_to_peak_deg"]["median"]), 4),

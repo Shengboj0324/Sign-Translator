@@ -70,7 +70,8 @@ def test_without_the_option_nothing_changes(world):
     plain, negated, _ = texts(world)
     out, rec = run(world, negated, "off")
     assert not {"nmm", "output_recipe", "output_recipe_sha256", "warnings"} & set(rec) and "nmm" not in rec["timing_seconds"]
-    assert not rc.baseline_path(out).exists()
+    assert not rc.baseline_path(out).exists() and "face_baseline_file" not in rec
+    assert "nmm" not in world["exported"]["settings"]           # the default export index records no nmm key
     # the plain sentence's composition is the official export's, bit for bit (as before the layer existed)
     row = next(r for r in world["exported"]["states"] if not r["empty"])
     out2, rec2 = run(world, row["text"], "off2", "--sample-id", row["sample_id"])
@@ -90,12 +91,12 @@ def test_with_the_option_only_face_and_head_move_and_the_record_names_it(world, 
         for f in ("valid", "observed", "confidence"):
             assert np.array_equal(getattr(a.channels[name], f), getattr(b.channels[name], f))
     n = rec["nmm"]
-    assert n["on"] and n["version"] == "nmm-layer-v1" and [m["marker"] for m in n["markers"]] == ["negation"]
+    assert n["on"] and n["version"] == "nmm-layer-v2" and [m["marker"] for m in n["markers"]] == ["negation"]
     assert n["markers"][0]["words"] == rec["selection"]["entries"] and n["peak_yaw_deg"] > 1.
     f = rc.baseline_path(out)
-    assert n["face_baseline_file"]["path"] == str(f) and n["face_baseline_file"]["sha256"] == hashlib.sha256(f.read_bytes()).hexdigest()
+    assert rec["face_baseline_file"]["path"] == str(f) and rec["face_baseline_file"]["sha256"] == hashlib.sha256(f.read_bytes()).hexdigest()
     from signtranslator.grammar.nmm_layer import brow_baseline
-    assert json.loads(f.read_text()) == brow_baseline(a) == n["face_baseline_file"]["medians"]
+    assert json.loads(f.read_text()) == brow_baseline(a) == rec["face_baseline_file"]["medians"]
     assert rec["output_recipe"] == rc.output_recipe(world["config"], True)
     assert rec["output_recipe_sha256"] == rc.canonical_sha256(rec["output_recipe"])
     assert rec["output_recipe"]["nmm"]["parameters_sha256"] == n["parameters_sha256"]
@@ -113,7 +114,7 @@ def test_a_sentence_without_markers_gives_the_same_state_and_no_baseline_file(wo
     _, off = run(world, plain, "p-off")
     out, on = run(world, plain, "p-on", "--nmm")
     assert on["state"]["sha256"] == off["state"]["sha256"] and on["nmm"]["markers"] == []
-    assert not rc.baseline_path(out).exists() and "face_baseline_file" not in on["nmm"]
+    assert not rc.baseline_path(out).exists() and "face_baseline_file" not in on
 
 
 def test_without_brows_in_the_face_only_the_head_moves_and_no_baseline_file_is_written(world):
@@ -122,7 +123,7 @@ def test_without_brows_in_the_face_only_the_head_moves_and_no_baseline_file_is_w
     out, rec = run(world, negated, "nf", "--nmm")
     a, b = load(base), load(out)
     moved = {n for n in a.channels if not np.array_equal(a.channels[n].values, b.channels[n].values)}
-    assert moved == {"head_rotation"} and rec["nmm"]["markers"] and "face_baseline_file" not in rec["nmm"]
+    assert moved == {"head_rotation"} and rec["nmm"]["markers"] and "face_baseline_file" not in rec
     assert not rc.baseline_path(out).exists()
 
 
@@ -172,7 +173,7 @@ def test_the_render_gets_the_baseline_file_and_the_settings_check_passes(world, 
         f = rc.baseline_path(video.with_suffix(".state.npz"))
         assert calls == [f] and rec["avatar_check"]["render_settings_sha256"] != default
         assert rec["avatar_check"]["render_settings_sha256"] == rc.full_render_settings_sha256(
-            96, BLENDER, rec["nmm"]["face_baseline_file"]["sha256"])
+            96, BLENDER, rec["face_baseline_file"]["sha256"])
     else:
         assert calls == [None] and rec["avatar_check"]["render_settings_sha256"] == default
     assert rec["video"]["render_settings_sha256"] == rec["avatar_check"]["render_settings_sha256"]
@@ -182,3 +183,38 @@ def test_render_avatar_builds_the_options_rc_expects():
     import render_avatar as ra
     assert ra.render_options_for() == ra.DEFAULT_OPTIONS
     assert ra.render_options_for(face_baseline_file_sha256="a" * 64) == dict(ra.DEFAULT_OPTIONS, face_baseline_file_sha256="a" * 64)
+
+
+@pytest.mark.skipif(not BLENDER.exists(), reason="local Blender is not installed (the avatar check reads its version)")
+def test_an_explicit_own_baseline_gives_both_arms_one_file_and_one_settings_hash(world, monkeypatch, faced):
+    """Arm A (layer off, --explicit-face-baseline) and arm B (--nmm) of the same sentence render with byte-identical
+    baseline files and the same full settings hash; arm A's state is the default state, and its file draws the default."""
+    import render_avatar as ra
+    from signtranslator.avatar_render.retarget import face_weights
+    seen = []
+
+    def fake_render(state_path, sha, out_dir, *, resolution, blender, nice=10, face_baseline_file=None):
+        seen.append(face_baseline_file)
+        out_dir.mkdir(parents=True)
+        (out_dir / "avatar.mp4").write_bytes(b"video")
+        b = hashlib.sha256(Path(face_baseline_file).read_bytes()).hexdigest() if face_baseline_file else None
+        return dict(render_settings_sha256=ra.settings_sha256(resolution, blender=blender,
+                                                              options=ra.render_options_for(face_baseline_file_sha256=b)))
+    monkeypatch.setattr(rc, "render", fake_render)
+    monkeypatch.setattr(rc, "render_summary", lambda v: dict(render_settings_sha256=v["render_settings_sha256"]))
+    _, negated, _ = texts(world)
+    recs = {}
+    for arm, extra in (("a", ["--explicit-face-baseline"]), ("b", ["--nmm"]), ("plain", [])):
+        video = world["tmp"] / arm / "v.mp4"
+        assert rc.main(["translate", negated, "--out", str(video), "--missing", "fail", *extra, *world["common"]]) == 0
+        recs[arm] = json.loads(video.with_suffix(".json").read_text())
+    a, b, plain = recs["a"], recs["b"], recs["plain"]
+    assert a["face_baseline_file"]["sha256"] == b["face_baseline_file"]["sha256"]
+    assert a["avatar_check"]["render_settings_sha256"] == b["avatar_check"]["render_settings_sha256"] \
+        == a["video"]["render_settings_sha256"] == b["video"]["render_settings_sha256"]
+    assert a["state"]["sha256"] == plain["state"]["sha256"] and "nmm" not in a and "face_baseline_file" not in plain
+    assert seen[2] is None and seen[0] is not None
+    state = load(Path(a["state"]["path"]))
+    w0, _ = face_weights(state)
+    w1, _ = face_weights(state, fixed_medians=a["face_baseline_file"]["medians"])
+    assert all(np.array_equal(w0[u], w1[u]) for u in w0)           # the own baseline draws exactly the default

@@ -11,8 +11,9 @@ selection rows, the plan words and the frame plan. Nothing here composes.
                                                                        a small contact sheet of each
     nmm_renders.py upload --work DIR --prefix KEY                      every file, write-once, INDEX.json per folder
 
-The before render is the renderer's default; the after render differs only by its state and ``--face-baseline-file``
-(the layer's input brows, so frames outside the markers render as before). Sentences are new or D20 non-rater rows; no
+Both renders take ``--face-baseline-file brow_baseline.json``: the before state's own brow medians, which are the layer's
+input face, so the before render draws exactly the renderer's default and both renders share one full settings hash (as
+``rc_translate.py --explicit-face-baseline`` does for a layer-off rater arm). The pair differs only by its state. Sentences are new or D20 non-rater rows; no
 How2Sign test clip, C20, reserve or rater-draw sentence.
 """
 from __future__ import annotations
@@ -51,7 +52,8 @@ def prepare(inputs: Path, ids: list[str], work: Path) -> None:
         shutil.copyfile(inputs / f"{i}.state.npz", d / "before.state.npz")
         shutil.copyfile(inputs / f"{i}.json", d / "rc_record.json")
         sha = out.save(d / "after.state.npz")
-        (d / "brow_baseline.json").write_text(json.dumps(info.get("brow_baseline", {}), indent=1, sort_keys=True) + "\n")
+        from signtranslator.grammar.nmm_layer import brow_baseline
+        (d / "brow_baseline.json").write_text(json.dumps(brow_baseline(state), indent=1, sort_keys=True) + "\n")
         (d / "nmm.json").write_text(json.dumps(dict(id=i, text=rec["text"], before_sha256=rec["state"]["sha256"],
                                                     after_sha256=sha, layer=info), indent=1, default=float) + "\n")
         print(i, rec["text"], [(m["marker"], m["words"], m["frames"]) for m in info["markers"]], flush=True)
@@ -80,8 +82,7 @@ def render_one(d: Path, which: str) -> None:
     state = d / f"{which}.state.npz"
     cmd = ["nice", "-n", "10", sys.executable, str(ROOT / "scripts" / "render_avatar.py"), "--state", str(state), "--sha256",
            hashlib.sha256(state.read_bytes()).hexdigest(), "--out-dir", str(out), "--resolution", "768", "--allow-inferred"]
-    if which == "after":
-        cmd += ["--face-baseline-file", str(d / "brow_baseline.json")]
+    cmd += ["--face-baseline-file", str(d / "brow_baseline.json")]     # both: one settings-hash form for every arm
     env = dict(os.environ, OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", VECLIB_MAXIMUM_THREADS="1")
     done = subprocess.run(cmd, env=env, capture_output=True, text=True)
     if done.returncode != 0:

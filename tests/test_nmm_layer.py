@@ -46,8 +46,30 @@ GOLDEN = [
     ("Can you help me?", [("yes_no", 0, 3)]),
     ("Okay?", [("yes_no", 0, 0)]),
     ("I like tea. Do you?", [("yes_no", 3, 4)]),
-    ("Don't you like it?", [("negation", 0, 3), ("yes_no", 0, 3)]),
-    ("Why don't you come?", [("negation", 1, 3), ("wh", 0, 3)]),
+    ("Don't you like it?", [("yes_no", 0, 3)]),                # a negative polar question: brows, no headshake
+    ("Isn't it nice?", [("yes_no", 0, 2)]),
+    ("Doesn't that feel refreshing?", [("yes_no", 0, 3)]),
+    ("You like it, don't you?", [("yes_no", 3, 4)]),           # a tag question: the tag alone, no headshake
+    ("Don't you know where it is?", [("yes_no", 0, 5)]),       # an n't auxiliary opens a yes/no question
+    ("What isn't working?", [("negation", 1, 2), ("wh", 0, 2)]),
+    ("Why don't you come?", []),                               # suggestions: no marker
+    ("Why don't you sit down?", []),
+    ("So why don't we go?", []),
+    ("Not only is it cheap, but…", []),                        # idioms
+    ("Not only is it cheap, but it is good.", []),
+    ("No problem.", []),
+    ("No worries, it's fine.", []),
+    ("Never mind.", []),
+    ("I can't wait!", []),
+    ("I can't wait to see you.", []),
+    ("I can't wait for the bus any longer.", [("negation", 1, 7)]),
+    ("Is it OK?!", [("yes_no", 0, 2)]),                         # a question whatever else ends it
+    ("Is it OK!?", [("yes_no", 0, 2)]),
+    ("Really?. Fine.", [("yes_no", 0, 0)]),
+    ("Nobody's perfect.", [("negation", 0, 1)]),
+    ("Nothing's left.", [("negation", 0, 1)]),
+    ("I'm not sure, are you?", [("negation", 1, 2), ("yes_no", 3, 4)]),
+    ("I don't have nothing.", [("negation", 1, 3)]),            # a second trigger at the scope's end joins it
     ("It?s a nice knot.", []),                      # How2Sign's encoding of an apostrophe: no question
     ("Use 3,000 grams of flour.", []),
     ("I know nothingness is a word.", []),          # "nothingness", "know": not triggers
@@ -254,7 +276,8 @@ def test_invalid_head_frames_stay_invalid_and_zero():
 
 def test_the_parameters_are_the_committed_measurements():
     assert nl.kinematics_from_measurement(MEASURED) == nl.KINEMATICS
-    assert MEASURED["partition"] == "train" and MEASURED["excluded_components"] == ["c00"]
+    assert MEASURED["partition"] == "train" and MEASURED["measured_components"] == ["c02", "c04"]
+    assert MEASURED["forbidden_components"] == ["c00", "c01", "c03", "c05"] and set(MEASURED["by_component"]) == {"c02", "c04"}
 
 
 def test_the_headshake_is_detected_and_inside_the_measured_real_range():
@@ -397,7 +420,17 @@ def test_render_round20_draws_only_with_text_and_the_option(monkeypatch):
 SOURCE = (ROOT / "signtranslator" / "grammar" / "nmm_layer.py").read_text()
 
 MUTANTS = {
-    "no n't rule": ('return token in NEGATION_WORDS or token.endswith("n\'t")', "return token in NEGATION_WORDS"),
+    "no n't rule": ('or token.split("\'")[0] in NEGATION_WORDS or token.endswith("n\'t")', 'or token.split("\'")[0] in NEGATION_WORDS'),
+    "no contracted negation": ('return token in NEGATION_WORDS or token.split("\'")[0] in NEGATION_WORDS or', "return token in NEGATION_WORDS or"),
+    "L1 n't not an auxiliary": ('return token in AUXILIARIES or (token.endswith("n\'t") and token != "n\'t")', "return token in AUXILIARIES"),
+    "L2 a trigger at the scope's end not joined": ("if negations and t.index <= negations[-1][1]:", "if negations and t.index < negations[-1][1]:"),
+    "L16 first mark ends the sentence": ('ends[sentence] = "?" if "?" in marks else marks[-1] if marks else ""', 'ends[sentence] = marks[0] if marks else ""'),
+    "L16b last mark ends the sentence": ('ends[sentence] = "?" if "?" in marks else marks[-1] if marks else ""', 'ends[sentence] = marks[-1] if marks else ""'),
+    "no idioms": ("                out.update(t.index for t in window)", "                pass"),
+    "idioms ignore what follows": ("if follow is None or (nxt is None and END in follow) or (nxt is not None and nxt.text in follow):", "if True:"),
+    "no suggestions": ('            continue                                  # "Why don\'t you sit down?": a suggestion', "            pass"),
+    "negative questions negate": ("            out.add(clause[0].index)", "            pass"),
+    "no tag scope": ("                lo = min(t.index for t in mine if t.clause == mine[-1].clause)", "                pass"),
     "drop not": ('"not", "never"', '"never"'),
     "drop never": ('"not", "never", "no"', '"not", "no"'),
     "drop no": ('"never", "no", "none"', '"never", "none"'),
@@ -413,11 +446,11 @@ MUTANTS = {
     "no coordinator clauses": ("                  and matches[i + 1].group() in SUBJECT_PRONOUNS):", "                  and False):"),
     "marks need no space": ("and any(x.isspace() for x in gap[k + 1:])", ""),
     "wh ignores the auxiliary": ("wh = any(wh_word(t.text) for t in mine) and not aux_first", "wh = any(wh_word(t.text) for t in mine)"),
-    "wh only first word": ("wh = any(wh_word(t.text) for t in mine) and not aux_first", "wh = bool(content) and wh_word(content[0])"),
+    "wh only first word": ("wh = any(wh_word(t.text) for t in mine) and not aux_first", "wh = bool(content) and wh_word(content[0].text)"),
     "no contracted wh": ('return token.split("\'")[0] in WH_WORDS', "return token in WH_WORDS"),
     "yes/no needs an auxiliary": ('out.append(Scope("wh" if wh else "yes_no", lo, hi, s))',
                                   'out += [Scope("wh", lo, hi, s)] if wh else [Scope("yes_no", lo, hi, s)] if aux_first else []'),
-    "openers kept": ("content = [t.text for t in mine if t.text not in OPENERS]", "content = [t.text for t in mine]"),
+    "openers kept": ("        content = _content(mine)\n", "        content = list(mine)\n"),
     "no nearest fallback": ('                placed.append(PlanScope(sc.marker, (after[0],), sc, "nearest_after"))\n                continue\n',
                             "                pass\n"),
     "frames end one early": ("out.append(FrameMarker(sc.marker, int(hit[0]), int(hit[-1]) + 1,", "out.append(FrameMarker(sc.marker, int(hit[0]), int(hit[-1]),"),
@@ -449,8 +482,93 @@ def plan_misses(module) -> int:
     return misses
 
 
+# drawing mutants (the independent review's L3, L4, L5, L8, L9, L12, L13, L18), killed by draw_misses
+DRAW_MUTANTS = {
+    "L3 headshake windows never merge": ("if merged and s <= merged[-1][1]:", "if False:"),
+    "L4 brow priority reversed": ("for marker in BROW_PRIORITY:                  #", "for marker in BROW_PRIORITY[::-1]:            #"),
+    "L5 brow ramp starts at the span": ("return np.minimum(raised_cosine((t - (a - ramp)) / ramp), raised_cosine(((b + ramp) - t) / ramp))",
+                                        "return np.minimum(raised_cosine((t - a) / ramp), raised_cosine(((b + ramp) - t) / ramp))"),
+    "L8 brows written on invalid frames": ("            ok = face.valid[:, j]\n", "            ok = np.ones(len(face.valid), bool)\n"),
+    "L9 brows not clipped to [0, 1]": ("values[ok, j, 0] = np.clip(values[ok, j, 0] + delta[ok], 0., 1.).astype(values.dtype)",
+                                       "values[ok, j, 0] = (values[ok, j, 0] + delta[ok]).astype(values.dtype)"),
+    "L12 span end without the last frame's length": ("a, b = float(t[m.start]), float(t[m.stop - 1]) + dt", "a, b = float(t[m.start]), float(t[m.stop - 1])"),
+    "L13 baseline median not clipped": ("out[name] = float(np.median(np.clip(face.values[face.valid[:, k], k, 0].astype(np.float64), 0., 1.)))",
+                                        "out[name] = float(np.median(face.values[face.valid[:, k], k, 0].astype(np.float64)))"),
+    "L18 head moved on invalid frames": ("moved = ok & ((drawn.yaw_deg != 0) | (drawn.pitch_deg != 0))",
+                                         "moved = ((drawn.yaw_deg != 0) | (drawn.pitch_deg != 0))"),
+}
+
+
+def with_face_values(state, values, valid=None):
+    face = state.channels["face"]
+    v = np.ones(face.valid.shape, bool) if valid is None else valid
+    vals = np.where(v[..., None], values, 0.)
+    return replace(state, channels=dict(state.channels, face=replace(face, values=vals, valid=v, observed=v.copy(),
+                                                                       confidence=v.astype(float))))
+
+
+def draw_checks(module) -> dict:
+    """{check: passed} of the drawing rules on ``module`` (the layer or a mutant of it)."""
+    k = module.KINEMATICS
+    t = np.arange(60) / 24.
+    out = {}
+    # L3: two negations whose shakes overlap and start one whole cycle (0.833 s = 20 frames) apart add, never cancel
+    two = module.draw([module.FrameMarker("negation", 4, 12, (0,), "scope"), module.FrameMarker("negation", 24, 32, (1,), "scope")], t)
+    out["merged shakes keep the amplitude"] = np.abs(two.yaw_deg).max() <= k["shake_peak_to_peak_deg"] / 2 + 1e-9
+    # L4: negation under a yes/no question: the question's brows win
+    both = module.draw([module.FrameMarker("negation", 10, 40, (0,), "scope"), module.FrameMarker("yes_no", 10, 40, (0,), "scope")], t)
+    out["question brows win"] = all(abs(both.brows.get(b, np.zeros(60))[25] - k["brow"]["yes_no"][b]) < 1e-12
+                                    for b in module.BROW_COEFFICIENTS)
+    # L5 / L12: brows ramp in before the span's first frame and stay full through its last frame's length
+    one = module.draw([module.FrameMarker("yes_no", 20, 30, (0,), "scope")], t).brows["browOuterUpRight"]
+    full = k["brow"]["yes_no"]["browOuterUpRight"]
+    out["ramp before the span"] = abs(one[19]) > 0 and abs(one[20] - full) < 1e-12
+    out["full through the last frame"] = abs(one[30] - full) < 1e-12 and abs(one[31]) < abs(full)
+    # L8 / L9 / L13 / L18 on a state
+    s = make_state(60, seed=11)
+    labels = list(FACE)
+    vals = s.channels["face"].values.copy()
+    vals[:, labels.index("browOuterUpRight"), 0] = .99                      # near the top: the raise must clip at 1
+    fv = np.ones(vals.shape[:2], bool)
+    fv[24:27] = False                                                         # invalid face frames inside the marker
+    s = with_face_values(s, vals, fv)
+    hv = s.channels["head_rotation"]
+    hvalid = np.ones((60, 1), bool)
+    hvalid[25:28] = False
+    s = replace(s, channels=dict(s.channels, head_rotation=replace(hv, values=np.where(hvalid[..., None], hv.values, 0.),
+                                                                   valid=hvalid, observed=hvalid.copy(), confidence=hvalid.astype(float))))
+    marks = [module.FrameMarker("yes_no", 10, 50, (0,), "scope"), module.FrameMarker("negation", 10, 50, (0,), "scope")]
+    drawn = module.draw(marks, t)
+    try:
+        o, counts = module.apply_drawn(s, drawn)
+    except ValueError:                                                        # a payload on an invalid frame: refused
+        out["brows only on valid frames"] = out["head only on valid frames"] = out["brows clipped"] = False
+    else:
+        f = o.channels["face"].values
+        out["brows only on valid frames"] = not f[24:27].any() and counts["brow_values"] == int(
+            sum((fv[:, labels.index(b)] & (drawn.brows[b] != 0)).sum() for b in drawn.brows))
+        out["brows clipped"] = float(f[:, labels.index("browOuterUpRight"), 0].max()) <= 1.
+        out["head only on valid frames"] = counts["head_frames"] == int(
+            (hvalid[:, 0] & ((drawn.yaw_deg != 0) | (drawn.pitch_deg != 0))).sum())
+    vals2 = vals.copy()
+    vals2[:, labels.index("browDownLeft"), 0] = 1.3                           # out of range: the renderer clips first
+    s2 = with_face_values(make_state(60, seed=12), vals2)
+    from signtranslator.avatar_render.retarget import face_weights
+    out["baseline as the renderer's"] = module.brow_baseline(s2)["browDownLeft"] == face_weights(s2)[1]["baseline_medians"]["browDownLeft"]
+    return out
+
+
+def draw_misses(module) -> int:
+    return sum(not v for v in draw_checks(module).values())
+
+
+def test_the_drawing_rules_hold():
+    checks = draw_checks(nl)
+    assert all(checks.values()), [k for k, v in checks.items() if not v]
+
+
 def test_the_unmutated_module_passes_the_tables():
-    assert golden_misses(nl) == 0 and plan_misses(nl) == 0
+    assert golden_misses(nl) == 0 and plan_misses(nl) == 0 and draw_misses(nl) == 0
     assert golden_misses(mutant("MARKERS = (", "MARKERS = (")) == 0       # the loader itself changes nothing
 
 
@@ -458,6 +576,12 @@ def test_the_unmutated_module_passes_the_tables():
 def test_every_mutant_is_killed(name):
     m = mutant(*MUTANTS[name])
     assert golden_misses(m) + plan_misses(m) > 0, f"mutant survived: {name}"
+
+
+@pytest.mark.parametrize("name", sorted(DRAW_MUTANTS))
+def test_every_drawing_mutant_is_killed(name):
+    m = mutant(*DRAW_MUTANTS[name])
+    assert draw_misses(m) > 0, f"mutant survived: {name}"
 
 
 def test_the_parameter_rule_drops_what_the_measurement_does_not_support():
@@ -496,7 +620,7 @@ def test_a_report_with_the_layer_never_pairs_silently():
     from scripts.round20_compare import GENERATION_ROUND20, PAIRING_ROUND20, setting_differences
     assert "nmm" in PAIRING_ROUND20 and "nmm" in GENERATION_ROUND20
     a = dict(settings=dict(round20=dict(retime="reference")))
-    b = dict(settings=dict(round20=dict(retime="reference", nmm=dict(version="nmm-layer-v1"))))
+    b = dict(settings=dict(round20=dict(retime="reference", nmm=dict(version="nmm-layer-v2"))))
     assert setting_differences(a, b) == ["nmm"] and setting_differences(a, a) == []
 
 
@@ -506,3 +630,54 @@ def test_a_state_rendered_with_its_own_baseline_file_draws_exactly_the_default()
     a, _ = face_weights(s)
     b, _ = face_weights(s, fixed_medians=nl.brow_baseline(s))
     assert all(np.array_equal(a[u], b[u]) for u in a)          # the fair way to render a layer-off arm beside a layer-on one
+
+
+# ---- false alarms and misses --------------------------------------------------------------------------------------
+
+#: The independent review's probe sentences (2026-12-21), labelled here by marker type before reading the layer's output
+#: on the corrected rules. Not a tuning target: the layer is not changed to fit it, and its errors are reported.
+CHECK_SET = [
+    ("I don't have nothing.", {"negation"}), ("No, I like it.", {"negation"}), ("No problem.", set()),
+    ("Not only is it cheap, but it is good.", set()), ("I can't wait!", set()), ("Isn't it nice?", {"yes_no"}),
+    ("Why not?", {"wh", "negation"}), ("Can you not do that?", {"yes_no", "negation"}), ("Don't you like it?", {"yes_no"}),
+    ("You know what I mean?", {"yes_no"}), ("I wonder where he went.", set()), ("What a great day!", set()),
+    ("Nothing is impossible.", {"negation"}), ("I have no idea what you mean.", {"negation"}),
+    ("I never said that, but she did.", {"negation"}), ("I don't smoke and I don't drink.", {"negation"}),
+    ("I don't smoke or drink.", {"negation"}), ("It's not bad, it's good.", {"negation"}),
+    ("He doesn't know whether it's raining?", {"yes_no", "negation"}), ("So what?", {"wh"}), ("Okay?", {"yes_no"}),
+    ("Right?", {"yes_no"}), ("How are you doing today?", {"wh"}), ("is it ok", {"yes_no"}), ("Is it OK?!", {"yes_no"}),
+    ("Who's there?", {"wh"}), ("I didn't go because I was sick.", {"negation"}), ("Never mind.", set()),
+    ("You can't not go.", {"negation"}), ("It won\u2019t work.", {"negation"}), ("Do you know where it is?", {"yes_no"}),
+    ("Where do you know it from?", {"wh"}), ("Not now.", {"negation"}), ("I cannot go.", {"negation"}),
+    ("I can not go.", {"negation"}), ("It is knotted.", set()), ("He said no.", {"negation"}), ("No one came.", {"negation"}),
+    ("Nobody's perfect.", {"negation"}), ("I'm not sure, are you?", {"negation", "yes_no"}), ("Hmm... not really.", {"negation"}),
+    ("\"Don't touch,\" she said.", {"negation"}), ("Why don't you sit down?", set()), ("What isn't working?", {"wh", "negation"}),
+]
+
+
+def marker_rates(table) -> dict:
+    """{marker: dict(false_alarms, negatives, misses, positives)} of sentence-level marker presence."""
+    out = {m: dict(false_alarms=0, negatives=0, misses=0, positives=0) for m in nl.MARKERS}
+    for text, want in table:
+        got = {s.marker for s in nl.english_scopes(text)}
+        for m in nl.MARKERS:
+            r = out[m]
+            if m in want:
+                r["positives"] += 1
+                r["misses"] += m not in got
+            else:
+                r["negatives"] += 1
+                r["false_alarms"] += m in got
+    return out
+
+
+#: what reports/nmm_layer.md states for the check set
+CHECK_SET_RATES = dict(negation=dict(false_alarms=0, negatives=20, misses=0, positives=24),
+                       wh=dict(false_alarms=1, negatives=38, misses=0, positives=6),
+                       yes_no=dict(false_alarms=0, negatives=33, misses=2, positives=11))
+
+
+def test_false_alarms_and_misses():
+    golden = marker_rates([(t, {m for m, _, _ in want}) for t, want in GOLDEN])
+    assert all(r["false_alarms"] == 0 and r["misses"] == 0 for r in golden.values())     # by construction: the table is enforced
+    assert marker_rates(CHECK_SET) == CHECK_SET_RATES

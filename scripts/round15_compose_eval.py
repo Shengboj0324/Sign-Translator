@@ -709,6 +709,15 @@ def word_provenance(segments, picks) -> list[dict]:
     return out
 
 
+def export_settings(args) -> dict:
+    """The run's arguments as the export index records them. ``nmm`` appears only when on (and the layer's vocabulary
+    never), so a default export's index is byte-identical to one made before the option existed."""
+    return {k: v for k, v in sorted(vars(args).items())
+            if k not in ("output_key", "output_file", "cache_dir", "store", "command", "export_prefix", "export_arm", "nmm_vocab",
+                         "export_word_format", "word_format_seed", "word_format_corpora", "word_format_licence_note")
+            and not (k == "nmm" and not v)}
+
+
 def export_states(store, args, export, forms, jobs, material, val, plans_out, refs, *, model, corpora, sentence_set,
                   generator_mix, word_cache, before_write=None) -> dict:
     """Save each form of the listed clips and write the index (module docstring); returns the index. ``before_write(index)``: run on
@@ -744,9 +753,7 @@ def export_states(store, args, export, forms, jobs, material, val, plans_out, re
                              overlong=plan.get("overlong"),
                              words=([] if job is None
                                     else word_provenance(material[(variant, "", i)]["segments"], picks))))
-    settings = {k: v for k, v in sorted(vars(args).items())
-                if k not in ("output_key", "output_file", "cache_dir", "store", "command", "export_prefix", "export_arm", "nmm_vocab",
-                             "export_word_format", "word_format_seed", "word_format_corpora", "word_format_licence_note")}
+    settings = export_settings(args)
     index = dict(kind="round15-composed-states", arm=args.export_arm, prefix=args.export_prefix,
                  sentences=dict(name=export["name"], sha256=export["sha256"], listed=len(export["signs"])),
                  sentence_set=sentence_set, word_cache=word_cache, generator_mix=generator_mix,
