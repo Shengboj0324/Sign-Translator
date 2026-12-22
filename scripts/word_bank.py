@@ -12,7 +12,9 @@ Subcommands:
   signer of a train record; val and test records are never selected), on both paths: two-camera (the r10 mix's
   ``how2sign-two-view-text-v1`` states) and one-camera (``derived/how2sign-video-estimate-v1``, the pinned train report
   shards, the same clip by exact sign); and a fixed YouTube-ASL train subset (``--youtube`` clips, at most
-  ``--per-channel`` per channel; a channel stands in for a signer). Each item carries its caption's candidates
+  ``--per-channel`` per channel; a channel stands in for a signer). Two-camera states are never spotted: each How2Sign
+  one-camera item carries its two-camera clip, and the run carries the one-camera spans onto it (``carry_two_view``:
+  the two clocks must be a slice of one another, the rates 24 fps and the lengths their clocks'). Each item carries its caption's candidates
   (``word_bank.caption_candidates`` on the r10 training vocabulary, the composition's own selection) and a **null
   control**: the next item's candidate words (same corpus, not in its own caption), segmented beside it at the same
   gate. Emissions there estimate the bank's false-emission rate where no ground truth exists.
@@ -23,8 +25,12 @@ Subcommands:
   ``bank.jsonl``, ``index.json`` (counts per corpus, path and word; null-control rates; duration summary) and, last,
   ``verdict.json``.
 - ``upload`` / ``upload-log``: write-once to the store (``--partial`` for a failed job's work so far).
+- ``asllrp-durations``: in-context core durations and inter-sign gaps from ASLLRP's gloss timings (train and val
+  signers, Ben never read), per gloss and per selector label mapped to vocabulary entries
+  (``word_bank_tools.gloss_timing_stats``). The bank's durations come from here, never from spotted spans.
 - ``validate``: the ASLLRP harness (CPU is enough). ASLLRP train and val signers only (the test signer, Ben, is never
-  read), each utterance's English translation as the caption. Ground truth: the CSV's annotated sign spans whose Sign
+  read), each utterance's English translation as the caption. The gate is chosen and the bank voided by the declared
+  rule (reports/word_bank_gate_rule.md, its SHA-256 pinned in ``word_bank_tools.DECLARED_RULE_SHA256``). Ground truth: the CSV's annotated sign spans whose Sign
   Bank gloss maps to exactly one selector label (the gloss map's ``exact`` method, as gate G7). Window reads are cached
   per utterance in ``--cache-dir``. The gate grid is swept on the dev half only (``word_bank_tools.split_half``), the
   gate is chosen by ``choose_gate``'s rule, and the report half is read once, at that gate, with the null control and
@@ -213,20 +219,59 @@ def window_logp(model, state, spans: np.ndarray, device: str = "cpu", batch: int
     return np.concatenate(out)
 
 
-def load_clip(store, key: str, sha: str, fps: float = wb.FPS):
-    """(state, native rate, native frame count): the state at ``key`` (hash checked), resampled to ``fps`` when its
-    rate differs by more than 1%."""
+def load_native(store, key: str, sha: str, fps: float = wb.FPS):
+    """(state resampled to ``fps`` when its rate differs by more than 1%, the stored native timestamps): the state at
+    ``key``, its hash checked."""
     from signtranslator.pose.multichannel import MultichannelMotion
     from signtranslator.pose.resample import resample_motion
     with tempfile.TemporaryDirectory() as t:
         p = Path(t) / "s.npz"
         p.write_bytes(store.get(key))
         state = MultichannelMotion.load(p, expected_sha256=sha)
-    ts = np.asarray(state.timestamps, dtype=float)
-    native, frames = (1. / float(np.median(np.diff(ts))) if len(ts) > 1 else fps), len(ts)
+    ts = np.asarray(state.timestamps, dtype=np.float64).copy()
+    native = 1. / float(np.median(np.diff(ts))) if len(ts) > 1 else fps
     if abs(native - fps) > .01 * fps:
         state = resample_motion(state, fps)
-    return state, native, frames
+    return state, ts
+
+
+def rate_of(ts) -> float:
+    ts = np.asarray(ts, dtype=np.float64)
+    return 1. / float(np.median(np.diff(ts))) if len(ts) > 1 else wb.FPS
+
+
+def load_clip(store, key: str, sha: str, fps: float = wb.FPS):
+    """(state, native rate, native frame count) (``load_native``)."""
+    state, ts = load_native(store, key, sha, fps)
+    return state, rate_of(ts), len(ts)
+
+
+def carry_two_view(item, mono_state, mono_ts, two_state, two_ts, chosen, fps: float = wb.FPS) -> tuple[list, int]:
+    """The one-camera spans (``chosen`` Candidates of ``mono_state``) carried onto the same clip's two-camera state:
+    (records, spans dropped for lying outside it). Raises ``AlignmentRefused`` unless the two-camera clock is a slice
+    of the one-camera clock, both native rates agree within 1%, and both resampled clips run at ``fps`` with the
+    lengths their clocks imply."""
+    from dataclasses import replace
+    wb.slice_start(mono_ts, two_ts)
+    if abs(rate_of(mono_ts) - rate_of(two_ts)) > .01 * rate_of(mono_ts):
+        raise wb.AlignmentRefused("the two paths' native rates differ")
+    wb.check_rates(rate_of(mono_state.timestamps), rate_of(two_state.timestamps), fps=fps)
+    for st, ts in ((mono_state, mono_ts), (two_state, two_ts)):
+        expect = int(np.floor((ts[-1] - ts[0]) * fps + 1e-6)) + 1
+        if abs(len(st.timestamps) - expect) > 1 or abs(float(st.timestamps[0]) - float(ts[0])) > 1e-6:
+            raise wb.AlignmentRefused(f"a resampled clip has {len(st.timestamps)} frames, its clock implies {expect}")
+    tv = item["two_view"]
+    out, dropped = [], 0
+    for c in chosen:
+        span = wb.carry_span(c.lo, c.hi, fps=fps, mono_t0=float(mono_state.timestamps[0]),
+                             two_t0=float(two_state.timestamps[0]), two_frames=len(two_state.timestamps))
+        if span is None:
+            dropped += 1
+            continue
+        rec = wb.bank_record(replace(c, lo=span[0], hi=span[1]), corpus=wb.H2S_TWO_VIEW, clip_id=item["clip_id"],
+                             signer=item["signer"], caption=item["caption"], state_sha256=tv["state_sha256"], fps=fps)
+        out.append(dict(rec, spotted_on=wb.H2S_MONOCULAR))
+    return out, dropped
 
 
 # ---- plan -----------------------------------------------------------------------------------------------------------
@@ -286,14 +331,24 @@ def youtube_records(manifest, n: int, per_channel: int) -> list[dict]:
     return sorted(out[:n], key=lambda r: r["sign"])
 
 
+#: Corpora the selector reads. How2Sign two-camera states are never read by it (v3d was trained on one-camera states):
+#: their spans are the one-camera clip's, carried over (``carry_two_view``).
+SPOTTED = (wb.H2S_MONOCULAR, wb.YOUTUBE)
+
+
 def build_items(groups: dict, vocab, labels) -> tuple[list[dict], dict]:
-    """Work items of every group (corpus -> [(record, state_key, state_sha256, signer)]) with candidates and the null
-    control (the next item's candidates in the group that are not its own), interleaved across groups."""
+    """Work items of every group (corpus -> [(record, state_key, state_sha256, signer[, extra fields])]) with
+    candidates and the null control (the next item's candidates in the group that are not its own), interleaved
+    across groups. Only ``SPOTTED`` corpora."""
     lab = set(labels)
     out, counts = {}, collections.Counter()
     for corpus, rows in groups.items():
         items = []
-        for r, key, sha, signer in rows:
+        for row in rows:
+            r, key, sha, signer = row[:4]
+            extra = row[4] if len(row) > 4 else {}
+            if corpus not in SPOTTED:
+                raise SystemExit(f"{corpus} is never spotted (two-camera spans come from the one-camera clip)")
             wb.check_signer(corpus, signer)
             c = wb.caption_candidates(r["text"], vocab, lab)
             counts[f"{corpus}:clips"] += 1
@@ -303,7 +358,8 @@ def build_items(groups: dict, vocab, labels) -> tuple[list[dict], dict]:
                 continue
             counts[f"{corpus}:seconds"] += float((r.get("continuous") or {}).get("seconds") or 0.)
             items.append(dict(corpus=corpus, path=wb.PATHS[corpus], clip_id=r["sign"], signer=signer, state_key=key,
-                              state_sha256=sha, caption=r["text"], candidates=[list(x) for x in c["candidates"]]))
+                              state_sha256=sha, caption=r["text"], candidates=[list(x) for x in c["candidates"]],
+                              **extra))
         for k, it in enumerate(items):
             own = {lb for _, lb in it["candidates"]}
             nxt = items[(k + 1) % len(items)]["candidates"] if len(items) > 1 else []
@@ -332,15 +388,17 @@ def plan_main(args) -> int:
     if args.smoke:
         h2s = h2s[:args.smoke]
     mono = monocular_rows(store, [r["sign"] for r in h2s])
-    groups = {wb.H2S_TWO_VIEW: [(r, r["continuous"]["state_key"], r["continuous"]["state_sha256"],
-                                 r["signer_component"]) for r in h2s]}
-    groups[wb.H2S_MONOCULAR] = [(r, *mono[r["sign"]], r["signer_component"]) for r in h2s if r["sign"] in mono]
+    groups = {wb.H2S_MONOCULAR: [(r, *mono[r["sign"]], r["signer_component"],
+                                  dict(two_view=dict(state_key=r["continuous"]["state_key"],
+                                                     state_sha256=r["continuous"]["state_sha256"])))
+                                 for r in h2s if r["sign"] in mono]}
     yt = youtube_records(manifest, args.smoke or args.youtube, args.per_channel) if (args.youtube or args.smoke) else []
     groups[wb.YOUTUBE] = [(r, r["continuous"]["state_key"], r["continuous"]["state_sha256"],
                            f"yt:{r['source']['channel_id']}") for r in yt]
     del manifest
     items, counts = build_items(groups, vocab, labels)
-    counts["how2sign_without_monocular"] = len(h2s) - len(groups[wb.H2S_MONOCULAR])
+    counts["how2sign_without_monocular"] = len(h2s) - len(groups[wb.H2S_MONOCULAR])     # no span on either path
+    counts["how2sign_two_view_carried"] = sum(1 for it in items if it.get("two_view"))
     plan = dict(kind="word-bank-plan", bank_version=wb.BANK_VERSION, mix=dict(key=EVAL_MIX, sha256=EVAL_MIX_SHA),
                 monocular_reports=MONOCULAR_REPORTS, youtube=args.youtube, per_channel=args.per_channel,
                 smoke=args.smoke, selector=wb.SELECTOR_RUN, vocabulary_entries=len(vocab), counts=counts, items=items)
@@ -358,10 +416,14 @@ def gate_of(args) -> tuple[wb.Gate, dict]:
         raw = Path(args.gate_file).read_bytes()
         if sha256(raw) != args.gate_sha256:
             raise SystemExit("--gate-file: SHA-256 is not --gate-sha256")
-        g = json.loads(raw)["chosen"]
-        if g is None:
+        report = json.loads(raw)
+        if report.get("rule_sha256") != wt.DECLARED_RULE_SHA256:
+            raise SystemExit("--gate-file: not chosen under the declared rule (reports/word_bank_gate_rule.md)")
+        if report.get("chosen") is None or report.get("report") is None:
             raise SystemExit("--gate-file: the validation chose no gate (its rule was not met)")
-        return wb.Gate.from_dict(g["gate"]), dict(source="gate-file", sha256=args.gate_sha256)
+        if (report.get("verdict") or {}).get("void") is not False:
+            raise SystemExit("--gate-file: the bank is VOID by the report half (or no verdict)")
+        return wb.Gate.from_dict(report["chosen"]["gate"]), dict(source="gate-file", sha256=args.gate_sha256)
     if not args.gate:
         raise SystemExit("a gate is required: --gate-file with --gate-sha256, or --gate=SCORE,MARGIN[,LOC[,LP]] (smoke)")
     parts = [float(x) for x in args.gate.split(",")]
@@ -376,7 +438,7 @@ def clip_records(item, compact, spans, label_index, gate, fps) -> tuple[list[dic
                            caption=item["caption"], state_sha256=item["state_sha256"], fps=fps) for c in res["spans"]]
     null = wb.segment(compact, spans, [tuple(x) for x in item["null_candidates"]], label_index, gate) \
         if item["null_candidates"] else dict(spans=[], method="exact")
-    return recs, dict(method=res["method"], null_method=null["method"], gated=res["words_gated"],
+    return recs, dict(chosen=res["spans"], method=res["method"], null_method=null["method"], gated=res["words_gated"],
                       null_emitted=len(null["spans"]), null_candidates=len(item["null_candidates"]))
 
 
@@ -408,7 +470,10 @@ def run_main(args) -> int:
 
     def load(it):
         try:
-            return it, load_clip(store, it["state_key"], it["state_sha256"]), None
+            mono = load_native(store, it["state_key"], it["state_sha256"])
+            two = load_native(store, it["two_view"]["state_key"], it["two_view"]["state_sha256"]) \
+                if it.get("two_view") else None
+            return it, (mono, two), None
         except Exception as e:                       # noqa: BLE001  a bad clip is counted, never silently dropped
             return it, None, type(e).__name__
 
@@ -419,12 +484,24 @@ def run_main(args) -> int:
                 failed.append(dict(clip_id=it["clip_id"], corpus=key, error=error))
                 counts[f"{key}:failed"] += 1
                 continue
-            state = loaded[0]
+            (state, native_ts), two = loaded
             spans = wb.window_spans(len(state.timestamps), grid)
             ids = [label_index[lb] for _, lb in it["candidates"] + it["null_candidates"]]
             compact = wb.compact_reads(window_logp(model, state, spans, device, args.batch), ids)
             recs, info = clip_records(it, compact, spans, label_index, gate, grid.fps)
             records += recs
+            if two is not None:
+                try:
+                    carried, dropped = carry_two_view(it, state, native_ts, two[0], two[1], info["chosen"], grid.fps)
+                except wb.AlignmentRefused as e:
+                    failed.append(dict(clip_id=it["clip_id"], corpus=wb.H2S_TWO_VIEW, error=f"AlignmentRefused: {e}"))
+                    counts[f"{wb.H2S_TWO_VIEW}:failed"] += 1
+                else:
+                    records += carried
+                    counts[f"{wb.H2S_TWO_VIEW}:clips"] += 1
+                    counts[f"{wb.H2S_TWO_VIEW}:candidates"] += len(it["candidates"])
+                    counts[f"{wb.H2S_TWO_VIEW}:records"] += len(carried)
+                    counts[f"{wb.H2S_TWO_VIEW}:dropped_outside"] += dropped
             counts[f"{key}:clips"] += 1
             counts[f"{key}:candidates"] += len(it["candidates"])
             counts[f"{key}:records"] += len(recs)
@@ -694,9 +771,23 @@ def gate_grid() -> list[wb.Gate]:
                               GATE_GRID["length_penalty"])]
 
 
+RULE_FILE = "reports/word_bank_gate_rule.md"
+
+
+def half_read(rows, gate, *, boot: int) -> dict:
+    """One half at one gate: the caption read (precision@IoU0.5, centre containment, recall), the other-sentence
+    control and the rates of the declared rule."""
+    own = wt.summarise(read_at(rows, gate), boot=boot)
+    control = wt.summarise(read_at(rows, gate, which="null"), boot=boot)
+    return dict(own, **wt.rates(own, control), control=control)
+
+
 def validate_main(args) -> int:
     import torch
     torch.set_num_threads(int(os.environ.get("OMP_NUM_THREADS", "1")))
+    rule_raw = (ROOT / RULE_FILE).read_bytes()
+    if sha256(rule_raw) != wt.DECLARED_RULE_SHA256:
+        raise SystemExit(f"{RULE_FILE} is not the declared rule (SHA-256 {sha256(rule_raw)[:12]})")
     store = make_store(args.store)
     if args.output_key and store.exists(args.output_key):
         raise SystemExit(f"{args.output_key} exists: write-once")
@@ -716,41 +807,122 @@ def validate_main(args) -> int:
     rep = [r for r in rows if r["half"] == "report"]
     table = []
     for g in gate_grid():
-        s = wt.summarise(read_at(dev, g), boot=0)
-        table.append(dict(gate=g.to_dict(), key=g.key(), precision=s["precision"], recall=s["recall"],
-                          emitted=s["emitted"], correct=s["correct"], present=s["present"],
-                          emitted_absent=s["emitted_absent"], emitted_mislocated=s["emitted_mislocated"],
-                          precision_centre=s["precision_centre"]))
-    chosen = wt.choose_gate(table, **wt.RULE)
-    report = None
-    if chosen is not None:
+        h = half_read(dev, g, boot=0)
+        table.append(dict(gate=g.to_dict(), key=g.key(), precision=h["precision"], recall=h["recall"],
+                          emitted=h["emitted"], correct=h["correct"], present=h["present"],
+                          emitted_absent=h["emitted_absent"], emitted_mislocated=h["emitted_mislocated"],
+                          precision_centre=h["precision_centre"], own_rate=h["own_rate"],
+                          control_rate=h["control_rate"], control_ratio=h["control_ratio"],
+                          control_emitted=h["control"]["emitted"]))
+    chosen = wt.choose_declared(table)
+    report, verdict = None, None
+    if chosen is not None and not args.dev_only:          # the report half: read once, at the chosen gate
         g = wb.Gate.from_dict(chosen["gate"])
+        main = half_read(rep, g, boot=args.boot)
         main_rows = read_at(rep, g)
-        report = dict(gate=chosen["gate"], caption=wt.summarise(main_rows, boot=args.boot),
-                      per_word=wt.per_word(main_rows, min_present=3),
-                      null=wt.summarise(read_at(rep, g, which="null"), boot=args.boot),
+        report = dict(gate=chosen["gate"], **main, per_word=wt.per_word(main_rows, min_present=3),
                       gloss_bag=wt.summarise(read_at(rep, g, which="bag"), boot=args.boot),
                       by_signer={s: wt.summarise(read_at([r for r in rep if r["signer"] == s], g), boot=0)
-                                 for s in sorted({r["signer"] for r in rep})},
-                      dev=wt.summarise(read_at(dev, g), boot=args.boot))
+                                 for s in sorted({r["signer"] for r in rep})})
+        verdict = wt.void_verdict(report)
     cand = [len(r["candidates"]) for r in rows]
     result = dict(kind="word-bank-validation", bank_version=wb.BANK_VERSION, code_sha256=code_digest(),
                   selector=dict(run=wb.SELECTOR_RUN, sha256=wb.SELECTOR_CHECKPOINT_SHA256), grid=wb.WindowGrid().to_dict(),
-                  rule=dict(wt.RULE, text="highest dev recall with dev precision >= 0.8 over >= 30 emitted spans; ties: "
-                            "precision, then the stricter gate; the report half read once at that gate"),
+                  rule_file=RULE_FILE, rule_sha256=wt.DECLARED_RULE_SHA256, rule=wt.DECLARED_RULE, dev_only=args.dev_only,
                   inputs=info["inputs"], utterance_counts=info["counts"], read_counts=counts, limit=args.limit,
                   halves=dict(dev=len(dev), report=len(rep)),
                   candidates=dict(total=int(sum(cand)), clips_without=int(sum(c == 0 for c in cand)),
                                   unlabelled_entries=int(sum(r["unlabelled"] for r in rows)),
                                   present=int(sum(lb in {t[0] for t in r["truth"]} for r in rows for _, lb in r["candidates"]))),
-                  dev_table=table, chosen=chosen, report=report)
+                  dev_table=table, chosen=chosen, report=report, verdict=verdict)
     payload = json.dumps(result, indent=1, sort_keys=True, default=float).encode()
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_bytes(payload)
     if args.output_key:
         store.put(args.output_key, payload)
-    print(json.dumps(dict(sha256=sha256(payload), chosen=chosen, report=None if report is None else
-                          dict(caption=report["caption"], null=report["null"], gloss_bag=report["gloss_bag"]))), flush=True)
+    keys = ("precision", "precision_centre", "recall", "own_rate", "control_rate", "control_ratio", "emitted")
+    print(json.dumps(dict(sha256=sha256(payload), chosen=chosen, verdict=verdict,
+                          report=None if report is None else {k: report[k] for k in keys})), flush=True)
+    return 0
+
+
+# ---- durations from ASLLRP gloss timings -------------------------------------------------------------------------------
+
+def asllrp_timings(store, labels) -> tuple[list[dict], dict]:
+    """Train and val utterances (Ben never read) with every visible annotated sign: ``{"clip_id", "signer", "fps",
+    "signs": [(gloss, selector label or None, start, end)]}``; the annotation's rate is the utterance's frames over its
+    stored seconds, (u1 - u0) / seconds."""
+    import csv
+    from build_asllrp_gloss_manifest import PARTITION, signer as signer_of
+    manifest = load_manifest(store, *ASLLRP_MANIFEST)
+    csv_raw, map_raw = store.get(ASLLRP_CSV), store.get(GLOSS_MAP)
+    index = set(labels)
+    to_label = collections.defaultdict(set)
+    for g, m in json.loads(map_raw)["mapping"].items():
+        if m["method"] == "exact" and g in index:
+            for c in m["candidates"]:
+                to_label[c].add(g)
+    rows = collections.defaultdict(list)
+    counts = collections.Counter()
+    frame_fields = ("Start frame of the sign video", "End frame of the sign video",
+                    "Start frame of the containing utterance", "End frame of the containing utterance")
+    for row in csv.DictReader(io.StringIO(csv_raw.decode("utf-8-sig"))):
+        if row["Hidden"] == "T":
+            continue
+        try:
+            frames = [int(row[f]) for f in frame_fields]
+        except (TypeError, ValueError):            # a gloss with stray quotes breaks the row's columns: counted
+            counts["malformed_csv_rows"] += 1
+            continue
+        lab = to_label.get(row["Main entry gloss label"], ())
+        rows[Path(row["Utterance video filename"]).stem].append(
+            (row["Main entry gloss label"], next(iter(lab)) if len(lab) == 1 else None, *frames))
+    out = []
+    for r in manifest["records"]:
+        if r.get("partition") not in ("train", "val"):
+            continue
+        who = signer_of(r["source"]["source"])
+        wb.check_validation_signer(who)
+        if PARTITION.get(who) not in ("train", "val"):
+            raise SystemExit(f"{r['sign']}: signer {who} is not a train or val signer")
+        signs = rows.get(Path(r["source"]["utterance_video"]).stem, [])
+        counts["utterances"] += 1
+        spans = {(u0, u1) for *_, u0, u1 in signs}
+        seconds = float(r["continuous"].get("seconds") or 0.)
+        if len(spans) != 1 or seconds <= 0 or any(not (u0 <= a <= b <= u1) for _, _, a, b, u0, u1 in signs):
+            counts["skipped_no_or_inconsistent_annotation"] += 1
+            continue
+        u0, u1 = next(iter(spans))
+        out.append(dict(clip_id=r["sign"], signer=who, fps=(u1 - u0) / seconds,
+                        signs=[(g, lab, a - u0, b - u0) for g, lab, a, b, _, _ in signs]))
+    return out, dict(counts=dict(counts), inputs=dict(manifest=ASLLRP_MANIFEST[1], csv=sha256(csv_raw),
+                                                    gloss_map=sha256(map_raw)))
+
+
+def durations_main(args) -> int:
+    store = make_store(args.store)
+    if args.output_key and store.exists(args.output_key):
+        raise SystemExit(f"{args.output_key} exists: write-once")
+    labels = selector_labels(store)
+    manifest = load_manifest(store, EVAL_MIX, EVAL_MIX_SHA)
+    vocab = vocabulary(manifest)
+    del manifest
+    utterances, info = asllrp_timings(store, labels)
+    stats = wt.gloss_timing_stats(utterances, label_entries=wt.label_entries(vocab, labels), isolated_seconds=vocab,
+                                  min_n=args.min_n)
+    fps = [u["fps"] for u in utterances]
+    result = dict(kind="word-bank-asllrp-durations", source="ASLLRP gloss timings, train and val signers (Ben never "
+                  "read); not spotted spans", code_sha256=code_digest(), **info, by_signer={
+                      s: sum(u["signer"] == s for u in utterances) for s in sorted({u["signer"] for u in utterances})},
+                  annotation_fps=dict(median=round(float(np.median(fps)), 3), min=round(min(fps), 3),
+                                      max=round(max(fps), 3)), **stats)
+    payload = json.dumps(result, indent=1, sort_keys=True).encode()
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.out).write_bytes(payload)
+    if args.output_key:
+        store.put(args.output_key, payload)
+    print(json.dumps(dict(sha256=sha256(payload), utterances=len(utterances), labels=len(stats["labels"]),
+                          overall=stats["overall"])), flush=True)
     return 0
 
 
@@ -828,6 +1000,11 @@ def main(argv=None) -> int:
     v.add_argument("--limit", type=int, default=0)
     v.add_argument("--boot", type=int, default=1000)
     v.add_argument("--log-every", type=int, default=50)
+    v.add_argument("--dev-only", action="store_true", help="sweep and choose on dev; never read the report half")
+    du = sub.add_parser("asllrp-durations")
+    du.add_argument("--out", required=True)
+    du.add_argument("--output-key")
+    du.add_argument("--min-n", type=int, default=3)
     args = p.parse_args(argv)
     if args.cmd == "code-digest":
         print(code_digest())
@@ -835,7 +1012,7 @@ def main(argv=None) -> int:
     if args.cmd == "run" and args.gate and args.gate_file:
         p.error("--gate and --gate-file are exclusive")
     return dict(inputs=inputs_main, plan=plan_main, run=run_main, merge=merge_main, upload=upload_main,
-                validate=validate_main, fetch=fetch_main, preflight=preflight_main,
+                validate=validate_main, fetch=fetch_main, preflight=preflight_main, **{"asllrp-durations": durations_main},
                 **{"upload-log": upload_log_main})[args.cmd](args)
 
 

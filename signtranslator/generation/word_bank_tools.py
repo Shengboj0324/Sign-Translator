@@ -11,7 +11,13 @@ half by a hash of the clip id; ``choose_gate`` picks the gate on dev by a stated
 precision >= 0.8 over at least 30 emitted spans; ties: higher precision, then the stricter gate) and the report half
 is read once at that gate.
 
+**The declared rule** (reports/word_bank_gate_rule.md, which supersedes ``RULE`` for the bank): ``choose_declared`` on
+dev (centre containment >= 0.80, other-sentence control ratio <= 1/5, highest recall) and ``void_verdict`` on the
+report half (VOID below 0.75 centre containment or above 1/4 control ratio).
+
 **Utilities.**
+- ``gloss_timing_stats``: in-context core durations and inter-sign gaps from ASLLRP's annotated gloss timings, per
+  gloss and per selector label mapped to vocabulary entries. Durations come from here, never from spotted spans.
 - ``duration_stats``: per word, the in-context core length (seconds) and the gaps to the neighbouring banked spans,
   beside the isolated corpora's typical seconds, and the overall join share (gap / (gap + core)) that the composition
   fixes at 38%.
@@ -128,6 +134,51 @@ def choose_gate(table: Sequence[Mapping], *, min_precision: float = RULE["min_pr
     return max(ok, key=lambda r: (r["recall"] or 0., r["precision"], strict(r["gate"])))
 
 
+#: The declared rule (reports/word_bank_gate_rule.md, 2026-12-22T19:50:29Z): dev choice and report-half void floors.
+DECLARED_RULE = dict(min_centre=.80, max_control_ratio=.2, min_emitted=30, void_min_centre=.75, void_max_control_ratio=.25)
+DECLARED_RULE_SHA256 = "55c5d772a576e071905c4a813893f9827c243ef898743f5cdcceb22540d12ac3"
+
+
+def rates(own: Mapping, control: Mapping) -> dict:
+    """Own rate (emitted / candidate words), control rate (the other-sentence control's) and their ratio, from two
+    ``summarise`` results."""
+    own_rate = own["emitted"] / own["candidates"] if own["candidates"] else None
+    control_rate = control["emitted"] / control["candidates"] if control["candidates"] else None
+    ratio = None if not own_rate or control_rate is None else control_rate / own_rate
+    return dict(own_rate=own_rate, control_rate=control_rate, control_ratio=ratio)
+
+
+def choose_declared(table: Sequence[Mapping], *, min_centre: float = DECLARED_RULE["min_centre"],
+                    max_control_ratio: float = DECLARED_RULE["max_control_ratio"],
+                    min_emitted: int = DECLARED_RULE["min_emitted"]) -> Mapping | None:
+    """The declared rule's dev choice: rows (``gate``, ``recall``, ``precision_centre``, ``control_ratio``,
+    ``emitted``) with centre containment >= ``min_centre``, control ratio <= ``max_control_ratio`` and >=
+    ``min_emitted`` spans; the highest recall; ties: higher centre containment, then the stricter gate, then the
+    smaller length penalty. None when no row qualifies."""
+    def strict(g):
+        loc = g.get("min_loc_margin")
+        return (g["min_score"], g["min_margin"], -math.inf if loc is None else loc, -(g.get("length_penalty") or 0.))
+    ok = [r for r in table if r["precision_centre"] is not None and r["precision_centre"] >= min_centre
+          and r["control_ratio"] is not None and r["control_ratio"] <= max_control_ratio
+          and r["emitted"] >= min_emitted]
+    if not ok:
+        return None
+    return max(ok, key=lambda r: (r["recall"] or 0., r["precision_centre"], strict(r["gate"])))
+
+
+def void_verdict(report: Mapping, *, min_centre: float = DECLARED_RULE["void_min_centre"],
+                 max_control_ratio: float = DECLARED_RULE["void_max_control_ratio"]) -> dict:
+    """The report half's verdict: VOID when centre containment < ``min_centre`` or the control ratio >
+    ``max_control_ratio`` (or either is undefined)."""
+    centre, ratio = report.get("precision_centre"), report.get("control_ratio")
+    reasons = []
+    if centre is None or centre < min_centre:
+        reasons.append(f"centre containment {centre} < {min_centre}")
+    if ratio is None or ratio > max_control_ratio:
+        reasons.append(f"control ratio {ratio} > {max_control_ratio}")
+    return dict(void=bool(reasons), reasons=reasons)
+
+
 # ---- durations in context -------------------------------------------------------------------------------------------
 
 def _q(values) -> dict | None:
@@ -186,6 +237,74 @@ def duration_stats(records: Sequence[Mapping], isolated_seconds: Mapping[str, fl
                    join_share=_q(shares),
                    in_context_over_isolated=_q(ratios))
     return dict(words=per, overall=overall, min_n=min_n)
+
+
+# ---- durations from gloss timings (ASLLRP) -------------------------------------------------------------------------
+
+def gloss_timing_stats(utterances: Sequence[Mapping], *, label_entries: Mapping[str, Sequence[str]] | None = None,
+                       isolated_seconds: Mapping[str, float] | None = None, min_n: int = 3) -> dict:
+    """In-context durations from annotated gloss timings (not from spotted spans). ``utterances``: ``{"fps", "signs":
+    [(gloss, label or None, start frame, end frame)]}`` (inclusive frames, the annotation's own rate). Per sign: core
+    seconds (end - start + 1) / fps, and the gap to the previous and next annotated sign of its utterance (start of
+    the next - end - 1, in seconds; negative when annotations overlap, kept as measured). Pooled per Sign Bank gloss,
+    per selector label (with ``label_entries``: the vocabulary entries that map to it, and their isolated typical
+    seconds), and overall with the join share gap / (gap + core) over adjacent pairs."""
+    by_gloss: dict[str, list] = {}
+    by_label: dict[str, list] = {}
+    cores, gaps, shares = [], [], []
+    for u in utterances:
+        fps = float(u["fps"])
+        if not 10. <= fps <= 120.:
+            raise ValueError(f"implausible annotation rate {fps}")
+        signs = sorted(u["signs"], key=lambda x: (x[2], x[3]))
+        for k, (gloss, label, a, b) in enumerate(signs):
+            if b < a:
+                raise ValueError(f"{gloss}: reversed span {a}..{b}")
+            core = (b - a + 1) / fps
+            before = (a - signs[k - 1][3] - 1) / fps if k else None
+            after = (signs[k + 1][2] - b - 1) / fps if k + 1 < len(signs) else None
+            row = (core, before, after)
+            cores.append(core)
+            if after is not None:
+                gaps.append(after)
+                if after + core > 0:
+                    shares.append(max(after, 0.) / (max(after, 0.) + core))
+            by_gloss.setdefault(gloss, []).append(row)
+            if label:
+                by_label.setdefault(label, []).append(row)
+
+    def pool(rows):
+        return dict(n=len(rows), core=_q([r[0] for r in rows]), gap_before=_q([r[1] for r in rows if r[1] is not None]),
+                    gap_after=_q([r[2] for r in rows if r[2] is not None]))
+    labels = {}
+    for lab, rows in sorted(by_label.items()):
+        if len(rows) < min_n:
+            continue
+        out = pool(rows)
+        entries = list((label_entries or {}).get(lab, ()))
+        out["entries"] = entries
+        if isolated_seconds is not None and entries:
+            iso = {e: round(float(isolated_seconds[e]), 4) for e in entries if e in isolated_seconds}
+            out["isolated_seconds"] = iso
+            if iso:
+                out["in_context_over_isolated"] = round(out["core"]["median"] / float(np.median(list(iso.values()))), 4)
+        labels[lab] = out
+    return dict(min_n=min_n, utterances=len(utterances),
+                overall=dict(signs=len(cores), core=_q(cores), gap=_q(gaps), join_share=_q(shares),
+                             overlapping_pairs=int(sum(g < 0 for g in gaps))),
+                labels=labels, glosses={g: pool(r) for g, r in sorted(by_gloss.items()) if len(r) >= min_n})
+
+
+def label_entries(vocab: Iterable[str], labels) -> dict[str, list[str]]:
+    """{selector label: the vocabulary entries whose label it is} (``word_bank.entry_label``)."""
+    from .word_bank import entry_label
+    labels = set(labels)
+    out: dict[str, list[str]] = {}
+    for e in sorted(vocab):
+        lab = entry_label(e, labels)
+        if lab and lab != "I":
+            out.setdefault(lab, []).append(e)
+    return out
 
 
 # ---- exemplars ------------------------------------------------------------------------------------------------------
@@ -256,5 +375,7 @@ def bank_material(job: Mapping, exemplars: Mapping[str, Sequence[Mapping]], load
     return dict(mode="oracle_stage2", parts=parts_from_pieces(pieces), segments=rows, pieces=pieces)
 
 
-__all__ = ["IOU", "split_half", "score_clip", "summarise", "per_word", "RULE", "choose_gate", "neighbour_gaps",
+__all__ = ["IOU", "split_half", "score_clip", "summarise", "per_word", "RULE", "choose_gate", "DECLARED_RULE",
+           "DECLARED_RULE_SHA256", "rates", "choose_declared", "void_verdict", "gloss_timing_stats", "label_entries",
+           "neighbour_gaps",
            "duration_stats", "exemplar_index", "bank_coverage", "bank_material"]

@@ -1,6 +1,7 @@
 """The continuous-signing word bank (Track 2): the segmenter's core, its hygiene refusals, the validation metrics, the
 utilities on the bank, and the pod script's run and merge on a local store with a stub selector."""
 import ast
+from dataclasses import replace
 import itertools
 import json
 import math
@@ -462,16 +463,19 @@ def test_the_plan_takes_c02_c04_train_only_and_refuses_a_val_signer_in_train():
 def test_build_items_candidates_and_the_null_control():
     vocab = {"dog": 1., "run": 1., "house": 1., "blue": 1.}
     labels = ["DOG", "RUN", "HOUSE", "BLUE"]
-    rows = [(h2s("x1", "c02", text="The dog runs."), "k1", SHA, "c02"),
-            (h2s("x2", "c02", text="A blue house, a dog."), "k2", SHA, "c02"),
-            (h2s("x3", "c02", text="Nothing here."), "k3", SHA, "c02")]
-    items, counts = job.build_items({wb.H2S_TWO_VIEW: rows}, vocab, labels)
-    assert [it["clip_id"] for it in items] == ["x1", "x2"] and counts[f"{wb.H2S_TWO_VIEW}:no_candidate"] == 1
-    assert items[0]["candidates"] == [["dog", "DOG"], ["run", "RUN"]]
+    tv = dict(two_view=dict(state_key="tv", state_sha256=SHA))
+    rows = [(h2s("x1", "c02", text="The dog runs."), "k1", SHA, "c02", tv),
+            (h2s("x2", "c02", text="A blue house, a dog."), "k2", SHA, "c02", tv),
+            (h2s("x3", "c02", text="Nothing here."), "k3", SHA, "c02", tv)]
+    items, counts = job.build_items({wb.H2S_MONOCULAR: rows}, vocab, labels)
+    assert [it["clip_id"] for it in items] == ["x1", "x2"] and counts[f"{wb.H2S_MONOCULAR}:no_candidate"] == 1
+    assert items[0]["candidates"] == [["dog", "DOG"], ["run", "RUN"]] and items[0]["two_view"] == tv["two_view"]
     assert items[0]["null_candidates"] == [["blue", "BLUE"], ["house", "HOUSE"]]     # x2's words that x1 lacks
     assert items[1]["null_candidates"] == [["run", "RUN"]]
     with pytest.raises(wb.SignerRefused):
         job.build_items({wb.H2S_MONOCULAR: [(h2s("x", "c05"), "k", SHA, "c05")]}, vocab, labels)
+    with pytest.raises(SystemExit):                    # two-camera states are never spotted
+        job.build_items({wb.H2S_TWO_VIEW: rows[:1]}, vocab, labels)
 
 
 def test_youtube_subset_is_fixed_and_capped_per_channel():
@@ -490,23 +494,43 @@ def collections_count(rs):
 
 # ---- the pod script: run and merge on a local store, stub selector --------------------------------------------------------
 
+def clocked(state, fps, t0=0.):
+    n = len(state.timestamps)
+    return replace(state, timestamps=t0 + np.arange(n, dtype=np.float64) / fps)
+
+
+SPOT_CALLS = []
+
+
 @pytest.fixture
 def local_bank(tmp_path, monkeypatch):
     from signtranslator.data.text_motion_dataset import DirectoryStore
     store = DirectoryStore(tmp_path / "store")
-    items = []
-    for k, (corpus, signer) in enumerate([(wb.H2S_TWO_VIEW, "c02"), (wb.H2S_MONOCULAR, "c02"), (wb.YOUTUBE, "yt:UC1")]):
-        st = full_state(k, frames=72, offset=float(k))
-        p = tmp_path / f"s{k}.npz"
+
+    def put(name, st):
+        p = tmp_path / f"{name}.npz"
         sha = st.save(p)
-        store.put(f"states/s{k}.npz", p.read_bytes())
-        items.append(dict(index=k, corpus=corpus, path=wb.PATHS[corpus], clip_id=f"clip{k}", signer=signer,
-                          state_key=f"states/s{k}.npz", state_sha256=sha, caption="The cat and the dog.",
-                          candidates=[["cat", "CAT"], ["dog", "DOG"]], null_candidates=[["house", "HOUSE"]]))
+        store.put(f"states/{name}.npz", p.read_bytes())
+        return f"states/{name}.npz", sha
+    mono = clocked(full_state(0, frames=90, offset=0.), 30., t0=1.25)            # a 30 fps one-camera clip
+    two = job.cut(mono, 10, 70)                                                 # its two-camera slice (same clock)
+    items = []
+    mk, ms = put("mono", mono)
+    tk, ts = put("two", two)
+    items.append(dict(index=0, corpus=wb.H2S_MONOCULAR, path="one-camera", clip_id="clip0", signer="c02", state_key=mk,
+                      state_sha256=ms, two_view=dict(state_key=tk, state_sha256=ts)))
+    yk, ys = put("yt", full_state(2, frames=72, offset=2.))
+    items.append(dict(index=1, corpus=wb.YOUTUBE, path="one-camera", clip_id="clip1", signer="yt:UC1", state_key=yk,
+                      state_sha256=ys))
+    for it in items:
+        it.update(caption="The cat and the dog.", candidates=[["cat", "CAT"], ["dog", "DOG"]],
+                  null_candidates=[["house", "HOUSE"]])
     plan = tmp_path / "plan.json"
     plan.write_text(json.dumps(dict(items=items)))
+    SPOT_CALLS.clear()
 
     def fake_logp(model, state, spans, device="cpu", batch=512):
+        SPOT_CALLS.append(len(state.timestamps))
         return planted_logp(spans, [(LABELS.index("DOG"), 6, 17), (LABELS.index("CAT"), 30, 41)])
     monkeypatch.setattr(job, "load_selector", lambda store, device="cpu", **kw: (None, list(LABELS)))
     monkeypatch.setattr(job, "window_logp", fake_logp)
@@ -525,10 +549,18 @@ def test_run_and_merge_write_a_checked_bank_and_a_verdict_last(local_bank):
     assert job.main(common + ["merge", "--plan", str(plan), "--out-dir", str(out), "--dest", str(tmp / "final"),
                               "--shards", "2"]) == 0
     recs = [json.loads(x) for x in (tmp / "final" / "bank.jsonl").read_text().splitlines()]
-    assert len(recs) == 6 and {r["path"] for r in recs} == {"one-camera", "two-camera"}
     assert wb.check_bank(recs)["clips"] == 3
+    by = {(r["corpus"], r["word"]): r for r in recs}
+    assert set(by) == {(wb.H2S_MONOCULAR, "cat"), (wb.H2S_MONOCULAR, "dog"), (wb.YOUTUBE, "cat"), (wb.YOUTUBE, "dog"),
+                       (wb.H2S_TWO_VIEW, "cat")}                              # dog lies before the slice: dropped
+    carried, source = by[(wb.H2S_TWO_VIEW, "cat")], by[(wb.H2S_MONOCULAR, "cat")]
+    assert carried["path"] == "two-camera" and carried["spotted_on"] == wb.H2S_MONOCULAR
+    assert carried["start_frame"] == source["start_frame"] - 8 and carried["end_frame"] == source["end_frame"] - 8
+    assert carried["score"] == source["score"] and carried["state_sha256"] != source["state_sha256"]
+    assert sorted(SPOT_CALLS) == [72, 72]                                     # one read per spotted clip; never the two-camera state (48 frames)
     index = json.loads((tmp / "final" / "index.json").read_text())
     assert index["by_corpus"][wb.YOUTUBE]["null_emitted_per_candidate"] == 0.
+    assert index["by_corpus"][wb.H2S_TWO_VIEW]["records"] == 1
     assert index["settings"]["gate"] == dict(min_score=-1.5, min_margin=0., min_loc_margin=None, length_penalty=0.)
     with pytest.raises(SystemExit):                                         # merged once
         job.main(common + ["merge", "--plan", str(plan), "--out-dir", str(out), "--dest", str(tmp / "final"),
@@ -542,7 +574,7 @@ def test_run_and_merge_write_a_checked_bank_and_a_verdict_last(local_bank):
 def test_run_refuses_a_plan_item_from_a_val_signer_and_a_missing_gate(local_bank):
     store, plan, tmp = local_bank
     data = json.loads(plan.read_text())
-    data["items"][1]["signer"] = "c03"
+    data["items"][0]["signer"] = "c03"
     plan.write_text(json.dumps(data))
     common = ["--store", f"dir:{tmp / 'store'}"]
     with pytest.raises(wb.SignerRefused):
@@ -566,17 +598,121 @@ def test_merge_refuses_missing_or_tampered_shards(local_bank):
         job.main(common + ["merge", "--plan", str(plan), "--out-dir", str(out), "--shards", "2"])
 
 
-def test_gate_files_are_pinned(tmp_path):
+def test_gate_files_are_pinned_to_the_declared_rule_and_a_valid_bank(tmp_path):
     f = tmp_path / "g.json"
-    f.write_text(json.dumps(dict(chosen=dict(gate=dict(min_score=-1., min_margin=.5, min_loc_margin=None)))))
+    good = dict(rule_sha256=wt.DECLARED_RULE_SHA256, chosen=dict(gate=dict(min_score=-1., min_margin=.5,
+                min_loc_margin=None, length_penalty=1.)), report=dict(recall=.1), verdict=dict(void=False))
     ns = lambda **kw: type("A", (), dict(dict(gate=None, gate_file=None, gate_sha256=None), **kw))   # noqa: E731
-    g, _ = job.gate_of(ns(gate_file=str(f), gate_sha256=job.sha256(f.read_bytes())))
-    assert g == wb.Gate(-1., .5)
+
+    def read(d):
+        f.write_text(json.dumps(d))
+        return job.gate_of(ns(gate_file=str(f), gate_sha256=job.sha256(f.read_bytes())))[0]
+    assert read(good) == wb.Gate(-1., .5, length_penalty=1.)
     with pytest.raises(SystemExit):
         job.gate_of(ns(gate_file=str(f), gate_sha256="0" * 64))
-    f.write_text(json.dumps(dict(chosen=None)))
-    with pytest.raises(SystemExit):
-        job.gate_of(ns(gate_file=str(f), gate_sha256=job.sha256(f.read_bytes())))
+    for bad in (dict(good, chosen=None), dict(good, report=None), dict(good, verdict=dict(void=True)),
+                dict(good, verdict=None), dict(good, rule_sha256="0" * 64)):
+        with pytest.raises(SystemExit):
+            read(bad)
+
+
+def test_the_rule_file_is_the_declared_one():
+    assert job.sha256((ROOT / job.RULE_FILE).read_bytes()) == wt.DECLARED_RULE_SHA256
+
+
+def test_the_declared_choice_and_the_void_verdict():
+    def row(score, recall, centre, ratio, emitted=50, lp=0.):
+        return dict(gate=dict(min_score=score, min_margin=0., min_loc_margin=None, length_penalty=lp), recall=recall,
+                    precision_centre=centre, control_ratio=ratio, emitted=emitted)
+    table = [row(-1, .30, .79, .1), row(-1.5, .25, .85, .21), row(-.5, .2, .81, .2), row(-.3, .2, .81, .1),
+             row(-2, .4, .9, .1, emitted=29), row(-3, .5, .9, None)]
+    assert wt.choose_declared(table)["gate"]["min_score"] == -.3               # tie on recall and centre: stricter
+    assert wt.choose_declared([row(-1, .3, .79, .1)]) is None
+    assert wt.void_verdict(dict(precision_centre=.75, control_ratio=.25)) == dict(void=False, reasons=[])
+    assert wt.void_verdict(dict(precision_centre=.7499, control_ratio=.1))["void"]
+    assert wt.void_verdict(dict(precision_centre=.9, control_ratio=.2501))["void"]
+    assert wt.void_verdict(dict(precision_centre=.9, control_ratio=None))["void"]
+    r = wt.rates(dict(emitted=10, candidates=100), dict(emitted=1, candidates=50))
+    assert r == dict(own_rate=.1, control_rate=.02, control_ratio=pytest.approx(.2))
+    assert wt.rates(dict(emitted=0, candidates=10), dict(emitted=0, candidates=10))["control_ratio"] is None
+
+
+# ---- two-camera spans from one-camera spotting ------------------------------------------------------------------------
+
+def test_slices_and_carried_spans_keep_the_clock():
+    from signtranslator.pose.resample import resample_motion
+    mono = clocked(full_state(0, frames=150, offset=0.), 30., t0=3.)
+    two = job.cut(mono, 17, 121)
+    assert wb.slice_start(mono.timestamps, two.timestamps) == 17
+    m24, t24 = resample_motion(mono, 24.), resample_motion(two, 24.)
+    hits = 0
+    for lo in range(0, len(m24.timestamps) - 6, 3):
+        span = wb.carry_span(lo, lo + 5, fps=24., mono_t0=m24.timestamps[0], two_t0=t24.timestamps[0],
+                             two_frames=len(t24.timestamps))
+        a, b = m24.timestamps[lo], m24.timestamps[lo + 5]
+        if a < two.timestamps[0] - 1e-9 or b > t24.timestamps[-1] + 1e-9:
+            assert span is None or (span[0] >= 0 and span[1] < len(t24.timestamps))
+            continue
+        hits += 1
+        assert span is not None and span[1] - span[0] == 5
+        assert abs(t24.timestamps[span[0]] - a) <= .5 / 24 + 1e-9 and abs(t24.timestamps[span[1]] - b) <= .5 / 24 + 1e-9
+    assert hits > 10
+
+
+def test_misaligned_or_mismatched_paths_are_refused():
+    mono = clocked(full_state(0, frames=90, offset=0.), 30.)
+    two = job.cut(mono, 10, 70)
+    shifted = replace(two, timestamps=two.timestamps + .005)
+    with pytest.raises(wb.AlignmentRefused):
+        wb.slice_start(mono.timestamps, shifted.timestamps)
+    with pytest.raises(wb.AlignmentRefused):
+        wb.slice_start(mono.timestamps[:40], two.timestamps)                     # runs past the one-camera clip
+    gappy = replace(two, timestamps=mono.timestamps[np.r_[10:30, 31:71]].copy())
+    with pytest.raises(wb.AlignmentRefused):
+        wb.slice_start(mono.timestamps, gappy.timestamps)
+    with pytest.raises(wb.AlignmentRefused):
+        wb.check_rates(24., 30.)
+    wb.check_rates(24., 24.1)
+    # the run's own check: a two-camera clip on another rate, or not a slice, never yields records
+    from signtranslator.pose.resample import resample_motion
+    c = wb.Candidate("cat", "CAT", 10, 20, -.1, 1., 1.)
+    item = dict(clip_id="x", signer="c02", caption="cat", two_view=dict(state_sha256=SHA))
+    m24 = resample_motion(mono, 24.)
+    recs, dropped = job.carry_two_view(item, m24, mono.timestamps, resample_motion(two, 24.), two.timestamps, [c])
+    assert len(recs) + dropped == 1
+    with pytest.raises(wb.AlignmentRefused):
+        job.carry_two_view(item, m24, mono.timestamps, resample_motion(shifted, 24.), shifted.timestamps, [c])
+    with pytest.raises(wb.AlignmentRefused):
+        job.carry_two_view(item, m24, mono.timestamps, two, two.timestamps, [c])     # not resampled: 30 fps
+    other = clocked(full_state(0, frames=60, offset=0.), 25., t0=float(mono.timestamps[10]))
+    with pytest.raises(wb.AlignmentRefused):
+        job.carry_two_view(item, m24, mono.timestamps, resample_motion(other, 24.), other.timestamps, [c])
+
+
+# ---- durations from gloss timings -----------------------------------------------------------------------------------
+
+def test_gloss_timing_stats_cores_gaps_and_vocabulary_labels():
+    utts = [dict(fps=30., signs=[("DOG", "DOG", 0, 8), ("ns-fs-ANN", None, 14, 20), ("DOG", "DOG", 25, 30)]),
+            dict(fps=60., signs=[("DOG", "DOG", 10, 27), ("CAT", "CAT", 20, 40)])]
+    st = wt.gloss_timing_stats(utts, label_entries={"DOG": ["dog", "dogs"]}, isolated_seconds={"dog": 1., "dogs": .8},
+                               min_n=2)
+    dog = st["labels"]["DOG"]
+    assert dog["n"] == 3 and dog["core"]["median"] == pytest.approx(.3)              # 9/30, 6/30, 18/60
+    assert dog["gap_after"]["n"] == 2 and dog["gap_before"]["n"] == 1
+    assert dog["entries"] == ["dog", "dogs"] and dog["in_context_over_isolated"] == pytest.approx(.3 / .9, abs=1e-3)
+    assert "CAT" not in st["labels"] and "DOG" in st["glosses"] and "ns-fs-ANN" not in st["glosses"]
+    o = st["overall"]
+    assert o["signs"] == 5 and o["overlapping_pairs"] == 1 and o["gap"]["n"] == 3   # 5/30, 4/30, -8/60
+    with pytest.raises(ValueError):
+        wt.gloss_timing_stats([dict(fps=2., signs=[])])
+    with pytest.raises(ValueError):
+        wt.gloss_timing_stats([dict(fps=30., signs=[("A", None, 5, 4)])])
+
+
+def test_label_entries_follow_the_selectors_rule():
+    vocab = ["dog", "thank you", "i", "a lot", "cat"]
+    assert wt.label_entries(vocab, {"DOG", "THANK YOU", "I", "ALOT"}) == {"ALOT": ["a lot"], "DOG": ["dog"],
+                                                                          "THANK YOU": ["thank you"]}
 
 
 def test_the_code_digest_covers_the_job_script():

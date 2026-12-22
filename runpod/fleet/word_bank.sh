@@ -1,14 +1,16 @@
 #!/bin/bash
 # word_bank.sh — one GPU pod: the continuous-signing word bank (scripts/word_bank.py; docs/research/two_week_build_plan.md, Track 2).
-# The pipeline selector (recogniser v3d, never an instrument) spots each caption's words in How2Sign train c02/c04 (two-camera and one-camera) and a
-# YouTube-ASL train subset, at the gate the ASLLRP validation chose. Nothing trains; no instrument is loaded; no How2Sign val, test or c00 record is selected.
+# The pipeline selector (recogniser v3d, never an instrument) spots each caption's words in How2Sign train c02/c04 one-camera states and a YouTube-ASL
+# train subset, at the gate the ASLLRP validation chose under reports/word_bank_gate_rule.md. Two-camera states are never spotted: each clip's
+# one-camera spans are carried onto its two-camera clip (same clock, checked). Spans are exemplars; durations come from ASLLRP gloss timings.
+# Nothing trains; no instrument is loaded; no How2Sign val, test or c00 record is selected.
 #
-#   SMOKE=1 EXPECT_CODE_SHA=<code-digest> GATE_SHA=<sha> bash runpod/fleet/word_bank.sh    the smoke only: 8 c02 clips on both paths and 8 YouTube clips
+#   SMOKE=1 EXPECT_CODE_SHA=<code-digest> GATE_SHA=<sha> bash runpod/fleet/word_bank.sh    the smoke only: 8 c02 clips (spotted one-camera, carried two-camera) and 8 YouTube clips
 #   EXPECT_CODE_SHA=<code-digest> GATE_SHA=<sha> bash runpod/fleet/word_bank.sh            the smoke, then the bank
 #
 # Request ONE NVIDIA L40S (`inputs` refuses any other type or count). EXPECT_CODE_SHA is `python scripts/word_bank.py code-digest` of the frozen bundle
 # the pod was given: a bundle whose code differs refuses to run. GATE_SHA pins the validation report ($D/validation/asllrp-v1.json) whose chosen gate
-# the bank uses; a report that chose no gate stops the job. BUDGET_SECONDS (default 4 h) is checked before every shard.
+# the bank uses; a report that chose no gate, was not chosen under the declared rule, or found the bank VOID stops the job. BUDGET_SECONDS (default 4 h) is checked before every shard.
 # Outputs are write-once under $D: plan.json, shards/, bank.jsonl, index.json and, last, verdict.json (its presence means the bank is complete).
 # A failure uploads the work so far to $D/partial/<UTC>/. Logs carry counts only (clips, records, failures, seconds). Ends with WORD-BANK-DONE <status>
 # (0 done, 1 failed, 2 the smoke stopped the job).

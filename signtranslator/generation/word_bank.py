@@ -31,7 +31,9 @@ greedy choice by score, and says so.
 
 **Records** (``bank_record``, ``validate_record``): ``{word, label, corpus, clip_id, signer, path, start_frame,
 end_frame, fps, score, margin, loc_margin, caption_sha, state_sha256, bank_version}``; frames are inclusive indices of
-the clip resampled to ``fps`` (24), ``path`` is ``two-camera`` or ``one-camera``. A record from a How2Sign signer other
+the clip resampled to ``fps`` (24), ``path`` is ``two-camera`` or ``one-camera``. How2Sign two-camera records are never spotted on two-camera states: they are the one-camera clip's spans carried
+onto the two-camera clip of the same clip id (``slice_start``, ``carry_span``: the two-camera clock is a slice of the
+one-camera clock). A record from a How2Sign signer other
 than c02 / c04 is refused (c01, c03, c05 are the validation signers the realigned train CSV also holds; c00 is the held
 -out signer), as are ASLLRP records (validation ground truth only) and records whose spans overlap in one clip
 (``check_disjoint``).
@@ -397,6 +399,46 @@ def segment(compact: Mapping, spans: np.ndarray, candidates: Sequence[tuple[str,
     return dict(spans=chosen, method=method, words_gated=gated)
 
 
+# ---- two-camera spans from one-camera spotting ----------------------------------------------------------------------
+
+class AlignmentRefused(ValueError):
+    """A two-camera clip that is not a frame-exact slice of its one-camera clip, or a rate that is not the bank's."""
+
+
+def slice_start(mono_ts, two_ts, *, tol: float = 1e-6) -> int:
+    """The one-camera frame index where the two-camera clip starts. The two-camera clip's native timestamps must be
+    consecutive native timestamps of the one-camera clip (``two_view_states.triangulated_state``: ``times =
+    monocular.timestamps[frames]``), each equal within ``tol`` seconds; anything else raises ``AlignmentRefused``."""
+    mono_ts, two_ts = np.asarray(mono_ts, dtype=np.float64), np.asarray(two_ts, dtype=np.float64)
+    if not len(two_ts) or len(two_ts) > len(mono_ts):
+        raise AlignmentRefused(f"two-camera clip of {len(two_ts)} frames against {len(mono_ts)} one-camera frames")
+    k = int(np.argmin(np.abs(mono_ts - two_ts[0])))
+    if k + len(two_ts) > len(mono_ts):
+        raise AlignmentRefused("the two-camera clip runs past the one-camera clip")
+    off = np.abs(mono_ts[k:k + len(two_ts)] - two_ts)
+    if float(off.max()) > tol:
+        raise AlignmentRefused(f"the two-camera clock is not a slice of the one-camera clock (offset {off.max():.6f} s)")
+    return k
+
+
+def carry_span(lo: int, hi: int, *, fps: float, mono_t0: float, two_t0: float, two_frames: int):
+    """An inclusive span of the one-camera clip resampled to ``fps`` from its first timestamp ``mono_t0``, on the
+    two-camera clip resampled to ``fps`` from ``two_t0`` (same clock, seconds): ``(lo, hi)`` there, or None when the
+    span is not wholly inside the two-camera clip's ``two_frames`` frames."""
+    d = (float(mono_t0) - float(two_t0)) * fps
+    lo2, hi2 = int(round(lo + d)), int(round(hi + 1 + d)) - 1
+    if lo2 < 0 or hi2 > two_frames - 1 or hi2 < lo2:
+        return None
+    return lo2, hi2
+
+
+def check_rates(*rates: float, fps: float = FPS, tol: float = .01) -> None:
+    """Every resampled clip of a pair runs at ``fps`` (within ``tol``); raises ``AlignmentRefused``."""
+    for r in rates:
+        if abs(float(r) - fps) > tol * fps:
+            raise AlignmentRefused(f"a clip runs at {r:.3f} fps, not {fps:g}")
+
+
 # ---- records --------------------------------------------------------------------------------------------------------
 
 class OverlapRefused(ValueError):
@@ -471,4 +513,4 @@ __all__ = ["BANK_VERSION", "FPS", "SELECTOR_RUN", "SELECTOR_CHECKPOINT", "SELECT
            "H2S_BANK_SIGNERS", "EVALUATION_SIGNERS", "SignerRefused", "check_signer", "check_validation_signer",
            "entry_label", "caption_sha", "caption_candidates", "WindowGrid", "window_spans", "span_iou", "frames_iou",
            "compact_reads", "label_reads", "disjoint_matrix", "location_margins", "word_reads", "Gate", "Candidate", "word_candidates", "assign",
-           "segment", "OverlapRefused", "check_disjoint", "RECORD_KEYS", "bank_record", "validate_record", "check_bank"]
+           "segment", "AlignmentRefused", "slice_start", "carry_span", "check_rates", "OverlapRefused", "check_disjoint", "RECORD_KEYS", "bank_record", "validate_record", "check_bank"]
