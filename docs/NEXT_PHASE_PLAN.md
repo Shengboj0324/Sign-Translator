@@ -7191,3 +7191,39 @@ Branch `worktree-agent-a6dfa5faf4d0af8c9`; report `reports/nmm_layer.md`. Nothin
 - Triggers: idioms, suggestions, negative and tag questions (yes/no brows, no headshake), "?!", contracted negation words, and tag scope.
 - On the review's 44 probes, false alarms are negation 0/20, wh 1/38 and yes/no 0/33; misses are 0/24, 0/6 and 2/11.
 - New tests kill the review's surviving mutants: all 25 of its L and I mutants are now killed.
+
+### Meaning guard: a source-to-plan trace of meaning-critical items, off by default (2026-12-22 22:34 UTC)
+
+Built only: nothing trains, no model or default changes, and no rule is declared. It follows the audit's sections 5.5 and 8.1. The audit found that the official selector drops the negation of n't contractions: "I don't have money" becomes MONEY, and "I can't go" becomes GO.
+
+**The trace** (`signtranslator/planning/meaning_trace.py`) is pure and deterministic. It extracts six kinds of item from the English, each with its token span:
+- negation, with scope over a modal or over the predicate;
+- modality, with a reading: no_obligation for "don't have to", prohibition for "must not", and inability for "can't";
+- questions: wh, yes/no, tag, negative polar, and suggestion ("why don't you" is a suggestion, not a negation);
+- numbers, with units, compounds, times and ordinals;
+- capitalised names;
+- pronoun roles.
+
+It then assigns each item one state against a word plan, and optionally against the NMM layer's scopes:
+- **realized**, with its evidence;
+- **licensed_omission**: an allowlist that holds only the expletive "it";
+- **uncertain**;
+- **missing**.
+
+It also records conflicts: a negation sign or headshake added to a suggestion or to an asking auxiliary.
+
+**The guard** marks a result `incomplete` when a critical item is missing or a conflict exists. Critical items are every negation, every number and unit, and every modal except future and conditional. `rc_translate.py --meaning-guard` (off by default) writes `<record>.meaning_trace.json`. On an incomplete result it sets `incomplete: true` and a warning in the record and prints the verdict. The plan, the state and the render are unchanged; a test checks this byte for byte.
+
+**Diagnostic** (`scripts/meaning_trace_report.py`; `reports/meaning_trace_c02_c04.json`, counts only). It covers 26,286 distinct How2Sign train texts of signer groups c02 and c04, with no evaluation text, on the r10 vocabulary.
+
+| Measure | Official | Official + NMM | Contractions | Contractions + digits |
+|---|---|---|---|---|
+| Negations missing (of 4,382) | 2,105 | 19 | 22 | 22 |
+| Negations uncertain | 21 | 347 | 192 | 192 |
+| n't sentences with a negation lost (of 1,877) | 1,877 | 9 | 0 | 0 |
+| Modal items missing (of 9,699) | 5,885 | 5,885 | 5,683 | 5,683 |
+| Number and unit items missing (of 7,803) | 2,109 | 2,109 | 2,109 | 1,225 |
+| Sentences incomplete | 4,839 (18.4%) | 3,480 | 3,355 | 3,030 |
+| Conflicts | 0 | 2 | 11 | 11 |
+
+Modality stays the main loss: "have to" consists only of stop words, and will, could, may and might are not in r10. These counts are rule-based and unvalidated: no Deaf reader has judged them.

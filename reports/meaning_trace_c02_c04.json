@@ -1,0 +1,1083 @@
+{
+ "kind": "meaning-trace-report-v1",
+ "meaning_trace_version": "meaning-trace-v1",
+ "selectors": {
+  "contractions": {
+   "conflicts": {
+    "spurious_negation:manual:question_auxiliary": 9,
+    "spurious_negation:manual:suggestion": 2
+   },
+   "critical_missing": {
+    "modality": 2445,
+    "negation": 22,
+    "number": 1668,
+    "unit": 441
+   },
+   "guard": {
+    "complete": 22915,
+    "incomplete": 3355,
+    "uncertain": 16
+   },
+   "items": {
+    "modality": {
+     "licensed_omission": 0,
+     "missing": 5683,
+     "realized": 3988,
+     "uncertain": 28
+    },
+    "named_entity": {
+     "licensed_omission": 0,
+     "missing": 2942,
+     "realized": 0,
+     "uncertain": 866
+    },
+    "negation": {
+     "licensed_omission": 0,
+     "missing": 22,
+     "realized": 4168,
+     "uncertain": 192
+    },
+    "number": {
+     "licensed_omission": 0,
+     "missing": 2109,
+     "realized": 5666,
+     "uncertain": 28
+    },
+    "pronoun": {
+     "licensed_omission": 817,
+     "missing": 46804,
+     "realized": 7941,
+     "uncertain": 0
+    },
+    "question": {
+     "licensed_omission": 0,
+     "missing": 334,
+     "realized": 357,
+     "uncertain": 3
+    }
+   },
+   "nt_sentences": {
+    "all_realized": 1709,
+    "any_missing": 0,
+    "any_uncertain": 168,
+    "sentences": 1877
+   },
+   "sentences": 26286,
+   "sentences_with_critical_items": 10957,
+   "subtypes": {
+    "modality:ability:ability": {
+     "licensed_omission": 0,
+     "missing": 344,
+     "realized": 3456,
+     "uncertain": 0
+    },
+    "modality:ability:inability": {
+     "licensed_omission": 0,
+     "missing": 10,
+     "realized": 185,
+     "uncertain": 0
+    },
+    "modality:advice:advice": {
+     "licensed_omission": 0,
+     "missing": 6,
+     "realized": 292,
+     "uncertain": 0
+    },
+    "modality:advice:advice_against": {
+     "licensed_omission": 0,
+     "missing": 0,
+     "realized": 27,
+     "uncertain": 0
+    },
+    "modality:conditional:conditional": {
+     "licensed_omission": 0,
+     "missing": 785,
+     "realized": 0,
+     "uncertain": 1
+    },
+    "modality:conditional:conditional_not": {
+     "licensed_omission": 0,
+     "missing": 60,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "modality:future:future": {
+     "licensed_omission": 0,
+     "missing": 2263,
+     "realized": 0,
+     "uncertain": 27
+    },
+    "modality:future:negative_future": {
+     "licensed_omission": 0,
+     "missing": 130,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "modality:obligation:no_obligation": {
+     "licensed_omission": 0,
+     "missing": 182,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "modality:obligation:obligation": {
+     "licensed_omission": 0,
+     "missing": 1230,
+     "realized": 28,
+     "uncertain": 0
+    },
+    "modality:possibility:ambiguous_not_permitted_or_possibly_not": {
+     "licensed_omission": 0,
+     "missing": 34,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "modality:possibility:possibility": {
+     "licensed_omission": 0,
+     "missing": 609,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "modality:possibility:possibility_not": {
+     "licensed_omission": 0,
+     "missing": 30,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "negation:contraction": {
+     "licensed_omission": 0,
+     "missing": 0,
+     "realized": 1911,
+     "uncertain": 171
+    },
+    "negation:coordination": {
+     "licensed_omission": 0,
+     "missing": 7,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "negation:determiner": {
+     "licensed_omission": 0,
+     "missing": 0,
+     "realized": 294,
+     "uncertain": 0
+    },
+    "negation:never": {
+     "licensed_omission": 0,
+     "missing": 0,
+     "realized": 111,
+     "uncertain": 3
+    },
+    "negation:not": {
+     "licensed_omission": 0,
+     "missing": 0,
+     "realized": 1649,
+     "uncertain": 18
+    },
+    "negation:quantifier": {
+     "licensed_omission": 0,
+     "missing": 15,
+     "realized": 87,
+     "uncertain": 0
+    },
+    "negation:without": {
+     "licensed_omission": 0,
+     "missing": 0,
+     "realized": 116,
+     "uncertain": 0
+    },
+    "number:cardinal": {
+     "licensed_omission": 0,
+     "missing": 1182,
+     "realized": 3931,
+     "uncertain": 22
+    },
+    "number:compound": {
+     "licensed_omission": 0,
+     "missing": 42,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "number:fraction": {
+     "licensed_omission": 0,
+     "missing": 56,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "number:ordinal": {
+     "licensed_omission": 0,
+     "missing": 64,
+     "realized": 907,
+     "uncertain": 0
+    },
+    "number:other": {
+     "licensed_omission": 0,
+     "missing": 60,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "number:quantity": {
+     "licensed_omission": 0,
+     "missing": 258,
+     "realized": 261,
+     "uncertain": 0
+    },
+    "number:time": {
+     "licensed_omission": 0,
+     "missing": 6,
+     "realized": 7,
+     "uncertain": 0
+    },
+    "number:unit": {
+     "licensed_omission": 0,
+     "missing": 441,
+     "realized": 560,
+     "uncertain": 6
+    },
+    "question:negative_polar": {
+     "licensed_omission": 0,
+     "missing": 6,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "question:suggestion": {
+     "licensed_omission": 0,
+     "missing": 0,
+     "realized": 0,
+     "uncertain": 3
+    },
+    "question:tag": {
+     "licensed_omission": 0,
+     "missing": 37,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "question:wh": {
+     "licensed_omission": 0,
+     "missing": 0,
+     "realized": 357,
+     "uncertain": 0
+    },
+    "question:yes_no": {
+     "licensed_omission": 0,
+     "missing": 291,
+     "realized": 0,
+     "uncertain": 0
+    }
+   }
+  },
+  "contractions+digits": {
+   "conflicts": {
+    "spurious_negation:manual:question_auxiliary": 9,
+    "spurious_negation:manual:suggestion": 2
+   },
+   "critical_missing": {
+    "modality": 2445,
+    "negation": 22,
+    "number": 784,
+    "unit": 441
+   },
+   "guard": {
+    "complete": 23239,
+    "incomplete": 3030,
+    "uncertain": 17
+   },
+   "items": {
+    "modality": {
+     "licensed_omission": 0,
+     "missing": 5683,
+     "realized": 3988,
+     "uncertain": 28
+    },
+    "named_entity": {
+     "licensed_omission": 0,
+     "missing": 2942,
+     "realized": 0,
+     "uncertain": 866
+    },
+    "negation": {
+     "licensed_omission": 0,
+     "missing": 22,
+     "realized": 4168,
+     "uncertain": 192
+    },
+    "number": {
+     "licensed_omission": 0,
+     "missing": 1225,
+     "realized": 6550,
+     "uncertain": 28
+    },
+    "pronoun": {
+     "licensed_omission": 817,
+     "missing": 46804,
+     "realized": 7941,
+     "uncertain": 0
+    },
+    "question": {
+     "licensed_omission": 0,
+     "missing": 334,
+     "realized": 357,
+     "uncertain": 3
+    }
+   },
+   "nt_sentences": {
+    "all_realized": 1709,
+    "any_missing": 0,
+    "any_uncertain": 168,
+    "sentences": 1877
+   },
+   "sentences": 26286,
+   "sentences_with_critical_items": 10957,
+   "subtypes": {
+    "modality:ability:ability": {
+     "licensed_omission": 0,
+     "missing": 344,
+     "realized": 3456,
+     "uncertain": 0
+    },
+    "modality:ability:inability": {
+     "licensed_omission": 0,
+     "missing": 10,
+     "realized": 185,
+     "uncertain": 0
+    },
+    "modality:advice:advice": {
+     "licensed_omission": 0,
+     "missing": 6,
+     "realized": 292,
+     "uncertain": 0
+    },
+    "modality:advice:advice_against": {
+     "licensed_omission": 0,
+     "missing": 0,
+     "realized": 27,
+     "uncertain": 0
+    },
+    "modality:conditional:conditional": {
+     "licensed_omission": 0,
+     "missing": 785,
+     "realized": 0,
+     "uncertain": 1
+    },
+    "modality:conditional:conditional_not": {
+     "licensed_omission": 0,
+     "missing": 60,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "modality:future:future": {
+     "licensed_omission": 0,
+     "missing": 2263,
+     "realized": 0,
+     "uncertain": 27
+    },
+    "modality:future:negative_future": {
+     "licensed_omission": 0,
+     "missing": 130,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "modality:obligation:no_obligation": {
+     "licensed_omission": 0,
+     "missing": 182,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "modality:obligation:obligation": {
+     "licensed_omission": 0,
+     "missing": 1230,
+     "realized": 28,
+     "uncertain": 0
+    },
+    "modality:possibility:ambiguous_not_permitted_or_possibly_not": {
+     "licensed_omission": 0,
+     "missing": 34,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "modality:possibility:possibility": {
+     "licensed_omission": 0,
+     "missing": 609,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "modality:possibility:possibility_not": {
+     "licensed_omission": 0,
+     "missing": 30,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "negation:contraction": {
+     "licensed_omission": 0,
+     "missing": 0,
+     "realized": 1911,
+     "uncertain": 171
+    },
+    "negation:coordination": {
+     "licensed_omission": 0,
+     "missing": 7,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "negation:determiner": {
+     "licensed_omission": 0,
+     "missing": 0,
+     "realized": 294,
+     "uncertain": 0
+    },
+    "negation:never": {
+     "licensed_omission": 0,
+     "missing": 0,
+     "realized": 111,
+     "uncertain": 3
+    },
+    "negation:not": {
+     "licensed_omission": 0,
+     "missing": 0,
+     "realized": 1649,
+     "uncertain": 18
+    },
+    "negation:quantifier": {
+     "licensed_omission": 0,
+     "missing": 15,
+     "realized": 87,
+     "uncertain": 0
+    },
+    "negation:without": {
+     "licensed_omission": 0,
+     "missing": 0,
+     "realized": 116,
+     "uncertain": 0
+    },
+    "number:cardinal": {
+     "licensed_omission": 0,
+     "missing": 318,
+     "realized": 4795,
+     "uncertain": 22
+    },
+    "number:compound": {
+     "licensed_omission": 0,
+     "missing": 42,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "number:fraction": {
+     "licensed_omission": 0,
+     "missing": 56,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "number:ordinal": {
+     "licensed_omission": 0,
+     "missing": 46,
+     "realized": 925,
+     "uncertain": 0
+    },
+    "number:other": {
+     "licensed_omission": 0,
+     "missing": 60,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "number:quantity": {
+     "licensed_omission": 0,
+     "missing": 258,
+     "realized": 261,
+     "uncertain": 0
+    },
+    "number:time": {
+     "licensed_omission": 0,
+     "missing": 4,
+     "realized": 9,
+     "uncertain": 0
+    },
+    "number:unit": {
+     "licensed_omission": 0,
+     "missing": 441,
+     "realized": 560,
+     "uncertain": 6
+    },
+    "question:negative_polar": {
+     "licensed_omission": 0,
+     "missing": 6,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "question:suggestion": {
+     "licensed_omission": 0,
+     "missing": 0,
+     "realized": 0,
+     "uncertain": 3
+    },
+    "question:tag": {
+     "licensed_omission": 0,
+     "missing": 37,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "question:wh": {
+     "licensed_omission": 0,
+     "missing": 0,
+     "realized": 357,
+     "uncertain": 0
+    },
+    "question:yes_no": {
+     "licensed_omission": 0,
+     "missing": 291,
+     "realized": 0,
+     "uncertain": 0
+    }
+   }
+  },
+  "official": {
+   "conflicts": {},
+   "critical_missing": {
+    "modality": 2619,
+    "negation": 2105,
+    "number": 1668,
+    "unit": 441
+   },
+   "guard": {
+    "complete": 21432,
+    "incomplete": 4839,
+    "uncertain": 15
+   },
+   "items": {
+    "modality": {
+     "licensed_omission": 0,
+     "missing": 5885,
+     "realized": 3814,
+     "uncertain": 0
+    },
+    "named_entity": {
+     "licensed_omission": 0,
+     "missing": 2952,
+     "realized": 0,
+     "uncertain": 856
+    },
+    "negation": {
+     "licensed_omission": 0,
+     "missing": 2105,
+     "realized": 2256,
+     "uncertain": 21
+    },
+    "number": {
+     "licensed_omission": 0,
+     "missing": 2109,
+     "realized": 5666,
+     "uncertain": 28
+    },
+    "pronoun": {
+     "licensed_omission": 817,
+     "missing": 49205,
+     "realized": 5540,
+     "uncertain": 0
+    },
+    "question": {
+     "licensed_omission": 0,
+     "missing": 360,
+     "realized": 331,
+     "uncertain": 3
+    }
+   },
+   "nt_sentences": {
+    "all_realized": 0,
+    "any_missing": 1877,
+    "any_uncertain": 0,
+    "sentences": 1877
+   },
+   "sentences": 26286,
+   "sentences_with_critical_items": 10957,
+   "subtypes": {
+    "modality:ability:ability": {
+     "licensed_omission": 0,
+     "missing": 344,
+     "realized": 3456,
+     "uncertain": 0
+    },
+    "modality:ability:inability": {
+     "licensed_omission": 0,
+     "missing": 165,
+     "realized": 30,
+     "uncertain": 0
+    },
+    "modality:advice:advice": {
+     "licensed_omission": 0,
+     "missing": 6,
+     "realized": 292,
+     "uncertain": 0
+    },
+    "modality:advice:advice_against": {
+     "licensed_omission": 0,
+     "missing": 19,
+     "realized": 8,
+     "uncertain": 0
+    },
+    "modality:conditional:conditional": {
+     "licensed_omission": 0,
+     "missing": 786,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "modality:conditional:conditional_not": {
+     "licensed_omission": 0,
+     "missing": 60,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "modality:future:future": {
+     "licensed_omission": 0,
+     "missing": 2290,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "modality:future:negative_future": {
+     "licensed_omission": 0,
+     "missing": 130,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "modality:obligation:no_obligation": {
+     "licensed_omission": 0,
+     "missing": 182,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "modality:obligation:obligation": {
+     "licensed_omission": 0,
+     "missing": 1230,
+     "realized": 28,
+     "uncertain": 0
+    },
+    "modality:possibility:ambiguous_not_permitted_or_possibly_not": {
+     "licensed_omission": 0,
+     "missing": 34,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "modality:possibility:possibility": {
+     "licensed_omission": 0,
+     "missing": 609,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "modality:possibility:possibility_not": {
+     "licensed_omission": 0,
+     "missing": 30,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "negation:contraction": {
+     "licensed_omission": 0,
+     "missing": 2082,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "negation:coordination": {
+     "licensed_omission": 0,
+     "missing": 7,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "negation:determiner": {
+     "licensed_omission": 0,
+     "missing": 0,
+     "realized": 294,
+     "uncertain": 0
+    },
+    "negation:never": {
+     "licensed_omission": 0,
+     "missing": 0,
+     "realized": 111,
+     "uncertain": 3
+    },
+    "negation:not": {
+     "licensed_omission": 0,
+     "missing": 0,
+     "realized": 1649,
+     "uncertain": 18
+    },
+    "negation:quantifier": {
+     "licensed_omission": 0,
+     "missing": 16,
+     "realized": 86,
+     "uncertain": 0
+    },
+    "negation:without": {
+     "licensed_omission": 0,
+     "missing": 0,
+     "realized": 116,
+     "uncertain": 0
+    },
+    "number:cardinal": {
+     "licensed_omission": 0,
+     "missing": 1182,
+     "realized": 3931,
+     "uncertain": 22
+    },
+    "number:compound": {
+     "licensed_omission": 0,
+     "missing": 42,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "number:fraction": {
+     "licensed_omission": 0,
+     "missing": 56,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "number:ordinal": {
+     "licensed_omission": 0,
+     "missing": 64,
+     "realized": 907,
+     "uncertain": 0
+    },
+    "number:other": {
+     "licensed_omission": 0,
+     "missing": 60,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "number:quantity": {
+     "licensed_omission": 0,
+     "missing": 258,
+     "realized": 261,
+     "uncertain": 0
+    },
+    "number:time": {
+     "licensed_omission": 0,
+     "missing": 6,
+     "realized": 7,
+     "uncertain": 0
+    },
+    "number:unit": {
+     "licensed_omission": 0,
+     "missing": 441,
+     "realized": 560,
+     "uncertain": 6
+    },
+    "question:negative_polar": {
+     "licensed_omission": 0,
+     "missing": 6,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "question:suggestion": {
+     "licensed_omission": 0,
+     "missing": 0,
+     "realized": 0,
+     "uncertain": 3
+    },
+    "question:tag": {
+     "licensed_omission": 0,
+     "missing": 37,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "question:wh": {
+     "licensed_omission": 0,
+     "missing": 26,
+     "realized": 331,
+     "uncertain": 0
+    },
+    "question:yes_no": {
+     "licensed_omission": 0,
+     "missing": 291,
+     "realized": 0,
+     "uncertain": 0
+    }
+   }
+  },
+  "official+nmm": {
+   "conflicts": {
+    "spurious_negation:nmm:suggestion": 2
+   },
+   "critical_missing": {
+    "modality": 2619,
+    "negation": 19,
+    "number": 1668,
+    "unit": 441
+   },
+   "guard": {
+    "complete": 22790,
+    "incomplete": 3480,
+    "uncertain": 16
+   },
+   "items": {
+    "modality": {
+     "licensed_omission": 0,
+     "missing": 5885,
+     "realized": 3814,
+     "uncertain": 0
+    },
+    "named_entity": {
+     "licensed_omission": 0,
+     "missing": 2952,
+     "realized": 0,
+     "uncertain": 856
+    },
+    "negation": {
+     "licensed_omission": 0,
+     "missing": 19,
+     "realized": 4016,
+     "uncertain": 347
+    },
+    "number": {
+     "licensed_omission": 0,
+     "missing": 2109,
+     "realized": 5666,
+     "uncertain": 28
+    },
+    "pronoun": {
+     "licensed_omission": 817,
+     "missing": 49205,
+     "realized": 5540,
+     "uncertain": 0
+    },
+    "question": {
+     "licensed_omission": 0,
+     "missing": 22,
+     "realized": 669,
+     "uncertain": 3
+    }
+   },
+   "nt_sentences": {
+    "all_realized": 1560,
+    "any_missing": 9,
+    "any_uncertain": 308,
+    "sentences": 1877
+   },
+   "sentences": 26286,
+   "sentences_with_critical_items": 10957,
+   "subtypes": {
+    "modality:ability:ability": {
+     "licensed_omission": 0,
+     "missing": 344,
+     "realized": 3456,
+     "uncertain": 0
+    },
+    "modality:ability:inability": {
+     "licensed_omission": 0,
+     "missing": 165,
+     "realized": 30,
+     "uncertain": 0
+    },
+    "modality:advice:advice": {
+     "licensed_omission": 0,
+     "missing": 6,
+     "realized": 292,
+     "uncertain": 0
+    },
+    "modality:advice:advice_against": {
+     "licensed_omission": 0,
+     "missing": 19,
+     "realized": 8,
+     "uncertain": 0
+    },
+    "modality:conditional:conditional": {
+     "licensed_omission": 0,
+     "missing": 786,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "modality:conditional:conditional_not": {
+     "licensed_omission": 0,
+     "missing": 60,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "modality:future:future": {
+     "licensed_omission": 0,
+     "missing": 2290,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "modality:future:negative_future": {
+     "licensed_omission": 0,
+     "missing": 130,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "modality:obligation:no_obligation": {
+     "licensed_omission": 0,
+     "missing": 182,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "modality:obligation:obligation": {
+     "licensed_omission": 0,
+     "missing": 1230,
+     "realized": 28,
+     "uncertain": 0
+    },
+    "modality:possibility:ambiguous_not_permitted_or_possibly_not": {
+     "licensed_omission": 0,
+     "missing": 34,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "modality:possibility:possibility": {
+     "licensed_omission": 0,
+     "missing": 609,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "modality:possibility:possibility_not": {
+     "licensed_omission": 0,
+     "missing": 30,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "negation:contraction": {
+     "licensed_omission": 0,
+     "missing": 9,
+     "realized": 1747,
+     "uncertain": 326
+    },
+    "negation:coordination": {
+     "licensed_omission": 0,
+     "missing": 7,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "negation:determiner": {
+     "licensed_omission": 0,
+     "missing": 0,
+     "realized": 294,
+     "uncertain": 0
+    },
+    "negation:never": {
+     "licensed_omission": 0,
+     "missing": 0,
+     "realized": 111,
+     "uncertain": 3
+    },
+    "negation:not": {
+     "licensed_omission": 0,
+     "missing": 0,
+     "realized": 1649,
+     "uncertain": 18
+    },
+    "negation:quantifier": {
+     "licensed_omission": 0,
+     "missing": 3,
+     "realized": 99,
+     "uncertain": 0
+    },
+    "negation:without": {
+     "licensed_omission": 0,
+     "missing": 0,
+     "realized": 116,
+     "uncertain": 0
+    },
+    "number:cardinal": {
+     "licensed_omission": 0,
+     "missing": 1182,
+     "realized": 3931,
+     "uncertain": 22
+    },
+    "number:compound": {
+     "licensed_omission": 0,
+     "missing": 42,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "number:fraction": {
+     "licensed_omission": 0,
+     "missing": 56,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "number:ordinal": {
+     "licensed_omission": 0,
+     "missing": 64,
+     "realized": 907,
+     "uncertain": 0
+    },
+    "number:other": {
+     "licensed_omission": 0,
+     "missing": 60,
+     "realized": 0,
+     "uncertain": 0
+    },
+    "number:quantity": {
+     "licensed_omission": 0,
+     "missing": 258,
+     "realized": 261,
+     "uncertain": 0
+    },
+    "number:time": {
+     "licensed_omission": 0,
+     "missing": 6,
+     "realized": 7,
+     "uncertain": 0
+    },
+    "number:unit": {
+     "licensed_omission": 0,
+     "missing": 441,
+     "realized": 560,
+     "uncertain": 6
+    },
+    "question:negative_polar": {
+     "licensed_omission": 0,
+     "missing": 0,
+     "realized": 6,
+     "uncertain": 0
+    },
+    "question:suggestion": {
+     "licensed_omission": 0,
+     "missing": 0,
+     "realized": 0,
+     "uncertain": 3
+    },
+    "question:tag": {
+     "licensed_omission": 0,
+     "missing": 5,
+     "realized": 32,
+     "uncertain": 0
+    },
+    "question:wh": {
+     "licensed_omission": 0,
+     "missing": 2,
+     "realized": 355,
+     "uncertain": 0
+    },
+    "question:yes_no": {
+     "licensed_omission": 0,
+     "missing": 15,
+     "realized": 276,
+     "uncertain": 0
+    }
+   }
+  }
+ },
+ "texts": {
+  "by_component": {
+   "c02": 26806,
+   "c04": 398
+  },
+  "components": [
+   "c02",
+   "c04"
+  ],
+  "csv_key": "acquisition/2026-10-17-v1/how2sign-public/how2sign_realigned_train.csv",
+  "csv_rows": 31165,
+  "csv_sha256": "67a8f4fb6dc066f38006b89ac84c27a4b05d7fa07d5e6952f997042724d7a847",
+  "distinct_traced": 26286,
+  "rows": 27204,
+  "rows_kept": 27204
+ },
+ "vocabulary": {
+  "cache": "/private/tmp/claude-501/s/211360666117/scratchpad/r10_vocab.json",
+  "corpora": [
+   "asllvd-text-v1",
+   "rit-text-r6",
+   "wlasl-text-r6",
+   "semlex-text-v1"
+  ],
+  "entries": 2378,
+  "mix_key": "acquisition/2026-10-17-v1/youtube-asl-v1/round10-mixed-v1/manifest.json",
+  "mix_sha256": "ccfd10b8961e95523ac7938c84261c89f22c8ae786af961908fbeba21fa5647a",
+  "sha256": "fd7f9d7679cf8b4e04a0db6a45cd3c2cd3ebadc89379df84e292114ed00d3001"
+ }
+}
