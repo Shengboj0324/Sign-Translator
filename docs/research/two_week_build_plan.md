@@ -1,6 +1,6 @@
 # Two-week build plan (2026-12-22 to 2027-01-03)
 
-Written 2026-12-22 19:10 UTC from three studies: `reports/gap_ledger_draft.md`, `docs/research/slp_sota_2026.md`,
+Written 2026-12-22 19:03 UTC from three studies: `reports/gap_ledger_draft.md`, `docs/research/slp_sota_2026.md`,
 `reports/data_ceiling_study_draft.md`. Replaces lever-by-lever testing as the main track (owner, 12-22).
 
 ## What the studies settled
