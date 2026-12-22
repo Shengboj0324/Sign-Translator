@@ -4,7 +4,8 @@ and write the bank. The segmentation itself is ``signtranslator.generation.word_
 metrics and the utilities on the bank are ``word_bank_tools``.
 
 Subcommands:
-- ``code-digest``: SHA-256 over the bank's code files (``CODE_FILES``): the frozen-bundle pin. The pod job refuses to
+- ``code-digest``: SHA-256 over the whole code tree the job imports (``code_files``: ``signtranslator/``, ``scripts/``,
+  ``runpod/fleet/``, ``configs/``, ``pyproject.toml``): the frozen-bundle pin. The pod job refuses to
   run when its bundle's digest is not ``EXPECT_CODE_SHA``.
 - ``inputs``: the pins hold (selector checkpoint and config, the r10 mix, the monocular reports, the GPU type, the code
   digest). Prints counts only.
@@ -21,7 +22,9 @@ Subcommands:
 - ``run``: one shard (item k belongs to shard k mod S). Each clip is resampled to 24 fps, read by the selector on
   ``window_spans`` and segmented at the declared gate (``--gate-file`` with its SHA-256; a smoke may pass ``--gate``).
   Writes ``shard-SSS-of-NNN.jsonl`` (records) and ``.json`` (settings and counts only). A finished shard is skipped.
-- ``merge``: every shard present, same settings, disjoint and complete; ``word_bank.check_bank`` on every record;
+- ``merge``: every shard present, same settings, disjoint and complete; ``word_bank.check_bank`` on every record; the
+  amendment (reports/word_bank_bank_rule.md, pinned): How2Sign and YouTube are each void, and excluded, when their
+  own other-sentence control ratio on the bank's clips exceeds 1/4; both void gives ``complete: false, void: true``;
   ``bank.jsonl``, ``index.json`` (counts per corpus, path and word; null-control rates; duration summary) and, last,
   ``verdict.json``.
 - ``upload`` / ``upload-log``: write-once to the store (``--partial`` for a failed job's work so far).
@@ -104,9 +107,30 @@ def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+#: The code tree the job imports (the bundle is ``git archive`` of HEAD, so these are exactly the tracked files there).
+CODE_TREE = ("signtranslator", "scripts", "runpod/fleet", "configs")
+CODE_TOP = ("pyproject.toml",)
+CODE_SUFFIXES = (".py", ".sh", ".json", ".md", ".toml")
+
+
+def code_files(root: Path = ROOT) -> list[str]:
+    """Every code file of ``CODE_TREE`` (and ``CODE_TOP``) under ``root``, relative, sorted; caches skipped."""
+    out = [f for f in CODE_TOP if (root / f).is_file()]
+    for d in CODE_TREE:
+        for p in (root / d).rglob("*"):
+            if p.is_file() and p.suffix in CODE_SUFFIXES and "__pycache__" not in p.parts and \
+                    not any(part.startswith(".") for part in p.relative_to(root).parts):
+                out.append(p.relative_to(root).as_posix())
+    missing = [f for f in CODE_FILES if f not in out]
+    if missing:
+        raise SystemExit(f"the code tree lacks {missing}")
+    return sorted(out)
+
+
 def code_digest(root: Path = ROOT) -> str:
+    """SHA-256 over every code file's path and bytes (``code_files``): the frozen-bundle pin."""
     h = hashlib.sha256()
-    for f in CODE_FILES:
+    for f in code_files(root):
         h.update(f.encode() + b"\0" + (root / f).read_bytes() + b"\0")
     return h.hexdigest()
 
@@ -250,7 +274,8 @@ def carry_two_view(item, mono_state, mono_ts, two_state, two_ts, chosen, fps: fl
     """The one-camera spans (``chosen`` Candidates of ``mono_state``) carried onto the same clip's two-camera state:
     (records, spans dropped for lying outside it). Raises ``AlignmentRefused`` unless the two-camera clock is a slice
     of the one-camera clock, both native rates agree within 1%, and both resampled clips run at ``fps`` with the
-    lengths their clocks imply."""
+    lengths their clocks imply, and the two-camera body channel names the one-camera state as its source
+    (``source_sha256``, written by the triangulation)."""
     from dataclasses import replace
     wb.slice_start(mono_ts, two_ts)
     if abs(rate_of(mono_ts) - rate_of(two_ts)) > .01 * rate_of(mono_ts):
@@ -261,6 +286,9 @@ def carry_two_view(item, mono_state, mono_ts, two_state, two_ts, chosen, fps: fl
         if abs(len(st.timestamps) - expect) > 1 or abs(float(st.timestamps[0]) - float(ts[0])) > 1e-6:
             raise wb.AlignmentRefused(f"a resampled clip has {len(st.timestamps)} frames, its clock implies {expect}")
     tv = item["two_view"]
+    source = getattr(two_state.channels.get("body"), "source_sha256", None)
+    if source != item["state_sha256"]:
+        raise wb.AlignmentRefused(f"the two-camera body was not triangulated from this one-camera state ({source})")
     out, dropped = [], 0
     for c in chosen:
         span = wb.carry_span(c.lo, c.hi, fps=fps, mono_t0=float(mono_state.timestamps[0]),
@@ -336,10 +364,12 @@ def youtube_records(manifest, n: int, per_channel: int) -> list[dict]:
 SPOTTED = (wb.H2S_MONOCULAR, wb.YOUTUBE)
 
 
-def build_items(groups: dict, vocab, labels) -> tuple[list[dict], dict]:
+def build_items(groups: dict, vocab, labels, *, excluded_texts=frozenset()) -> tuple[list[dict], dict]:
     """Work items of every group (corpus -> [(record, state_key, state_sha256, signer[, extra fields])]) with
     candidates and the null control (the next item's candidates in the group that are not its own), interleaved
-    across groups. Only ``SPOTTED`` corpora."""
+    across groups. Only ``SPOTTED`` corpora. A caption whose normalised text (``round20_lib.text_key``) is in
+    ``excluded_texts`` (the How2Sign validation pool's: D20, C20 and the rater draw) is dropped and counted."""
+    from signtranslator.generation.compositional import normalise
     lab = set(labels)
     out, counts = {}, collections.Counter()
     for corpus, rows in groups.items():
@@ -350,8 +380,11 @@ def build_items(groups: dict, vocab, labels) -> tuple[list[dict], dict]:
             if corpus not in SPOTTED:
                 raise SystemExit(f"{corpus} is never spotted (two-camera spans come from the one-camera clip)")
             wb.check_signer(corpus, signer)
-            c = wb.caption_candidates(r["text"], vocab, lab)
             counts[f"{corpus}:clips"] += 1
+            if " ".join(normalise(r["text"])) in excluded_texts:
+                counts[f"{corpus}:dropped_evaluation_text"] += 1
+                continue
+            c = wb.caption_candidates(r["text"], vocab, lab)
             counts[f"{corpus}:unlabelled_entries"] += len(c["unlabelled"])
             if not c["candidates"]:
                 counts[f"{corpus}:no_candidate"] += 1
@@ -360,10 +393,9 @@ def build_items(groups: dict, vocab, labels) -> tuple[list[dict], dict]:
             items.append(dict(corpus=corpus, path=wb.PATHS[corpus], clip_id=r["sign"], signer=signer, state_key=key,
                               state_sha256=sha, caption=r["text"], candidates=[list(x) for x in c["candidates"]],
                               **extra))
+        caps = [[tuple(x) for x in it["candidates"]] for it in items]
         for k, it in enumerate(items):
-            own = {lb for _, lb in it["candidates"]}
-            nxt = items[(k + 1) % len(items)]["candidates"] if len(items) > 1 else []
-            it["null_candidates"] = [list(x) for x in nxt if x[1] not in own]
+            it["null_candidates"] = [list(x) for x in wb.control_candidates(caps, k)]
         out[corpus] = items
         counts[f"{corpus}:items"] = len(items)
         counts[f"{corpus}:candidates"] = sum(len(i["candidates"]) for i in items)
@@ -395,8 +427,11 @@ def plan_main(args) -> int:
     yt = youtube_records(manifest, args.smoke or args.youtube, args.per_channel) if (args.youtube or args.smoke) else []
     groups[wb.YOUTUBE] = [(r, r["continuous"]["state_key"], r["continuous"]["state_sha256"],
                            f"yt:{r['source']['channel_id']}") for r in yt]
+    from round20_lib import text_key, validation_pool
+    excluded_texts = {text_key(r["text"]) for r in validation_pool(manifest)}
     del manifest
-    items, counts = build_items(groups, vocab, labels)
+    items, counts = build_items(groups, vocab, labels, excluded_texts=excluded_texts)
+    counts["evaluation_texts"] = len(excluded_texts)
     counts["how2sign_without_monocular"] = len(h2s) - len(groups[wb.H2S_MONOCULAR])     # no span on either path
     counts["how2sign_two_view_carried"] = sum(1 for it in items if it.get("two_view"))
     plan = dict(kind="word-bank-plan", bank_version=wb.BANK_VERSION, mix=dict(key=EVAL_MIX, sha256=EVAL_MIX_SHA),
@@ -535,7 +570,12 @@ def settings_of(plan_raw: bytes, gate, gate_info, grid, device) -> dict:
 
 # ---- merge ----------------------------------------------------------------------------------------------------------
 
+BANK_RULE_FILE = "reports/word_bank_bank_rule.md"
+
+
 def merge_main(args) -> int:
+    if sha256((ROOT / BANK_RULE_FILE).read_bytes()) != wt.BANK_RULE_SHA256:
+        raise SystemExit(f"{BANK_RULE_FILE} is not the declared amendment")
     out, dest = Path(args.out_dir), Path(args.dest or args.out_dir)
     if (dest / "verdict.json").exists():
         raise SystemExit("verdict.json exists: the bank is merged once")
@@ -556,10 +596,16 @@ def merge_main(args) -> int:
         raise SystemExit("the shards ran with different settings")
     if sum(s["items"] for s in summaries) != len(plan["items"]):
         raise SystemExit("the shards do not cover the plan")
-    checked = wb.check_bank(records)
+    wb.check_bank(records)
     counts = collections.Counter()
     for s in summaries:
         counts.update(s["counts"])
+    verdicts = wt.corpus_verdicts(counts)             # the amendment: per-corpus void on the bank's own control
+    void_corpora = {c for v in verdicts.values() if v["void"] for c in v["excludes"]}
+    excluded = collections.Counter(r["corpus"] for r in records if r["corpus"] in void_corpora)
+    records = [r for r in records if r["corpus"] not in void_corpora]
+    checked = wb.check_bank(records)
+    all_void = all(v["void"] for v in verdicts.values())
     per = collections.Counter((r["corpus"], r["word"]) for r in records)
     by_corpus = {}
     for c in wb.BANK_CORPORA:
@@ -574,17 +620,20 @@ def merge_main(args) -> int:
                  by_corpus=by_corpus, words=len(words), words_with_5=sum(v >= 5 for v in words.values()),
                  greedy_assignments=counts.get("greedy", 0),
                  durations=wt.duration_stats(records)["overall"],
-                 failed=sum(len(s["failed"]) for s in summaries))
+                 failed=sum(len(s["failed"]) for s in summaries), corpus_verdicts=verdicts,
+                 excluded_void=dict(excluded), bank_rule_sha256=wt.BANK_RULE_SHA256,
+                 dropped_evaluation_text={c: counts.get(f"{c}:dropped_evaluation_text", 0) for c in wb.BANK_CORPORA})
     body = "".join(json.dumps(r, sort_keys=True) + "\n" for r in records).encode()
     dest.mkdir(parents=True, exist_ok=True)
     (dest / "bank.jsonl").write_bytes(body)
     index["bank_sha256"] = sha256(body)
     (dest / "index.json").write_bytes(json.dumps(index, indent=1, sort_keys=True).encode())
-    verdict = dict(complete=True, records=index["records"], bank_sha256=index["bank_sha256"],
-                   index_sha256=sha256((dest / "index.json").read_bytes()), failed=index["failed"])
+    verdict = dict(complete=not all_void, void=all_void, records=index["records"], bank_sha256=index["bank_sha256"],
+                   index_sha256=sha256((dest / "index.json").read_bytes()), failed=index["failed"],
+                   void_groups=sorted(g for g, v in verdicts.items() if v["void"]), bank_rule_sha256=wt.BANK_RULE_SHA256)
     (dest / "verdict.json").write_bytes(json.dumps(verdict, indent=1, sort_keys=True).encode())
-    print(json.dumps(dict(records=index["records"], clips=index["clips"], words=index["words"],
-                          failed=index["failed"])), flush=True)
+    print(json.dumps(dict(records=index["records"], clips=index["clips"], words=index["words"], failed=index["failed"],
+                          void_groups=verdict["void_groups"], complete=verdict["complete"])), flush=True)
     return 0
 
 
@@ -713,8 +762,7 @@ def validation_reads(store, utterances, labels, vocab, cache: Path, model, devic
     for k, u in enumerate(utterances):
         cands = caps[k]
         unl = len(wb.caption_candidates(u["english"], vocab, lab)["unlabelled"])
-        own = {lb for _, lb in cands}
-        null = [x for x in caps[(k + 1) % len(caps)] if x[1] not in own] if len(caps) > 1 else []
+        null = wb.control_candidates(caps, k)
         bag = sorted({t[0] for t in u["truth"]})
         keep = sorted({label_index[x] for _, x in cands + null} | {label_index[x] for x in bag} or {0})
         path = cache / f"{u['state_sha256'][:24]}-{tag}-{sha256(str(keep).encode())[:8]}.npz"

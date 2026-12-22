@@ -71,6 +71,18 @@ the centre of a sign of that label: report-only, a looser localisation read). ``
     return rows
 
 
+Z95 = 1.959963984540054
+
+
+def wilson(k: int, n: int, z: float = Z95) -> list[float] | None:
+    """The Wilson score interval of ``k`` successes in ``n`` trials (None without trials)."""
+    if n <= 0:
+        return None
+    p, d = k / n, 1 + z * z / n
+    c, h = (p + z * z / (2 * n)) / d, z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return [round(max(c - h, 0.), 4), round(min(c + h, 1.), 4)]
+
+
 def _ratio(num: np.ndarray, den: np.ndarray) -> float | None:
     d = float(den.sum())
     return float(num.sum()) / d if d else None
@@ -82,10 +94,11 @@ def summarise(clip_rows: Sequence[Sequence[dict]], *, boot: int = 1000, seed: in
     e = np.array([sum(r["emitted"] for r in rows) for rows in clip_rows], dtype=float)
     p = np.array([sum(r["present"] for r in rows) for rows in clip_rows], dtype=float)
     k = np.array([len(rows) for rows in clip_rows], dtype=float)
+    hits = int(sum(r.get("centre_hit", False) for rows in clip_rows for r in rows))
     out = dict(clips=len(clip_rows), candidates=int(k.sum()), present=int(p.sum()), emitted=int(e.sum()),
                correct=int(c.sum()), precision=_ratio(c, e), recall=_ratio(c, p),
-               precision_centre=_ratio(np.array([sum(r.get("centre_hit", False) for r in rows) for rows in clip_rows],
-                                               dtype=float), e),
+               precision_centre=hits / e.sum() if e.sum() else None, centre_hits=hits,
+               precision_centre_ci95=wilson(hits, int(e.sum())),
                emitted_absent=int(sum(r["emitted"] and not r["present"] for rows in clip_rows for r in rows)),
                emitted_mislocated=int(sum(r["emitted"] and r["present"] and not r["correct"]
                                           for rows in clip_rows for r in rows)))
@@ -132,6 +145,30 @@ def choose_gate(table: Sequence[Mapping], *, min_precision: float = RULE["min_pr
     if not ok:
         return None
     return max(ok, key=lambda r: (r["recall"] or 0., r["precision"], strict(r["gate"])))
+
+
+#: The amendment (reports/word_bank_bank_rule.md, 2026-12-22T20:52:36Z): per-corpus void at merge.
+BANK_RULE = dict(max_control_ratio=.25)
+BANK_RULE_SHA256 = "81d383acf1f972accb37881654806d3840f17dfa5e41940b59c7804709707dcf"
+#: Each judged corpus: the spotted corpus whose control is read, and the corpora its void excludes.
+BANK_GROUPS = {"how2sign": ("how2sign-video-estimate-v1", ("how2sign-video-estimate-v1", "how2sign-two-view-text-v1")),
+               "youtube": ("youtube-asl-v1", ("youtube-asl-v1",))}
+
+
+def corpus_verdicts(counts: Mapping[str, float], *, max_control_ratio: float = BANK_RULE["max_control_ratio"]) -> dict:
+    """The amendment's per-corpus verdicts from a bank run's counts (``<corpus>:records``, ``:candidates``,
+    ``:null_emitted``, ``:null_candidates``): own rate, control rate, control ratio, and void when the ratio is above
+    ``max_control_ratio`` or undefined. A group with no clip in the run is ``absent`` (and void)."""
+    out = {}
+    for group, (corpus, excludes) in BANK_GROUPS.items():
+        g = lambda k: float(counts.get(f"{corpus}:{k}", 0))          # noqa: E731
+        own = g("records") / g("candidates") if g("candidates") else None
+        ctl = g("null_emitted") / g("null_candidates") if g("null_candidates") else None
+        ratio = None if not own or ctl is None else ctl / own
+        out[group] = dict(corpus=corpus, excludes=list(excludes), clips=int(g("clips")), own_rate=own,
+                          control_rate=ctl, control_ratio=ratio, absent=not g("clips"),
+                          void=ratio is None or ratio > max_control_ratio)
+    return out
 
 
 #: The declared rule (reports/word_bank_gate_rule.md, 2026-12-22T19:50:29Z): dev choice and report-half void floors.
@@ -212,7 +249,8 @@ def neighbour_gaps(records: Sequence[Mapping]) -> list[dict]:
 def duration_stats(records: Sequence[Mapping], isolated_seconds: Mapping[str, float] | None = None, *,
                    min_n: int = 3) -> dict:
     """Per word (``min_n`` instances or more): core seconds and neighbour gaps (``neighbour_gaps``), the isolated
-    corpora's typical seconds and the ratio in context / isolated; overall: the same pooled, and the join share
+    corpora's typical seconds (the whole trimmed isolated clip, rest included: not a sign core) and the ratio
+    ``in_context_core_over_isolated_clip``; overall: the same pooled, and the join share
     gap / (gap + core) over adjacent banked pairs (the composition fixes 38%)."""
     rows = neighbour_gaps(records)
     words: dict[str, list[dict]] = {}
@@ -227,15 +265,16 @@ def duration_stats(records: Sequence[Mapping], isolated_seconds: Mapping[str, fl
         per[w] = dict(core=core, gap_before=_q([r["gap_before"] for r in rs if r["gap_before"] is not None]),
                       gap_after=_q([r["gap_after"] for r in rs if r["gap_after"] is not None]),
                       isolated_seconds=None if iso is None else round(float(iso), 4),
-                      in_context_over_isolated=None if not iso else round(core["median"] / float(iso), 4))
+                      in_context_core_over_isolated_clip=None if not iso else round(core["median"] / float(iso), 4))
     pairs = [(r["gap_after"], r["core_seconds"]) for r in rows if r["gap_after"] is not None]
     shares = [g / (g + c) for g, c in pairs if g + c > 0]
-    ratios = [v["in_context_over_isolated"] for v in per.values() if v["in_context_over_isolated"] is not None]
+    ratios = [v["in_context_core_over_isolated_clip"] for v in per.values()
+              if v["in_context_core_over_isolated_clip"] is not None]
     overall = dict(records=len(rows), words=len(words), words_reported=len(per),
                    core=_q([r["core_seconds"] for r in rows]),
                    gap=_q([r["gap_after"] for r in rows if r["gap_after"] is not None]),
                    join_share=_q(shares),
-                   in_context_over_isolated=_q(ratios))
+                   in_context_core_over_isolated_clip=_q(ratios))
     return dict(words=per, overall=overall, min_n=min_n)
 
 
@@ -247,8 +286,9 @@ def gloss_timing_stats(utterances: Sequence[Mapping], *, label_entries: Mapping[
     [(gloss, label or None, start frame, end frame)]}`` (inclusive frames, the annotation's own rate). Per sign: core
     seconds (end - start + 1) / fps, and the gap to the previous and next annotated sign of its utterance (start of
     the next - end - 1, in seconds; negative when annotations overlap, kept as measured). Pooled per Sign Bank gloss,
-    per selector label (with ``label_entries``: the vocabulary entries that map to it, and their isolated typical
-    seconds), and overall with the join share gap / (gap + core) over adjacent pairs."""
+    per selector label (with ``label_entries``: the vocabulary entries that map to it, their isolated typical seconds
+    (the whole trimmed isolated clip, not its sign core) and ``in_context_core_over_isolated_clip``, an annotated core
+    against a whole clip, below 1 by construction), and overall with the join share gap / (gap + core) over adjacent pairs."""
     by_gloss: dict[str, list] = {}
     by_label: dict[str, list] = {}
     cores, gaps, shares = [], [], []
@@ -287,7 +327,8 @@ def gloss_timing_stats(utterances: Sequence[Mapping], *, label_entries: Mapping[
             iso = {e: round(float(isolated_seconds[e]), 4) for e in entries if e in isolated_seconds}
             out["isolated_seconds"] = iso
             if iso:
-                out["in_context_over_isolated"] = round(out["core"]["median"] / float(np.median(list(iso.values()))), 4)
+                out["in_context_core_over_isolated_clip"] = round(
+                    out["core"]["median"] / float(np.median(list(iso.values()))), 4)
         labels[lab] = out
     return dict(min_n=min_n, utterances=len(utterances),
                 overall=dict(signs=len(cores), core=_q(cores), gap=_q(gaps), join_share=_q(shares),
@@ -310,17 +351,25 @@ def label_entries(vocab: Iterable[str], labels) -> dict[str, list[str]]:
 # ---- exemplars ------------------------------------------------------------------------------------------------------
 
 def exemplar_index(records: Iterable[Mapping], *, per_word: int = 5, exclude_signers=EVALUATION_SIGNERS,
-                   exclude_clips: Iterable[str] = (), min_score: float | None = None) -> dict[str, list[dict]]:
+                   exclude_clips: Iterable[str] = (), exclude_caption_shas: Iterable[str] = (),
+                   min_score: float | None = None, counts: dict | None = None) -> dict[str, list[dict]]:
     """{word: up to ``per_word`` records}: within a word, signers take turns (each signer's best first, signers in
     order of their best), best score first within a signer (ties: margin, clip, frame). A record from an evaluation
-    signer raises (it should never have been banked); ``exclude_clips`` (a target sentence's own clip) are skipped."""
-    excluded = set(exclude_clips)
+    signer raises (it should never have been banked); ``exclude_clips`` (a target sentence's own clip) and records
+    whose ``caption_sha`` is in ``exclude_caption_shas`` (evaluation texts) are skipped and counted in ``counts``."""
+    excluded, shas = set(exclude_clips), set(exclude_caption_shas)
+    counts = {} if counts is None else counts
+    for k in ("excluded_clip", "excluded_caption", "below_score"):
+        counts.setdefault(k, 0)
     by_word: dict[str, dict[str, list[dict]]] = {}
     for r in records:
         r = validate_record(r)
         if r["signer"] in exclude_signers:
             raise SignerRefused(f"{r['clip_id']}: signer {r['signer']} is an evaluation signer")
-        if r["clip_id"] in excluded or (min_score is not None and r["score"] < min_score):
+        why = ("excluded_clip" if r["clip_id"] in excluded else "excluded_caption" if r["caption_sha"] in shas else
+               "below_score" if min_score is not None and r["score"] < min_score else None)
+        if why:
+            counts[why] += 1
             continue
         by_word.setdefault(r["word"], {}).setdefault(r["signer"], []).append(r)
     key = lambda r: (-r["score"], -r["margin"], r["clip_id"], r["start_frame"], r["path"])   # noqa: E731
@@ -345,13 +394,16 @@ def bank_coverage(words: Sequence[str], exemplars: Mapping[str, Sequence]) -> di
 
 
 def bank_material(job: Mapping, exemplars: Mapping[str, Sequence[Mapping]], load: Callable[[Mapping], object], *,
-                  pick: int = 0, context_frames: int = 0) -> dict:
+                  pick: int = 0, context_frames: int = 0, core_seconds: Mapping[str, float] | None = None) -> dict:
     """The material of one sentence from bank instances, in ``oracle_material``'s shape: ``{"mode": "oracle_stage2",
     "parts", "segments", "pieces"}``. Word k's piece is exemplar ``pick`` (mod the word's count) of
     ``exemplars[word]``: its clip (``load(record)``: the state at the record's fps, its hash checked by the loader) cut
     to the span with ``context_frames`` either side, the core ``lo``..``hi`` the span itself. With no context the
     render's lead-in and return hold the span's first and last frames (no neighbouring word leaks in). A word with no
-    instance raises ``KeyError``: diagnostics keep only fully covered sentences (``bank_coverage``)."""
+    instance raises ``KeyError``: diagnostics keep only fully covered sentences (``bank_coverage``).
+    ``core_seconds`` ({label: seconds}, the median in-context core from ASLLRP's gloss timings): spotted boundaries are
+    off, so a listed label's core is the span's centre frame +/- half that core (at least one frame, within the clip),
+    reason ``bank_centre``; an unlisted label keeps the spotted span."""
     from .compositional import parts_from_pieces, take_frames
     pieces, rows = [], []
     for w in job["words"]:
@@ -363,19 +415,24 @@ def bank_material(job: Mapping, exemplars: Mapping[str, Sequence[Mapping]], load
         T = len(state.timestamps)
         if rec["end_frame"] >= T:
             raise ValueError(f"{rec['clip_id']}: span ends at {rec['end_frame']}, the clip has {T} frames")
-        a = max(rec["start_frame"] - context_frames, 0)
-        b = min(rec["end_frame"] + context_frames, T - 1)
+        lo, hi, reason = rec["start_frame"], rec["end_frame"], "bank"
+        if core_seconds and rec["label"] in core_seconds:
+            n = max(int(round(float(core_seconds[rec["label"]]) * float(rec["fps"]))), 1)
+            centre = (lo + hi) // 2
+            lo = min(max(centre - (n - 1) // 2, 0), max(T - n, 0))
+            hi, reason = min(lo + n - 1, T - 1), "bank_centre"
+        a = max(lo - context_frames, 0)
+        b = min(hi + context_frames, T - 1)
         cut = take_frames(state, np.arange(a, b + 1))
-        piece = dict(state=cut, lo=rec["start_frame"] - a, hi=rec["end_frame"] - a, side=None, whole=False,
-                     reason="bank")
+        piece = dict(state=cut, lo=lo - a, hi=hi - a, side=None, whole=False, reason=reason)
         pieces.append(piece)
         rows.append(dict(word=w, frames=len(cut.timestamps), sign=rec["clip_id"], corpus=rec["corpus"],
-                         path=rec["path"], signer=rec["signer"], lo=piece["lo"], hi=piece["hi"], reason="bank",
+                         path=rec["path"], signer=rec["signer"], lo=piece["lo"], hi=piece["hi"], reason=reason,
                          start_frame=rec["start_frame"], end_frame=rec["end_frame"], score=rec["score"]))
     return dict(mode="oracle_stage2", parts=parts_from_pieces(pieces), segments=rows, pieces=pieces)
 
 
-__all__ = ["IOU", "split_half", "score_clip", "summarise", "per_word", "RULE", "choose_gate", "DECLARED_RULE",
+__all__ = ["Z95", "wilson", "BANK_RULE", "BANK_RULE_SHA256", "BANK_GROUPS", "corpus_verdicts", "IOU", "split_half", "score_clip", "summarise", "per_word", "RULE", "choose_gate", "DECLARED_RULE",
            "DECLARED_RULE_SHA256", "rates", "choose_declared", "void_verdict", "gloss_timing_stats", "label_entries",
            "neighbour_gaps",
            "duration_stats", "exemplar_index", "bank_coverage", "bank_material"]

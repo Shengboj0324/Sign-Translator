@@ -395,7 +395,7 @@ def test_duration_stats_cores_gaps_and_join_share():
     assert rows[("clip-1", "cat")]["gap_before"] == 6 / 24 and rows[("clip-1", "cat")]["gap_after"] is None
     st = wt.duration_stats(recs, {"dog": 1.}, min_n=2)
     assert set(st["words"]) == {"dog"} and st["words"]["dog"]["core"]["median"] == pytest.approx((.5 + .25) / 2)
-    assert st["words"]["dog"]["in_context_over_isolated"] == pytest.approx(.375)
+    assert st["words"]["dog"]["in_context_core_over_isolated_clip"] == pytest.approx(.375)
     assert st["overall"]["join_share"]["median"] == pytest.approx(.25 / .75, abs=1e-4)
 
 
@@ -494,6 +494,11 @@ def collections_count(rs):
 
 # ---- the pod script: run and merge on a local store, stub selector --------------------------------------------------------
 
+def sourced(state, sha):
+    """``state`` with its body channel naming ``sha`` as its source (as the triangulation writes it)."""
+    return replace(state, channels=dict(state.channels, body=replace(state.channels["body"], source_sha256=sha)))
+
+
 def clocked(state, fps, t0=0.):
     n = len(state.timestamps)
     return replace(state, timestamps=t0 + np.arange(n, dtype=np.float64) / fps)
@@ -513,10 +518,9 @@ def local_bank(tmp_path, monkeypatch):
         store.put(f"states/{name}.npz", p.read_bytes())
         return f"states/{name}.npz", sha
     mono = clocked(full_state(0, frames=90, offset=0.), 30., t0=1.25)            # a 30 fps one-camera clip
-    two = job.cut(mono, 10, 70)                                                 # its two-camera slice (same clock)
     items = []
     mk, ms = put("mono", mono)
-    tk, ts = put("two", two)
+    tk, ts = put("two", sourced(job.cut(mono, 10, 70), ms))                    # its two-camera slice (same clock)
     items.append(dict(index=0, corpus=wb.H2S_MONOCULAR, path="one-camera", clip_id="clip0", signer="c02", state_key=mk,
                       state_sha256=ms, two_view=dict(state_key=tk, state_sha256=ts)))
     yk, ys = put("yt", full_state(2, frames=72, offset=2.))
@@ -661,7 +665,7 @@ def test_slices_and_carried_spans_keep_the_clock():
 
 def test_misaligned_or_mismatched_paths_are_refused():
     mono = clocked(full_state(0, frames=90, offset=0.), 30.)
-    two = job.cut(mono, 10, 70)
+    two = sourced(job.cut(mono, 10, 70), SHA)
     shifted = replace(two, timestamps=two.timestamps + .005)
     with pytest.raises(wb.AlignmentRefused):
         wb.slice_start(mono.timestamps, shifted.timestamps)
@@ -676,7 +680,7 @@ def test_misaligned_or_mismatched_paths_are_refused():
     # the run's own check: a two-camera clip on another rate, or not a slice, never yields records
     from signtranslator.pose.resample import resample_motion
     c = wb.Candidate("cat", "CAT", 10, 20, -.1, 1., 1.)
-    item = dict(clip_id="x", signer="c02", caption="cat", two_view=dict(state_sha256=SHA))
+    item = dict(clip_id="x", signer="c02", caption="cat", state_sha256=SHA, two_view=dict(state_sha256="b" * 64))
     m24 = resample_motion(mono, 24.)
     recs, dropped = job.carry_two_view(item, m24, mono.timestamps, resample_motion(two, 24.), two.timestamps, [c])
     assert len(recs) + dropped == 1
@@ -684,6 +688,18 @@ def test_misaligned_or_mismatched_paths_are_refused():
         job.carry_two_view(item, m24, mono.timestamps, resample_motion(shifted, 24.), shifted.timestamps, [c])
     with pytest.raises(wb.AlignmentRefused):
         job.carry_two_view(item, m24, mono.timestamps, two, two.timestamps, [c])     # not resampled: 30 fps
+    with pytest.raises(wb.AlignmentRefused):                                   # triangulated from another state
+        job.carry_two_view(dict(item, state_sha256="c" * 64), m24, mono.timestamps, resample_motion(two, 24.),
+                           two.timestamps, [c])
+    with pytest.raises(wb.AlignmentRefused):                                   # the two-camera clip names another source
+        job.carry_two_view(item, m24, mono.timestamps, resample_motion(sourced(two, "d" * 64), 24.), two.timestamps, [c])
+    # a two-camera clip resampled to 25 fps whose length its clock also allows at 24: only the rate check refuses it
+    short = sourced(job.cut(mono, 10, 30), SHA)
+    at25 = resample_motion(short, 25.)
+    expect24 = int(np.floor((short.timestamps[-1] - short.timestamps[0]) * 24 + 1e-6)) + 1
+    assert abs(len(at25.timestamps) - expect24) <= 1
+    with pytest.raises(wb.AlignmentRefused, match="fps"):
+        job.carry_two_view(item, m24, mono.timestamps, at25, short.timestamps, [c])
     other = clocked(full_state(0, frames=60, offset=0.), 25., t0=float(mono.timestamps[10]))
     with pytest.raises(wb.AlignmentRefused):
         job.carry_two_view(item, m24, mono.timestamps, resample_motion(other, 24.), other.timestamps, [c])
@@ -699,7 +715,7 @@ def test_gloss_timing_stats_cores_gaps_and_vocabulary_labels():
     dog = st["labels"]["DOG"]
     assert dog["n"] == 3 and dog["core"]["median"] == pytest.approx(.3)              # 9/30, 6/30, 18/60
     assert dog["gap_after"]["n"] == 2 and dog["gap_before"]["n"] == 1
-    assert dog["entries"] == ["dog", "dogs"] and dog["in_context_over_isolated"] == pytest.approx(.3 / .9, abs=1e-3)
+    assert dog["entries"] == ["dog", "dogs"] and dog["in_context_core_over_isolated_clip"] == pytest.approx(.3 / .9, abs=1e-3)
     assert "CAT" not in st["labels"] and "DOG" in st["glosses"] and "ns-fs-ANN" not in st["glosses"]
     o = st["overall"]
     assert o["signs"] == 5 and o["overlapping_pairs"] == 1 and o["gap"]["n"] == 3   # 5/30, 4/30, -8/60
@@ -767,3 +783,222 @@ def test_centre_hits_are_reported_beside_iou():
     assert not rows[0]["correct"] and rows[0]["centre_hit"]
     s = wt.summarise([rows], boot=0)
     assert s["precision"] == 0. and s["precision_centre"] == 1.
+
+
+# ---- review fixes ---------------------------------------------------------------------------------------------------
+
+def test_wilson_interval_for_centre_containment():
+    assert wt.wilson(372, 485) == [.7274, .8024]                    # the report half's 372 / 485: lower bound < 0.75
+    assert wt.wilson(0, 0) is None and wt.wilson(5, 5)[1] == 1. and wt.wilson(0, 5)[0] == 0.
+    rows = [wt.score_clip([("A", 0., .5)], [("A", .3, .4)], ["A"]), wt.score_clip([("A", 0., .1)], [("A", .3, .4)], ["A"])]
+    s = wt.summarise(rows, boot=0)
+    assert s["centre_hits"] == 1 and s["precision_centre"] == .5 and s["precision_centre_ci95"] == wt.wilson(1, 2)
+
+
+def test_centre_hit_boundaries_have_no_tolerance():
+    def hit(a, b):
+        return wt.score_clip([("A", a, b)], [("A", 1., 2.)], ["A"])[0]["centre_hit"]
+    assert hit(1.5, 1.6) and hit(1.4, 1.5 + 1e-12)                  # the centre 1.5 on the start, inside the end
+    assert not hit(1.4, 1.5) and not hit(1.5 + 1e-9, 2.)            # half-open: an end on the centre misses
+
+
+def verdict_counts(h2s_own, h2s_ctl, yt_own, yt_ctl):
+    c = {}
+    for corpus, (rec, cand), (ne, nc) in ((wb.H2S_MONOCULAR, h2s_own, h2s_ctl), (wb.YOUTUBE, yt_own, yt_ctl)):
+        c.update({f"{corpus}:records": rec, f"{corpus}:candidates": cand, f"{corpus}:null_emitted": ne,
+                  f"{corpus}:null_candidates": nc, f"{corpus}:clips": 10})
+    return c
+
+
+def test_corpus_verdicts_follow_the_amendment():
+    v = wt.corpus_verdicts(verdict_counts((25, 100), (25, 400), (10, 100), (3, 100)))
+    assert v["how2sign"]["control_ratio"] == pytest.approx(.25) and not v["how2sign"]["void"]       # exactly 1/4: kept
+    assert v["youtube"]["control_ratio"] == pytest.approx(.3) and v["youtube"]["void"]
+    assert set(v["how2sign"]["excludes"]) == {wb.H2S_MONOCULAR, wb.H2S_TWO_VIEW}
+    v = wt.corpus_verdicts(verdict_counts((0, 100), (0, 100), (10, 100), (0, 100)))
+    assert v["how2sign"]["void"] and v["how2sign"]["control_ratio"] is None and not v["youtube"]["void"]
+    v = wt.corpus_verdicts({})
+    assert v["how2sign"]["absent"] and v["how2sign"]["void"] and v["youtube"]["void"]
+
+
+def test_the_amendment_file_is_pinned():
+    assert job.sha256((ROOT / job.BANK_RULE_FILE).read_bytes()) == wt.BANK_RULE_SHA256
+
+
+@pytest.mark.parametrize("void", ["how2sign", "youtube", "both", "none"])
+def test_merge_voids_corpora_by_their_own_control(local_bank, monkeypatch, void):
+    store, plan, tmp = local_bank
+    out = tmp / "out"
+    common = ["--store", f"dir:{tmp / 'store'}"]
+    real = wt.corpus_verdicts
+
+    def forced(counts, **kw):
+        v = real(counts, **kw)
+        for g in v:
+            v[g]["void"] = void in (g, "both")
+        return v
+    monkeypatch.setattr(wt, "corpus_verdicts", forced)
+    job.main(common + ["run", "--plan", str(plan), "--shard", "0", "--shards", "1", "--out-dir", str(out), "--gate=-1.5,0"])
+    job.main(common + ["merge", "--plan", str(plan), "--out-dir", str(out), "--dest", str(tmp / "f"), "--shards", "1"])
+    recs = [json.loads(x) for x in (tmp / "f" / "bank.jsonl").read_text().splitlines()]
+    corpora = {r["corpus"] for r in recs}
+    verdict = json.loads((tmp / "f" / "verdict.json").read_text())
+    assert verdict["bank_rule_sha256"] == wt.BANK_RULE_SHA256
+    if void == "both":
+        assert recs == [] and verdict["complete"] is False and verdict["void"] is True
+    else:
+        assert verdict["complete"] is True and verdict["void"] is False
+        if void == "how2sign":
+            assert corpora == {wb.YOUTUBE}
+        elif void == "youtube":
+            assert corpora == {wb.H2S_MONOCULAR, wb.H2S_TWO_VIEW}
+        else:
+            assert corpora == {wb.H2S_MONOCULAR, wb.H2S_TWO_VIEW, wb.YOUTUBE}
+    index = json.loads((tmp / "f" / "index.json").read_text())
+    assert set(index["corpus_verdicts"]) == {"how2sign", "youtube"}
+
+
+def test_merge_refuses_without_the_declared_amendment(local_bank, monkeypatch):
+    store, plan, tmp = local_bank
+    monkeypatch.setattr(wt, "BANK_RULE_SHA256", "0" * 64)
+    with pytest.raises(SystemExit):
+        job.main(["--store", f"dir:{tmp / 'store'}", "merge", "--plan", str(plan), "--out-dir", str(tmp), "--shards", "1"])
+
+
+def test_evaluation_texts_are_dropped_and_counted():
+    vocab = {"dog": 1., "run": 1.}
+    rows = [(h2s("x1", "c02", text="The dog runs!"), "k1", SHA, "c02"), (h2s("x2", "c02", text="A dog."), "k2", SHA, "c02")]
+    import scripts.round20_lib as lib
+    items, counts = job.build_items({wb.H2S_MONOCULAR: rows}, vocab, ["DOG", "RUN"],
+                                    excluded_texts={lib.text_key("the DOG runs")})
+    assert [it["clip_id"] for it in items] == ["x2"] and counts[f"{wb.H2S_MONOCULAR}:dropped_evaluation_text"] == 1
+
+
+def test_exemplars_exclude_evaluation_captions_and_count():
+    recs = [record(clip_id="a", caption_sha="1" * 64), record(clip_id="b"), record(clip_id="c", score=-9.)]
+    counts = {}
+    ix = wt.exemplar_index(recs, exclude_caption_shas={"1" * 64}, exclude_clips={"b"}, min_score=-5., counts=counts)
+    assert ix == {} and counts == dict(excluded_clip=1, excluded_caption=1, below_score=1)
+
+
+def test_control_candidates_drop_own_labels():
+    caps = [[("dog", "DOG"), ("run", "RUN")], [("dog", "DOG"), ("cat", "CAT")], [("sun", "SUN")]]
+    assert wb.control_candidates(caps, 0) == [("cat", "CAT")]
+    assert wb.control_candidates(caps, 2) == [("dog", "DOG"), ("run", "RUN")]
+    assert wb.control_candidates(caps[:1], 0) == []
+
+
+def test_youtube_draw_takes_only_train_records():
+    recs = [dict(corpus=wb.YOUTUBE, partition=p, sign=f"{p}{k}", text="dog", source=dict(channel_id=f"C{p}"),
+                 continuous=dict(state_key="s", state_sha256=SHA)) for p in ("monitor", "val", "test") for k in range(3)]
+    recs.append(dict(recs[0], corpus=wb.H2S_TWO_VIEW, partition="train", sign="h"))
+    assert job.youtube_records(dict(records=recs), 10, 10) == []
+    ok = dict(recs[0], partition="train", sign="t")
+    assert [r["sign"] for r in job.youtube_records(dict(records=recs + [ok]), 10, 10)] == ["t"]
+
+
+def test_bank_material_trims_to_the_centre_and_the_label_core():
+    clips = {"a": bank_state(1, 60)}
+    ex = {"cut": [record(word="cut", label="CUT", clip_id="a", start_frame=10, end_frame=29)]}
+    job_ = dict(words=["cut"])
+    m = wt.bank_material(job_, ex, lambda rec: clips[rec["clip_id"]], core_seconds={"CUT": .25})
+    p = m["pieces"][0]
+    assert (p["lo"], p["hi"]) == (0, 5) and len(p["state"].timestamps) == 6 and m["segments"][0]["reason"] == "bank_centre"
+    assert m["segments"][0]["lo"] == 0
+    edge = {"cut": [record(word="cut", label="CUT", clip_id="a", start_frame=57, end_frame=59)]}
+    q = wt.bank_material(job_, edge, lambda rec: clips[rec["clip_id"]], core_seconds={"CUT": 1.})["pieces"][0]
+    assert q["hi"] - q["lo"] + 1 == 24 and len(q["state"].timestamps) == 24      # kept inside the clip
+    keep = wt.bank_material(job_, ex, lambda rec: clips[rec["clip_id"]], core_seconds={"DOG": .25})["pieces"][0]
+    assert (keep["lo"], keep["hi"]) == (0, 19)
+
+
+def fake_asllrp_store(tmp_path, monkeypatch, *, ben_partition="test"):
+    from signtranslator.data.text_motion_dataset import DirectoryStore
+    store = DirectoryStore(tmp_path / "asllrp")
+    recs = []
+    for k, (src, part) in enumerate([("Cory_2013-1-1_sc1", "train"), ("Jonathan_2013-1-1_sc1", "val"),
+                                     ("4-Ben-Deaf-Speech", ben_partition)]):
+        recs.append(dict(sign=f"asllrp-continuous:{k}", partition=part, source=dict(source=src, utterance_video=f"{k}.mp4"),
+                         continuous=dict(state_key=f"states/{k}.npz", state_sha256=SHA, seconds=1.)))
+    raw = json.dumps(dict(records=recs)).encode()
+    store.put("m.json", raw)
+    monkeypatch.setattr(job, "ASLLRP_MANIFEST", ("m.json", job.sha256(raw)))
+    header = ("Main entry gloss label,Start frame of the sign video,End frame of the sign video,"
+              "Start frame of the containing utterance,End frame of the containing utterance,Utterance video filename,Hidden")
+    lines = [header] + [f"DOG,{u0 + 2},{u0 + 9},{u0},{u0 + 30},{k}.mp4,F" for k, u0 in ((0, 0), (1, 100), (2, 200))]
+    store.put("s.csv", "\n".join(lines).encode())
+    store.put("p.json", json.dumps(dict(pairs=[dict(utterance_video=f"{k}.mp4", english="the dog", partition=p)
+                                               for k, p in ((0, "train"), (1, "val"), (2, "test"))])).encode())
+    store.put("g.json", json.dumps(dict(mapping={"DOG": dict(method="exact", candidates=["DOG"])})).encode())
+    monkeypatch.setattr(job, "ASLLRP_CSV", "s.csv")
+    monkeypatch.setattr(job, "ASLLRP_PAIRS", "p.json")
+    monkeypatch.setattr(job, "GLOSS_MAP", "g.json")
+    return store
+
+
+@pytest.mark.parametrize("reader", ["utterances", "timings"])
+def test_asllrp_readers_take_train_and_val_only_and_refuse_ben_anywhere_else(tmp_path, monkeypatch, reader):
+    fn = job.asllrp_utterances if reader == "utterances" else job.asllrp_timings
+    store = fake_asllrp_store(tmp_path, monkeypatch)
+    out, _ = fn(store, ["DOG"])
+    assert [u["signer"] for u in out] == ["Cory", "Jonathan"]          # Ben's test record never selected
+    if reader == "timings":
+        assert out[0]["signs"] == [("DOG", "DOG", 2, 9)] and out[0]["fps"] == 30.
+    for part in ("train", "val"):
+        with pytest.raises(wb.SignerRefused):
+            fn(fake_asllrp_store(tmp_path / part, monkeypatch, ben_partition=part), ["DOG"])
+
+
+class CheckpointStore:
+    def __init__(self, payload):
+        self.payload = payload
+
+    def get(self, key):
+        if key.endswith("best.json"):
+            return json.dumps(dict(checkpoint_key=wb.SELECTOR_CHECKPOINT)).encode()
+        if key == wb.SELECTOR_CHECKPOINT:
+            return self.payload
+        raise KeyError(key)
+
+
+def test_the_selector_checkpoint_is_held_to_its_pinned_sha(tmp_path):
+    with pytest.raises(SystemExit, match="SHA-256"):
+        job.load_selector(CheckpointStore(b"not the checkpoint"))
+    cache = tmp_path / "c"
+    cache.mkdir()
+    (cache / "selector.pt").write_bytes(b"stale cache")                 # a wrong cached copy is refetched and refused
+    with pytest.raises(SystemExit, match="SHA-256"):
+        job.load_selector(CheckpointStore(b"still wrong"), cache=cache)
+
+
+def fake_tree(root, files):
+    for f, text in files.items():
+        (root / f).parent.mkdir(parents=True, exist_ok=True)
+        (root / f).write_text(text)
+
+
+def test_the_code_digest_covers_every_imported_module(tmp_path):
+    files = {f: f for f in job.CODE_FILES}
+    files.update({"signtranslator/generation/compositional.py": "a", "signtranslator/pose/resample.py": "b",
+                  "signtranslator/data/multichannel.py": "c", "signtranslator/generation/sign_recognizer.py": "d",
+                  "scripts/round20_lib.py": "e", "pyproject.toml": "f", "configs/x.json": "{}"})
+    fake_tree(tmp_path, files)
+    base = job.code_digest(tmp_path)
+    for f in files:
+        (tmp_path / f).write_text(files[f] + " ")
+        assert job.code_digest(tmp_path) != base, f
+        (tmp_path / f).write_text(files[f])
+    assert job.code_digest(tmp_path) == base
+    (tmp_path / "scripts/__pycache__").mkdir()
+    (tmp_path / "scripts/__pycache__/x.py").write_text("cache")       # caches are not code
+    assert job.code_digest(tmp_path) == base
+    (tmp_path / "scripts/new.py").write_text("")                      # a new module is code
+    assert job.code_digest(tmp_path) != base
+
+
+def test_the_digest_tree_is_the_tracked_tree():
+    git = subprocess.run(["git", "ls-files", *job.CODE_TREE, *job.CODE_TOP], cwd=ROOT, capture_output=True, text=True)
+    if git.returncode:
+        pytest.skip("not a git checkout")
+    tracked = sorted(f for f in git.stdout.split() if Path(f).suffix in job.CODE_SUFFIXES)
+    assert job.code_files() == tracked

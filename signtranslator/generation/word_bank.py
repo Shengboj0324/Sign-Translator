@@ -439,6 +439,15 @@ def check_rates(*rates: float, fps: float = FPS, tol: float = .01) -> None:
             raise AlignmentRefused(f"a clip runs at {r:.3f} fps, not {fps:g}")
 
 
+def control_candidates(caps: Sequence[Sequence], k: int) -> list:
+    """The other-sentence control of item ``k``: item k + 1's candidates (cyclic) whose labels are not item k's own.
+    ``caps``: each item's [(entry, label)]. The validation and the bank build it the same way."""
+    if len(caps) < 2:
+        return []
+    own = {lb for _, lb in caps[k]}
+    return [x for x in caps[(k + 1) % len(caps)] if x[1] not in own]
+
+
 # ---- records --------------------------------------------------------------------------------------------------------
 
 class OverlapRefused(ValueError):
@@ -513,4 +522,4 @@ __all__ = ["BANK_VERSION", "FPS", "SELECTOR_RUN", "SELECTOR_CHECKPOINT", "SELECT
            "H2S_BANK_SIGNERS", "EVALUATION_SIGNERS", "SignerRefused", "check_signer", "check_validation_signer",
            "entry_label", "caption_sha", "caption_candidates", "WindowGrid", "window_spans", "span_iou", "frames_iou",
            "compact_reads", "label_reads", "disjoint_matrix", "location_margins", "word_reads", "Gate", "Candidate", "word_candidates", "assign",
-           "segment", "AlignmentRefused", "slice_start", "carry_span", "check_rates", "OverlapRefused", "check_disjoint", "RECORD_KEYS", "bank_record", "validate_record", "check_bank"]
+           "segment", "control_candidates", "AlignmentRefused", "slice_start", "carry_span", "check_rates", "OverlapRefused", "check_disjoint", "RECORD_KEYS", "bank_record", "validate_record", "check_bank"]

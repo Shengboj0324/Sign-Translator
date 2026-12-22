@@ -10,7 +10,9 @@
 #
 # Request ONE NVIDIA L40S (`inputs` refuses any other type or count). EXPECT_CODE_SHA is `python scripts/word_bank.py code-digest` of the frozen bundle
 # the pod was given: a bundle whose code differs refuses to run. GATE_SHA pins the validation report ($D/validation/asllrp-v1.json) whose chosen gate
-# the bank uses; a report that chose no gate, was not chosen under the declared rule, or found the bank VOID stops the job. BUDGET_SECONDS (default 4 h) is checked before every shard.
+# the bank uses; a report that chose no gate, was not chosen under the declared rule, or found the bank VOID stops the job.
+# The merge applies reports/word_bank_bank_rule.md: How2Sign or YouTube whose own other-sentence control ratio exceeds 1/4 is void and excluded;
+# both void gives verdict.json complete=false, void=true. Captions that are How2Sign validation-pool texts (D20, C20, rater draw) are dropped. BUDGET_SECONDS (default 4 h) is checked before every shard.
 # Outputs are write-once under $D: plan.json, shards/, bank.jsonl, index.json and, last, verdict.json (its presence means the bank is complete).
 # A failure uploads the work so far to $D/partial/<UTC>/. Logs carry counts only (clips, records, failures, seconds). Ends with WORD-BANK-DONE <status>
 # (0 done, 1 failed, 2 the smoke stopped the job).
@@ -46,7 +48,12 @@ step() {
   return 0
 }
 alert() { step echo "ALERT $*" || true; }
-run() { step timeout -k 60 "$STEP_TIMEOUT" python $T "$@"; }
+# a step's timeout is STEP_TIMEOUT capped at what is left of BUDGET_SECONDS; none starts once the budget is spent
+run() {
+  local left=$(( BUDGET_SECONDS - ($(date +%s) - STARTED) ))
+  [ "$left" -gt 0 ] || { alert "the budget of $BUDGET_SECONDS s is spent"; return 1; }
+  step timeout -k 60 "$(( left < STEP_TIMEOUT ? left : STEP_TIMEOUT ))" python $T "$@"
+}
 
 guard() {
   local spent=$(( $(date +%s) - STARTED ))
