@@ -1,5 +1,7 @@
 # RC0 demo set
 
+*Two parts: the eight official-form demos rendered on 2026-12-21, then the RC0 v1 plan (not rendered).*
+
 There are eight sentences, rendered with the official configuration (`configs/rc0/official.json`, its earlier file `a2542a1a…`, before the pins were added) at commit 4ec2730.
 The machine-readable set is `configs/rc0/demo_set.json`, and the tool is `scripts/rc0_demo.py`.
 
@@ -80,3 +82,96 @@ row and recipe under `…/rc0-demo/new-2/generated-words/` (written once, with i
 
 **Timing.** Each sentence took 20–26 s end to end on the Mac, one at a time under `nice`. The one uncached word,
 *ticket*, took 39 s to generate on CPU on the first run, and was cached for the second.
+
+# RC0 v1 demo plan: official against candidate (not rendered)
+
+*Plan only, written 2026-12-23. Nothing below has been rendered. The candidate side runs only after the stacked read's
+stored verdict switches `rc0-candidate` on. Until then `--config rc0-candidate` falls back to the official form, so a
+pair would show the same video twice.*
+
+## Which sentences may be shown
+
+- **Only sentences written for this demo** (2026-12-23), plus *Where can I buy a train ticket?* from the set above
+  (`new-2`). None comes from a corpus.
+- **Not used:** the rater draw's 260 sentences, D20, C20, the reserve, and the stacked read's FLORES sentences. The six
+  D20 sentences above are not reused for RC0 v1.
+- **Check before rendering**, by normalised text (`round20_lib.text_key`), as `rc0_demo.py select` does:
+  - against D20 and the rater export's texts;
+  - against the stacked read's input set `round20/stacked-read/inputs/fresh-set.json`, opened only after its verdict
+    is stored.
+
+  C20 and the reserve are not opened. A sentence written for the demo can match one of them only by coincidence.
+- **Chosen to show what RC0 does and fails to do.** That means negation, questions, numbers, and failure and incomplete
+  cases, including one the meaning guard does not catch. The sentences were not chosen by how a render looks; none has
+  been rendered.
+
+## The ten pairs
+
+The planned words and the meaning guard's verdict below come from the official r10 vocabulary and the stored gate's
+fixes and admitted words, using this commit's code. They are text only: no model, no render, and no instrument. The
+candidate's verdict counts the NMM layer's scopes, so a headshake over the plan's signs can realise a negation. A
+render's own record is the authority; if it differs from this table, the record wins and the table is corrected.
+
+| id | Sentence | Shows | Official: words / guard | Candidate: words / guard |
+|---|---|---|---|---|
+| v1-01 | I don't have any money. | negation (*n't*) | ANY MONEY / **INCOMPLETE**: negation *don't* missing | NOT ANY MONEY / COMPLETE |
+| v1-02 | Please don't touch the stove. | negation in a request | PLEASE TOUCH / **INCOMPLETE**: negation *don't* missing | PLEASE NOT TOUCH / COMPLETE (*stove* dropped: not in the vocabulary) |
+| v1-03 | She can't come to the party tonight. | negated modal | SHE COME PARTY TONIGHT / **INCOMPLETE**: negation and modality *can't* missing | SHE NOT COME PARTY TONIGHT / **INCOMPLETE**: modality *can't* missing, negation uncertain |
+| v1-04 | Where can I buy a train ticket? | wh-question | WHERE CAN BUY TRAIN TICKET / COMPLETE | the same words, with the wh brows / COMPLETE |
+| v1-05 | Is the store open on Sunday? | yes/no question | STORE OPEN ON SUNDAY / COMPLETE | the same words, with the yes/no raise / COMPLETE |
+| v1-06 | I need 3 apples. | number (digit) | APPLE / **INCOMPLETE**: number *3* missing | THREE APPLE / COMPLETE (*need* dropped) |
+| v1-07 | The bus leaves at 7 o'clock. | number with a unit: failure | BUS LEAVE / **INCOMPLETE**: number *7* and unit *o'clock* missing | BUS LEAVE SEVEN / **INCOMPLETE**: unit *o'clock* missing |
+| v1-08 | We will have to wait for an hour. | modality: failure | WE WAIT FOR HOUR / **INCOMPLETE**: modality *have to* missing | the same / **INCOMPLETE** |
+| v1-09 | Why don't you sit down? | suggestion: the candidate's regression | WHY SIT DOWN / COMPLETE | WHY NOT SIT DOWN / **INCOMPLETE**: negation added from *don't* (a suggestion) |
+| v1-10 | My brother lives in Chicago. | dropped name: a failure the guard does not flag | MY BROTHER LIVE IN / COMPLETE (*Chicago* dropped) | the same / COMPLETE (*Chicago* dropped; names are not critical, and nothing is fingerspelled) |
+
+**What the pairs can and cannot show.**
+- Each pair differs only by the candidate's components:
+  - the finger filter (calmer fingers);
+  - the vocabulary fixes (NOT, digits, gated words);
+  - the NMM layer (headshake, question brows).
+- Words appear in English order on both sides, and pronouns are mostly dropped.
+- A pair shows what the plan carries. It cannot show whether a signer understands either video; no Deaf reader has seen
+  them.
+- v1-03, v1-07, v1-08, v1-09 and v1-10 are failures. They are shown on purpose and must not be dropped from any
+  published set.
+
+**Words not stored.** *ticket*, *Sunday*, *apple*, *bus* and *brother* are in no stored word cache. Each is generated on
+the Mac's CPU on first use, which takes about 30–40 s and is kept under `--work-dir`. *ticket* reproduces the archived
+`new-2` word. A CPU word is not bit-identical to a GPU one (section 6 of the model card).
+
+## Render commands (to run after the verdict; not run)
+
+```bash
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+DEMO=~/sign-translator-demos/rc0-v1           # local; keep at least 40 GB free (rc0_demo.MIN_FREE_GB)
+RC="nice -n 10 python scripts/rc_translate.py"
+
+# 0. Preflight: the candidate must be switched on (state only, no render). Stop if this exits 1.
+$RC "I don't have any money." --config rc0-candidate --no-render --state-out "$DEMO/preflight/s.state.npz"
+python -c "import json,sys; r=json.load(open('$DEMO/preflight/s.state.json')); sys.exit(0 if r['config'].get('switch',{}).get('on') else 1)"
+
+# 1. One pair per sentence: official (meaning guard on: the record changes, the video does not) and candidate
+pair() {   # pair ID "SENTENCE"
+  $RC "$2" --config rc0-official --meaning-guard --out "$DEMO/$1/official/avatar.mp4" --keep-frames
+  $RC "$2" --config rc0-candidate              --out "$DEMO/$1/candidate/avatar.mp4" --keep-frames
+}
+pair v1-01 "I don't have any money."
+pair v1-02 "Please don't touch the stove."
+pair v1-03 "She can't come to the party tonight."
+pair v1-04 "Where can I buy a train ticket?"
+pair v1-05 "Is the store open on Sunday?"
+pair v1-06 "I need 3 apples."
+pair v1-07 "The bus leaves at 7 o'clock."
+pair v1-08 "We will have to wait for an hour."
+pair v1-09 "Why don't you sit down?"
+pair v1-10 "My brother lives in Chicago."
+```
+
+Each command prints the record's path and then `<video>\tmeaning: <verdict>`. Each writes `avatar.json` (the record),
+`avatar.state.npz`, `avatar.meaning_trace.json` and `avatar.render/`. When the NMM layer draws a marker, the candidate
+also writes `avatar.state.face_baseline.json`. After the renders:
+- check that every candidate record has `config.switch.on` true;
+- check that every pair's words and guard verdicts match the table above, or correct the table;
+- store each `<id>/` write-once under a new R2 prefix (`round20/rc0-v1-demo/`), with an `INDEX.json` as for the set
+  above.

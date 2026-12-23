@@ -290,12 +290,20 @@ KEPT = ("exact", "fallback")          # compositional.KEPT
 
 
 def kept_token_spans(rows) -> list[tuple[str, int, int]]:
-    """(entry, first token, last token) of each kept row of a ``selection_details`` list, in English order."""
-    out, p = [], 0
+    """(entry, first token, last token) of each kept row of a ``selection_details`` list, in English order.
+
+    A row of ``vocabulary_expansion.expanded_selection`` that is a contraction's or number's later part has no tokens
+    of its own (``tokens == []``): it takes its source token's span, as ``meaning_trace.plan_from_rows`` does ("don't"
+    signed DO NOT: NOT on the token "don't"). Official rows always hold tokens, so their spans are unchanged."""
+    out, p, last = [], 0, None
     for r in rows:
         n = len(r["tokens"])
+        if n:
+            last = (p, p + n - 1)
+        elif r["kind"] in KEPT and last is None:
+            raise ValueError("a kept row without a source token")
         if r["kind"] in KEPT:
-            out.append((r["entry"], p, p + n - 1))
+            out.append((r["entry"], *last))
         p += n
     return out
 
