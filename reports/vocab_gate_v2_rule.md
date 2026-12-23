@@ -1,6 +1,6 @@
 # Vocabulary gate v2: rule for the G1 measurement of MUST
 
-**DRAFT, not declared** (written 2026-12-23 08:16 UTC; review fixes applied the same day). Prepared, not launched. Declaring it means stamping this paragraph `**Declared <time> UTC**`. The job's `V2_DECLARED` must then name the declaring commit, set in a later reviewed commit. Without both, a full run refuses.
+**Declared 2026-12-23 10:07 UTC** by the coordinator after two independent reviews (8891ade: go with fixes; c8ce41f: go) and before any v2 measurement. The job's `V2_DECLARED` names this declaring commit, set in a later commit; without it a full run refuses. (Written 2026-12-23 08:16 UTC; review fixes applied the same day.)
 
 Code: `scripts/vocab_gate_v2.py`, `runpod/fleet/vocab_gate_v2.sh`, tests `tests/test_vocab_gate_v2.py`. It is a GPU measurement, not a decision read: no back-translator, no sentence, no composed read.
 
