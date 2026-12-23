@@ -6,7 +6,9 @@
 
 **Selectors** (``SELECTORS``): ``official`` (``compositional.selection_details``, the rc_translate/round-15 path),
 ``official+nmm`` (the same plan with the NMM layer's scopes, ``nmm_layer.plan_scopes``), ``contractions``
-(``vocabulary_expansion.expanded_selection(..., contractions=True)``) and ``contractions+digits``.
+(``vocabulary_expansion.expanded_selection(..., contractions=True)``) and ``contractions+digits``; on request
+(``--selectors``) ``modality`` and ``contractions+modality`` (the modality mapping, ``map_modality``), whose output
+adds the items' state reasons and the modality rows by rule and label.
 
 **Texts.** Only non-evaluation text may be traced. ``--how2sign-train`` reads How2Sign's realigned *train* CSV and keeps
 signer groups c02 and c04 only (``measure_nmm_kinematics.eligible`` / ``check_rows``, by the fold plan's components):
@@ -34,7 +36,9 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 
-SELECTORS = ("official", "official+nmm", "contractions", "contractions+digits")
+SELECTORS = ("official", "official+nmm", "contractions", "contractions+digits", "modality", "contractions+modality")
+#: selectors run by default (the modality ones only on request: ``--selectors``)
+DEFAULT_SELECTORS = SELECTORS[:4]
 KIND = "meaning-trace-report-v1"
 
 
@@ -53,10 +57,14 @@ def plan_rows(text: str, vocab, selector: str):
         return expanded_selection(text, vocab, contractions=True), None
     if selector == "contractions+digits":
         return expanded_selection(text, vocab, contractions=True, digits=True), None
+    if selector == "modality":
+        return expanded_selection(text, vocab, modality=True), None
+    if selector == "contractions+modality":
+        return expanded_selection(text, vocab, contractions=True, modality=True), None
     raise ValueError(f"unknown selector {selector}")
 
 
-def summarise(texts, vocab, selectors=SELECTORS, examples: int = 0) -> dict:
+def summarise(texts, vocab, selectors=DEFAULT_SELECTORS, examples: int = 0) -> dict:
     """Counts per selector: item type x state, subtypes of negation, modality and number, the guard's verdicts, the
     critical items missing, conflicts, and the n't sentences (the audit's 5.5 measure: a sentence with an n't negation
     item, and whether every such negation is realised)."""
@@ -71,13 +79,20 @@ def summarise(texts, vocab, selectors=SELECTORS, examples: int = 0) -> dict:
         nt = collections.Counter(dict.fromkeys(("sentences", "all_realized", "any_missing", "any_uncertain"), 0))
         cells = collections.defaultdict(list)
         sentences_with_items = 0
+        reasons = collections.Counter()
+        mapping_rules = collections.Counter()
         for text in texts:
             rows, scopes = plan_rows(text, vocab, sel)
+            for r in rows:
+                if r.get("via") == "modality":
+                    mapping_rules[f"{r['rule']}:{r['entry']}" + ("" if r["mapped"] else ":identity")] += 1
             tr = mt.meaning_trace(text, rows, scopes=scopes, selector=sel)
             verdicts[tr["guard"]["status"]] += 1
             sentences_with_items += any(it["critical"] for it in tr["items"])
             for it in tr["items"]:
                 by_type[it["type"]][it["state"]] += 1
+                if it.get("state_reason"):
+                    reasons[f"{it['type']}:{it['state']}:{it['state_reason']}"] += 1
                 if it["type"] in ("negation", "modality", "number", "question"):
                     key = f"{it['type']}:{it['subtype']}" + (f":{it['reading']}" if it["type"] == "modality" else "")
                     by_subtype[key][it["state"]] += 1
@@ -99,6 +114,8 @@ def summarise(texts, vocab, selectors=SELECTORS, examples: int = 0) -> dict:
             subtypes={t: dict(sorted(c.items())) for t, c in sorted(by_subtype.items())},
             critical_missing=dict(sorted(missing_kinds.items())), conflicts=dict(sorted(conflicts.items())),
             nt_sentences=dict(sorted(nt.items())),
+            **({"state_reasons": dict(sorted(reasons.items())), "modality_rows": dict(sorted(mapping_rules.items()))}
+               if sel.endswith("modality") else {}),
             **({"examples": {f"{t}:{s}": v for (t, s), v in sorted(cells.items())}} if examples else {}))
     return out
 
@@ -139,7 +156,7 @@ def parse_args(argv=None):
     voc.add_argument("--vocab", type=Path, help="JSON object {entry: seconds} or list of entries")
     voc.add_argument("--vocab-from-config", type=Path, help="the configuration whose mix manifest gives the vocabulary (R2)")
     p.add_argument("--vocab-cache", type=Path, help="with --vocab-from-config: read it from here if present, else write it")
-    p.add_argument("--selectors", default=",".join(SELECTORS))
+    p.add_argument("--selectors", default=",".join(DEFAULT_SELECTORS), help=f"of {', '.join(SELECTORS)}")
     p.add_argument("--limit", type=int, default=0, help="first N distinct texts (a smoke)")
     p.add_argument("--examples", type=int, default=0, help="up to N example texts per critical (type, state) cell")
     p.add_argument("--output", type=Path, required=True)
