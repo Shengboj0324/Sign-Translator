@@ -13,22 +13,25 @@ candidate_v1, on every form but B):
 - ``B``: the official form at predicted timing (the stacked read's B);
 - ``B+F+Vt``: candidate_v1's words (gate v1's free fixes and admitted entries, no spelling) at the timed length: the decision arm;
 - ``B+F+V``: the same words at the official length (the stacked read's B+F+V, report only: what the timing changes);
-- ``B+F+Vt+M``: the modality mapping on the union of gates v1 and v2's targets, timed (report only).
+- ``B+F+Vt+M``: the modality mapping on the union of gates v1 and v2's targets, timed (report only);
+- ``B+F+t``: the official words at B+F+Vt's frames (report only: the timing without V's words).
 Each form's blank is the blank at that form's own length (``stacked_read.read_forms``): duration-matched per form and sentence.
 
 **Sentences** (``sentence-set``): OpenASL v1.0 captions outside every text and video the modality read excluded (``modality_read.EXCLUDED``,
 YouTube-ASL's and every project manifest's videos) and outside the modality read's 600 (set ``e1d6c3a8``), 3-40 tokens, one per normalised
 text, in the order of SHA-256('timed-vocab-read|' + clip id), at most 2 per video, the first ``SET_SENTENCES``. No arm filter: the pool-wide
-effect is the estimand.
+effect is the estimand. A second, separately pinned stratum (``draw_changed``, ``CHANGED_SENTENCES``) of captions V changes gives the
+changed-subset guard its power; it never enters the pooled primary.
 
 **Draws** 201-232 (the stacked read's), each draw's cache two pinned parts: the stacked read's stored cache (declared reuse: the same
 sampling code, recipe, seeds and entries) and this read's extra cache of every entry it lacks, built here. The modality read (stopped
 2026-12-23 19:48 UTC) is not used for caches. Five pods (``PODS``).
 
 **Verdict**: B+F+Vt against B, paired per draw and sentence; every bound the two-way bootstrap over the 32 draws and the set's videos
-(``modality_read.resamples``/``twoway``). Primary: likelihood margin over each form's own blank, non-inferiority at -0.015 nats; guards:
-sentence-specific margin, recogniser v2 spotting, BLEU, the wrist floor. Report only: B+F+V against B, B+F+Vt against B+F+V, B+F+Vt+M, and
-the density read.
+(``modality_read.resamples``/``twoway``). Primary (natural set): likelihood margin over each form's own blank, non-inferiority at -0.015
+nats; guards: the same margin on every sentence V changes (both strata) at -0.03 nats, sentence-specific margin, recogniser v2 spotting (own
+minus next-sentence recall), BLEU, the wrist floor. Report only: B+F+V against B, B+F+Vt against B+F+V, B+F+Vt+M, B+F+t, raw own and blank
+differences, and the density read.
 
     python scripts/timed_vocab_read.py derive --output-file F                    How2Sign c02/c04 train text only: the rule's derivation
     python scripts/timed_vocab_read.py motion-check --draws 201,202 --sentences 800 --output-file F    train sentences, motion only, no instrument
@@ -85,29 +88,47 @@ PER_VIDEO = 2
 MIN_TOKENS, MAX_TOKENS = M.MIN_TOKENS, M.MAX_TOKENS
 SET_KEY = f"{PREFIX}/inputs/fresh-set.json"
 SET_SHA = "790dc77ddc9eb8c08124e4aa32d7278bbf7248f6e1193ac6c14c2a6aa349ceca"   # `sentence-set`, built 2026-12-23 from the pinned inputs
+#: The changed stratum (S1 of the review): fresh OpenASL captions V changes, outside the natural set's sentences and videos, for the
+#: changed-subset guard only (never in the pooled primary).
+CHANGED_NAME = "openasl-v-changed"
+CHANGED_SALT = "timed-vocab-read|changed"
+CHANGED_SENTENCES = 370
+CHANGED_KEY = f"{PREFIX}/inputs/changed-set.json"
+CHANGED_SHA = "8620e2220ba760f2146d6678625ba682622d8aae6b8acc3b7b8bf16f470aabb6"   # `sentence-set`, built 2026-12-23 from the pinned inputs
+STRATA = ("natural", "changed")
 # ---- forms ---------------------------------------------------------------------------------------------------------------------
-FORMS = ("B", "B+F+V", "B+F+Vt", "B+F+Vt+M")
+FORMS = ("B", "B+F+V", "B+F+Vt", "B+F+Vt+M", "B+F+t")
 DECISION = ("B+F+Vt", "B")                           # the arm, against the official form
-SELECTION = {"B": "O", "B+F+V": "A", "B+F+Vt": "A", "B+F+Vt+M": "A+M"}   # modality_read.arm_options' selections
-TIMED = ("B+F+Vt", "B+F+Vt+M")
-FILTERED = ("B+F+V", "B+F+Vt", "B+F+Vt+M")
+SELECTION = {"B": "O", "B+F+V": "A", "B+F+Vt": "A", "B+F+Vt+M": "A+M", "B+F+t": "O"}   # modality_read.arm_options' selections
+TIMED = ("B+F+Vt", "B+F+Vt+M")                       # frames by the rule; B+F+t: the official words at B+F+Vt's frames (report only)
+FILTERED = ("B+F+V", "B+F+Vt", "B+F+Vt+M", "B+F+t")
+STRATUM_FORMS = {"natural": FORMS, "changed": ("B", "B+F+Vt", "B+F+t")}
 DRAWS = tuple(range(201, 233))
 PODS = {p: DRAWS[p::5] for p in range(5)}                # 7, 7, 6, 6, 6 draws: five L40S at $5.45/h
 SMOKE_DRAW = 201
 SMOKE_SENTENCES = 5
 CACHE_N = 16
 CACHE_PARTS = ("stacked", "extra")
-#: The stacked read's caches are reused, not regenerated: their sampling path is unchanged since the stacked read's code (2c7471d; no commit
-#: touches these files after it), so a cache of the same entry, draw and seeds made now is the same object. The plan records each file's
-#: SHA-256 (reports/timed_vocab_rule.md section 4).
-SAMPLING_PATH = ("scripts/round20_word_cache.py", "scripts/round20_lib.py", "scripts/evaluate_text_to_motion.py", "scripts/exposure_diagnostic.py",
-                 "scripts/validate_sign_recognizer.py", "signtranslator/generation/motion_rvq.py", "signtranslator/generation/rerank.py")
+#: The stacked read's caches are reused, not regenerated: their sampling code is unchanged since the stacked read's code (2c7471d), so a cache
+#: of the same entry, draw, seeds and recipe made now is the same draw of the generator (GPU nondeterminism aside). The plan refuses unless
+#: every file of the sampling path still has the SHA-256 it had at 13ea125 (reports/timed_vocab_rule.md section 4).
+SAMPLING_SHA = {
+    "scripts/round20_word_cache.py": "5df18c6559786a1110ea4c51b5e2b03dfeff2392da8f4c579124a3c032d05f61",
+    "scripts/round20_lib.py": "85e478f6bfab50055cd646e92d53577f6a8a460f399e755c34648389c7894d88",
+    "scripts/evaluate_text_to_motion.py": "a5d43d13a77772282ad73db53abce5ab11bc9de65ad443311ea8aecaea948403",
+    "scripts/exposure_diagnostic.py": "8382c43cbdc022ffd2d1d0cf3a27d22161759b55f2d668cfe88939d8d762d13d",
+    "scripts/validate_sign_recognizer.py": "bec36c011dc9b85f669840db620d99f866ce0e431e4e27a99ccdbe6fee082bd7",
+    "signtranslator/generation/motion_rvq.py": "c4b8588c4f97c4863de71659f9e198bcf14445ab1eed455f6308b388bedf09db",
+    "signtranslator/generation/rerank.py": "ef399f4974797659d46e046704b15e07979ef64571c672ca7a808d42987d64c3",
+}
+SAMPLING_PATH = tuple(SAMPLING_SHA)
 RECIPE_KEYS = M.RECIPE_KEYS
 # ---- the rule's constants (reports/timed_vocab_rule.md); changed only before the declaration -------------------------------------
 NI_MARGIN = .015
 SPECIFIC_MARGIN = .015
 BLEU_MARGIN = .50
 SPOT_FLOOR = -.02
+CHANGED_MARGIN = .03                                 # the changed-subset guard: likelihood margin on the sentences V changes (both strata)
 ALPHA = .025
 BOOT = 10000
 LIKELIHOOD_TOLERANCE = 1e-3
@@ -286,11 +307,80 @@ def load_set(store) -> dict:
     return json.loads(G.pinned(store, (SET_KEY, SET_SHA)))
 
 
+def v_changes(text: str, res: dict) -> bool:
+    """V (candidate_v1's options) changes the official word plan of ``text`` (text only)."""
+    return M.selection(text, res["r10"], res["options"]["O"])[1] != M.selection(text, res["r10"], res["options"]["A"])[1]
+
+
+def draw_changed(rows: list[dict], natural: list[dict], changes, n: int = CHANGED_SENTENCES, per_video: int = PER_VIDEO,
+                 salt: str = CHANGED_SALT) -> tuple[list[dict], dict]:
+    """(the changed stratum, counts): pool rows outside the natural set's clips whose plan V changes (``changes(text)``), at most
+    ``per_video`` per video, the first ``n`` in this order: rows of videos the natural set does not use first, then rows of its videos (the
+    disjoint videos run out: 272 of them under the cap), each tier in the order of SHA-256(salt | clip id). A shared video is one cluster of
+    the guard's bootstrap."""
+    from collections import Counter
+    clips, videos = {r["vid"] for r in natural}, {r["yid"] for r in natural}
+    counts = dict(in_natural_set=0, unchanged=0, video_cap=0, from_natural_videos=0)
+    taken, out = Counter(), []
+    for r in sorted(rows, key=lambda r: (r["yid"] in videos, hashlib.sha256(f"{salt}|{r['vid']}".encode()).hexdigest())):
+        if r["vid"] in clips:
+            counts["in_natural_set"] += 1
+            continue
+        if taken[r["yid"]] >= per_video:
+            counts["video_cap"] += 1
+            continue
+        if not changes(r["raw-text"]):
+            counts["unchanged"] += 1
+            continue
+        taken[r["yid"]] += 1
+        counts["from_natural_videos"] += r["yid"] in videos
+        out.append(r)
+        if len(out) == n:
+            break
+    if len(out) != n:
+        raise SystemExit(f"{len(out)} changed sentences outside the natural set, not {n}")
+    return out, counts
+
+
+def changed_payload(chosen: list[dict], counts: dict) -> dict:
+    return dict(kind=f"{PROBE}-changed-set", set=CHANGED_NAME, source="OpenASL v1.0 English captions (CC BY-NC-ND 4.0, research use)",
+                rule=(f"the natural set's pool ({SET_SHA[:8]}) outside its clips, captions whose plan candidate_v1's vocabulary options change, "
+                      f"at most {PER_VIDEO} per video, videos the natural set does not use first, each tier ordered by SHA-256('{CHANGED_SALT}|' + "
+                      f"clip id), the first {CHANGED_SENTENCES}; for the changed-subset guard only"),
+                pins=dict(natural_set=SET_SHA, gate_v1=M.GATE_V1[1]), counts=counts, sentences=len(chosen),
+                videos=len({r["yid"] for r in chosen}),
+                records=[dict(id=f"openasl-{r['vid']}", text=r["raw-text"], video=r["yid"], split=r["split"]) for r in chosen])
+
+
+def build_changed(store, res: dict | None = None) -> bytes:
+    rows, _ = pool(store)
+    res = res or resources(store)
+    chosen, counts = draw_changed(rows, draw_set(rows), lambda t: v_changes(t, res))
+    return set_bytes(changed_payload(chosen, counts))
+
+
+def load_changed(store) -> dict:
+    if CHANGED_SHA == "PENDING":
+        raise SystemExit("CHANGED_SHA is not pinned: run sentence-set and commit its SHA-256 before any job")
+    return json.loads(G.pinned(store, (CHANGED_KEY, CHANGED_SHA)))
+
+
+def load_records(store) -> list[dict]:
+    """The read's sentences: the natural set (stratum ``natural``), then the changed stratum (``changed``)."""
+    return ([dict(r, stratum="natural") for r in load_set(store)["records"]]
+            + [dict(r, stratum="changed") for r in load_changed(store)["records"]])
+
+
 def run_sentence_set(args) -> int:
-    data, _ = build_set(open_store(args.store))
+    store = open_store(args.store)
+    data, _ = build_set(store)
+    changed = build_changed(store)
     with open(args.output_file, "xb") as f:
         f.write(data)
-    print(json.dumps(dict(sentence_set=args.output_file, sha256=hashlib.sha256(data).hexdigest(), sentences=SET_SENTENCES)), flush=True)
+    with open(args.output_file + ".changed.json", "xb") as f:
+        f.write(changed)
+    print(json.dumps(dict(sentence_set=args.output_file, sha256=hashlib.sha256(data).hexdigest(), sentences=SET_SENTENCES,
+                          changed_sha256=hashlib.sha256(changed).hexdigest(), changed=CHANGED_SENTENCES)), flush=True)
     return 0
 
 
@@ -300,15 +390,17 @@ def run_inputs(args) -> int:
     PC.check_gpu(args.expect_gpu)
     store = open_store(args.store)
     data, _ = build_set(store)
-    if hashlib.sha256(data).hexdigest() != SET_SHA:
-        raise SystemExit(f"the set rebuilt has SHA-256 {hashlib.sha256(data).hexdigest()}, not the pinned {SET_SHA}")
-    if store.exists(SET_KEY):
-        if store.get(SET_KEY) != data:
-            raise SystemExit(f"{SET_KEY} stands with other bytes")
-    elif args.upload_set:
-        store.put(SET_KEY, data)
+    changed = build_changed(store)
+    for key, pin, body in ((SET_KEY, SET_SHA, data), (CHANGED_KEY, CHANGED_SHA, changed)):
+        if hashlib.sha256(body).hexdigest() != pin:
+            raise SystemExit(f"{key} rebuilt has SHA-256 {hashlib.sha256(body).hexdigest()}, not the pinned {pin}")
+        if store.exists(key):
+            if store.get(key) != body:
+                raise SystemExit(f"{key} stands with other bytes")
+        elif args.upload_set:
+            store.put(key, body)
     Path(args.set_file).write_bytes(data)
-    print(json.dumps(dict(inputs="clear", code_digest=code_digest(), sentence_set=SET_SHA[:8])), flush=True)
+    print(json.dumps(dict(inputs="clear", code_digest=code_digest(), sentence_set=SET_SHA[:8], changed_set=CHANGED_SHA[:8])), flush=True)
     return 0
 
 
@@ -343,11 +435,14 @@ def timing_record(text: str, res: dict, b: dict) -> dict:
     n0, w0 = len(sel["O"]), round(plan_weight(sel["O"], b, res), 6)        # rounded first: the record's weights give its frames exactly
     forms = {}
     for form in FORMS:
+        if form == "B+F+t":
+            continue
         words = sel[SELECTION[form]]
         n, w = len(words), round(plan_weight(words, b, res), 6)
         frames = TVL.timed_frames(f0, n0, w0, n, w, same=words == sel["O"]) if form in TIMED else f0
         forms[form] = dict(words=words, frames=frames, n=n, w=w)
-    return dict(official=dict(frames=f0, n=n0, w=w0), forms=forms)
+    forms["B+F+t"] = dict(words=list(sel["O"]), frames=forms["B+F+Vt"]["frames"], n=n0, w=w0)     # timing without V's words
+    return dict(official=dict(frames=f0, n=n0, w=w0), forms={f: forms[f] for f in FORMS})
 
 
 def check_timing(rec: dict) -> list[str]:
@@ -364,6 +459,8 @@ def check_timing(rec: dict) -> list[str]:
         out.append("the official words are not kept in order in B+F+V")
     if len(forms["B"]["words"]) != off["n"]:
         out.append("the official count is not B's")
+    if forms["B+F+t"]["words"] != forms["B"]["words"] or forms["B+F+t"]["frames"] != forms["B+F+Vt"]["frames"]:
+        out.append("B+F+t is not the official words at B+F+Vt's frames")
     for f in TIMED:
         x = forms[f]
         same = x["words"] == forms["B"]["words"]
@@ -409,6 +506,10 @@ def compose_forms(b: dict, res: dict, states: dict, sentences: list[dict], plan:
     for i, s in enumerate(sentences):
         done = {}
         for f in FORMS:
+            if f not in STRATUM_FORMS[s.get("stratum", "natural")]:
+                out[f].append(None)
+                rec[f].append(None)
+                continue
             x = s["forms"][f]
             key = (tuple(x["words"]), x["frames"], f in FILTERED)
             if key not in done:
@@ -426,13 +527,13 @@ def compose_forms(b: dict, res: dict, states: dict, sentences: list[dict], plan:
 
 
 def read_plan(sentences: list[dict]) -> dict:
-    """{form: [sentence indices it is read on]}: B and B+F+Vt on every sentence; B+F+V and B+F+Vt+M only where their words or frames differ
-    from B+F+Vt's (elsewhere their state is B+F+Vt's, the same words at the same frames with the same filter, so B+F+Vt's reads are theirs:
-    ``copied_from``)."""
+    """{form: [sentence indices it is read on]}: B and B+F+Vt on every sentence; every other form of the sentence's stratum
+    (``STRATUM_FORMS``) only where its words or frames differ from B+F+Vt's (elsewhere its state is B+F+Vt's, the same words at the same
+    frames with the same filter, so B+F+Vt's reads are its own: ``copied_from``). A form outside the stratum is neither composed nor read."""
     out = {f: [] for f in FORMS}
     for i, s in enumerate(sentences):
         t = s["forms"]["B+F+Vt"]
-        for f in FORMS:
+        for f in STRATUM_FORMS[s.get("stratum", "natural")]:
             x = s["forms"][f]
             if f in ("B", "B+F+Vt") or (x["words"], x["frames"]) != (t["words"], t["frames"]):
                 out[f].append(i)
@@ -494,13 +595,14 @@ def read_subsets(store, forms: dict, todo: dict, texts: list[str], device: str, 
     return out
 
 
-def fill_copies(reads: dict, todo: dict) -> dict:
-    """Every form's reads on every sentence: a sentence a form was not read on takes B+F+Vt's reads (its state is B+F+Vt's), marked
-    ``copied_from``."""
+def fill_copies(reads: dict, todo: dict, sentences: list[dict]) -> dict:
+    """Every form's reads on every sentence of its stratum: a sentence a form was not read on takes B+F+Vt's reads (its state is B+F+Vt's),
+    marked ``copied_from``; a form outside the sentence's stratum is None."""
     out = {}
     for f, rows in reads.items():
         listed = set(todo[f])
-        out[f] = [dict(rows[i]) if i in listed else dict(reads["B+F+Vt"][i], copied_from="B+F+Vt") for i in range(len(rows))]
+        out[f] = [None if f not in STRATUM_FORMS[sentences[i].get("stratum", "natural")] else dict(rows[i]) if i in listed
+                  else dict(reads["B+F+Vt"][i], copied_from="B+F+Vt") for i in range(len(rows))]
     return out
 
 
@@ -680,8 +782,9 @@ def entries_payload(records: list[dict], res: dict, b: dict, cached: dict, *, sm
         misses = check_timing(rec)
         if misses:
             raise SystemExit(f"{r['id']}: {misses[0]}")
-        per.append(dict(id=r["id"], **rec))
-        for f in FORMS:
+        stratum = r.get("stratum", "natural")
+        per.append(dict(id=r["id"], stratum=stratum, **rec))
+        for f in STRATUM_FORMS[stratum]:
             for w in rec["forms"][f]["words"]:
                 entries[w] = float(res["vocab"][w])
     held = {}
@@ -695,7 +798,7 @@ def entries_payload(records: list[dict], res: dict, b: dict, cached: dict, *, sm
         raise SystemExit("every entry is in the stored caches: no extra cache (the job assumes one)")
     payload = dict(kind=f"{PROBE}-entries", smoke=smoke, entries=dict(sorted(entries.items())), extra=sorted(extra), sentences=per,
                    stacked_entries_sha256=STACKED_ENTRIES[1], set_sha256=None if smoke else SET_SHA,
-                   empty_density=EMPTY_DENSITY)
+                   changed_sha256=None if smoke else CHANGED_SHA, empty_density=EMPTY_DENSITY)
     return payload, dict(entries=extra)
 
 
@@ -707,7 +810,7 @@ def run_entries(args) -> int:
     store = open_store(args.store)
     res = resources(store)
     b = S.bundle(store, res)
-    records = smoke_texts(res, b) if args.smoke else load_set(store)["records"]
+    records = smoke_texts(res, b) if args.smoke else load_records(store)
     payload, extra = entries_payload(records, res, b, cached_lists(store), smoke=args.smoke)
     for path, body, key in ((args.output_file, payload, args.store_key), (args.extra_file, extra, args.extra_key)):
         data = json.dumps(body, indent=1, sort_keys=True).encode()
@@ -749,8 +852,16 @@ def stored_caches(store, draws) -> dict:
     return out
 
 
+def sampling_path_misses(root: Path = ROOT) -> list[str]:
+    """The sampling path's files whose SHA-256 is not the pinned one (13ea125): the stacked caches' reuse needs every one unchanged."""
+    return [f for f, sha in SAMPLING_SHA.items() if hashlib.sha256((root / f).read_bytes()).hexdigest() != sha]
+
+
 def make_plan(store, *, smoke: bool = False) -> dict:
     import w2b_finger_read as W2B
+    changed = sampling_path_misses()
+    if changed:
+        raise SystemExit(f"{changed[0]} is not the sampling code the stacked caches were made with: the reuse does not hold")
     c = M.candidate()
     _, _, union = M.gates(store)
     draws = [SMOKE_DRAW] if smoke else list(DRAWS)
@@ -762,8 +873,8 @@ def make_plan(store, *, smoke: bool = False) -> dict:
                 timing=dict(rule="timed_vocabulary.timed_frames", empty_density=EMPTY_DENSITY, duration=list(S.DURATION_PIN),
                             stage2_model=S.MODEL_SHA),
                 stacked_entries_sha256=STACKED_ENTRIES[1], caches=stored_caches(store, draws),
-                sampling_path={f: hashlib.sha256((ROOT / f).read_bytes()).hexdigest() for f in SAMPLING_PATH},
-                draws=draws, set_sha256=None if smoke else SET_SHA, nmm=False, meaning_guard=False)
+                sampling_path=dict(SAMPLING_SHA), draws=draws, set_sha256=None if smoke else SET_SHA,
+                changed_sha256=None if smoke else CHANGED_SHA, changed_margin=CHANGED_MARGIN, nmm=False, meaning_guard=False)
 
 
 def run_plan(args) -> int:
@@ -816,9 +927,11 @@ def run_draw(args) -> int:
         raise SystemExit(f"draw {args.draw} is not this plan's")
     res = resources(store)
     b = S.bundle(store, res)
-    records = smoke_texts(res, b) if args.smoke else load_set(store)["records"]
+    records = smoke_texts(res, b) if args.smoke else load_records(store)
     if [r["id"] for r in records] != [s["id"] for s in entries["sentences"]]:
         raise SystemExit("the entries list is not this set's")
+    if [r.get("stratum", "natural") for r in records] != [s.get("stratum", "natural") for s in entries["sentences"]]:
+        raise SystemExit("the entries list's strata are not this set's")
     keys = dict(stacked=(f"{S.PREFIX}/caches/draw{args.draw}/index.json", plan["caches"][str(args.draw)]["stacked"]),
                 extra=(args.extra_cache_key, args.extra_cache_sha256))
     states, indexes = {}, {}
@@ -832,12 +945,13 @@ def run_draw(args) -> int:
     forms, recs = compose_forms(b, res, states, entries["sentences"], plan, template)
     texts = [r["text"] for r in records]
     todo = read_plan(entries["sentences"])
-    reads = fill_copies(read_subsets(store, forms, todo, texts, args.device, template), todo)
-    rows = [dict(id=r["id"], forms={f: dict(recs[f][i], **reads[f][i]) for f in FORMS}) for i, r in enumerate(records)]
+    reads = fill_copies(read_subsets(store, forms, todo, texts, args.device, template), todo, entries["sentences"])
+    rows = draw_rows(records, recs, reads)
 
     def about(key, sha, index):
         st = index["settings"]
-        return dict(key=key, sha256=sha, draw=st.get("draw"), samples=st.get("samples"), recipe={k: st.get(k) for k in RECIPE_KEYS})
+        return dict(key=key, sha256=sha, draw=st.get("draw"), samples=st.get("samples"), recipe={k: st.get(k) for k in RECIPE_KEYS},
+                    entries_file=st.get("entries_file"), entries_listed=G.canonical_sha256(sorted(r["entry"] for r in index["entries"])))
     shard = dict(kind=f"{PROBE}-draw", draw=args.draw, smoke=args.smoke, plan_sha256=hashlib.sha256(plan_raw).hexdigest(),
                  entries_sha256=hashlib.sha256(entries_raw).hexdigest(), forms=list(FORMS),
                  caches={p: about(*keys[p], indexes[p]) for p in CACHE_PARTS}, set_sha256=None if args.smoke else SET_SHA, rows=rows,
@@ -847,6 +961,15 @@ def run_draw(args) -> int:
     write_report_once(out / f"run-draw{args.draw}.json", shard)
     print(json.dumps(dict(draw=args.draw, sentences=len(rows), forms=len(FORMS))), flush=True)       # counts only
     return 0
+
+
+def draw_rows(records: list[dict], recs: dict, reads: dict) -> list[dict]:
+    """The shard's rows: per sentence its id, stratum and the forms of its stratum (composition record and reads)."""
+    out = []
+    for i, r in enumerate(records):
+        stratum = r.get("stratum", "natural")
+        out.append(dict(id=r["id"], stratum=stratum, forms={f: dict(recs[f][i], **reads[f][i]) for f in STRATUM_FORMS[stratum]}))
+    return out
 
 
 # ---- per-draw control (structure; nothing here compares with an instrument figure) ----------------------------------------------
@@ -862,7 +985,8 @@ def control_rows(shard: dict, plan: dict, entries: dict, *, draw: int, smoke: bo
         misses.append("another entries list")
     if shard.get("forms") != list(FORMS) or shard.get("draw") != draw or draw not in plan["draws"]:
         misses.append("another draw or other forms")
-    if not smoke and (shard.get("set_sha256") != SET_SHA or entries.get("set_sha256") != SET_SHA):
+    if not smoke and (shard.get("set_sha256") != SET_SHA or entries.get("set_sha256") != SET_SHA
+                      or entries.get("changed_sha256") != CHANGED_SHA):
         misses.append("another sentence set")
     if entries.get("empty_density") != EMPTY_DENSITY:
         misses.append("another empty-selection density")
@@ -874,14 +998,19 @@ def control_rows(shard: dict, plan: dict, entries: dict, *, draw: int, smoke: bo
             misses.append(f"the {part} cache is not this draw's official cache")
     if (caches.get("stacked") or {}).get("sha256") != (plan["caches"].get(str(draw)) or {}).get("stacked"):
         misses.append("the stacked cache is not the plan's")
+    extra = caches.get("extra") or {}
+    if not smoke and extra.get("key") != f"{PREFIX}/caches/draw{draw}/index.json":
+        misses.append("the extra cache is not this read's cache of this draw (caches/draw<K>/)")
+    if extra.get("entries_listed") != G.canonical_sha256(sorted(entries.get("extra") or [])):
+        misses.append("the extra cache does not hold exactly the entries list's extra entries")
     expected = {s["id"]: s for s in entries["sentences"]}
     rows = shard.get("rows") or []
     if [r.get("id") for r in rows] != [s["id"] for s in entries["sentences"]]:
         misses.append("not the set's sentences in order")
     for row in rows:
         forms, want = row.get("forms") or {}, expected.get(row.get("id"))
-        if sorted(forms) != sorted(FORMS) or want is None:
-            misses.append(f"{row.get('id')}: a form missing")
+        if want is None or row.get("stratum") != want.get("stratum", "natural") or sorted(forms) != sorted(STRATUM_FORMS[row.get("stratum")]):
+            misses.append(f"{row.get('id')}: a form missing, or not its stratum's forms")
             continue
         for m in check_timing(want):
             misses.append(f"{row['id']}: {m}")
@@ -893,7 +1022,7 @@ def control_rows(shard: dict, plan: dict, entries: dict, *, draw: int, smoke: bo
             if x.get("frames") != want["forms"][f]["frames"]:
                 misses.append(f"{row['id']} {f}: not at the entries list's frames")
         t = want["forms"]["B+F+Vt"]
-        for f in ("B", "B+F+Vt", "B+F+V", "B+F+Vt+M"):
+        for f in STRATUM_FORMS[row["stratum"]]:
             same = f not in ("B", "B+F+Vt") and (want["forms"][f]["words"], want["forms"][f]["frames"]) == (t["words"], t["frames"])
             x, y = forms[f], forms["B+F+Vt"]
             if bool(x.get("copied_from")) != same:
@@ -945,18 +1074,21 @@ def run_smoke_check(args) -> int:
 
 # ---- the verdict -----------------------------------------------------------------------------------------------------------------
 
-def values(shards: dict, form: str, field: str) -> np.ndarray:
-    """(draws, sentences) of one per-sentence field of a form; ``margin`` (own minus the blank at the form's own length), ``specific`` (own
-    minus deranged) and ``density`` (signs per second of the form's frames) are derived."""
+def values(shards: dict, form: str, field: str, idx) -> np.ndarray:
+    """(draws, sentences of ``idx``) of one per-sentence field of a form; ``margin`` (own minus the blank at the form's own length),
+    ``specific`` (own minus deranged), ``spotting`` (own-word recall minus next-sentence recall: a longer form gets more windows for both)
+    and ``density`` (signs per second of the form's frames) are derived."""
     rows = []
     for k in DRAWS:
         vals = []
-        for row in shards[k]["rows"]:
-            x = row["forms"][form]
+        for i in idx:
+            x = shards[k]["rows"][i]["forms"][form]
             if field == "margin":
                 v = None if x.get("own") is None or x.get("blank_own") is None else x["own"] - x["blank_own"]
             elif field == "specific":
                 v = None if x.get("own") is None or x.get("deranged") is None else x["own"] - x["deranged"]
+            elif field == "spotting":
+                v = None if x.get("recall") is None or x.get("recall_mismatched") is None else x["recall"] - x["recall_mismatched"]
             elif field == "density":
                 v = TVL.density(len(x["words"]), x["frames"])
             else:
@@ -966,57 +1098,88 @@ def values(shards: dict, form: str, field: str) -> np.ndarray:
     return np.asarray(rows, float)
 
 
-def wrist_means(shards: dict, form: str) -> dict:
-    """{rate: {side: the mean over draws of each draw's sentence mean}} of a form's six span readings."""
+def wrist_means(shards: dict, form: str, idx) -> dict:
+    """{rate: {side: the mean over draws of each draw's mean over the sentences of ``idx``}} of a form's six span readings."""
     import round15_compose_eval as CE
     out = {}
     for rate in CE.SPAN_RATES:
         out[rate] = {}
         for side in CE.SPAN_SIDES:
-            Mx = np.array([[np.nan if (r["forms"][form]["wrist"].get(rate) or {}).get(side) is None else r["forms"][form]["wrist"][rate][side]
-                            for r in shards[k]["rows"]] for k in DRAWS], float)
+            Mx = np.array([[np.nan if (shards[k]["rows"][i]["forms"][form]["wrist"].get(rate) or {}).get(side) is None
+                            else shards[k]["rows"][i]["forms"][form]["wrist"][rate][side] for i in idx] for k in DRAWS], float)
             out[rate][side] = float(np.nanmean(np.nanmean(Mx, 1)))
     return out
 
 
-def compare(shards: dict, records: list[dict], arm: str, base: str, rs, *, report_only: bool) -> dict:
-    """One arm against one base, paired per draw and sentence; every bound the two-way bootstrap over the draws and the set's videos
-    (``rs``: one set of resamples for every condition)."""
+def resamples_of(records: list[dict], idx, boot: int):
+    """The two-way bootstrap's resamples over the draws and the videos of the sentences ``idx`` (a video's sentences go together)."""
+    return M.resamples(len(DRAWS), [records[i]["video"] for i in idx], boot)
+
+
+def compare(shards: dict, records: list[dict], arm: str, base: str, idx, *, boot: int, report_only: bool) -> dict:
+    """One arm against one base on the sentences ``idx``, paired per draw and sentence; every bound the two-way bootstrap over the draws and
+    those sentences' videos (one set of resamples for every condition)."""
+    rs = resamples_of(records, idx, boot)
+
     def diff(field, level=ALPHA):
-        return M.twoway(values(shards, arm, field) - values(shards, base, field), rs, level=level)
+        return M.twoway(values(shards, arm, field, idx) - values(shards, base, field, idx), rs, level=level)
     lik = diff("margin")
     spec = diff("specific")
-    spot = diff("recall")
-    hyps = {f: [[r["forms"][f]["hypothesis"] for r in shards[k]["rows"]] for k in DRAWS] for f in (arm, base)}
-    bleu = M.twoway_bleu(hyps[arm], hyps[base], [r["text"] for r in records], rs, level=ALPHA)
-    wrist = S.wrist_floor(wrist_means(shards, base), wrist_means(shards, arm))
+    spot = diff("spotting")
+    hyps = {f: [[shards[k]["rows"][i]["forms"][f]["hypothesis"] for i in idx] for k in DRAWS] for f in (arm, base)}
+    bleu = M.twoway_bleu(hyps[arm], hyps[base], [records[i]["text"] for i in idx], rs, level=ALPHA)
+    wrist = S.wrist_floor(wrist_means(shards, base, idx), wrist_means(shards, arm, idx))
     checks = dict(non_inferior=bool(lik["lower_adjusted"] > -NI_MARGIN), bleu_guard=bool(bleu["lower_adjusted"] > -BLEU_MARGIN),
                   spotting_guard=bool(spot["ci95"][0] > SPOT_FLOOR), sentence_specific=bool(spec["lower_adjusted"] > -SPECIFIC_MARGIN),
                   wrist_floor=wrist["passes"])
-    return dict(arm=arm, base=base, units="draws and videos", checks=checks, passes=all(checks.values()),
+    return dict(arm=arm, base=base, units="draws and videos", sentences=len(idx), checks=checks, passes=all(checks.values()),
                 superior=bool(all(checks.values()) and lik["lower_adjusted"] > 0.), likelihood_margin=lik, sentence_specific=spec,
-                spotting=spot, bleu=bleu, wrist=wrist, report_only=report_only)
+                spotting=spot, bleu=bleu, wrist=wrist, raw_own=diff("own"), raw_blank=diff("blank_own"), report_only=report_only)
 
 
-def density_read(shards: dict) -> dict:
-    """Text only (the same every draw): each form's mean density (selected entries per second of its own frames), the timed form's density
-    against B per sentence (never above it by the rule), and each form's mean frames."""
-    first = shards[DRAWS[0]]
+def margin_only(shards: dict, records: list[dict], arm: str, base: str, idx, *, boot: int) -> dict:
+    """The likelihood margin over each form's own blank, arm against base on ``idx``, with the raw own and blank differences."""
+    rs = resamples_of(records, idx, boot)
+
+    def diff(field):
+        return M.twoway(values(shards, arm, field, idx) - values(shards, base, field, idx), rs, level=ALPHA)
+    return dict(arm=arm, base=base, sentences=len(idx), likelihood_margin=diff("margin"), raw_own=diff("own"), raw_blank=diff("blank_own"))
+
+
+def strata(shards: dict) -> tuple[list[int], list[int]]:
+    """(natural, changed): the natural set's sentence indices, and the changed subset's: every changed-stratum sentence and every natural
+    sentence whose B+F+Vt words are not B's (text only, the same every draw)."""
+    rows = shards[DRAWS[0]]["rows"]
+    natural = [i for i, r in enumerate(rows) if r["stratum"] == "natural"]
+    changed = [i for i, r in enumerate(rows) if r["stratum"] == "changed"
+               or (r["stratum"] == "natural" and r["forms"]["B+F+Vt"]["words"] != r["forms"]["B"]["words"])]
+    return natural, changed
+
+
+def density_read(shards: dict, idx) -> dict:
+    """Text only (the same every draw), on the sentences ``idx``: each form's mean density (selected entries per second of its own frames),
+    the timed forms' density against B per sentence (never above it by the rule), and each form's mean frames."""
+    rows = [shards[DRAWS[0]]["rows"][i] for i in idx]
     out = {}
     for f in FORMS:
-        d = np.array([TVL.density(len(r["forms"][f]["words"]), r["forms"][f]["frames"]) for r in first["rows"]])
-        fr = np.array([r["forms"][f]["frames"] for r in first["rows"]], float)
+        d = np.array([TVL.density(len(r["forms"][f]["words"]), r["forms"][f]["frames"]) for r in rows])
+        fr = np.array([r["forms"][f]["frames"] for r in rows], float)
         out[f] = dict(density_mean=round(float(d.mean()), 4), frames_mean=round(float(fr.mean()), 2))
-    b = np.array([TVL.density(len(r["forms"]["B"]["words"]), r["forms"]["B"]["frames"]) for r in first["rows"]])
+    b = np.array([TVL.density(len(r["forms"]["B"]["words"]), r["forms"]["B"]["frames"]) for r in rows])
     for f in TIMED + ("B+F+V",):
-        d = np.array([TVL.density(len(r["forms"][f]["words"]), r["forms"][f]["frames"]) for r in first["rows"]])
-        changed = np.array([r["forms"][f]["words"] != r["forms"]["B"]["words"] for r in first["rows"]])
+        d = np.array([TVL.density(len(r["forms"][f]["words"]), r["forms"][f]["frames"]) for r in rows])
+        changed = np.array([r["forms"][f]["words"] != r["forms"]["B"]["words"] for r in rows])
         out[f].update(changed_share=round(float(changed.mean()), 4), rising_share=round(float(np.mean(d > b + 1e-9)), 4),
                       density_difference=round(float((d - b).mean()), 4))
     return out
 
 
-def void_reasons(plan: dict, shards: dict, controls: dict, signs: list[str]) -> list[str]:
+def void_reasons(plan: dict, shards: dict, controls: dict, records: list[dict], *, entries_sha256: str | None = None,
+                 extra_sha256: str | None = None) -> list[str]:
+    """Why the stored draws cannot be read together: a control that did not hold; a smoke; another plan; not the set's sentences in order
+    or strata; another entries list than the stored one; an extra cache built from another entry list than the stored one; any form's
+    frames or blank likelihoods differing between draws (another environment)."""
+    signs, kinds = [r["id"] for r in records], [r["stratum"] for r in records]
     wrong, first = [], None
     for k in sorted(shards):
         c, sh = controls.get(k) or {}, shards[k]
@@ -1026,10 +1189,15 @@ def void_reasons(plan: dict, shards: dict, controls: dict, signs: list[str]) -> 
             wrong.append(f"draw {k}: a smoke's read")
         if c.get("plan_sha256") != plan.get("_sha256") or sh.get("plan_sha256") != plan.get("_sha256"):
             wrong.append(f"draw {k}: read under another plan")
-        if [r["id"] for r in sh["rows"]] != signs:
-            wrong.append(f"draw {k}: not the fresh set in its order")
-        frames = [[r["forms"][f]["frames"] for f in FORMS] for r in sh["rows"]]
-        blank = [[r["forms"][f]["blank_own"] for f in FORMS] for r in sh["rows"]]
+        if [r["id"] for r in sh["rows"]] != signs or [r.get("stratum") for r in sh["rows"]] != kinds:
+            wrong.append(f"draw {k}: not the fresh sets in their order")
+            continue
+        if entries_sha256 is not None and sh.get("entries_sha256") != entries_sha256:
+            wrong.append(f"draw {k}: read from another entries list than the stored inputs/entries.json")
+        if extra_sha256 is not None and ((sh.get("caches") or {}).get("extra") or {}).get("entries_file") != extra_sha256:
+            wrong.append(f"draw {k}: its extra cache was built from another list than the stored inputs/extra.json")
+        frames = [[r["forms"][f]["frames"] for f in sorted(r["forms"])] for r in sh["rows"]]
+        blank = [[r["forms"][f]["blank_own"] for f in sorted(r["forms"])] for r in sh["rows"]]
         if first is None:
             first = (k, blank, frames)
         else:
@@ -1040,10 +1208,13 @@ def void_reasons(plan: dict, shards: dict, controls: dict, signs: list[str]) -> 
     return wrong
 
 
-def verdict(plan: dict, shards: dict, controls: dict, records: list[dict], set_counts: dict, *, declared: str, boot: int = BOOT) -> dict:
-    """The rule's verdict (section 4 of reports/timed_vocab_rule.md). Refused: controls under another rule, draws read by more than one code
-    or by other code than this, a draw missing. Void (written, nothing adopted): a control miss, a smoke, another plan, an environment
-    difference."""
+def verdict(plan: dict, shards: dict, controls: dict, records: list[dict], set_counts: dict, *, declared: str, boot: int = BOOT,
+            entries_sha256: str | None = None, extra_sha256: str | None = None) -> dict:
+    """The rule's verdict (section 5 of reports/timed_vocab_rule.md). ``records``: the natural set, then the changed stratum, each with its
+    ``stratum``. Refused: controls under another rule, draws read by more than one code or by other code than this, a draw missing, the sets
+    not their declared sizes. Void (written, nothing adopted): a control miss, a smoke, another plan, set, entries list or extra list, an
+    environment difference. The pooled primary and its guards read the natural set only; the changed-subset guard reads every sentence V
+    changes, in both strata."""
     present = [k for k in DRAWS if k in shards and k in controls]
     other_rule = [k for k in present if controls[k].get("rule_sha256") != declared]
     if other_rule:
@@ -1051,33 +1222,44 @@ def verdict(plan: dict, shards: dict, controls: dict, records: list[dict], set_c
     digests = {controls[k].get("code_digest") for k in present}
     if present and digests != {code_digest()}:
         raise SystemExit(f"the draws were read by code {sorted(map(str, digests))}, not this code {code_digest()}")
-    signs = [r["id"] for r in records]
     out = dict(kind=f"{PROBE}-verdict", forms=list(FORMS), decision=list(DECISION), candidate="candidate_v1's words with timed vocabulary (V_t)",
-               draws=list(DRAWS), draws_read=present, sentences=len(signs), code_digest=code_digest(), note=NOT_DECIDED, set_counts=set_counts,
+               draws=list(DRAWS), draws_read=present, sentences=len(records), code_digest=code_digest(), note=NOT_DECIDED, set_counts=set_counts,
                plan_sha256=plan.get("_sha256"),
                rule=dict(sha256=rule_sha256(), declared_sha256=declared, declared_utc=declared_time(), ni_margin=NI_MARGIN,
-                         specific_margin=SPECIFIC_MARGIN, bleu_margin=BLEU_MARGIN, spotting_floor=SPOT_FLOOR, alpha_one_sided=ALPHA,
-                         bootstrap=boot, empty_density=EMPTY_DENSITY))
-    void = void_reasons(plan, {k: shards[k] for k in present}, controls, signs)
+                         changed_margin=CHANGED_MARGIN, specific_margin=SPECIFIC_MARGIN, bleu_margin=BLEU_MARGIN, spotting_floor=SPOT_FLOOR,
+                         alpha_one_sided=ALPHA, bootstrap=boot, empty_density=EMPTY_DENSITY))
+    void = void_reasons(plan, {k: shards[k] for k in present}, controls, records, entries_sha256=entries_sha256, extra_sha256=extra_sha256)
     missing = [k for k in DRAWS if k not in present]
     if void:
         return dict(out, void=True, void_reasons=void, missing_draws=missing, adopted=False,
                     outcome="void: V_t is not adopted; RC0 stays on the official form; not retried")
     if missing:
         raise SystemExit(f"draws {missing[:5]} are not final: no verdict")
-    if len(signs) != SET_SENTENCES:
-        raise SystemExit(f"{len(signs)} sentences, not {SET_SENTENCES}")
-    rs = M.resamples(len(DRAWS), [r["video"] for r in records], boot)
-    primary = compare(shards, records, *DECISION, rs, report_only=False)
-    report = {"B+F+V against B": compare(shards, records, "B+F+V", "B", rs, report_only=True),
-              "B+F+Vt against B+F+V": compare(shards, records, "B+F+Vt", "B+F+V", rs, report_only=True),
-              "B+F+Vt+M against B": compare(shards, records, "B+F+Vt+M", "B", rs, report_only=True),
-              "B+F+Vt+M against B+F+Vt": compare(shards, records, "B+F+Vt+M", "B+F+Vt", rs, report_only=True)}
-    levels = {f: M.twoway(values(shards, f, "margin"), rs, level=ALPHA) for f in FORMS}
+    natural, changed = strata(shards)
+    n_changed_stratum = sum(r["stratum"] == "changed" for r in records)
+    if len(natural) != SET_SENTENCES or n_changed_stratum != CHANGED_SENTENCES:
+        raise SystemExit(f"{len(natural)} natural and {n_changed_stratum} changed-stratum sentences, not {SET_SENTENCES} and {CHANGED_SENTENCES}")
+    primary = compare(shards, records, *DECISION, natural, boot=boot, report_only=False)
+    sub = margin_only(shards, records, *DECISION, changed, boot=boot)
+    sub["passes"] = bool(sub["likelihood_margin"]["lower_adjusted"] > -CHANGED_MARGIN)
+    checks = dict(primary["checks"], changed_subset=sub["passes"])
+    primary = dict(primary, checks=checks, passes=all(checks.values()), superior=bool(all(checks.values()) and
+                                                                                     primary["likelihood_margin"]["lower_adjusted"] > 0.),
+                   changed_subset=sub)
+    report = {"B+F+V against B": compare(shards, records, "B+F+V", "B", natural, boot=boot, report_only=True),
+              "B+F+Vt against B+F+V": compare(shards, records, "B+F+Vt", "B+F+V", natural, boot=boot, report_only=True),
+              "B+F+Vt+M against B": compare(shards, records, "B+F+Vt+M", "B", natural, boot=boot, report_only=True),
+              "B+F+Vt+M against B+F+Vt": compare(shards, records, "B+F+Vt+M", "B+F+Vt", natural, boot=boot, report_only=True),
+              "changed: B+F+Vt against B+F+t (V's words at equal timing)": margin_only(shards, records, "B+F+Vt", "B+F+t", changed, boot=boot),
+              "changed: B+F+t against B (the timing and F, official words)": margin_only(shards, records, "B+F+t", "B", changed, boot=boot)}
+    rs = resamples_of(records, natural, boot)
+    levels = {f: M.twoway(values(shards, f, "margin", natural), rs, level=ALPHA) for f in FORMS}
     adopted = primary["passes"]
-    return dict(out, void=False, primary=primary, report_only=report, density=density_read(shards),
+    return dict(out, void=False, primary=primary, report_only=report, density=density_read(shards, natural),
+                changed_sentences=dict(natural=len(changed) - n_changed_stratum, stratum=n_changed_stratum),
                 headline=dict(difference=primary["likelihood_margin"], forms=levels, superiority_claimed=primary["superior"]), adopted=adopted,
-                estimand="the pool-wide effect on OpenASL captions outside every excluded text and video",
+                estimand=("the pool-wide effect on OpenASL captions outside every excluded text and video (natural set); the changed-subset guard: "
+                          "the effect on captions V changes (both strata)"),
                 outcome=("B+F+Vt passes: the timed vocabulary fixes may join RC0 (non-inferior" + (", superior" if primary["superior"] else "")
                          + "); a configuration that switches them on must cite this verdict" if adopted
                          else "B+F+Vt fails: RC0 stays on the official form"))
@@ -1096,7 +1278,10 @@ def run_verdict(args) -> int:
     if plan_raw != json.dumps(make_plan(store), indent=1, sort_keys=True, default=float).encode():
         raise SystemExit("the stored plan is not the plan this code makes now")
     plan = dict(json.loads(plan_raw), _sha256=hashlib.sha256(plan_raw).hexdigest())
-    fresh = load_set(store)
+    records = load_records(store)
+    counts = dict(natural=load_set(store)["counts"], changed=load_changed(store)["counts"])
+    entries_sha = hashlib.sha256(store.get(f"{base}inputs/entries.json")).hexdigest()
+    extra_sha = hashlib.sha256(store.get(f"{base}inputs/extra.json")).hexdigest()
     shards, controls = {}, {}
     for k in DRAWS:
         folder = f"{base}draws/draw{k}/"
@@ -1104,8 +1289,8 @@ def run_verdict(args) -> int:
             continue
         shards[k] = json.loads(store.get(f"{folder}run-draw{k}.json"))
         controls[k] = json.loads(store.get(folder + "control.json"))
-    out = dict(verdict(plan, shards, controls, fresh["records"], fresh["counts"], declared=declared, boot=args.bootstrap),
-               declared_rule_sha256=declared)
+    out = dict(verdict(plan, shards, controls, records, counts, declared=declared, boot=args.bootstrap, entries_sha256=entries_sha,
+                       extra_sha256=extra_sha), declared_rule_sha256=declared)
     write_report_once(Path(args.output_file), out)
     print(json.dumps(dict(verdict="written", void=out["void"])), flush=True)          # no figure, no adoption
     return 2 if out["void"] else 0
@@ -1114,10 +1299,14 @@ def run_verdict(args) -> int:
 # ---- power: the planning model from the stacked read's stored verdict ----------------------------------------------------------
 
 #: The stacked read's B+F+V against B (its stored verdict, 359 FLORES sentences x 32 draws): the two-way bootstrap SE and the SD of the 32
-#: per-draw means, per condition; BLEU's per-draw SD. ``planning_figures`` turns them into a sentence and a draw component.
+#: per-draw means, per condition; BLEU's per-draw SD. ``planning_figures`` turns them into a sentence and a draw component. Spotting
+#: (own-word recall minus next-sentence recall) from its stored draws (the verdict's own two-way bootstrap of recall reproduced exactly).
 STACKED = dict(sentences=359, draws=32, margin=dict(se=.002434, per_draw_sd=.002224, difference=.006803),
-               specific=dict(se=.00348, per_draw_sd=.002326), recall=dict(se=.000956, per_draw_sd=.002724), bleu_per_draw_sd=.1099,
-               changed_share=.064)
+               specific=dict(se=.00348, per_draw_sd=.002326), spotting=dict(se=.001167, per_draw_sd=.003273), bleu_per_draw_sd=.1099,
+               changed_share=36 / 359)
+#: The stacked read's B+F+V against B on its 36 sentences V changes (its stored draws): the SD over sentences of each sentence's mean over
+#: the 32 draws, the residual SD (draw by sentence) and the SD of the 32 per-draw means; the changed-subset guard's planning model.
+CHANGED_PLANNING = dict(sentences=36, sentence_mean_sd=.1214, residual_sd=.1006, per_draw_sd=.0157, difference=.0767)
 #: OpenASL's share of sentences V changes (``dry-run``, text only), for scaling the sentence component; set before the declaration.
 OPENASL_CHANGED_SHARE = .1013
 
@@ -1141,7 +1330,7 @@ def simulate(*, sentences: int, draws: int = len(DRAWS), truth: float = 0., infl
     clusters = M.planned_clusters(sentences, int(round(sentences * .67)))
     of = np.asarray(clusters)
     figs = {k: planning_figures(STACKED[k], sentences=STACKED["sentences"], draws=STACKED["draws"], inflate=inflate)
-            for k in ("margin", "specific", "recall")}
+            for k in ("margin", "specific", "spotting")}
 
     def matrix(f):
         s = rng.normal(0, np.sqrt(.2) * f["sentence_sd"], of.max() + 1)[of] + rng.normal(0, np.sqrt(.8) * f["sentence_sd"], len(of))
@@ -1153,7 +1342,7 @@ def simulate(*, sentences: int, draws: int = len(DRAWS), truth: float = 0., infl
         lik = M.twoway(truth + m1, rs, level=ALPHA)["lower_adjusted"]
         spec = M.twoway(.7 * m1 / max(figs["margin"]["sentence_sd"], 1e-12) * figs["specific"]["sentence_sd"]
                         + np.sqrt(1 - .49) * matrix(figs["specific"]), rs, level=ALPHA)["lower_adjusted"]
-        spot = M.twoway(matrix(figs["recall"]), rs, level=ALPHA)["ci95"][0]
+        spot = M.twoway(matrix(figs["spotting"]), rs, level=ALPHA)["ci95"][0]
         bl = rng.normal(0, STACKED["bleu_per_draw_sd"] * np.sqrt(STACKED["sentences"] / sentences), draws)
         bleu = float(np.percentile(bl[rs[0]].mean(1), 100 * ALPHA))
         ok = dict(p1=lik > -NI_MARGIN, specific=spec > -SPECIFIC_MARGIN, spotting=spot > SPOT_FLOOR, bleu=bleu > -BLEU_MARGIN)
@@ -1164,6 +1353,30 @@ def simulate(*, sentences: int, draws: int = len(DRAWS), truth: float = 0., infl
         hits["p2"] += lik > 0
     return dict({k: round(v / reps, 4) for k, v in hits.items()}, sentences=sentences, draws=draws, truth=truth, inflate=inflate,
                 draw_scale=draw_scale, reps=reps, boot=boot, figures=figs)
+
+
+def simulate_changed(*, sentences: int, draws: int = len(DRAWS), truth: float = 0., inflate: float = 1., reps: int = 1000, boot: int = 1000,
+                     seed: int = 0, margin: float = CHANGED_MARGIN) -> dict:
+    """The changed-subset guard decided as the verdict decides (a two-way bootstrap over draws and videos, a third of the videos holding two
+    sentences), on ``CHANGED_PLANNING``: per draw and sentence D = truth + s_i + d_u + e, s_i with the sentence SD (``inflate`` times the
+    stacked read's, its residual share removed; 20% shared by a video's sentences), e the residual SD, d_u the per-draw SD at the stacked
+    read's 36 sentences, not shrunk (conservative). Returns the pass share, the level (bound above the truth) and the mean SE."""
+    p = CHANGED_PLANNING
+    rng = np.random.default_rng(seed)
+    clusters = M.planned_clusters(sentences, int(round(sentences * .67)))
+    of = np.asarray(clusters)
+    s_sd = inflate * np.sqrt(max(p["sentence_mean_sd"] ** 2 - p["residual_sd"] ** 2 / p.get("draws", 32), 0.))
+    hits, level, ses = 0, 0, []
+    for k in range(reps):
+        rs = M.resamples(draws, clusters, boot, seed=k)
+        sv = rng.normal(0, np.sqrt(.2) * s_sd, of.max() + 1)[of] + rng.normal(0, np.sqrt(.8) * s_sd, len(of))
+        D = truth + sv[None, :] + rng.normal(0, p["per_draw_sd"], draws)[:, None] + rng.normal(0, p["residual_sd"], (draws, len(of)))
+        r = M.twoway(D, rs, level=ALPHA)
+        hits += r["lower_adjusted"] > -margin
+        level += r["lower_adjusted"] > truth
+        ses.append(r["se"])
+    return dict(passes=round(hits / reps, 4), level=round(level / reps, 4), se=round(float(np.mean(ses)), 5), sentences=sentences, truth=truth,
+                inflate=inflate, margin=margin, reps=reps, boot=boot)
 
 
 def run_power(args) -> int:
@@ -1177,7 +1390,15 @@ def run_power(args) -> int:
                 for truth in (0., -.005):
                     out[f"n{n}-{infl_name}-x{scale:g}-truth{truth:g}"] = simulate(sentences=n, truth=truth, inflate=infl, draw_scale=scale,
                                                                                   reps=args.reps, boot=args.boot)
-    write_report_once(Path(args.output_file), dict(kind=f"{PROBE}-power", level=ALPHA, margin=NI_MARGIN, inflate=inflate, results=out))
+    changed = {}
+    for n in [int(x) for x in args.changed.split(",")]:
+        for infl in (1., 1.5):
+            for truth in (0., -.02, -.025, -.03, -.035):
+                changed[f"n{n}-x{infl:g}-truth{truth:g}"] = simulate_changed(sentences=n, truth=truth, inflate=infl, reps=args.reps, boot=args.boot)
+    for k, v in changed.items():
+        print(k, {x: v[x] for x in ("passes", "level", "se")}, flush=True)
+    write_report_once(Path(args.output_file), dict(kind=f"{PROBE}-power", level=ALPHA, margin=NI_MARGIN, inflate=inflate, results=out,
+                                                   changed_margin=CHANGED_MARGIN, changed=changed))
     for k, v in out.items():
         print(k, {x: v[x] for x in ("level", "p1", "p2", "specific", "spotting", "bleu", "joint")}, flush=True)
     return 0
@@ -1215,11 +1436,23 @@ def run_dry_run(args) -> int:
                         timing_misses=sum(len(check_timing(r)) for r in recs),
                         reads_per_draw={f: len(v) for f, v in read_plan(recs).items()})
     data = set_bytes(set_payload(order_rows, counts))
+    stratum, ch_counts = draw_changed(rows, order_rows, lambda t: v_changes(t, res))
+    changed_data = set_bytes(changed_payload(stratum, ch_counts))
+    nat = [dict(timing_record(r["raw-text"], res, b), stratum="natural") for r in order_rows]
+    chg = [dict(timing_record(r["raw-text"], res, b), stratum="changed") for r in stratum]
+    allrecs = nat + chg
+    words = {w for r in allrecs for f in STRATUM_FORMS[r["stratum"]] for w in r["forms"][f]["words"]}
+    todo = read_plan(allrecs)
+    both = dict(changed_set_sha256=hashlib.sha256(changed_data).hexdigest(), changed_counts=ch_counts, changed_videos=len({r["yid"] for r in stratum}),
+                changed_subset=sum(r["forms"]["B+F+Vt"]["words"] != r["forms"]["B"]["words"] for r in nat) + len(chg),
+                changed_stratum_lengthened=sum(r["forms"]["B+F+Vt"]["frames"] > r["official"]["frames"] for r in chg),
+                entries=len(words), extra=len(words - held), reads_per_draw={f: len(v) for f, v in todo.items()},
+                reads_total=sum(len(v) for v in todo.values()), timing_misses=sum(len(check_timing(r)) for r in allrecs))
     complete = []
     for k in DRAWS:
         key = f"{S.PREFIX}/caches/draw{k}/index.json"
         complete.append(store.exists(key) and not stacked_complete(json.loads(store.get(key)), k))
-    print(json.dumps(dict(set_sha256=hashlib.sha256(data).hexdigest(), counts=counts, sizes=sizes, stacked_entries=len(cached["stacked"]),
+    print(json.dumps(dict(set_sha256=hashlib.sha256(data).hexdigest(), counts=counts, sizes=sizes, both_strata=both, stacked_entries=len(cached["stacked"]),
                           stacked_caches_complete=sum(complete), candidate=M.candidate()["name"],
                           union_fix_targets=len(res["union"]["fix_targets"])), indent=1), flush=True)
     return 0
@@ -1520,7 +1753,8 @@ def build_parser() -> argparse.ArgumentParser:
     v.add_argument("--output-file", required=True)
     v.add_argument("--bootstrap", type=int, default=BOOT)
     pw = sub.add_parser("power", help="the planning model's simulated level and power (rule section 5); no store")
-    pw.add_argument("--sentences", default="400,600,800,1000")
+    pw.add_argument("--sentences", default="800")
+    pw.add_argument("--changed", default="200,300,451,600")
     pw.add_argument("--reps", type=int, default=1000)
     pw.add_argument("--boot", type=int, default=1000)
     pw.add_argument("--output-file", required=True)

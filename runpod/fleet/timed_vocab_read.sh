@@ -15,12 +15,14 @@
 #
 # Pods: five L40S at most (GPU_STRICT=1 GPU="NVIDIA L40S"; `inputs` refuses any other type), $5.45/h with no other project pod running. Pod p reads draws
 # 201+p, 206+p, ... (seven for pods 0-1, six for pods 2-4). The plan pins each of the stacked read's 32 stored cache indexes by SHA-256 and checks it complete.
-# Estimated (not measured on a pod): a draw's extra cache about 1.67 L40S-hours (301 entries x 16 samples at W5's rate, 2,892 samples per hour), its read
-# 0.9-1.3 h (1,756 sentence-form reads: B and B+F+Vt on 800 sentences, B+F+V on 81 and B+F+Vt+M on 75 where they differ from B+F+Vt, at the stacked read's
-# measured all-in 1.8-2.6 s per sentence-form): 2.6-3.0 h per draw, 82-95 GPU-hours for 32 draws plus about 3 for the smokes: about $93-107 at $1.09/h;
-# worst case (1.5x) about $160. Wall time about 18-21 h (seven draws on the busiest pod). BUDGET_SECONDS (default 34 h, about 1.5x the busiest pod's estimate
-# + the smoke) is checked before every draw.
-# Timeouts: inputs, plan, entries 30 min; smoke check 1 h; each cache shard CACHE_TIMEOUT 3 h; cache merge 30 min; a draw's run RUN_TIMEOUT 3 h; its control
+# Sentences: the natural set (800) and the changed stratum (370 captions V changes, for the changed-subset guard only), both pinned.
+# Estimated (not measured on a pod): a draw's extra cache about 1.95 L40S-hours (353 entries x 16 samples at W5's rate, 2,892 samples per hour), its read
+# 1.5-2.1 h (2,947 sentence-form reads: B and B+F+Vt on 1,170 sentences, B+F+t on the 451 V changes, B+F+V on 81 and B+F+Vt+M on 75 where they differ
+# from B+F+Vt, at the stacked read's measured all-in 1.8-2.6 s per sentence-form): 3.4-4.1 h per draw, 109-131 GPU-hours for 32 draws plus about 3 for
+# the smokes: about $122-146 at $1.09/h; worst case (1.5x) about $220. Wall time about 24-29 h (seven draws on the busiest pod). BUDGET_SECONDS (default
+# 44 h, about 1.5x the busiest pod's estimate + the smoke) is checked before every draw. Every phase resumes: a stored set, entry list or plan must be
+# byte-identical; a stored cache shard is kept and not rebuilt; a stored index skips the draw's cache; a final draw is not read again.
+# Timeouts: inputs, plan, entries 30 min; smoke check 1 h; each cache shard CACHE_TIMEOUT 3 h; cache merge 30 min; a draw's run RUN_TIMEOUT 4 h; its control
 # 15 min; each upload 20 min; verdict 3 h; each plus a 60 s kill grace.
 # Per draw: the run's output (figures) to the pod's disk only; the control (structure only); then the draw's files to $D/draws/draw<K>/ in order (shard,
 # control.json last), write-once. A control miss writes a void marker and promotes the failed draw, so the verdict is written void; not retried. Before each
@@ -45,11 +47,11 @@ DEV=${DEVICE:-cuda}
 T=scripts/timed_vocab_read.py
 WC=scripts/round20_word_cache.py
 EXPECT_GPU=${EXPECT_GPU:-NVIDIA L40S}
-BUDGET_SECONDS=${BUDGET_SECONDS:-122400}
+BUDGET_SECONDS=${BUDGET_SECONDS:-158400}
 STEP_TIMEOUT=${STEP_TIMEOUT:-1800}
 CHECK_TIMEOUT=${CHECK_TIMEOUT:-3600}
 CACHE_TIMEOUT=${CACHE_TIMEOUT:-10800}
-RUN_TIMEOUT=${RUN_TIMEOUT:-10800}
+RUN_TIMEOUT=${RUN_TIMEOUT:-14400}
 CONTROL_TIMEOUT=${CONTROL_TIMEOUT:-900}
 UPLOAD_TIMEOUT=${UPLOAD_TIMEOUT:-1200}
 VERDICT_TIMEOUT=${VERDICT_TIMEOUT:-10800}
@@ -139,11 +141,13 @@ cache() {
   esha=$(sha_of "$entries")
   if stored "$prefix/index.json"; then step echo "draw $k: extra cache stored"; return 0; fi
   for s in 0 1 2 3; do
+    # a shard stored by an earlier run is kept (round20_word_cache.py refuses to write it again): a rerun builds only the missing shards
+    if stored "$prefix/shard-$s-of-4.json"; then step echo "draw $k: cache shard $s stored"; continue; fi
     OMP_NUM_THREADS=$(( THREADS / 4 > 0 ? THREADS / 4 : 1 )) timeout -k 60 "$CACHE_TIMEOUT" python $WC run --prefix "$prefix" $RECIPE \
       --entries-file "$entries" --entries-sha256 "$esha" --samples "$samples" --choose "$choose" --shards 4 --shard $s --draw "$k" \
       > "$W/quiet/cache-$k-$s.log" 2>&1 & pids+=($!)
   done
-  while :; do       # the first failed shard stops the others at once (W5's pattern); a stored shard refuses again: a rerun resumes per shard
+  while :; do       # the first failed shard stops the others at once (W5's pattern); the shards it stored are kept for the rerun
     running=0
     for q in "${pids[@]:-}"; do
       [ -n "$q" ] || continue
