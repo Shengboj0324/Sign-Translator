@@ -1,6 +1,6 @@
-# Modality read: rule for candidate_v2 (DRAFT)
+# Modality read: rule for candidate_v2
 
-**DRAFT, not yet declared.** Written 2026-12-23 10:54 UTC; review fixes (independent review: go with fixes) applied 2026-12-23 12:03 UTC, before any read of this rule's sentences by any instrument. It needs an independent review before it is declared; the job refuses a declared read unless `MR_DECLARED` is this file's SHA-256 and the file no longer reads as a draft (`modality_read.check_declared`).
+**Declared 2026-12-23 13:41 UTC** by the coordinator after two independent reviews (188c277: go with fixes; e465d4c: go with fixes (minor), all applied at 22a14e8) and before any instrument read of this rule's sentences. Written 2026-12-23 10:54 UTC; review fixes applied the same day. The job refuses unless `MR_DECLARED` is the SHA-256 of this file.
 
 Eval only: nothing trains. The only generation is the word cache of the entries the stacked read's caches lack, made with the official recipe at the stacked read's own draws and seeds. Code: `scripts/modality_read.py`, `runpod/fleet/modality_read.sh`, tests `tests/test_modality_read.py`.
 
