@@ -1,7 +1,8 @@
 # Model card: Sign-Translator release candidate 0 (RC0)
 
 > **RC0 (2026-12-23): the official configuration with the meaning guard.** The stacked candidate (official + finger
-> filter + vocabulary fixes) improved the automatic readers' scores but failed the declared wrist-speed guard, so its
+> filter + vocabulary fixes) improved the likelihood, sentence-specific and BLEU readings (word spotting unchanged) but
+> failed the declared wrist-speed guard, so its
 > declared read did not adopt it and it is not shipped (section 5). The meaning guard does not fix dropped negations,
 > modals or numbers; it flags them, so a lost meaning is reported instead of hidden (section 6).
 
@@ -16,7 +17,7 @@ publicly releasable (section 3).
 |---|---|
 | Realistic score (official form, predicted timing) | **2.03 BLEU** on v1, mean of 24 fresh D20 draws, against **2.85** for real one-camera signing on the same set (section 5) |
 | What ships as RC0 | The official configuration with the meaning guard on (`--meaning-guard`). No new motion component |
-| Stacked candidate (official + F + V) | **Not shipped.** Likelihood margin over blank, stacked minus official, **+0.0068** (95% lower bound +0.0024), on 359 fresh FLORES-200 dev sentences × 32 draws. Not superior. It **failed the declared wrist-speed guard**: its wrists move faster than the official form's, past the real signers' range (section 5) |
+| Stacked candidate (official + F + V) | **Not shipped.** Likelihood margin over blank, stacked minus official, **+0.0068** (95% lower bound +0.0024), on 359 fresh FLORES-200 dev sentences × 32 draws: likelihood margin better (lower bound above 0), but no superiority is claimed because the form failed the wrist guard and was not adopted. It **failed the declared wrist-speed guard**: its wrists move faster than the official form's, past the real signers' range (section 5) |
 | Negation | The official word plan drops the negation of every *n't* contraction. RC0 does not fix that: the meaning guard labels such an output **incomplete** and names the lost word. The candidate's contractions fix kept the negation, but it is not shipped (section 6) |
 | Modality | Still missing in about 60% of modal uses on training text, with or without the fix (section 6) |
 | Deaf evaluation | **None yet.** Comprehension, naturalness and grammar are unmeasured |
@@ -176,20 +177,21 @@ form fails, and RC0 stays official.
 
 | Stacked read, instrument v1, predicted timing | Value |
 |---|---|
-| Likelihood margin over blank, stacked minus official (primary) | **+0.0068**, 95% lower bound +0.0024: non-inferior, not superior |
+| Likelihood margin over blank, stacked minus official (primary) | **+0.0068**, 95% lower bound +0.0024: likelihood margin better (lower bound above 0), but no superiority is claimed because the form failed the wrist guard and was not adopted |
 | Official form's margin over blank | +0.047 [0.022, 0.072] |
 | Stacked form's margin over blank | +0.054 [0.029, 0.079] |
 | Sentence-specific margin, stacked minus official (guard) | +0.0078, lower bound +0.0019: passed |
 | BLEU, stacked minus official (guard) | +0.063, lower bound −0.013: passed |
-| Word spotting, stacked minus official (guard) | −0.0013: passed |
+| Word spotting, stacked minus official (guard) | −0.0013: unchanged, within its guard |
 | Wrist floor (guard) | **Failed.** Pooled wrist speed 1.533 → 1.548, past the real signers' upper bound of 1.546; left wrist 1.621 → 1.637, further outside than the official form |
 | Verdict | **Not adopted.** RC0 stays the official form |
 
 **Why the wrist guard failed.** The official form's readings were not all inside the real-signer span (its left wrist
 was already above it), so the rule allowed the stacked form no reading further outside than the official form's. Both
-the pooled and the left-wrist readings moved further out. The vocabulary fixes cause it: they add signs (NOT, digits, the
-gated words) to a sentence whose length the duration model has already predicted from the English, so the same seconds
-hold more signs and the signing gets denser and faster. These wrist figures are the rule's raw speed readings on FLORES,
+the pooled and the left-wrist readings moved further out. The ablation below points to the vocabulary fixes: alone,
+they fail only the wrist guard, while the finger filter alone passes. The likely mechanism is added signs (NOT, digits,
+the gated words) in a sentence whose length the duration model has already predicted from the English, so the same
+seconds hold more signs and the signing gets denser and faster; this is not yet measured directly. These wrist figures are the rule's raw speed readings on FLORES,
 not the 2.00× ratio to real signers quoted below for D20.
 
 **Each lever alone (report only, not part of the verdict).** The finger filter alone passes every check (likelihood
@@ -265,8 +267,9 @@ understand it.**
   words, so its own figures may differ slightly. They have not been measured on training text.
 - **Known issue of the candidate (not in RC0): suggestions signed with NOT.** The contractions fix has no scope. A suggestion such as "Why don't you
   sit down?" becomes WHY NOT SIT DOWN, and "Why not …?" keeps its NOT, so English that suggests is signed as a negation.
-  With the NMM layer on, such a sentence may also get a negation headshake. The meaning guard flags the *n't* case as a
-  conflict and labels the output incomplete. RC0 ships without the contractions fix, so it drops the NOT here instead. The fix is planned for meaning
+  With the NMM layer on, such a sentence may also get a negation headshake. RC0 ships without the contractions fix, so
+  it drops the NOT here instead and signs WHY SIT DOWN, which its meaning guard marks COMPLETE (see the guard's gaps
+  below). The fix is planned for meaning
   trace v2 and candidate v2.
 - **Modality is still missing in about 60% of modal uses.** On the same training text, 5,871 of 9,685 modal uses (61%)
   are missing in the official plan and 5,669 (59%) with the fixes. *Have to* is all stop words, and *will*, *could*, *may*
@@ -276,6 +279,10 @@ understand it.**
   by signers. Names and pronouns are traced but are not critical, so a dropped name ("Chicago") does not make an output
   incomplete. The renderer has no caption card, so the incomplete label is in the record and in the printed line beside
   the video, not in the video.
+- **What the meaning guard does not yet check.** It does not yet check question marking, suggestions ("Why don't
+  you …?") or names: it traces them, but a loss there does not make an output incomplete. On the RC0 demos it marked
+  three such sentences COMPLETE: a yes/no question signed with no question marking, a suggestion signed as WHY SIT DOWN,
+  and a sentence whose city name was dropped ([`RC0_DEMO.md`](RC0_DEMO.md)).
 - **English order.** A signer may not follow word-for-word English, and nobody has checked.
 - **Too fast, with abrupt joins.** Wrists move about twice real speed, and the 4-frame crossfades between words can look
   abrupt.

@@ -3,8 +3,8 @@
 *This is a draft of a section for the README. It is not yet part of the README.*
 
 > **RC0 (2026-12-23) is the official configuration with the meaning guard.** A stacked candidate (official + finger
-> filter + vocabulary fixes) raised the automatic readers' scores but failed the declared wrist-speed guard, so it is not
-> shipped. The meaning guard flags dropped negations, modals and numbers instead of hiding them.
+> filter + vocabulary fixes) improved the likelihood, sentence-specific and BLEU readings (word spotting unchanged) but
+> failed the declared wrist-speed guard, so it is not shipped. The meaning guard flags dropped negations, modals and numbers instead of hiding them.
 
 ## Try it: English to an avatar video
 
@@ -67,10 +67,12 @@ python scripts/rc_translate.py verify --count 260                        # rebui
   the same sentences. (The often-quoted 2.400 was read at the real recording's length, on one draw.)
 - **Why the stacked candidate is not shipped.** On 359 fresh FLORES-200 dev sentences × 32 word draws, the stacked
   form (official + finger filter + vocabulary fixes) raised the likelihood margin over blank by **+0.0068** (95% lower
-  bound +0.0024; official +0.047 [0.022, 0.072], stacked +0.054 [0.029, 0.079]) and BLEU by +0.063 (lower bound
-  −0.013). But it **failed the declared wrist-speed guard**: pooled wrist speed rose from 1.533 to 1.548, past the real
-  signers' upper bound of 1.546, and the left wrist from 1.621 to 1.637. The vocabulary fixes add signs within the same
-  predicted length, so the signing gets denser and faster. The finger filter alone passed every check; it is not shipped
+  bound +0.0024, above 0; official +0.047 [0.022, 0.072], stacked +0.054 [0.029, 0.079]) and BLEU by +0.063 (lower
+  bound −0.013); word spotting was unchanged. No superiority is claimed, because the form failed the wrist guard and was
+  not adopted. But it **failed the declared wrist-speed guard**: pooled wrist speed rose from 1.533 to 1.548, past the real
+  signers' upper bound of 1.546, and the left wrist from 1.621 to 1.637. The ablation points to the vocabulary fixes
+  (alone, they fail only the wrist guard); the likely mechanism, added signs within the same predicted length, is not
+  yet measured directly. The finger filter alone passed every check; it is not shipped
   on its own because the rule judged the stacked form. These are automatic reader scores, not comprehension.
 - **The automatic readers disagree.** On the same generated output (the official form, 8 word draws), v1 reads 2.10
   against its own 2.85 for real one-camera signing. v1's parent reads 3.07 against its own 2.03 for real signing; that
@@ -91,6 +93,9 @@ python scripts/rc_translate.py verify --count 260                        # rebui
   *will*, *could*, *may*, *might*) is missing in about 60% of modal uses on training text. The meaning guard labels such
   outputs incomplete; it does not repair them. The unshipped contractions fix restores negation, but it has no scope:
   suggestions such as "Why don't you sit down?" would be signed with NOT.
+- **What the meaning guard does not yet check:** question marking, suggestions ("Why don't you …?") and names. On the
+  demos it marked three such sentences COMPLETE: a yes/no question left unmarked, a suggestion signed as WHY SIT DOWN,
+  and a dropped city name.
 - **Speed and joins.** Wrists move about 2× real signers' speed, and joins between words are short crossfades.
 - **The avatar.** It is a preview rig: contacts aren't preserved, there are no lips, and hair doesn't move.
 - **No Deaf evaluation result exists yet.** The release bar, read only by Deaf raters, hasn't been measured. Nothing
