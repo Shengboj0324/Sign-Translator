@@ -26,8 +26,12 @@ identical by construction, so that share is reported (``counts``), not read.
 plus this read's cache of the entries it lacks (``round20_word_cache.py run --entries-file --draw K``, the same recipe and seeds). Two pods
 (``PODS``).
 
-**Verdict**: units are the 32 draws; the two-way bootstrap (W5's) decides the primary and every guard. Report only: modal items each arm
-signs per the meaning trace (``modal_recovery``).
+**Two more forms per draw**: the official form O (the cumulative check: A+M against O at -0.03 nats, required) and the sham A+R (A+M
+with each added modal sign replaced by a frequency-matched random non-modal sign from the same caches; report only).
+
+**Verdict**: units are the 32 draws and the set's 403 videos; one two-way bootstrap (W5's, with videos for sentences) decides the
+primary, the cumulative check and every guard. Report only: the sham, A against O, and the modal items each arm signs per the meaning
+trace (``modal_recovery``).
 
     python scripts/modality_read.py sentence-set --output-file F
     python scripts/modality_read.py dry-run                                      real R2, read-only: counts only
@@ -99,7 +103,9 @@ CANDIDATE_SHA256 = "6a1dcc804e8a9166a6edeca289ff5e4d14861833a23947b829be796fe48a
 GATE_V1 = G2.V1_GATE
 GATE_V2 = (G2.GATE_KEY, "d607ff8d572000b40988e6ac3bd65d4ebd25b771a66e6ec9201f7718d4d3f35b")
 STACKED_ENTRIES = (f"{S.PREFIX}/inputs/entries.json", "1ddc043a2341bace3bd16c17b206fdd6a9f2094e8e2cc1cee8d4804bf44e661d")
-ARMS = ("A", "A+M")
+ARMS = ("A", "A+M")                                  # the decision pair
+FORMS = ("O", "A", "A+M", "A+R")                     # O: the official form (the cumulative check); A+R: the sham control (report only)
+SHAM_NEAREST = 20                                    # a sham sign is drawn from the 20 entries nearest the modal sign's frequency
 DRAWS = tuple(range(201, 233))
 PODS = {p: DRAWS[p::2] for p in range(2)}
 SMOKE_DRAW = 201                                    # the smoke reads How2Sign train sentences on draw 201's stacked cache plus its own
@@ -109,6 +115,7 @@ RECIPE_KEYS = ("mix_key", "mix_sha256", "checkpoint_key", "generator_mix_sha256"
                "no_decoder_gains", "draw")
 # ---- the rule's constants (reports/modality_read_rule.md); changed only before the declaration ---------------------------------
 NI_MARGIN = .015
+CUM_MARGIN = .030                                    # candidate_v2 against the official form: the two levers' margins summed
 SPECIFIC_MARGIN = .015
 BLEU_MARGIN = .50
 SPOT_FLOOR = -.02
@@ -250,10 +257,10 @@ def exclusions(store) -> tuple[dict, set]:
 
 
 def arm_options(v1: dict, union: dict) -> dict:
-    """{arm: ``expanded_selection`` options}: A is candidate_v1's (gate v1's targets and admitted entries, no spelling); A+M adds the
+    """{arm: ``expanded_selection`` options}: O is the official selection (None); A is candidate_v1's (gate v1's targets and admitted entries, no spelling); A+M adds the
     modality mapping on the union's targets."""
     a = dict(contractions=True, digits=True, fix_targets=frozenset(v1["fix_targets"]), extra_vocab=dict(v1["admitted"]) or None)
-    return {"A": a, "A+M": dict(a, fix_targets=frozenset(union["fix_targets"]), modality=True)}
+    return {"O": None, "A": a, "A+M": dict(a, fix_targets=frozenset(union["fix_targets"]), modality=True)}
 
 
 def selection(text: str, r10: dict, options: dict) -> tuple[list, list, list]:
@@ -290,15 +297,66 @@ def changed_tokens(rows_a, rows_m) -> set:
 
 
 def arm_record(text: str, r10: dict, options: dict) -> dict:
-    """Both arms' words for one sentence, the tokens where they differ and the modal tokens (text only)."""
+    """The official form's and both arms' words for one sentence, the tokens where A and A+M differ and the modal tokens (text only)."""
     out = {}
     rows = {}
-    for arm in ARMS:
+    for arm in ("O",) + ARMS:
         rows[arm], words, groups = selection(text, r10, options[arm])
         out[arm] = dict(words=words, groups=groups)
     changed, modal = changed_tokens(rows["A"], rows["A+M"]), modal_tokens(text)
     return dict(arms=out, changed=sorted(changed), modal=None if modal is None else sorted(modal),
                 differ=out["A"]["words"] != out["A+M"]["words"])
+
+
+def sham_labels() -> frozenset:
+    """Entries a sham sign is never drawn from: every modal label of the mapping, and NOT."""
+    from signtranslator.generation.vocabulary_expansion import MODALITY_RULES
+    return frozenset(x for labels, _ in MODALITY_RULES.values() for x in labels) | {"not"}
+
+
+def sham_substitutions(records: list[dict], *, salt: str = SET_SALT) -> dict:
+    """{sentence id: [[word index in A+M's words, modal sign, sham sign], ...]}: each sign A+M adds over A (the multiset difference) is
+    replaced, at its own position, by an entry drawn uniformly (seeded per sentence and position) from the ``SHAM_NEAREST`` non-modal
+    entries whose frequency among the set's A+M words is nearest the modal sign's (log scale; ties by name). Every sham sign is a word the
+    set already signs, so the caches hold it."""
+    from collections import Counter
+    freq = Counter(w for r in records for w in r["arms"]["A+M"]["words"])
+    pool = sorted(w for w in freq if w not in sham_labels())
+    out = {}
+    for r in records:
+        added = Counter(r["arms"]["A+M"]["words"]) - Counter(r["arms"]["A"]["words"])
+        subs = []
+        for k, w in enumerate(r["arms"]["A+M"]["words"]):
+            if added[w] <= 0:
+                continue
+            added[w] -= 1
+            near = sorted(pool, key=lambda x: (abs(np.log(freq[x]) - np.log(freq[w])), x))[:SHAM_NEAREST]
+            seed = int(hashlib.sha256(f"{salt}|sham|{r['id']}|{k}".encode()).hexdigest()[:16], 16)
+            subs.append([k, w, near[int(np.random.default_rng(seed).integers(0, len(near)))]])
+        out[r["id"]] = subs
+    return out
+
+
+def sham_words(words: list, subs: list) -> list:
+    out = list(words)
+    for k, label, sham in subs:
+        if out[k] != label:
+            raise SystemExit(f"word {k} is {out[k]!r}, not the modal sign {label!r}")
+        out[k] = sham
+    return out
+
+
+def sham_rows(rows: list[dict], subs: list) -> list[dict]:
+    """A+M's selection rows with each substituted kept row's entry replaced (kept row j signs word j: no spelling in either arm)."""
+    from signtranslator.generation.vocabulary_expansion import KEPT_EXPANDED
+    at = {k: sham for k, _, sham in subs}
+    out, j = [], 0
+    for r in rows:
+        if r["kind"] in KEPT_EXPANDED:
+            r = dict(r, entry=at[j], via="sham") if j in at else r
+            j += 1
+        out.append(r)
+    return out
 
 
 def by_modality(rec: dict) -> bool:
@@ -480,7 +538,8 @@ def smoke_texts(res: dict) -> list[dict]:
 
 
 def entries_payload(records: list[dict], res: dict, stacked: dict, *, smoke: bool) -> tuple[dict, dict]:
-    """(entries.json, extra.json): every entry either arm signs with its seconds and each sentence's expected words; the extra list is the
+    """(entries.json, extra.json): every entry any form signs with its seconds and each sentence's expected words and sham substitutions
+    (``sham_substitutions``); the extra list is the
     entries the stacked read's caches lack (its entries.json), at the same seconds the stacked list gives the rest."""
     per, entries = [], {}
     for r in records:
@@ -488,8 +547,12 @@ def entries_payload(records: list[dict], res: dict, stacked: dict, *, smoke: boo
         if not by_modality(rec):
             raise SystemExit(f"{r['id']}: the arms do not differ, or differ outside a modal span")
         per.append(dict(id=r["id"], **rec))
-        for arm in ARMS:
-            for w in rec["arms"][arm]["words"]:
+    subs = sham_substitutions(per)
+    for rec in per:
+        rec["sham"] = subs[rec["id"]]
+        rec["arms"]["A+R"] = dict(words=sham_words(rec["arms"]["A+M"]["words"], rec["sham"]), groups=list(rec["arms"]["A+M"]["groups"]))
+        for form in FORMS:
+            for w in rec["arms"][form]["words"]:
                 entries[w] = float(res["vocab"][w])
     clash = sorted(w for w in set(entries) & set(stacked) if float(stacked[w]) != entries[w])
     if clash:
@@ -592,25 +655,37 @@ def cache_misses(base: dict, extra: dict, draw: int, needed, *, smoke: bool = Fa
     return misses
 
 
-def compose_arms(b: dict, res: dict, states: dict, records: list[dict], plan: dict, template) -> tuple[dict, dict]:
-    """({arm: [state per sentence]}, {arm: [record per sentence]}): each arm's words composed at predicted timing by the stacked read's
-    engine (``stacked_read.compose_one``), finger filter E on the composed state; a sentence with no word is its blank at predicted length."""
+def form_words(text: str, res: dict, form: str, subs: list) -> tuple[list, list, list]:
+    """(rows, words, groups) of one form: O, A and A+M by their selections, A+R as A+M with its sham substitutions."""
+    from signtranslator.generation.vocabulary_expansion import words_and_groups
+    if form != "A+R":
+        return selection(text, res["r10"], res["options"][form])
+    rows = sham_rows(selection(text, res["r10"], res["options"]["A+M"])[0], subs)
+    words, groups = words_and_groups(rows)
+    return rows, words, groups
+
+
+def compose_arms(b: dict, res: dict, states: dict, records: list[dict], plan: dict, template, subs: dict) -> tuple[dict, dict]:
+    """({form: [state per sentence]}, {form: [record per sentence]}): each form's words composed at predicted timing by the stacked read's
+    engine (``stacked_read.compose_one``); the finger filter E on every form but the official one; a sentence with no word is its blank at
+    predicted length."""
     from signtranslator.generation.composition_v2 import finger_filter_state
     margin = float(plan["base_options"][plan["base_options"].index("--core-margin") + 1])
     hz, order = plan["finger"]
-    out, rec = {a: [] for a in ARMS}, {a: [] for a in ARMS}
+    out, rec = {a: [] for a in FORMS}, {a: [] for a in FORMS}
     for i, r in enumerate(records):
-        for arm in ARMS:
-            rows, words, groups = selection(r["text"], res["r10"], res["options"][arm])
+        for arm in FORMS:
+            rows, words, groups = form_words(r["text"], res, arm, subs[r["id"]])
             if words:
                 s, fp = S.compose_one(b, res, states, r["text"], words, groups, rows, margin=margin, cap=None,
                                       sample_id=f"round15-eval-{S.VARIANT}@predicted:{i}")
-                s = finger_filter_state(s, hz, order=order)
+                if arm != "O":
+                    s = finger_filter_state(s, hz, order=order)
             else:
                 s, fp = None, dict(frames=S.predicted_frames(b, r["text"]), fit="empty")
             out[arm].append(s)
             rec[arm].append(dict(fp, words=list(words), groups=list(groups), empty=s is None))
-    for arm in ARMS:
+    for arm in FORMS:
         out[arm] = [s if s is not None else S.blank_of(template, rec[arm][i]["frames"]) for i, s in enumerate(out[arm])]
     return out, rec
 
@@ -635,16 +710,16 @@ def run_draw(args) -> int:
         raise SystemExit(f"draw {args.draw}: {misses[0]}")
     states = dict(base_states, **extra_states)
     template = S.blank_template(store, res["manifest"])
-    forms, recs = compose_arms(b, res, states, records, plan, template)
+    forms, recs = compose_arms(b, res, states, records, plan, template, {s["id"]: s["sham"] for s in entries["sentences"]})
     texts = [r["text"] for r in records]
     reads = S.read_forms(store, forms, texts, args.device, template)
-    rows = [dict(id=r["id"], forms={a: dict(recs[a][i], **reads[a][i]) for a in ARMS}) for i, r in enumerate(records)]
+    rows = [dict(id=r["id"], forms={a: dict(recs[a][i], **reads[a][i]) for a in FORMS}) for i, r in enumerate(records)]
 
     def about(key, sha, index):
         st = index["settings"]
         return dict(key=key, sha256=sha, draw=st.get("draw"), samples=st.get("samples"), recipe={k: st.get(k) for k in RECIPE_KEYS})
     shard = dict(kind=f"{PROBE}-draw", draw=args.draw, smoke=args.smoke, plan_sha256=hashlib.sha256(plan_raw).hexdigest(),
-                 entries_sha256=hashlib.sha256(entries_raw).hexdigest(), arms=list(ARMS),
+                 entries_sha256=hashlib.sha256(entries_raw).hexdigest(), arms=list(FORMS),
                  caches=dict(stacked=about(base_key, plan["stacked_caches"][str(args.draw)], base_index),
                              extra=about(args.extra_cache_key, args.extra_cache_sha256, extra_index)),
                  set_sha256=None if args.smoke else SET_SHA, rows=rows, code_digest=code_digest(), rule_sha256=rule_sha256(),
@@ -652,22 +727,22 @@ def run_draw(args) -> int:
     out = Path(args.output_dir)
     out.mkdir(parents=True, exist_ok=True)
     write_report_once(out / f"run-draw{args.draw}.json", shard)
-    print(json.dumps(dict(draw=args.draw, sentences=len(rows), arms=len(ARMS))), flush=True)       # counts only
+    print(json.dumps(dict(draw=args.draw, sentences=len(rows), forms=len(FORMS))), flush=True)       # counts only
     return 0
 
 
 # ---- per-draw control (structure; nothing here compares with an instrument figure) ----------------------------------------------
 
 def control_rows(shard: dict, plan: dict, entries: dict, *, draw: int, smoke: bool = False) -> list[str]:
-    """What must hold of one draw's read: its plan and entries, its set and order, both caches of this draw and the official recipe, both
-    arms on every sentence with the words the entries list expects (so they differ, only inside modal spans), at one predicted length,
-    finite likelihoods."""
+    """What must hold of one draw's read: its plan and entries, its set and order, both caches of this draw and the official recipe, every
+    form on every sentence with the words the entries list expects (A and A+M differ only inside modal spans; the sham replaces exactly
+    A+M's added signs), all at one predicted length, finite likelihoods."""
     misses = []
     if shard.get("plan_sha256") != plan.get("_sha256"):
         misses.append("another plan")
     if shard.get("entries_sha256") != entries.get("_sha256"):
         misses.append("another entries list")
-    if shard.get("arms") != list(ARMS) or shard.get("draw") != draw or draw not in plan["draws"]:
+    if shard.get("arms") != list(FORMS) or shard.get("draw") != draw or draw not in plan["draws"]:
         misses.append("another draw or other arms")
     if not smoke and shard.get("set_sha256") != SET_SHA:
         misses.append("another sentence set")
@@ -685,7 +760,7 @@ def control_rows(shard: dict, plan: dict, entries: dict, *, draw: int, smoke: bo
         misses.append("not the set's sentences in order")
     for row in rows:
         forms, want = row.get("forms") or {}, expected.get(row.get("id"))
-        if sorted(forms) != sorted(ARMS) or want is None:
+        if sorted(forms) != sorted(FORMS) or want is None:
             misses.append(f"{row.get('id')}: an arm missing")
             continue
         if not by_modality(want):
@@ -695,8 +770,17 @@ def control_rows(shard: dict, plan: dict, entries: dict, *, draw: int, smoke: bo
                 misses.append(f"{row['id']} {arm}: a likelihood is missing")
             if x.get("words") != want["arms"][arm]["words"]:
                 misses.append(f"{row['id']} {arm}: other words than the entries list's")
-        if forms["A"].get("frames") != forms["A+M"].get("frames"):
-            misses.append(f"{row['id']}: the arms are not at one predicted length")
+        if len({x.get("frames") for x in forms.values()}) != 1:
+            misses.append(f"{row['id']}: the forms are not at one predicted length")
+        m, sham = want["arms"]["A+M"]["words"], want["arms"]["A+R"]["words"]
+        subs = want.get("sham") or []
+        try:
+            replaced = sham_words(m, subs)
+        except (SystemExit, IndexError):
+            replaced = None
+        if not subs or replaced != sham or {k for k, (x, y) in enumerate(zip(m, sham)) if x != y} != {k for k, _, _ in subs} \
+                or any(w in sham_labels() for _, _, w in subs):
+            misses.append(f"{row['id']}: the sham does not replace exactly the modal signs by non-modal ones")
     if not rows:
         misses.append("no sentence")
     return misses
@@ -769,28 +853,87 @@ def wrist_means(shards: dict, arm: str) -> dict:
     return out
 
 
-def conditions(shards: dict, references: list[str], *, boot: int) -> dict:
-    """The primary and the guards, A+M against A, paired per draw and sentence; the two-way bootstrap over the 32 draws decides each."""
-    import w5_variant_verdict as V
+def resamples(K: int, clusters: list, boot: int, seed: int = 0):
+    """The two-way bootstrap's resamples with videos as the sentence units: (draw indices (boot, K), sentence weights (boot, S)). Each
+    resample takes K draws and as many videos as the set holds, with replacement and independently; a sentence's weight is the number of
+    times its video was taken (``w5_variant_verdict.resamples`` when every sentence is its own video)."""
+    rng = np.random.default_rng(seed)
+    draws = rng.integers(0, K, (boot, K))
+    ids = {c: i for i, c in enumerate(dict.fromkeys(clusters))}
+    of = np.array([ids[c] for c in clusters])
+    picks = rng.integers(0, len(ids), (boot, len(ids)))
+    counts = np.stack([np.bincount(row, minlength=len(ids)) for row in picks]).astype(float)
+    return draws, counts[:, of]
 
-    def diff(field, level):
-        return V.twoway_mean(values(shards, "A+M", field) - values(shards, "A", field), boot=boot, level=level)
-    lik = diff("margin", ALPHA)
-    spec = diff("specific", ALPHA)
-    spot = diff("recall", .025)
+
+def twoway(D: np.ndarray, rs, *, level: float) -> dict:
+    """``w5_variant_verdict.twoway_mean`` on given resamples ``rs`` (draws, sentence weights)."""
+    import w5_variant_verdict as V
+    D = np.asarray(D, float)
+    K, S_ = D.shape
+    ok = np.isfinite(D)
+    vals = np.where(ok, D, 0.)
+    draws, w = rs
+    per = (vals @ w.T) / (ok.astype(float) @ w.T)
+    means = np.take_along_axis(per, draws.T, axis=0).mean(0)
+    per_draw = np.nanmean(np.where(ok, D, np.nan), axis=1)
+    return dict(difference=round(float(per_draw.mean()), 6), lower_adjusted=round(float(np.percentile(means, 100 * level)), 6),
+                ci95=[round(float(np.percentile(means, 2.5)), 6), round(float(np.percentile(means, 97.5)), 6)],
+                se=round(float(means.std(ddof=1)), 6), draws=K, sentences=S_, per_draw=[round(float(x), 6) for x in per_draw],
+                t=V.t_interval(per_draw, level))
+
+
+def twoway_bleu(hyps_a: list, hyps_b: list, refs, rs, *, level: float) -> dict:
+    """``w5_variant_verdict.twoway_bleu`` on given resamples: per draw the corpus-BLEU difference, each resample's video weights on every
+    draw's statistics, its draws averaging them."""
+    from sentence_exposure_diagnostic import bleu_from_stats, bleu_stats
+    A = np.stack([bleu_stats(h, refs) for h in hyps_a])
+    B = np.stack([bleu_stats(h, refs) for h in hyps_b])
+    K = A.shape[0]
+    per_draw = np.array([bleu_from_stats(A[k].sum(0)) - bleu_from_stats(B[k].sum(0)) for k in range(K)])
+    draws, w = rs
+    means = np.empty(len(w))
+    for b in range(len(w)):
+        sa, sb = np.einsum("s,ksd->kd", w[b], A), np.einsum("s,ksd->kd", w[b], B)
+        means[b] = np.array([bleu_from_stats(sa[k]) - bleu_from_stats(sb[k]) for k in range(K)])[draws[b]].mean()
+    return dict(difference=round(float(per_draw.mean()), 4), lower_adjusted=round(float(np.percentile(means, 100 * level)), 4),
+                ci95=[round(float(np.percentile(means, 2.5)), 4), round(float(np.percentile(means, 97.5)), 4)], draws=K,
+                per_draw=[round(float(x), 4) for x in per_draw])
+
+
+def conditions(shards: dict, records: list[dict], *, boot: int) -> dict:
+    """A+M against A, paired per draw and sentence, every bound the two-way bootstrap over the 32 draws and the set's videos (one set of
+    resamples for every condition): the primary, the guards, and the cumulative check of A+M against the official form O. Report only:
+    A against O (the stacked levers on these sentences) and the sham A+R against A."""
+    rs = resamples(len(DRAWS), [r["video"] for r in records], boot)
+
+    def diff(a, b, field, level=ALPHA):
+        return twoway(values(shards, a, field) - values(shards, b, field), rs, level=level)
+    lik = diff("A+M", "A", "margin")
+    spec = diff("A+M", "A", "specific")
+    spot = diff("A+M", "A", "recall")
+    cumulative = diff("A+M", "O", "margin")
     hyps = {a: [[r["forms"][a]["hypothesis"] for r in shards[k]["rows"]] for k in DRAWS] for a in ARMS}
-    bleu = V.twoway_bleu(hyps["A+M"], hyps["A"], references, boot=boot, level=ALPHA)
+    bleu = twoway_bleu(hyps["A+M"], hyps["A"], [r["text"] for r in records], rs, level=ALPHA)
     wrist = S.wrist_floor(wrist_means(shards, "A"), wrist_means(shards, "A+M"))
     checks = dict(non_inferior=bool(lik["lower_adjusted"] > -NI_MARGIN), bleu_guard=bool(bleu["lower_adjusted"] > -BLEU_MARGIN),
                   spotting_guard=bool(spot["ci95"][0] > SPOT_FLOOR), sentence_specific=bool(spec["lower_adjusted"] > -SPECIFIC_MARGIN),
-                  wrist_floor=wrist["passes"])
-    return dict(units="draws", checks=checks, passes=all(checks.values()), superior=bool(all(checks.values()) and lik["lower_adjusted"] > 0.),
-                likelihood_margin=lik, sentence_specific=spec, spotting=spot, bleu=bleu, wrist=wrist)
+                  wrist_floor=wrist["passes"], cumulative_non_inferior=bool(cumulative["lower_adjusted"] > -CUM_MARGIN))
+    sham = diff("A+R", "A", "margin")
+    sham_ni = bool(sham["lower_adjusted"] > -NI_MARGIN)
+    sensitivity = dict(sham_margin=sham, sham_non_inferior=sham_ni, report_only=True,
+                       reading=("the sham also passes non-inferiority: this read cannot show that v1 detects a wrong sign in the modal slot; "
+                                "an adoption claims only no detectable harm on v1") if sham_ni else
+                               "the sham fails non-inferiority: v1 detects a wrong sign in the modal slot on this set")
+    return dict(units="draws and videos", checks=checks, passes=all(checks.values()),
+                superior=bool(all(checks.values()) and lik["lower_adjusted"] > 0.), likelihood_margin=lik, sentence_specific=spec, spotting=spot,
+                bleu=bleu, wrist=wrist, cumulative=cumulative, levers_against_official=dict(diff("A", "O", "margin"), report_only=True),
+                sensitivity=sensitivity)
 
 
 def modal_recovery(records: list[dict], res: dict, *, boot: int, seed: int = 0) -> dict:
     """Report only (text only, the same every draw): per arm the meaning trace's modality items by state, and the items each arm signs
-    (realized, or uncertain because the mapping signed them); the per-sentence difference with a sentence bootstrap."""
+    (realized, or uncertain because the mapping signed them); the per-sentence difference with a video bootstrap."""
     from signtranslator.planning import meaning_trace as mt
     states = {a: {k: 0 for k in mt.STATES} for a in ARMS}
     signed = {a: [] for a in ARMS}
@@ -803,8 +946,8 @@ def modal_recovery(records: list[dict], res: dict, *, boot: int, seed: int = 0) 
             signed[arm].append(sum(it["state"] == "realized" or (it["state"] == "uncertain" and it.get("state_reason") == "mapped")
                                    for it in items))
     d = np.array(signed["A+M"], float) - np.array(signed["A"], float)
-    idx = np.random.default_rng(seed).integers(0, len(d), (boot, len(d)))
-    means = d[idx].mean(1)
+    _, w = resamples(1, [r.get("video", r["id"]) for r in records], boot, seed)
+    means = (w @ d) / w.sum(1)
     return dict(states=states, signed={a: int(sum(v)) for a, v in signed.items()}, items=sum(states["A"].values()),
                 difference_per_sentence=round(float(d.mean()), 4),
                 ci95=[round(float(np.percentile(means, 2.5)), 4), round(float(np.percentile(means, 97.5)), 4)], report_only=True)
@@ -847,10 +990,10 @@ def verdict(plan: dict, shards: dict, controls: dict, records: list[dict], set_c
     if present and digests != {code_digest()}:
         raise SystemExit(f"the draws were read by code {sorted(map(str, digests))}, not this code {code_digest()}")
     signs = [r["id"] for r in records]
-    out = dict(kind=f"{PROBE}-verdict", arms=list(ARMS), candidate="candidate_v1 + modality (fix targets: gate v1 and v2 united)",
+    out = dict(kind=f"{PROBE}-verdict", arms=list(ARMS), forms=list(FORMS), candidate="candidate_v1 + modality (fix targets: gate v1 and v2 united)",
                draws=list(DRAWS), draws_read=present, sentences=len(signs), code_digest=code_digest(), note=NOT_DECIDED, set_counts=set_counts,
                plan_sha256=plan.get("_sha256"),
-               rule=dict(sha256=rule_sha256(), declared_sha256=declared, declared_utc=declared_time(), ni_margin=NI_MARGIN,
+               rule=dict(sha256=rule_sha256(), declared_sha256=declared, declared_utc=declared_time(), ni_margin=NI_MARGIN, cumulative_margin=CUM_MARGIN,
                          specific_margin=SPECIFIC_MARGIN, bleu_margin=BLEU_MARGIN, spotting_floor=SPOT_FLOOR, alpha_one_sided=ALPHA, bootstrap=boot))
     void = void_reasons(plan, {k: shards[k] for k in present}, controls, signs)
     missing = [k for k in DRAWS if k not in present]
@@ -861,15 +1004,18 @@ def verdict(plan: dict, shards: dict, controls: dict, records: list[dict], set_c
         raise SystemExit(f"draws {missing[:5]} are not final: no verdict")
     if len(signs) != SET_SENTENCES:
         raise SystemExit(f"{len(signs)} sentences, not {SET_SENTENCES}")
-    import w5_variant_verdict as V
-    primary = conditions(shards, [r["text"] for r in records], boot=boot)
-    levels = {a: V.twoway_mean(values(shards, a, "margin"), boot=boot, level=ALPHA) for a in ARMS}
+    primary = conditions(shards, records, boot=boot)
+    rs = resamples(len(DRAWS), [r["video"] for r in records], boot)
+    levels = {a: twoway(values(shards, a, "margin"), rs, level=ALPHA) for a in FORMS}
     recovery = modal_recovery(records, res, boot=boot) if res is not None else None
     adopted = primary["passes"]
     return dict(out, void=False, primary=primary, headline=dict(difference=primary["likelihood_margin"], arms=levels,
                                                                  superiority_claimed=primary["superior"]),
                 modal_recovery=recovery, adopted=adopted,
+                estimand=("the effect on OpenASL-style sentences whose word plan the modality option changes; in the pool that is "
+                          f"{set_counts.get('arms_differ')} of {set_counts.get('pool')} sentences, so the pool-wide effect is that share of it"),
                 outcome=("modality joins the candidate as candidate_v2 (non-inferior" + (", superior" if primary["superior"] else "")
+                         + ("; no detectable harm on v1 only: the sham also passed" if primary["sensitivity"]["sham_non_inferior"] else "")
                          + "); it is RC0's form only where candidate_v1 is" if adopted else "modality fails: candidate_v1 stays as it is"))
 
 
@@ -905,27 +1051,60 @@ def run_verdict(args) -> int:
 
 PROXIES = S.PROXIES                                  # (rho, r): A5's and the shuffle's, W5's planning model
 SE1_359 = dict(central=.0068, conservative=.0077)    # D20's one-draw SE scaled to 359 sentences (the stacked read's)
+#: the other planning figures (reports/modality_read_rule.md section 5): the video share of the sentence effect, the correlation of the
+#: sentence-specific margin with the primary, recogniser v2 recall's per-sentence SD (second - first on the 1,000: 95% half-width 0.0085),
+#: corpus BLEU's per-draw SD of a difference (second - first on the 1,000: half-width 0.30, scaled to 600 sentences)
+PLANNING = dict(video_share=.2, specific_correlation=.7, recall_sd=round(.0043 * 1000 ** .5, 4), bleu_sd=round(.153 * (1000 / 600) ** .5, 4))
 
 
-def simulate(rho: float, r: float, *, se1: float = SE1_359["central"], sentences: int = SET_SENTENCES, draws: int = len(DRAWS),
-             truth: float = 0., draw_scale: float = 1., reps: int = 1000, boot: int = 1000, seed: int = 0) -> dict:
-    """Per draw and sentence D = truth + s_i + d_u + e: s ~ N(0, rho sigma^2), e ~ N(0, (1 - rho) sigma^2), sigma = se1 sqrt(359) (the
-    per-sentence SD the stacked read planned). The draw effect d ~ N(0, (draw_scale r se1)^2) does NOT shrink with more sentences: the arms
-    differ by three or four modal signs whose sample each draw fixes for every sentence. Returns the share of reads whose two-way bootstrap
-    lower bound lies above the truth (the level, ``truth`` = 0) and above -NI_MARGIN (P1 passes) and 0 (P2)."""
-    import w5_variant_verdict as V
-    rng = np.random.default_rng(seed)
+def planned_clusters(sentences: int = SET_SENTENCES, videos: int = 403) -> list[int]:
+    """The set's video structure: ``sentences - videos`` videos with two sentences, the rest with one."""
+    pairs = sentences - videos
+    return [v for v in range(pairs) for _ in (0, 1)] + list(range(pairs, videos))
+
+
+def planned_matrix(rng, *, se1: float, rho: float, r: float, draws: int, clusters, draw_scale: float, video_share: float) -> np.ndarray:
+    """One (draws, sentences) matrix of the planning model: sentence effects (a ``video_share`` of them shared by a video's sentences),
+    a draw effect r se1 that does not shrink with more sentences, residuals; sigma = se1 sqrt(359)."""
     sigma = se1 * np.sqrt(359)
-    hits = dict(above_truth=0, p1=0, p2=0)
+    of = np.asarray(clusters)
+    s = (rng.normal(0, np.sqrt(video_share * rho) * sigma, of.max() + 1)[of] + rng.normal(0, np.sqrt((1 - video_share) * rho) * sigma, len(of)))
+    return (s[None, :] + rng.normal(0, draw_scale * r * se1, draws)[:, None] + rng.normal(0, np.sqrt(1 - rho) * sigma, (draws, len(of))))
+
+
+def simulate(rho: float, r: float, *, se1: float = SE1_359["central"], draws: int = len(DRAWS), truth: float = 0., draw_scale: float = 1.,
+             reps: int = 1000, boot: int = 1000, seed: int = 0, planning: dict | None = None) -> dict:
+    """Simulated reads of the planning model (W5's, with the stacked read's SE1; the draw effect does NOT shrink with more sentences: the
+    arms differ by three or four modal signs whose sample each draw fixes for every sentence), decided as the verdict decides: one set of
+    two-way resamples over draws and videos per read. Per read: the primary (truth ``truth``), the sentence-specific margin (correlated
+    ``specific_correlation``, truth 0), recall (its own SD, truth 0), corpus BLEU per draw (truth 0, a draw bootstrap: the sentence part
+    is in its per-draw SD) and the cumulative check (the primary plus an independent stacked-lever difference of the same model, truth 0).
+    The wrist floor is not simulated (a mean over 19,200 sentence reads; assumed to hold). Returns each condition's pass share, P2, the
+    level (the primary's bound above its truth) and the joint pass share of every simulated condition."""
+    p = dict(PLANNING, **(planning or {}))
+    rng = np.random.default_rng(seed)
+    clusters = planned_clusters()
+    kw = dict(rho=rho, r=r, draws=draws, clusters=clusters, draw_scale=draw_scale, video_share=p["video_share"])
+    hits = dict(level=0, p1=0, p2=0, specific=0, spotting=0, bleu=0, cumulative=0, joint=0)
+    kappa = p["specific_correlation"]
     for k in range(reps):
-        D = (truth + rng.normal(0, np.sqrt(rho) * sigma, sentences)[None, :] + rng.normal(0, draw_scale * r * se1, draws)[:, None]
-             + rng.normal(0, np.sqrt(1 - rho) * sigma, (draws, sentences)))
-        lb = V.twoway_mean(D, boot=boot, level=ALPHA, seed=k)["lower_adjusted"]
-        hits["above_truth"] += lb > truth
-        hits["p1"] += lb > -NI_MARGIN
-        hits["p2"] += lb > 0
-    return dict({k: round(v / reps, 4) for k, v in hits.items()}, rho=rho, r=r, se1=se1, sentences=sentences, draws=draws, truth=truth,
-                draw_scale=draw_scale, reps=reps, boot=boot)
+        rs = resamples(draws, clusters, boot, seed=k)
+        m1 = planned_matrix(rng, se1=se1, **kw)
+        lik = twoway(truth + m1, rs, level=ALPHA)["lower_adjusted"]
+        spec = twoway(kappa * m1 + np.sqrt(1 - kappa ** 2) * planned_matrix(rng, se1=se1, **kw), rs, level=ALPHA)["lower_adjusted"]
+        spot = twoway(planned_matrix(rng, se1=p["recall_sd"] / np.sqrt(359), **kw), rs, level=ALPHA)["ci95"][0]
+        cum = twoway(truth + m1 + planned_matrix(rng, se1=se1, **kw), rs, level=ALPHA)["lower_adjusted"]
+        b = rng.normal(0, p["bleu_sd"], draws)
+        bleu = float(np.percentile(b[rs[0]].mean(1), 100 * ALPHA))
+        ok = dict(p1=lik > -NI_MARGIN, specific=spec > -SPECIFIC_MARGIN, spotting=spot > SPOT_FLOOR, bleu=bleu > -BLEU_MARGIN,
+                  cumulative=cum > -CUM_MARGIN)
+        for c, v in ok.items():
+            hits[c] += v
+        hits["joint"] += all(ok.values())
+        hits["level"] += lik > truth
+        hits["p2"] += lik > 0
+    return dict({k: round(v / reps, 4) for k, v in hits.items()}, rho=rho, r=r, se1=se1, draws=draws, sentences=len(clusters),
+                videos=max(clusters) + 1, truth=truth, draw_scale=draw_scale, reps=reps, boot=boot, planning=p)
 
 
 def run_power(args) -> int:
@@ -939,7 +1118,7 @@ def run_power(args) -> int:
                                                                              reps=args.reps, boot=args.boot)
     write_report_once(Path(args.output_file), dict(kind=f"{PROBE}-power", level=ALPHA, margin=NI_MARGIN, results=out))
     for k, v in out.items():
-        print(k, {x: v[x] for x in ("above_truth", "p1", "p2")}, flush=True)
+        print(k, {x: v[x] for x in ("level", "p1", "p2", "specific", "spotting", "bleu", "cumulative", "joint")}, flush=True)
     return 0
 
 

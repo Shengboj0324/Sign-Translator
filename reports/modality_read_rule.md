@@ -1,6 +1,6 @@
 # Modality read: rule for candidate_v2 (DRAFT)
 
-**DRAFT, not yet declared.** Written 2026-12-23 10:54 UTC, before any read of this rule's sentences by any instrument. It needs an independent review before it is declared; the job refuses a declared read unless `MR_DECLARED` is this file's SHA-256 and the file no longer reads as a draft (`modality_read.check_declared`).
+**DRAFT, not yet declared.** Written 2026-12-23 10:54 UTC; review fixes (independent review: go with fixes) applied 2026-12-23 12:03 UTC, before any read of this rule's sentences by any instrument. It needs an independent review before it is declared; the job refuses a declared read unless `MR_DECLARED` is this file's SHA-256 and the file no longer reads as a draft (`modality_read.check_declared`).
 
 Eval only: nothing trains. The only generation is the word cache of the entries the stacked read's caches lack, made with the official recipe at the stacked read's own draws and seeds. Code: `scripts/modality_read.py`, `runpod/fleet/modality_read.sh`, tests `tests/test_modality_read.py`.
 
@@ -8,14 +8,21 @@ Eval only: nothing trains. The only generation is the word cache of the entries 
 
 ## 1. Arms
 
-Both arms are composed by the stacked read's engine (`stacked_read.compose_one`, `rc_translate.compose`'s path) at predicted timing on the official base (`--core-margin 0.1`, no squeeze cap), each from the same draw's cache.
+Every form is composed by the stacked read's engine (`stacked_read.compose_one`, `rc_translate.compose`'s path) at predicted timing on the official base (`--core-margin 0.1`, no squeeze cap), from the same draw's cache. The decision compares **A+M with A**; O and A+R are read on the same sentences and draws for section 4's cumulative check and sham control.
 
-| Arm | Form |
+| Form | What it is |
 |---|---|
+| **O** | the official form (`configs/rc0/official.json`): the official selection, no finger filter; the stacked read's B. Its words are a subset of A's (V keeps every official word in order), so it needs no new cache entry |
 | **A** | candidate_v1 (`configs/rc0/candidate_v1.json`, canonical SHA-256 `6a1dcc80…`, checked at every step): the official form, the finger filter E (5 Hz, 4th order) on the composed state, and gate v1's vocabulary options: contractions and digits on gate v1's G1 targets, its 17 admitted entries, no spelling (`round20/vocab-gate/gate.json`, `cbbde609…`) |
 | **A+M** | A with `expanded_selection(..., modality=True)` and the fix targets of `vocab_gate_v2.union_gates`: gate v1's 404 targets plus MUST (gate v2, `round20/vocab-gate-v2/gate.json`, `d607ff8d…`), 405 in all |
+| **A+R** (sham) | A+M with each sign it adds over A (the multiset difference: FUTURE, MUST, MAYBE, SHOULD) replaced, at its own position, by a random non-modal sign: drawn uniformly, seeded by SHA-256(`modality-read|sham|` + sentence id + position), from the 20 entries whose frequency among the set's A+M words is nearest the modal sign's (log scale; `sham_substitutions`). Every sham sign is a word the set already signs, so it is in the same caches; the entry list stores each substitution and the control checks it |
 
-- **Off in both arms, as in the stacked read:** the NMM layer (no instrument reads its brows and head as such) and the meaning guard (it labels; it changes no state).
+- **Off in every form, as in the stacked read:** the NMM layer (no instrument reads its brows and head as such) and the meaning guard (it labels; it changes no state). **The deployed candidate_v2 has the NMM layer on**, as candidate_v1 does. So the read speaks for the manual channels only. A mapped "won't" (FUTURE NOT) gets the negation headshake in deployment and none here.
+- **What candidate_v2 would deploy for the new modal signs.** The read draws them from the stacked read's draws 201–232 (MAYBE from this read's extra cache). candidate_v2 would sign them from candidate_v1's own stored caches:
+  - FUTURE and MAYBE from `round20/phase-a/cache-w14b-r10/` (`d316d544…`);
+  - MUST from `round20/phase-b/cache-w14b-gains-val1000-n16/` (`fecec2d0…`).
+
+  Both caches use the stored seeds (`rerank_seeds(entry_seed(e), 16)`, no draw number), so the deployed draw is not among the 32 read. The read estimates the effect averaged over draws, not the deployed draw's own.
 - **The union's only new target is MUST**, so A+M can also differ from A through a contraction ("mustn't" now signs MUST NOT). That difference lies inside a modal span too, and the set rule (section 2) admits only sentences whose arms differ inside modal spans alone.
 
 ## 2. Sentences: fresh, never read by any instrument, where the arms differ
@@ -89,7 +96,7 @@ Both arms are composed by the stacked read's engine (`stacked_read.compose_one`,
 
 ## 4. Reads and the decision
 
-**Per draw, per arm and sentence:**
+**Per draw, per form and sentence:**
 - v1's hypothesis;
 - the own and deranged reference log-likelihood per token (derangement seed 0);
 - the blank's own log-likelihood at the arm's length;
@@ -98,9 +105,16 @@ Both arms are composed by the stacked read's engine (`stacked_read.compose_one`,
 
 This is the stacked read's `read_forms`.
 
-**Units:** the 32 draws. Every bound is the two-way percentile bootstrap: draws and sentences resampled independently, **10,000** resamples, seed 0 (`w5_variant_verdict.twoway_mean`, W5's).
+**Estimand.** The effect of the modality option on OpenASL-style sentences whose word plan it changes. In the pool those are 2,783 of 23,933 sentences (0.116); everywhere else the forms are identical, so the pool-wide effect is 0.116 × the estimand (a −0.015 margin here bounds the pool-wide effect at about −0.0017).
+
+**Units and bounds:** the 32 draws and the set's **403 videos**. Every bound is a two-way percentile bootstrap that resamples draws and videos independently (a sentence's weight is the number of times its video is drawn), **10,000** resamples, seed 0, one set of resamples for every condition (`modality_read.resamples`, `twoway`, `twoway_bleu`: W5's `twoway_mean` and `twoway_bleu` with videos in place of sentences). Videos, not sentences, because 197 of the 403 videos give two sentences, which may share a topic and speaker; with every sentence its own video the bootstrap is W5's exactly.
 
 **Primary (P1).** Likelihood margin over blank, A+M minus A, paired per draw and sentence: (own − blank)(A+M) − (own − blank)(A). Non-inferiority: the one-sided 97.5% lower bound must be above **−0.015 nats** (W5's margin, as the other levers).
+
+**Cumulative check (required).** A+M against the official form O on the same sentences and draws: (own − blank)(A+M) − (own − blank)(O), lower bound above **−0.03 nats**.
+- **Why:** candidate_v1 enters only by the stacked read's non-inferiority at −0.015 against the official base, and modality by this read's at −0.015 against candidate_v1. Chained, the two bounds (each one-sided 97.5%) give candidate_v2 against the official form at no worse than −0.03 with at least 95% joint confidence, but across two sentence sets (FLORES and OpenASL).
+- **So the read checks the sum directly** on its own set. The official form needs no new cache entry and adds one read per draw (about $7 for the 32 draws, section 7): cheaper than any separate read, and rigorous.
+- **Report only beside it:** A against O on these sentences (what the stacked levers do here).
 
 **Guards (all required):**
 - **Sentence-specific margin:** (own − deranged), paired, lower bound above **−0.015 nats**.
@@ -108,8 +122,13 @@ This is the stacked read's `read_forms`.
 - **BLEU:** per draw, A+M's corpus BLEU minus A's, two-way bootstrap, lower bound above **−0.50**. Weak on these short captions.
 - **Wrist floor (W5's rule):** if all six of A's span readings lie inside the pinned span, all six of A+M's must too; otherwise none of A+M's may lie further outside than A's.
 
+**Sham control (report only; `sensitivity`).** A+R against A, likelihood margin over blank, with P1's bound and margin.
+- **If the sham also passes non-inferiority,** the read cannot show that v1 detects a wrong sign in the modal slot. An adoption then claims only **"no detectable harm on v1"**, and the verdict's outcome says so.
+- **If the sham fails,** v1 does detect a wrong sign there on this set, and an adoption reads as non-inferior against a read that can see harm.
+- The sham decides nothing.
+
 **Adoption.**
-- **If P1 and every guard pass,** modality joins the candidate: **candidate_v2 = candidate_v1 + modality** (union fix targets).
+- **If P1, the cumulative check and every guard pass,** modality joins the candidate: **candidate_v2 = candidate_v1 + modality** (union fix targets).
 - **It is RC0's form only where candidate_v1 is.** candidate_v2's configuration must be switched on by both stored verdicts: the stacked read's, switching candidate_v1 on, and this one. If the stacked read does not switch candidate_v1 on, this verdict changes no running form, and modality on another base needs its own read.
 - **Otherwise** candidate_v1 stays as it is.
 
@@ -127,7 +146,7 @@ This is the stacked read's `read_forms`.
 - a stored plan other than the one this code makes now.
 
 **Void (a verdict is written; modality is not adopted; not retried):**
-- a control miss: another plan, entry list, set or order; a cache not this draw's official one, or not the plan's; an arm missing; words other than the entry list's; the arms not differing by modality alone; the arms at different lengths; a likelihood missing;
+- a control miss: another plan, entry list, set or order; a cache not this draw's official one, or not the plan's; a form missing; words other than the entry list's; A and A+M not differing by modality alone; a sham that does not replace exactly A+M's added signs by the stored non-modal ones; the forms at different lengths; a likelihood missing;
 - a smoke's read among the draws;
 - A's predicted lengths or its blank's likelihoods differing between draws (another environment).
 
@@ -141,18 +160,31 @@ The stacked read's own variance figures are not stored (its read is running; its
 
 **One change, conservative: the draw effect does not shrink with more sentences.** The arms differ by three or four modal signs (FUTURE, MUST, MAYBE), and a draw fixes each one's sample for every sentence. So the draw effect stays at its 359-sentence size whatever the set's size. That is why the read takes all 32 draws (bootstrap over draws) and 600 sentences, and not more sentences with fewer draws.
 
-**Simulated** (`modality_read.py power`: 2,000 simulated reads per cell, 1,000 resamples each; Monte Carlo SE about 0.0035 on a level, 0.005–0.011 on a power), 600 sentences × 32 draws. Each cell gives A5 / shuffle.
+**Planning figures for the guards** (`PLANNING`):
+- **Videos:** 20% of the sentence effect is shared by a video's sentences, laid out as the set's 403 videos (197 with two sentences).
+- **Sentence-specific margin:** the same model, correlated 0.7 with the primary.
+- **Recall:** per-sentence SD 0.136, from the 1,000's second − first spotting interval (half-width 0.0085).
+- **BLEU:** per-draw SD 0.198, from the 1,000's second − first BLEU interval (half-width 0.30), scaled to 600 sentences.
+- **Cumulative check:** the primary plus an independent difference of the same model (the stacked levers), truth 0.
+- **Wrist floor:** not simulated. It compares means over 19,200 sentence reads; it is assumed to hold.
 
-| SE₁, draw SD | Level (bound above the truth, 0) | P1 passes, truth 0 | P1 passes, truth +0.008 | P2, truth +0.008 |
-|---|---|---|---|---|
-| central, as planned | 0.025 / 0.027 | 0.96 / 0.97 | 1.00 / 1.00 | 0.50 / 0.53 |
-| conservative, as planned | 0.025 / 0.027 | 0.90 / 0.93 | 1.00 / 1.00 | 0.41 / 0.43 |
-| central, draw SD doubled | 0.027 / 0.026 | 0.67 / 0.86 | 0.95 / 1.00 | 0.25 / 0.38 |
-| conservative, draw SD doubled | 0.027 / 0.026 | 0.56 / 0.77 | 0.89 / 0.99 | 0.21 / 0.30 |
+**Simulated** (`modality_read.py power`: 2,000 simulated reads per cell, 1,000 resamples each, decided as the verdict decides, with one set of draw and video resamples per read; Monte Carlo SE about 0.0035 on a level, 0.005–0.011 on a pass share). 600 sentences × 32 draws, truth 0 for the primary unless stated. Each cell gives A5 / shuffle.
 
-- **The two-way bootstrap holds its level** at 32 draws in every cell (0.025–0.027).
-- **If modality truly changes nothing,** P1 passes 90–97% of the time when the draw effect is as planned. If draw effects are twice the planned size, it passes 56–86% of the time. A P1 failure is therefore weak evidence of harm.
-- **Why not fewer draws.** At 16 draws and the same 600 sentences, the planning model gives P1 about 0.85 (central, as planned). Halving the draws saves about $35 and costs most of the doubled-draw cases.
+| SE₁, draw SD | Level of P1's bound | P1 passes | Specific | Spotting | Cumulative | **All pass (joint)** | Joint, primary truth +0.008 | P2, truth +0.008 |
+|---|---|---|---|---|---|---|---|---|
+| central, as planned | 0.026 / 0.026 | 0.95 / 0.95 | 0.95 / 0.96 | 1.00 / 1.00 | 1.00 / 1.00 | **0.91 / 0.93** | 0.94 / 0.96 | 0.49 / 0.50 |
+| conservative, as planned | 0.026 / 0.026 | 0.88 / 0.90 | 0.88 / 0.90 | 1.00 / 1.00 | 0.99 / 1.00 | **0.81 / 0.84** | 0.88 / 0.90 | 0.39 / 0.42 |
+| central, draw SD doubled | 0.032 / 0.027 | 0.67 / 0.84 | 0.66 / 0.85 | 0.81 / 0.96 | 0.90 / 0.98 | **0.43 / 0.73** | 0.52 / 0.81 | 0.25 / 0.36 |
+| conservative, draw SD doubled | 0.032 / 0.027 | 0.55 / 0.75 | 0.55 / 0.76 | 0.81 / 0.96 | 0.83 / 0.96 | **0.32 / 0.62** | 0.42 / 0.72 | 0.21 / 0.30 |
+
+BLEU passed in every simulated read.
+
+- **The two-way bootstrap holds its level** at 32 draws and 403 videos (0.026–0.027), except under A5 with the draw SD doubled: 0.032, about 1.6 Monte Carlo SEs above 0.025. That case is slightly anti-conservative.
+- **The joint pass is what adoption needs.** If modality truly changes nothing, every condition passes in 81–93% of reads when the draw effect is as planned, and in 32–73% when it is twice the planned size.
+- **The primary and the sentence-specific margin fail together** (they share v1's own likelihood), so the joint share is close to their pass share, not their product.
+- **A failure is therefore weak evidence of harm.**
+- **Spend risk:** about $87 (section 7) buys a verdict that misses a harmless modality option 7–19% of the time as planned, and up to 68% if draw effects are twice the planned size. A failure leaves candidate_v1 unchanged; the money is the only loss.
+- **Why not fewer draws.** At 16 draws and the same 600 sentences, the planning model gives P1 about 0.85 (central, as planned). Halving the draws saves about $43 and costs most of the doubled-draw cases.
 - **Why not more sentences.** Past 600, the per-draw modal-sign effect dominates. 1,000 sentences raise P1 at 0 by about 0.01–0.02 (analytic, central), and cost about 74 more extra-cache entries per draw.
 
 ## 6. Running it: write-once, first read stands (the stacked read's conventions)
@@ -200,13 +232,14 @@ The stacked read's own variance figures are not stored (its read is running; its
 | Item | Estimate |
 |---|---|
 | Extra cache per draw | 262 entries × 16 samples = 4,192 samples at W5's 2,892 per L40S-hour: 1.45 h |
-| Read per draw | 2 arms × 600 sentences, v1 and v2: about 0.45 h (the stacked read's 4 × 359 in about 0.5 h, scaled) |
+| Read per draw | 4 forms (O, A, A+M, A+R) × 600 sentences, v1 and v2: about 0.84 h (the stacked read's 4 × 359 in about 0.5 h, scaled) |
 | Loads and uploads per draw | about 0.15 h |
-| 32 draws | about 66 L40S-hours |
+| 32 draws | about 78 L40S-hours |
 | Smokes (two pods) | about 2 h |
-| **Total** | **about 68 L40S-hours, about $74** at $1.09/h |
-| Worst case (1.5×) | about $111 |
-| Wall time | about 33 h on two pods; about 66 h on one while the stacked read's four pods run |
+| **Total** | **about 80 L40S-hours, about $87** at $1.09/h |
+| Of which: the official form and the sham | about 12.5 h, about $14 (no new cache entry: both use the same caches) |
+| Worst case (1.5×) | about $131 |
+| Wall time | about 40 h on two pods; about 80 h on one while the stacked read's four pods run |
 | Verdict | CPU, under 3 h (the BLEU bootstrap dominates) |
 
 **Commands, after the declaration** (from `~/.sign-translator-ops`; the bundle frozen at the declaring commit):
@@ -224,7 +257,7 @@ CPU=8 DISK=50 bash run_job_pod.sh mr-verdict "MR_PHASE=verdict MR_DECLARED=<sha2
 ## 8. Known when written, and open points
 
 - **Known:**
-  - the set's text-only counts (section 2);
+  - the set's text-only counts (section 2), and that the official form and the sham add no cache entry (762 entries, 262 extra, unchanged);
   - the modal labels the mapping adds;
   - the simulated level and power (section 5);
   - gate v2's result (MUST passes G1).

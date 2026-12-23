@@ -1,6 +1,6 @@
 #!/bin/bash
 # modality_read.sh — the modality read (scripts/modality_read.py; rule reports/modality_read_rule.md, a DRAFT until declared): candidate_v1's form against
-# candidate_v1 plus the modality mapping (fix targets: gates v1 and v2 united), read by instrument v1 and recogniser v2 on 600 fresh OpenASL captions where
+# candidate_v1 plus the modality mapping (fix targets: gates v1 and v2 united), with the official form and a sham control, read by instrument v1 and recogniser v2 on 600 fresh OpenASL captions where
 # the two arms differ, over the stacked read's 32 draws (201-232). Eval only: nothing trains; the only generation is the cache of the entries the stacked
 # read's caches lack (the official recipe: W14b, gains on, best of 16 by v3d, the same seeds).
 #
@@ -16,8 +16,9 @@
 # total Runpod spend under $6/h: beside the stacked read's four pods ($4.36/h) one of these ($5.45/h); two ($2.18/h) once at most three stacked pods run.
 # The plan waits until the stacked read's 32 caches are all stored (it pins each index by SHA-256).
 # Estimated (not measured on a pod): a draw's extra cache about 1.45 L40S-hours (262 entries x 16 samples at W5's rate, 2,892 samples per hour), its read
-# about 0.45 h (two arms, 600 sentences, v1 and v2), about 0.15 h of loads and uploads: about 2.05 h per draw, 66 GPU-hours for 32 draws plus about 2 for
-# the smokes: about $74 at $1.09/h; worst case (1.5x) about $111. Wall time about 33 h on two pods. BUDGET_SECONDS (default 48 h) is checked before every draw.
+# about 0.84 h (four forms: official, A, A+M, the sham; 600 sentences, v1 and v2), about 0.15 h of loads and uploads: about 2.44 h per draw, 78 GPU-hours for
+# 32 draws plus about 2 for the smokes: about $87 at $1.09/h; worst case (1.5x) about $131. Wall time about 40 h on two pods. BUDGET_SECONDS (default 48 h)
+# is checked before every draw.
 # Timeouts: inputs, plan, entries 30 min; smoke check 1 h; each cache shard CACHE_TIMEOUT 3 h; cache merge 30 min; a draw's run RUN_TIMEOUT 2 h; its control
 # 15 min; each upload 20 min; verdict 3 h; each plus a 60 s kill grace.
 # Per draw: the run's output (figures) to the pod's disk only; the control (structure only); then the draw's files to $D/draws/draw<K>/ in order (shard,

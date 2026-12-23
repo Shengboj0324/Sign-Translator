@@ -52,9 +52,11 @@ def test_the_rule_names_its_figures_and_pins():
     text = X.RULE.read_text()
     for figure in (X.SET_SHA, "−0.015 nats", "−0.50", "−0.02", "10,000", "201–232", "600", "e7e1559b", "6a1dcc80", "cbbde609", "d607ff8d",
                    "1ddc043a", "ffc1449c", "c8f9ba9d", "24ac16f2", "99508be6", "f2571d8d", "ca562273", "$1.09", "2,783", "23,933", "0.8837",
-                   "independent review"):
+                   "independent review", "−0.03 nats", "403 videos", "0.116", "no detectable harm on v1", "d316d544", "fecec2d0",
+                   "NMM layer on", "All pass (joint)", "Spend risk", "$87"):
         assert figure in text, figure
-    assert (X.NI_MARGIN, X.SPECIFIC_MARGIN, X.BLEU_MARGIN, X.SPOT_FLOOR, X.ALPHA, X.BOOT) == (.015, .015, .5, -.02, .025, 10000)
+    assert (X.NI_MARGIN, X.SPECIFIC_MARGIN, X.BLEU_MARGIN, X.SPOT_FLOOR, X.ALPHA, X.BOOT, X.CUM_MARGIN) == (.015, .015, .5, -.02, .025, 10000, .03)
+    assert X.FORMS == ("O", "A", "A+M", "A+R") and X.ARMS == ("A", "A+M")
     assert (X.SET_SENTENCES, X.PER_VIDEO, X.MIN_TOKENS, X.MAX_TOKENS) == (600, 2, 3, 40)
 
 
@@ -256,7 +258,7 @@ def entries_for(records):
     return dict(payload, _sha256="E")
 
 
-RECORDS = [dict(id=f"s{i}", text=t) for i, t in enumerate(["I will go home.", "It might rain at home.", "I'm going to cook rice.",
+RECORDS = [dict(id=f"s{i}", text=t, video=f"y{i // 2}") for i, t in enumerate(["I will go home.", "It might rain at home.", "I'm going to cook rice.",
                                                               "You mustn't eat.", "Will you go home?", "We will eat rice at home."] * 5)]
 S_N = len(RECORDS)
 
@@ -269,9 +271,9 @@ def plan_for():
 def shard_for(k, entries, plan, **kw):
     rows = []
     for s in entries["sentences"]:
-        rows.append(dict(id=s["id"], forms={a: dict(own=.3, deranged=.2, blank_own=.2, frames=100, words=s["arms"][a]["words"]) for a in X.ARMS}))
+        rows.append(dict(id=s["id"], forms={a: dict(own=.3, deranged=.2, blank_own=.2, frames=100, words=s["arms"][a]["words"]) for a in X.FORMS}))
     c = cache([], draw=k)["settings"]
-    out = dict(plan_sha256="P", entries_sha256="E", arms=list(X.ARMS), draw=k, set_sha256=X.SET_SHA, rows=rows,
+    out = dict(plan_sha256="P", entries_sha256="E", arms=list(X.FORMS), draw=k, set_sha256=X.SET_SHA, rows=rows,
                caches=dict(stacked=dict(draw=k, samples=16, recipe=c, sha256=plan["stacked_caches"][str(k)]),
                            extra=dict(draw=k, samples=16, recipe=c, sha256="x")))
     out.update(kw)
@@ -305,11 +307,23 @@ def test_the_control_checks_structure_only():
     assert any("modality alone" in m for m in X.control_rows(good, plan, dict(e2, _sha256="E"), draw=201))
     assert X.control_rows(dict(good, set_sha256="other"), plan, entries, draw=201)
     assert X.control_rows(good, plan, entries, draw=233)
+    bad = json.loads(json.dumps(good))
+    bad["rows"][3]["forms"]["O"]["frames"] = 101
+    assert any("one predicted length" in m for m in X.control_rows(bad, plan, entries, draw=201))
+    for change in (lambda s: s["sham"].clear(), lambda s: s["arms"]["A+R"]["words"].__setitem__(0, "zzz"),
+                   lambda s: s["arms"]["A+R"]["words"].__setitem__(s["sham"][0][0], "future")):
+        e3 = json.loads(json.dumps(entries))
+        change(e3["sentences"][0])
+        sh = json.loads(json.dumps(good))
+        sh["rows"][0]["forms"]["A+R"]["words"] = e3["sentences"][0]["arms"]["A+R"]["words"]
+        assert any("sham" in m for m in X.control_rows(sh, plan, dict(e3, _sha256="E"), draw=201))
 
 
 # ---- the verdict -----------------------------------------------------------------------------------------------------------------
 
-def draws(delta=0., spot=0., spec=0., bleu_bad=False, wrist=1., base_wrist=1.2, blank_extra=0., seed=0, alternate=None):
+def draws(delta=0., spot=0., spec=0., bleu_bad=False, wrist=1., base_wrist=1.2, blank_extra=0., seed=0, alternate=None, levers=0., sham=-.05,
+          frames_at=None):
+    """{draw: shard}: A+M shifted by ``delta`` over A, A by ``levers`` over the official form O, the sham A+R by ``sham`` over A."""
     rng = np.random.default_rng(seed)
     out = {}
     for j, k in enumerate(X.DRAWS):
@@ -319,14 +333,16 @@ def draws(delta=0., spot=0., spec=0., bleu_bad=False, wrist=1., base_wrist=1.2, 
         for i, r in enumerate(RECORDS):
             base_own = .3 + .05 * np.sin(i) + dk + rng.normal() * .01
             fr = {}
-            for a in X.ARMS:
+            for a in X.FORMS:
                 m = a == "A+M"
-                own = base_own + (shift + rng.normal() * .002 if m else 0.)
+                own = base_own + (shift + rng.normal() * .002 if m else -levers if a == "O" else sham + rng.normal() * .002 if a == "A+R" else 0.)
                 fr[a] = dict(own=own, deranged=own - .1 - (spec if m else 0.), blank_own=.2 + (blank_extra if m else 0.), tokens=10, frames=100 + i,
                              recall=.5 + (spot if m else 0.) + rng.normal() * .01, recall_mismatched=.1,
                              wrist={rate: {side: base_wrist * (wrist if m else 1.) for side in ("pooled", "left", "right")} for rate in ("raw", "3hz")},
                              hypothesis="zzz qqq" if (m and bleu_bad) else " ".join(r["text"].split()[:4]), words=["go"], groups=[None])
             rows.append(dict(id=r["id"], forms=fr))
+        if frames_at == k:
+            rows[2]["forms"]["A"]["frames"] = 999
         out[k] = dict(kind="modality-read-draw", draw=k, smoke=False, rows=rows, plan_sha256="P")
     return out
 
@@ -401,13 +417,78 @@ def test_the_verdict_refuses_another_bootstrap(monkeypatch):
 
 
 def test_the_primary_and_every_guard_are_read_at_their_declared_levels(monkeypatch):
-    import w5_variant_verdict as V
     seen = []
-    real, real_bleu = V.twoway_mean, V.twoway_bleu
-    monkeypatch.setattr(V, "twoway_mean", lambda D, *, boot, level, seed=0: (seen.append(level), real(D, boot=boot, level=level, seed=seed))[1])
-    monkeypatch.setattr(V, "twoway_bleu", lambda a, b, r, *, boot, level, seed=0: (seen.append(("bleu", level)), real_bleu(a, b, r, boot=boot, level=level))[1])
+    real, real_bleu = X.twoway, X.twoway_bleu
+    monkeypatch.setattr(X, "twoway", lambda D, rs, *, level: (seen.append(level), real(D, rs, level=level))[1])
+    monkeypatch.setattr(X, "twoway_bleu", lambda a, b, r, rs, *, level: (seen.append(("bleu", level)), real_bleu(a, b, r, rs, level=level))[1])
     decide(delta=.02, boot=40)
-    assert seen[:4] == [.025, .025, .025, ("bleu", .025)]
+    assert seen[:6] == [.025, .025, .025, .025, ("bleu", .025), .025]     # primary, specific, spotting, cumulative, BLEU, sham
+
+
+def test_the_cumulative_check_against_the_official_form_blocks_adoption():
+    o = decide(delta=0., levers=-.03)                 # A+M is A's equal, but A sits 0.03 below the official form: A+M against O fails
+    assert o["primary"]["checks"]["non_inferior"] and not o["primary"]["checks"]["cumulative_non_inferior"] and not o["adopted"]
+    assert o["primary"]["cumulative"]["difference"] == pytest.approx(-.03, abs=.005)
+    o = decide(delta=0., levers=.01)
+    assert o["adopted"] and o["primary"]["levers_against_official"]["report_only"]
+    assert o["primary"]["levers_against_official"]["difference"] == pytest.approx(.01, abs=.005)
+
+
+def test_the_sham_is_report_only_and_limits_the_claim():
+    o = decide(delta=0., sham=-.1)
+    assert o["adopted"] and not o["primary"]["sensitivity"]["sham_non_inferior"] and "no detectable harm" not in o["outcome"]
+    o = decide(delta=0., sham=0.)
+    assert o["adopted"] and o["primary"]["sensitivity"]["sham_non_inferior"] and "no detectable harm on v1 only" in o["outcome"]
+    assert "sham" not in o["primary"]["checks"]
+
+
+def test_the_bootstrap_resamples_videos_and_draws():
+    draws_, w = X.resamples(4, ["a", "a", "b", "c", "c", "c"], 300, seed=1)
+    assert draws_.shape == (300, 4) and w.shape == (300, 6)
+    assert np.all(w[:, 0] == w[:, 1]) and np.all(w[:, 3] == w[:, 5]) and np.all(w[:, [0, 2, 3]].sum(1) == 3)
+    D = np.random.default_rng(0).normal(size=(4, 6))
+    assert X.twoway(D, X.resamples(4, list("abcdef"), 200), level=.025)["difference"] == pytest.approx(D.mean(), abs=1e-6)
+
+
+def test_sham_signs_replace_exactly_the_added_modal_signs_by_frequency_matched_non_modal_ones():
+    entries = entries_for(RECORDS)
+    modal = X.sham_labels()
+    for s_ in entries["sentences"]:
+        m, r = s_["arms"]["A+M"]["words"], s_["arms"]["A+R"]["words"]
+        assert {k for k, (x, y) in enumerate(zip(m, r)) if x != y} == {k for k, _, _ in s_["sham"]} and s_["sham"]
+        assert all(label in modal and sham not in modal for _, label, sham in s_["sham"])
+    assert entries == entries_for(RECORDS)                            # seeded: the same every time
+    rows = [dict(tokens=["i"], entry=None, kind="stop"), dict(tokens=["will"], entry="future", kind="exact"), dict(tokens=["go"], entry="go", kind="exact")]
+    assert [r["entry"] for r in X.sham_rows(rows, [[0, "future", "rice"]])] == [None, "rice", "go"]
+    with pytest.raises(SystemExit, match="not the modal sign"):
+        X.sham_words(["go"], [[0, "future", "rice"]])
+
+
+def test_the_plan_waits_for_every_stacked_cache(tmp_path):
+    store = store_at(tmp_path)
+    store._store.put(f"{S.PREFIX}/caches/draw201/index.json", b"{}")
+    assert X.stacked_caches(store, [201]) == {"201": hashlib.sha256(b"{}").hexdigest()}
+    with pytest.raises(SystemExit, match="plan waits"):
+        X.stacked_caches(store, [201, 202])
+
+
+def test_the_verdict_is_written_once_and_only_on_the_plan_this_code_makes(tmp_path, monkeypatch):
+    store = store_at(tmp_path)
+    monkeypatch.setattr(X, "check_declared", lambda sha: DECLARED)
+    monkeypatch.setattr(X, "open_store", lambda spec: store)
+    monkeypatch.setattr(X, "make_plan", lambda st: {"x": 1})
+    args = types.SimpleNamespace(declared_sha=DECLARED, bootstrap=X.BOOT, store="x", prefix=X.PREFIX, output_file=str(tmp_path / "v.json"))
+    store.put(f"{X.PREFIX}/inputs/plan.json", b"{}")
+    with pytest.raises(SystemExit, match="stored plan"):
+        X.run_verdict(args)
+    store.put(f"{X.PREFIX}/verdict.json", b"{}")
+    with pytest.raises(SystemExit, match="write-once"):
+        X.run_verdict(args)
+
+
+def test_a_rerun_needs_a_cause_and_a_racing_start_marker_refuses(tmp_path, monkeypatch):
+    monkeypatch.setattr(X, "rule_sha256", lambda: "r" * 64)
+    assert rerun_without_cause_refuses(X, tmp_path / "a") and racing_start_refuses(X, tmp_path / "b", monkeypatch)
 
 
 def test_modal_recovery_counts_the_items_each_arm_signs():
@@ -417,9 +498,11 @@ def test_modal_recovery_counts_the_items_each_arm_signs():
     assert sum(out["states"]["A"].values()) == sum(out["states"]["A+M"].values()) == out["items"]
 
 
-def test_the_power_simulation_holds_its_level_and_reports_both_hypotheses():
+def test_the_power_simulation_holds_its_level_and_reports_the_joint_pass():
     out = X.simulate(.27, 2.39, reps=60, boot=200)
-    assert set(out) >= {"above_truth", "p1", "p2"} and out["above_truth"] <= .1 and out["p1"] >= out["p2"]
+    assert set(out) >= {"level", "p1", "p2", "specific", "spotting", "bleu", "cumulative", "joint"} and out["level"] <= .1
+    assert out["p1"] >= out["p2"] and out["joint"] <= min(out[c] for c in ("p1", "specific", "spotting", "bleu", "cumulative"))
+    assert X.planned_clusters() .count(0) == 2 and max(X.planned_clusters()) + 1 == 403 and len(X.planned_clusters()) == 600
 
 
 # ---- first read stands, uploads ----------------------------------------------------------------------------------------------------
@@ -469,15 +552,42 @@ def test_uploads_commit_each_draw_with_its_control_last_and_the_verdict_last():
 
 # ---- mutants ---------------------------------------------------------------------------------------------------------------------
 
+def rerun_without_cause_refuses(mod, tmp_path) -> bool:
+    store = store_at(tmp_path)
+    D, digest = mod.PREFIX, "d" * 64
+    store.put(f"{D}/started/v1-{digest}-20261222T010000Zp0.json", b"{}")
+    store.put(f"{D}/logs/20261222T010000Zp0.log", b"x")
+    if not refuses(lambda: mod.check_rerun(store, D, 0, digest, PLACE, None, tmp_path / "o"), "rerun-cause"):
+        return False
+    return bool(mod.check_rerun(store, D, 0, digest, PLACE, "pod gone", tmp_path / "o2"))
+
+
+def racing_start_refuses(mod, tmp_path, mp) -> bool:
+    """A second start marker of the same pod appearing while this one is written: the start refuses."""
+    inner = store_at(tmp_path)
+    D = mod.PREFIX
+
+    class Racing(X.Store):
+        def put(self, key, payload):
+            out = inner.put(key, payload)
+            if "/started/" in key and "Zp0" in key:
+                inner.put(f"{D}/started/v1-{'e' * 64}-20261222T010001Zp0.json", b"{}")
+            return out
+    racing = Racing(inner._store)
+    mp.setattr(mod, "open_store", lambda spec: racing)
+    args = types.SimpleNamespace(store="x", prefix=D, run="20261222T010000Zp0", out_dir=str(tmp_path / "o"))
+    return refuses(lambda: mod.run_start(args), "same time")
+
+
 MUTANTS = [
     ('non_inferior=bool(lik["lower_adjusted"] > -NI_MARGIN)', 'non_inferior=bool(lik["difference"] > -NI_MARGIN)'),
     ('non_inferior=bool(lik["lower_adjusted"] > -NI_MARGIN)', 'non_inferior=bool(lik["lower_adjusted"] > -2 * NI_MARGIN)'),
     ('bleu_guard=bool(bleu["lower_adjusted"] > -BLEU_MARGIN)', 'bleu_guard=True'),
     ('spotting_guard=bool(spot["ci95"][0] > SPOT_FLOOR)', 'spotting_guard=True'),
     ('sentence_specific=bool(spec["lower_adjusted"] > -SPECIFIC_MARGIN)', 'sentence_specific=True'),
-    ('                  wrist_floor=wrist["passes"])', '                  wrist_floor=True)'),
-    ('    lik = diff("margin", ALPHA)', '    lik = diff("own", ALPHA)'),
-    ('    lik = diff("margin", ALPHA)', '    lik = diff("margin", .05)'),
+    ('                  wrist_floor=wrist["passes"], cumulative', '                  wrist_floor=True, cumulative'),
+    ('    lik = diff("A+M", "A", "margin")', '    lik = diff("A+M", "A", "own")'),
+    ('    lik = diff("A+M", "A", "margin")', '    lik = diff("A+M", "A", "margin", .05)'),
     ('    adopted = primary["passes"]', '    adopted = primary["checks"]["non_inferior"]'),
     ('            if any(abs(a - b) > LIKELIHOOD_TOLERANCE for a, b in zip(blank, first[1])):', '            if False:'),
     ('        if c.get("reproduced") is not True:', '        if False:'),
@@ -491,18 +601,36 @@ MUTANTS = [
     ('        if taken[r["yid"]] >= per_video:', '        if False:'),
     ('    if b & e:\n', '    if False:\n'),
     ('        if not by_modality(want):', '        if False:'),
-    ('        if forms["A"].get("frames") != forms["A+M"].get("frames"):', '        if False:'),
+    ('        if len({x.get("frames") for x in forms.values()}) != 1:', '        if False:'),
+    ('        if not subs or replaced != sham', '        if not subs'),
     ('            if x.get("words") != want["arms"][arm]["words"]:', '            if False:'),
-    ('    return {"A": a, "A+M": dict(a, fix_targets=frozenset(union["fix_targets"]), modality=True)}',
-     '    return {"A": a, "A+M": dict(a, fix_targets=frozenset(union["fix_targets"]))}'),
+    ('    return {"O": None, "A": a, "A+M": dict(a, fix_targets=frozenset(union["fix_targets"]), modality=True)}',
+     '    return {"O": None, "A": a, "A+M": dict(a, fix_targets=frozenset(union["fix_targets"]))}'),
+    ('        if not store.exists(key):\n            raise SystemExit(f"{key} is not stored: the plan waits',
+     '        if False:\n            raise SystemExit(f"{key} is not stored: the plan waits'),
+    ('    if plan_raw != json.dumps(make_plan(store), indent=1, sort_keys=True, default=float).encode():', '    if False:'),
+    ('    if store.exists(f"{base}verdict.json"):\n        raise SystemExit("the verdict stands (write-once)")',
+     '    if False:\n        raise SystemExit("the verdict stands (write-once)")'),
+    ('    if earlier and not cause:', '    if False:'),
+    ("    if others:\n        raise SystemExit(f\"{others[0]}: another start of pod {pod}'s read at the same time\")",
+     "    if False:\n        raise SystemExit(f\"{others[0]}: another start of pod {pod}'s read at the same time\")"),
+    ('    if bs.get("draw") != draw or es.get("draw") != draw:', '    if False:'),
+    ('            if frames != first[2]:', '            if False:'),
+    ('cumulative_non_inferior=bool(cumulative["lower_adjusted"] > -CUM_MARGIN)', 'cumulative_non_inferior=True'),
+    ('    cumulative = diff("A+M", "O", "margin")', '    cumulative = diff("A+M", "A", "margin")'),
+    ('            r = dict(r, entry=at[j], via="sham") if j in at else r', '            pass'),
+    ('    picks = rng.integers(0, len(ids), (boot, len(ids)))', '    picks = rng.integers(0, len(ids), (boot, len(ids))) * 0'),
 ]
 
 
 def refuses(fn, match: str = "") -> bool:
+    """True only when ``fn`` refuses (SystemExit) with ``match`` in its message; any other outcome or error is False."""
     try:
         fn()
     except SystemExit as error:
         return match in str(error)
+    except Exception:
+        return False
     return False
 
 
@@ -525,12 +653,42 @@ def battery(mod) -> bool:
         for key in ("acquisition/x/reserve/y.json", f"{X.PREFIX}/inputs/reserve.json", f"{R20}/stacked-read/caches/draw233/index.json",
                     f"{R20}/stacked-read/verdict.json"):
             assert not mod.allowed(key), key
-        import w5_variant_verdict as V
-        seen, real = [], V.twoway_mean
+        seen, real = [], mod.twoway
         with pytest.MonkeyPatch.context() as mp:
-            mp.setattr(V, "twoway_mean", lambda D, *, boot, level, seed=0: (seen.append(level), real(D, boot=boot, level=level, seed=seed))[1])
+            mp.setattr(mod, "twoway", lambda D, rs, *, level: (seen.append(level), real(D, rs, level=level))[1])
             decide(mod, delta=.02, boot=40)
-        assert seen[:3] == [.025, .025, .025]
+        assert seen[:4] == [.025, .025, .025, .025]
+        assert not decide(mod, delta=0., levers=-.03)["adopted"]
+        assert decide(mod, delta=0., levers=-.005)["adopted"]
+        assert decide(mod, shards=draws(frames_at=209))["void"]
+        _, w = mod.resamples(2, ["a", "b", "c"], 50, seed=0)
+        assert np.all(w.sum(1) == 3) and all(w[:, j].std() > 0 for j in range(3))
+        rows = [dict(tokens=["i"], entry=None, kind="stop"), dict(tokens=["will"], entry="future", kind="exact"),
+                dict(tokens=["go"], entry="go", kind="exact")]
+        assert [r["entry"] for r in mod.sham_rows(rows, [[0, "future", "rice"]])] == [None, "rice", "go"]
+        import tempfile
+        with tempfile.TemporaryDirectory() as t, pytest.MonkeyPatch.context() as mp:
+            t = Path(t)
+            st = store_at(t / "s")
+            st._store.put(f"{S.PREFIX}/caches/draw201/index.json", b"{}")
+            assert refuses(lambda: mod.stacked_caches(st, [201, 202]), "plan waits")
+            mp.setattr(mod, "rule_sha256", lambda: "r" * 64)
+            assert rerun_without_cause_refuses(mod, t / "a")
+            assert racing_start_refuses(mod, t / "b", mp)
+            st = store_at(t / "v")
+            mp.setattr(mod, "check_declared", lambda sha: DECLARED)
+            mp.setattr(mod, "open_store", lambda spec: st)
+            mp.setattr(mod, "make_plan", lambda s_: {"x": 1})
+            args = types.SimpleNamespace(declared_sha=DECLARED, bootstrap=mod.BOOT, store="x", prefix=mod.PREFIX, output_file=str(t / "v.json"))
+            st.put(f"{mod.PREFIX}/inputs/plan.json", b"{}")
+            assert refuses(lambda: mod.run_verdict(args), "stored plan")
+            st.put(f"{mod.PREFIX}/verdict.json", b"{}")
+            assert refuses(lambda: mod.run_verdict(args), "write-once")
+        assert mod.cache_misses(cache(["go"], draw=202), cache(["future"], draw=202), 201, ["go", "future"])
+        sub = entries_for(RECORDS[:6])["sentences"][0]
+        assert sub["arms"]["A+R"]["words"] != sub["arms"]["A+M"]["words"]
+        o = decide(mod, delta=.0, levers=-.1, blank_extra=.1)
+        assert o["primary"]["checks"]["non_inferior"] is False
         with pytest.MonkeyPatch.context() as mp:
             mp.setattr(mod, "arm_record", lambda t, v, o: dict(arms={}, changed=[0], modal=[1], differ=True))
             out, counts = mod.eligible([oasl("vz", "yz", "I will go home.")], {}, set(), VOCAB, opts)
@@ -558,6 +716,11 @@ def battery(mod) -> bool:
         sh = json.loads(json.dumps(good))
         sh["rows"][0]["forms"]["A+M"]["words"] = ["go", "home"]
         assert mod.control_rows(sh, plan, entries, draw=201)
+        e3 = json.loads(json.dumps(entries))
+        e3["sentences"][0]["arms"]["A+R"]["words"][e3["sentences"][0]["sham"][0][0]] = "zzz"
+        sh = json.loads(json.dumps(good))
+        sh["rows"][0]["forms"]["A+R"]["words"] = e3["sentences"][0]["arms"]["A+R"]["words"]
+        assert any("sham" in m for m in mod.control_rows(sh, plan, dict(e3, _sha256="E"), draw=201))
         return True
     except (AssertionError, SystemExit, KeyError, IndexError, TypeError, ValueError):
         return False
