@@ -22,6 +22,8 @@ Every form is composed by the stacked read's engine (`stacked_read.compose_one`,
   - FUTURE and MAYBE from `round20/phase-a/cache-w14b-r10/` (`d316d544…`);
   - MUST from `round20/phase-b/cache-w14b-gains-val1000-n16/` (`fecec2d0…`).
 
+  The dry run checks this on R2 (`deployment_caches`): FUTURE is in the phase-a cache, MAYBE in both (the first cache gives it, and `rc_translate.cache_words` refuses two different chosen samples), MUST in the phase-b cache. So no cache would be built for them.
+
   Both caches use the stored seeds (`rerank_seeds(entry_seed(e), 16)`, no draw number), so the deployed draw is not among the 32 read. The read estimates the effect averaged over draws, not the deployed draw's own.
 - **The union's only new target is MUST**, so A+M can also differ from A through a contraction ("mustn't" now signs MUST NOT). That difference lies inside a modal span too, and the set rule (section 2) admits only sentences whose arms differ inside modal spans alone.
 
@@ -125,6 +127,7 @@ This is the stacked read's `read_forms`.
 **Sham control (report only; `sensitivity`).** A+R against A, likelihood margin over blank, with P1's bound and margin.
 - **If the sham also passes non-inferiority,** the read cannot show that v1 detects a wrong sign in the modal slot. An adoption then claims only **"no detectable harm on v1"**, and the verdict's outcome says so.
 - **If the sham fails,** v1 does detect a wrong sign there on this set, and an adoption reads as non-inferior against a read that can see harm.
+- **Also reported:** A+M against A+R (the right modal sign against a wrong one in the same slot), with its interval.
 - The sham decides nothing.
 
 **Adoption.**
@@ -225,7 +228,7 @@ BLEU passed in every simulated read.
   | Verdict | 3 h |
   | Other steps | 30 min |
 
-- **Budget:** 48 h per pod, checked before every draw.
+- **Budget:** 66 h per pod (1.5× a pod's estimated 40 h, plus its smoke), checked before every draw.
 
 ## 7. Compute (estimate; nothing has run)
 
@@ -239,7 +242,7 @@ BLEU passed in every simulated read.
 | **Total** | **about 80 L40S-hours, about $87** at $1.09/h |
 | Of which: the official form and the sham | about 12.5 h, about $14 (no new cache entry: both use the same caches) |
 | Worst case (1.5×) | about $131 |
-| Wall time | about 40 h on two pods; about 80 h on one while the stacked read's four pods run |
+| Wall time | each pod reads its 16 draws in about 40 h. With both pods together the read takes about 40 h. While the stacked read's four pods run only one pod fits under $6/h, so pods 0 and 1 then run one after the other: about 80 h end to end |
 | Verdict | CPU, under 3 h (the BLEU bootstrap dominates) |
 
 **Commands, after the declaration** (from `~/.sign-translator-ops`; the bundle frozen at the declaring commit):

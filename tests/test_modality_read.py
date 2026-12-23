@@ -53,7 +53,7 @@ def test_the_rule_names_its_figures_and_pins():
     for figure in (X.SET_SHA, "−0.015 nats", "−0.50", "−0.02", "10,000", "201–232", "600", "e7e1559b", "6a1dcc80", "cbbde609", "d607ff8d",
                    "1ddc043a", "ffc1449c", "c8f9ba9d", "24ac16f2", "99508be6", "f2571d8d", "ca562273", "$1.09", "2,783", "23,933", "0.8837",
                    "independent review", "−0.03 nats", "403 videos", "0.116", "no detectable harm on v1", "d316d544", "fecec2d0",
-                   "NMM layer on", "All pass (joint)", "Spend risk", "$87"):
+                   "NMM layer on", "All pass (joint)", "Spend risk", "$87", "66 h per pod", "A+M against A+R", "MAYBE in both"):
         assert figure in text, figure
     assert (X.NI_MARGIN, X.SPECIFIC_MARGIN, X.BLEU_MARGIN, X.SPOT_FLOOR, X.ALPHA, X.BOOT, X.CUM_MARGIN) == (.015, .015, .5, -.02, .025, 10000, .03)
     assert X.FORMS == ("O", "A", "A+M", "A+R") and X.ARMS == ("A", "A+M")
@@ -434,6 +434,34 @@ def test_the_cumulative_check_against_the_official_form_blocks_adoption():
     assert o["primary"]["levers_against_official"]["difference"] == pytest.approx(.01, abs=.005)
 
 
+def test_the_right_modal_sign_is_reported_against_the_sham():
+    o = decide(delta=0., sham=-.1)
+    rw = o["primary"]["sensitivity"]["right_against_sham"]
+    assert rw["difference"] == pytest.approx(.1, abs=.01) and "right_against_sham" not in o["primary"]["checks"]
+
+
+def test_the_deployment_caches_are_read_from_the_candidates_pinned_caches(tmp_path):
+    from signtranslator.data.text_motion_dataset import DirectoryStore
+    inner = DirectoryStore(tmp_path / "s")
+    caches = []
+    for folder, names in (("phase-a/cache-w14b-r10", ["future", "maybe", "go"]), ("phase-b/cache-w14b-gains-val1000-n16", ["must", "maybe"])):
+        body = json.dumps(dict(entries=[dict(entry=n) for n in names])).encode()
+        key = f"{R20}/{folder}/index.json"
+        inner.put(key, body)
+        caches.append(dict(key=key, sha256=hashlib.sha256(body).hexdigest()))
+    store = X.Store(inner)
+    assert X.deployment_caches(store, dict(words=dict(caches=caches))) == {"future": ["phase-a"], "maybe": ["phase-a", "phase-b"], "must": ["phase-b"]}
+    caches[0]["sha256"] = "0" * 64
+    with pytest.raises(SystemExit, match="not the pinned"):
+        X.deployment_caches(store, dict(words=dict(caches=caches)))
+    assert X.allowed(X.VAL1000_CACHE) and not X.allowed(X.VAL1000_CACHE.replace("index.json", "states/x.npz"))
+    assert X.VAL1000_CACHE in {c["key"] for c in X.candidate()["words"]["caches"]}
+
+
+def test_an_earlier_unknown_start_marker_of_the_pod_refuses(tmp_path, monkeypatch):
+    assert earlier_marker_refuses(X, tmp_path, monkeypatch)
+
+
 def test_the_sham_is_report_only_and_limits_the_claim():
     o = decide(delta=0., sham=-.1)
     assert o["adopted"] and not o["primary"]["sensitivity"]["sham_non_inferior"] and "no detectable harm" not in o["outcome"]
@@ -562,6 +590,15 @@ def rerun_without_cause_refuses(mod, tmp_path) -> bool:
     return bool(mod.check_rerun(store, D, 0, digest, PLACE, "pod gone", tmp_path / "o2"))
 
 
+def earlier_marker_refuses(mod, tmp_path, mp) -> bool:
+    """A start marker of the same pod already standing (not named in this run's rerun record): the start refuses before writing."""
+    store = store_at(tmp_path)
+    store.put(f"{mod.PREFIX}/started/v1-{'e' * 64}-20261222T000000Zp0.json", b"{}")
+    mp.setattr(mod, "open_store", lambda spec: store)
+    args = types.SimpleNamespace(store="x", prefix=mod.PREFIX, run="20261222T010000Zp0", out_dir=str(tmp_path / "o"))
+    return refuses(lambda: mod.run_start(args), "another start of pod 0's read") and len(store.list(f"{mod.PREFIX}/started/")) == 1
+
+
 def racing_start_refuses(mod, tmp_path, mp) -> bool:
     """A second start marker of the same pod appearing while this one is written: the start refuses."""
     inner = store_at(tmp_path)
@@ -612,6 +649,8 @@ MUTANTS = [
     ('    if store.exists(f"{base}verdict.json"):\n        raise SystemExit("the verdict stands (write-once)")',
      '    if False:\n        raise SystemExit("the verdict stands (write-once)")'),
     ('    if earlier and not cause:', '    if False:'),
+    ('    if store.exists(key) or others:', '    if store.exists(key):'),
+    ('    right_vs_wrong = diff("A+M", "A+R", "margin")', '    right_vs_wrong = diff("A+R", "A", "margin")'),
     ("    if others:\n        raise SystemExit(f\"{others[0]}: another start of pod {pod}'s read at the same time\")",
      "    if False:\n        raise SystemExit(f\"{others[0]}: another start of pod {pod}'s read at the same time\")"),
     ('    if bs.get("draw") != draw or es.get("draw") != draw:', '    if False:'),
@@ -675,6 +714,7 @@ def battery(mod) -> bool:
             mp.setattr(mod, "rule_sha256", lambda: "r" * 64)
             assert rerun_without_cause_refuses(mod, t / "a")
             assert racing_start_refuses(mod, t / "b", mp)
+            assert earlier_marker_refuses(mod, t / "e", mp)
             st = store_at(t / "v")
             mp.setattr(mod, "check_declared", lambda sha: DECLARED)
             mp.setattr(mod, "open_store", lambda spec: st)
@@ -687,6 +727,7 @@ def battery(mod) -> bool:
         assert mod.cache_misses(cache(["go"], draw=202), cache(["future"], draw=202), 201, ["go", "future"])
         sub = entries_for(RECORDS[:6])["sentences"][0]
         assert sub["arms"]["A+R"]["words"] != sub["arms"]["A+M"]["words"]
+        assert decide(mod, delta=0., sham=-.1)["primary"]["sensitivity"]["right_against_sham"]["difference"] > .05
         o = decide(mod, delta=.0, levers=-.1, blank_extra=.1)
         assert o["primary"]["checks"]["non_inferior"] is False
         with pytest.MonkeyPatch.context() as mp:
@@ -751,7 +792,7 @@ def test_the_job_parses_and_keeps_its_order():
     for needle in ('EXPECT_GPU=${EXPECT_GPU:-NVIDIA L40S}', "smoke-check --output-file", 'cache 201 "$D/smoke/cache-$RUN"', '--void-prefix "$D/void"',
                    'MR_CACHE_ONLY', '--store-key "$D/inputs/plan.json"', 'run start --prefix "$D" --run "$RUN"', 'run others --prefix "$D"',
                    '"$D/partial/$RUN"', 'RUN_TIMEOUT=${RUN_TIMEOUT:-7200}', '--store-key "$D/inputs/entries.json"', 'MODALITY-READ-DONE',
-                   '> "$W/quiet/$name.log" 2>&1', 'BUDGET_SECONDS=${BUDGET_SECONDS:-172800}', 'case "$POD" in 0|1)', '--extra-cache-key'):
+                   '> "$W/quiet/$name.log" 2>&1', 'BUDGET_SECONDS=${BUDGET_SECONDS:-237600}', 'case "$POD" in 0|1)', '--extra-cache-key'):
         assert needle in job, needle
     smoke = job.index("smoke-check --output-file")
     declared = job.index('[ -n "${MR_DECLARED:-}" ] || { alert "MR_DECLARED is not set: no declared read')

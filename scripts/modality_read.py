@@ -125,6 +125,7 @@ LIKELIHOOD_TOLERANCE = 1e-3
 KEPT_FOLDERS = ("smoke", "partial", "logs", "void", "started", "inputs", "caches", "draws")
 DECLARED_LINE = S.DECLARED_LINE
 NOT_DECIDED = "eval only: the declared rule's outcome, computed here; nothing trains"
+VAL1000_CACHE = f"{R20}/phase-b/cache-w14b-gains-val1000-n16/index.json"   # candidate_v1's second cache (its index only: the dry run)
 STACKED_CACHE = re.compile(rf"^{re.escape(S.PREFIX)}/caches/draw(\d+)/(index\.json|states/[^/]+)$")
 
 
@@ -172,7 +173,7 @@ def allowed(key: str) -> bool:
     m = STACKED_CACHE.match(key)
     if m:
         return int(m.group(1)) in DRAWS
-    exact = {G.D20[0], C20[0], G.RATER_EXPORT[0], S.SET_KEY, STACKED_ENTRIES[0], GATE_V1[0], GATE_V2[0], S.A10_SHARD[0]}
+    exact = {G.D20[0], C20[0], G.RATER_EXPORT[0], S.SET_KEY, STACKED_ENTRIES[0], GATE_V1[0], GATE_V2[0], S.A10_SHARD[0], VAL1000_CACHE}
     prefixes = (f"{PREFIX}/", f"{G.PREFIX}/void/", f"{G2.PREFIX}/void/", S.A10_CACHE[0].rsplit("/", 1)[0] + "/")
     return key in exact or key.startswith(prefixes)
 
@@ -921,7 +922,8 @@ def conditions(shards: dict, records: list[dict], *, boot: int) -> dict:
                   wrist_floor=wrist["passes"], cumulative_non_inferior=bool(cumulative["lower_adjusted"] > -CUM_MARGIN))
     sham = diff("A+R", "A", "margin")
     sham_ni = bool(sham["lower_adjusted"] > -NI_MARGIN)
-    sensitivity = dict(sham_margin=sham, sham_non_inferior=sham_ni, report_only=True,
+    right_vs_wrong = diff("A+M", "A+R", "margin")
+    sensitivity = dict(sham_margin=sham, sham_non_inferior=sham_ni, report_only=True, right_against_sham=right_vs_wrong,
                        reading=("the sham also passes non-inferiority: this read cannot show that v1 detects a wrong sign in the modal slot; "
                                 "an adoption claims only no detectable harm on v1") if sham_ni else
                                "the sham fails non-inferiority: v1 detects a wrong sign in the modal slot on this set")
@@ -1124,6 +1126,22 @@ def run_power(args) -> int:
 
 # ---- the dry run: real R2, read-only, counts only -----------------------------------------------------------------------------
 
+#: candidate_v1's stored word caches (configs/rc0/candidate_v1.json ``words.caches``): where candidate_v2 would take each new modal sign
+DEPLOY_CACHES = {"future": "phase-a", "maybe": "phase-a", "must": "phase-b"}
+
+
+def deployment_caches(store, config: dict | None = None) -> dict:
+    """{modal sign: the candidate_v1 caches (by their folder) holding it}, each cache index pinned by the candidate's SHA-256."""
+    c = config or candidate()
+    out = {w: [] for w in DEPLOY_CACHES}
+    for x in c["words"]["caches"]:
+        names = {r["entry"] for r in json.loads(G.pinned(store, (x["key"], x["sha256"])))["entries"]}
+        for w in out:
+            if w in names:
+                out[w].append(x["key"].split("/round20/")[1].split("/")[0])
+    return out
+
+
 def run_dry_run(args) -> int:
     """The set, the entries and the plan's inputs from the real store, read-only: counts only (no text, no instrument)."""
     store = open_store(args.store)
@@ -1137,7 +1155,7 @@ def run_dry_run(args) -> int:
                           added_words=payload["added_words"], entries=len(entries["entries"]), extra_entries=len(extra["entries"]),
                           stacked_entries=len(stacked), stacked_caches_stored=sum(caches.values()),
                           stacked_caches_missing=[k for k, v in caches.items() if not v], candidate=candidate()["name"],
-                          union_fix_targets=len(res["union"]["fix_targets"])), indent=1), flush=True)
+                          union_fix_targets=len(res["union"]["fix_targets"]), deployment_caches=deployment_caches(store)), indent=1), flush=True)
     return 0
 
 

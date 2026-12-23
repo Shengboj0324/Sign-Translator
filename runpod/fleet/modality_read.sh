@@ -17,7 +17,7 @@
 # The plan waits until the stacked read's 32 caches are all stored (it pins each index by SHA-256).
 # Estimated (not measured on a pod): a draw's extra cache about 1.45 L40S-hours (262 entries x 16 samples at W5's rate, 2,892 samples per hour), its read
 # about 0.84 h (four forms: official, A, A+M, the sham; 600 sentences, v1 and v2), about 0.15 h of loads and uploads: about 2.44 h per draw, 78 GPU-hours for
-# 32 draws plus about 2 for the smokes: about $87 at $1.09/h; worst case (1.5x) about $131. Wall time about 40 h on two pods. BUDGET_SECONDS (default 48 h)
+# 32 draws plus about 2 for the smokes: about $87 at $1.09/h; worst case (1.5x) about $131. Wall time about 40 h per pod (16 draws each). BUDGET_SECONDS (default 66 h, 1.5x a pod's estimate + the smoke)
 # is checked before every draw.
 # Timeouts: inputs, plan, entries 30 min; smoke check 1 h; each cache shard CACHE_TIMEOUT 3 h; cache merge 30 min; a draw's run RUN_TIMEOUT 2 h; its control
 # 15 min; each upload 20 min; verdict 3 h; each plus a 60 s kill grace.
@@ -44,7 +44,7 @@ DEV=${DEVICE:-cuda}
 T=scripts/modality_read.py
 WC=scripts/round20_word_cache.py
 EXPECT_GPU=${EXPECT_GPU:-NVIDIA L40S}
-BUDGET_SECONDS=${BUDGET_SECONDS:-172800}
+BUDGET_SECONDS=${BUDGET_SECONDS:-237600}
 STEP_TIMEOUT=${STEP_TIMEOUT:-1800}
 CHECK_TIMEOUT=${CHECK_TIMEOUT:-3600}
 CACHE_TIMEOUT=${CACHE_TIMEOUT:-10800}
