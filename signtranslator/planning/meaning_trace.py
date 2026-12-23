@@ -33,8 +33,9 @@ explicit. It is pure and deterministic: no model, no store, no randomness; the s
   quantities (half, quarter, dozen, twice, double, triple, "a couple (of)", dozens, hundreds, thousands, millions), times (a ``:`` group, noon, midnight); a
   digit group joined by ``. , : /`` is one compound item (decimal, thousands, time, fraction). A unit right after a
   number (cups, minutes, dollars, pm, o'clock, ...) or a ``$ € £ ¥`` before it or ``%`` after it is its own item of
-  subtype ``unit`` (``of``: the number's id). "one" after a determiner ("this one", "the one") or generic "one" at a clause's start before a modal or has/needs ("One
-  should ...") is no item.
+  subtype ``unit`` (``of``: the number's id). "one" after a determiner ("this one", "the one") is no item, nor is a
+  clearly generic "one" (``generic_one``: "One should ...", "One must ...", "if/when one has/can ..."); when unsure
+  ("One will be enough") it stays a number item, since over-flagging is the safer error.
 * **named_entity**: a capitalised token that does not open its sentence and is not "I" or a discourse opener;
   consecutive ones are one entity ("New York"). A heuristic: How2Sign's capitalisation is noisy.
 * **pronoun**: personal pronouns with a role: subject (I, he, she, we, they and their contractions), object (me, him,
@@ -155,7 +156,10 @@ SYMBOL_UNIT_SIGNS = {"dollar": frozenset({"dollar", "dollars", "money"}), "euro"
                      "pound": frozenset({"pound", "pounds", "money"}), "yen": frozenset({"yen", "money"}),
                      "percent": frozenset({"percent", "per cent"})}
 #: verbs after which a clause-initial "one" is the generic pronoun ("One should ...", "When one has ...")
-GENERIC_ONE_VERBS = frozenset({"has", "needs", "wants", "gets", "feels", "finds", "knows", "ought", "'s"})
+GENERIC_ONE_VERBS = frozenset({"has", "needs", "wants", "gets", "feels", "finds", "knows", "can", "could", "may",
+                               "might", "should", "must", "ought"})
+#: modals after which a clause-initial "one" is generic advice ("One should ...")
+GENERIC_ONE_MODALS = frozenset({"should", "must", "ought", "shouldn't", "mustn't"})
 ONE_AFTER = DETERMINERS | frozenset({"other", "little", "big", "new", "old", "good", "last", "next", "same", "right",
                                      "wrong", "only", "first", "small", "large", "red", "blue", "green", "white", "black"})
 
@@ -260,10 +264,26 @@ def _clause_starts(sentence_toks) -> list[list[dict]]:
     return [_content([t for t in sentence_toks if t["clause"] == c]) for c in sorted({t["clause"] for t in sentence_toks})]
 
 
+#: verbs after "had better" (with "'d better", anything but a determiner or possessive: "'d better + noun" is not
+#: English); "I had better results" is no modal
+BETTER_VERBS = frozenset({"be", "go", "get", "do", "have", "make", "take", "keep", "stay", "leave", "stop", "start",
+                          "check", "call", "ask", "tell", "say", "come", "try", "use", "wait", "hurry", "watch", "eat",
+                          "put", "give", "let", "look", "see", "find", "pay", "clean", "wash", "wear", "run", "turn",
+                          "bring", "know", "think", "remember", "learn", "practice", "avoid", "listen", "help", "move"})
+
+
+def _better_verb(toks, k: int, *, contracted: bool) -> bool:
+    """Whether "better" at ``k`` makes "had better"/"'d better" a modal: a verb, "not" or the clause's end follows."""
+    nxt = toks[k + 1]["text"] if k + 1 < len(toks) and toks[k + 1]["clause"] == toks[k]["clause"] else None
+    if nxt is None or nxt == "not" or nxt in BETTER_VERBS:
+        return True
+    return contracted and nxt not in DETERMINERS and nxt not in POSSESSIVE_PRONOUNS
+
+
 #: verbs typical of a "why don't you/we ..." suggestion; with any other verb the n't may be a real negation ("Why don't
 #: you like it?") and stays an (uncertain) negation item
 SUGGESTION_VERBS = frozenset({"go", "try", "come", "sit", "take", "use", "call", "ask", "start", "stop", "make", "check",
-                              "get", "put", "give", "let", "help", "look", "see", "wait", "join", "bring", "have", "do"})
+                              "get", "put", "give", "let", "look", "see", "wait", "join", "bring"})
 SUGGESTION_ADVERBS = frozenset({"just", "all", "both", "now", "first", "then"})
 
 
@@ -350,6 +370,19 @@ def _number_kind(token: str) -> str | None:
     return None
 
 
+def generic_one(toks, k: int) -> bool:
+    """Token ``k`` ("one") is the generic pronoun, conservatively: at its clause's start (after openers) before a
+    deontic modal ("One should ..."), or after "if"/"when" before a verb of ``GENERIC_ONE_VERBS`` ("when one has ...").
+    Anything else ("One will be enough", "One can be enough") stays a number."""
+    nxt = toks[k + 1]["text"] if k + 1 < len(toks) and toks[k + 1]["clause"] == toks[k]["clause"] else None
+    prev = toks[k - 1]["text"] if k and toks[k - 1]["clause"] == toks[k]["clause"] else None
+    if prev in ("if", "when"):
+        return nxt in GENERIC_ONE_VERBS
+    starts = prev is None or (prev in nl.OPENERS and all(u["text"] in nl.OPENERS for u in toks[:k]
+                                                          if u["clause"] == toks[k]["clause"]))
+    return starts and nxt in GENERIC_ONE_MODALS
+
+
 def _numbers(toks) -> list[dict]:
     """Number items and their unit items (module docstring)."""
     out, k = [], 0
@@ -363,8 +396,7 @@ def _numbers(toks) -> list[dict]:
             kind = "quantity"                                       # "a couple (of)"
         if kind == "cardinal" and t == "one" and (prev in ONE_AFTER or nxt == "another"):
             kind = None                                             # "this one", "the one", "one another"
-        if kind == "cardinal" and t == "one" and (nxt in MODALS or nxt in GENERIC_ONE_VERBS) and \
-                (prev is None or toks[k - 1]["clause"] != toks[k]["clause"] or prev in nl.OPENERS | {"if", "when"}):
+        if kind == "cardinal" and t == "one" and generic_one(toks, k):
             kind = None                                             # generic "one": "One should ...", "when one has"
         if kind == "ordinal" and t == "second" and (prev in ("a", "one") or (k and _number_kind(prev) == "cardinal")):
             kind = None                                             # "a second", "30 second(s)": a unit, not an ordinal
@@ -488,7 +520,8 @@ def extract_items(text: str) -> tuple[list[dict], list[dict], list[dict]]:
         prev = toks[k - 1]["text"] if k else None
         suffix = "'" + t.split("'", 1)[1] if "'" in t else None
         found = None
-        if (t == "had" or t.endswith("'d")) and k + 1 < len(toks) and toks[k + 1]["text"] == "better":
+        if (t == "had" or t.endswith("'d")) and k + 1 < len(toks) and toks[k + 1]["text"] == "better" and \
+                _better_verb(toks, k + 1, contracted=t != "had"):
             found = (k, k + 1, "advice", f"{t} better")             # had better, you'd better
         elif any(toks[k:k + len(ph)] and tuple(u["text"] for u in toks[k:k + len(ph)]) == ph for ph in NEGATION_IDIOMS):
             pass                                                    # "can't help but": no modal

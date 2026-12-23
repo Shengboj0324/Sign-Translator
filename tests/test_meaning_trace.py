@@ -449,6 +449,7 @@ def test_an_unrelated_not_elsewhere_does_not_realise_a_negation():
 def test_tag_questions_are_excluded_from_negation():
     t = contractions("You like it, don't you?", REVIEW)
     assert not of_type(t, "negation") and one(t, "question", "tag")
+    assert not of_type(t, "question", "negative_polar")             # the tag's auxiliary is the tag, not a second item
     assert [c["reason"] for c in t["conflicts"]] == ["question_auxiliary"] and t["guard"]["status"] == "incomplete"
 
 
@@ -480,6 +481,25 @@ def test_had_better_is_critical_advice(text, modal):
     assert one(official(text, VOCAB), "modality")["state"] == "missing"
 
 
+@pytest.mark.parametrize("text", ["Why don't you have a car?", "Why don't you help me?", "Why don't you do it?"])
+def test_have_help_and_do_are_not_suggestion_verbs(text):
+    t = official(text, REVIEW)
+    g = one(t, "negation")
+    assert g["ambiguous"] == "suggestion_or_negative_question" and not of_type(t, "question", "suggestion")
+    c = contractions(text, REVIEW)
+    assert one(c, "negation")["state"] == "uncertain" and not c["conflicts"]
+
+
+@pytest.mark.parametrize("text", ["I had better results", "We had better luck", "I had better ones", "You'd better the car"])
+def test_had_better_before_a_noun_is_no_modal(text):
+    assert not of_type(official(text, REVIEW), "modality", "advice")
+
+
+@pytest.mark.parametrize("text", ["You had better not go", "You'd better.", "I'd better hurry", "You had better be quick"])
+def test_had_better_before_a_verb_or_the_end_is_advice(text):
+    assert one(official(text, REVIEW), "modality")["concept"] == "advice"
+
+
 def test_quantities():
     got = [(n["subtype"], n["text"]) for n in of_type(official(
         "Add a couple eggs, a couple of cups, dozens of them, hundreds or thousands of people, millions.", REVIEW),
@@ -497,8 +517,10 @@ def test_idioms_and_generic_one():
     t = official("It has to do with people", REVIEW)
     assert not of_type(t, "modality")
     assert one(official("It has to go", REVIEW), "modality")["concept"] == "obligation"
-    for text in ("One should go.", "When one has money, go.", "So one can go."):
+    for text in ("One should go.", "So one must go.", "When one has money, go.", "If one can go, go."):
         assert not of_type(official(text, REVIEW), "number"), text
+    for text in ("One will be enough.", "One can be enough.", "So one is enough.", "I need one."):
+        assert one(official(text, REVIEW), "number", "cardinal")["text"] == "one", text
     assert one(official("Take one cup.", REVIEW), "number", "cardinal")["text"] == "one"
 
 

@@ -41,7 +41,7 @@
     "number": {
      "licensed_omission": 0,
      "missing": 2153,
-     "realized": 5683,
+     "realized": 5688,
      "uncertain": 28
     },
     "pronoun": {
@@ -64,7 +64,7 @@
     "sentences": 1878
    },
    "sentences": 26286,
-   "sentences_with_critical_items": 10981,
+   "sentences_with_critical_items": 10984,
    "subtypes": {
     "modality:ability:ability": {
      "licensed_omission": 0,
@@ -195,7 +195,7 @@
     "number:cardinal": {
      "licensed_omission": 0,
      "missing": 1182,
-     "realized": 3925,
+     "realized": 3930,
      "uncertain": 22
     },
     "number:compound": {
@@ -311,7 +311,7 @@
     "number": {
      "licensed_omission": 0,
      "missing": 1269,
-     "realized": 6567,
+     "realized": 6572,
      "uncertain": 28
     },
     "pronoun": {
@@ -334,7 +334,7 @@
     "sentences": 1878
    },
    "sentences": 26286,
-   "sentences_with_critical_items": 10981,
+   "sentences_with_critical_items": 10984,
    "subtypes": {
     "modality:ability:ability": {
      "licensed_omission": 0,
@@ -465,7 +465,7 @@
     "number:cardinal": {
      "licensed_omission": 0,
      "missing": 318,
-     "realized": 4789,
+     "realized": 4794,
      "uncertain": 22
     },
     "number:compound": {
@@ -577,7 +577,7 @@
     "number": {
      "licensed_omission": 0,
      "missing": 2153,
-     "realized": 5683,
+     "realized": 5688,
      "uncertain": 28
     },
     "pronoun": {
@@ -600,7 +600,7 @@
     "sentences": 1878
    },
    "sentences": 26286,
-   "sentences_with_critical_items": 10980,
+   "sentences_with_critical_items": 10983,
    "subtypes": {
     "modality:ability:ability": {
      "licensed_omission": 0,
@@ -731,7 +731,7 @@
     "number:cardinal": {
      "licensed_omission": 0,
      "missing": 1182,
-     "realized": 3925,
+     "realized": 3930,
      "uncertain": 22
     },
     "number:compound": {
@@ -846,7 +846,7 @@
     "number": {
      "licensed_omission": 0,
      "missing": 2153,
-     "realized": 5683,
+     "realized": 5688,
      "uncertain": 28
     },
     "pronoun": {
@@ -869,7 +869,7 @@
     "sentences": 1878
    },
    "sentences": 26286,
-   "sentences_with_critical_items": 10981,
+   "sentences_with_critical_items": 10984,
    "subtypes": {
     "modality:ability:ability": {
      "licensed_omission": 0,
@@ -1000,7 +1000,7 @@
     "number:cardinal": {
      "licensed_omission": 0,
      "missing": 1182,
-     "realized": 3925,
+     "realized": 3930,
      "uncertain": 22
     },
     "number:compound": {

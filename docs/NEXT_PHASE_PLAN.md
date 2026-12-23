@@ -7224,6 +7224,12 @@ It also records conflicts: a negation sign or headshake added to a suggestion or
 - These are no longer counted: "can't help but", "couldn't care less", "has to do with", and generic "one".
 - Hardly, barely, few and little are negative-polarity items: not critical, uncertain unless signed.
 - New tests kill the surviving mutants.
+- Re-review (GO WITH FIXES):
+  - "have", "help" and "do" were removed from the suggestion verbs, so "Why don't you have a car?" and "Why don't you help me?" are ambiguous negations.
+  - "had better" before a noun ("I had better results") is no modal.
+  - A generic "one" counts only in clear cases ("One should", "when one has"); "One will be enough" keeps a number item.
+  - The tag-question test also asserts that no negative-polar item is created.
+  - The report was regenerated: only the number total moved, from 7,864 to 7,869.
 
 **Diagnostic** (`scripts/meaning_trace_report.py`; `reports/meaning_trace_c02_c04.json`, counts only, regenerated after the fixes). It covers 26,286 distinct How2Sign train texts of signer groups c02 and c04, with no evaluation text, on the r10 vocabulary.
 
@@ -7233,7 +7239,7 @@ It also records conflicts: a negation sign or headshake added to a suggestion or
 | Negations uncertain | 30 | 482 | 202 | 202 |
 | n't sentences with a negation lost (of 1,878) | 1,878 | 66 | 0 | 0 |
 | Modal items missing (of 9,685) | 5,871 | 5,871 | 5,669 | 5,669 |
-| Number and unit items missing (of 7,864) | 2,153 | 2,153 | 2,153 | 1,269 |
+| Number and unit items missing (of 7,869) | 2,153 | 2,153 | 2,153 | 1,269 |
 | Sentences incomplete | 4,869 (18.5%) | 3,541 | 3,384 | 3,060 |
 | Conflicts | 0 | 1 | 10 | 10 |
 
