@@ -2,7 +2,7 @@
 
 **DRAFT, not yet declared.** Written 2026-12-23 20:40 UTC, before any instrument read of this rule's sentences. It needs an independent review of the code and this rule before it is declared; the job refuses a declared read unless `TV_DECLARED` is this file's SHA-256 and the file no longer reads as a draft (`timed_vocab_read.check_declared`).
 
-Eval only: nothing trains. The only generation is the word cache of the entries that neither the stacked read's caches nor the modality read's extra caches hold, made with the official recipe at the same draws and seeds. Code: `signtranslator/generation/timed_vocabulary.py` (the timing rule), `scripts/timed_vocab_read.py`, `runpod/fleet/timed_vocab_read.sh`, tests `tests/test_timed_vocab_read.py`.
+Eval only: nothing trains. The only generation is the word cache of the entries the stacked read's stored caches do not hold, made with the official recipe at the same draws and seeds (the stacked caches are reused, section 4). Code: `signtranslator/generation/timed_vocabulary.py` (the timing rule), `scripts/timed_vocab_read.py`, `runpod/fleet/timed_vocab_read.sh`, tests `tests/test_timed_vocab_read.py`.
 
 **Why this read.** The declared stacked read (verdict `round20/stacked-read/verdict.json`) found official + finger filter F + vocabulary fixes V non-inferior and better on v1's likelihood margin (+0.0068, lower bound +0.0024), the sentence-specific margin (+0.0078, lower bound +0.0019) and BLEU (+0.063), with spotting unchanged. It failed only the wrist floor:
 - pooled raw wrist speed 1.533 → 1.548, over the real-signer upper bound 1.546;
@@ -45,7 +45,7 @@ The rule reads only the text's two selections and the pinned plan model. So it i
 
 **Motion check: train sentences, motion only, no instrument.**
 - **Script:** the session scratchpad `tv/motion.py`, SHA-256 `221c4827…`, output `173b556a…`. The repo's `timed_vocab_read.py motion-check` computes the same readings for the declared forms.
-- **Material:** 800 c02/c04 train sentences that V changes, every word in the stacked read's and modality read's stored caches, first 800 in a hashed order. Each is composed at draws 201–205 and read on the six span readings only, by `round15_compose_eval.span_readings`.
+- **Material:** 800 c02/c04 train sentences that V changes, every word in the stacked read's or the modality read's stored caches of draws 201–205 (complete indexes, read as word samples only), first 800 in a hashed order. Each is composed at draws 201–205 and read on the six span readings only, by `round15_compose_eval.span_readings`.
 - **Bias:** choosing fully cached sentences favours frequent words.
 
 Differences against the official form per changed sentence, in shoulder widths per second. Each cell gives the mean over the 5 draws, with the SD over draws in brackets.
@@ -107,7 +107,7 @@ Every form is composed by the stacked read's engine (`stacked_read.compose_one`'
 | **B+F+Vt+M** | B+F+Vt's options plus the modality mapping, fix targets = gate v1's united with gate v2's (`d607ff8d…`; 405 targets) | the rule's, against the official words | report only |
 
 - **The blank is duration-matched per form.** Each form's margin is own minus the blank at that form's own length, as `stacked_read.read_forms` builds it. Predicted timing now differs between arms by design: B+F+Vt is longer than B in every sentence V changes.
-- **Off in every form, as in the stacked and modality reads:** the NMM layer and the meaning guard.
+- **Off in every form, as in the stacked read:** the NMM layer and the meaning guard.
 - **Reads are not repeated for identical states.** B and B+F+Vt are read on every sentence. B+F+V and B+F+Vt+M are read only where their words or frames differ from B+F+Vt's. Elsewhere their state is B+F+Vt's (same words, same frames, same filter), so they take B+F+Vt's reads, marked `copied_from`. The control checks every copy is identical and only where the states are. On the 800: B+F+V is read on 81 sentences and B+F+Vt+M on 75.
 
 ## 3. Sentences: fresh OpenASL captions
@@ -157,16 +157,27 @@ There is **no arm filter**: the estimand is the pool-wide effect.
 
 ## 4. Draws and caches: the stacked read's draws, reused
 
-- **Draws 201–232**, the stacked and modality reads' 32 draws.
-- **Each draw's cache has three pinned parts:**
-  - the stacked read's stored cache of that draw (794 entries, `inputs/entries.json`, `1ddc043a…`);
-  - the modality read's extra cache of that draw (262 entries, `inputs/extra.json`, `1b9296a4…`);
-  - this read's extra cache of the **132** entries neither holds (`round20_word_cache.py run --entries-file --draw K`).
+- **Draws 201–232**, the stacked read's 32 draws.
+- **The modality read is not used for caches.** It was stopped on 2026-12-23 at 19:48 UTC (its premise failed: the stacked verdict kept RC0 official), and it will store no more caches. This read neither waits for its caches nor reads them. It keeps the modality read's 600 sentences excluded (section 3), because they were partly read.
+- **Each draw's cache has two pinned parts:**
+  - **The stacked read's stored cache of that draw: declared reuse.** It holds all 794 entries of `inputs/entries.json` (`1ddc043a…`), best of 16, with a chosen sample for every entry. At the dry run all 32 were stored and complete (`stacked_complete`).
+  - **This read's extra cache of the 301 entries the stacked caches lack, built here** (`round20_word_cache.py run --entries-file --draw K`).
 - **The recipe:** W14b step 30000, gains on, guidance 1.5, part temperatures 1.1/1.1/1.1/1.0, 16 samples, v3d's choice.
-- **The seeds** are `rerank_seeds(draw_seed(e, K), 16)`: per entry and draw, independent of any sentence. So the union is exactly the cache one run of draw K would make.
-- **Refused** (`cache_misses`): unless every recipe key agrees across the three parts, every part is draw K and best of 16, no entry is in two parts, and every needed entry is in one.
-- **The plan pins** every stored index by SHA-256 and waits until all 64 stored caches (32 stacked, 32 modality) stand. At the dry run the stacked 32 and 5 of the modality read's were stored (that read is running).
-- **Reuse costs independence.** This read shares word samples with the stacked and modality reads, so their results correlate through the draws. It never opens their draws, consensus, plans, logs or verdicts: the store refuses every key under `round20/stacked-read/` and `round20/modality-read/` except their sets, entry lists and caches of draws 201–232 (`timed_vocab_read.allowed`).
+- **The seeds** are `rerank_seeds(draw_seed(e, K), 16)`: per entry and draw, independent of any sentence.
+- **Why the reuse is byte-identical input.** A stacked cache entry and one this read would make share:
+  - the entry;
+  - the seed (entry and draw);
+  - the recipe (every key, checked);
+  - the sampling code. No commit after the stacked read's code (2c7471d, 2026-12-21) touches `round20_word_cache.py`, `round20_lib.py`, `evaluate_text_to_motion.py`, `exposure_diagnostic.py`, `validate_sign_recognizer.py`, `generation/motion_rvq.py` or `generation/rerank.py`, nor the model and tokenizer packages. The plan records each of these files' SHA-256 (`SAMPLING_PATH`).
+  
+  So the union of the two parts is the cache one run of draw K would make. If the review rejects the reuse, the alternative is to build all 835 entries: about 4.6 L40S-hours per draw, about $160 more.
+- **Refused** (`cache_misses`): unless:
+  - every recipe key agrees across the two parts;
+  - both parts are draw K and best of 16;
+  - no entry is in both;
+  - every needed entry is in one.
+- **The plan pins** each stacked index by SHA-256 and refuses an incomplete one.
+- **Reuse costs independence.** This read shares word samples with the stacked read, so the two reads' results correlate through the draws. It never opens the stacked read's draws, consensus, logs or verdict. The store refuses every key under `round20/stacked-read/` except its set, entry list and caches of draws 201–232, and every key under `round20/modality-read/` except its set (`timed_vocab_read.allowed`).
 
 ## 5. Reads and the decision
 
@@ -268,15 +279,13 @@ Spotting and BLEU passed in every simulated read.
 - **On the right hand at 3 Hz the effect is about −0.0006 ± 0.0014**, so B+F+Vt lands above B there in about a third of reads. That matters only if B's 3 Hz right reading lies outside the span (bound 1.289) or within about 0.003 of it.
 - B's right-hand readings were 0.17 inside on FLORES (1.117) and 0.08 inside on the train sentences (1.208). So the floor is expected to hold unless OpenASL's official right-hand speed is far above both. That risk is stated here, before any read.
 
-## 7. Running it: write-once, first read stands (the modality read's conventions)
+## 7. Running it: write-once, first read stands (the stacked read's conventions)
 
-**Pods:** at most four L40S (`GPU_STRICT=1 GPU="NVIDIA L40S"`); pod p reads draws 201+p, 205+p, …, 229+p (eight each). Total Runpod spend stays under $6/h:
-- beside the modality read's two pods ($2.18/h), three of these ($5.45/h);
-- four ($4.36/h) once that read is done.
+**Pods:** at most five L40S (`GPU_STRICT=1 GPU="NVIDIA L40S"`), $5.45/h, with no other project pod running. Pod p reads draws 201+p, 206+p, … (pods 0–1 seven draws, pods 2–4 six).
 
 **Smoke first, per pod.** Nothing decides on it.
 1. **a10's stored D20 composition reproduced by this read's engine:** `compose_at` at the official frames stands in for `compose_one`. Plan and motion row must match exactly, and the blank's likelihood within 1e-3.
-2. **Every form on the first 5 How2Sign c02 train sentences where V adds a sign,** on draw 201's stacked and modality caches plus a 4-sample extra cache under `smoke/`: the declared three-part path.
+2. **Every form on the first 5 How2Sign c02 train sentences where V adds a sign,** on draw 201's stacked cache plus a 4-sample extra cache under `smoke/`: the declared two-part path.
 
 **Preflight:**
 - the declared SHA;
@@ -287,7 +296,7 @@ Spotting and BLEU passed in every simulated read.
 - a start marker without its log refuses, unless named abandoned with "pod <id>";
 - every seen draw named in `RECOVER_DRAWS`.
 
-**Extra caches may run first** (`TV_CACHE_ONLY=1`). No instrument reads a fresh sentence there, and they need neither the plan nor the modality read's caches. So they can run while the modality read is still going.
+**Extra caches may run first** (`TV_CACHE_ONLY=1`). No instrument reads a fresh sentence there, and they need no plan.
 
 **The plan** (`inputs/plan.json`, written once, byte-identical for every pod) names:
 - the candidate's SHA-256, the finger filter and both gates;
@@ -321,27 +330,27 @@ The verdict refuses unless the stored plan equals the plan this code makes then.
 | Verdict | 3 h |
 | Other steps | 30 min |
 
-**Budget:** 30 h per pod, checked before every draw.
+**Budget:** 34 h per pod, checked before every draw.
 
 ## 8. Compute (estimate; nothing has run)
 
 | Item | Estimate |
 |---|---|
-| Extra cache per draw | 132 entries × 16 samples = 2,112 samples at W5's 2,892 per L40S-hour: 0.73 h |
+| Extra cache per draw | 301 entries × 16 samples = 4,816 samples at W5's 2,892 per L40S-hour: 1.67 h |
 | Read per draw | 1,756 sentence-form reads (B 800, B+F+Vt 800, B+F+V 81, B+F+Vt+M 75). The stacked read's measured all-in rate was 1.8–2.6 s per sentence-form (2,600–3,700 s per draw of 4 × 359, cache stored): 0.9–1.3 h |
-| Per draw | 1.6–2.0 h |
-| 32 draws | 52–64 L40S-hours |
-| Smokes (four pods) | about 2.5 h |
-| **Total** | **about 55–67 L40S-hours, about $60–73** at $1.09/h |
-| Worst case (1.5×) | about $110 |
-| Wall time | about 15 h per pod. Three pods beside the modality read, then the fourth: about 30 h end to end; about 15 h with four pods after it |
+| Per draw | 2.6–3.0 h |
+| 32 draws | 82–95 L40S-hours |
+| Smokes (five pods) | about 3 h |
+| **Total** | **about 85–98 L40S-hours, about $93–107** at $1.09/h |
+| Worst case (1.5×) | about $160 |
+| Wall time | about 18–21 h on five pods at $5.45/h (seven draws on pods 0–1) |
 | Verdict | CPU, under 3 h (five BLEU bootstraps dominate) |
 
 **Commands, after the declaration** (from `~/.sign-translator-ops`; the bundle frozen at the declaring commit):
 
 ```
 GPU_STRICT=1 GPU="NVIDIA L40S" DISK=150 DCS="SECURE:" bash run_job_pod.sh tv-smoke "TV_PHASE=draws TV_POD=0 SMOKE=1 bash runpod/fleet/timed_vocab_read.sh"
-for p in 0 1 2; do   # three beside the modality read's two pods; pod 3 when a slot frees (or all four after it)
+for p in 0 1 2 3 4; do   # five L40S, $5.45/h, no other project pod running
   GPU_STRICT=1 GPU="NVIDIA L40S" DISK=150 DCS="SECURE:" bash run_job_pod.sh tv-p$p "TV_PHASE=draws TV_POD=$p TV_DECLARED=<sha256> bash runpod/fleet/timed_vocab_read.sh" &
 done; wait
 CPU=8 DISK=50 bash run_job_pod.sh tv-verdict "TV_PHASE=verdict TV_DECLARED=<sha256> bash runpod/fleet/timed_vocab_read.sh"
@@ -364,8 +373,9 @@ CPU=8 DISK=50 bash run_job_pod.sh tv-verdict "TV_PHASE=verdict TV_DECLARED=<sha2
 - **The motion check's sentences are biased** toward frequent words (fully cached). The share V changes on OpenASL (10.1%) is lower than on train (15.5%).
 - **V_t lengthens changed sentences by about 1.2 s.** A longer sentence can read differently to v1 for reasons other than density; the duration-matched blank removes the clock part only.
 - **The deployed form needs its own configuration change.** Its predicted length is no longer the text's alone but the rule's; rc_translate does not implement V_t yet.
-- **Code digest.** `provenance.code_digest` covers every `scripts/*.py`. Merging this read into main changes the digest of any job bundled from main afterwards. The modality read's verdict must run from its own frozen bundle, as its rule requires.
+- **Code digest.** `provenance.code_digest` covers every `scripts/*.py`. Merging this read into main changes the digest of any job bundled from main afterwards.
+- **The stacked-cache reuse rests on the sampling code being unchanged** (section 4). The review should confirm it, or choose the full rebuild (about $160 more).
 
 **Before declaring:**
 - an independent review of the code and this rule;
-- the modality read's 32 extra caches stored (for the plan; cache-only runs need nothing more).
+- the review's decision on reusing the stacked caches.

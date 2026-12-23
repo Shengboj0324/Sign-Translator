@@ -3,7 +3,7 @@ time? The stacked read (2026-12-23) found official + finger filter F + vocabular
 V crossed the wrist floor: V adds signs at the same predicted sentence length, so signing gets denser and the wrists faster. V_t keeps V's
 words and gives each added sign its own time (``signtranslator.generation.timed_vocabulary.timed_frames``: the form is lengthened so its
 lexical density never rises above the official form's and no official sign loses frames). Eval only: nothing trains; the only generation is
-the word caches of the entries the stacked and modality reads' caches lack (the official recipe, the same draws and seeds).
+the word caches of the entries the stacked read's caches lack (the official recipe, the same draws and seeds).
 
 **The rule is ``reports/timed_vocab_rule.md``.** A declared read refuses to start unless that file exists, does not read as a draft in its
 first 4,000 bytes, and its SHA-256 is the one the job is given (``TV_DECLARED``). This code computes the rule's conditions and changes none.
@@ -21,8 +21,9 @@ YouTube-ASL's and every project manifest's videos) and outside the modality read
 text, in the order of SHA-256('timed-vocab-read|' + clip id), at most 2 per video, the first ``SET_SENTENCES``. No arm filter: the pool-wide
 effect is the estimand.
 
-**Draws** 201-232 (the stacked and modality reads'), each draw's cache three pinned parts: the stacked read's, the modality read's extra cache,
-and this read's extra cache of the entries both lack (same recipe and seeds). Four pods (``PODS``).
+**Draws** 201-232 (the stacked read's), each draw's cache two pinned parts: the stacked read's stored cache (declared reuse: the same
+sampling code, recipe, seeds and entries) and this read's extra cache of every entry it lacks, built here. The modality read (stopped
+2026-12-23 19:48 UTC) is not used for caches. Five pods (``PODS``).
 
 **Verdict**: B+F+Vt against B, paired per draw and sentence; every bound the two-way bootstrap over the 32 draws and the set's videos
 (``modality_read.resamples``/``twoway``). Primary: likelihood margin over each form's own blank, non-inferiority at -0.015 nats; guards:
@@ -75,8 +76,8 @@ PREFIX = f"{R20}/timed-vocab-read"
 # ---- the sentence source, every excluded text, and the modality read's set ----------------------------------------------------
 OPENASL = M.OPENASL
 MODALITY_SET = (M.SET_KEY, M.SET_SHA)                                   # the modality read's 600: their texts are excluded
-MODALITY_EXTRA = (f"{M.PREFIX}/inputs/extra.json", "1b9296a44c04baac8345a0ed603360fdc76b4b666db678a3a9997e3aaaf5fc78")
 STACKED_ENTRIES = M.STACKED_ENTRIES
+STACKED_ENTRY_COUNT = 794
 SET_NAME = "openasl-unread-pool"
 SET_SALT = "timed-vocab-read"
 SET_SENTENCES = 800
@@ -91,11 +92,16 @@ SELECTION = {"B": "O", "B+F+V": "A", "B+F+Vt": "A", "B+F+Vt+M": "A+M"}   # modal
 TIMED = ("B+F+Vt", "B+F+Vt+M")
 FILTERED = ("B+F+V", "B+F+Vt", "B+F+Vt+M")
 DRAWS = tuple(range(201, 233))
-PODS = {p: DRAWS[p::4] for p in range(4)}
+PODS = {p: DRAWS[p::5] for p in range(5)}                # 7, 7, 6, 6, 6 draws: five L40S at $5.45/h
 SMOKE_DRAW = 201
 SMOKE_SENTENCES = 5
 CACHE_N = 16
-CACHE_PARTS = ("stacked", "modality", "extra")
+CACHE_PARTS = ("stacked", "extra")
+#: The stacked read's caches are reused, not regenerated: their sampling path is unchanged since the stacked read's code (2c7471d; no commit
+#: touches these files after it), so a cache of the same entry, draw and seeds made now is the same object. The plan records each file's
+#: SHA-256 (reports/timed_vocab_rule.md section 4).
+SAMPLING_PATH = ("scripts/round20_word_cache.py", "scripts/round20_lib.py", "scripts/evaluate_text_to_motion.py", "scripts/exposure_diagnostic.py",
+                 "scripts/validate_sign_recognizer.py", "signtranslator/generation/motion_rvq.py", "signtranslator/generation/rerank.py")
 RECIPE_KEYS = M.RECIPE_KEYS
 # ---- the rule's constants (reports/timed_vocab_rule.md); changed only before the declaration -------------------------------------
 NI_MARGIN = .015
@@ -111,7 +117,6 @@ KEPT_FOLDERS = ("smoke", "partial", "logs", "void", "started", "inputs", "caches
 DECLARED_LINE = S.DECLARED_LINE
 NOT_DECIDED = "eval only: the declared rule's outcome, computed here; nothing trains"
 STACKED_CACHE = re.compile(rf"^{re.escape(S.PREFIX)}/caches/draw(\d+)/(index\.json|states/[^/]+)$")
-MODALITY_CACHE = re.compile(rf"^{re.escape(M.PREFIX)}/caches/draw(\d+)/(index\.json|states/[^/]+)$")
 
 
 @functools.lru_cache(maxsize=1)
@@ -146,8 +151,7 @@ def check_declared(sha: str | None, *, rule: Path = RULE) -> str:
 
 def allowed(key: str) -> bool:
     """Under round20/: this read's prefix; D20, C20 and the rater draw (texts only, for exclusion); the stacked read's set and entry list and
-    its stored word caches of draws 201-232; the modality read's set (its texts are excluded) and extra entry list and its extra word caches of
-    draws 201-232; both gates and their void folders; a10's stored D20 cache and shard (the engine's reproduction check). Nothing else under
+    its stored word caches of draws 201-232; the modality read's set (its texts are excluded); both gates and their void folders; a10's stored D20 cache and shard (the engine's reproduction check). Nothing else under
     round20/: no draw, consensus, log, plan or verdict of another read; no reserve. FLORES devtest: its metadata only."""
     if "reserve" in key.lower():
         return False
@@ -155,11 +159,10 @@ def allowed(key: str) -> bool:
         return key == M.FLORES_DEVTEST[0]
     if not key.startswith(f"{R20}/"):
         return True
-    for pattern in (STACKED_CACHE, MODALITY_CACHE):
-        m = pattern.match(key)
-        if m:
-            return int(m.group(1)) in DRAWS
-    exact = {G.D20[0], M.C20[0], G.RATER_EXPORT[0], S.SET_KEY, STACKED_ENTRIES[0], MODALITY_SET[0], MODALITY_EXTRA[0], M.GATE_V1[0],
+    m = STACKED_CACHE.match(key)
+    if m:
+        return int(m.group(1)) in DRAWS
+    exact = {G.D20[0], M.C20[0], G.RATER_EXPORT[0], S.SET_KEY, STACKED_ENTRIES[0], MODALITY_SET[0], M.GATE_V1[0],
              M.GATE_V2[0], S.A10_SHARD[0]}
     prefixes = (f"{PREFIX}/", f"{G.PREFIX}/void/", f"{G2.PREFIX}/void/", S.A10_CACHE[0].rsplit("/", 1)[0] + "/")
     return key in exact or key.startswith(prefixes)
@@ -601,14 +604,13 @@ def motion_check(sentences: list[dict], states_by_draw: dict, b: dict, res: dict
 
 
 def run_motion_check(args) -> int:
-    """Train sentences (c02/c04) that V changes, whose every word (all forms) is in the stacked read's and the modality read's caches of the
-    named draws, the first ``--sentences`` in a hashed order: their wrist readings by form (motion only)."""
+    """Train sentences (c02/c04) that V changes, whose every word (all forms) is in the stacked read's caches of the named draws, the first ``--sentences`` in a hashed order: their wrist readings by form (motion only)."""
     from tok_probes import write_report_once
     store = open_store(args.store)
     res = M.resources(store)
     b = S.bundle(store, res)
     draws = [int(x) for x in args.draws.split(",")]
-    cached = set(json.loads(G.pinned(store, STACKED_ENTRIES))["entries"]) | set(json.loads(G.pinned(store, MODALITY_EXTRA))["entries"])
+    cached = set(json.loads(G.pinned(store, STACKED_ENTRIES))["entries"])
     texts = sorted(train_texts(res["manifest"]), key=lambda t: hashlib.sha256(f"{SET_SALT}|motion|{t['sign']}".encode()).hexdigest())
     chosen = []
     for t in texts:
@@ -622,13 +624,12 @@ def run_motion_check(args) -> int:
     states_by_draw = {}
     out = None
     for k in draws:
-        a_key, m_key = f"{S.PREFIX}/caches/draw{k}/index.json", f"{M.PREFIX}/caches/draw{k}/index.json"
+        a_key = f"{S.PREFIX}/caches/draw{k}/index.json"
         sa, _ = S.load_cache_states(store, a_key, hashlib.sha256(store.get(a_key)).hexdigest())
-        sm, _ = S.load_cache_states(store, m_key, hashlib.sha256(store.get(m_key)).hexdigest())
-        states_by_draw = {k: dict(sa, **sm)}
+        states_by_draw = {k: sa}
         part = motion_check(chosen, states_by_draw, b, res, template)
         out = part if out is None else merge_motion(out, part)
-        del sa, sm, states_by_draw
+        del sa, states_by_draw
     write_report_once(Path(args.output_file), dict(kind=f"{PROBE}-motion-check", **out, code_digest=code_digest()))
     print(json.dumps(dict(motion_check=args.output_file, sentences=len(chosen), draws=len(draws))), flush=True)
     return 0
@@ -671,8 +672,8 @@ def smoke_texts(res: dict, b: dict) -> list[dict]:
 
 def entries_payload(records: list[dict], res: dict, b: dict, cached: dict, *, smoke: bool) -> tuple[dict, dict]:
     """(entries.json, extra.json): every entry any form signs (with its seconds), each sentence's timing record (words and frames per form);
-    the extra list is the entries neither the stacked read's caches nor the modality read's extra caches hold. ``cached``: {part: {entry:
-    seconds}} of those two lists; an entry they hold at other seconds refuses."""
+    the extra list is the entries the stacked read's caches do not hold, built by this read. ``cached``: {"stacked": {entry: seconds}} of
+    the stacked entry list; an entry it holds at other seconds refuses."""
     per, entries = [], {}
     for r in records:
         rec = timing_record(r["text"], res, b)
@@ -689,19 +690,17 @@ def entries_payload(records: list[dict], res: dict, b: dict, cached: dict, *, sm
     clash = sorted(w for w in set(entries) & set(held) if float(held[w]) != entries[w])
     if clash:
         raise SystemExit(f"{clash[0]}: other seconds than the stored caches' entry lists")
-    if set(cached.get("stacked", {})) & set(cached.get("modality", {})):
-        raise SystemExit("the stacked and modality entry lists overlap")
     extra = {w: s for w, s in sorted(entries.items()) if w not in held}
     if not extra:
         raise SystemExit("every entry is in the stored caches: no extra cache (the job assumes one)")
     payload = dict(kind=f"{PROBE}-entries", smoke=smoke, entries=dict(sorted(entries.items())), extra=sorted(extra), sentences=per,
-                   stacked_entries_sha256=STACKED_ENTRIES[1], modality_extra_sha256=MODALITY_EXTRA[1], set_sha256=None if smoke else SET_SHA,
+                   stacked_entries_sha256=STACKED_ENTRIES[1], set_sha256=None if smoke else SET_SHA,
                    empty_density=EMPTY_DENSITY)
     return payload, dict(entries=extra)
 
 
 def cached_lists(store) -> dict:
-    return dict(stacked=json.loads(G.pinned(store, STACKED_ENTRIES))["entries"], modality=json.loads(G.pinned(store, MODALITY_EXTRA))["entries"])
+    return dict(stacked=json.loads(G.pinned(store, STACKED_ENTRIES))["entries"])
 
 
 def run_entries(args) -> int:
@@ -720,16 +719,33 @@ def run_entries(args) -> int:
     return 0
 
 
+def stacked_complete(index: dict, draw: int) -> list[str]:
+    """What must hold of a reused stacked cache: draw ``draw``'s, the stacked entry list (all 794 entries), best of 16 with a chosen sample
+    of 16 for every entry, the official recipe."""
+    st = index.get("settings") or {}
+    misses = []
+    if st.get("draw") != draw or st.get("entries_file") != STACKED_ENTRIES[1] or st.get("samples") != CACHE_N or not M.official_recipe(st):
+        misses.append("not the stacked read's official best-of-16 cache of this draw")
+    rows = index.get("entries") or []
+    if len(rows) != STACKED_ENTRY_COUNT or any(str(CACHE_N) not in (r.get("chosen") or {}) for r in rows):
+        misses.append("an incomplete cache (an entry missing, or without its best-of-16 choice)")
+    return misses
+
+
 def stored_caches(store, draws) -> dict:
-    """{draw: {stacked: SHA-256, modality: SHA-256}} of the two stored cache indexes of each draw: every one must stand (write-once)."""
+    """{draw: {stacked: SHA-256}} of the stacked read's stored cache index of each draw: every one must stand (write-once) and be complete
+    (``stacked_complete``)."""
     out = {}
     for k in draws:
         out[str(k)] = {}
-        for part, prefix in (("stacked", S.PREFIX), ("modality", M.PREFIX)):
-            key = f"{prefix}/caches/draw{k}/index.json"
-            if not store.exists(key):
-                raise SystemExit(f"{key} is not stored: the plan waits for the {part} read's cache of draw {k}")
-            out[str(k)][part] = hashlib.sha256(store.get(key)).hexdigest()
+        key = f"{S.PREFIX}/caches/draw{k}/index.json"
+        if not store.exists(key):
+            raise SystemExit(f"{key} is not stored: the plan waits for the stacked read's cache of draw {k}")
+        raw = store.get(key)
+        misses = stacked_complete(json.loads(raw), k)
+        if misses:
+            raise SystemExit(f"{key}: {misses[0]}")
+        out[str(k)]["stacked"] = hashlib.sha256(raw).hexdigest()
     return out
 
 
@@ -745,7 +761,8 @@ def make_plan(store, *, smoke: bool = False) -> dict:
                            union_fix_targets_sha256=union["fix_targets_sha256"]),
                 timing=dict(rule="timed_vocabulary.timed_frames", empty_density=EMPTY_DENSITY, duration=list(S.DURATION_PIN),
                             stage2_model=S.MODEL_SHA),
-                stacked_entries_sha256=STACKED_ENTRIES[1], modality_extra_sha256=MODALITY_EXTRA[1], caches=stored_caches(store, draws),
+                stacked_entries_sha256=STACKED_ENTRIES[1], caches=stored_caches(store, draws),
+                sampling_path={f: hashlib.sha256((ROOT / f).read_bytes()).hexdigest() for f in SAMPLING_PATH},
                 draws=draws, set_sha256=None if smoke else SET_SHA, nmm=False, meaning_guard=False)
 
 
@@ -776,7 +793,7 @@ def cache_misses(parts: dict, draw: int, needed, *, smoke: bool = False) -> list
         misses.append("a cache of another draw")
     if not all(M.official_recipe(s) for s in settings.values()):
         misses.append("a cache not of the official recipe")
-    want = dict(stacked=CACHE_N, modality=CACHE_N, extra=4 if smoke else CACHE_N)
+    want = dict(stacked=CACHE_N, extra=4 if smoke else CACHE_N)
     if any(settings[p].get("samples") != want[p] for p in CACHE_PARTS):
         misses.append("a cache not best of its declared samples")
     held = {p: {r["entry"] for r in parts[p].get("entries") or []} for p in CACHE_PARTS}
@@ -803,7 +820,6 @@ def run_draw(args) -> int:
     if [r["id"] for r in records] != [s["id"] for s in entries["sentences"]]:
         raise SystemExit("the entries list is not this set's")
     keys = dict(stacked=(f"{S.PREFIX}/caches/draw{args.draw}/index.json", plan["caches"][str(args.draw)]["stacked"]),
-                modality=(f"{M.PREFIX}/caches/draw{args.draw}/index.json", plan["caches"][str(args.draw)]["modality"]),
                 extra=(args.extra_cache_key, args.extra_cache_sha256))
     states, indexes = {}, {}
     for part, (key, sha) in keys.items():
@@ -856,9 +872,8 @@ def control_rows(shard: dict, plan: dict, entries: dict, *, draw: int, smoke: bo
         want = 4 if smoke and part == "extra" else CACHE_N
         if c.get("draw") != draw or not M.official_recipe(c.get("recipe") or {}) or c.get("samples") != want:
             misses.append(f"the {part} cache is not this draw's official cache")
-    for part in ("stacked", "modality"):
-        if (caches.get(part) or {}).get("sha256") != (plan["caches"].get(str(draw)) or {}).get(part):
-            misses.append(f"the {part} cache is not the plan's")
+    if (caches.get("stacked") or {}).get("sha256") != (plan["caches"].get(str(draw)) or {}).get("stacked"):
+        misses.append("the stacked cache is not the plan's")
     expected = {s["id"]: s for s in entries["sentences"]}
     rows = shard.get("rows") or []
     if [r.get("id") for r in rows] != [s["id"] for s in entries["sentences"]]:
@@ -1178,7 +1193,7 @@ def run_dry_run(args) -> int:
     res = resources(store)
     b = S.bundle(store, res)
     cached = cached_lists(store)
-    held = set(cached["stacked"]) | set(cached["modality"])
+    held = set(cached["stacked"])
     sizes = {}
     order_rows = None
     for n in sorted({int(x) for x in args.sizes.split(",")} | {SET_SENTENCES}):
@@ -1200,12 +1215,12 @@ def run_dry_run(args) -> int:
                         timing_misses=sum(len(check_timing(r)) for r in recs),
                         reads_per_draw={f: len(v) for f, v in read_plan(recs).items()})
     data = set_bytes(set_payload(order_rows, counts))
-    caches = {k: {p: store.exists(f"{pre}/caches/draw{k}/index.json") for p, pre in (("stacked", S.PREFIX), ("modality", M.PREFIX))}
-              for k in DRAWS}
+    complete = []
+    for k in DRAWS:
+        key = f"{S.PREFIX}/caches/draw{k}/index.json"
+        complete.append(store.exists(key) and not stacked_complete(json.loads(store.get(key)), k))
     print(json.dumps(dict(set_sha256=hashlib.sha256(data).hexdigest(), counts=counts, sizes=sizes, stacked_entries=len(cached["stacked"]),
-                          modality_extra_entries=len(cached["modality"]),
-                          stacked_caches_stored=sum(v["stacked"] for v in caches.values()),
-                          modality_caches_stored=sum(v["modality"] for v in caches.values()), candidate=M.candidate()["name"],
+                          stacked_caches_complete=sum(complete), candidate=M.candidate()["name"],
                           union_fix_targets=len(res["union"]["fix_targets"])), indent=1), flush=True)
     return 0
 
@@ -1213,7 +1228,7 @@ def run_dry_run(args) -> int:
 # ---- preflight, start markers, first read stands, uploads (the modality read's, for four pods) ---------------------------------
 
 def pod_of_run(run: str) -> int | None:
-    m = re.fullmatch(r"\d{8}T\d{6}Zp([0-3])", run)
+    m = re.fullmatch(r"\d{8}T\d{6}Zp([0-4])", run)
     return int(m.group(1)) if m else None
 
 
@@ -1258,7 +1273,7 @@ def check_rerun(store, prefix: str, pod: int, digest: str, place: dict, cause: s
     seen = sorted(k for k in PODS[pod] if state[k]["seen"] and not state[k]["final"])
     named = {}
     for source in recover:
-        m = re.fullmatch(r"(?:partial/\d{8}T\d{6}Zp[0-3]/draw|draws/draw)(\d+)", source.strip("/"))
+        m = re.fullmatch(r"(?:partial/\d{8}T\d{6}Zp[0-4]/draw|draws/draw)(\d+)", source.strip("/"))
         k = int(m.group(1)) if m else None
         if k not in seen or source.strip("/") not in state[k]["seen"]:
             raise SystemExit(f"--recover {source}: not a seen, unfinished draw of pod {pod}")
@@ -1370,7 +1385,7 @@ def run_recover_draw(args) -> int:
         raise SystemExit(f"the preflight did not clear {args.source} under the declared rule")
     store = open_store(args.store)
     base = args.prefix.rstrip("/") + "/"
-    m = re.fullmatch(r"(?:partial/\d{8}T\d{6}Zp[0-3]/draw|draws/draw)(\d+)", args.source.strip("/"))
+    m = re.fullmatch(r"(?:partial/\d{8}T\d{6}Zp[0-4]/draw|draws/draw)(\d+)", args.source.strip("/"))
     if not m or int(m.group(1)) != args.draw:
         raise SystemExit(f"--from {args.source} is not draw {args.draw}")
     k = args.draw

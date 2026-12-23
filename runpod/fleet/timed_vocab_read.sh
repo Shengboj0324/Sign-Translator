@@ -2,25 +2,24 @@
 # timed_vocab_read.sh — the timed vocabulary read (scripts/timed_vocab_read.py; rule reports/timed_vocab_rule.md, a DRAFT until declared): the official
 # form against official + finger filter + candidate_v1's vocabulary fixes with each added sign timed (V_t), with the untimed form and the timed form plus the
 # modality mapping (report only), read by instrument v1 and recogniser v2 on fresh OpenASL captions, over the stacked read's 32 draws (201-232). Eval only:
-# nothing trains; the only generation is the cache of the entries the stacked read's and the modality read's caches lack (the official recipe: W14b, gains
-# on, best of 16 by v3d, the same seeds).
+# nothing trains; the only generation is the cache of the entries the stacked read's stored caches lack (the official recipe: W14b, gains on, best of 16
+# by v3d, the same seeds). The stacked caches are reused (declared in the rule); the stopped modality read's caches are not used.
 #
-#   TV_PHASE=draws TV_POD=<0-3> SMOKE=1 bash runpod/fleet/timed_vocab_read.sh                   the smoke only (no fresh sentence)
-#   TV_PHASE=draws TV_POD=<0-3> TV_DECLARED=<sha256> TV_CACHE_ONLY=1 bash ...                   the smoke, then this pod's extra caches only (no instrument
+#   TV_PHASE=draws TV_POD=<0-4> SMOKE=1 bash runpod/fleet/timed_vocab_read.sh                   the smoke only (no fresh sentence)
+#   TV_PHASE=draws TV_POD=<0-4> TV_DECLARED=<sha256> TV_CACHE_ONLY=1 bash ...                   the smoke, then this pod's extra caches only (no instrument
 #                                                                                               reads a fresh sentence)
-#   TV_PHASE=draws TV_POD=<0-3> TV_DECLARED=<sha256> bash ...                                   the smoke, then this pod's draws: extra cache (if not
+#   TV_PHASE=draws TV_POD=<0-4> TV_DECLARED=<sha256> bash ...                                   the smoke, then this pod's draws: extra cache (if not
 #                                                                                               stored), compose, read, control, upload
 #   TV_PHASE=verdict TV_DECLARED=<sha256> bash ...                                              last: the verdict (CPU), verdict.json last
 #   RERUN_CAUSE / ABANDONED_RUNS / RECOVER_DRAWS                                                as the stacked read's job (runpod/fleet/stacked_read.sh)
 #
-# Pods: four L40S at most (GPU_STRICT=1 GPU="NVIDIA L40S"; `inputs` refuses any other type). Pod p reads draws 201+p, 205+p, ..., 229+p (eight each). Budget:
-# total Runpod spend under $6/h: beside the modality read's two pods ($2.18/h) three of these ($5.45/h); four ($4.36/h) once it is done.
-# The plan waits until the stacked read's 32 caches and the modality read's 32 extra caches are all stored (it pins each index by SHA-256).
-# Estimated (not measured on a pod): a draw's extra cache about 0.73 L40S-hours (132 entries x 16 samples at W5's rate, 2,892 samples per hour), its read
+# Pods: five L40S at most (GPU_STRICT=1 GPU="NVIDIA L40S"; `inputs` refuses any other type), $5.45/h with no other project pod running. Pod p reads draws
+# 201+p, 206+p, ... (seven for pods 0-1, six for pods 2-4). The plan pins each of the stacked read's 32 stored cache indexes by SHA-256 and checks it complete.
+# Estimated (not measured on a pod): a draw's extra cache about 1.67 L40S-hours (301 entries x 16 samples at W5's rate, 2,892 samples per hour), its read
 # 0.9-1.3 h (1,756 sentence-form reads: B and B+F+Vt on 800 sentences, B+F+V on 81 and B+F+Vt+M on 75 where they differ from B+F+Vt, at the stacked read's
-# measured all-in 1.8-2.6 s per sentence-form): 1.6-2.0 h per draw, 52-64 GPU-hours for 32 draws plus about 2.5 for the smokes: about $60-73 at $1.09/h;
-# worst case (1.5x) about $110. Wall time about 15 h per pod (8 draws each). BUDGET_SECONDS (default 30 h, about 1.5x a pod's estimate + the smoke) is
-# checked before every draw.
+# measured all-in 1.8-2.6 s per sentence-form): 2.6-3.0 h per draw, 82-95 GPU-hours for 32 draws plus about 3 for the smokes: about $93-107 at $1.09/h;
+# worst case (1.5x) about $160. Wall time about 18-21 h (seven draws on the busiest pod). BUDGET_SECONDS (default 34 h, about 1.5x the busiest pod's estimate
+# + the smoke) is checked before every draw.
 # Timeouts: inputs, plan, entries 30 min; smoke check 1 h; each cache shard CACHE_TIMEOUT 3 h; cache merge 30 min; a draw's run RUN_TIMEOUT 3 h; its control
 # 15 min; each upload 20 min; verdict 3 h; each plus a 60 s kill grace.
 # Per draw: the run's output (figures) to the pod's disk only; the control (structure only); then the draw's files to $D/draws/draw<K>/ in order (shard,
@@ -46,7 +45,7 @@ DEV=${DEVICE:-cuda}
 T=scripts/timed_vocab_read.py
 WC=scripts/round20_word_cache.py
 EXPECT_GPU=${EXPECT_GPU:-NVIDIA L40S}
-BUDGET_SECONDS=${BUDGET_SECONDS:-108000}
+BUDGET_SECONDS=${BUDGET_SECONDS:-122400}
 STEP_TIMEOUT=${STEP_TIMEOUT:-1800}
 CHECK_TIMEOUT=${CHECK_TIMEOUT:-3600}
 CACHE_TIMEOUT=${CACHE_TIMEOUT:-10800}
@@ -112,7 +111,7 @@ trap 'exit 143' TERM INT HUP
 done_() { exit "$1"; }
 
 case $PHASE in
-  draws) case "$POD" in 0|1|2|3) ;; *) echo "ALERT TV_POD must be 0, 1, 2 or 3"; done_ 1 ;; esac ;;
+  draws) case "$POD" in 0|1|2|3|4) ;; *) echo "ALERT TV_POD must be 0 to 4"; done_ 1 ;; esac ;;
   verdict) [ -z "$POD" ] || { echo "ALERT the verdict reads every pod's draws: no TV_POD"; done_ 1; }
            [ "${SMOKE:-0}" = 0 ] || { echo "ALERT a smoke has no verdict"; done_ 1; } ;;
   *) echo "ALERT TV_PHASE must be draws or verdict"; done_ 1 ;;
@@ -182,14 +181,14 @@ read_draw() {
 }
 
 # ---- smoke: a10's stored D20 read reproduced by this engine (motion and the blank only), then every form on 5 How2Sign c02 train sentences where V adds a
-# sign, on draw 201's stacked and modality caches plus a 4-sample extra cache of the entries they lack (the declared read's three-part path) -------------
+# sign, on draw 201's stacked cache plus a 4-sample extra cache of the entries it lacks (the declared read's two-part path) ------------------------------
 SMOKE_OUT=$W/out/smoke-$RUN
 mkdir -p "$SMOKE_OUT" || done_ 2
 run_in "$CHECK_TIMEOUT" smoke-check --output-file "$SMOKE_OUT/smoke-check.json" --device "$DEV"
 code=$?
 [ "$code" = 0 ] || { alert "this pod does not reproduce a10's stored composition or environment: it runs nothing else"; done_ 2; }
 run entries --smoke --output-file "$SMOKE_OUT/entries.json" --extra-file "$SMOKE_OUT/extra.json" || { alert "smoke entries failed"; done_ 2; }
-run plan --smoke --output-file "$SMOKE_OUT/plan.json" || { alert "smoke plan failed (the stacked and modality caches of draw 201 stored?)"; done_ 2; }
+run plan --smoke --output-file "$SMOKE_OUT/plan.json" || { alert "smoke plan failed (the stacked cache of draw 201 stored and complete?)"; done_ 2; }
 cache 201 "$D/smoke/cache-$RUN" "$SMOKE_OUT/extra.json" 4 4 || { alert "smoke cache failed"; done_ 2; }
 read_draw 201 "$SMOKE_OUT/draw201" "$SMOKE_OUT/plan.json" "$SMOKE_OUT/entries.json" "$D/smoke/cache-$RUN" --smoke || { alert "smoke failed"; done_ 2; }
 run_in "$UPLOAD_TIMEOUT" upload --out-dir "$SMOKE_OUT" --prefix "$D/smoke/$RUN" || { alert "smoke upload failed"; done_ 2; }
@@ -222,7 +221,7 @@ if [ "${TV_CACHE_ONLY:-0}" = 1 ]; then          # extra caches only: no instrume
   step echo "pod $POD: extra caches of $(echo $TODO | wc -w) draws stored"
   done_ 0
 fi
-run plan --output-file "$E/plan.json" --store-key "$D/inputs/plan.json" || { alert "plan refused: a stacked or modality cache is not stored, or another plan stands"; done_ 1; }
+run plan --output-file "$E/plan.json" --store-key "$D/inputs/plan.json" || { alert "plan refused: a stacked cache is not stored or complete, or another plan stands"; done_ 1; }
 LOGKEY=$RUN
 for src in ${RECOVER_DRAWS:-}; do
   k=${src##*/draw}

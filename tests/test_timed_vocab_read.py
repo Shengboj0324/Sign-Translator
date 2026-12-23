@@ -146,7 +146,7 @@ def test_the_committed_rule_is_a_draft_or_declared_and_a_read_checks_it(tmp_path
 def test_the_rule_names_its_figures_and_pins():
     text = X.RULE.read_text()
     for figure in (X.SET_SHA, M.SET_SHA, "−0.015 nats", "−0.50", "−0.02", "10,000", "201–232", "800", "23,333", "e7e1559b", "6a1dcc80",
-                   "cbbde609", "d607ff8d", "1ddc043a", "1b9296a4", "$1.09", "independent review", "522 videos", "B+F+Vt", "B+F+V",
+                   "cbbde609", "d607ff8d", "1ddc043a", "301 entries", "2c7471d", "$1.09", "19:48 UTC", "independent review", "522 videos", "B+F+Vt", "B+F+V",
                    "B+F+Vt+M", "1.236", "0.848", "18,289", "2,839", "1.533", "1.546", "1.621", "1.637", "max(", "duration-matched"):
         assert figure in text, figure
     assert (X.NI_MARGIN, X.SPECIFIC_MARGIN, X.BLEU_MARGIN, X.SPOT_FLOOR, X.ALPHA, X.BOOT) == (.015, .015, .5, -.02, .025, 10000)
@@ -154,14 +154,15 @@ def test_the_rule_names_its_figures_and_pins():
     assert (X.SET_SENTENCES, X.PER_VIDEO, X.MIN_TOKENS, X.MAX_TOKENS) == (800, 2, 3, 40)
 
 
-def test_draws_are_the_stacked_reads_and_four_pods_partition_them():
+def test_draws_are_the_stacked_reads_and_five_pods_partition_them():
     assert X.DRAWS == S.DRAWS == M.DRAWS and sorted(sum(map(list, X.PODS.values()), [])) == list(X.DRAWS)
-    assert len(X.PODS) == 4 and all(len(d) == 8 for d in X.PODS.values()) and X.SMOKE_DRAW in X.DRAWS
+    assert len(X.PODS) == 5 and [len(d) for d in X.PODS.values()] == [7, 7, 6, 6, 6] and X.SMOKE_DRAW in X.DRAWS
+    assert X.CACHE_PARTS == ("stacked", "extra") and all((ROOT / f).exists() for f in X.SAMPLING_PATH)
 
 
 def test_the_pins_are_the_modality_reads_set_and_extra_list():
     assert X.MODALITY_SET == (f"{M.PREFIX}/inputs/fresh-set.json", "e1d6c3a85f8e8410d7644d7ff10b3eadd86dada05b936e22ce959565c96e3bf0")
-    assert X.MODALITY_EXTRA[0] == f"{M.PREFIX}/inputs/extra.json" and X.STACKED_ENTRIES == M.STACKED_ENTRIES and X.OPENASL == M.OPENASL
+    assert not hasattr(X, "MODALITY_EXTRA") and X.STACKED_ENTRIES == M.STACKED_ENTRIES and X.OPENASL == M.OPENASL
     assert X.PREFIX.endswith("round20/timed-vocab-read") and X.SET_SALT != M.SET_SALT and len(X.SET_SHA) == 64
 
 
@@ -173,6 +174,7 @@ def test_the_pins_are_the_modality_reads_set_and_extra_list():
     f"{R20}/modality-read/verdict.json", f"{R20}/modality-read/draws/draw201/run-draw201.json", f"{R20}/modality-read/inputs/plan.json",
     f"{R20}/modality-read/inputs/entries.json", f"{R20}/modality-read/logs/x.log", f"{R20}/modality-read/partial/r/draw201/run-draw201.json",
     f"{R20}/modality-read/smoke/r/plan.json", f"{R20}/modality-read/caches/draw199/index.json", f"{R20}/modality-read/caches/draw201/shard-0-of-4.json",
+    f"{R20}/modality-read/caches/draw201/index.json", f"{R20}/modality-read/caches/draw232/states/ab-s3.npz", f"{R20}/modality-read/inputs/extra.json",
     f"{R20}/reserve.json", "acquisition/x/reserve/y.json", f"{R20}/phase-b/verdict.json", f"{R20}/w5-variants/w5-verdict.json",
     f"{R20}/vocab-gate/runs/r/shards/run-shard-0.json", "acquisition/2026-10-30-v1/2m-flores-asl/files/data/devtest/devtest_1000_0.MOV",
 ])
@@ -182,8 +184,7 @@ def test_the_store_refuses_every_outcome_and_held_back_key(key):
 
 @pytest.mark.parametrize("key", [
     f"{R20}/stacked-read/caches/draw201/index.json", f"{R20}/stacked-read/caches/draw232/states/ab-s3.npz", X.STACKED_ENTRIES[0], S.SET_KEY,
-    f"{R20}/modality-read/caches/draw201/index.json", f"{R20}/modality-read/caches/draw232/states/ab-s3.npz", X.MODALITY_SET[0],
-    X.MODALITY_EXTRA[0], M.GATE_V1[0], M.GATE_V2[0], G.D20[0], M.C20[0], G.RATER_EXPORT[0], f"{X.PREFIX}/draws/draw201/control.json",
+    X.MODALITY_SET[0], M.GATE_V1[0], M.GATE_V2[0], G.D20[0], M.C20[0], G.RATER_EXPORT[0], f"{X.PREFIX}/draws/draw201/control.json",
     M.FLORES_DEVTEST[0], G.R10[0], X.OPENASL[0], "training-runs/sign-recognizer-v2/run.json", S.A10_SHARD[0], S.A10_CACHE[0],
 ])
 def test_the_store_allows_the_reads_inputs(key):
@@ -254,8 +255,7 @@ S_N = len(RECORDS)
 
 
 def entries_for(records, cached=None):
-    payload, extra = X.entries_payload(records, RES, BUNDLE, cached if cached is not None else {"stacked": {"go": 1.}, "modality": {"home": 1.}},
-                                       smoke=False)
+    payload, extra = X.entries_payload(records, RES, BUNDLE, cached if cached is not None else {"stacked": {"go": 1., "home": 1.}}, smoke=False)
     return dict(payload, _sha256="E"), extra
 
 
@@ -265,9 +265,7 @@ def test_entries_list_every_form_and_the_extra_only_what_the_stored_caches_lack(
     assert set(extra["entries"]) == set(payload["entries"]) - {"go", "home"} and payload["empty_density"] == TV.EMPTY_DENSITY
     assert [s["id"] for s in payload["sentences"]] == [r["id"] for r in RECORDS[:6]] and all(X.check_timing(s) == [] for s in payload["sentences"])
     with pytest.raises(SystemExit, match="other seconds"):
-        entries_for(RECORDS[:6], {"stacked": {"go": 2.}, "modality": {}})
-    with pytest.raises(SystemExit, match="overlap"):
-        entries_for(RECORDS[:6], {"stacked": {"go": 1.}, "modality": {"go": 1.}})
+        entries_for(RECORDS[:6], {"stacked": {"go": 2.}})
 
 
 def cache(entries, draw=201, samples=16, **kw):
@@ -277,25 +275,45 @@ def cache(entries, draw=201, samples=16, **kw):
     return dict(settings=settings, entries=[dict(entry=e) for e in entries])
 
 
-def test_a_draws_three_cache_parts_must_share_the_official_recipe_and_split_the_entries():
-    parts = dict(stacked=cache(["go", "home"]), modality=cache(["maybe"]), extra=cache(["future"]))
-    assert X.cache_misses(parts, 201, ["go", "home", "future", "maybe"]) == []
+def test_a_draws_two_cache_parts_must_share_the_official_recipe_and_split_the_entries():
+    parts = dict(stacked=cache(["go", "home"]), extra=cache(["future"]))
+    assert X.cache_misses(parts, 201, ["go", "home", "future"]) == []
     assert X.cache_misses(dict(parts, extra=cache(["future"], samples=4)), 201, ["future"], smoke=True) == []
-    for part, bad, needed in (("extra", cache(["future"], draw=202), ["future"]), ("modality", cache(["maybe"], guidance=2.), ["maybe"]),
+    for part, bad, needed in (("extra", cache(["future"], draw=202), ["future"]), ("stacked", cache(["go"], guidance=2.), ["go"]),
                               ("extra", cache(["future"], no_decoder_gains=True), ["future"]), ("extra", cache(["go"]), ["go"]),
-                              ("modality", cache(["maybe"], samples=8), ["maybe"]), ("extra", cache(["future"]), ["future", "rice"]),
-                              ("modality", cache(["home"]), ["home"])):
+                              ("stacked", cache(["go"], samples=8), ["go"]), ("extra", cache(["future"]), ["future", "rice"])):
         assert X.cache_misses(dict(parts, **{part: bad}), 201, needed), (part, bad)
-    assert X.cache_misses(dict(stacked=parts["stacked"], extra=parts["extra"]), 201, ["go"])
+    assert X.cache_misses(dict(stacked=parts["stacked"]), 201, ["go"])
 
 
-def test_the_plan_waits_for_every_stacked_and_modality_cache(tmp_path):
+def stacked_index(draw=201, n=X.STACKED_ENTRY_COUNT, **kw):
+    c = cache([f"e{i}" for i in range(n)], draw=draw, entries_file=X.STACKED_ENTRIES[1])
+    c["settings"].update(kw)
+    for r in c["entries"]:
+        r["chosen"] = {"4": {}, "8": {}, "16": {}}
+    return c
+
+
+def test_a_reused_stacked_cache_must_be_complete_and_the_stacked_reads():
+    assert X.stacked_complete(stacked_index(), 201) == []
+    assert X.stacked_complete(stacked_index(), 202)
+    assert X.stacked_complete(stacked_index(n=793), 201)
+    assert X.stacked_complete(stacked_index(entries_file="0" * 64), 201)
+    assert X.stacked_complete(stacked_index(samples=8), 201)
+    bad = stacked_index()
+    del bad["entries"][5]["chosen"]["16"]
+    assert X.stacked_complete(bad, 201)
+
+
+def test_the_plan_waits_for_every_complete_stacked_cache_and_ignores_the_modality_reads(tmp_path):
     store = store_at(tmp_path)
     store._store.put(f"{S.PREFIX}/caches/draw201/index.json", b"{}")
-    with pytest.raises(SystemExit, match="modality read's cache of draw 201"):
+    with pytest.raises(SystemExit, match="not the stacked read's"):
         X.stored_caches(store, [201])
-    store._store.put(f"{M.PREFIX}/caches/draw201/index.json", b"[]")
-    assert X.stored_caches(store, [201]) == {"201": dict(stacked=hashlib.sha256(b"{}").hexdigest(), modality=hashlib.sha256(b"[]").hexdigest())}
+    body = json.dumps(stacked_index()).encode()
+    store._store.put(f"{S.PREFIX}/caches/draw201/index.json", body)
+    assert X.stored_caches(store, [201]) == {"201": dict(stacked=hashlib.sha256(body).hexdigest())}
+    store._store.put(f"{M.PREFIX}/caches/draw202/index.json", body)
     with pytest.raises(SystemExit, match="plan waits"):
         X.stored_caches(store, [201, 202])
 
@@ -318,7 +336,7 @@ def test_reads_are_planned_only_where_a_form_differs_from_the_timed_form():
 
 def plan_for():
     return dict(kind="timed-vocab-read-plan", smoke=False, base="official", base_options=["--core-margin", "0.1"], finger=[5.0, 4],
-                forms=list(X.FORMS), caches={str(k): dict(stacked=f"{k:064d}"[-64:], modality=f"{k + 1:064d}"[-64:]) for k in X.DRAWS},
+                forms=list(X.FORMS), caches={str(k): dict(stacked=f"{k:064d}"[-64:]) for k in X.DRAWS},
                 draws=list(X.DRAWS), _sha256="P")
 
 
@@ -336,7 +354,6 @@ def shard_for(k, entries, plan, **kw):
         rows.append(dict(id=s["id"], forms=forms))
     c = cache([], draw=k)["settings"]
     caches = dict(stacked=dict(draw=k, samples=16, recipe=c, sha256=plan["caches"][str(k)]["stacked"]),
-                  modality=dict(draw=k, samples=16, recipe=c, sha256=plan["caches"][str(k)]["modality"]),
                   extra=dict(draw=k, samples=16, recipe=c, sha256="x"))
     out = dict(plan_sha256="P", entries_sha256="E", forms=list(X.FORMS), draw=k, set_sha256=X.SET_SHA, rows=rows, caches=caches)
     out.update(kw)
@@ -357,7 +374,7 @@ def test_the_control_checks_structure_only():
             (lambda b: b["rows"][0]["forms"]["B+F+Vt"].__setitem__("frames", 33), "entries list's frames"),
             (lambda b: b["rows"][2]["forms"]["B"].__setitem__("blank_own", None), "likelihood"),
             (lambda b: b["caches"]["extra"].__setitem__("draw", 202), "extra cache"),
-            (lambda b: b["caches"]["modality"].__setitem__("sha256", "0" * 64), "modality cache is not the plan's"),
+            (lambda b: b["caches"]["stacked"].__setitem__("sha256", "0" * 64), "stacked cache is not the plan's"),
             (lambda b: b["caches"]["stacked"].__setitem__("samples", 4), "stacked cache"),
             (lambda b: b.__setitem__("rows", b["rows"][::-1]), "in order"),
             (lambda b: b["rows"][1]["forms"]["B+F+V"].pop("copied_from"), "copied where"),
@@ -576,12 +593,12 @@ def test_preflight_keeps_first_reads(tmp_path, monkeypatch):
     store.put(f"{D}/caches/draw201/index.json", b"{}")
     store.put(f"{D}/draws/draw201/control.json", json.dumps(dict(code_digest=digest, environment=PLACE)).encode())
     assert X.check_rerun(store, D, 0, digest, PLACE, None, tmp_path / "o") == [k for k in X.PODS[0] if k != 201]
-    store.put(f"{D}/partial/20261222T010000Zp0/draw205/run-draw205.json", b"{}")
+    store.put(f"{D}/partial/20261222T010000Zp0/draw206/run-draw206.json", b"{}")
     with pytest.raises(SystemExit, match="first read stands"):
         X.check_rerun(store, D, 0, digest, PLACE, "cause", tmp_path / "o")
-    assert 205 not in X.check_rerun(store, D, 0, digest, PLACE, "cause", tmp_path / "o2", recover=("partial/20261222T010000Zp0/draw205",))
+    assert 206 not in X.check_rerun(store, D, 0, digest, PLACE, "cause", tmp_path / "o2", recover=("partial/20261222T010000Zp0/draw206",))
     with pytest.raises(SystemExit, match="other code"):
-        X.check_rerun(store, D, 0, "e" * 64, PLACE, "cause", tmp_path / "o3", recover=("partial/20261222T010000Zp0/draw205",))
+        X.check_rerun(store, D, 0, "e" * 64, PLACE, "cause", tmp_path / "o3", recover=("partial/20261222T010000Zp0/draw206",))
     store.put(f"{D}/verdict.json", b"{}")
     with pytest.raises(SystemExit, match="stands outside"):
         X.check_rerun(store, D, 0, digest, PLACE, "cause", tmp_path / "o4")
@@ -608,7 +625,7 @@ def test_uploads_commit_each_draw_with_its_control_last_and_the_verdict_last():
     rels = ["draw201/control.json", "draw201/run-draw201.json", "draw201/recovered-from.json", "verdict.json", "plan.json"]
     assert sorted(rels, key=X.upload_rank) == ["draw201/recovered-from.json", "plan.json", "draw201/run-draw201.json", "draw201/control.json",
                                                "verdict.json"]
-    assert X.pod_of_run("20261222T010000Zp3") == 3 and X.pod_of_run("20261222T010000Zp4") is None
+    assert X.pod_of_run("20261222T010000Zp4") == 4 and X.pod_of_run("20261222T010000Zp5") is None
 
 
 def test_the_smoke_check_reproduces_a10_with_this_reads_engine(monkeypatch):
@@ -655,9 +672,11 @@ MUTANTS = [
     ('        if c.get("reproduced") is not True:', '        if False:'),
     ('    if present and digests != {code_digest()}:', '    if False:'),
     ('    if "reserve" in key.lower():\n        return False\n', ''),
-    ('            return int(m.group(1)) in DRAWS', '            return True'),
+    ('        return int(m.group(1)) in DRAWS', '        return True'),
     ('    return key in exact or key.startswith(prefixes)', '    return True'),
-    ('    for pattern in (STACKED_CACHE, MODALITY_CACHE):', '    for pattern in (STACKED_CACHE, MODALITY_CACHE, re.compile(r"^.*$")):'),
+    ('    m = STACKED_CACHE.match(key)\n    if m:\n        return int(m.group(1)) in DRAWS', '    m = re.match(r".*/caches/draw(\\d+)/", key)\n    if m:\n        return int(m.group(1)) in DRAWS'),
+    ('    if len(rows) != STACKED_ENTRY_COUNT or any(str(CACHE_N) not in (r.get("chosen") or {}) for r in rows):', '    if False:'),
+    ('        misses = stacked_complete(json.loads(raw), k)', '        misses = []'),
     ('            counts["excluded_text"] += 1', '            pass'),
     ('        if r["yid"] in videos:', '        if False:'),
     ('    texts["modality-set"] = {text_key(r["text"]) for r in modal["records"]} - {""}', '    texts["modality-set"] = {"-"}'),
@@ -681,8 +700,8 @@ MUTANTS = [
     ('    if earlier and not cause:', '    if False:'),
     ("    if others:\n        raise SystemExit(f\"{others[0]}: another start of pod {pod}'s read at the same time\")",
      "    if False:\n        raise SystemExit(f\"{others[0]}: another start of pod {pod}'s read at the same time\")"),
-    ('            if not store.exists(key):\n                raise SystemExit(f"{key} is not stored: the plan waits',
-     '            if False:\n                raise SystemExit(f"{key} is not stored: the plan waits'),
+    ('        if not store.exists(key):\n            raise SystemExit(f"{key} is not stored: the plan waits',
+     '        if False:\n            raise SystemExit(f"{key} is not stored: the plan waits'),
     ('    if entries.get("empty_density") != EMPTY_DENSITY:', '    if False:'),
 ]
 
@@ -736,7 +755,7 @@ def battery(mod) -> bool:
         assert decide(mod, shards=sh)["adopted"]                          # the untimed form is report only
         for key in ("acquisition/x/reserve/y.json", f"{mod.PREFIX}/inputs/reserve.json", f"{R20}/stacked-read/caches/draw233/index.json",
                     f"{R20}/stacked-read/verdict.json", f"{R20}/modality-read/draws/draw201/run-draw201.json", f"{R20}/modality-read/inputs/plan.json",
-                    f"{R20}/modality-read/caches/draw200/index.json"):
+                    f"{R20}/modality-read/caches/draw201/index.json", f"{R20}/stacked-read/caches/draw201/shard-0-of-4.json"):
             assert not mod.allowed(key), key
         seen, real = [], M.twoway
         with pytest.MonkeyPatch.context() as mp:
@@ -755,8 +774,8 @@ def battery(mod) -> bool:
             body = dict(records=[dict(text=f"sentence number {i}") for i in range(600)])
             mp.setattr(G, "pinned", lambda store, pin: json.dumps(body).encode())
             assert len(mod.exclusions(None)[0]["modality-set"]) == 600
-        parts = dict(stacked=cache(["go"]), modality=cache(["home"]), extra=cache(["go"]))
-        assert mod.cache_misses(parts, 201, ["go", "home"])
+        parts = dict(stacked=cache(["go"]), extra=cache(["go"]))
+        assert mod.cache_misses(parts, 201, ["go"])
         assert mod.cache_misses(dict(parts, extra=cache(["rice"], draw=202)), 201, ["rice"])
         assert any("another draw" in m for m in mod.cache_misses({p: cache([p], draw=202) for p in X.CACHE_PARTS}, 201, ["stacked"]))
         rec = mod.timing_record("I don't eat rice.", RES, BUNDLE)
@@ -779,7 +798,7 @@ def battery(mod) -> bool:
         with pytest.MonkeyPatch.context() as mp:                         # a wrong rule in the library: the invariants still see it
             mp.setattr(mod.TVL, "timed_frames", lambda f0, *a, **k: f0)
             assert [m for m in mod.check_timing(bad) if "denser" in m] and [m for m in mod.check_timing(bad) if "plan weight" in m]
-        entries, _ = mod.entries_payload(RECORDS[:6], RES, BUNDLE, {"stacked": {"go": 1.}, "modality": {"home": 1.}}, smoke=False)
+        entries, _ = mod.entries_payload(RECORDS[:6], RES, BUNDLE, {"stacked": {"go": 1., "home": 1.}}, smoke=False)
         entries = dict(entries, _sha256="E")
         assert mod.read_plan(entries["sentences"])["B+F+V"] == [0, 3, 4]
         plan = plan_for()
@@ -805,8 +824,11 @@ def battery(mod) -> bool:
         with tempfile.TemporaryDirectory() as t, pytest.MonkeyPatch.context() as mp:
             t = Path(t)
             st = store_at(t / "s")
-            st._store.put(f"{S.PREFIX}/caches/draw201/index.json", b"{}")
-            assert refuses(lambda: mod.stored_caches(st, [201]), "plan waits")
+            st._store.put(f"{S.PREFIX}/caches/draw201/index.json", json.dumps(stacked_index()).encode())
+            assert refuses(lambda: mod.stored_caches(st, [201, 202]), "plan waits")
+            st._store.put(f"{S.PREFIX}/caches/draw202/index.json", json.dumps(stacked_index(draw=202, n=5)).encode())
+            assert refuses(lambda: mod.stored_caches(st, [201, 202]), "incomplete")
+            assert mod.stored_caches(st, [201])["201"]["stacked"]
             mp.setattr(mod, "rule_sha256", lambda: "r" * 64)
             assert rerun_without_cause_refuses(mod, t / "a")
             assert racing_start_refuses(mod, t / "b", mp)
@@ -861,7 +883,7 @@ def test_the_job_parses_and_keeps_its_order():
     for needle in ('EXPECT_GPU=${EXPECT_GPU:-NVIDIA L40S}', "smoke-check --output-file", 'cache 201 "$D/smoke/cache-$RUN"', '--void-prefix "$D/void"',
                    'TV_CACHE_ONLY', '--store-key "$D/inputs/plan.json"', 'run start --prefix "$D" --run "$RUN"', 'run others --prefix "$D"',
                    '"$D/partial/$RUN"', 'RUN_TIMEOUT=${RUN_TIMEOUT:-10800}', '--store-key "$D/inputs/entries.json"', 'TIMED-VOCAB-READ-DONE',
-                   '> "$W/quiet/$name.log" 2>&1', 'BUDGET_SECONDS=${BUDGET_SECONDS:-108000}', 'case "$POD" in 0|1|2|3)', '--extra-cache-key',
+                   '> "$W/quiet/$name.log" 2>&1', 'BUDGET_SECONDS=${BUDGET_SECONDS:-122400}', 'case "$POD" in 0|1|2|3|4)', '--extra-cache-key',
                    'D=$O/round20/timed-vocab-read', 'T=scripts/timed_vocab_read.py'):
         assert needle in job, needle
     assert "MR_" not in job and "modality_read.py" not in job and "round20/modality-read" not in job
