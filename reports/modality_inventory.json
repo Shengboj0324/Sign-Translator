@@ -1,0 +1,568 @@
+{
+ "columns": {
+  "corpora": "records per isolated corpus (all partitions; ASL Citizen recognition-only)",
+  "gate": "vocab gate verdict",
+  "r10": "in the official r10 vocabulary",
+  "recogniser_labels": "v2/v3d labels (ASL Citizen glosses)",
+  "word_bank": "a word of the round-20 word bank"
+ },
+ "gate_run_prior": {
+  "cost_usd": 4.0,
+  "entries": 963,
+  "gpu": "1 x NVIDIA L40S",
+  "log": "round20/vocab-gate/logs/20261221T152825Z.log",
+  "samples_per_entry": 16,
+  "wall_hours": 3.7
+ },
+ "kind": "modality-inventory-v1",
+ "labels": {
+  "able": {
+   "corpora": {},
+   "gate": "not measured",
+   "r10": false,
+   "recogniser_labels": [],
+   "word_bank": false
+  },
+  "allow": {
+   "corpora": {
+    "asllvd": 8,
+    "rit": 4
+   },
+   "gate": "not measured",
+   "r10": true,
+   "recogniser_labels": [],
+   "word_bank": false
+  },
+  "before": {
+   "corpora": {
+    "asl_citizen": 30,
+    "asllvd": 2,
+    "rit": 4,
+    "semlex_v2": 9,
+    "wlasl": 2
+   },
+   "gate": "G1 target, passes",
+   "r10": true,
+   "recogniser_labels": [
+    "BEFORE"
+   ],
+   "word_bank": true
+  },
+  "better": {
+   "corpora": {
+    "asl_citizen": 31,
+    "asllvd": 6,
+    "rit": 7,
+    "semlex_v2": 17
+   },
+   "gate": "G1 target, passes",
+   "r10": true,
+   "recogniser_labels": [
+    "BETTER"
+   ],
+   "word_bank": true
+  },
+  "can": {
+   "corpora": {
+    "asllvd": 7,
+    "rit": 3,
+    "semlex_v2": 22,
+    "wlasl": 2
+   },
+   "gate": "not measured",
+   "r10": true,
+   "recogniser_labels": [
+    "CAN1",
+    "CAN2"
+   ],
+   "word_bank": false
+  },
+  "cannot": {
+   "corpora": {
+    "asl_citizen": 31,
+    "asllvd": 5,
+    "rit": 2,
+    "semlex_v2": 18,
+    "wlasl": 2
+   },
+   "gate": "G1 target, passes",
+   "r10": true,
+   "recogniser_labels": [
+    "CANNOT"
+   ],
+   "word_bank": true
+  },
+  "don't need": {
+   "corpora": {
+    "semlex_v2": 4
+   },
+   "gate": "refused (G1, G2, G4)",
+   "r10": false,
+   "recogniser_labels": [
+    "DONTNEED"
+   ],
+   "word_bank": false
+  },
+  "finish": {
+   "corpora": {
+    "asl_citizen": 32,
+    "asllvd": 6,
+    "rit": 7,
+    "semlex_v2": 107,
+    "wlasl": 1
+   },
+   "gate": "G1 target, passes",
+   "r10": true,
+   "recogniser_labels": [
+    "FINISH"
+   ],
+   "word_bank": true
+  },
+  "future": {
+   "corpora": {
+    "asl_citizen": 32,
+    "asllvd": 8,
+    "rit": 7,
+    "semlex_v2": 11,
+    "wlasl": 2
+   },
+   "gate": "G1 target, passes",
+   "r10": true,
+   "recogniser_labels": [
+    "FUTURE"
+   ],
+   "word_bank": true
+  },
+  "going to": {
+   "corpora": {},
+   "gate": "not measured",
+   "r10": false,
+   "recogniser_labels": [],
+   "word_bank": false
+  },
+  "gonna": {
+   "corpora": {},
+   "gate": "not measured",
+   "r10": false,
+   "recogniser_labels": [],
+   "word_bank": false
+  },
+  "have to": {
+   "corpora": {},
+   "gate": "not measured",
+   "r10": false,
+   "recogniser_labels": [],
+   "word_bank": false
+  },
+  "if": {
+   "corpora": {
+    "asl_citizen": 30,
+    "asllvd": 2,
+    "semlex_v2": 4
+   },
+   "gate": "G1 target, passes",
+   "r10": true,
+   "recogniser_labels": [
+    "IF"
+   ],
+   "word_bank": true
+  },
+  "may": {
+   "corpora": {
+    "semlex_v2": 2
+   },
+   "gate": "not measured",
+   "r10": false,
+   "recogniser_labels": [],
+   "word_bank": false
+  },
+  "maybe": {
+   "corpora": {
+    "asl_citizen": 32,
+    "asllvd": 3,
+    "semlex_v2": 17,
+    "wlasl": 2
+   },
+   "gate": "G1 target, passes",
+   "r10": true,
+   "recogniser_labels": [
+    "MAYBE"
+   ],
+   "word_bank": true
+  },
+  "maybe not": {
+   "corpora": {
+    "semlex_v2": 1
+   },
+   "gate": "not measured",
+   "r10": false,
+   "recogniser_labels": [],
+   "word_bank": false
+  },
+  "might": {
+   "corpora": {},
+   "gate": "not measured",
+   "r10": false,
+   "recogniser_labels": [],
+   "word_bank": false
+  },
+  "must": {
+   "corpora": {
+    "asl_citizen": 31,
+    "asllvd": 3,
+    "rit": 4,
+    "semlex_v2": 17
+   },
+   "gate": "not measured",
+   "r10": true,
+   "recogniser_labels": [
+    "MUST"
+   ],
+   "word_bank": true
+  },
+  "must not": {
+   "corpora": {},
+   "gate": "not measured",
+   "r10": false,
+   "recogniser_labels": [],
+   "word_bank": false
+  },
+  "need": {
+   "corpora": {
+    "asl_citizen": 30,
+    "semlex_v2": 52,
+    "wlasl": 1
+   },
+   "gate": "refused (G1, G4)",
+   "r10": false,
+   "recogniser_labels": [
+    "NEED"
+   ],
+   "word_bank": false
+  },
+  "need to": {
+   "corpora": {},
+   "gate": "not measured",
+   "r10": false,
+   "recogniser_labels": [],
+   "word_bank": false
+  },
+  "not": {
+   "corpora": {
+    "asl_citizen": 30,
+    "asllvd": 3,
+    "rit": 3,
+    "semlex_v2": 20,
+    "wlasl": 3
+   },
+   "gate": "G1 target, passes",
+   "r10": true,
+   "recogniser_labels": [
+    "NOT"
+   ],
+   "word_bank": true
+  },
+  "not need": {
+   "corpora": {
+    "semlex_v2": 3
+   },
+   "gate": "not measured",
+   "r10": false,
+   "recogniser_labels": [],
+   "word_bank": false
+  },
+  "past": {
+   "corpora": {
+    "asl_citizen": 30,
+    "asllvd": 9,
+    "semlex_v2": 8
+   },
+   "gate": "not measured",
+   "r10": true,
+   "recogniser_labels": [
+    "PAST"
+   ],
+   "word_bank": true
+  },
+  "perhaps": {
+   "corpora": {},
+   "gate": "not measured",
+   "r10": false,
+   "recogniser_labels": [],
+   "word_bank": false
+  },
+  "permit": {
+   "corpora": {
+    "asllvd": 4,
+    "rit": 3,
+    "semlex_v2": 1
+   },
+   "gate": "not measured",
+   "r10": true,
+   "recogniser_labels": [],
+   "word_bank": false
+  },
+  "possible": {
+   "corpora": {
+    "asl_citizen": 31,
+    "semlex_v2": 13,
+    "wlasl": 1
+   },
+   "gate": "G1 target, passes",
+   "r10": true,
+   "recogniser_labels": [
+    "POSSIBLE"
+   ],
+   "word_bank": true
+  },
+  "probably": {
+   "corpora": {},
+   "gate": "not measured",
+   "r10": false,
+   "recogniser_labels": [],
+   "word_bank": false
+  },
+  "refuse": {
+   "corpora": {
+    "asl_citizen": 30,
+    "asllvd": 3,
+    "rit": 1,
+    "semlex_v2": 7
+   },
+   "gate": "not measured",
+   "r10": true,
+   "recogniser_labels": [
+    "REFUSE"
+   ],
+   "word_bank": true
+  },
+  "should": {
+   "corpora": {
+    "asl_citizen": 30,
+    "asllvd": 4,
+    "semlex_v2": 1,
+    "wlasl": 1
+   },
+   "gate": "G1 target, passes",
+   "r10": true,
+   "recogniser_labels": [
+    "SHOULD"
+   ],
+   "word_bank": false
+  },
+  "suppose": {
+   "corpora": {},
+   "gate": "not measured",
+   "r10": false,
+   "recogniser_labels": [],
+   "word_bank": false
+  },
+  "used to": {
+   "corpora": {
+    "asllvd": 2,
+    "rit": 6
+   },
+   "gate": "not measured",
+   "r10": true,
+   "recogniser_labels": [],
+   "word_bank": false
+  },
+  "will": {
+   "corpora": {
+    "asl_citizen": 30,
+    "semlex_v2": 7
+   },
+   "gate": "refused (G1, G2, G4)",
+   "r10": false,
+   "recogniser_labels": [
+    "WILL"
+   ],
+   "word_bank": false
+  },
+  "will not": {
+   "corpora": {},
+   "gate": "not measured",
+   "r10": false,
+   "recogniser_labels": [],
+   "word_bank": false
+  },
+  "would": {
+   "corpora": {},
+   "gate": "not measured",
+   "r10": false,
+   "recogniser_labels": [],
+   "word_bank": false
+  }
+ },
+ "modals": {
+  "be able to": {
+   "candidates": [
+    "able",
+    "can"
+   ],
+   "rule": "CAN"
+  },
+  "can": {
+   "candidates": [
+    "can"
+   ],
+   "rule": "official exact"
+  },
+  "can't / cannot": {
+   "candidates": [
+    "cannot",
+    "can"
+   ],
+   "rule": "CANNOT (one sign) or CAN + NOT"
+  },
+  "could": {
+   "candidates": [
+    "can",
+    "maybe"
+   ],
+   "rule": "CAN (past/conditional lost); epistemic 'could' may be MAYBE: signer to confirm"
+  },
+  "don't have to / needn't": {
+   "candidates": [
+    "need",
+    "don't need",
+    "not need",
+    "not"
+   ],
+   "rule": "NOT NEED / DON'T-NEED; never NOT MUST"
+  },
+  "going to / gonna (future)": {
+   "candidates": [
+    "going to",
+    "gonna",
+    "future",
+    "will"
+   ],
+   "rule": "FUTURE when a verb follows"
+  },
+  "have to / has to / had to / got to / gotta": {
+   "candidates": [
+    "have to",
+    "must",
+    "need"
+   ],
+   "rule": "MUST (HAVE-TO = MUST in common references)"
+  },
+  "may (permission) / may not": {
+   "candidates": [
+    "can",
+    "allow",
+    "permit",
+    "maybe not"
+   ],
+   "rule": "'May I' as CAN; 'may not' not mapped"
+  },
+  "may / might": {
+   "candidates": [
+    "maybe",
+    "may",
+    "might",
+    "perhaps",
+    "possible"
+   ],
+   "rule": "MAYBE"
+  },
+  "must / mustn't": {
+   "candidates": [
+    "must",
+    "not"
+   ],
+   "rule": "MUST (+ NOT: prohibition)"
+  },
+  "need to": {
+   "candidates": [
+    "need to",
+    "need",
+    "must"
+   ],
+   "rule": "NEED, else MUST"
+  },
+  "ought to / had better": {
+   "candidates": [
+    "should",
+    "better"
+   ],
+   "rule": "SHOULD; had better keeps BETTER"
+  },
+  "should / shouldn't": {
+   "candidates": [
+    "should"
+   ],
+   "rule": "official exact"
+  },
+  "used to (past habit)": {
+   "candidates": [
+    "used to",
+    "past",
+    "before",
+    "finish"
+   ],
+   "rule": "official exact USED-TO; not a modality item; FINISH marks completion, not habit"
+  },
+  "will / 'll / shall": {
+   "candidates": [
+    "will",
+    "future"
+   ],
+   "rule": "WILL = FUTURE in common references; time signs may carry it"
+  },
+  "won't": {
+   "candidates": [
+    "will",
+    "future",
+    "not",
+    "refuse"
+   ],
+   "rule": "FUTURE + NOT; WON'T as refusal is a separate sign (REFUSE?)"
+  },
+  "would / 'd": {
+   "candidates": [
+    "would",
+    "if",
+    "suppose",
+    "future"
+   ],
+   "rule": "no own sign; not mapped"
+  }
+ },
+ "note": "Which ASL signs could realise each English modal, and where each candidate label exists. Uncertain linguistically: every mapping is a research hypothesis a fluent signer must confirm. Metadata only: manifest texts, recogniser label lists, gate.json and the word bank's words; no evaluation set read.",
+ "sources": {
+  "asl_citizen_manifest": {
+   "key": "acquisition/2026-10-17-v1/derived/asl-citizen-v1/manifest-v1/manifest.json",
+   "sha256": "708af3a6748742c0ce8d147a984ef1de57abcec94da47ff0ce82391b067661a6"
+  },
+  "r10_manifest": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round10-mixed-v1/manifest.json",
+   "sha256": "ccfd10b8961e95523ac7938c84261c89f22c8ae786af961908fbeba21fa5647a"
+  },
+  "r10_vocabulary": {
+   "corpora": [
+    "asllvd-text-v1",
+    "rit-text-r6",
+    "wlasl-text-r6",
+    "semlex-text-v1"
+   ],
+   "entries": 2378,
+   "note": "the r10 mix holds no semlex-text-v1 record, so Sem-Lex counts come from r14b's semlex-text-v2"
+  },
+  "r14b_manifest": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round14b-mixed-v1/manifest.json",
+   "sha256": "710a3941dce4abf099a336705203a719f441c8cac5847b0e59ed7679d515eb7d"
+  },
+  "recogniser_labels": "training-runs/sign-recognizer-v2/run.json labels (v3d's are identical)",
+  "vocab_gate": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/vocab-gate/gate.json",
+   "sha256": "cbbde6092a8b73ca2d135acd61cecb274f06f1bcc75b9959962ec7e351c0790d"
+  },
+  "word_bank": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/word-bank/index.json",
+   "sha256": "e5142c028c5e0341299a03660a4a8c6325e8c8c0b844e05c84f21ccc046e4d1c",
+   "words": "the 'word' field of bank.jsonl (index.json holds counts only)"
+  }
+ }
+}
