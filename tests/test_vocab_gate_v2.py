@@ -508,7 +508,7 @@ def test_the_job_passes_entries_to_both_lists_calls_and_logs_them(tmp_path):
     lists = [c for c in calls if " lists " in f" {c} "]
     assert len(lists) == 1 and "--entries must" in lists[0] and "--smoke" in lists[0]
     (tmp_path / "full").mkdir()
-    undeclared = re.sub(r'^V2_DECLARED="[0-9a-f]*"', 'V2_DECLARED="d3441b2827eb254ad6ea697f515398f10bb5befe"', JOB.read_text(), flags=re.M)
+    undeclared = re.sub(r'^V2_DECLARED="[0-9a-f]*"', 'V2_DECLARED=""', JOB.read_text(), flags=re.M)
     out, calls = run_job(tmp_path / "full", undeclared, ENTRIES="must")
     assert "V2_DECLARED" in out and "VOCAB-GATE-V2-DONE 1" in out                       # a full run refuses while V2_DECLARED is empty
     assert not any(" lists " in f" {c} " for c in calls)
