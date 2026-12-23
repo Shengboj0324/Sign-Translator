@@ -30,6 +30,13 @@
    sentence the layer marks, both arms' files are byte-identical (the layer's input face *is* the layer-off state), so
    both renders share one full settings hash. The record's ``nmm`` field still says which arm ran: give raters the
    video only.
+   **Meaning guard** (``--meaning-guard``, off by default; ``signtranslator/planning/meaning_trace.py``): after the word
+   plan, the English's meaning-critical items (negation, modality, questions, numbers and units, names, pronouns) are
+   traced to the plan's entries (and, with ``--nmm``, to the layer's scopes) and the trace is written to
+   ``<record>.meaning_trace.json``. If a negation, modal or number is missing, or a negation was added (a suggestion's
+   n't signed as NOT), the record is marked ``incomplete`` and the verdict printed to stderr: the output is not presented
+   as a complete translation. The guard reads the plan only: the plan, the state and the render are unchanged, and
+   without ``--meaning-guard`` the record has no guard field.
 5. **Avatar:** ``scripts/render_avatar.py`` in its own process (the current avatar settings, 768 px), then the video
    is copied to ``--out``.
 
@@ -862,6 +869,28 @@ def write_face_baseline(rec: dict, medians: dict, out_state: Path, config: dict,
             config["avatar"]["resolution"], Path(args.blender), rec["face_baseline_file"]["sha256"])
 
 
+def trace_path(args) -> Path:
+    """Where ``--meaning-guard`` writes the trace: next to the record."""
+    return record_path(args).with_suffix(".meaning_trace.json")
+
+
+def meaning_guard(text: str, plan: dict, *, nmm: bool, path: Path) -> dict:
+    """Trace the plan's meaning (``meaning_trace.meaning_trace``; with the NMM layer's scopes when ``nmm``), write the
+    trace to ``path`` (never overwriting) and return the record's ``meaning_guard`` field."""
+    from signtranslator.planning import meaning_trace as mt
+    scopes = mt.nmm_scopes(text, plan["selection"], plan["entries"]) if nmm and plan["entries"] else None
+    trace = mt.meaning_trace(text, plan["selection"], scopes=scopes, selector="official")
+    payload = (json.dumps(trace, indent=1, sort_keys=True) + "\n").encode()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "xb") as f:
+        f.write(payload)
+    g = trace["guard"]
+    return dict(version=mt.VERSION, status=g["status"], complete=g["status"] == "complete", summary=mt.describe(trace),
+                critical_missing=g["critical_missing"], critical_uncertain=g["critical_uncertain"],
+                conflicts=trace["conflicts"], nmm_scopes=scopes is not None,
+                trace_file=dict(path=str(path), sha256=hashlib.sha256(payload).hexdigest()))
+
+
 def record_path(args) -> Path:
     if args.record:
         return Path(args.record)
@@ -890,8 +919,10 @@ def translate(args) -> dict:
         rec.update(output_recipe=recipe, output_recipe_sha256=canonical_sha256(recipe))
         rec.setdefault("warnings", []).append("--nmm: non-manual markers drawn after composition; this state is not the "
                                               "official export's (reports/nmm_layer.md)")
+    guard = bool(getattr(args, "meaning_guard", False))
     for path in (out_state, record_path(args), *((Path(args.out),) if args.out else ()),
-                 *((baseline_path(out_state),) if nmm or getattr(args, "explicit_face_baseline", False) else ())):
+                 *((baseline_path(out_state),) if nmm or getattr(args, "explicit_face_baseline", False) else ()),
+                 *((trace_path(args),) if guard else ())):
         # before anything is written
         if path.exists():
             raise SystemExit(f"{path} exists: refusing to overwrite")
@@ -923,6 +954,15 @@ def translate(args) -> dict:
                                 content_tokens_covered=plan["content_tokens_covered"],
                                 unmatched=[" ".join(r["tokens"]) for r in plan["selection"] if r["kind"] == "unmatched"])
         seconds["plan"] = round(time.time() - t, 3)
+        if guard:                                     # reads the plan only: nothing downstream changes
+            rec["meaning_guard"] = meaning_guard(args.text, plan, nmm=nmm, path=trace_path(args))
+            if not rec["meaning_guard"]["complete"]:
+                print(f"meaning guard: {rec['meaning_guard']['summary']}", file=sys.stderr, flush=True)
+            if rec["meaning_guard"]["status"] == "incomplete":
+                rec["incomplete"] = True
+                rec.setdefault("warnings", []).append("meaning guard: INCOMPLETE: a negation, modal or number of the "
+                                                      "English is missing from the output, or a negation was added; "
+                                                      "this is not a complete translation")
         if not plan["entries"]:
             rec.update(empty=True, timing_seconds=seconds)
             _write_record(rec, record_path(args))
@@ -1068,6 +1108,10 @@ def parse_args(argv=None):
     t.add_argument("--nice", type=int, default=10, help="niceness of the render process (0: none)")
     t.add_argument("--nmm", action="store_true", help="draw the non-manual markers (negation, wh, yes/no) after composition "
                    "(signtranslator/grammar/nmm_layer.py; off by default)")
+    t.add_argument("--meaning-guard", action="store_true", help="trace the English's negation, modality, numbers, "
+                   "questions, names and pronouns to the plan, write <record>.meaning_trace.json and mark the record "
+                   "incomplete when a negation, modal or number is missing (signtranslator/planning/meaning_trace.py; "
+                   "off by default)")
     t.add_argument("--explicit-face-baseline", action="store_true", help="always render with a brow baseline file: the "
                    "state's own medians when the layer wrote none (a rater arm with the layer off), so every arm has one "
                    "settings-hash form; off by default")
@@ -1089,6 +1133,8 @@ def parse_args(argv=None):
             p.error("--sha256 goes with --from-state")
         if args.nmm and args.from_state:
             p.error("--nmm reads the English text: not with --from-state")
+        if args.meaning_guard and args.from_state:
+            p.error("--meaning-guard reads the English text: not with --from-state")
         if args.no_render:
             if args.out:
                 p.error("--no-render writes no video: drop --out")

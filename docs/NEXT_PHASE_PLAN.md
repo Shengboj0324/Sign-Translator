@@ -7191,3 +7191,56 @@ Branch `worktree-agent-a6dfa5faf4d0af8c9`; report `reports/nmm_layer.md`. Nothin
 - Triggers: idioms, suggestions, negative and tag questions (yes/no brows, no headshake), "?!", contracted negation words, and tag scope.
 - On the review's 44 probes, false alarms are negation 0/20, wh 1/38 and yes/no 0/33; misses are 0/24, 0/6 and 2/11.
 - New tests kill the review's surviving mutants: all 25 of its L and I mutants are now killed.
+
+### Meaning guard: a source-to-plan trace of meaning-critical items, off by default (2026-12-22 22:34 UTC)
+
+Built only: nothing trains, no model or default changes, and no rule is declared. It follows the audit's sections 5.5 and 8.1. The audit found that the official selector drops the negation of n't contractions: "I don't have money" becomes MONEY, and "I can't go" becomes GO.
+
+**The trace** (`signtranslator/planning/meaning_trace.py`) is pure and deterministic. It extracts six kinds of item from the English, each with its token span:
+- negation, with scope over a modal or over the predicate;
+- modality, with a reading: no_obligation for "don't have to", prohibition for "must not", and inability for "can't";
+- questions: wh, yes/no, tag, negative polar, and suggestion ("why don't you" is a suggestion, not a negation);
+- numbers, with units, compounds, times and ordinals;
+- capitalised names;
+- pronoun roles.
+
+It then assigns each item one state against a word plan, and optionally against the NMM layer's scopes:
+- **realized**, with its evidence;
+- **licensed_omission**: an allowlist that holds only the expletive "it";
+- **uncertain**;
+- **missing**.
+
+It also records conflicts: a negation sign or headshake added to a suggestion or to an asking auxiliary.
+
+**The guard** marks a result `incomplete` when a critical item is missing or a conflict exists. Critical items are every negation, every number and unit, and every modal except future and conditional. `rc_translate.py --meaning-guard` (off by default) writes `<record>.meaning_trace.json`. On an incomplete result it sets `incomplete: true` and a warning in the record and prints the verdict. The plan, the state and the render are unchanged; a test checks this byte for byte.
+
+**Review fixes (independent review: GO WITH FIXES; applied 2026-12-22 23:29 UTC, after rebasing onto 0537660).**
+- A headshake now realises only the negation whose trigger started it. A second negation inside a merged headshake is missing.
+- A headshake moved onto another sign (`nearest_after` or `nearest_before`) counts as uncertain.
+- "Why don't you/we" counts as a suggestion only before a verb on a suggestion-verb allowlist. Otherwise ("Why don't you like it?") the n't stays a negation, at best uncertain.
+- A suggestion signed as a plain negation becomes critical and missing.
+- "Had better" and "'d better" count as critical advice.
+- These count as quantities: "a couple (of)", dozens, hundreds, thousands and millions.
+- These are no longer counted: "can't help but", "couldn't care less", "has to do with", and generic "one".
+- Hardly, barely, few and little are negative-polarity items: not critical, uncertain unless signed.
+- New tests kill the surviving mutants.
+- Re-review (GO WITH FIXES):
+  - "have", "help" and "do" were removed from the suggestion verbs, so "Why don't you have a car?" and "Why don't you help me?" are ambiguous negations.
+  - "had better" before a noun ("I had better results") is no modal.
+  - A generic "one" counts only in clear cases ("One should", "when one has"); "One will be enough" keeps a number item.
+  - The tag-question test also asserts that no negative-polar item is created.
+  - The report was regenerated: only the number total moved, from 7,864 to 7,869.
+
+**Diagnostic** (`scripts/meaning_trace_report.py`; `reports/meaning_trace_c02_c04.json`, counts only, regenerated after the fixes). It covers 26,286 distinct How2Sign train texts of signer groups c02 and c04, with no evaluation text, on the r10 vocabulary.
+
+| Measure | Official | Official + NMM | Contractions | Contractions + digits |
+|---|---|---|---|---|
+| Negations missing (of 4,422; 39 negative-polarity) | 2,106 | 78 | 22 | 22 |
+| Negations uncertain | 30 | 482 | 202 | 202 |
+| n't sentences with a negation lost (of 1,878) | 1,878 | 66 | 0 | 0 |
+| Modal items missing (of 9,685) | 5,871 | 5,871 | 5,669 | 5,669 |
+| Number and unit items missing (of 7,869) | 2,153 | 2,153 | 2,153 | 1,269 |
+| Sentences incomplete | 4,869 (18.5%) | 3,541 | 3,384 | 3,060 |
+| Conflicts | 0 | 1 | 10 | 10 |
+
+Modality stays the main loss: "have to" consists only of stop words, and will, could, may and might are not in r10. These counts are rule-based and unvalidated: no Deaf reader has judged them.
