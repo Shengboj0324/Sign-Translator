@@ -19,6 +19,8 @@ from tests.test_round15_compositional import stubbed  # noqa: F401
 ROOT = Path(__file__).resolve().parents[1]
 CANDIDATE = ROOT / "configs" / "rc0" / "candidate_v1.json"
 SECRET = "SCORE-NEVER-PRINTED-9.876"           # a score field in the fixture verdict: must never surface
+#: the stored stacked verdict of 2026-12-23 (round20/stacked-read/verdict.json), pinned in rc_translate
+PINNED_VERDICT = "875f615f89f34b7da3cc478f073f3a4f44b0a38a8152fc77d1508e06fede1080"
 W2B_KEY, GATE_KEY, STACKED_KEY = "v/w2b-fingers/verdict.json", "v/vocab-gate/gate.json", "v/stacked-read/verdict.json"
 
 
@@ -141,6 +143,13 @@ def stacked(cw, **change):
     return v
 
 
+def store_stacked(cw, payload):
+    """Store a fixture stacked verdict and pin its SHA-256 for this world, as the code pins the stored verdict."""
+    sha = put(cw["store"], STACKED_KEY, payload)
+    cw["pin"](sha)
+    return sha
+
+
 @pytest.fixture
 def cw(world, monkeypatch):  # noqa: F811
     """The world's official configuration as the pinned one, a candidate built from the committed candidate's components
@@ -166,7 +175,8 @@ def cw(world, monkeypatch):  # noqa: F811
     monkeypatch.setattr(rc, "CANDIDATE_CONFIG_SHA256", rc.canonical_sha256(c))
     monkeypatch.setattr(rc, "SWITCH_STORES", ("r2", f"dir:{world['tmp'] / 'store'}"))     # this world's store stands in for R2
     common = world["common"][world["common"].index("--work-dir"):world["common"].index("--bundle")]   # bundles built on use
-    return dict(world, cpath=path, candidate=c, w2b_sha=w2b_sha, gate_sha=gate_sha, ccommon=common)
+    pin = lambda sha: monkeypatch.setattr(rc, "STACKED_VERDICT_SHA256", sha)      # noqa: E731  (store_stacked)
+    return dict(world, cpath=path, candidate=c, w2b_sha=w2b_sha, gate_sha=gate_sha, ccommon=common, pin=pin)
 
 
 def spec(cw):
@@ -206,13 +216,14 @@ def test_the_candidate_refuses_without_a_stored_non_void_stacked_verdict(cw, cap
              (dict(sources=dict(w2b=dict(sha256="0" * 64), gate=dict(sha256=cw["gate_sha"]))), "planned F from another"),
              (dict(sources=None), "planned F from another")]
     for k, (change, reason) in enumerate(cases):
-        put(cw["store"], STACKED_KEY, stacked(cw, **change))
+        store_stacked(cw, stacked(cw, **change))
         switch = rc.stacked_switch(rc.open_store(spec(cw), cw["tmp"] / f"w{k}"), cw["candidate"], spec(cw))
         assert switch["on"] is False and reason in switch["reason"], (change, switch)
         assert SECRET not in json.dumps(switch)
     out, rec = run(cw, text, "fallback-void", "rc0-candidate")
     assert rec["config"]["fallback"]["switch"]["sha256"] == hashlib.sha256(cw["store"].get(STACKED_KEY)).hexdigest()
     (cw["store"].root / STACKED_KEY).write_text("not json")
+    cw["pin"](hashlib.sha256(b"not json").hexdigest())
     assert "not JSON" in rc.stacked_switch(rc.open_store(spec(cw), cw["tmp"] / "wj"), cw["candidate"], spec(cw))["reason"]
     printed = capsys.readouterr()
     assert SECRET not in printed.out + printed.err
@@ -226,7 +237,7 @@ def test_an_unswitched_candidate_runs_by_path_only_with_allow_candidate(cw):
 
 def test_a_switched_candidate_runs_official_plus_f_v_guard_and_nmm(cw, capsys):
     text = "cut the onion in half"
-    put(cw["store"], STACKED_KEY, stacked(cw))
+    store_stacked(cw, stacked(cw))
     _, rec_official = run(cw, text, "official", "rc0-official", "--sample-id", "x")
     out, rec = run(cw, text, "switched", "rc0-candidate", "--sample-id", "x")
     printed = capsys.readouterr()
@@ -260,7 +271,7 @@ def test_the_finger_filter_moves_only_the_finger_channels(cw):
     finger channels and, where the NMM layer draws, in head and face only."""
     from signtranslator.pose.multichannel import MultichannelMotion
     text = "cut the onion"
-    put(cw["store"], STACKED_KEY, stacked(cw))
+    store_stacked(cw, stacked(cw))
     a, ra = run(cw, text, "o", "rc0-official", "--sample-id", "y")
     b, rb = run(cw, text, "c", "rc0-candidate", "--sample-id", "y")
     assert ra["selection"]["entries"] == rb["selection"]["entries"] == ["cut", "onion"]
@@ -363,7 +374,7 @@ def test_the_switch_pins_are_code_constants_equal_to_the_stacked_reads():
     import scripts.stacked_read as S
     assert rc.STACKED_VERDICT_KEY == f"{S.PREFIX}/verdict.json" and rc.STACKED_VERDICT_KIND == f"{S.PROBE}-verdict"
     assert rc.STACKED_RULE_SHA256 == hashlib.sha256((ROOT / "reports" / "stacked_read_rule.md").read_bytes()).hexdigest()
-    assert rc.STACKED_VERDICT_SHA256 is None and rc.SWITCH_STORES == ("r2",)           # TODO: pin once the verdict lands
+    assert rc.STACKED_VERDICT_SHA256 == PINNED_VERDICT and rc.SWITCH_STORES == ("r2",)
     c = committed()
     assert rc.canonical_sha256(c) == rc.CANDIDATE_CONFIG_SHA256
     assert (c["switch"]["verdict_key"], c["switch"]["kind"], c["switch"]["declared_rule_sha256"]) == \
@@ -386,7 +397,7 @@ def test_an_edited_candidate_file_is_refused_by_its_alias_and_never_switched_on(
 
 
 def test_the_switch_reads_r2_only_never_a_cached_copy_and_honours_void_markers(cw, monkeypatch):
-    put(cw["store"], STACKED_KEY, stacked(cw))
+    store_stacked(cw, stacked(cw))
     store = rc.open_store(spec(cw), cw["tmp"] / "wc")
     on = rc.stacked_switch(store, cw["candidate"], spec(cw))
     assert on["on"] is True and on["store"] == spec(cw)
@@ -398,10 +409,10 @@ def test_the_switch_reads_r2_only_never_a_cached_copy_and_honours_void_markers(c
     # a copy kept by the caching store is never read: the stored object, now void, decides
     store.get(STACKED_KEY)
     assert any(store.directory.iterdir())
-    put(cw["store"], STACKED_KEY, stacked(cw, void=True))
+    store_stacked(cw, stacked(cw, void=True))
     assert "void" in rc.stacked_switch(store, cw["candidate"], spec(cw))["reason"]
     # a void marker under the stacked read's prefix switches it off whatever the verdict says
-    put(cw["store"], STACKED_KEY, stacked(cw))
+    store_stacked(cw, stacked(cw))
     cw["store"].put(STACKED_KEY.rsplit("/", 1)[0] + "/void/draw201.json", b"{}")
     assert "void marker" in rc.stacked_switch(store, cw["candidate"], spec(cw))["reason"]
     # once its SHA-256 is pinned, any other object is refused
@@ -419,7 +430,7 @@ def test_require_switch_exits_instead_of_falling_back(cw):
     assert not (cw["tmp"] / "req").exists()
     with pytest.raises(SystemExit, match="has no switch"):
         run(cw, "cut the onion", "req2", "rc0-official", "--require-switch")
-    put(cw["store"], STACKED_KEY, stacked(cw))
+    store_stacked(cw, stacked(cw))
     _, rec = run(cw, "cut the onion", "req3", "rc0-candidate", "--require-switch")
     assert rec["config"]["switch"]["on"] is True and rec["config"]["switch"]["store"] == spec(cw)
 
@@ -431,7 +442,7 @@ def test_the_switched_state_is_the_stacked_reads_b_f_v_composition(cw):
     import scripts.stacked_read as S
     text = "cut the onion in half"
     sid = f"round15-eval-{S.VARIANT}@predicted:0"
-    put(cw["store"], STACKED_KEY, stacked(cw))
+    store_stacked(cw, stacked(cw))
     out, rec = run(cw, text, "golden", "rc0-candidate", "--sample-id", sid)
     assert rec["nmm"]["markers"] == [] and rec["selection"]["entries"] == ["cut", "onion", "half"]
     config, _ = rc.load_config(cw["cpath"], allow_candidate=True)
@@ -487,10 +498,54 @@ def test_check_texts_fails_closed_and_prints_only_match_or_not(tmp_path, capsys,
     assert capsys.readouterr().out.splitlines() == ["a: MATCH", "b: no match"]
 
 
-def test_the_demo_plan_lists_the_v1_pairs():
+def test_the_demo_doc_lists_the_v1_sentences_as_rendered():
+    """RC0 demo v1 is the official configuration with the meaning guard (the pinned stacked verdict adopted nothing),
+    plus a labelled NMM illustration arm; no candidate run."""
     import scripts.rc0_demo as demo
     doc = (ROOT / "docs" / "RC0_DEMO.md").read_text()
     for i, text in demo.V1_PAIRS:
-        assert f'pair {i} "{text}"' in doc and f"| {i} | {text} |" in doc
+        assert f'demo {i} "{text}"' in doc and f"| {i} | {text} |" in doc
     assert [t for i, t in demo.V1_PAIRS if i == "v1-04"] == [demo.NEW[1]]
-    assert "--require-switch" in doc.split("pair() {")[1].split("}")[0]
+    body = doc.split("demo() {")[1].split("}")[0]
+    lines = [x for x in body.splitlines() if "$RC" in x]
+    assert len(lines) == 2 and all("--config rc0-official --meaning-guard" in x for x in lines)
+    assert "--nmm" not in lines[0] and "--nmm" in lines[1] and "nmm-illustration" in lines[1]
+    assert "rc0-candidate" not in body and "not RC0" in doc and "renders/rc0-demo-v1/" in doc
+
+
+def test_the_pinned_stacked_verdict_keeps_rc0_official_with_the_meaning_guard(cw, capsys):
+    """The pinned verdict (read from R2 on 2026-12-23: void false, levers F and V on the official base, adopted null,
+    rc0_form "official") does not switch the candidate on. A fixture mirroring its identity and lever fields, with
+    score fields that must never surface: refused by its SHA-256 while the real pin stands, refused by its fields when
+    pinned in its place; the alias falls back to the official output, bit for bit, with the meaning guard on."""
+    assert rc.STACKED_VERDICT_SHA256 == PINNED_VERDICT
+    mirror = stacked(cw, rc0_form="official", outcome="the stacked form fails: RC0 stays official",
+                     ablation=dict(F=SECRET, V=SECRET), second_read=dict(wrist=SECRET))
+    mirror["adopted"] = None                                        # stored as null (stacked() deletes a None change)
+    assert (mirror["void"], mirror["base"], mirror["levers"], mirror["adopted"], mirror["rc0_form"]) == \
+        (False, "official", ["F", "V"], None, "official")
+    text = "I don't cut the onion."
+    # the real pin: any other object is refused before a field is read
+    put(cw["store"], STACKED_KEY, mirror)
+    switch = rc.stacked_switch(rc.open_store(spec(cw), cw["tmp"] / "wp0"), cw["candidate"], spec(cw))
+    assert switch["on"] is False and "not the one pinned in code" in switch["reason"]
+    # the mirror pinned in the real object's place: read, and refused because it adopted nothing
+    sha = store_stacked(cw, mirror)
+    switch = rc.stacked_switch(rc.open_store(spec(cw), cw["tmp"] / "wp1"), cw["candidate"], spec(cw))
+    assert switch["on"] is False and switch["sha256"] == sha and "did not adopt B+F+V" in switch["reason"]
+    with pytest.raises(SystemExit, match="switched on only by the stacked verdict"):     # by path: refused
+        run(cw, text, "pinned-refused", cw["cpath"])
+    with pytest.raises(SystemExit, match="--require-switch: .* is not switched on: the stacked verdict did not adopt"):
+        run(cw, text, "pinned-req", "rc0-candidate", "--require-switch")
+    out, rec = run(cw, text, "pinned-fallback", "rc0-candidate")
+    printed = capsys.readouterr()
+    assert "is not switched on: the stacked verdict did not adopt B+F+V as RC0's form" in printed.err
+    assert rec["config"]["status"] == "official" and rec["config"]["requested"] == "rc0-candidate"
+    assert rec["config"]["fallback"]["switch"] == dict(switch)
+    assert not {"finger_filter", "nmm"} & set(rec) and rec["selection"]["entries"] == ["cut", "onion"]
+    assert rec["meaning_guard"]["status"] == "incomplete" and rec["incomplete"] is True       # the guard flags, not hides
+    assert printed.out.splitlines()[-1] == f"{out}\tmeaning: INCOMPLETE: negation 'don't' missing"
+    _, rec_official = run(cw, text, "pinned-official", "rc0-official", "--meaning-guard")
+    assert rec["state"]["sha256"] == rec_official["state"]["sha256"]
+    printed = capsys.readouterr()
+    assert SECRET not in printed.out + printed.err + json.dumps(rec)

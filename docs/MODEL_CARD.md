@@ -1,9 +1,10 @@
 # Model card: Sign-Translator release candidate 0 (RC0)
 
-> **DRAFT for RC0 v1 (2026-12-23).** The headline numbers of the candidate configuration are **TBD**: they come from
-> the stacked read's stored verdict (`round20/stacked-read/verdict.json`, rule `reports/stacked_read_rule.md`), which
-> has not been read for this card. Every **TBD** below is filled from that verdict only, after it is stored, and the
-> candidate is described as RC0's form only if that verdict adopts it.
+> **RC0 (2026-12-23): the official configuration with the meaning guard.** The stacked candidate (official + finger
+> filter + vocabulary fixes) improved the likelihood, sentence-specific and BLEU readings (word spotting unchanged) but
+> failed the declared wrist-speed guard, so its
+> declared read did not adopt it and it is not shipped (section 5). The meaning guard does not fix dropped negations,
+> modals or numbers; it flags them, so a lost meaning is reported instead of hidden (section 6).
 
 **Status: research release candidate, not a translator.** No Deaf reader has evaluated any output. Every score below
 comes from automatic instruments, which can't judge comprehension or ASL grammar, and the instruments disagree with each
@@ -15,9 +16,9 @@ publicly releasable (section 3).
 | | |
 |---|---|
 | Realistic score (official form, predicted timing) | **2.03 BLEU** on v1, mean of 24 fresh D20 draws, against **2.85** for real one-camera signing on the same set (section 5) |
-| Stacked candidate's headline (official + F + V) | **TBD** from the stacked verdict: likelihood margin over blank, stacked minus official, with its 95% interval; both forms' margins; "superior" only if the verdict says so |
-| Is the candidate RC0's form? | **TBD**: yes only if the stacked verdict is not void and adopts `B+F+V` |
-| Negation | The official word plan drops the negation of every *n't* contraction; the candidate's contractions fix keeps it, and the meaning guard labels what is still lost (section 6) |
+| What ships as RC0 | The official configuration with the meaning guard on (`--meaning-guard`). No new motion component |
+| Stacked candidate (official + F + V) | **Not shipped.** Likelihood margin over blank, stacked minus official, **+0.0068** (95% lower bound +0.0024), on 359 fresh FLORES-200 dev sentences × 32 draws: likelihood margin better (lower bound above 0), but no superiority is claimed because the form failed the wrist guard and was not adopted. It **failed the declared wrist-speed guard**: its wrists move faster than the official form's, past the real signers' range (section 5) |
+| Negation | The official word plan drops the negation of every *n't* contraction. RC0 does not fix that: the meaning guard labels such an output **incomplete** and names the lost word. The candidate's contractions fix kept the negation, but it is not shipped (section 6) |
 | Modality | Still missing in about 60% of modal uses on training text, with or without the fix (section 6) |
 | Deaf evaluation | **None yet.** Comprehension, naturalness and grammar are unmeasured |
 | Weights | Not publicly releasable as trained (licence audit, section 3) |
@@ -38,8 +39,10 @@ Every number in this card is copied from a recorded read. The source is named be
 
 ## 1. What the system does
 
-`scripts/rc_translate.py "English sentence" --out video.mp4` turns one English sentence into a short video of a 3D
-avatar. It writes a JSON record with the configuration, its hashes, the model ids, the code digest and the timings.
+`scripts/rc_translate.py "English sentence" --meaning-guard --out video.mp4` turns one English sentence into a short
+video of a 3D avatar. It writes a JSON record with the configuration, its hashes, the model ids, the code digest and the
+timings. RC0 is the official configuration (steps 1 to 4) with the meaning guard on: the guard reads only the word plan,
+so the video is the official form's, and the record and the printed line say what meaning was lost.
 
 1. **Word plan.** The sentence is matched against a fixed vocabulary of single isolated signs: 2,378 entries, the "r10"
    vocabulary (`reports/phase3_coverage_and_tokenizer.md`). The longest match wins, with an inflection fallback; stop
@@ -71,8 +74,10 @@ avatar. It writes a JSON record with the configuration, its hashes, the model id
    - **NMM layer v2** (`reports/nmm_layer.md`): a negation headshake and lowered brows, the wh furrow and the yes/no
      raise, timed from How2Sign measurements. No automatic instrument reads face or head channels, so only Deaf raters
      can judge it.
-   The candidate runs only when the stacked verdict switches it on. Until then `--config rc0-candidate` falls back to
-   the official form (with the meaning guard on, which changes only the record) and says so.
+   The candidate runs only when the stacked verdict switches it on. The stored verdict, pinned in the code by its
+   SHA-256, did not adopt it (section 5), so `--config rc0-candidate` falls back to the official form (with the meaning
+   guard on, which changes only the record) and says so. **RC0 is the official form with the meaning guard; the candidate
+   is not RC0.**
 
 This is the **official composition form**: W14b, best of 16, decoder gains on, margin 0.1, predicted timing (plan,
 "Rater read 1: tool fixes and the official arm's export", 2026-11-02 21:17 UTC). The entry point rebuilds all 260 of
@@ -82,10 +87,10 @@ SHA-256).
 ## 2. What it does not do
 
 - **It doesn't produce ASL grammar.** Signs follow English word order. There is no topicalisation, no spatial reference
-  (loci), no classifiers and no role shift. The official form has no grammatical facial expression; the candidate's NMM
-  layer adds only a negation headshake and question brows. Word-for-word English order isn't ASL.
+  (loci), no classifiers and no role shift. RC0 (the official form) has no grammatical facial expression; the unshipped
+  candidate's NMM layer adds only a negation headshake and question brows. Word-for-word English order isn't ASL.
 - **It doesn't sign words outside its vocabulary.** Unknown words are dropped, and so are most pronouns ("I", "you",
-  "it") and names. The official form also drops digits and *n't*; the candidate signs digits and NOT. There is no
+  "it") and names. RC0 also drops digits and *n't* (the meaning guard flags both); only the unshipped candidate signs digits and NOT. There is no
   fingerspelling. With the meaning guard on, a dropped negation, modal or number is reported instead of passing silently.
 - **It doesn't handle speech, more than one sentence of context, or ASL-to-English.**
 - **It isn't evaluated by people.** Comprehension, naturalness and correctness are all unknown.
@@ -165,17 +170,36 @@ reads 4.49 (`reports/gap_ledger_draft.md`, from the W5 verdict `round20/w5-varia
 the deployable number. On likelihood, composition already equals real one-camera signing (still-margin 0.396 against
 0.395). The remaining gap is in BLEU, which means which words come through.
 
-**The candidate's headline: TBD.** The stacked read (official + F + V, 359 FLORES-200 dev sentences no instrument had
-read, 32 fresh draws; `reports/stacked_read_rule.md`) reports, for RC0:
+**The stacked candidate: better reader scores, failed wrist guard, not shipped.** The stacked read (official + F + V,
+359 FLORES-200 dev sentences no instrument had read, 32 fresh draws; rule fixed in advance in
+`reports/stacked_read_rule.md`) compared the stacked form with the official form. Its stored verdict says: the stacked
+form fails, and RC0 stays official.
 
 | Stacked read, instrument v1, predicted timing | Value |
 |---|---|
-| Likelihood margin over blank, stacked minus official | **TBD** [TBD, TBD] |
-| Official form's margin over blank | **TBD** [TBD, TBD] |
-| Stacked form's margin over blank | **TBD** [TBD, TBD] |
-| Guards: BLEU, spotting, sentence-specific margin, wrist floor | **TBD** (pass/fail each) |
-| Content-word coverage, stacked minus official (text only) | **TBD** |
-| Verdict | **TBD**: adopted `B+F+V` (non-inferior / superior), not adopted, or void |
+| Likelihood margin over blank, stacked minus official (primary) | **+0.0068**, 95% lower bound +0.0024: likelihood margin better (lower bound above 0), but no superiority is claimed because the form failed the wrist guard and was not adopted |
+| Official form's margin over blank | +0.047 [0.022, 0.072] |
+| Stacked form's margin over blank | +0.054 [0.029, 0.079] |
+| Sentence-specific margin, stacked minus official (guard) | +0.0078, lower bound +0.0019: passed |
+| BLEU, stacked minus official (guard) | +0.063, lower bound −0.013: passed |
+| Word spotting, stacked minus official (guard) | −0.0013: unchanged, within its guard |
+| Wrist floor (guard) | **Failed.** Pooled wrist speed 1.533 → 1.548, past the real signers' upper bound of 1.546; left wrist 1.621 → 1.637, further outside than the official form |
+| Verdict | **Not adopted.** RC0 stays the official form |
+
+**Why the wrist guard failed.** The official form's readings were not all inside the real-signer span (its left wrist
+was already above it), so the rule allowed the stacked form no reading further outside than the official form's. Both
+the pooled and the left-wrist readings moved further out. The ablation below points to the vocabulary fixes: alone,
+they fail only the wrist guard, while the finger filter alone passes. The likely mechanism is added signs (NOT, digits,
+the gated words) in a sentence whose length the duration model has already predicted from the English, so the same
+seconds hold more signs and the signing gets denser and faster; this is not yet measured directly. These wrist figures are the rule's raw speed readings on FLORES,
+not the 2.00× ratio to real signers quoted below for D20.
+
+**Each lever alone (report only, not part of the verdict).** The finger filter alone passes every check (likelihood
+difference −0.0011). The vocabulary fixes alone pass every check except the wrist floor (likelihood difference +0.0081,
+lower bound +0.0037). A vocabulary fix that accounts for timing is being designed; nothing from it is in RC0.
+
+All of these are automatic reader scores. A higher likelihood or BLEU is not evidence that a person understands the
+output better, and no Deaf reader has seen either form.
 
 These are FLORES (Wikinews, Wikivoyage, Wikibooks) sentences, outside How2Sign's domain. BLEU there is expected near the
 floor for every form, and coverage is lower (47.6% of content tokens, against 57.7% on D20), so the margins are not
@@ -229,21 +253,23 @@ understand it.**
 
 - **Dropped words change the meaning.** Pronouns, names, numbers and most rare words disappear. In the demo set, "You can
   find it almost anywhere." keeps only *can, find*.
-- **Negation: dropped by the official plan, restored by the candidate, and still unjudged.** The official word plan
+- **Negation: dropped by RC0's word plan and flagged by its meaning guard; restored only by the unshipped candidate.** The official word plan
   keeps only vocabulary entries, so the negation of a contraction disappears: "I don't have money" becomes MONEY, and "I
   can't go" and "I won't go" become GO. On 26,286 How2Sign training sentences (signer groups c02 and c04 only;
   `reports/meaning_trace_c02_c04.json`), the official plan loses 2,106 of 4,422 negations, and all 1,878 sentences with
   an *n't* lose one. With the contractions fix, none of those sentences loses its negation (22 negations missing
   elsewhere, 202 uncertain). With the NMM layer the headshake can also carry a negation. Whether a signer reads the
-  result as negated is untested.
+  result as negated is untested. RC0 ships without the fix: its meaning guard labels such an output incomplete and
+  names the missing negation.
 - **How these training-text figures were measured.** The figures for the fixes in this section (negation, modality,
   incomplete share) apply the contractions and digits fixes in full: every contraction part and number word the
   vocabulary holds may be signed. The candidate limits them to the gate's 404 recognised targets and adds its 17 gated
   words, so its own figures may differ slightly. They have not been measured on training text.
-- **Known issue: suggestions signed with NOT.** The contractions fix has no scope. A suggestion such as "Why don't you
+- **Known issue of the candidate (not in RC0): suggestions signed with NOT.** The contractions fix has no scope. A suggestion such as "Why don't you
   sit down?" becomes WHY NOT SIT DOWN, and "Why not …?" keeps its NOT, so English that suggests is signed as a negation.
-  With the NMM layer on, such a sentence may also get a negation headshake. The meaning guard flags the *n't* case as a
-  conflict and labels the output incomplete. RC0 v1 keeps this behaviour as measured. The fix is planned for meaning
+  With the NMM layer on, such a sentence may also get a negation headshake. RC0 ships without the contractions fix, so
+  it drops the NOT here instead and signs WHY SIT DOWN, which its meaning guard marks COMPLETE (see the guard's gaps
+  below). The fix is planned for meaning
   trace v2 and candidate v2.
 - **Modality is still missing in about 60% of modal uses.** On the same training text, 5,871 of 9,685 modal uses (61%)
   are missing in the official plan and 5,669 (59%) with the fixes. *Have to* is all stop words, and *will*, *could*, *may*
@@ -253,6 +279,10 @@ understand it.**
   by signers. Names and pronouns are traced but are not critical, so a dropped name ("Chicago") does not make an output
   incomplete. The renderer has no caption card, so the incomplete label is in the record and in the printed line beside
   the video, not in the video.
+- **What the meaning guard does not yet check.** It does not yet check question marking, suggestions ("Why don't
+  you …?") or names: it traces them, but a loss there does not make an output incomplete. On the RC0 demos it marked
+  three such sentences COMPLETE: a yes/no question signed with no question marking, a suggestion signed as WHY SIT DOWN,
+  and a sentence whose city name was dropped ([`RC0_DEMO.md`](RC0_DEMO.md)).
 - **English order.** A signer may not follow word-for-word English, and nobody has checked.
 - **Too fast, with abrupt joins.** Wrists move about twice real speed, and the 4-frame crossfades between words can look
   abrupt.
@@ -322,8 +352,9 @@ included F and V, adopted `B+F+V` as RC0's form on the official base, and planne
 configuration pins. Only those fields are read, never a score. The verdict's key, kind and rule SHA-256 are pinned in the
 code, and so is the candidate file's own canonical hash (`CANDIDATE_CONFIG_SHA256`, `6a1dcc80…`): an edited candidate
 file is refused. The verdict is read from R2 only, straight from the store rather than a local cached copy, and any void
-marker under the stacked read's `void/` switches it off. Its own SHA-256 is to be pinned once it lands. Otherwise
-`--config rc0-candidate` falls back to `official.json`, prints why, and records `config.fallback`; with
+marker under the stacked read's `void/` switches it off. The stored verdict's own SHA-256 is pinned in the code
+(`STACKED_VERDICT_SHA256`), so the switch trusts only that exact object. That verdict did not adopt the candidate, so
+the candidate never switches on: `--config rc0-candidate` falls back to `official.json`, prints why, and records `config.fallback`; with
 `--require-switch` it exits non-zero instead. Named by its path, the candidate is refused without `--allow-candidate`.
 
 Coming changes plug in by configuration, once a declared read adopts them:

@@ -72,7 +72,8 @@ void markers included), ``meaning_guard`` and ``nmm`` (on; their versions checke
 on only by ``switch``: the stored stacked verdict (``round20/stacked-read/verdict.json``), its declared rule, not void,
 including F and V and adopting ``B+F+V`` as RC0's form on the official base, planned from the very W2(b) and gate verdicts
 the configuration pins (``stacked_switch``; only identity, ``void`` and lever fields are read, never a score). The verdict's
-key, kind and rule are code constants (``STACKED_VERDICT_*``), the candidate file is pinned by ``CANDIDATE_CONFIG_SHA256``,
+key, kind, rule and SHA-256 are code constants (``STACKED_VERDICT_*``; the pinned verdict of 2026-12-23 adopts nothing, so the
+candidate does not switch on and RC0 is the official configuration with the meaning guard), the candidate file is pinned by ``CANDIDATE_CONFIG_SHA256``,
 and the verdict is read from R2 only, uncached, with no void marker under its prefix. ``--require-switch`` exits non-zero
 instead of falling back. Not switched on: the alias falls back to the official configuration with a message on stderr (the meaning guard stays on: it reads the
 plan only; F, V and the NMM layer are off) and the record's ``config.fallback``; the file named by its path is refused
@@ -134,8 +135,11 @@ CANDIDATE_CONFIG_SHA256 = "6a1dcc804e8a9166a6edeca289ff5e4d14861833a23947b829be7
 STACKED_VERDICT_KEY = "acquisition/2026-10-17-v1/youtube-asl-v1/round20/stacked-read/verdict.json"
 STACKED_VERDICT_KIND = "stacked-read-verdict"
 STACKED_RULE_SHA256 = "0477f8878332c9a8463f628f47ed772c08321bab871a859131604295161ae351"
-#: TODO: pin the stored verdict's SHA-256 here once it lands (None: any object passing stacked_switch's checks)
-STACKED_VERDICT_SHA256 = None
+#: the stored verdict's SHA-256: the switch trusts only this exact object. It is the stacked read's verdict of 2026-12-23
+#: (void false, levers F and V on the official base, adopted null, rc0_form "official": the stacked form failed the
+#: declared wrist-speed floor), so the candidate never switches on: ``--config rc0-candidate`` falls back to the official
+#: configuration with the meaning guard. A new verdict needs a new declared read and a new pin here.
+STACKED_VERDICT_SHA256 = "875f615f89f34b7da3cc478f073f3a4f44b0a38a8152fc77d1508e06fede1080"
 #: the stores the switch may read the verdict from (``--store``): R2 only, never a local directory or a cached copy
 SWITCH_STORES = ("r2",)
 CONSENSUS_BODY = (0, 1, 2, 3, 4, 5, 6, 27)                     # scripts/phase3/lever23.py: arm chain, each hand's wrist point
@@ -396,7 +400,7 @@ def stacked_switch(store, config: dict, store_spec: str = "r2") -> dict:
 
     The configuration must be the pinned candidate (``CANDIDATE_CONFIG_SHA256``) naming the verdict pinned in code. The
     verdict is read from R2 only (``SWITCH_STORES``), straight from the inner store (never a local cached copy), with no
-    void marker under its prefix's ``void/``, and, once ``STACKED_VERDICT_SHA256`` is pinned, with that SHA-256.
+    void marker under its prefix's ``void/``, and with the SHA-256 pinned in ``STACKED_VERDICT_SHA256``.
     Returns ``{on, reason, key, sha256, store, requires_levers}``."""
     s = config["switch"]
     key = s["verdict_key"]
@@ -415,7 +419,7 @@ def stacked_switch(store, config: dict, store_spec: str = "r2") -> dict:
         return dict(out, reason="no stacked verdict is stored yet")
     raw = store.get(key)
     out["sha256"] = hashlib.sha256(raw).hexdigest()
-    if STACKED_VERDICT_SHA256 is not None and out["sha256"] != STACKED_VERDICT_SHA256:
+    if out["sha256"] != STACKED_VERDICT_SHA256:
         return dict(out, reason="the stored stacked verdict is not the one pinned in code (STACKED_VERDICT_SHA256)")
     try:
         v = json.loads(raw)
