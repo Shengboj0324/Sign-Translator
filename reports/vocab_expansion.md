@@ -395,3 +395,5 @@ python scripts/vocab/coverage_after.py --r10 $A5/round10-mixed-v1__manifest.json
 - **Cost:** about 4.6–5.3 L40S-hours, $5–6. It may run beside W5 ($5.45/h in all).
 
 **Section 5's D20 read (X1–X3) is replaced** by the stacked read on fresh sentences (`reports/stacked_read_rule.md`, a draft). D20 informed the n't → not fix, so D20 cannot test it. The vocabulary enters as one lever, V, read on 359 FLORES dev sentences no instrument has read.
+
+**Gate v2, prepared (2026-12-23, not launched).** v1 never measured G1 for MUST or CAN, so the modality mapping cannot use them. A small v2 job measures MUST with v1's own code and thresholds and writes once to `round20/vocab-gate-v2/`. Its outcome can only add fix targets: `reports/vocab_gate_v2_rule.md` (draft), `scripts/vocab_gate_v2.py`, `runpod/fleet/vocab_gate_v2.sh`. CAN is excluded: under v1's label rule it has no recogniser label (only `CAN1` and `CAN2` exist), so it would fail G1 by construction. A label amendment needs its own declared rule.
