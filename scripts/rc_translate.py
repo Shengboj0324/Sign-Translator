@@ -63,6 +63,26 @@ under ``--work-dir``. Loading it re-checks the stage-2 model's hash and the dura
 ``configs/rc0/official.json``) is official. Any other file, one that calls itself official included, is a candidate:
 refused without ``--allow-candidate``, recorded as a candidate with it, and refused by ``verify``.
 
+**RC0 candidate v1** (``--config rc0-candidate``, ``configs/rc0/candidate_v1.json``): the official configuration, every
+pin unchanged (``base_errors``), plus components, each naming its provenance: ``finger_filter`` (F: W2(b)'s adopted
+filter E, 5 Hz, 4th order, on the composed state's finger channels after composition; its verdict pinned by key and
+SHA-256 and re-checked when the bundle is built), ``vocabulary_gate`` (V: the free fixes, contractions and digits, on the
+gate's G1 targets, and the gate's admitted entries at their seconds; no fingerspelling; the gate pinned and re-checked,
+void markers included), ``meaning_guard`` and ``nmm`` (on; their versions checked against the code here). It is switched
+on only by ``switch``: the stored stacked verdict (``round20/stacked-read/verdict.json``), its declared rule, not void,
+including F and V and adopting ``B+F+V`` as RC0's form on the official base, planned from the very W2(b) and gate verdicts
+the configuration pins (``stacked_switch``; only identity, ``void`` and lever fields are read, never a score). The verdict's
+key, kind and rule are code constants (``STACKED_VERDICT_*``), the candidate file is pinned by ``CANDIDATE_CONFIG_SHA256``,
+and the verdict is read from R2 only, uncached, with no void marker under its prefix. ``--require-switch`` exits non-zero
+instead of falling back. Not switched on: the alias falls back to the official configuration with a message on stderr (the meaning guard stays on: it reads the
+plan only; F, V and the NMM layer are off) and the record's ``config.fallback``; the file named by its path is refused
+unless ``--allow-candidate``.
+
+**Every request prints** the record's path, then the output (the video, else the state) and the meaning trace's summary
+beside it (``output_line``: ``COMPLETE``, ``UNCERTAIN`` or ``INCOMPLETE`` and the items missing; ``not traced`` when the
+guard is off). An incomplete translation is ``incomplete: true`` in the record; the renderer has no caption card
+(docs/AVATAR_RENDER.md), so the video carries no label and ``video.meaning_label`` says the label is record-only.
+
 Research only: no Deaf reader has evaluated this output; see docs/MODEL_CARD.md.
 """
 from __future__ import annotations
@@ -98,6 +118,26 @@ NOTICE = ("Research output. No Deaf reader has evaluated it; it is not a transla
           "Words follow English order, unknown words are dropped, and the training data are research-only.")
 #: the canonical SHA-256 (``canonical_sha256``) of configs/rc0/official.json: the one configuration that is official
 OFFICIAL_CONFIG_SHA256 = "96aecc9e8179b40bbb9361da9d70571053f2ebea8c50f15b7db9d3e927ce8f42"
+#: names ``--config`` takes besides a path; ``rc0-candidate`` runs only when the stacked verdict switches it on
+#: (``stacked_switch``), else falls back to the official configuration with a message
+CANDIDATE_V1 = ROOT / "configs" / "rc0" / "candidate_v1.json"
+CONFIG_ALIASES = {"rc0-official": DEFAULT_CONFIG, "rc0-candidate": CANDIDATE_V1}
+#: the configuration's optional components (absent from official.json, so its canonical hash is unchanged)
+COMPONENTS = ("finger_filter", "vocabulary_gate", "meaning_guard", "nmm", "switch")
+#: W2(b)'s filters (``w2b_finger_read.FILTERS``; a test holds them equal): name -> (cutoff Hz, Butterworth order)
+FINGER_FILTERS = {"E": (5.0, 4), "W": (1.9, 1)}
+LEVER_COMPONENT = {"F": "finger_filter", "V": "vocabulary_gate"}   # the stacked read's composed levers -> component
+CANDIDATE_LEVERS = ("F", "C", "V")                                 # stacked_read.LEVERS, in its order
+#: the canonical SHA-256 of configs/rc0/candidate_v1.json: an edited candidate file is never switched on
+CANDIDATE_CONFIG_SHA256 = "6a1dcc804e8a9166a6edeca289ff5e4d14861833a23947b829be796fe48a0554"
+#: the stacked read's verdict, pinned in code (stacked_read.PREFIX, stacked_read.PROBE, reports/stacked_read_rule.md)
+STACKED_VERDICT_KEY = "acquisition/2026-10-17-v1/youtube-asl-v1/round20/stacked-read/verdict.json"
+STACKED_VERDICT_KIND = "stacked-read-verdict"
+STACKED_RULE_SHA256 = "0477f8878332c9a8463f628f47ed772c08321bab871a859131604295161ae351"
+#: TODO: pin the stored verdict's SHA-256 here once it lands (None: any object passing stacked_switch's checks)
+STACKED_VERDICT_SHA256 = None
+#: the stores the switch may read the verdict from (``--store``): R2 only, never a local directory or a cached copy
+SWITCH_STORES = ("r2",)
 CONSENSUS_BODY = (0, 1, 2, 3, 4, 5, 6, 27)                     # scripts/phase3/lever23.py: arm chain, each hand's wrist point
 CONSENSUS_HANDS = tuple(range(7, 27)) + tuple(range(28, 48))   # its 40 hand-local points
 
@@ -122,6 +162,96 @@ def _cache_list(name, caches) -> list[str]:
     return errors
 
 
+def _pin(name, d, fields) -> list[str]:
+    """``d`` must hold exactly ``fields`` (name -> "key", "sha" (64 hex), "sha1" (a 40-hex commit), "text", "bool"; any
+    other kind is checked by the caller), and nothing else."""
+    if not isinstance(d, dict) or set(d) != set(fields):
+        return [f"{name}: exactly {sorted(fields)}"]
+    want = dict(sha="64 hex", sha1="a 40-hex commit", bool="a boolean", key="a non-empty string", text="a non-empty string")
+    bad = [k for k, kind in fields.items()
+           if (kind == "sha" and not _sha(d[k]))
+           or (kind == "sha1" and not (isinstance(d[k], str) and len(d[k]) == 40 and all(x in "0123456789abcdef" for x in d[k])))
+           or (kind in ("key", "text") and not (isinstance(d[k], str) and d[k]))
+           or (kind == "bool" and not isinstance(d[k], bool))]
+    return [f"{name}.{k}: {want[fields[k]]}" for k in bad]
+
+
+def component_errors(c: dict) -> list[str]:
+    """Problems with the optional components (``COMPONENTS``): each names its provenance (a stored verdict's key and
+    SHA-256, or a module version); the official configuration has none of them."""
+    errors = []
+    present = [k for k in COMPONENTS if k in c]
+    if present and c.get("status") != "candidate":
+        errors.append(f"{present}: components run only in a configuration whose status is candidate")
+    if "finger_filter" in c:
+        f = c["finger_filter"]
+        if not isinstance(f, dict) or set(f) != {"hz", "order", "verdict"}:
+            errors.append("finger_filter: exactly hz, order and verdict")
+        else:
+            v = f["verdict"]
+            errors += _pin("finger_filter.verdict", v, dict(key="key", sha256="sha", kind="text", declared_rule_sha256="sha",
+                                                            adopted="text", base_arm="text"))
+            if isinstance(v, dict) and FINGER_FILTERS.get(v.get("adopted")) != (f["hz"], f["order"]):
+                errors.append(f"finger_filter: hz and order must be the adopted filter's {FINGER_FILTERS}")
+    if "vocabulary_gate" in c:
+        g = c["vocabulary_gate"]
+        errors += _pin("vocabulary_gate", g, dict(key="key", sha256="sha", kind="text", admitted_sha256="sha", options="opts"))
+        o = g.get("options") if isinstance(g, dict) else None
+        if o != dict(contractions=True, digits=True, gated_words=True, spelling=False):
+            errors.append("vocabulary_gate.options: V's parts go together (reports/stacked_read_rule.md section 2): "
+                          "contractions, digits and gated_words true; spelling false (this entry point does not "
+                          "fingerspell, and the gate refused spelling)")
+    if "meaning_guard" in c:
+        errors += _pin("meaning_guard", c["meaning_guard"], dict(on="bool", version="text", module="text", merged="sha1"))
+    if "nmm" in c:
+        errors += _pin("nmm", c["nmm"], dict(on="bool", version="text", parameters_sha256="sha", module="text", report="text"))
+    if "switch" in c:
+        s = c["switch"]
+        errors += _pin("switch", s, dict(verdict_key="key", kind="text", declared_rule_sha256="sha", base="text",
+                                         requires_levers="levers"))
+        levers = s.get("requires_levers") if isinstance(s, dict) else None
+        if not (isinstance(levers, list) and levers and set(levers) <= set(LEVER_COMPONENT)
+                and levers == [x for x in CANDIDATE_LEVERS if x in levers]):
+            errors.append(f"switch.requires_levers: a non-empty list of {sorted(LEVER_COMPONENT)} in the stacked read's order")
+        else:
+            missing = [LEVER_COMPONENT[x] for x in levers if LEVER_COMPONENT[x] not in c]
+            extra = [LEVER_COMPONENT[x] for x in LEVER_COMPONENT if x not in levers and LEVER_COMPONENT[x] in c]
+            if missing or extra:
+                errors.append(f"switch.requires_levers must name exactly the configuration's lever components "
+                              f"(missing {missing}, unswitched {extra})")
+        if c.get("draw_consensus") is not None:
+            errors.append("switch: draw consensus (C) is not a lever this switch can name")
+        if isinstance(s, dict) and s.get("base") != "official":
+            errors.append("switch.base: official (W5 adopted no variant: the stacked read's base is the official form)")
+        f = c.get("finger_filter")
+        if isinstance(f, dict) and isinstance(f.get("verdict"), dict) and f["verdict"].get("base_arm") != (s.get("base") if isinstance(s, dict) else None):
+            errors.append("finger_filter.verdict.base_arm must be the switch's base")
+    elif "finger_filter" in c or "vocabulary_gate" in c:
+        errors.append("finger_filter and vocabulary_gate are levers of the stacked read: they need a switch")
+    return errors
+
+
+def component_code_errors(c: dict) -> list[str]:
+    """The components' versions against the code here: a changed meaning trace or NMM layer refuses the configuration;
+    a switch must name the stacked verdict pinned in code (``STACKED_VERDICT_KEY``, kind, rule SHA-256)."""
+    errors = []
+    if "switch" in c:
+        s = c["switch"]
+        want = dict(verdict_key=STACKED_VERDICT_KEY, kind=STACKED_VERDICT_KIND, declared_rule_sha256=STACKED_RULE_SHA256)
+        wrong = sorted(k for k, x in want.items() if s[k] != x)
+        if wrong:
+            errors.append(f"switch: {wrong} differ from the stacked verdict pinned in code (STACKED_VERDICT_*)")
+    if "meaning_guard" in c:
+        from signtranslator.planning.meaning_trace import VERSION
+        if c["meaning_guard"]["version"] != VERSION:
+            errors.append(f"meaning_guard.version {c['meaning_guard']['version']!r}: the code here is {VERSION!r}")
+    if "nmm" in c:
+        here = nmm_settings()
+        if {k: c["nmm"][k] for k in here} != here:
+            errors.append(f"nmm: the layer here is {here}, not the configured version and parameters")
+    return errors
+
+
 def config_errors(c) -> list[str]:
     """Every problem with a configuration (empty: usable)."""
     if not isinstance(c, dict) or c.get("kind") != CONFIG_KIND:
@@ -129,9 +259,10 @@ def config_errors(c) -> list[str]:
     errors = []
     top = {"kind", "schema_version", "name", "status", "description", "sources", "vocabulary", "stage2_model_sha256",
            "duration_model", "words", "composition", "draw_consensus", "avatar"}
-    if set(c) != top:
-        errors.append(f"keys: missing {sorted(top - set(c))}, unknown {sorted(set(c) - top)}")
+    if not top <= set(c) or not set(c) <= top | set(COMPONENTS):
+        errors.append(f"keys: missing {sorted(top - set(c))}, unknown {sorted(set(c) - top - set(COMPONENTS))}")
         return errors
+    errors += component_errors(c)
     if c["schema_version"] != 1:
         errors.append("schema_version must be 1")
     if c["status"] not in STATUSES:
@@ -220,6 +351,8 @@ def load_config(path, *, allow_candidate: bool = False) -> tuple[dict, str]:
     except json.JSONDecodeError as e:
         raise SystemExit(f"{path}: not JSON ({e})")
     errors = config_errors(c)
+    if not errors:
+        errors = component_code_errors(c) + base_errors(c)
     if errors:
         raise SystemExit(f"{path}: " + "; ".join(errors))
     if not is_official(c) and not allow_candidate:
@@ -228,6 +361,130 @@ def load_config(path, *, allow_candidate: bool = False) -> tuple[dict, str]:
         raise SystemExit(f"{path} is a candidate configuration ({c['name']}), not adopted by a declared read;{claim} "
                          "give --allow-candidate to run it anyway (the record says so)")
     return c, hashlib.sha256(raw).hexdigest()
+
+
+def config_path(spec) -> Path:
+    """A ``--config`` value: a name of ``CONFIG_ALIASES`` or a path."""
+    return Path(CONFIG_ALIASES.get(str(spec), spec))
+
+
+BASE_FIELDS = ("kind", "schema_version", "vocabulary", "stage2_model_sha256", "duration_model", "words", "composition",
+               "draw_consensus", "avatar")
+
+
+def base_errors(c: dict) -> list[str]:
+    """A switched configuration (``switch``) is its base plus its components: every base field must equal the pinned
+    official configuration's (``DEFAULT_CONFIG``, itself checked against ``OFFICIAL_CONFIG_SHA256``)."""
+    if "switch" not in c:
+        return []
+    base = json.loads(Path(DEFAULT_CONFIG).read_text())
+    if not is_official(base):
+        return [f"{DEFAULT_CONFIG} is not the pinned official configuration: a switched candidate has no base"]
+    differ = [k for k in BASE_FIELDS if c[k] != base[k]]
+    return [f"a switched candidate must keep every official pin: {differ} differ from {DEFAULT_CONFIG}"] if differ else []
+
+
+def stacked_switch(store, config: dict, store_spec: str = "r2") -> dict:
+    """Whether the stored stacked verdict switches this configuration on (reports/stacked_read_rule.md section 4).
+
+    Reads the verdict object only for its identity (``kind``, ``declared_rule_sha256``), ``void`` and the lever fields
+    (``base``, ``levers``, ``adopted``, ``rc0_form``, and ``sources``' SHA-256 of the lever verdicts it planned from); no
+    score is read, returned or printed. On only if: the object exists; it is the declared stacked read's verdict; ``void``
+    is false; its base is the switch's; its included levers and its adopted form (also RC0's form) are exactly the
+    switch's ``requires_levers`` on that base; and the lever verdicts it planned from are the ones this configuration
+    pins (W2(b)'s verdict for F, the gate for V).
+
+    The configuration must be the pinned candidate (``CANDIDATE_CONFIG_SHA256``) naming the verdict pinned in code. The
+    verdict is read from R2 only (``SWITCH_STORES``), straight from the inner store (never a local cached copy), with no
+    void marker under its prefix's ``void/``, and, once ``STACKED_VERDICT_SHA256`` is pinned, with that SHA-256.
+    Returns ``{on, reason, key, sha256, store, requires_levers}``."""
+    s = config["switch"]
+    key = s["verdict_key"]
+    out = dict(on=False, key=key, sha256=None, store=str(store_spec), requires_levers=list(s["requires_levers"]))
+    if canonical_sha256(config) != CANDIDATE_CONFIG_SHA256:
+        return dict(out, reason="the configuration is not the pinned candidate (CANDIDATE_CONFIG_SHA256)")
+    if (key, s["kind"], s["declared_rule_sha256"]) != (STACKED_VERDICT_KEY, STACKED_VERDICT_KIND, STACKED_RULE_SHA256):
+        return dict(out, reason="the switch does not name the stacked verdict pinned in code")
+    if str(store_spec) not in SWITCH_STORES:
+        return dict(out, reason=f"the switch reads the verdict only from {list(SWITCH_STORES)}, not --store {store_spec}")
+    store = getattr(store, "inner", store)          # never a cached copy: the stored object itself
+    prefix = key.rsplit("/", 1)[0]
+    if store.list(f"{prefix}/void/"):
+        return dict(out, reason=f"a void marker stands under {prefix}/void/: the stacked read is void")
+    if not store.exists(key):
+        return dict(out, reason="no stacked verdict is stored yet")
+    raw = store.get(key)
+    out["sha256"] = hashlib.sha256(raw).hexdigest()
+    if STACKED_VERDICT_SHA256 is not None and out["sha256"] != STACKED_VERDICT_SHA256:
+        return dict(out, reason="the stored stacked verdict is not the one pinned in code (STACKED_VERDICT_SHA256)")
+    try:
+        v = json.loads(raw)
+    except json.JSONDecodeError:
+        return dict(out, reason="the stored stacked verdict is not JSON")
+    if not isinstance(v, dict) or v.get("kind") != s["kind"] or v.get("declared_rule_sha256") != s["declared_rule_sha256"]:
+        return dict(out, reason="the stored object is not the declared stacked read's verdict")
+    if v.get("void") is not False:
+        return dict(out, reason="the stacked verdict is void: nothing is adopted, RC0 stays on the base")
+    if v.get("base") != s["base"]:
+        return dict(out, reason=f"the stacked verdict's base is not {s['base']!r}")
+    want = form_of(s["requires_levers"])
+    levers = v.get("levers")
+    if not isinstance(levers, list) or not set(s["requires_levers"]) <= set(levers):
+        return dict(out, reason=f"the stacked read did not include {'+'.join(s['requires_levers'])}")
+    if v.get("adopted") != want or v.get("rc0_form") != want:
+        return dict(out, reason=f"the stacked verdict did not adopt {want} as RC0's form")
+    sources = v.get("sources") if isinstance(v.get("sources"), dict) else {}
+    pins = dict(w2b=(config.get("finger_filter") or {}).get("verdict", {}).get("sha256"),
+                gate=(config.get("vocabulary_gate") or {}).get("sha256"))
+    for name, lever in (("w2b", "F"), ("gate", "V")):
+        if lever in s["requires_levers"] and (sources.get(name) or {}).get("sha256") != pins[name]:
+            return dict(out, reason=f"the stacked read planned {lever} from another stored verdict than this "
+                                    "configuration pins")
+    return dict(out, on=True, reason=f"the stacked verdict adopted {want}")
+
+
+def form_of(levers) -> str:
+    """The stacked read's form name (``stacked_read.form_name``): "B" and the levers in its order."""
+    return "+".join(["B"] + [x for x in CANDIDATE_LEVERS if x in set(levers)])
+
+
+def load_switched(spec, *, allow_candidate: bool, store_factory, store_spec: str = "r2",
+                  require_switch: bool = False) -> tuple[dict, str, dict | None, dict | None]:
+    """(configuration, file SHA-256, switch, fallback) for ``translate``.
+
+    A configuration without ``switch`` loads as ``load_config`` does. One with a switch runs as RC0's candidate only
+    when ``stacked_switch`` says on (no ``--allow-candidate`` needed). Otherwise: named by its alias (``--config
+    rc0-candidate``) it falls back to the official configuration, with a message on stderr and ``fallback`` in the
+    record; named by its path it is refused, unless ``--allow-candidate`` runs it as an unswitched candidate. A file
+    whose canonical hash is not ``CANDIDATE_CONFIG_SHA256`` (an edited candidate) is refused by its alias.
+    ``require_switch`` (``--require-switch``): stop with a non-zero exit instead of falling back or running unswitched."""
+    path = config_path(spec)
+    c, sha = load_config(path, allow_candidate=True)
+    if "switch" not in c:
+        if require_switch:
+            raise SystemExit(f"--require-switch: {path} ({c['name']}) has no switch")
+        if not allow_candidate:
+            c, sha = load_config(path)
+        return c, sha, None, None
+    if str(spec) in CONFIG_ALIASES and canonical_sha256(c) != CANDIDATE_CONFIG_SHA256:
+        raise SystemExit(f"{path} is not the pinned candidate configuration (CANDIDATE_CONFIG_SHA256): an edited "
+                         "candidate file is refused")
+    switch = stacked_switch(store_factory(), c, store_spec)
+    if require_switch and not switch["on"]:
+        raise SystemExit(f"--require-switch: {path} ({c['name']}) is not switched on: {switch['reason']}")
+    if switch["on"] or allow_candidate:
+        return c, sha, switch, None
+    if str(spec) in CONFIG_ALIASES:
+        message = (f"{spec} ({c['name']}) is not switched on: {switch['reason']} ({switch['key']}). Falling back to the "
+                   f"official configuration ({DEFAULT_CONFIG}); the meaning guard stays on (it reads the plan only), and "
+                   "the finger filter, the vocabulary fixes and the NMM layer are off.")
+        print(message, file=sys.stderr, flush=True)
+        official, official_sha = load_config(DEFAULT_CONFIG)
+        return official, official_sha, None, dict(requested=str(spec), requested_name=c["name"], requested_path=str(path),
+                                                  requested_file_sha256=sha, switch=switch, message=message)
+    raise SystemExit(f"{path} ({c['name']}) is a candidate switched on only by the stacked verdict, which does not switch "
+                     f"it on: {switch['reason']}; --config rc0-candidate falls back to the official configuration, or "
+                     "give --allow-candidate to run it as an unswitched candidate (the record says so)")
 
 
 # ---- stores --------------------------------------------------------------------------------------------------------
@@ -255,6 +512,10 @@ class CachingStore:
 
     def exists(self, key):
         return self._path(key).exists() or self.inner.exists(key)
+
+    def list(self, prefix):
+        """The inner store's keys under ``prefix`` (never cached: a void marker written later must be seen)."""
+        return self.inner.list(prefix)
 
     def put(self, *a, **k):
         raise RuntimeError("read-only: rc_translate.py writes nothing to the store here")
@@ -358,12 +619,80 @@ def build_bundle(store, config: dict, config_sha: str, *, fit_store=None) -> dic
     draws = None
     if config["draw_consensus"]:
         draws = [cache_words(store, caches, config) for caches in config["draw_consensus"]["draws"]]
+    if "finger_filter" in config:
+        check_finger_verdict(store, config["finger_filter"])
+    expansion = gate_expansion(store, config["vocabulary_gate"], vocab) if "vocabulary_gate" in config else None
+    entries = fractions["entries"]
+    if expansion:                       # the admitted entries' cores take the pooled fraction (stacked_read.bundle)
+        entries = {k: v for k, v in entries.items() if k not in expansion["extra_vocab"]}
     bundle = dict(kind=BUNDLE_KIND, schema_version=1, config_name=config["name"], config_sha256=canonical_sha256(config),
                   config_file_sha256=config_sha, vocabulary=vocab, stage2_model=model,
-                  fractions=dict(entries=fractions["entries"], all=list(fractions["all"]), clips=fractions["clips"]),
+                  fractions=dict(entries=entries, all=list(fractions["all"]), clips=fractions["clips"]),
                   duration_model=duration, words=words, draws=draws)
+    if expansion:                       # only a V configuration's bundle has the key: the official bundle is unchanged
+        bundle["expansion"] = expansion
     bundle["sha256"] = bundle_body_sha256(bundle)
     return bundle
+
+
+def check_finger_verdict(store, f: dict) -> dict:
+    """W2(b)'s stored verdict, pinned by SHA-256: its declared read, not void, adopting the configured filter on the
+    configured base. Reads only those fields."""
+    v = f["verdict"]
+    verdict = pinned_json(store, v["key"], v["sha256"])
+    got = {k: verdict.get(k) for k in ("kind", "declared_rule_sha256", "adopted")}
+    if got != {k: v[k] for k in got} or verdict.get("void") is not False or verdict.get("base_arm") != v["base_arm"]:
+        raise SystemExit(f"{v['key']} does not adopt filter {v['adopted']} on {v['base_arm']} under the declared rule")
+    return verdict
+
+
+def gate_expansion(store, g: dict, vocab: dict) -> dict:
+    """V's selection options from the stored gate (``vocab_gate.expansion_options`` without spelling), pinned by
+    SHA-256: the free fixes (contractions, digits) on the gate's G1 targets and the admitted entries at the gate's
+    seconds. Refused: another object, a void gate or one with a void marker, a smoke, spelling allowed (this entry point
+    does not fingerspell), an admitted list that is not its own hash or overlaps the vocabulary."""
+    gate = pinned_json(store, g["key"], g["sha256"])
+    if gate.get("kind") != g["kind"] or gate.get("smoke") is not False or gate.get("void") is not False:
+        raise SystemExit(f"{g['key']} is not a stored, non-void gate measurement")
+    prefix = g["key"].rsplit("/", 1)[0]
+    if store.list(f"{prefix}/void/"):
+        raise SystemExit(f"{g['key']}: a void marker stands under {prefix}/void/: the gate is void")
+    if gate.get("spelling_allowed") is not False:
+        raise SystemExit(f"{g['key']} allows spelling: this entry point does not fingerspell")
+    admitted = gate["admitted"]
+    if canonical_sha256(admitted) != gate.get("admitted_sha256") or gate["admitted_sha256"] != g["admitted_sha256"]:
+        raise SystemExit(f"{g['key']}: the admitted entries are not the pinned list")
+    if set(admitted) & set(vocab):
+        raise SystemExit(f"{g['key']}: admitted entries already in the vocabulary: {sorted(set(admitted) & set(vocab))[:5]}")
+    return dict(gate_key=g["key"], gate_sha256=g["sha256"], contractions=True, digits=True,
+                fix_targets=sorted(gate["fix_targets"]), extra_vocab={k: float(s) for k, s in sorted(admitted.items())})
+
+
+def expansion_options(bundle: dict) -> dict | None:
+    """``round15_compose_eval.stage1_selection``'s ``expansion`` (``vocabulary_expansion.expanded_selection``'s options)
+    of a V bundle; None (the official selection) otherwise."""
+    e = bundle.get("expansion")
+    if not e:
+        return None
+    return dict(contractions=e["contractions"], digits=e["digits"], fix_targets=frozenset(e["fix_targets"]),
+                extra_vocab=dict(e["extra_vocab"]) or None)
+
+
+def vocabulary_of(bundle: dict) -> dict:
+    """Every entry's typical seconds: the vocabulary, and a V bundle's admitted entries (``stacked_read.resources``)."""
+    e = bundle.get("expansion")
+    return dict(bundle["vocabulary"], **e["extra_vocab"]) if e else bundle["vocabulary"]
+
+
+def plan_model(bundle: dict) -> dict:
+    """The stage-2 model the word plan reads: the model itself, or for a V bundle the model without annotated timing for
+    the admitted entries (a new entry's timing is its own: ``stacked_read.bundle``)."""
+    e = bundle.get("expansion")
+    m = bundle["stage2_model"]
+    if not e:
+        return m
+    return dict(m, timing=dict(m["timing"], annotated={k: v for k, v in m["timing"]["annotated"].items()
+                                                       if k not in e["extra_vocab"]}))
 
 
 def load_bundle(path: Path, config: dict) -> dict:
@@ -409,7 +738,7 @@ def plan_text(bundle: dict, text: str) -> dict:
     """The stage-1 selection of one sentence (the composition's own code path) and its coverage."""
     from round15_compose_eval import stage1_selection
     from signtranslator.generation.compositional import KEPT, normalise
-    details, words = stage1_selection([text], bundle["vocabulary"])
+    details, words = stage1_selection([text], bundle["vocabulary"], expansion_options(bundle))
     rows = details[0]
     kinds = {}
     for r in rows:
@@ -422,7 +751,7 @@ def plan_text(bundle: dict, text: str) -> dict:
 
 
 def word_seconds(bundle, entry) -> float:
-    return float(bundle["vocabulary"][entry])
+    return float(vocabulary_of(bundle)[entry])
 
 
 def load_word_state(store, key: str, sha: str):
@@ -439,9 +768,12 @@ def generation_recipe(config: dict, device: str, code_digest: str | None = None)
         from signtranslator.eval.provenance import code_digest as digest
         code_digest = digest()
     w = config["words"]
-    return dict({k: w[k] for k in sorted(w) if k != "caches"}, vocabulary=config["vocabulary"],
-                seeds="rerank_seeds(round20_lib.entry_seed(entry), samples)", device=device, torch=torch.__version__,
-                code_digest=code_digest)
+    recipe = dict({k: w[k] for k in sorted(w) if k != "caches"}, vocabulary=config["vocabulary"],
+                  seeds="rerank_seeds(round20_lib.entry_seed(entry), samples)", device=device, torch=torch.__version__,
+                  code_digest=code_digest)
+    if "vocabulary_gate" in config:     # an admitted entry's seconds come from the gate (official recipes: unchanged)
+        recipe["vocabulary_gate_sha256"] = config["vocabulary_gate"]["sha256"]
+    return recipe
 
 
 def generation_key(recipe: dict) -> str:
@@ -548,10 +880,10 @@ def compose(bundle: dict, config: dict, plan: dict, states: dict, text: str, *, 
     words = plan["entries"]
     if not words:
         raise ValueError("no word of this sentence is in the vocabulary: nothing to sign")
-    model, vocab = bundle["stage2_model"], bundle["vocabulary"]
+    model, vocab = bundle["stage2_model"], vocabulary_of(bundle)
     comp = config["composition"]
     margin = float(comp["core_margin"])
-    planned = r2.plan_words(words, model, vocab, rows=plan["selection"])
+    planned = r2.plan_words(words, plan_model(bundle), vocab, rows=plan["selection"])
     job = dict(mode="core_crossfade", words=list(words), generate=planned["generate"], targets=planned["targets"],
                weights=planned["weights"], block="matched")
     fractions = dict(entries={k: tuple(v) for k, v in bundle["fractions"]["entries"].items()},
@@ -874,12 +1206,17 @@ def trace_path(args) -> Path:
     return record_path(args).with_suffix(".meaning_trace.json")
 
 
-def meaning_guard(text: str, plan: dict, *, nmm: bool, path: Path) -> dict:
+def selector_name(bundle: dict) -> str:
+    """The word plan's selector as the meaning trace names it: ``official``, or V's expanded selection."""
+    return "official+contractions+digits+gated" if bundle.get("expansion") else "official"
+
+
+def meaning_guard(text: str, plan: dict, *, nmm: bool, path: Path, selector: str = "official") -> dict:
     """Trace the plan's meaning (``meaning_trace.meaning_trace``; with the NMM layer's scopes when ``nmm``), write the
     trace to ``path`` (never overwriting) and return the record's ``meaning_guard`` field."""
     from signtranslator.planning import meaning_trace as mt
     scopes = mt.nmm_scopes(text, plan["selection"], plan["entries"]) if nmm and plan["entries"] else None
-    trace = mt.meaning_trace(text, plan["selection"], scopes=scopes, selector="official")
+    trace = mt.meaning_trace(text, plan["selection"], scopes=scopes, selector=selector)
     payload = (json.dumps(trace, indent=1, sort_keys=True) + "\n").encode()
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "xb") as f:
@@ -900,26 +1237,42 @@ def record_path(args) -> Path:
 
 def translate(args) -> dict:
     clock = {"start": time.time()}
-    config, config_sha = load_config(args.config, allow_candidate=args.allow_candidate)
+    config, config_sha, switch, fallback = load_switched(args.config, allow_candidate=args.allow_candidate,
+                                                         store_factory=lambda: open_store(args.store, Path(args.work_dir)),
+                                                         store_spec=args.store,
+                                                         require_switch=getattr(args, "require_switch", False))
     rec = dict(kind=RECORD_KIND, schema_version=1, notice=NOTICE, created_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-               text=args.text, config=dict(path=str(args.config), name=config["name"], status=effective_status(config),
+               text=args.text, config=dict(path=str(DEFAULT_CONFIG if fallback else config_path(args.config)),
+                                            name=config["name"], status=effective_status(config),
                                             declared_status=config["status"],
                                             file_sha256=config_sha, sha256=canonical_sha256(config), settings=config),
                models=model_ids(config, None), provenance=provenance())
+    if str(args.config) in CONFIG_ALIASES:
+        rec["config"]["requested"] = str(args.config)
+    if switch is not None:
+        rec["config"]["switch"] = switch
+    if fallback is not None:
+        rec["config"]["fallback"] = fallback
+        rec["warnings"] = [f"fallback: {fallback['message']}"]
     if not is_official(config):
-        rec["warnings"] = [f"candidate configuration {config['name']}: not adopted by a declared read"
+        rec["warnings"] = [f"candidate configuration {config['name']}: switched on by the stacked verdict "
+                           f"({switch['key']}, sha256 {switch['sha256']})" if switch and switch["on"] else
+                           f"candidate configuration {config['name']}: not adopted by a declared read"
                            + (" (it says official, but is not the pinned official configuration)"
-                              if config["status"] == "official" else "")]
+                              if config["status"] == "official" else "")
+                           + (f"; the stacked verdict does not switch it on ({switch['reason']})" if switch else "")]
     work_dir = Path(args.work_dir)
     out_state = Path(args.state_out) if args.state_out else Path(args.out).with_suffix(".state.npz")
-    nmm = bool(getattr(args, "nmm", False))
+    texted = not args.from_state                     # components that read the English need the text
+    nmm = bool(getattr(args, "nmm", False)) or (texted and bool((config.get("nmm") or {}).get("on")))
     if nmm:
         rec["nmm"] = dict(nmm_settings(), on=True)
         recipe = output_recipe(config, True)
         rec.update(output_recipe=recipe, output_recipe_sha256=canonical_sha256(recipe))
         rec.setdefault("warnings", []).append("--nmm: non-manual markers drawn after composition; this state is not the "
                                               "official export's (reports/nmm_layer.md)")
-    guard = bool(getattr(args, "meaning_guard", False))
+    guard = bool(getattr(args, "meaning_guard", False)) or (texted and (bool((config.get("meaning_guard") or {}).get("on"))
+                                                                         or fallback is not None))
     for path in (out_state, record_path(args), *((Path(args.out),) if args.out else ()),
                  *((baseline_path(out_state),) if nmm or getattr(args, "explicit_face_baseline", False) else ()),
                  *((trace_path(args),) if guard else ())):
@@ -952,10 +1305,12 @@ def translate(args) -> dict:
         rec["selection"] = dict(tokens=plan["tokens"], rows=plan["selection"], entries=plan["entries"],
                                 kinds=plan["kinds"], content_tokens=plan["content_tokens"],
                                 content_tokens_covered=plan["content_tokens_covered"],
-                                unmatched=[" ".join(r["tokens"]) for r in plan["selection"] if r["kind"] == "unmatched"])
+                                unmatched=[" ".join(r["tokens"]) or r.get("part", "") for r in plan["selection"]
+                                           if r["kind"] == "unmatched"])
         seconds["plan"] = round(time.time() - t, 3)
         if guard:                                     # reads the plan only: nothing downstream changes
-            rec["meaning_guard"] = meaning_guard(args.text, plan, nmm=nmm, path=trace_path(args))
+            rec["meaning_guard"] = meaning_guard(args.text, plan, nmm=nmm, path=trace_path(args),
+                                                 selector=selector_name(bundle))
             if not rec["meaning_guard"]["complete"]:
                 print(f"meaning guard: {rec['meaning_guard']['summary']}", file=sys.stderr, flush=True)
             if rec["meaning_guard"]["status"] == "incomplete":
@@ -966,6 +1321,7 @@ def translate(args) -> dict:
         if not plan["entries"]:
             rec.update(empty=True, timing_seconds=seconds)
             _write_record(rec, record_path(args))
+            print(output_line(rec), flush=True)
             raise SystemExit("no word of this sentence is in the vocabulary: nothing to sign (record written)")
         t = time.time()
         sid = args.sample_id or sample_id_for(config, args.text)
@@ -998,6 +1354,14 @@ def translate(args) -> dict:
                            weight_sources=frame_plan["weight_sources"],
                            **({"squeeze_cap": frame_plan["squeeze_cap"]} if "squeeze_cap" in frame_plan else {}))
         rec["sample_id"] = sid
+        if "finger_filter" in config:                 # F: the composed state's finger channels (stacked_read.compose_forms)
+            from signtranslator.generation.composition_v2 import finger_filter_state
+            f = config["finger_filter"]
+            t = time.time()
+            state = finger_filter_state(state, f["hz"], order=f["order"])
+            seconds["finger_filter"] = round(time.time() - t, 3)
+            rec["finger_filter"] = dict(hz=f["hz"], order=f["order"], adopted=f["verdict"]["adopted"],
+                                        verdict=dict(key=f["verdict"]["key"], sha256=f["verdict"]["sha256"]))
         if nmm:                                       # after compose (either branch), before the state is saved
             from signtranslator.grammar.nmm_layer import apply_nmm
             t = time.time()
@@ -1032,13 +1396,29 @@ def translate(args) -> dict:
         seconds["render"] = round(time.time() - t, 2)
         rec["video"] = dict(path=str(args.out), sha256=hashlib.sha256(Path(args.out).read_bytes()).hexdigest(),
                             render_dir=str(render_dir), **render_summary(verification))
+        if "meaning_guard" in rec:                   # the renderer draws no caption card (docs/AVATAR_RENDER.md)
+            rec["video"]["meaning_label"] = dict(status=rec["meaning_guard"]["status"], where="record only",
+                                                 why="the avatar renderer has no caption or title card")
         if not args.keep_frames:
             shutil.rmtree(render_dir / "frames", ignore_errors=True)
             shutil.rmtree(render_dir / "rerender", ignore_errors=True)
     seconds["total"] = round(time.time() - clock["start"], 2)
     rec["timing_seconds"] = seconds
     _write_record(rec, record_path(args))
+    print(output_line(rec), flush=True)
     return rec
+
+
+def output_line(rec: dict) -> str:
+    """The line printed for each request after the record's path: the output (video, else state) and the meaning
+    trace's summary beside it: COMPLETE, UNCERTAIN or INCOMPLETE and the items missing (``meaning_trace.describe``)."""
+    out = (rec.get("video") or {}).get("path") or (rec.get("state") or {}).get("path") or "(no output: nothing to sign)"
+    g = rec.get("meaning_guard")
+    if g is None:
+        meaning = "not traced (--meaning-guard off)" if rec.get("mode") == "translate" else "not traced (--from-state)"
+    else:
+        meaning = g["summary"]
+    return f"{out}\tmeaning: {meaning}"
 
 
 def _write_record(rec: dict, path: Path) -> None:
@@ -1053,7 +1433,7 @@ def _write_record(rec: dict, path: Path) -> None:
 def verify(args) -> dict:
     """Rebuild the stored official export's states (D20 rater rows, read in memory only: nothing is rendered, written or
     printed but counts) and compare their SHA-256. Official configuration only."""
-    config, config_sha = load_config(args.config)
+    config, config_sha = load_config(config_path(args.config))
     if not is_official(config) or config["draw_consensus"]:
         raise SystemExit("verify compares the pinned official configuration with its stored export")
     store = open_store(args.store, Path(args.work_dir))
@@ -1103,6 +1483,8 @@ def parse_args(argv=None):
     t.add_argument("--device", default="cpu", choices=("cpu",), help="where missing words are generated (MPS: the prior "
                    "loads float64 buffers MPS refuses)")
     t.add_argument("--allow-candidate", action="store_true", help="run a configuration not adopted by a declared read")
+    t.add_argument("--require-switch", action="store_true", help="a switched candidate (rc0-candidate) must be switched "
+                   "on by the stored stacked verdict: exit non-zero instead of falling back to the official configuration")
     t.add_argument("--sample-id", help=argparse.SUPPRESS)
     t.add_argument("--blender", default=str(DEFAULT_BLENDER))
     t.add_argument("--nice", type=int, default=10, help="niceness of the render process (0: none)")
@@ -1120,7 +1502,9 @@ def parse_args(argv=None):
     v = sub.add_parser("verify", help="rebuild stored official states and compare their hashes")
     v.add_argument("--count", type=int, default=20)
     for q in (t, b, v):
-        q.add_argument("--config", default=str(DEFAULT_CONFIG))
+        q.add_argument("--config", default=str(DEFAULT_CONFIG), help="a configuration file, or a name: rc0-official, or "
+                       "rc0-candidate (configs/rc0/candidate_v1.json, run only when the stored stacked verdict switches it "
+                       "on; otherwise translate falls back to the official configuration with a message)")
         q.add_argument("--work-dir", type=Path, default=DEFAULT_WORK_DIR)
         q.add_argument("--store", default="r2", help="r2 (R2_* environment) or dir:/path")
         if q is not b:
@@ -1156,7 +1540,7 @@ def main(argv=None) -> int:
     if args.command == "translate":
         translate(args)
     elif args.command == "build-bundle":
-        config, config_sha = load_config(args.config, allow_candidate=True)
+        config, config_sha = load_config(config_path(args.config), allow_candidate=True)
         out = Path(args.out)
         if out.exists():
             raise SystemExit(f"{out} exists: refusing to overwrite")

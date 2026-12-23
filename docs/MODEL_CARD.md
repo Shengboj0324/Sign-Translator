@@ -1,8 +1,26 @@
 # Model card: Sign-Translator release candidate 0 (RC0)
 
+> **DRAFT for RC0 v1 (2026-12-23).** The headline numbers of the candidate configuration are **TBD**: they come from
+> the stacked read's stored verdict (`round20/stacked-read/verdict.json`, rule `reports/stacked_read_rule.md`), which
+> has not been read for this card. Every **TBD** below is filled from that verdict only, after it is stored, and the
+> candidate is described as RC0's form only if that verdict adopts it.
+
 **Status: research release candidate, not a translator.** No Deaf reader has evaluated any output. Every score below
-comes from automatic instruments, which can't judge comprehension or ASL grammar. The training data are held under
-research-only or non-commercial terms, and the weights are not released.
+comes from automatic instruments, which can't judge comprehension or ASL grammar, and the instruments disagree with each
+other (section 5). The training data are held under research-only or non-commercial terms, and the weights are not
+publicly releasable (section 3).
+
+## RC0 at a glance
+
+| | |
+|---|---|
+| Realistic score (official form, predicted timing) | **2.03 BLEU** on v1, mean of 24 fresh D20 draws, against **2.85** for real one-camera signing on the same set (section 5) |
+| Stacked candidate's headline (official + F + V) | **TBD** from the stacked verdict: likelihood margin over blank, stacked minus official, with its 95% interval; both forms' margins; "superior" only if the verdict says so |
+| Is the candidate RC0's form? | **TBD**: yes only if the stacked verdict is not void and adopts `B+F+V` |
+| Negation | The official word plan drops the negation of every *n't* contraction; the candidate's contractions fix keeps it, and the meaning guard labels what is still lost (section 6) |
+| Modality | Still missing in about 60% of modal uses on training text, with or without the fix (section 6) |
+| Deaf evaluation | **None yet.** Comprehension, naturalness and grammar are unmeasured |
+| Weights | Not publicly releasable as trained (licence audit, section 3) |
 
 Every number in this card is copied from a recorded read. The source is named beside it: a section of
 [`NEXT_PHASE_PLAN.md`](NEXT_PHASE_PLAN.md) (by its heading and time), a committed report in `reports/`, or the
@@ -38,6 +56,24 @@ avatar. It writes a JSON record with the configuration, its hashes, the model id
 4. **Avatar.** The motion is retargeted onto a MakeHuman rig and rendered headless in Blender (EEVEE, 768 px, one fixed
    front camera). See [`AVATAR_RENDER.md`](AVATAR_RENDER.md).
 
+5. **RC0 candidate v1** (`--config rc0-candidate`, `configs/rc0/candidate_v1.json`; section 8): the official form
+   plus four components, each pinned to the stored verdict or module version it comes from.
+   - **F, finger filter E:** a 5 Hz, 4th-order zero-phase low-pass on the composed state's finger channels only.
+     W2(b)'s declared read adopted it on the official base (R2 `round20/w2b-fingers/verdict.json`): finger speed 0.67×
+     [0.66, 0.68], likelihood over blank +0.0037 (adjusted lower bound +0.0013), spotting -0.0016 (guard passed),
+     two-view finger agreement 1.5% to 4.1%.
+   - **V, vocabulary free fixes:** contractions (*don't* to DO NOT, keeping NOT), digits (*3* to THREE) on the gate's
+     404 recognised targets, and the 17 entries the recognition gate admitted (R2 `round20/vocab-gate/gate.json`). The
+     gate refused fingerspelling (6 of 26 letters passed), so no names are spelled. Every official word is kept, in order.
+   - **Meaning guard** (`signtranslator/planning/meaning_trace.py`): traces negation, modality, questions, numbers and
+     units, names and pronoun roles from the English to the word plan and the NMM layer's scopes. If a negation, modal or
+     number is missing, or a negation was added, the output is labelled **incomplete** (section 6).
+   - **NMM layer v2** (`reports/nmm_layer.md`): a negation headshake and lowered brows, the wh furrow and the yes/no
+     raise, timed from How2Sign measurements. No automatic instrument reads face or head channels, so only Deaf raters
+     can judge it.
+   The candidate runs only when the stacked verdict switches it on. Until then `--config rc0-candidate` falls back to
+   the official form (with the meaning guard on, which changes only the record) and says so.
+
 This is the **official composition form**: W14b, best of 16, decoder gains on, margin 0.1, predicted timing (plan,
 "Rater read 1: tool fixes and the official arm's export", 2026-11-02 21:17 UTC). The entry point rebuilds all 260 of
 the stored official rater-export states bit for bit (`rc_translate.py verify --count 260`: 260 of 260 identical
@@ -46,9 +82,11 @@ SHA-256).
 ## 2. What it does not do
 
 - **It doesn't produce ASL grammar.** Signs follow English word order. There is no topicalisation, no spatial reference
-  (loci), no classifiers, no role shift, and no grammatical facial expression. Word-for-word English order isn't ASL.
-- **It doesn't sign words outside its vocabulary.** Unknown words are silently dropped, and so are most pronouns ("I",
-  "you", "it"), names and numbers. There is no fingerspelling.
+  (loci), no classifiers and no role shift. The official form has no grammatical facial expression; the candidate's NMM
+  layer adds only a negation headshake and question brows. Word-for-word English order isn't ASL.
+- **It doesn't sign words outside its vocabulary.** Unknown words are dropped, and so are most pronouns ("I", "you",
+  "it") and names. The official form also drops digits and *n't*; the candidate signs digits and NOT. There is no
+  fingerspelling. With the meaning guard on, a dropped negation, modal or number is reported instead of passing silently.
 - **It doesn't handle speech, more than one sentence of context, or ASL-to-English.**
 - **It isn't evaluated by people.** Comprehension, naturalness and correctness are all unknown.
 - **It isn't for communication.** Don't use it in place of an interpreter, or for medical, legal, emergency, educational
@@ -71,7 +109,15 @@ section 5). The corpora, their use here, and their terms:
 | 2M-Flores-ASL | Held-out instrument domain only | CC BY-SA 4.0, as its manifest records it (`reports/instrument_v2_dev.md`, line 133) | Share-alike |
 
 **Plainly:** this system rests on research-only and non-commercial data. The weights are **not released**, and the code
-is Apache-2.0. Video of real people stays in private storage and is never redistributed. The demo videos show only the
+is Apache-2.0.
+
+**The weights are not publicly releasable as trained** (`reports/release_licence_audit.md`, 2026-12-20). A public build
+limited to How2Sign and ASLLRP data cannot ship the official path. Tokenizer d2 holds YouTube-ASL for 151.2 of its 190.3
+training hours. Generator W14b and its text encoder hold YouTube-ASL for 151.2 of 202.7 hours, plus Sem-Lex and WLASL.
+Recogniser v3d, which picks each word's best of 16 and gates V's admitted words, was trained mostly on ASL Citizen,
+Sem-Lex and WLASL. A clean retrain is estimated at 90–130 L40S hours ($80–140), with a large, unmeasured quality risk.
+Weight release is deferred to the owner's consent decision. RC0 is a research release of code, documentation,
+evaluation and avatar demos. Video of real people stays in private storage and is never redistributed. The demo videos show only the
 rendered avatar. Their English sentences come from How2Sign (CC BY-NC 4.0), or were written for the demo.
 
 ## 4. How it is measured
@@ -111,6 +157,51 @@ its first draw alone (plan, "A3 generated, top 10: passes its rule", 2026-11-01 
 [1.615, 2.359] at predicted length on D20, against 2.328 at true length (README section 1 and section 7.2). C20 has **not** been read at predicted timing. Predicted lengths
 run 1.198× the true length, pooled (`reports/phase3_research.md`).
 
+**The realistic score: predicted timing, many draws.** The number a deployed system would get is the official form at
+predicted timing. Averaged over **24 fresh D20 word draws** it reads **2.03 BLEU** on v1 (2.025, draw SD 0.175, range
+1.74–2.35). Real **one-camera** signing on the same 500 sentences reads **2.85** [2.37, 3.35]. Real two-camera signing
+reads 4.49 (`reports/gap_ledger_draft.md`, from the W5 verdict `round20/w5-variants/w5-verdict.json`,
+`arms.official.bleu_per_draw`). The C20 table above is true length on one draw; it is kept as the declared M1 read, not as
+the deployable number. On likelihood, composition already equals real one-camera signing (still-margin 0.396 against
+0.395). The remaining gap is in BLEU, which means which words come through.
+
+**The candidate's headline: TBD.** The stacked read (official + F + V, 359 FLORES-200 dev sentences no instrument had
+read, 32 fresh draws; `reports/stacked_read_rule.md`) reports, for RC0:
+
+| Stacked read, instrument v1, predicted timing | Value |
+|---|---|
+| Likelihood margin over blank, stacked minus official | **TBD** [TBD, TBD] |
+| Official form's margin over blank | **TBD** [TBD, TBD] |
+| Stacked form's margin over blank | **TBD** [TBD, TBD] |
+| Guards: BLEU, spotting, sentence-specific margin, wrist floor | **TBD** (pass/fail each) |
+| Content-word coverage, stacked minus official (text only) | **TBD** |
+| Verdict | **TBD**: adopted `B+F+V` (non-inferior / superior), not adopted, or void |
+
+These are FLORES (Wikinews, Wikivoyage, Wikibooks) sentences, outside How2Sign's domain. BLEU there is expected near the
+floor for every form, and coverage is lower (47.6% of content tokens, against 57.7% on D20), so the margins are not
+comparable with the D20 or C20 figures above.
+
+**The automatic readers disagree** (an interpretation of a void read). The U1 joint reader (v1's parent fine-tuned on
+How2Sign c02/c04 with both camera paths; R2 `round20/u1-joint-fit/report.json`) is **void by its own competence gate**:
+on likelihood it ranks real signing below blank on both paths (one-camera -0.033, two-camera -0.043 nats), although its
+BLEU over blank is +2.0 and +2.3. Its label is withheld. Read only as interpretation, the readers do not agree on what the
+generated output is worth. The generated column is the official form at predicted timing on **W5's draws 9–16 only
+(8 draws)**, not the 24-draw mean above. The real column is each reader's own score for real one-camera signing on the
+same D20 sentences. The parent's **2.03** there is a coincidence of digits: it is not the realistic 2.03 above, which is
+v1 reading the generated official form over 24 draws.
+
+| Reader | Generated (official form, W5 draws 9–16, 8 draws) | Real one-camera, as this reader reads it | Two-camera minus one-camera, real |
+|---|---|---|---|
+| v1 (the declared instrument) | 2.10 | 2.85 | +1.64 |
+| v1's parent | 3.07 | 2.03 | +0.10 [-0.53, +0.76] |
+| One-camera mirror | 3.57 | 4.72 | -1.12 |
+| U1 joint reader (void) | 3.77 | 3.81 | +0.31 [-0.28, +0.91] |
+
+So v1 puts generated output below real one-camera signing, its parent puts it above, and the joint reader puts it level.
+Most of v1's two-camera advantage looks like v1's own fit, not content. All of these readers carry an English caption
+prior and may favour English-order, clean, isolated signs. **"Generated reads close to real" is not evidence that people
+understand it.**
+
 **Limits of these numbers:**
 - **English word order carries about half the margin.** On D20, shuffling the words takes composition from 2.40 to 2.01
   BLEU. That removes 46% [30, 62] of its lead over blank, and about 60% on clips v1 never saw. All three instruments
@@ -138,8 +229,30 @@ run 1.198× the true length, pooled (`reports/phase3_research.md`).
 
 - **Dropped words change the meaning.** Pronouns, names, numbers and most rare words disappear. In the demo set, "You can
   find it almost anywhere." keeps only *can, find*.
-- **Negation can vanish.** A negation word outside the vocabulary is dropped without warning. Recovery of negation is
-  untested.
+- **Negation: dropped by the official plan, restored by the candidate, and still unjudged.** The official word plan
+  keeps only vocabulary entries, so the negation of a contraction disappears: "I don't have money" becomes MONEY, and "I
+  can't go" and "I won't go" become GO. On 26,286 How2Sign training sentences (signer groups c02 and c04 only;
+  `reports/meaning_trace_c02_c04.json`), the official plan loses 2,106 of 4,422 negations, and all 1,878 sentences with
+  an *n't* lose one. With the contractions fix, none of those sentences loses its negation (22 negations missing
+  elsewhere, 202 uncertain). With the NMM layer the headshake can also carry a negation. Whether a signer reads the
+  result as negated is untested.
+- **How these training-text figures were measured.** The figures for the fixes in this section (negation, modality,
+  incomplete share) apply the contractions and digits fixes in full: every contraction part and number word the
+  vocabulary holds may be signed. The candidate limits them to the gate's 404 recognised targets and adds its 17 gated
+  words, so its own figures may differ slightly. They have not been measured on training text.
+- **Known issue: suggestions signed with NOT.** The contractions fix has no scope. A suggestion such as "Why don't you
+  sit down?" becomes WHY NOT SIT DOWN, and "Why not …?" keeps its NOT, so English that suggests is signed as a negation.
+  With the NMM layer on, such a sentence may also get a negation headshake. The meaning guard flags the *n't* case as a
+  conflict and labels the output incomplete. RC0 v1 keeps this behaviour as measured. The fix is planned for meaning
+  trace v2 and candidate v2.
+- **Modality is still missing in about 60% of modal uses.** On the same training text, 5,871 of 9,685 modal uses (61%)
+  are missing in the official plan and 5,669 (59%) with the fixes. *Have to* is all stop words, and *will*, *could*, *may*
+  and *might* are not in the vocabulary. Modal fixes need vocabulary or a construction, which RC0 doesn't have.
+- **The meaning guard is a rule-based check, not a reader.** It labels **18.5%** of those training sentences incomplete
+  under the official plan, and **11.6%** with the full contractions and digits fixes (not limited to the gate's targets). Its English rules have not been checked
+  by signers. Names and pronouns are traced but are not critical, so a dropped name ("Chicago") does not make an output
+  incomplete. The renderer has no caption card, so the incomplete label is in the record and in the printed line beside
+  the video, not in the video.
 - **English order.** A signer may not follow word-for-word English, and nobody has checked.
 - **Too fast, with abrupt joins.** Wrists move about twice real speed, and the 4-frame crossfades between words can look
   abrupt.
@@ -192,11 +305,36 @@ What `configs/rc0/official.json` pins, and when each pin is checked:
 | Avatar settings without code and library versions (`f66db03e…`) and the Blender version | SHA-256 and exact string | Before every render |
 | The full render settings hash, code and libraries included (with `--nmm`, also the face baseline file's hash) | Read before the render | The render's own record must equal it, or no video is copied |
 
+**RC0 candidate v1** (`configs/rc0/candidate_v1.json`, `--config rc0-candidate`) keeps every pin above unchanged,
+and the code refuses it if any base field differs from `official.json`. It adds components that `official.json` does not
+have, so the official hash is unchanged:
+
+| Component | Provenance pinned in the configuration | Checked |
+|---|---|---|
+| `finger_filter` (F: E, 5 Hz, order 4) | W2(b) verdict key, SHA-256 `7309f0d4…`, declared rule `f83f419c…`, adopted E on official | Bundle build: the stored verdict must match, not void, adopt E on official |
+| `vocabulary_gate` (V: contractions, digits, gated words; no spelling) | Gate key, SHA-256 `cbbde609…`, admitted list `7eaba69b…` (17 entries) | Bundle build: not void, no void marker, spelling refused, admitted list hash, no overlap with r10 |
+| `meaning_guard` (on) | `meaning-trace-v1`, merged at `6dd8e6f` | Load: the code's version must match |
+| `nmm` (on) | `nmm-layer-v2`, parameters `7d01cfa7…` | Load: the code's version and parameters must match |
+| `switch` | Stacked verdict key, rule `0477f887…`, base official, levers F and V | Every run, before anything is written |
+
+**The switch.** The candidate runs only if the stored stacked verdict exists, is the declared rule's, is not void,
+included F and V, adopted `B+F+V` as RC0's form on the official base, and planned from the same W2(b) and gate objects the
+configuration pins. Only those fields are read, never a score. The verdict's key, kind and rule SHA-256 are pinned in the
+code, and so is the candidate file's own canonical hash (`CANDIDATE_CONFIG_SHA256`, `6a1dcc80…`): an edited candidate
+file is refused. The verdict is read from R2 only, straight from the store rather than a local cached copy, and any void
+marker under the stacked read's `void/` switches it off. Its own SHA-256 is to be pinned once it lands. Otherwise
+`--config rc0-candidate` falls back to `official.json`, prints why, and records `config.fallback`; with
+`--require-switch` it exits non-zero instead. Named by its path, the candidate is refused without `--allow-candidate`.
+
 Coming changes plug in by configuration, once a declared read adopts them:
 - **W5's slower-wrist variants** (word core margin 0, optionally a core squeeze cap of 1.5 or 1.25) are in
-  `configs/rc0/candidates/`. They run only with `--allow-candidate`, and the record says so.
+  `configs/rc0/candidates/`. They run only with `--allow-candidate`, and the record says so. W5's declared read adopted
+  none of them: they bring the wrists inside the real-signer span (1.47, 1.39, 1.32 against the official 1.79; span
+  0.86–1.55), but cost v1 about 0.01 nats and recogniser v2 3–5 spotting points (`round20/w5-variants/w5-verdict.json`).
+  Only Deaf raters can say which matters more.
 - **Draw consensus** (`draw_consensus`: one cache list per draw) keeps the draw nearest the others, as phase 3's lever 2
-  measured it.
+  measured it. Its declared re-read was unresolved (+0.017 nats, lower bound +0.0016 against a bar of +0.010), so it is
+  not in the candidate.
 - **The vocabulary extension with fingerspelling** is on a separate branch and not merged. A configuration that names
   it is refused.
 
