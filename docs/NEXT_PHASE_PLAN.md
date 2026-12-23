@@ -7214,16 +7214,27 @@ It also records conflicts: a negation sign or headshake added to a suggestion or
 
 **The guard** marks a result `incomplete` when a critical item is missing or a conflict exists. Critical items are every negation, every number and unit, and every modal except future and conditional. `rc_translate.py --meaning-guard` (off by default) writes `<record>.meaning_trace.json`. On an incomplete result it sets `incomplete: true` and a warning in the record and prints the verdict. The plan, the state and the render are unchanged; a test checks this byte for byte.
 
-**Diagnostic** (`scripts/meaning_trace_report.py`; `reports/meaning_trace_c02_c04.json`, counts only). It covers 26,286 distinct How2Sign train texts of signer groups c02 and c04, with no evaluation text, on the r10 vocabulary.
+**Review fixes (independent review: GO WITH FIXES; applied 2026-12-22 23:29 UTC, after rebasing onto 0537660).**
+- A headshake now realises only the negation whose trigger started it. A second negation inside a merged headshake is missing.
+- A headshake moved onto another sign (`nearest_after` or `nearest_before`) counts as uncertain.
+- "Why don't you/we" counts as a suggestion only before a verb on a suggestion-verb allowlist. Otherwise ("Why don't you like it?") the n't stays a negation, at best uncertain.
+- A suggestion signed as a plain negation becomes critical and missing.
+- "Had better" and "'d better" count as critical advice.
+- These count as quantities: "a couple (of)", dozens, hundreds, thousands and millions.
+- These are no longer counted: "can't help but", "couldn't care less", "has to do with", and generic "one".
+- Hardly, barely, few and little are negative-polarity items: not critical, uncertain unless signed.
+- New tests kill the surviving mutants.
+
+**Diagnostic** (`scripts/meaning_trace_report.py`; `reports/meaning_trace_c02_c04.json`, counts only, regenerated after the fixes). It covers 26,286 distinct How2Sign train texts of signer groups c02 and c04, with no evaluation text, on the r10 vocabulary.
 
 | Measure | Official | Official + NMM | Contractions | Contractions + digits |
 |---|---|---|---|---|
-| Negations missing (of 4,382) | 2,105 | 19 | 22 | 22 |
-| Negations uncertain | 21 | 347 | 192 | 192 |
-| n't sentences with a negation lost (of 1,877) | 1,877 | 9 | 0 | 0 |
-| Modal items missing (of 9,699) | 5,885 | 5,885 | 5,683 | 5,683 |
-| Number and unit items missing (of 7,803) | 2,109 | 2,109 | 2,109 | 1,225 |
-| Sentences incomplete | 4,839 (18.4%) | 3,480 | 3,355 | 3,030 |
-| Conflicts | 0 | 2 | 11 | 11 |
+| Negations missing (of 4,422; 39 negative-polarity) | 2,106 | 78 | 22 | 22 |
+| Negations uncertain | 30 | 482 | 202 | 202 |
+| n't sentences with a negation lost (of 1,878) | 1,878 | 66 | 0 | 0 |
+| Modal items missing (of 9,685) | 5,871 | 5,871 | 5,669 | 5,669 |
+| Number and unit items missing (of 7,864) | 2,153 | 2,153 | 2,153 | 1,269 |
+| Sentences incomplete | 4,869 (18.5%) | 3,541 | 3,384 | 3,060 |
+| Conflicts | 0 | 1 | 10 | 10 |
 
 Modality stays the main loss: "have to" consists only of stop words, and will, could, may and might are not in r10. These counts are rule-based and unvalidated: no Deaf reader has judged them.

@@ -397,3 +397,116 @@ def test_a_contracted_pronoun_does_not_sign_its_modal():
     t = contractions("We'll go", {"we": 1., "go": 1.})
     assert entries(t) == ["we", "go"]
     assert one(t, "modality")["state"] == "missing" and one(t, "pronoun")["state"] == "realized"
+
+
+# ---- review fixes (independent review, 2026-12-22) ------------------------------------------------------------------
+
+REVIEW = dict(VOCAB, **{w: 1. for w in ("say", "know", "here", "said", "stop", "like", "care", "help", "laugh",
+                                        "better", "people", "flour", "smile")})
+
+
+@pytest.mark.parametrize("text, lost", [("I didn't say he doesn't go.", "doesn't"),
+                                        ("He doesn't know she isn't here", "isn't"),
+                                        ("I never said he didn't go", "didn't")])
+def test_a_headshake_realises_only_the_negation_that_started_it(text, lost):
+    t = with_nmm(text, REVIEW)
+    negs = {g["text"]: g for g in of_type(t, "negation")}
+    assert len(negs) == 2 and negs[lost]["state"] == "missing"
+    assert "another negation's headshake" in negs[lost]["evidence"][0]["note"]
+    first = next(g for g in negs.values() if g["text"] != lost)
+    assert first["state"] == "realized" and first["channels"] == ["nmm"]
+    assert t["guard"]["status"] == "incomplete"
+
+
+def test_a_moved_headshake_is_uncertain():
+    t = with_nmm("Don't stop, don't go.", {"go": 1.})          # the first clause keeps no sign: its shake moves onto GO
+    first, second = of_type(t, "negation")
+    assert first["state"] == "uncertain" and first["evidence"][0]["placement"] == "nearest_after"
+    assert second["state"] == "realized"
+
+
+def test_a_headshake_needs_a_kept_sign_and_its_own_trigger():
+    plan = [dict(index=0, entry="go", lo=2, hi=2, kind="exact", via="x", part=None, channel="manual")]
+    trig = dict(marker="negation", lo=1, hi=2, sentence=0, trigger=1, placement="scope")
+    text = "I don't go"
+    assert one(mt.meaning_trace(text, plan=plan, scopes=[dict(trig, words=[0])]), "negation")["state"] == "realized"
+    assert one(mt.meaning_trace(text, plan=plan, scopes=[dict(trig, words=[])]), "negation")["state"] == "missing"
+    assert one(mt.meaning_trace(text, plan=plan, scopes=[dict(trig, words=[0], trigger=0)]), "negation")["state"] == \
+        "missing"
+    yes_no = dict(trig, marker="yes_no", trigger=None, words=[0])
+    assert one(mt.meaning_trace(text, plan=plan, scopes=[yes_no]), "negation")["state"] == "missing"
+
+
+def test_an_unrelated_not_elsewhere_does_not_realise_a_negation():
+    text = "I don't go, not now"
+    plan = [dict(index=0, entry="go", lo=2, hi=2, kind="exact", via="x", part=None, channel="manual"),
+            dict(index=1, entry="not", lo=3, hi=3, kind="exact", via="x", part=None, channel="manual")]
+    t = mt.meaning_trace(text, plan=plan)
+    states = {g["text"]: g["state"] for g in of_type(t, "negation")}
+    assert states == {"don't": "missing", "not": "realized"} and t["guard"]["status"] == "incomplete"
+
+
+def test_tag_questions_are_excluded_from_negation():
+    t = contractions("You like it, don't you?", REVIEW)
+    assert not of_type(t, "negation") and one(t, "question", "tag")
+    assert [c["reason"] for c in t["conflicts"]] == ["question_auxiliary"] and t["guard"]["status"] == "incomplete"
+
+
+def test_why_dont_you_with_another_verb_is_an_uncertain_negation():
+    t = official("Why don't you like it?", REVIEW)
+    g = one(t, "negation")
+    assert g["ambiguous"] == "suggestion_or_negative_question" and g["state"] == "missing"
+    assert not of_type(t, "question", "suggestion") and one(t, "question", "wh")
+    assert t["guard"]["status"] == "incomplete"
+    c = contractions("Why don't you like it?", REVIEW)
+    assert one(c, "negation")["state"] == "uncertain" and not c["conflicts"]
+    s = official("Why don't you just try it?", dict(REVIEW, try_=1.))
+    assert one(s, "question", "suggestion") and not of_type(s, "negation")
+    assert official("Why don't we", REVIEW)["items"][0]["type"] == "negation"   # no verb: not a known suggestion
+
+
+def test_a_suggestion_signed_as_negation_is_critical_and_missing():
+    c = contractions("Why don't you go", VOCAB)
+    s = one(c, "question", "suggestion")
+    assert s["critical"] and s["state"] == "missing" and s in mt.critical_missing(c)
+    assert not one(official("Why don't you go", VOCAB), "question", "suggestion")["critical"]
+
+
+@pytest.mark.parametrize("text, modal", [("You'd better go", "you'd better"), ("You had better go", "had better")])
+def test_had_better_is_critical_advice(text, modal):
+    m = one(official(text, REVIEW), "modality")
+    assert (m["modal"], m["concept"], m["critical"]) == (modal, "advice", True)
+    assert m["state"] == "uncertain"                  # BETTER is signed, but it is not a sign of advice
+    assert one(official(text, VOCAB), "modality")["state"] == "missing"
+
+
+def test_quantities():
+    got = [(n["subtype"], n["text"]) for n in of_type(official(
+        "Add a couple eggs, a couple of cups, dozens of them, hundreds or thousands of people, millions.", REVIEW),
+        "number") if n["subtype"] != "unit"]
+    assert got == [("quantity", "couple"), ("quantity", "couple"), ("quantity", "dozens"), ("quantity", "hundreds"),
+                   ("quantity", "thousands"), ("quantity", "millions")]
+    assert not of_type(official("The couple went home.", REVIEW), "number")
+
+
+def test_idioms_and_generic_one():
+    for text in ("I can't help but laugh", "I couldn't care less"):
+        t = official(text, REVIEW)
+        assert not of_type(t, "negation") and not of_type(t, "modality") and t["guard"]["status"] == "complete", text
+        assert t["not_items"][0]["reason"] == "idiom"
+    t = official("It has to do with people", REVIEW)
+    assert not of_type(t, "modality")
+    assert one(official("It has to go", REVIEW), "modality")["concept"] == "obligation"
+    for text in ("One should go.", "When one has money, go.", "So one can go."):
+        assert not of_type(official(text, REVIEW), "number"), text
+    assert one(official("Take one cup.", REVIEW), "number", "cardinal")["text"] == "one"
+
+
+def test_negative_polarity_words_are_uncertain_and_not_critical():
+    t = official("I hardly go and few people go, very little money, a few cups, a little flour", REVIEW)
+    neg = of_type(t, "negation", "negative_polarity")
+    assert [g["text"] for g in neg] == ["hardly", "few", "little"]
+    assert all(not g["critical"] and g["state"] == "uncertain" for g in neg)
+    assert t["guard"]["status"] == "complete"
+    plan = [dict(index=0, entry="hardly", lo=1, hi=1, kind="exact", via="x", part=None, channel="manual")]
+    assert one(mt.meaning_trace("I hardly go", plan=plan), "negation")["state"] == "realized"

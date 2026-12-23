@@ -54,10 +54,15 @@ def test_a_lost_negation_marks_the_result_incomplete(world, capsys):  # noqa: F8
     assert "meaning guard: INCOMPLETE: negation 'don't' missing" in capsys.readouterr().err
     _, rec_plain = run(world, plain, "plain", "--meaning-guard")
     assert "incomplete" not in rec_plain and rec_plain["meaning_guard"]["status"] != "incomplete"
-    with pytest.raises(SystemExit, match="overwrite"):                 # the trace is never overwritten either
-        rc.main(["translate", negated, "--no-render", "--state-out", str(world["tmp"] / "neg2" / "s.state.npz"),
-                 "--record", str(world["tmp"] / "neg" / "s.state.json"), "--missing", "fail", "--meaning-guard",
-                 *world["common"]])
+    # the trace is never overwritten: a fresh state and record, but an existing trace file, refuses before writing
+    fresh = world["tmp"] / "neg3"
+    fresh.mkdir()
+    (fresh / "r.meaning_trace.json").write_text("{}")
+    with pytest.raises(SystemExit, match="r.meaning_trace.json exists"):
+        rc.main(["translate", negated, "--no-render", "--state-out", str(fresh / "s.state.npz"),
+                 "--record", str(fresh / "r.json"), "--missing", "fail", "--meaning-guard", *world["common"]])
+    assert sorted(p.name for p in fresh.iterdir()) == ["r.meaning_trace.json"]
+    assert (fresh / "r.meaning_trace.json").read_text() == "{}"
 
 
 def test_with_the_nmm_layer_the_headshake_counts(world, faced, capsys):  # noqa: F811

@@ -10,14 +10,19 @@ explicit. It is pure and deterministic: no model, no store, no randomness; the s
 * **negation**: ``not``/``cannot``, any ``n't`` form, ``never``, ``no`` (and "no one"), ``nobody``, ``nothing``,
   ``none``, ``nowhere``, ``neither``/``nor``, ``without`` (contracted forms included: "nobody's"). Not items (listed under
   ``not_items`` with the reason): a negation word inside a fixed phrase (``nmm_layer.IDIOMS``: "no problem", "not only",
-  ...), the ``n't`` of a suggestion ("Why don't you go": ``SUGGESTIONS``, with or without a question mark), the "not" of
+  ...; "can't help but", "couldn't care less": ``NEGATION_IDIOMS``), the ``n't`` of a suggestion ("Why don't you go":
+  ``SUGGESTIONS`` followed by a verb of ``SUGGESTION_VERBS``, with or without a question mark; with any other verb,
+  "Why don't you like it?", the n't stays a negation item marked ``ambiguous``, at best uncertain), the "not" of
   a "why not" suggestion (the lexical WHY-NOT; signed as such it is no conflict), and in a
   question an ``n't`` auxiliary that opens its clause before a subject ("Isn't it nice?": it asks, it negates nothing;
   ``nmm_layer.question_auxiliaries``). Each negation records its scope: ``modal`` when it negates a modal (can't = not
   able; don't have to, needn't = no obligation), ``predicate`` otherwise (must not = prohibited to; won't; shouldn't),
-  ``ambiguous`` for "may not".
-* **modality**: can/could (ability), will/'ll/shall/won't (future), would/'d (conditional), must, have/has/had to,
-  have got to, gotta, need(s) to, needn't (obligation), should/ought to (advice), may/might (possibility). A modal after
+  ``ambiguous`` for "may not". Negative-polarity words (hardly, barely, scarcely; "few" not after a/the/quite;
+  "little" after very/so/too) are negation items of subtype ``negative_polarity``: never critical, uncertain unless
+  signed.
+* **modality**: can/could (ability), will/'ll/shall/won't (future), would/'d (conditional), must, have/has/had to
+  (not "has to do with"), have got to, gotta, need(s) to, needn't (obligation), should/ought to/had better/'d better
+  (advice), may/might (possibility). A modal after
   a determiner is a noun ("a can", "his will") and no item. Each records ``negated`` (the negation item attached to it)
   and its ``reading``: inability, prohibition (must not), no_obligation (don't have to, needn't), advice_against,
   negative_future, possibility_not, or the concept itself when affirmative.
@@ -25,10 +30,11 @@ explicit. It is pure and deterministic: no model, no store, no randomness; the s
   as ``nmm_layer``), yes_no (the question's span, a final tag clause alone), negative_polar (an ``n't`` auxiliary that
   asks), and suggestion ("why don't you/we", "why not" + verb at a clause's start).
 * **number**: digits, number words (consecutive ones are one item: "twenty five"), ordinals ("first", "22nd"),
-  quantities (half, quarter, dozen, twice, double, triple, "a couple of"), times (a ``:`` group, noon, midnight); a
+  quantities (half, quarter, dozen, twice, double, triple, "a couple (of)", dozens, hundreds, thousands, millions), times (a ``:`` group, noon, midnight); a
   digit group joined by ``. , : /`` is one compound item (decimal, thousands, time, fraction). A unit right after a
   number (cups, minutes, dollars, pm, o'clock, ...) or a ``$ € £ ¥`` before it or ``%`` after it is its own item of
-  subtype ``unit`` (``of``: the number's id). "one" after a determiner ("this one", "the one") is no item.
+  subtype ``unit`` (``of``: the number's id). "one" after a determiner ("this one", "the one") or generic "one" at a clause's start before a modal or has/needs ("One
+  should ...") is no item.
 * **named_entity**: a capitalised token that does not open its sentence and is not "I" or a discourse opener;
   consecutive ones are one entity ("New York"). A heuristic: How2Sign's capitalisation is noisy.
 * **pronoun**: personal pronouns with a role: subject (I, he, she, we, they and their contractions), object (me, him,
@@ -38,8 +44,10 @@ explicit. It is pure and deterministic: no model, no store, no randomness; the s
 
 * ``realized``: a kept manual entry derived from the item's tokens carries it (a negation by a negation sign, a modal
   by a sign of its concept (``MODAL_SIGNS``), a number by number signs for every number token, a unit, pronoun or wh-word
-  by any entry from its tokens, a name by fingerspelling), or an NMM scope covering a kept sign carries it (negation
-  headshake; wh or yes/no brows): channel ``nmm``. A yes/no question has no manual sign: only the NMM realises it.
+  by any entry from its tokens, a name by fingerspelling), or an NMM scope covering a kept sign carries it: channel
+  ``nmm``. A negation counts only the headshake its own trigger started (a second negation inside another's merged
+  headshake is missing), and a headshake moved onto a sign outside its scope (``nearest_after``/``nearest_before``)
+  makes it uncertain; wh or yes/no brows count for their question. A yes/no question has no manual sign: only the NMM realises it.
 * ``licensed_omission``: only the documented allowlist ``LICENSED_OMISSIONS``. Articles, copulas, do-support and the
   infinitive "to" are never items (they carry no meaning-critical content), so the list holds the one pronoun case: an
   expletive "it" (extraposition "It's important to stir", weather "it's raining"), which ASL does not sign.
@@ -51,7 +59,8 @@ explicit. It is pure and deterministic: no model, no store, no randomness; the s
 * ``missing``: nothing carries it.
 
 **Conflicts** (``conflicts``): a negation sign or headshake added where the English negates nothing: the ``n't`` of a
-suggestion or an asking auxiliary signed as NOT ("Why don't you go" -> NOT GO turns a suggestion into a negation).
+suggestion or an asking auxiliary signed as NOT ("Why don't you go" -> NOT GO turns a suggestion into a negation). A
+suggestion so signed becomes critical and missing.
 
 **Critical** (``critical``): every negation, every number and unit, and every modal except affirmative-or-negated
 future and conditional (will, would: ASL carries tense by time signs and context; a negated "won't" stays critical through
@@ -77,6 +86,12 @@ SPELLED = "spelled"                   # vocabulary_expansion's fingerspelled row
 # ---- lexicons ------------------------------------------------------------------------------------------------------
 
 NEGATION_WORDS = nl.NEGATION_WORDS | frozenset({"neither", "nor", "without", "nowhere"})
+#: negative-polarity words: items of type negation, subtype negative_polarity, never critical; "few" not after
+#: a/the/quite, "little" only after very/so/too
+NEGATIVE_POLARITY = frozenset({"hardly", "barely", "scarcely", "few", "little"})
+#: fixed phrases whose n't negates nothing to be signed and whose modal is no modal: (tokens) -> reason
+NEGATION_IDIOMS = (("can't", "help", "but"), ("cannot", "help", "but"), ("couldn't", "help", "but"),
+                   ("couldn't", "care", "less"))
 #: Entries that sign a negation (any entry whose words include one of these, or an n't form).
 NEGATION_SIGNS = NEGATION_WORDS | frozenset({"not", "no", "none", "never", "nothing", "nobody", "cannot"})
 DETERMINERS = frozenset({"a", "an", "the", "this", "that", "these", "those", "my", "your", "his", "her", "our",
@@ -123,7 +138,8 @@ ORDINAL_WORDS = frozenset(("first second third fourth fifth sixth seventh eighth
                            "thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth twentieth "
                            "thirtieth fortieth fiftieth sixtieth seventieth eightieth ninetieth hundredth "
                            "thousandth millionth").split())
-QUANTITY_WORDS = frozenset({"half", "quarter", "dozen", "twice", "thrice", "double", "triple"})
+QUANTITY_WORDS = frozenset({"half", "quarter", "dozen", "twice", "thrice", "double", "triple", "dozens", "hundreds",
+                            "thousands", "millions", "billions"})
 TIME_WORDS = frozenset({"noon", "midnight"})
 NUMBER_SIGN_WORDS = CARDINAL_WORDS | ORDINAL_WORDS | QUANTITY_WORDS | TIME_WORDS | frozenset({"couple"})
 UNITS = frozenset((
@@ -138,6 +154,8 @@ SYMBOL_UNITS = {"$": "dollar", "€": "euro", "£": "pound", "¥": "yen", "%": "
 SYMBOL_UNIT_SIGNS = {"dollar": frozenset({"dollar", "dollars", "money"}), "euro": frozenset({"euro", "euros", "money"}),
                      "pound": frozenset({"pound", "pounds", "money"}), "yen": frozenset({"yen", "money"}),
                      "percent": frozenset({"percent", "per cent"})}
+#: verbs after which a clause-initial "one" is the generic pronoun ("One should ...", "When one has ...")
+GENERIC_ONE_VERBS = frozenset({"has", "needs", "wants", "gets", "feels", "finds", "knows", "ought", "'s"})
 ONE_AFTER = DETERMINERS | frozenset({"other", "little", "big", "new", "old", "good", "last", "next", "same", "right",
                                      "wrong", "only", "first", "small", "large", "red", "blue", "green", "white", "black"})
 
@@ -242,18 +260,28 @@ def _clause_starts(sentence_toks) -> list[list[dict]]:
     return [_content([t for t in sentence_toks if t["clause"] == c]) for c in sorted({t["clause"] for t in sentence_toks})]
 
 
-def suggestions(toks) -> list[tuple[int, int]]:
-    """Token spans of suggestions at a clause's start: "why don't you/we" and "why not" + a following word. (The
-    "not" of "why not" is the lexical WHY-NOT, which ASL signs too: it is no negation item and no conflict.)"""
-    out = []
+#: verbs typical of a "why don't you/we ..." suggestion; with any other verb the n't may be a real negation ("Why don't
+#: you like it?") and stays an (uncertain) negation item
+SUGGESTION_VERBS = frozenset({"go", "try", "come", "sit", "take", "use", "call", "ask", "start", "stop", "make", "check",
+                              "get", "put", "give", "let", "help", "look", "see", "wait", "join", "bring", "have", "do"})
+SUGGESTION_ADVERBS = frozenset({"just", "all", "both", "now", "first", "then"})
+
+
+def suggestions(toks) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:
+    """(suggestions, unsure) token spans at a clause's start. A suggestion: "why don't you/we" + a verb of
+    ``SUGGESTION_VERBS`` (adverbs such as "just" skipped), or "why not" + a following word. (The "not" of "why not" is
+    the lexical WHY-NOT, which ASL signs too: it is no negation item and no conflict.) Unsure: "why don't you/we"
+    + anything else ("Why don't you like it?"), whose n't stays a negation item, at best uncertain."""
+    out, unsure = [], []
     for s in sorted({t["sentence"] for t in toks}):
         for clause in _clause_starts([t for t in toks if t["sentence"] == s]):
             words = tuple(t["text"] for t in clause[:3])
             if words in nl.SUGGESTIONS:
-                out.append((clause[0]["i"], clause[2]["i"]))
+                rest = [t["text"] for t in clause[3:] if t["text"] not in SUGGESTION_ADVERBS]
+                (out if rest and rest[0] in SUGGESTION_VERBS else unsure).append((clause[0]["i"], clause[2]["i"]))
             elif words[:2] == ("why", "not") and len(clause) >= 3:
                 out.append((clause[0]["i"], clause[1]["i"]))
-    return out
+    return out, unsure
 
 
 def pronoun_role(toks, k: int) -> str | None:
@@ -330,10 +358,14 @@ def _numbers(toks) -> list[dict]:
         t = toks[k]["text"]
         kind = _number_kind(t)
         prev = toks[k - 1]["text"] if k else None
-        if kind is None and t == "couple" and k + 1 < n and toks[k + 1]["text"] == "of":
-            kind = "quantity"
-        if kind == "cardinal" and t == "one" and (prev in ONE_AFTER or (k + 1 < n and toks[k + 1]["text"] == "another")):
+        nxt = toks[k + 1]["text"] if k + 1 < n else None
+        if kind is None and t == "couple" and (prev == "a" or nxt == "of"):
+            kind = "quantity"                                       # "a couple (of)"
+        if kind == "cardinal" and t == "one" and (prev in ONE_AFTER or nxt == "another"):
             kind = None                                             # "this one", "the one", "one another"
+        if kind == "cardinal" and t == "one" and (nxt in MODALS or nxt in GENERIC_ONE_VERBS) and \
+                (prev is None or toks[k - 1]["clause"] != toks[k]["clause"] or prev in nl.OPENERS | {"if", "when"}):
+            kind = None                                             # generic "one": "One should ...", "when one has"
         if kind == "ordinal" and t == "second" and (prev in ("a", "one") or (k and _number_kind(prev) == "cardinal")):
             kind = None                                             # "a second", "30 second(s)": a unit, not an ordinal
         if kind is None:
@@ -409,8 +441,11 @@ def extract_items(text: str) -> tuple[list[dict], list[dict], list[dict]]:
         return [], [], toks
     ends = nl.sentence_ends(text)
     idioms = nl.idiom_tokens(nl.tokenize(text))
-    sugg = suggestions(toks)
+    sugg, unsure = suggestions(toks)
     in_suggestion = {i for a, b in sugg for i in range(a, b + 1)}
+    unsure_nt = {a + 1 for a, _ in unsure}                          # the n't of "why don't you <other verb>"
+    idiom_nt = {k for k in range(len(toks)) for ph in NEGATION_IDIOMS
+                if tuple(u["text"] for u in toks[k:k + len(ph)]) == ph}
     items: list[dict] = []
     not_items: list[dict] = []
     asking_all: set[int] = set()
@@ -453,13 +488,18 @@ def extract_items(text: str) -> tuple[list[dict], list[dict], list[dict]]:
         prev = toks[k - 1]["text"] if k else None
         suffix = "'" + t.split("'", 1)[1] if "'" in t else None
         found = None
-        if t in MODALS and prev not in DETERMINERS:                 # not "a can", "his will"
+        if (t == "had" or t.endswith("'d")) and k + 1 < len(toks) and toks[k + 1]["text"] == "better":
+            found = (k, k + 1, "advice", f"{t} better")             # had better, you'd better
+        elif any(toks[k:k + len(ph)] and tuple(u["text"] for u in toks[k:k + len(ph)]) == ph for ph in NEGATION_IDIOMS):
+            pass                                                    # "can't help but": no modal
+        elif t in MODALS and prev not in DETERMINERS:               # not "a can", "his will"
             found = (k, k, MODALS[t], t)
         elif suffix in MODAL_SUFFIXES and _base(t) in PRONOUN_BASES | {"that", "there", "who"}:
             found = (k, k, MODAL_SUFFIXES[suffix], t)               # I'll, you'd
         else:
             for firsts, (second, concept) in PHRASE_MODALS.items():
-                if t in firsts and k + 1 < len(toks) and toks[k + 1]["text"] == second:
+                if t in firsts and k + 1 < len(toks) and toks[k + 1]["text"] == second and not (
+                        k + 3 < len(toks) and toks[k + 2]["text"] == "do" and toks[k + 3]["text"] == "with"):
                     found = (k, k + 1, concept, f"{t} {second}")
                     break
             if found is None and t == "got" and k + 1 < len(toks) and toks[k + 1]["text"] == "to" and prev is not None \
@@ -470,16 +510,22 @@ def extract_items(text: str) -> tuple[list[dict], list[dict], list[dict]]:
             continue
         lo, hi, concept, lexeme = found
         modals.append(_item("modality", concept, lo, hi, toks, modal=lexeme, concept=concept,
-                            via="phrase" if " " in lexeme else "word"))
+                            via="phrase" if " " in lexeme and not lexeme.endswith(" better") else "word"))
         k = hi + 1
 
     # negation
     negations = []
     for t in toks:
         w, i = t["text"], t["i"]
+        prev = toks[i - 1]["text"] if i else None
+        if (w in ("hardly", "barely", "scarcely") or (w == "few" and prev not in ("a", "the", "quite")) or
+                (w == "little" and prev in ("very", "so", "too"))):
+            negations.append(_item("negation", "negative_polarity", i, i, toks, trigger=i, scope="predicate",
+                                   critical=False))
+            continue
         if not is_negation_word(w):
             continue
-        reason = ("idiom" if i in idioms else "why_not" if i in in_suggestion and w == "not" else
+        reason = ("idiom" if i in idioms or i in idiom_nt else "why_not" if i in in_suggestion and w == "not" else
                   "suggestion" if i in in_suggestion else
                   "question_auxiliary" if i in asking_all else None)
         if reason:
@@ -489,11 +535,16 @@ def extract_items(text: str) -> tuple[list[dict], list[dict], list[dict]]:
         kind = ("contraction" if w.endswith("n't") else "not" if w in ("not", "cannot") else "never" if w == "never" else
                 "determiner" if w == "no" else "coordination" if w in ("neither", "nor") else
                 "without" if w == "without" else "quantifier")
-        negations.append(_item("negation", kind, i, hi, toks, trigger=i, scope="predicate"))
+        g = _item("negation", kind, i, hi, toks, trigger=i, scope="predicate")
+        if i in unsure_nt:
+            g["ambiguous"] = "suggestion_or_negative_question"     # "Why don't you like it?": a real negation, maybe
+        negations.append(g)
     by_token = {j: m for m in modals for j in range(m["lo"], m["hi"] + 1)}
     for g in negations:
         i = g["trigger"]
         target = None
+        if g["subtype"] == "negative_polarity":
+            continue
         if i in by_token:                                            # can't, won't, mustn't, cannot, needn't
             target = by_token[i]
         elif toks[i]["text"] == "not" and i - 1 in by_token:          # can not, must not, may not
@@ -619,14 +670,27 @@ def _state(item: dict, plan, scopes, toks, items_by_id) -> tuple[str, list[dict]
         return "missing", [dict(note=f"the symbol '{item['text']}' ({item['unit']}) is not signed")]
     cover = _covering(plan, item["lo"], item["hi"])
     if kind == "negation":
+        if sub == "negative_polarity":
+            if cover:
+                return "realized", [_ev(e) for e in cover]
+            return "uncertain", [dict(note="a negative-polarity word, not signed (not critical)")]
         manual = [e for e in cover if is_negation_entry(e["entry"])]
-        nmm = [s for s in scopes if s["marker"] == "negation" and s["lo"] <= item["trigger"] <= s["hi"] and s["words"]]
+        # a headshake counts only for the negation that started it, and only on a kept sign
+        nmm = [s for s in scopes if s["marker"] == "negation" and s.get("trigger") == item["trigger"] and s["words"]]
         ev = [_ev(e) for e in manual] + [_nmm_ev(s) for s in nmm]
         if not ev:
             others = [e["entry"] for e in cover]
-            return "missing", [dict(note="no negation sign or headshake" + (f"; its token is signed as {others}" if others
-                                                                             else ""))]
+            merged = [s for s in scopes if s["marker"] == "negation" and s["lo"] <= item["trigger"] <= s["hi"]]
+            return "missing", [dict(note="no negation sign or headshake of its own" +
+                                         (f"; its token is signed as {others}" if others else "") +
+                                         ("; it lies inside another negation's headshake" if merged else ""))]
         m = items_by_id.get(item.get("modal_item"))
+        if not manual and all(s["placement"] != "scope" for s in nmm):
+            return "uncertain", ev + [dict(note="its headshake was moved onto a sign outside its scope (the negated "
+                                                "predicate was dropped)")]
+        if item.get("ambiguous"):
+            return "uncertain", ev + [dict(note="\"why don't you/we\" with this verb may be a suggestion or a real "
+                                                "negative question")]
         if item["scope"] == "modal" and m is not None and m.get("_state") != "realized":
             return "uncertain", ev + [dict(note=f"it negates the modal '{m['modal']}', which is not signed: the sign "
                                                 "negates the predicate instead")]
@@ -730,6 +794,12 @@ def meaning_trace(text: str, rows=None, *, plan=None, scopes=None, selector: str
             conflicts.append(dict(type="spurious_negation", channel="nmm", plan_words=list(s["words"]),
                                   tokens=[s["trigger"], s["trigger"]], scope=[s["lo"], s["hi"]],
                                   reason=reasons[s["trigger"]]))
+    for it in items:                                                # a suggestion signed as a plain negation
+        if it["type"] == "question" and it["subtype"] == "suggestion":
+            hits = [c for c in conflicts if it["lo"] <= c["tokens"][0] <= it["hi"]]
+            if hits:
+                it.update(critical=True, state="missing", channels=sorted({c["channel"] for c in hits}))
+                it["evidence"] = it["evidence"] + [dict(note="signed as a plain negation: the suggestion is lost")]
     summary = {}
     for it in items:
         summary.setdefault(it["type"], {k: 0 for k in STATES})[it["state"]] += 1
