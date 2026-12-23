@@ -1,6 +1,7 @@
 # RC0 demo set
 
-*Two parts: the eight official-form demos rendered on 2026-12-21, then the RC0 v1 plan (not rendered).*
+*Two parts: the eight official-form demos rendered on 2026-12-21, then the RC0 demo v1, ten sentences rendered on
+2026-12-23 as RC0 ships: the official configuration with the meaning guard.*
 
 There are eight sentences, rendered with the official configuration (`configs/rc0/official.json`, its earlier file `a2542a1a…`, before the pins were added) at commit 4ec2730.
 The machine-readable set is `configs/rc0/demo_set.json`, and the tool is `scripts/rc0_demo.py`.
@@ -83,96 +84,113 @@ row and recipe under `…/rc0-demo/new-2/generated-words/` (written once, with i
 **Timing.** Each sentence took 20–26 s end to end on the Mac, one at a time under `nice`. The one uncached word,
 *ticket*, took 39 s to generate on CPU on the first run, and was cached for the second.
 
-# RC0 v1 demo plan: official against candidate (not rendered)
+# RC0 demo v1: the official configuration with the meaning guard (rendered 2026-12-23)
 
-*Plan only, written 2026-12-23. Nothing below has been rendered. The candidate side runs only after the stacked read's
-stored verdict switches `rc0-candidate` on. Until then `--config rc0-candidate` falls back to the official form, so a
-pair would show the same video twice.*
+**What RC0 is.** RC0 is the official configuration (`configs/rc0/official.json`) run with `--meaning-guard`. The
+stacked candidate (official + finger filter + vocabulary fixes + NMM layer, `--config rc0-candidate`) is not RC0: the
+stacked read's stored verdict, pinned in the code, did not adopt it, because the stacked form failed the declared
+wrist-speed guard (model card, section 5). So there are no official-against-candidate pairs. A preflight run of
+`--config rc0-candidate` before the renders printed that it is not switched on and fell back to the official
+configuration, as designed.
+
+Each sentence was rendered twice:
+- **RC0** (`official/`): the official configuration with `--meaning-guard`. This is what RC0 ships.
+- **NMM illustration** (`nmm-illustration/`): the same, plus `--nmm` (a negation headshake and lowered brows, the wh
+  furrow, the yes/no raise). **This is not RC0 and has not been evaluated.** No automatic reader reads head or face
+  channels, and no person has judged them. It shows what the layer draws, nothing more. Its composed motion equals
+  RC0's in every channel except head rotation and face (checked on all ten states); where the layer draws no marker
+  (v1-06 to v1-10) the two states are identical.
 
 ## Which sentences may be shown
 
 - **Only sentences written for this demo** (2026-12-23), plus *Where can I buy a train ticket?* from the set above
   (`new-2`). None comes from a corpus.
 - **Not used:** the rater draw's 260 sentences, D20, C20, the reserve, and the stacked read's FLORES sentences. The six
-  D20 sentences above are not reused for RC0 v1.
+  D20 sentences above are not reused.
 - **Checked by `rc0_demo.py check-texts`**, by normalised text (`round20_lib.text_key`). It fails closed if any demo
   sentence matches a caption in How2Sign's train, val or test CSVs, original and re-aligned, for every signer. That
   covers D20, C20, the reserve and the rater draw without opening their lists. It also fails on any 2M-Flores-ASL /
   FLORES-200 sentence, dev (the stacked read's source) and devtest. It prints only match or no match per id.
-- **Outcome, run 2026-12-23 on R2: no match for all ten** (v1-01 to v1-10; exit 0). Run it again if a sentence changes.
-- **Chosen to show what RC0 does and fails to do.** That means negation, questions, numbers, and failure and incomplete
-  cases, including one the meaning guard does not catch. The sentences were not chosen by how a render looks; none has
-  been rendered.
+- **Outcome: no match for all ten** (v1-01 to v1-10; exit 0), run on R2 when the sentences were written (2026-12-23) and
+  again just before the renders.
+- **Chosen to show what RC0 does and fails to do**: negation, questions, numbers, and failure and incomplete cases,
+  including ones the meaning guard does not catch. The sentences were fixed before any render, and none was dropped
+  after rendering.
 
-## The ten pairs
+## The ten sentences, as rendered
 
-The planned words and the meaning guard's verdict below come from the official r10 vocabulary and the stored gate's
-fixes and admitted words, using this commit's code. They are text only: no model, no render, and no instrument. The
-candidate's verdict counts the NMM layer's scopes, so a headshake over the plan's signs can realise a negation. A
-render's own record is the authority; if it differs from this table, the record wins and the table is corrected.
+Words are the signs in the video, in order. The guard column is the line each run printed beside its video; the
+record (`avatar.json`) holds the same verdict and the full trace (`avatar.meaning_trace.json`). *Generated* marks a word
+no stored cache held, generated on the Mac's CPU on first use.
 
-| id | Sentence | Shows | Official: words / guard | Candidate: words / guard |
-|---|---|---|---|---|
-| v1-01 | I don't have any money. | negation (*n't*) | ANY MONEY / **INCOMPLETE**: negation *don't* missing | NOT ANY MONEY / COMPLETE |
-| v1-02 | Please don't touch the stove. | negation in a request | PLEASE TOUCH / **INCOMPLETE**: negation *don't* missing | PLEASE NOT TOUCH / COMPLETE (*stove* dropped: not in the vocabulary) |
-| v1-03 | She can't come to the party tonight. | negated modal | SHE COME PARTY TONIGHT / **INCOMPLETE**: negation and modality *can't* missing | SHE NOT COME PARTY TONIGHT / **INCOMPLETE**: modality *can't* missing, negation uncertain (*to verify with the gate*: NOT depends on the gate's targets) |
-| v1-04 | Where can I buy a train ticket? | wh-question | WHERE CAN BUY TRAIN TICKET / COMPLETE | the same words, with the wh brows / COMPLETE |
-| v1-05 | Is the store open on Sunday? | yes/no question | STORE OPEN ON SUNDAY / COMPLETE | the same words, with the yes/no raise / COMPLETE |
-| v1-06 | I need 3 apples. | number (digit) | APPLE / **INCOMPLETE**: number *3* missing | THREE APPLE / COMPLETE (*need* dropped) |
-| v1-07 | The bus leaves at 7 o'clock. | number with a unit: failure | BUS LEAVE / **INCOMPLETE**: number *7* and unit *o'clock* missing | BUS LEAVE SEVEN / **INCOMPLETE**: unit *o'clock* missing |
-| v1-08 | We will have to wait for an hour. | modality: failure | WE WAIT FOR HOUR / **INCOMPLETE**: modality *have to* missing | the same / **INCOMPLETE** |
-| v1-09 | Why don't you sit down? | suggestion: the candidate's regression (known issue, kept as measured) | WHY SIT DOWN / COMPLETE | WHY NOT SIT DOWN / **INCOMPLETE**: negation added from *don't* (a suggestion); a headshake may be drawn |
-| v1-10 | My brother lives in Chicago. | dropped name: a failure the guard does not flag | MY BROTHER LIVE IN / COMPLETE (*Chicago* dropped) | the same / COMPLETE (*Chicago* dropped; names are not critical, and nothing is fingerspelled) |
+| id | Sentence | RC0 words | RC0 meaning guard | NMM illustration (not evaluated) | Caption |
+|---|---|---|---|---|---|
+| v1-01 | I don't have any money. | ANY MONEY | **INCOMPLETE**: negation *don't* missing | headshake over ANY MONEY; guard: COMPLETE | **Failure, flagged.** The video says "any money": the negation is lost and the guard says so. In the illustration the guard counts the headshake as carrying the negation; nobody has checked that a signer reads it that way |
+| v1-02 | Please don't touch the stove. | PLEASE TOUCH | **INCOMPLETE**: negation *don't* missing | headshake over TOUCH; guard: COMPLETE | **Failure, flagged.** Without the guard the video would read as the opposite request. *stove* is not in the vocabulary and is dropped |
+| v1-03 | She can't come to the party tonight. | SHE COME PARTY TONIGHT | **INCOMPLETE**: negation *can't* missing; modality *can't* missing | headshake over COME PARTY TONIGHT; guard: INCOMPLETE (modality *can't* missing; negation uncertain) | **Failure, flagged.** The video says she comes. Neither arm signs the ability modal |
+| v1-04 | Where can I buy a train ticket? | WHERE CAN BUY TRAIN TICKET (*ticket* generated) | COMPLETE | wh brows over the sentence; guard: COMPLETE | Every content word signed, in English order. *I* dropped. RC0 has no question face; WHERE alone marks the question |
+| v1-05 | Is the store open on Sunday? | STORE OPEN ON SUNDAY (*Sunday* generated) | COMPLETE | yes/no raise over the sentence; guard: COMPLETE | **Failure the guard does not flag.** RC0 has no manual or facial question marking, so the video reads as a statement. The guard traces the yes/no question as missing but does not count questions as critical |
+| v1-06 | I need 3 apples. | APPLE (*apple* generated) | **INCOMPLETE**: number *3* missing | no marker drawn (same motion as RC0); guard: INCOMPLETE (number *3* missing) | **Failure, flagged.** One sign is left; *need* and *3* are dropped |
+| v1-07 | The bus leaves at 7 o'clock. | BUS LEAVE (*bus* generated) | **INCOMPLETE**: number *7* missing; unit *o'clock* missing | no marker drawn (same motion as RC0); guard: the same | **Failure, flagged.** The time is lost |
+| v1-08 | We will have to wait for an hour. | WE WAIT FOR HOUR | **INCOMPLETE**: modality *have to* missing | no marker drawn (same motion as RC0); guard: the same | **Failure, flagged.** The obligation is lost (*have to* is all stop words); *will* is dropped too, traced but not critical |
+| v1-09 | Why don't you sit down? | WHY SIT DOWN | COMPLETE | no marker drawn (same motion as RC0); guard: COMPLETE | **Failure the guard does not flag.** A suggestion becomes WHY SIT DOWN, which can read as asking for a reason. The guard traces the suggestion as uncertain, not critical. (The unshipped candidate signed NOT here, a different error) |
+| v1-10 | My brother lives in Chicago. | MY BROTHER LIVE IN (*brother* generated) | COMPLETE | no marker drawn (same motion as RC0); guard: COMPLETE | **Failure the guard does not flag.** *Chicago* is dropped: names are traced but not critical, and nothing is fingerspelled |
 
-**What the pairs can and cannot show.**
-- Each pair differs only by the candidate's components:
-  - the finger filter (calmer fingers);
-  - the vocabulary fixes (NOT, digits, gated words);
-  - the NMM layer (headshake, question brows).
-- Words appear in English order on both sides, and pronouns are mostly dropped.
-- A pair shows what the plan carries. It cannot show whether a signer understands either video; no Deaf reader has seen
-  them.
-- v1-03, v1-07, v1-08, v1-09 and v1-10 are failures. They are shown on purpose and must not be dropped from any
-  published set.
+**Summary.** The RC0 guard flagged 6 of 10 sentences incomplete (v1-01, -02, -03, -06, -07, -08), each naming the lost
+negation, modal or number. Three sentences lost meaning without a flag (v1-05, -09, -10). Only v1-04 keeps every content
+word except the pronoun. All 20 renders passed the renderer's acceptance and mirror checks and were rendered from a clean
+tree at commit `a589130`.
 
-**Words not stored.** *ticket*, *Sunday*, *apple*, *bus* and *brother* are in no stored word cache. Each is generated on
-the Mac's CPU on first use, which takes about 30–40 s and is kept under `--work-dir`. *ticket* reproduces the archived
-`new-2` word. A CPU word is not bit-identical to a GPU one (section 6 of the model card).
+**What these videos can and cannot show.** They show what the plan carries and what the guard reports. They cannot show
+whether a signer understands any of them: **no Deaf reader has seen them**, and none of these sentences has been read by
+any automatic instrument either. Words come in English order, pronouns are mostly dropped, and wrists move fast. The
+failure cases are shown on purpose and must not be dropped from any published set. The renderer has no caption card,
+so the incomplete label is in the record and the printed line, not in the video.
 
-## Render commands (to run after the verdict; not run)
+## Where the outputs are
+
+- **R2, write-once:** `renders/rc0-demo-v1/`. Each `<id>/official/` and `<id>/nmm-illustration/` holds the video
+  (`avatar.mp4`), the record (`avatar.json`), the meaning trace, the composed state, the render folder (PNG frames,
+  bundle, verification, mirror probe, re-render, Blender logs), a four-frame contact sheet (`preview.png`), the run's
+  printed output (`stdout.txt`, with the meaning-guard line) and its stderr, with an `INDEX.json` of bytes and SHA-256.
+  `renders/rc0-demo-v1/INDEX.json` (sha `d0a0aedd…`) lists all 20 items with their label, meaning-guard verdict,
+  words, hashes and sizes: 1,337 objects, 985,270,545 bytes in all, each re-read after writing.
+  `renders/rc0-demo-v1/tools/` holds the render and upload scripts, the render log, the check-texts outcome and the
+  preflight's output.
+- **Not in git:** no video, frame or state. Local copies are in `~/sign-translator-demos/rc0-demo-v1/`.
+
+## Render commands (as run, 2026-12-23)
 
 ```bash
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
-DEMO=~/sign-translator-demos/rc0-v1           # local; keep at least 40 GB free (rc0_demo.MIN_FREE_GB)
-RC="nice -n 10 python scripts/rc_translate.py"
+DEMO=~/sign-translator-demos/rc0-demo-v1      # local; keep at least 40 GB free (rc0_demo.MIN_FREE_GB)
+RC="nice -n 10 python scripts/rc_translate.py translate"
 
-set -e
-# 0. The texts, then a preflight: the candidate must be switched on (state only, no render; exits non-zero otherwise)
-python scripts/rc0_demo.py check-texts
-$RC "I don't have any money." --config rc0-candidate --require-switch --no-render --state-out "$DEMO/preflight/s.state.npz"
+python scripts/rc0_demo.py check-texts        # must print "no match" for all ten
+# preflight: the candidate alias must fall back to the official configuration (state only)
+$RC "I don't have any money." --config rc0-candidate --no-render --state-out "$DEMO/preflight/s.state.npz"
 
-# 1. One pair per sentence: official (meaning guard on: the record changes, the video does not) and candidate, which
-#    stops with a non-zero exit instead of falling back if the verdict does not switch it on
-pair() {   # pair ID "SENTENCE"
-  $RC "$2" --config rc0-official --meaning-guard   --out "$DEMO/$1/official/avatar.mp4" --keep-frames
-  $RC "$2" --config rc0-candidate --require-switch --out "$DEMO/$1/candidate/avatar.mp4" --keep-frames
+demo() {   # demo ID "SENTENCE": RC0, then the NMM illustration
+  $RC "$2" --config rc0-official --meaning-guard       --out "$DEMO/$1/official/avatar.mp4" --keep-frames
+  $RC "$2" --config rc0-official --meaning-guard --nmm --out "$DEMO/$1/nmm-illustration/avatar.mp4" --keep-frames
 }
-pair v1-01 "I don't have any money."
-pair v1-02 "Please don't touch the stove."
-pair v1-03 "She can't come to the party tonight."
-pair v1-04 "Where can I buy a train ticket?"
-pair v1-05 "Is the store open on Sunday?"
-pair v1-06 "I need 3 apples."
-pair v1-07 "The bus leaves at 7 o'clock."
-pair v1-08 "We will have to wait for an hour."
-pair v1-09 "Why don't you sit down?"
-pair v1-10 "My brother lives in Chicago."
+demo v1-01 "I don't have any money."
+demo v1-02 "Please don't touch the stove."
+demo v1-03 "She can't come to the party tonight."
+demo v1-04 "Where can I buy a train ticket?"
+demo v1-05 "Is the store open on Sunday?"
+demo v1-06 "I need 3 apples."
+demo v1-07 "The bus leaves at 7 o'clock."
+demo v1-08 "We will have to wait for an hour."
+demo v1-09 "Why don't you sit down?"
+demo v1-10 "My brother lives in Chicago."
 ```
 
-Each command prints the record's path and then `<video>\tmeaning: <verdict>`. Each writes `avatar.json` (the record),
-`avatar.state.npz`, `avatar.meaning_trace.json` and `avatar.render/`. When the NMM layer draws a marker, the candidate
-also writes `avatar.state.face_baseline.json`. After the renders:
-- check that every candidate record has `config.switch.on` true;
-- check that every pair's words and guard verdicts match the table above, or correct the table;
-- store each `<id>/` write-once under a new R2 prefix (`round20/rc0-v1-demo/`), with an `INDEX.json` as for the set
-  above.
+Each run prints the record's path and then `<video>\tmeaning: <verdict>`. A render took 18–26 s with every word stored;
+the first use of each uncached word (*ticket*, *Sunday*, *apple*, *bus*, *brother*) added about 25–50 s of CPU
+generation.
+
+**Render noise between runs.** Where the two arms' states are identical (v1-06 to v1-10), the two videos are not
+byte-identical: on v1-06 every one of the 33 PNG frames differs, by at most 34 of 255 in a pixel and 0.13 on average.
+Each render's own re-render check (same process) passed, so the difference is between separate Blender runs of the same
+state and settings. A video's SHA-256 identifies that render, not the motion; compare states by their SHA-256.

@@ -498,13 +498,19 @@ def test_check_texts_fails_closed_and_prints_only_match_or_not(tmp_path, capsys,
     assert capsys.readouterr().out.splitlines() == ["a: MATCH", "b: no match"]
 
 
-def test_the_demo_plan_lists_the_v1_pairs():
+def test_the_demo_doc_lists_the_v1_sentences_as_rendered():
+    """RC0 demo v1 is the official configuration with the meaning guard (the pinned stacked verdict adopted nothing),
+    plus a labelled NMM illustration arm; no candidate run."""
     import scripts.rc0_demo as demo
     doc = (ROOT / "docs" / "RC0_DEMO.md").read_text()
     for i, text in demo.V1_PAIRS:
-        assert f'pair {i} "{text}"' in doc and f"| {i} | {text} |" in doc
+        assert f'demo {i} "{text}"' in doc and f"| {i} | {text} |" in doc
     assert [t for i, t in demo.V1_PAIRS if i == "v1-04"] == [demo.NEW[1]]
-    assert "--require-switch" in doc.split("pair() {")[1].split("}")[0]
+    body = doc.split("demo() {")[1].split("}")[0]
+    lines = [x for x in body.splitlines() if "$RC" in x]
+    assert len(lines) == 2 and all("--config rc0-official --meaning-guard" in x for x in lines)
+    assert "--nmm" not in lines[0] and "--nmm" in lines[1] and "nmm-illustration" in lines[1]
+    assert "rc0-candidate" not in body and "not RC0" in doc and "renders/rc0-demo-v1/" in doc
 
 
 def test_the_pinned_stacked_verdict_keeps_rc0_official_with_the_meaning_guard(cw, capsys):
