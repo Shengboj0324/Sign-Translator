@@ -1,11 +1,15 @@
 #!/bin/bash
 # vocab_gate_v2.sh — the vocabulary gate v2 job (scripts/vocab_gate_v2.py; DRAFT rule reports/vocab_gate_v2_rule.md): v1's G1 measurement
-# (vocab_gate.run, vocab_gate.target_g1, vocabulary_expansion.GATE; draw 200, 16 samples, v3d and v2) on the stated entries only (must, can),
-# written once to round20/vocab-gate-v2/. v1's round20/vocab-gate/ is read (gate.json pinned), never written. A GPU measurement, not a
+# (vocab_gate.run, vocab_gate.target_g1, vocabulary_expansion.GATE; draw 200, 16 samples, v3d and v2) on the stated entries only (must;
+# can is excluded: no recogniser label), written once to round20/vocab-gate-v2/. v1's round20/vocab-gate/ is read (gate.json pinned), never written. A GPU measurement, not a
 # decision read: no back-translator, no sentence, no composed read (vocab_gate_v2.Store refuses every other round20/ key).
 #
-#   SMOKE=1 bash runpod/fleet/vocab_gate_v2.sh     the smoke only: both entries, 4 samples, under smoke/<run>/
-#   bash runpod/fleet/vocab_gate_v2.sh             the smoke, then the full measurement and gate.json (once: preflight refuses a standing one)
+#   ENTRIES=must SMOKE=1 bash runpod/fleet/vocab_gate_v2.sh     the smoke only: the entries, 4 samples, under smoke/<run>/
+#   ENTRIES=must bash runpod/fleet/vocab_gate_v2.sh             the smoke, then the full measurement and gate.json
+#
+# ENTRIES is required (no default): the comma-separated entries this run measures, a subset of vocab_gate_v2.ENTRIES (anything else is
+# refused). A full run refuses until V2_DECLARED below holds the full commit that declares reports/vocab_gate_v2_rule.md (a reviewed change
+# of this file, after the declaring commit), and runs once: the preflight refuses once anything stands under runs/ or partial/<run>/full/.
 #
 # One NVIDIA L40S (GPU_STRICT=1). Estimated (not measured): 2 entries x 16 samples, one process; v1 took 3.7 h for 963 entries on 4 processes
 # (about 55 s per entry per process), so the sampling is minutes and the time is pod setup and two model loads: about 0.5 h, $0.55 at $1.09/h;
@@ -22,6 +26,7 @@ set -uo pipefail
 O=acquisition/2026-10-17-v1/youtube-asl-v1
 D=$O/round20/vocab-gate-v2
 RUN=$(date -u +%Y%m%dT%H%M%SZ)
+V2_DECLARED=""        # the commit that declares reports/vocab_gate_v2_rule.md; empty: a full run refuses
 W=${WORK:-/root/vocab-gate-v2}
 DEV=${DEVICE:-cuda}
 G=scripts/vocab_gate_v2.py
@@ -59,6 +64,9 @@ trap finish EXIT
 trap 'exit 143' TERM INT HUP
 done_() { exit "$1"; }
 mkdir -p "$W/quiet" "$OUT" || done_ 1
+[ -n "${ENTRIES:-}" ] || { alert "ENTRIES is required (no default): the stated entries this run measures"; done_ 1; }
+step echo "entries $ENTRIES" || done_ 1
+[ "${SMOKE:-0}" = 1 ] || [ -n "$V2_DECLARED" ] || { alert "a full run needs V2_DECLARED in this file: the rule is a draft"; done_ 1; }
 
 GPU_NAME=$(python -c "import torch; print(torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'none')" 2>/dev/null)
 [ "$GPU_NAME" = "$EXPECT_GPU" ] || { alert "this pod's GPU is $GPU_NAME, not $EXPECT_GPU"; done_ 1; }
@@ -69,7 +77,7 @@ measure() {
   local dir=$1 samples=$2 smoke=() left
   [ "${3:-}" = --smoke ] && smoke=(--smoke)
   mkdir -p "$dir/inputs" "$dir/shards" || return 1
-  run lists --output-file "$dir/inputs/lists.json" ${smoke[@]+"${smoke[@]}"} || { alert "lists failed"; return 1; }
+  run lists --entries "$ENTRIES" --output-file "$dir/inputs/lists.json" ${smoke[@]+"${smoke[@]}"} || { alert "lists failed"; return 1; }
   left=$(budget) || return 1
   [ "$left" -lt "$RUN_TIMEOUT" ] || left=$RUN_TIMEOUT
   timeout -k 60 "$left" python $G run --lists "$dir/inputs/lists.json" --samples "$samples" --device "$DEV" \
@@ -77,7 +85,10 @@ measure() {
   local code=$?
   step echo "run shard: exit $code" || true
   [ "$code" = 0 ] || { alert "the run shard failed (its log stays on the pod)"; return 1; }
-  run verdict --lists "$dir/inputs/lists.json" --shards-dir "$dir/shards" --output-file "$dir/gate.json" || { alert "verdict failed"; return 1; }
+  local declared=()
+  [ -z "${3:-}" ] && declared=(--declared "$V2_DECLARED")
+  run verdict --lists "$dir/inputs/lists.json" --shards-dir "$dir/shards" --output-file "$dir/gate.json" ${declared[@]+"${declared[@]}"} \
+    || { alert "verdict failed"; return 1; }
   return 0
 }
 
@@ -90,7 +101,7 @@ if [ "${SMOKE:-0}" = 1 ]; then
 fi
 
 # ---- the full measurement (once) --------------------------------------------------------------------------------------------------
-run preflight || { alert "preflight refused (v2's gate.json stands, a void marker, a stray key, or v1 is not the pinned gate)"; done_ 1; }
+run preflight --declared "$V2_DECLARED" || { alert "preflight refused (not declared, a full run already started, a void marker, a stray key, or v1 is not the pinned gate)"; done_ 1; }
 LOGKEY=$RUN
 measure "$OUT/full" 16 || done_ 1
 mkdir -p "$OUT/gate" && mv "$OUT/full/gate.json" "$OUT/gate/gate.json" || done_ 1

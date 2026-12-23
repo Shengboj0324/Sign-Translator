@@ -46,7 +46,7 @@ def row(entry, *, label="MUST", ranks=(1,) * 16, samples=16):
                 samples=samples, seeds=[], seconds=1.)
 
 
-def lists_fixture(entries=("must", "can"), smoke=False):
+def lists_fixture(entries=("must",), smoke=False):
     return dict(kind=f"{V.PROBE}-lists", smoke=smoke, draw=G.GATE_DRAW, stated=list(V.ENTRIES),
                 lists=dict(candidates={}, incumbents={}, targets={e: 1. for e in entries}, letters={}), stored_r5={},
                 extends=dict(key=V.V1_GATE[0], sha256=V.V1_GATE[1]), inputs={}, counts=dict(targets=len(entries)))
@@ -57,24 +57,28 @@ def shard(rows, samples=16, **kw):
                      draw=G.GATE_DRAW, recipe=G.RECIPE), **kw)
 
 
-def v2_fixture(passing=("must",), entries=("must", "can"), **kw):
+def v2_fixture(passing=("must",), entries=("must",), **kw):
     targets = {e: dict(source="gate", r5=.9 if e in passing else .1, label=e.upper(), passes=e in passing) for e in entries}
     fix = sorted(passing)
     out = dict(kind=V.PROBE, void=False, smoke=False, rule=gate_rule(), extends=dict(key=V.V1_GATE[0], sha256=V.V1_GATE[1]),
                entries=sorted(entries), targets=targets, fix_targets=fix, fix_targets_sha256=G.canonical_sha256(fix), admitted={},
-               admitted_sha256=G.canonical_sha256({}))
+               admitted_sha256=G.canonical_sha256({}), spelling_allowed=False)
     out.update(kw)
     return out
+
+
+DECLARED_RULE = "# Vocabulary gate v2\n\n**Declared 2026-12-24 10:00 UTC** by the coordinator.\n\nbody\n"
 
 
 # ---- v1 untouched ---------------------------------------------------------------------------------------------------------------
 
 def test_v2_never_writes_v1s_prefix_and_reads_nothing_else_under_round20(tmp_path):
     inner = store_at(tmp_path)
-    allowed = [V.V1_GATE[0], f"{G.PREFIX}/void/x.json", f"{O}/round20/comp-a5/draw5-cache/attempt1/index.json", f"{V.PREFIX}/gate.json",
+    allowed = [V.V1_GATE[0], V.V1_LISTS[0], f"{G.PREFIX}/void/x.json", f"{O}/round20/comp-a5/draw5-cache/attempt1/index.json", f"{V.PREFIX}/gate.json",
                G.R10[0], G.V2_RUN[0], G.W14B[0]]
     denied = [f"{O}/round20/stacked-read/inputs/fresh-set.json", f"{O}/round20/stacked-read/verdict.json", f"{O}/round20/reserve.json",
               f"{O}/round20/d20.json", f"{G.PREFIX}/runs/20261221T152825Z/shards/run-shard-0.json", f"{O}/round20/c20.json",
+              f"{G.PREFIX}/runs/20261221T152825Z/inputs/letters-real.json", f"{G.PREFIX}/smoke/x/inputs/lists.json",
               f"{O}/round20/comp-a5/draw1-cache/attempt1/shard-0-of-4.json", "training-runs/back-translator-kp2d/best.json",
               "training-runs/state-back-translator-v2/best.json", f"{O}/round20/vocab-gate-v3/gate.json"]
     for key in allowed + denied:
@@ -138,10 +142,10 @@ def test_v1_must_be_the_pinned_non_void_gate_under_gate(tmp_path, monkeypatch):
 # ---- list restriction -----------------------------------------------------------------------------------------------------------
 
 def test_the_stated_list_and_entries_subsets():
-    assert V.ENTRIES == ("must", "can")
+    assert V.ENTRIES == ("must",) and V.EXCLUDED == ("can",) and not set(V.EXCLUDED) & set(V.ENTRIES)
     assert set(V.V1_MEASURED) == {"cannot", "future", "maybe", "should", "not"} and not set(V.V1_MEASURED) & set(V.ENTRIES)
-    assert V.parse_entries(None) == ("must", "can") and V.parse_entries("can, MUST") == ("must", "can") and V.parse_entries("must") == ("must",)
-    for bad in ("must,will", "cannot", "need", "", ",", "must,must"):
+    assert V.parse_entries(None) == ("must",) and V.parse_entries(" MUST ") == ("must",)
+    for bad in ("can", "must,can", "must,will", "cannot", "need", "", ",", "must,must"):
         with pytest.raises(SystemExit, match="only a subset"):
             V.parse_entries(bad)
 
@@ -149,15 +153,18 @@ def test_the_stated_list_and_entries_subsets():
 def test_select_entries_refuses_anything_v1_measured_or_outside_r10():
     r10 = {e: 1. for e in ("must", "can", "that") + V.V1_MEASURED}
     v1 = v1_fixture()
-    assert V.select_entries(("must", "can"), r10=r10, labels=["MUST"], v1=v1, stored={}) == {"must": 1., "can": 1.}
-    with pytest.raises(SystemExit, match="only a subset"):
-        V.select_entries(("must", "that"), r10=r10, labels=[], v1=v1, stored={})
+    assert V.select_entries(("must",), r10=r10, labels=["MUST"], v1=v1, stored={}, listed=frozenset({"that"})) == {"must": 1.}
+    for bad in (("must", "that"), ("can",)):
+        with pytest.raises(SystemExit, match="only a subset"):
+            V.select_entries(bad, r10=r10, labels=[], v1=v1, stored={})
     with pytest.raises(SystemExit, match="re-judges"):
         V.select_entries(("must",), r10=r10, labels=[], v1=v1_fixture(targets=dict(v1["targets"], must={})), stored={})
     with pytest.raises(SystemExit, match="re-judges"):
-        V.select_entries(("can",), r10=r10, labels=[], v1=v1, stored={"can": .7})
+        V.select_entries(("must",), r10=r10, labels=[], v1=v1, stored={"must": .7})
+    with pytest.raises(SystemExit, match="in v1's lists"):                # sampled by v1 at draw 200 already (any of its four lists)
+        V.select_entries(("must",), r10=r10, labels=[], v1=v1, stored={}, listed=frozenset({"must"}))
     with pytest.raises(SystemExit, match="not an official r10 entry"):
-        V.select_entries(("can",), r10={k: v for k, v in r10.items() if k != "can"}, labels=[], v1=v1, stored={})
+        V.select_entries(("must",), r10={k: v for k, v in r10.items() if k != "must"}, labels=[], v1=v1, stored={})
     short = {k: t for k, t in v1["targets"].items() if k != "maybe"}         # a left-out entry without a v1 record: the premise fails
     with pytest.raises(SystemExit, match="amending"):
         V.select_entries(("must",), r10=r10, labels=[], v1=v1_fixture(targets=short), stored={})
@@ -165,7 +172,7 @@ def test_select_entries_refuses_anything_v1_measured_or_outside_r10():
 
 def test_lists_run_and_verdict_refuse_entries_outside_the_stated_list(tmp_path):
     V.check_lists(lists_fixture())
-    bad = lists_fixture(("must", "will"))
+    bad = lists_fixture(("must", "can"))
     with pytest.raises(SystemExit, match="outside the stated list"):
         V.check_lists(bad)
     with pytest.raises(SystemExit, match="targets only"):
@@ -216,12 +223,13 @@ def test_the_thresholds_and_g1_are_v1s_objects_not_copies():
 
 def test_the_verdict_is_v1s_target_g1_under_gate():
     lists = lists_fixture()
-    rows = [row("must", ranks=[1] * 8 + [50] * 8), row("can", label=None)]
+    rows = [row("must", ranks=[1] * 8 + [50] * 8)]
     merged = G.merge_shards([shard(rows)], lists)
     gate = V.gate_v2_verdict(lists, merged, v1_fixture(), [shard(rows)])
-    assert gate["rule"] == gate_rule() and gate["entries"] == ["can", "must"]
+    assert gate["rule"] == gate_rule() and gate["entries"] == ["must"]
     assert gate["targets"]["must"] == G.target_g1("must", {}, rows[0], gate_rule()) and gate["targets"]["must"]["passes"] is True
-    assert gate["targets"]["can"]["passes"] is False                     # an unlabelled target fails G1, as in v1
+    unlabelled = [row("must", label=None)]                               # an unlabelled target fails G1, as in v1 (why CAN is excluded)
+    assert V.gate_v2_verdict(lists, G.merge_shards([shard(unlabelled)], lists), v1_fixture(), [shard(unlabelled)])["fix_targets"] == []
     assert gate["fix_targets"] == ["must"] and gate["fix_targets_sha256"] == G.canonical_sha256(["must"])
     assert gate["admitted"] == {} and gate["extends"] == dict(key=V.V1_GATE[0], sha256=V.V1_GATE[1]) and not gate["void"]
     rows[0] = row("must", ranks=[1] * 7 + [50] * 9)                       # R5 7/16 < 0.5
@@ -236,7 +244,7 @@ def test_the_verdict_is_v1s_target_g1_under_gate():
 
 def test_a_smoke_is_judged_on_four_samples_and_passes_nothing():
     lists = lists_fixture(smoke=True)
-    rows = [row("must", ranks=[1] * 4, samples=4), row("can", label=None, ranks=[1] * 4, samples=4)]
+    rows = [row("must", ranks=[1] * 4, samples=4)]
     gate = V.gate_v2_verdict(lists, G.merge_shards([shard(rows, samples=4)], lists), v1_fixture(), [shard(rows, samples=4)])
     assert gate["smoke"] is True and gate["fix_targets"] == []
 
@@ -248,10 +256,22 @@ def test_preflight_refuses_a_standing_v2_gate_a_void_or_a_stray_key(tmp_path, mo
     monkeypatch.setattr(V, "open_store", lambda spec: V.Store(inner))
     monkeypatch.setattr(V, "code_digest", lambda: "d" * 64)
     monkeypatch.setattr(G, "pinned", lambda s, pin: s.get(pin[0]))
+    real_check = V.check_declared
+    monkeypatch.setattr(V, "check_declared", lambda d: real_check(d, rule_text=DECLARED_RULE))
     inner.put(V.V1_GATE[0], json.dumps(v1_fixture()).encode())
     inner.put(f"{V.PREFIX}/smoke/x/gate.json", b"{}")
-    inner.put(f"{V.PREFIX}/runs/x/inputs/lists.json", b"{}")
-    args = types.SimpleNamespace(store="x")
+    inner.put(f"{V.PREFIX}/partial/20261224T000000Z/smoke/inputs/lists.json", b"{}")     # a failed smoke does not count as a run
+    inner.put(f"{V.PREFIX}/logs/x.log", b"x")
+    args = types.SimpleNamespace(store="x", declared="a" * 40)
+    assert V.run_preflight(args) == 0
+    for bad in (None, "", "a" * 39, "A" * 40):
+        with pytest.raises(SystemExit, match="V2_DECLARED"):
+            V.run_preflight(types.SimpleNamespace(store="x", declared=bad))
+    for key in (f"{V.PREFIX}/runs/20261224T000000Z/inputs/lists.json", f"{V.PREFIX}/partial/20261224T010000Z/full/inputs/lists.json"):
+        inner.put(key, b"{}")                                            # a full run already started: v2 runs once
+        with pytest.raises(SystemExit, match="runs once"):
+            V.run_preflight(args)
+        (tmp_path / "s" / key).unlink()
     assert V.run_preflight(args) == 0
     inner.put(V.GATE_KEY, b"{}")
     with pytest.raises(SystemExit, match="write-once"):
@@ -294,6 +314,7 @@ def test_uploads_and_outputs_are_write_once(tmp_path, monkeypatch):
 def test_the_union_only_extends_v1():
     v1, v2 = v1_fixture(), v2_fixture()
     u = V.union_gates(v1, v2)
+    assert "spelling_allowed" not in u                                     # v1 fixture without spelling keys: nothing invented
     assert u["fix_targets"] == sorted(set(v1["fix_targets"]) | {"must"}) and set(v1["fix_targets"]) <= set(u["fix_targets"])
     assert u["fix_targets_sha256"] == G.canonical_sha256(u["fix_targets"])
     assert u["admitted"] == v1["admitted"] and u["admitted_sha256"] == v1["admitted_sha256"]
@@ -311,6 +332,8 @@ def test_the_union_only_extends_v1():
     ({}, dict(rule=dict(gate_rule(), v3d_r5=.25)), "another rule"),
     ({}, dict(fix_targets_sha256="0" * 64), "own hash"),
     ({}, dict(fix_targets=["can"], fix_targets_sha256=G.canonical_sha256(["can"])), "passing targets"),
+    ({}, dict(spelling_allowed=True), "no spelling"),
+    ({}, dict(spelling_allowed=None), "no spelling"),
 ])
 def test_the_union_refuses(v1kw, v2kw, match):
     with pytest.raises(SystemExit, match=match):
@@ -352,7 +375,7 @@ def test_the_job_parses_and_keeps_its_guards():
     assert subprocess.run(["bash", "-n", str(JOB)]).returncode == 0
     job = JOB.read_text()
     for needle in ("D=$O/round20/vocab-gate-v2\n", "G=scripts/vocab_gate_v2.py", "EXPECT_GPU=${EXPECT_GPU:-NVIDIA L40S}", 'measure "$OUT/smoke" 4 --smoke',
-                   "run preflight ||", 'measure "$OUT/full" 16', '--prefix "$D/runs/$RUN"', '--prefix "$D/partial/$RUN"', "BUDGET_SECONDS=${BUDGET_SECONDS:-3600}",
+                   'run preflight --declared "$V2_DECLARED" ||', 'V2_DECLARED=""', 'run lists --entries "$ENTRIES"', 'measure "$OUT/full" 16', '--prefix "$D/runs/$RUN"', '--prefix "$D/partial/$RUN"', "BUDGET_SECONDS=${BUDGET_SECONDS:-3600}",
                    "VOCAB-GATE-V2-DONE"):
         assert needle in job, needle
     assert "round20/vocab-gate/" not in job.replace("v1's round20/vocab-gate/", "") and "scripts/vocab_gate.py " not in job
@@ -367,3 +390,130 @@ def test_the_rule_file_states_the_entries_and_the_thresholds_source():
     for needle in ("`must`", "`can`", "`cannot`, `future`, `maybe`, `should`, `not`", "vocabulary_expansion.GATE", "vocab_gate.target_g1",
                    "round20/vocab-gate-v2/", "cbbde609", "No v1 entry is removed", "union_gates"):
         assert needle in rule, needle
+
+
+def test_the_union_carries_v1s_spelling_through_unchanged():
+    names = [dict(id="f1", word="ana", letters=["a", "n", "a"])]
+    for allowed, letters, listed in ((False, ["a", "b"], []), (True, ["a", "n"], names)):
+        v1 = v1_fixture(spelling_allowed=allowed, letters_passing=letters, names=listed, names_sha256=G.canonical_sha256(listed))
+        u = V.union_gates(v1, v2_fixture())
+        assert (u["spelling_allowed"], u["letters_passing"], u["names"], u["names_sha256"]) == (allowed, letters, listed, G.canonical_sha256(listed))
+
+
+def test_v1_lists_are_pinned_and_are_the_ones_v1_was_judged_on(tmp_path, monkeypatch):
+    inner = store_at(tmp_path)
+    lists = dict(lists=dict(candidates={"a": 1.}, incumbents={"b": 1.}, targets={"c": 1.}, letters={"d": 1.}))
+    raw = json.dumps(lists).encode()
+    inner.put(V.V1_LISTS[0], raw)
+    import hashlib
+    monkeypatch.setattr(V, "V1_LISTS", (V.V1_LISTS[0], hashlib.sha256(raw).hexdigest()))
+    store = V.Store(inner)
+    assert V.v1_listed(store, dict(lists_sha256=V.V1_LISTS[1])) == {"a", "b", "c", "d"}            # all four lists
+    with pytest.raises(SystemExit, match="judged on"):
+        V.v1_listed(store, dict(lists_sha256="0" * 64))
+    monkeypatch.setattr(V, "V1_LISTS", (V.V1_LISTS[0], "0" * 64))
+    with pytest.raises(SystemExit, match="SHA-256"):
+        V.v1_listed(store, dict(lists_sha256="0" * 64))
+    with pytest.raises(SystemExit, match="four lists"):
+        V.listed_entries(dict(lists=dict(candidates={})))
+
+
+def test_v1_lists_pin_is_the_stored_run():
+    assert V.V1_LISTS == (f"{G.PREFIX}/runs/20261221T152825Z/inputs/lists.json",
+                          "29b46035b0785fa0fe2c66db1595dc118a077e725f14696e3110836d62342d71")
+
+
+def test_check_declared_needs_the_commit_and_a_stamped_rule():
+    assert V.check_declared("b" * 40, rule_text=DECLARED_RULE) == "b" * 40
+    for bad in (None, "", "b" * 41, "xyz"):
+        with pytest.raises(SystemExit, match="V2_DECLARED"):
+            V.check_declared(bad, rule_text=DECLARED_RULE)
+    with pytest.raises(SystemExit, match="draft"):                       # the rule as committed now is the draft
+        V.check_declared("b" * 40)
+    with pytest.raises(SystemExit, match="draft"):
+        V.check_declared("b" * 40, rule_text="# t\n\n**Declared** but still a DRAFT\n\nx")
+
+
+def test_a_full_verdict_records_the_declaration_and_refuses_without_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(V, "open_store", lambda spec: V.Store(store_at(tmp_path)))
+    monkeypatch.setattr(V, "v1_gate", lambda store: v1_fixture())
+    monkeypatch.setattr(V, "code_digest", lambda: "d" * 64)
+    real_check = V.check_declared
+    monkeypatch.setattr(V, "check_declared", lambda d: real_check(d, rule_text=DECLARED_RULE))
+    lists = tmp_path / "lists.json"
+    lists.write_text(json.dumps(lists_fixture()))
+    import hashlib
+    (tmp_path / "shards").mkdir()
+    (tmp_path / "shards/run-shard-0.json").write_text(json.dumps(shard([row("must")], lists_sha256=hashlib.sha256(lists.read_bytes()).hexdigest())))
+    args = dict(store="x", lists=str(lists), shards_dir=str(tmp_path / "shards"))
+    with pytest.raises(SystemExit, match="V2_DECLARED"):
+        V.run_verdict(types.SimpleNamespace(**args, output_file=str(tmp_path / "g0.json"), declared=""))
+    assert not (tmp_path / "g0.json").exists()
+    assert V.run_verdict(types.SimpleNamespace(**args, output_file=str(tmp_path / "g.json"), declared="c" * 40)) == 0
+    assert json.loads((tmp_path / "g.json").read_text())["declared"] == "c" * 40
+
+
+def test_lists_needs_entries_named():
+    with pytest.raises(SystemExit):
+        V.build_parser().parse_args(["lists", "--output-file", "x.json"])
+    with pytest.raises(SystemExit, match="required"):
+        V.run_lists(types.SimpleNamespace(entries="", store="x", smoke=False, output_file="x.json"))
+
+
+# ---- the job, run with a fake python (no R2, no GPU) ------------------------------------------------------------------------------
+
+FAKE_PYTHON = """#!/bin/bash
+echo "$*" >> "$FAKE_LOG"
+if [ "$1" = "-c" ]; then echo "NVIDIA L40S"; exit 0; fi
+prev=""
+for a in "$@"; do if [ "$prev" = "--output-file" ]; then mkdir -p "$(dirname "$a")"; echo '{}' > "$a"; fi; prev=$a; done
+exit 0
+"""
+FAKE_TIMEOUT = """#!/bin/bash
+[ "$1" = "-k" ] && shift 2
+shift
+exec "$@"
+"""
+
+
+def run_job(tmp_path, job_text, **env):
+    import os
+    fake = tmp_path / "bin"
+    fake.mkdir(exist_ok=True)
+    for name, text in (("python", FAKE_PYTHON), ("timeout", FAKE_TIMEOUT), ("uv", "#!/bin/bash\nexit 0\n")):
+        (fake / name).write_text(text)
+        (fake / name).chmod(0o755)
+    job = tmp_path / "job.sh"
+    job.write_text(job_text)
+    log = tmp_path / "python.log"
+    base = {k: v for k, v in os.environ.items() if k in ("HOME", "LANG")}
+    base.update(PATH=f"{fake}:/usr/bin:/bin", R2ENV=str(tmp_path / "none"), VENV_BIN=str(fake), ST_REPO=str(ROOT), WORK=str(tmp_path / "w"),
+                FAKE_LOG=str(log), **env)
+    out = subprocess.run(["bash", str(job)], env=base, capture_output=True, text=True, timeout=120)
+    return out.stdout + out.stderr, (log.read_text().splitlines() if log.exists() else [])
+
+
+def test_the_job_refuses_without_entries_and_measures_nothing(tmp_path):
+    out, calls = run_job(tmp_path, JOB.read_text(), SMOKE="1")
+    assert "ENTRIES is required" in out and "VOCAB-GATE-V2-DONE 1" in out
+    assert not any(c.split()[1:2] in (["lists"], ["run"], ["verdict"]) for c in calls if c.split()), calls
+
+
+def test_the_job_passes_entries_to_both_lists_calls_and_logs_them(tmp_path):
+    out, calls = run_job(tmp_path, JOB.read_text(), SMOKE="1", ENTRIES="must")
+    assert "entries must" in out and "VOCAB-GATE-V2-DONE 0" in out
+    lists = [c for c in calls if " lists " in f" {c} "]
+    assert len(lists) == 1 and "--entries must" in lists[0] and "--smoke" in lists[0]
+    (tmp_path / "full").mkdir()
+    out, calls = run_job(tmp_path / "full", JOB.read_text(), ENTRIES="must")
+    assert "V2_DECLARED" in out and "VOCAB-GATE-V2-DONE 1" in out                       # a full run refuses while V2_DECLARED is empty
+    assert not any(" lists " in f" {c} " for c in calls)
+    declared = JOB.read_text().replace('V2_DECLARED=""', 'V2_DECLARED="' + "e" * 40 + '"')
+    (tmp_path / "full2").mkdir()
+    out, calls = run_job(tmp_path / "full2", declared, ENTRIES="must")
+    assert "VOCAB-GATE-V2-DONE 0" in out, out
+    lists = [c for c in calls if " lists " in f" {c} "]
+    assert len(lists) == 2 and all("--entries must" in c for c in lists) and "--smoke" in lists[0] and "--smoke" not in lists[1]
+    assert any(c.startswith("scripts/vocab_gate_v2.py preflight --declared " + "e" * 40) for c in calls)
+    verdicts = [c for c in calls if " verdict " in f" {c} "]
+    assert "--declared" not in verdicts[0] and verdicts[1].endswith("--declared " + "e" * 40)

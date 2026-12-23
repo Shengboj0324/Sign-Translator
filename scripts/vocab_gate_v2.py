@@ -2,10 +2,15 @@
 list of official r10 entries that v1 never G1-measured, written once to a NEW prefix ``round20/vocab-gate-v2/``. v1 (``round20/vocab-gate/``,
 gate.json SHA-256 ``V1_GATE``) is read, never written.
 
-**Stated list** (``ENTRIES``): ``must`` and ``can``, the modal entries the modality mapping needs (obligation and ability) that hold no G1
-record in v1's gate.json. ``cannot``, ``future``, ``maybe``, ``should`` and ``not`` (``V1_MEASURED``) are left out because v1's gate.json
-already holds their G1 record (checked by name only, no score read); the lists step refuses to run if that stops being true. Any other entry is
-refused, at every step.
+**Stated list** (``ENTRIES``): ``must``, the modal entry the modality mapping needs for obligation that holds no G1 record in v1's
+gate.json and is absent from all four of v1's lists (``V1_LISTS``, pinned). ``can`` (``EXCLUDED``) is left out: v1's label rule gives it no
+recogniser label (only CAN1 and CAN2 exist), so G1 would fail it by construction; a label amendment needs its own declared rule.
+``cannot``, ``future``, ``maybe``, ``should`` and ``not`` (``V1_MEASURED``) are left out because v1's gate.json already holds their G1
+record (checked by name only, no score read); the lists step refuses to run if that stops being true. Any other entry is refused, at every
+step, and the job names its entries explicitly (``ENTRIES``, no default).
+
+**Declared, run once.** The full run needs the declaring commit (``--declared``, the job's ``V2_DECLARED``) and a rule file stamped
+declared; the preflight refuses once anything stands under ``runs/`` or ``partial/<run>/full/`` (one full run, ever, under this prefix).
 
 **Same code path, same thresholds.** The samples are measured by ``vocab_gate.run`` itself (called through ``vocab_gate.main``: the same
 recipe ``vocab_gate.RECIPE``, draw ``vocab_gate.GATE_DRAW`` = 200, 16 samples, v3d and v2). Each entry is a free-fix target, judged by
@@ -17,11 +22,11 @@ not ``GATE``. Draw 200 is fresh for both entries: neither was in v1's lists.
 ``union_gates`` gives a future candidate the union of v1's and v2's fix targets with v1's admitted entries unchanged. Nothing in v1 is removed
 or re-judged (``union_gates`` refuses a v2 that names any v1 target).
 
-    python scripts/vocab_gate_v2.py plan [--entries must,can]                    real R2, read-only: counts only (the dry run)
-    python scripts/vocab_gate_v2.py lists --output-file W/lists.json [--smoke] [--entries must,can]
+    python scripts/vocab_gate_v2.py plan [--entries must]                        real R2, read-only: counts only (the dry run)
+    python scripts/vocab_gate_v2.py lists --entries must --output-file W/lists.json [--smoke]
     python scripts/vocab_gate_v2.py run --lists W/lists.json --output-file W/shards/run-shard-0.json [--samples N] [--device cuda]
-    python scripts/vocab_gate_v2.py verdict --lists W/lists.json --shards-dir W/shards --output-file W/gate/gate.json
-    python scripts/vocab_gate_v2.py preflight | upload --out-dir DIR --prefix KEY [--partial] | upload-log --file F --key K
+    python scripts/vocab_gate_v2.py verdict --lists W/lists.json --shards-dir W/shards --output-file W/gate/gate.json [--declared SHA]
+    python scripts/vocab_gate_v2.py preflight --declared SHA | upload --out-dir DIR --prefix KEY [--partial] | upload-log --file F --key K
     python scripts/vocab_gate_v2.py union --v2-sha256 SHA                         both gates pinned: hashes only
 
 The job is ``runpod/fleet/vocab_gate_v2.sh``.
@@ -46,14 +51,17 @@ RULE_FILE = "reports/vocab_gate_v2_rule.md"
 PREFIX = f"{G.O}/round20/vocab-gate-v2"
 GATE_KEY = f"{PREFIX}/gate.json"
 V1_GATE = (G.GATE_KEY, "cbbde6092a8b73ca2d135acd61cecb274f06f1bcc75b9959962ec7e351c0790d")
-ENTRIES = ("must", "can")                                      # the stated list: nothing else is ever measured or judged here
+ENTRIES = ("must",)                                            # the stated list: nothing else is ever measured or judged here
+EXCLUDED = ("can",)                                            # no recogniser label under v1's rule (CAN1, CAN2 only): fails G1 by construction
+V1_LISTS = (f"{G.PREFIX}/runs/20261221T152825Z/inputs/lists.json",
+            "29b46035b0785fa0fe2c66db1595dc118a077e725f14696e3110836d62342d71")   # v1's lists (= its gate.json's lists_sha256)
 V1_MEASURED = ("cannot", "future", "maybe", "should", "not")   # modal entries v1 already holds a G1 record for: left out
 SHARDS = 1
 NOTE = ("v1's G1 measurement (vocab_gate.run, vocab_gate.target_g1, vocabulary_expansion.GATE) on the stated entries only; it only extends "
         "v1's fix targets and reads no sentence")
 # round20/ keys v2 may open: v1's gate.json and void markers (read), the eight A5 caches (the stored G1 that v1's targets read first), and
 # its own prefix. Nothing else under round20/ (no stacked read, no reserve, no composed read) and no back-translator.
-ALLOWED_ROUND20 = (V1_GATE[0], f"{G.PREFIX}/void/", f"{PREFIX}/") + tuple(
+ALLOWED_ROUND20 = (V1_GATE[0], V1_LISTS[0], f"{G.PREFIX}/void/", f"{PREFIX}/") + tuple(
     f"{G.O}/round20/comp-a5/draw{k}-cache/attempt1/index.json" for k in G.A5_CACHES)
 
 
@@ -133,15 +141,31 @@ def v1_gate(store) -> dict:
     return gate
 
 
+def v1_listed(store, v1: dict) -> frozenset:
+    """Every entry of v1's four lists (candidates, incumbents, targets, letters), from its pinned lists.json; refused if that file is not
+    the one v1's gate.json was judged on. Names only."""
+    raw = G.pinned(store, V1_LISTS)
+    if v1.get("lists_sha256") != V1_LISTS[1]:
+        raise SystemExit("v1's gate.json was not judged on the pinned v1 lists.json")
+    return listed_entries(json.loads(raw))
+
+
+def listed_entries(lists: dict) -> frozenset:
+    parts = lists["lists"]
+    if sorted(parts) != sorted(G.PARTS):
+        raise SystemExit("v1's lists.json does not hold v1's four lists")
+    return frozenset(e for p in G.PARTS for e in parts[p])
+
+
 def g1_recorded(v1: dict) -> frozenset:
     """The entries v1's gate.json holds a G1 record for (its ``targets``' names; no score is read)."""
     return frozenset(v1["targets"])
 
 
-def select_entries(entries, *, r10: dict, labels, v1: dict, stored: dict) -> dict:
+def select_entries(entries, *, r10: dict, labels, v1: dict, stored: dict, listed=frozenset()) -> dict:
     """{entry: r10 typical seconds} of the stated entries asked for. Refused: an entry outside ``ENTRIES``, not an official r10 entry, with a
-    v1 G1 record or a stored A5 R5 (v1 judged it, or would have read the stored value first); and any ``V1_MEASURED`` entry that has
-    no v1 G1 record (the stated list's premise)."""
+    v1 G1 record or a stored A5 R5 (v1 judged it, or would have read the stored value first), or in any of v1's four lists (``listed``:
+    its draw-200 samples would not be fresh); and any ``V1_MEASURED`` entry that has no v1 G1 record (the stated list's premise)."""
     entries = parse_entries(",".join(entries))
     recorded = g1_recorded(v1)
     missing = [e for e in V1_MEASURED if e not in recorded]
@@ -152,10 +176,12 @@ def select_entries(entries, *, r10: dict, labels, v1: dict, stored: dict) -> dic
             raise SystemExit(f"{e}: not an official r10 entry; v2 measures free-fix targets only")
         if e in recorded or e in stored:
             raise SystemExit(f"{e}: v1 already holds its G1 record; v2 never re-judges a v1 entry")
+        if e in listed:
+            raise SystemExit(f"{e}: in v1's lists; v2 measures only entries v1 never sampled")
     return {e: float(r10[e]) for e in entries}
 
 
-def build_lists(store, entries=ENTRIES, *, smoke: bool = False) -> dict:
+def build_lists(store, entries, *, smoke: bool = False) -> dict:
     """v1's lists schema (``vocab_gate.entries_of`` and ``vocab_gate.run`` read it unchanged) with only ``targets`` filled."""
     from round20_lib import entry_label
     v1 = v1_gate(store)
@@ -164,12 +190,12 @@ def build_lists(store, entries=ENTRIES, *, smoke: bool = False) -> dict:
     labels = json.loads(G.pinned(store, G.V2_RUN))["labels"]
     if json.loads(G.pinned(store, G.V3D_RUN))["labels"] != labels:
         raise SystemExit("v2 and v3d label lists differ: G1 would read other labels")
-    targets = select_entries(entries, r10=r10, labels=labels, v1=v1, stored=G.stored_r5(store))
+    targets = select_entries(entries, r10=r10, labels=labels, v1=v1, stored=G.stored_r5(store), listed=v1_listed(store, v1))
     return dict(kind=f"{PROBE}-lists", smoke=smoke, draw=G.GATE_DRAW, stated=list(ENTRIES),
                 lists=dict(candidates={}, incumbents={}, targets=targets, letters={}), stored_r5={},
                 labels={e: entry_label(e, labels) for e in targets},
                 extends=dict(key=V1_GATE[0], sha256=V1_GATE[1]),
-                inputs=dict(r10=G.R10[1], r14b=G.R14B[1], labels=G.V2_RUN[1], v1_gate=V1_GATE[1]),
+                inputs=dict(r10=G.R10[1], r14b=G.R14B[1], labels=G.V2_RUN[1], v1_gate=V1_GATE[1], v1_lists=V1_LISTS[1]),
                 counts=dict(targets=len(targets)))
 
 
@@ -202,7 +228,8 @@ def run_plan(args) -> int:
         in_r10=len(lists["lists"]["targets"]), labelled=sorted(e for e, lab in lists["labels"].items() if lab),
         unlabelled=sorted(e for e, lab in lists["labels"].items() if not lab),
         stated_with_v1_g1_record=sum(e in recorded for e in ENTRIES), left_out_with_v1_g1_record=sum(e in recorded for e in V1_MEASURED),
-        left_out=list(V1_MEASURED), v1_g1_records=len(recorded), v1_rule_is_gate=v1.get("rule") == rule(),
+        left_out=list(V1_MEASURED), excluded=list(EXCLUDED), v1_g1_records=len(recorded),
+        stated_in_v1_lists=sum(e in v1_listed(store, v1) for e in ENTRIES), v1_rule_is_gate=v1.get("rule") == rule(),
         v2_keys_standing=len(stand), v2_gate_stands=GATE_KEY in stand, samples_full=samples,
         samples_smoke=len(lists["lists"]["targets"]) * G.SMOKE_SAMPLES), sort_keys=True), flush=True)
     return 0
@@ -210,6 +237,8 @@ def run_plan(args) -> int:
 
 def run_lists(args) -> int:
     from tok_probes import write_report_once
+    if not args.entries:
+        raise SystemExit("--entries is required (no default): name the stated entries this run measures")
     lists = build_lists(open_store(args.store), parse_entries(args.entries), smoke=args.smoke)
     write_report_once(Path(args.output_file), lists)
     print(json.dumps(dict(lists="written", **lists["counts"])), flush=True)
@@ -247,6 +276,19 @@ def gate_v2_verdict(lists: dict, merged: dict, v1: dict, shards: list[dict]) -> 
                 lists_sha256=shards[0]["lists_sha256"], inputs=lists["inputs"], note=NOTE)
 
 
+def check_declared(declared: str | None, *, rule_text: str | None = None) -> str:
+    """A full run's declaration: the declaring commit (40 hex digits; ``runpod/fleet/vocab_gate_v2.sh`` ``V2_DECLARED``) and a rule file
+    stamped declared (not the draft). Empty: refused."""
+    import re
+    if not declared or not re.fullmatch(r"[0-9a-f]{40}", declared):
+        raise SystemExit(f"--declared {declared!r}: a full run needs V2_DECLARED, the full commit that declares {RULE_FILE}")
+    text = (ROOT / RULE_FILE).read_text() if rule_text is None else rule_text
+    head = text.split("\n\n", 2)[1] if text.count("\n\n") >= 2 else ""
+    if not head.startswith("**Declared") or "DRAFT" in head:
+        raise SystemExit(f"{RULE_FILE} is not stamped declared: the rule is a draft")
+    return declared
+
+
 def run_verdict(args) -> int:
     from tok_probes import write_report_once
     store = open_store(args.store)
@@ -258,6 +300,7 @@ def run_verdict(args) -> int:
     if any(s["lists_sha256"] != hashlib.sha256(raw).hexdigest() for s in shards):
         raise SystemExit("the shards measured another lists file")
     gate = gate_v2_verdict(lists, merged, v1_gate(store), shards)
+    gate["declared"] = None if lists["smoke"] else check_declared(args.declared)
     gate["code_digest"] = code_digest()
     write_report_once(Path(args.output_file), gate)
     print(json.dumps(dict(gate="written", entries=len(gate["entries"]))), flush=True)       # no score, no pass count
@@ -265,12 +308,18 @@ def run_verdict(args) -> int:
 
 
 def run_preflight(args) -> int:
-    """Before the full run: v2's gate.json must not stand (write-once: v2 runs once), no void marker, nothing outside the kept folders."""
+    """Before the full run: declared (``check_declared``); v2's gate.json must not stand, and no full run may have started before (any key
+    under ``runs/`` or ``partial/<run>/full/``): v2 runs once. No void marker, nothing outside the kept folders."""
+    check_declared(args.declared)
     store = open_store(args.store)
     base = PREFIX + "/"
     keys = store.list(base)
     if GATE_KEY in keys:
         raise SystemExit(f"{GATE_KEY} stands: v2 is done; nothing is measured again (write-once)")
+    earlier = [k for k in keys if k.startswith(base + "runs/") or
+               (k.startswith(base + "partial/") and k[len(base + "partial/"):].split("/")[1:2] == ["full"])]
+    if earlier:
+        raise SystemExit(f"{earlier[0]}: a full run already started under {PREFIX}/; v2 runs once (a rerun needs a new rule and prefix)")
     if any(k.startswith(base + "void/") for k in keys):
         raise SystemExit("v2 is void: a rerun needs a new rule and a new prefix")
     stray = [k for k in keys if k[len(base):].split("/", 1)[0] not in ("smoke", "partial", "logs", "runs")]
@@ -313,10 +362,14 @@ def run_upload_log(args) -> int:
 
 # ---- the union a future candidate reads -------------------------------------------------------------------------------------------
 
+SPELLING_KEYS = ("spelling_allowed", "letters_passing", "names", "names_sha256")
+
+
 def union_gates(v1: dict, v2: dict, *, v1_sha256: str | None = None) -> dict:
     """v1's and v2's fix targets united, v1's admitted entries unchanged (v2 admits none). Refused: a void or smoke gate, a v2 that
     extends another v1, a v2 entry outside the stated list or with a v1 G1 record (v2 never re-judges v1), a hash that is not its own
-    list, or a v2 that admits anything. The result never holds fewer entries than v1. ``v1_sha256``: v1's pinned SHA-256 by default."""
+    list, or a v2 that admits anything or decides spelling. v1's ``spelling_allowed``, ``letters_passing``, ``names`` and ``names_sha256``
+    pass through unchanged. The result never holds fewer entries than v1. ``v1_sha256``: v1's pinned SHA-256 by default."""
     v1_sha256 = V1_GATE[1] if v1_sha256 is None else v1_sha256
     for name, g, kind in (("v1", v1, G.PROBE), ("v2", v2, PROBE)):
         if g.get("kind") != kind or g.get("void") is not False or g.get("smoke") is not False:
@@ -339,9 +392,12 @@ def union_gates(v1: dict, v2: dict, *, v1_sha256: str | None = None) -> dict:
         raise SystemExit(f"{overlap}: v2 re-judges a v1 entry")
     if not set(v2["fix_targets"]) <= {e for e, t in v2["targets"].items() if t.get("passes") is True}:
         raise SystemExit("v2's fix targets are not its passing targets")
+    if v2.get("spelling_allowed") is not False:
+        raise SystemExit("v2 decides no spelling")
     fix_targets = sorted(set(v1["fix_targets"]) | set(v2["fix_targets"]))
+    spelling = {k: v1[k] for k in SPELLING_KEYS if k in v1}            # v1's letter check and name list, unchanged
     return dict(fix_targets=fix_targets, fix_targets_sha256=G.canonical_sha256(fix_targets), admitted=dict(v1["admitted"]),
-                admitted_sha256=v1["admitted_sha256"], v1_fix_targets_sha256=v1["fix_targets_sha256"],
+                admitted_sha256=v1["admitted_sha256"], v1_fix_targets_sha256=v1["fix_targets_sha256"], **spelling,
                 sources=[dict(key=V1_GATE[0], sha256=v1_sha256), dict(key=GATE_KEY, sha256=None)])
 
 
@@ -370,7 +426,7 @@ def build_parser() -> argparse.ArgumentParser:
     li = sub.add_parser("lists")
     li.add_argument("--output-file", required=True)
     li.add_argument("--smoke", action="store_true")
-    li.add_argument("--entries")
+    li.add_argument("--entries", required=True)
     r = sub.add_parser("run")
     r.add_argument("--lists", required=True)
     r.add_argument("--samples", type=int, help="default: the rule's 16, or the smoke's 4 for a smoke lists file")
@@ -380,7 +436,9 @@ def build_parser() -> argparse.ArgumentParser:
     v.add_argument("--lists", required=True)
     v.add_argument("--shards-dir", required=True)
     v.add_argument("--output-file", required=True)
+    v.add_argument("--declared")
     pf = sub.add_parser("preflight")
+    pf.add_argument("--declared")
     u = sub.add_parser("upload")
     u.add_argument("--out-dir", required=True)
     u.add_argument("--prefix", required=True)
