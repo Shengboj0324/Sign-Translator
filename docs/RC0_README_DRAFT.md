@@ -2,8 +2,9 @@
 
 *This is a draft of a section for the README. It is not yet part of the README.*
 
-> **Draft for RC0 v1 (2026-12-23).** Numbers marked **TBD** come from the stacked read's stored verdict, which has not
-> been read for this draft. The candidate configuration is described as RC0's form only if that verdict adopts it.
+> **RC0 (2026-12-23) is the official configuration with the meaning guard.** A stacked candidate (official + finger
+> filter + vocabulary fixes) raised the automatic readers' scores but failed the declared wrist-speed guard, so it is not
+> shipped. The meaning guard flags dropped negations, modals and numbers instead of hiding them.
 
 ## Try it: English to an avatar video
 
@@ -16,12 +17,11 @@
 ```bash
 # once: the project environment, Blender 5.3.0 at /Applications/Blender.app (the configuration pins the version), and read access to the project's store
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
-nice python scripts/rc_translate.py "Where can I buy a train ticket?" --out ticket.mp4                          # official
-nice python scripts/rc_translate.py "Where can I buy a train ticket?" --config rc0-candidate --out ticket-c.mp4  # RC0 v1 candidate
+nice python scripts/rc_translate.py "Where can I buy a train ticket?" --meaning-guard --out ticket.mp4   # RC0
 ```
 
-`--config rc0-candidate` runs the candidate only when the stacked read's stored verdict adopts it. Otherwise it prints
-why and falls back to the official form, with the meaning guard on.
+`--config rc0-candidate` names the stacked candidate. Its stored verdict did not adopt it, so the command prints why and
+falls back to the official form, with the meaning guard on: the same output as the command above.
 
 After the record's path, each run prints the output and its meaning summary on one line:
 
@@ -38,8 +38,7 @@ The command writes:
 - `ticket.mp4`: the avatar video, 768 × 768, 24 fps;
 - `ticket.json`: the record, with:
   - the sentence and which words were signed or dropped;
-  - with the meaning guard (always on in the candidate, `--meaning-guard` for the official form): the meaning trace's
-    verdict and the missing items, with the full trace in `ticket.meaning_trace.json`;
+  - with the meaning guard (`--meaning-guard`): the meaning trace's verdict and the missing items, with the full trace in `ticket.meaning_trace.json`;
   - each word's source;
   - the frame plan and the predicted length;
   - the configuration and its SHA-256;
@@ -66,37 +65,43 @@ python scripts/rc_translate.py verify --count 260                        # rebui
 - **The realistic score.** At predicted timing, which is how it ships, the official form reads **2.03 BLEU** on the
   back-translator v1, averaged over 24 fresh word draws of the development set. Real one-camera signing reads **2.85** on
   the same sentences. (The often-quoted 2.400 was read at the real recording's length, on one draw.)
-- **The candidate's headline: TBD.** The stacked read (official + finger filter + vocabulary fixes) reports its
-  likelihood margin over blank against the official form: **TBD** [TBD, TBD], verdict **TBD**.
+- **Why the stacked candidate is not shipped.** On 359 fresh FLORES-200 dev sentences × 32 word draws, the stacked
+  form (official + finger filter + vocabulary fixes) raised the likelihood margin over blank by **+0.0068** (95% lower
+  bound +0.0024; official +0.047 [0.022, 0.072], stacked +0.054 [0.029, 0.079]) and BLEU by +0.063 (lower bound
+  −0.013). But it **failed the declared wrist-speed guard**: pooled wrist speed rose from 1.533 to 1.548, past the real
+  signers' upper bound of 1.546, and the left wrist from 1.621 to 1.637. The vocabulary fixes add signs within the same
+  predicted length, so the signing gets denser and faster. The finger filter alone passed every check; it is not shipped
+  on its own because the rule judged the stacked form. These are automatic reader scores, not comprehension.
 - **The automatic readers disagree.** On the same generated output (the official form, 8 word draws), v1 reads 2.10
   against its own 2.85 for real one-camera signing. v1's parent reads 3.07 against its own 2.03 for real signing; that
   2.03 is the parent's reading of real signing, not the realistic score above. A jointly trained reader gives 3.77 against
   3.81. That last reader failed its own competence check, so these figures are interpretation only. None of them measures whether people understand the
   signing. See [`docs/MODEL_CARD.md`](MODEL_CARD.md), section 5.
-- **Demos.** Eight official-form demo sentences with their contact sheets, and the RC0 v1 plan of ten before/after
-  pairs (official against candidate, including failure cases), are in [`docs/RC0_DEMO.md`](RC0_DEMO.md).
+- **Demos.** Eight official-form demo sentences with their contact sheets, and ten RC0 sentences with their meaning
+  guard verdicts (negation, questions, numbers and failure cases, with a labelled, unevaluated face-and-head
+  illustration), are in [`docs/RC0_DEMO.md`](RC0_DEMO.md).
 
 ### Limits
 
 - **English word order, not ASL grammar.** About half of the score's margin over blank comes from English order alone.
 - **Lost words.** The vocabulary covers 57.7% of content words on the development set. Pronouns and names are usually
-  dropped, and there is no fingerspelling. The official form also drops digits and the negation of *don't*, *can't* and
-  *won't*. The candidate signs digits and NOT, and the meaning guard reports what is still lost.
-- **Negation and modality.** Measured with the full contractions fix on training text, it restores negation in every
-  sentence with *n't*. But it has no scope: suggestions such as "Why don't you sit down?" and "Why not …?" are signed
-  with NOT and may get a negation headshake. The guard flags the *n't* case; a fix is planned for the next candidate. Modality (*have to*, *will*, *could*,
-  *may*, *might*) is still missing in about 60% of modal uses on training text.
+  dropped, and there is no fingerspelling. RC0 also drops digits and the negation of *don't*, *can't* and *won't*; the
+  meaning guard reports each of these as lost.
+- **Negation and modality.** RC0's word plan loses the negation of every *n't* contraction, and modality (*have to*,
+  *will*, *could*, *may*, *might*) is missing in about 60% of modal uses on training text. The meaning guard labels such
+  outputs incomplete; it does not repair them. The unshipped contractions fix restores negation, but it has no scope:
+  suggestions such as "Why don't you sit down?" would be signed with NOT.
 - **Speed and joins.** Wrists move about 2× real signers' speed, and joins between words are short crossfades.
 - **The avatar.** It is a preview rig: contacts aren't preserved, there are no lips, and hair doesn't move.
-- **No Deaf evaluation result exists yet.** The release bar, read only by Deaf raters, hasn't been measured. The
-  negation headshake and question brows of the candidate's NMM layer are judged by no automatic reader at all.
+- **No Deaf evaluation result exists yet.** The release bar, read only by Deaf raters, hasn't been measured. Nothing
+  here shows that a person understands the output.
 
 ### Configuration
 
-The default is `configs/rc0/official.json` (also `--config rc0-official`). The RC0 v1 candidate is
-`configs/rc0/candidate_v1.json` (`--config rc0-candidate`): the official form, every pin unchanged, plus the finger
-filter, the vocabulary fixes, the meaning guard and the NMM layer, each pinned to the stored verdict or module version it
-comes from. It switches on only with a stored, non-void stacked verdict that adopts it. W5's slower-wrist forms, which
+The default is `configs/rc0/official.json` (also `--config rc0-official`), and RC0 runs it with `--meaning-guard`. The
+stacked candidate is `configs/rc0/candidate_v1.json` (`--config rc0-candidate`): the official form, every pin unchanged,
+plus the finger filter, the vocabulary fixes, the meaning guard and the NMM layer. It switches on only with the stacked
+verdict pinned in the code, and that verdict did not adopt it, so it falls back to the official form. W5's slower-wrist forms, which
 their declared read did not adopt, are in `configs/rc0/candidates/`. They run only with `--allow-candidate`, and the
 record marks them as candidates.
 
