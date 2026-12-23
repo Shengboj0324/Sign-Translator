@@ -33,6 +33,22 @@ the vocabulary's single-letter entries (ASLLVD's 26 letters, which the prior tra
 generates (a spelled word becomes its letters) and the group of each word (None, or the spelled word's index), and
 ``spelled_fitted_plan`` gives such a sentence its frame plan.
 
+**Modality mapping** (``modality=True``; ``map_modality``, ``MODALITY_RULES``): an English modal the selection leaves
+unsigned is signed by a vocabulary sign of its concept, by documented rules (``MODALITY_RULES``; the label inventory:
+reports/modality_inventory.json). It is the one option that may replace rows the official selection kept (the GO of
+"going to show"), and only inside a modal span.
+The spans are ``meaning_trace.extract_items``' modality items (so the trace and the mapping read one parse), plus three
+lexical ones the trace does not count: "gonna", "going to" + a verb of ``GOING_TO_VERBS`` (future) and "be able to"
+(ability). A span is mapped only if no row already signs its concept, no row straddles its edge, and a label of its
+rule is allowed: a multi-letter entry of ``vocab`` (restricted to ``fix_targets`` when given, as the free fixes) or of
+``extra_vocab`` (the gate-admitted entries). No label is invented, and a span whose rule has no allowed label stays
+as it was. A modal token's own n't is kept: the token is mapped only if NOT is allowed too ("won't" -> FUTURE NOT,
+"mightn't" -> MAYBE NOT; "can't"/"couldn't" -> CANNOT when allowed). Negated "have to"/"need to" and "needn't" (no
+obligation) map only to NEED, never to MUST (NOT MUST reads as a prohibition); "may not" (permission or possibility)
+and "would" (no sign) are never mapped. A mapped row has ``via`` "modality", its ``rule`` and ``mapped`` (False only
+when the label is the modal's own word, "mustn't" -> MUST NOT); the meaning trace counts a mapped modal as uncertain
+with the state reason "mapped". Research only: a fluent signer must confirm every rule.
+
 **Quality gate** (``gate_entry``, ``GATE``): an added entry is admitted only if its generated sign is reliably
 recognised by scorers outside v1, its parent and the mirror (recogniser v3d ranks over the 16 samples, recogniser v2
 on the same samples, draw agreement); otherwise it stays dropped (or is spelled, if it qualifies). G0-G3 rest on ASL
@@ -54,7 +70,7 @@ import numpy as np
 
 from .compositional import FPS, STOP_WORDS, _matchable, inflection_candidates, normalise, selection_details
 
-OPTIONS = ("contractions", "digits", "extra_vocab", "spelling")
+OPTIONS = ("contractions", "digits", "extra_vocab", "spelling", "modality")
 
 # ---- contractions -----------------------------------------------------------------------------------------------
 
@@ -308,18 +324,20 @@ def spelling_candidate(token: str, text: str, lexicon: dict, vocab) -> str | Non
 # ---- the expanded selection --------------------------------------------------------------------------------------
 
 def expanded_selection(text, vocab, *, contractions: bool = False, digits: bool = False, extra_vocab=None,
-                       spelling: dict | None = None, fix_targets=None, stop_words=STOP_WORDS) -> list[dict]:
+                       spelling: dict | None = None, fix_targets=None, stop_words=STOP_WORDS,
+                       modality: bool = False) -> list[dict]:
     """``compositional.selection_details(text, vocab)`` with the options of the module docstring applied, in order:
-    contractions and digits, then gated entries (``extra_vocab``: entry -> typical seconds), then spelling
-    (``spelling``: ``{"lexicon": spelling_lexicon(...)}`` and the options of ``_spell``). With every option off the
-    result *is* the official selection. Official rows are never changed; only unmatched rows are replaced. A gated
+    contractions and digits, then gated entries (``extra_vocab``: entry -> typical seconds), then the modality mapping
+    (``modality``, ``map_modality``), then spelling (``spelling``: ``{"lexicon": spelling_lexicon(...)}`` and the
+    options of ``_spell``). With every option off the result *is* the official selection. Official rows are never
+    changed, except by the modality mapping inside a modal span; otherwise only unmatched rows are replaced. A gated
     entry is not in ``vocab``: the composition needs ``dict(vocab, **extra_vocab)`` for its typical seconds.
     ``fix_targets`` (a set; None allows every entry): the official entries a contraction or number part may sign,
     i.e. those passing the gate's G1 (reports/vocab_expansion.md section 3); any other part counts as unmatched. A
     number is signed only if every one of its words is (``_expand_row``'s ``every_part``), and a digit token inside a
     larger written number or an amount of money is left unmatched (``compound_digit_tokens``)."""
     rows = selection_details(text, vocab, stop_words)
-    if not (contractions or digits or extra_vocab or spelling):
+    if not (contractions or digits or extra_vocab or spelling or modality):
         return rows
     compound = compound_digit_tokens(text) if digits else []
     out, position = [], 0
@@ -339,9 +357,250 @@ def expanded_selection(text, vocab, *, contractions: bool = False, digits: bool 
         out.append(r)
     if extra_vocab:
         out = _fill_gated(out, extra_vocab, stop_words)
+    if modality:
+        out = map_modality(out, text, vocab, extra_vocab=extra_vocab, targets=fix_targets, stop_words=stop_words)
     if spelling:
         out = _spell(out, text, vocab, spelling)
     return out
+
+
+# ---- modality mapping ---------------------------------------------------------------------------------------------
+
+#: rule -> (labels in order of preference, note). The first allowed label signs the span; none allowed, no change.
+#: Every rule is a research hypothesis for a fluent signer to confirm (reports/modality_inventory.json).
+MODALITY_RULES = {
+    "future": (("will", "future"), "will/shall/'ll/won't, gonna, going to + verb as WILL or FUTURE (one sign in "
+                                   "common references); ASL may carry the time by a time sign instead"),
+    "ability": (("can",), "can't/cannot as CAN with NOT"),
+    "ability_past": (("can",), "'could' as CAN: its past or conditional sense is lost"),
+    "inability": (("cannot",), "can't/cannot as CANNOT (one sign)"),
+    "inability_past": (("cannot",), "'couldn't' as CANNOT: its past or conditional sense is lost"),
+    "must": (("must", "have to"), "must/mustn't as MUST (with NOT)"),
+    "obligation": (("have to", "must"), "have/has to, have got to, gotta as MUST (HAVE-TO and MUST: one sign in "
+                                        "common references)"),
+    "obligation_past": (("have to", "must"), "'had to' as MUST: the past is lost"),
+    "necessity": (("need to", "need", "must"), "'need to' as NEED, else MUST (stronger than need)"),
+    "no_obligation": (("need",), "no obligation (don't have to, don't need to, needn't) only as NEED beside its "
+                                 "negation; never MUST, since NOT MUST reads as a prohibition"),
+    "advice": (("should",), "should/shouldn't/ought to as SHOULD"),
+    "possibility": (("maybe", "perhaps"), "may/might as MAYBE (one sign for maybe, may, might, perhaps in common "
+                                          "references)"),
+    "permission": (("can",), "'May I/we ...' (asking permission) as CAN"),
+    "able": (("can",), "'be able to' as CAN (ABLE and CAN: one sign in common references)"),
+}
+#: never mapped, with the reason (``modality_rule`` returns None)
+MODALITY_UNMAPPED = {
+    "conditional": "would/'d has no sign of its own; ASL marks a condition with IF/SUPPOSE and the clause",
+    "may_not": "'may not' is ambiguous (not permitted, or possibly not): no rule chooses",
+    "had_better": "'had better' keeps the official selection (BETTER); SHOULD or MUST are for a signer to choose",
+}
+#: a negated ability modal may be signed by one negative sign (CANNOT) instead of CAN NOT
+_NEGATED_RULE = {"ability": "inability", "ability_past": "inability_past"}
+#: (modal word of the token, label): the label is the modal's own word, so no mapping ("can't" -> CANNOT)
+_IDENTITY = frozenset({("can", "cannot")})
+_MODAL_WORDS = frozenset({"can", "could", "will", "would", "shall", "should", "must", "may", "might", "need", "gotta",
+                          "gonna"})
+#: verbs after which "going to" is the future ("I'm going to show you"), not motion ("going to the store")
+GOING_TO_VERBS = frozenset("""
+be have do get go make take give put use add cut mix stir pour fold bake cook boil fry heat place set fill measure
+show tell talk explain demonstrate teach discuss mention cover review describe introduce share start begin continue
+finish repeat try need want see look find learn help keep let leave stay move turn open close hold pull push bring call
+ask answer apply remove change check draw paint write read sign spell watch wait create build install attach connect
+tie wrap roll shape form prepare grab lift drop slide press flip clean wash rinse dry practice play focus walk run sit
+stand eat drink buy pay sell send pick choose decide happen become feel need sew knit glue tape trim
+""".split())
+_BE_FORMS = frozenset({"be", "been", "being", "am", "is", "are", "was", "were", "i'm", "you're", "we're", "they're",
+                       "he's", "she's", "it's", "that's", "isn't", "aren't", "wasn't", "weren't"})
+_SUBJECTS_AFTER_MAY = frozenset({"i", "we"})
+
+
+def _modal_parts(token: str) -> list[str]:
+    """The words of a modal token: "cannot" -> can not, a contraction's parts, else the token alone."""
+    if token == "cannot":
+        return ["can", "not"]
+    return expand_contraction(token) or [token]
+
+
+def modality_rule(item: dict, toks) -> str | None:
+    """The ``MODALITY_RULES`` key of a modality item (``meaning_trace.extract_items``), or None when it is never
+    mapped (``MODALITY_UNMAPPED``)."""
+    concept, lex, reading = item["concept"], item["modal"], item.get("reading")
+    if reading == "no_obligation":
+        return "no_obligation"
+    if concept == "future":
+        return "future"
+    if concept == "ability":
+        return "ability_past" if _modal_parts(lex)[0] == "could" else "ability"
+    if concept == "obligation":
+        if lex.startswith("had "):
+            return "obligation_past"
+        if lex.split(" ")[0] in ("need", "needs", "needed"):
+            return "necessity"
+        return "must" if lex in ("must", "mustn't") else "obligation"
+    if concept == "advice":
+        return None if lex.endswith("better") else "advice"
+    if concept == "possibility":
+        if str(reading).startswith("ambiguous"):
+            return None
+        k = item["lo"]
+        clause = toks[k]["clause"]
+        before = [t for t in toks[:k] if t["clause"] == clause]
+        from ..grammar.nmm_layer import OPENERS
+        if lex == "may" and all(t["text"] in OPENERS for t in before) and k + 1 < len(toks) and \
+                toks[k + 1]["text"] in _SUBJECTS_AFTER_MAY:
+            return "permission"
+        return "possibility"
+    return None                                                     # conditional
+
+
+def lexical_modal_spans(toks) -> list[dict]:
+    """The modal spans the meaning trace does not count (module docstring): "gonna"; "going to" + a verb of
+    ``GOING_TO_VERBS`` in the same clause; "able to" after a form of be (or be + not)."""
+    out = []
+    words = [t["text"] for t in toks]
+    for k, w in enumerate(words):
+        same = lambda j: 0 <= j < len(words) and toks[j]["clause"] == toks[k]["clause"]      # noqa: E731
+        if w == "gonna":
+            out.append(dict(lo=k, hi=k, concept="future", modal="gonna", rule="future"))
+        elif w == "going" and same(k + 2) and words[k + 1] == "to" and words[k + 2] in GOING_TO_VERBS:
+            out.append(dict(lo=k, hi=k + 1, concept="future", modal="going to", rule="future"))
+        elif w == "able" and same(k + 1) and words[k + 1] == "to" and same(k - 1) and (
+                words[k - 1] in _BE_FORMS or (words[k - 1] == "not" and same(k - 2) and words[k - 2] in _BE_FORMS)):
+            out.append(dict(lo=k, hi=k + 1, concept="ability", modal="able to", rule="able"))
+    return out
+
+
+def _row_spans(rows) -> list[tuple[int, int]]:
+    """Each row's source token span (a later part, ``tokens == []``, takes its source token's span)."""
+    spans, p, last = [], 0, None
+    for r in rows:
+        n = len(r.get("tokens") or ())
+        if n:
+            last = (p, p + n - 1)
+            p += n
+        if last is None:
+            raise ValueError("a row without a source token")
+        spans.append(last)
+    return spans
+
+
+def map_modality(rows, text, vocab, *, extra_vocab=None, targets=None, stop_words=STOP_WORDS) -> list[dict]:
+    """The modality mapping (module docstring) over a selection's ``rows`` of ``text``. ``targets`` (None: every
+    entry) restricts the labels taken from ``vocab``, as ``fix_targets`` restricts the free fixes; ``extra_vocab``
+    entries (the gate-admitted ones) are always allowed. The modal token's other contraction parts ("you" of
+    "you'll") are kept only as the contraction fix left them: this option never adds them."""
+    from ..planning import meaning_trace as mt
+    try:
+        items, not_items, toks = mt.extract_items(text)
+    except ValueError:
+        return list(rows)                                           # the trace's tokenisers disagree: no mapping
+    if [t["text"] for t in toks] != [w for r in rows for w in (r.get("tokens") or ())]:
+        return list(rows)
+
+    def allowed(label: str) -> str | None:
+        if label in stop_words or len(label) < 2:
+            return None
+        if _matchable(label, vocab) and (targets is None or label in targets):
+            return "vocabulary"
+        if extra_vocab and _matchable(label, extra_vocab):
+            return "gated"
+        return None
+
+    spans = _row_spans(rows)
+    # an n't that negates nothing (an asking auxiliary, a suggestion, an idiom): its token is never mapped, so the
+    # mapping adds no NOT the English does not have ("Can't you see?")
+    not_negations = {n["token"] for n in not_items}
+    found = []
+    for it in items:
+        if it["type"] == "modality":
+            rule = modality_rule(it, toks)
+            if rule is not None and not not_negations & set(range(it["lo"], it["hi"] + 1)):
+                found.append(dict(lo=it["lo"], hi=it["hi"], concept=it["concept"], modal=it["modal"], rule=rule))
+    found += lexical_modal_spans(toks)
+    replace, used = {}, set()
+    for s in sorted(found, key=lambda x: (x["lo"], x["hi"])):
+        lo, hi = s["lo"], s["hi"]
+        if used & set(range(lo, hi + 1)):
+            continue
+        inside = [k for k, (a, b) in enumerate(spans) if a >= lo and b <= hi]
+        if not inside or any(a <= hi and b >= lo and k not in inside for k, (a, b) in enumerate(spans)):
+            continue                                                # a row straddles the span's edge
+        kept = [rows[k] for k in inside if rows[k]["kind"] in KEPT_EXPANDED]
+        if any(s["concept"] in mt.modal_sign_concepts(r["entry"]) for r in kept):
+            continue                                                # already signed
+        new = _modal_rows(s, [rows[k] for k in inside], toks, allowed)
+        if new is None:
+            continue
+        replace[inside[0]] = (inside, new)
+        used |= set(range(lo, hi + 1))
+    out, skip = [], set()
+    for k, r in enumerate(rows):
+        if k in replace:
+            inside, new = replace[k]
+            out.extend(new)
+            skip |= set(inside)
+        elif k not in skip:
+            out.append(r)
+    return out
+
+
+def _modal_rows(span: dict, old: list[dict], toks, allowed) -> list[dict] | None:
+    """The rows replacing ``old`` (the rows of one modal span), or None when the span cannot be mapped: no label of
+    its rule is allowed, or its token's own n't could not be signed."""
+    lo, hi, rule = span["lo"], span["hi"], span["rule"]
+    tokens = [t["text"] for t in toks[lo:hi + 1]]
+    source = " ".join(tokens)
+
+    def pick(r: str):
+        labels, note = MODALITY_RULES[r]
+        label = next((x for x in labels if allowed(x)), None)
+        return None if label is None else (label, r, note, allowed(label))
+
+    def row(label, r, note, origin, part, word):
+        return dict(tokens=[], entry=label, kind="exact", via="modality", rule=r,
+                    mapped=(word, label) not in _IDENTITY and word != label, modal=span["modal"],
+                    concept=span["concept"], source=source, note=note, **({"part": part} if part is not None else {}),
+                    **({"gated": True} if origin == "gated" else {}))
+
+    if hi > lo:                                                     # have to, need to, ought to, going to, able to
+        got = pick(rule)
+        if got is None:
+            return None
+        label, r, note, origin = got
+        return [dict(row(label, r, note, origin, None, span["modal"]), tokens=tokens)]
+    token = tokens[0]
+    parts = _modal_parts(token)
+    modal = next((k for k, p in enumerate(parts) if p in _MODAL_WORDS), None)
+    if modal is None:
+        return None
+    negated = "not" in parts
+    by_part = {r.get("part"): r for r in old if r["kind"] in KEPT_EXPANDED and r.get("part")}
+    new, merged = [], False
+    for k, p in enumerate(parts):
+        if k == modal:
+            got = None
+            if negated and rule in _NEGATED_RULE and "not" not in by_part:
+                got = pick(_NEGATED_RULE[rule])
+                merged = got is not None
+            got = got or pick(rule)
+            if got is None:
+                return None
+            label, r, note, origin = got
+            new.append(row(label, r, note, origin, p if len(parts) > 1 else None, p))
+        elif p == "not":
+            if merged:
+                continue
+            if "not" in by_part:
+                new.append(by_part["not"])
+            elif allowed("not"):
+                new.append(dict(tokens=[], entry="not", kind="exact", via="modality", rule="negation", mapped=False,
+                                modal=span["modal"], concept=span["concept"], source=source, part="not",
+                                note="the modal token's own negation"))
+            else:
+                return None                                         # its n't would be lost
+        elif p in by_part:
+            new.append(by_part[p])                                  # the contraction fix's part ("you" of "you'll")
+    return [dict(r, tokens=[token] if k == 0 else []) for k, r in enumerate(new)]
 
 
 SPELLING = dict(rare=False, max_letters=12, letters=None)
@@ -718,7 +977,8 @@ def letter_check(train: dict, heldout: dict, samples: dict, rule: dict | None = 
 
 __all__ = ["OPTIONS", "S_IS", "IRREGULAR", "SUFFIXES", "expand_contraction", "cardinal_words", "number_words",
            "compound_digit_tokens", "SIGNED_NAMES", "name_evidence", "LETTERS", "SPELL_MAX_LETTERS", "SPELLING", "RARE_MAX", "NAME_SHARE", "FUNCTION_WORDS", "spelling_lexicon",
-           "spelling_candidate", "expanded_selection", "KEPT_EXPANDED", "words_and_groups", "expansion_statistics",
+           "spelling_candidate", "expanded_selection", "MODALITY_RULES", "MODALITY_UNMAPPED", "GOING_TO_VERBS",
+           "modality_rule", "lexical_modal_spans", "map_modality", "KEPT_EXPANDED", "words_and_groups", "expansion_statistics",
            "LETTER_TIMING", "letter_seconds", "letter_weights", "spelled_fitted_plan", "GATE", "r5", "gate_anchors", "gate_entry",
            "gate_vocabulary", "resample_track", "draw_agreement", "LETTER_CHECK", "HANDSHAPE_AMBIGUOUS",
            "letter_centroids", "classify_handshapes", "copy_threshold", "copy_share", "letter_check"]

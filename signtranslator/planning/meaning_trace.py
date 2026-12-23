@@ -52,7 +52,9 @@ explicit. It is pure and deterministic: no model, no store, no randomness; the s
 * ``licensed_omission``: only the documented allowlist ``LICENSED_OMISSIONS``. Articles, copulas, do-support and the
   infinitive "to" are never items (they carry no meaning-critical content), so the list holds the one pronoun case: an
   expletive "it" (extraposition "It's important to stir", weather "it's raining"), which ASL does not sign.
-* ``uncertain``: something covers the item but the realisation is not established: part of a number signed, a compound
+* ``uncertain``: something covers the item but the realisation is not established: a modal signed only by a sign the
+  modality option mapped (``vocabulary_expansion.map_modality``; state reason ``mapped``, a negation over it then counts
+  as signed), part of a number signed, a compound
   number signed without its separator ("2.5" as TWO FIVE), a modal token signed by a sign of another concept, a named
   entity signed by a lexical sign (it may be another sense: "Bill" as BILL), a symbol unit only matched by a sign
   elsewhere in the plan, a suggestion (no reviewed realisation exists), a negation signed while the modal it negates is
@@ -662,7 +664,8 @@ def plan_from_rows(rows) -> tuple[list[dict], int]:
                 raise ValueError("a kept row without a source token")
             out.append(dict(index=len(out), entry=r["entry"], lo=span[0], hi=span[1], kind=r["kind"],
                             via=r.get("via", "official"), part=r.get("part"),
-                            channel="fingerspelling" if r["kind"] == SPELLED else "manual"))
+                            channel="fingerspelling" if r["kind"] == SPELLED else "manual",
+                            **({"rule": r["rule"], "mapped": bool(r["mapped"])} if r.get("via") == "modality" else {})))
     return out, p
 
 
@@ -724,14 +727,20 @@ def _state(item: dict, plan, scopes, toks, items_by_id) -> tuple[str, list[dict]
         if item.get("ambiguous"):
             return "uncertain", ev + [dict(note="\"why don't you/we\" with this verb may be a suggestion or a real "
                                                 "negative question")]
-        if item["scope"] == "modal" and m is not None and m.get("_state") != "realized":
+        if item["scope"] == "modal" and m is not None and m.get("_state") != "realized" and not m.get("_mapped"):
             return "uncertain", ev + [dict(note=f"it negates the modal '{m['modal']}', which is not signed: the sign "
                                                 "negates the predicate instead")]
         return "realized", ev
     if kind == "modality":
-        good = [e for e in cover if item["concept"] in modal_sign_concepts(e["entry"])]
+        good = [e for e in cover if item["concept"] in modal_sign_concepts(e["entry"]) and not e.get("mapped")]
         if good:
             return "realized", [_ev(e) for e in good]
+        mapped = [e for e in cover if e.get("mapped")]
+        if mapped:                                                  # vocabulary_expansion's modality option
+            note = (f"{item['modal']} is signed by a mapped sign ({', '.join(e['entry'] for e in mapped)}); a fluent "
+                    "signer must confirm the mapping")
+            return "uncertain", [_ev(e) for e in mapped] + [dict(reason="mapped", rules=sorted({e["rule"] for e in mapped}),
+                                                                 note=note)]
         other = [e for e in cover if not is_negation_entry(e["entry"]) and _base(e["entry"]) not in PRONOUN_BASES]
         if other:                                                   # (the pronoun of "we'll" is not a modal's sign)
             return "uncertain", [_ev(e) for e in other] + [dict(note=f"signed, but not by a sign of {item['concept']}")]
@@ -807,8 +816,12 @@ def meaning_trace(text: str, rows=None, *, plan=None, scopes=None, selector: str
         it["state"] = state
         it["evidence"] = ev
         it["channels"] = sorted({e["channel"] for e in ev if "channel" in e})
+        if any(e.get("reason") == "mapped" for e in ev):
+            it["_mapped"] = True
+            it["state_reason"] = "mapped"
     for it in items:
         it.pop("_state", None)
+        it.pop("_mapped", None)
     conflicts = []
     reasons = {n["token"]: n["reason"] for n in not_items}
     for e in plan:
