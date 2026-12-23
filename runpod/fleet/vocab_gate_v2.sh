@@ -1,5 +1,5 @@
 #!/bin/bash
-# vocab_gate_v2.sh — the vocabulary gate v2 job (scripts/vocab_gate_v2.py; DRAFT rule reports/vocab_gate_v2_rule.md): v1's G1 measurement
+# vocab_gate_v2.sh — the vocabulary gate v2 job (scripts/vocab_gate_v2.py; declared rule reports/vocab_gate_v2_rule.md): v1's G1 measurement
 # (vocab_gate.run, vocab_gate.target_g1, vocabulary_expansion.GATE; draw 200, 16 samples, v3d and v2) on the stated entries only (must;
 # can is excluded: no recogniser label), written once to round20/vocab-gate-v2/. v1's round20/vocab-gate/ is read (gate.json pinned), never written. A GPU measurement, not a
 # decision read: no back-translator, no sentence, no composed read (vocab_gate_v2.Store refuses every other round20/ key).
@@ -26,7 +26,7 @@ set -uo pipefail
 O=acquisition/2026-10-17-v1/youtube-asl-v1
 D=$O/round20/vocab-gate-v2
 RUN=$(date -u +%Y%m%dT%H%M%SZ)
-V2_DECLARED=""        # the commit that declares reports/vocab_gate_v2_rule.md; empty: a full run refuses
+V2_DECLARED="d3441b2827eb254ad6ea697f515398f10bb5befe"   # the commit that declares reports/vocab_gate_v2_rule.md
 W=${WORK:-/root/vocab-gate-v2}
 DEV=${DEVICE:-cuda}
 G=scripts/vocab_gate_v2.py

@@ -7,6 +7,8 @@ import subprocess
 import sys
 import types
 
+import re
+
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -375,7 +377,7 @@ def test_the_job_parses_and_keeps_its_guards():
     assert subprocess.run(["bash", "-n", str(JOB)]).returncode == 0
     job = JOB.read_text()
     for needle in ("D=$O/round20/vocab-gate-v2\n", "G=scripts/vocab_gate_v2.py", "EXPECT_GPU=${EXPECT_GPU:-NVIDIA L40S}", 'measure "$OUT/smoke" 4 --smoke',
-                   'run preflight --declared "$V2_DECLARED" ||', 'V2_DECLARED=""', 'run lists --entries "$ENTRIES"', 'measure "$OUT/full" 16', '--prefix "$D/runs/$RUN"', '--prefix "$D/partial/$RUN"', "BUDGET_SECONDS=${BUDGET_SECONDS:-3600}",
+                   'run preflight --declared "$V2_DECLARED" ||', 'V2_DECLARED="d3441b2827eb254ad6ea697f515398f10bb5befe"', 'run lists --entries "$ENTRIES"', 'measure "$OUT/full" 16', '--prefix "$D/runs/$RUN"', '--prefix "$D/partial/$RUN"', "BUDGET_SECONDS=${BUDGET_SECONDS:-3600}",
                    "VOCAB-GATE-V2-DONE"):
         assert needle in job, needle
     assert "round20/vocab-gate/" not in job.replace("v1's round20/vocab-gate/", "") and "scripts/vocab_gate.py " not in job
@@ -386,7 +388,7 @@ def test_the_job_parses_and_keeps_its_guards():
 
 def test_the_rule_file_states_the_entries_and_the_thresholds_source():
     rule = (ROOT / V.RULE_FILE).read_text()
-    assert rule.startswith("# Vocabulary gate v2") and "DRAFT" in rule.split("\n\n")[1]
+    assert rule.startswith("# Vocabulary gate v2") and rule.split("\n\n")[1].startswith("**Declared ")   # declared 2026-12-23
     for needle in ("`must`", "`can`", "`cannot`, `future`, `maybe`, `should`, `not`", "vocabulary_expansion.GATE", "vocab_gate.target_g1",
                    "round20/vocab-gate-v2/", "cbbde609", "No v1 entry is removed", "union_gates"):
         assert needle in rule, needle
@@ -428,8 +430,9 @@ def test_check_declared_needs_the_commit_and_a_stamped_rule():
     for bad in (None, "", "b" * 41, "xyz"):
         with pytest.raises(SystemExit, match="V2_DECLARED"):
             V.check_declared(bad, rule_text=DECLARED_RULE)
-    with pytest.raises(SystemExit, match="draft"):                       # the rule as committed now is the draft
-        V.check_declared("b" * 40)
+    assert V.check_declared("b" * 40) == "b" * 40                        # the rule as committed now is declared
+    with pytest.raises(SystemExit, match="draft"):
+        V.check_declared("b" * 40, rule_text="# t\n\n**DRAFT, not declared**\n\nx")
     with pytest.raises(SystemExit, match="draft"):
         V.check_declared("b" * 40, rule_text="# t\n\n**Declared** but still a DRAFT\n\nx")
 
@@ -505,10 +508,11 @@ def test_the_job_passes_entries_to_both_lists_calls_and_logs_them(tmp_path):
     lists = [c for c in calls if " lists " in f" {c} "]
     assert len(lists) == 1 and "--entries must" in lists[0] and "--smoke" in lists[0]
     (tmp_path / "full").mkdir()
-    out, calls = run_job(tmp_path / "full", JOB.read_text(), ENTRIES="must")
+    undeclared = re.sub(r'^V2_DECLARED="[0-9a-f]*"', 'V2_DECLARED="d3441b2827eb254ad6ea697f515398f10bb5befe"', JOB.read_text(), flags=re.M)
+    out, calls = run_job(tmp_path / "full", undeclared, ENTRIES="must")
     assert "V2_DECLARED" in out and "VOCAB-GATE-V2-DONE 1" in out                       # a full run refuses while V2_DECLARED is empty
     assert not any(" lists " in f" {c} " for c in calls)
-    declared = JOB.read_text().replace('V2_DECLARED=""', 'V2_DECLARED="' + "e" * 40 + '"')
+    declared = undeclared.replace('V2_DECLARED="d3441b2827eb254ad6ea697f515398f10bb5befe"', 'V2_DECLARED="' + "e" * 40 + '"')
     (tmp_path / "full2").mkdir()
     out, calls = run_job(tmp_path / "full2", declared, ENTRIES="must")
     assert "VOCAB-GATE-V2-DONE 0" in out, out
