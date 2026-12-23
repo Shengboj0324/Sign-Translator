@@ -71,8 +71,10 @@ gate's G1 targets, and the gate's admitted entries at their seconds; no fingersp
 void markers included), ``meaning_guard`` and ``nmm`` (on; their versions checked against the code here). It is switched
 on only by ``switch``: the stored stacked verdict (``round20/stacked-read/verdict.json``), its declared rule, not void,
 including F and V and adopting ``B+F+V`` as RC0's form on the official base, planned from the very W2(b) and gate verdicts
-the configuration pins (``stacked_switch``; only identity, ``void`` and lever fields are read, never a score). Not switched
-on: the alias falls back to the official configuration with a message on stderr (the meaning guard stays on: it reads the
+the configuration pins (``stacked_switch``; only identity, ``void`` and lever fields are read, never a score). The verdict's
+key, kind and rule are code constants (``STACKED_VERDICT_*``), the candidate file is pinned by ``CANDIDATE_CONFIG_SHA256``,
+and the verdict is read from R2 only, uncached, with no void marker under its prefix. ``--require-switch`` exits non-zero
+instead of falling back. Not switched on: the alias falls back to the official configuration with a message on stderr (the meaning guard stays on: it reads the
 plan only; F, V and the NMM layer are off) and the record's ``config.fallback``; the file named by its path is refused
 unless ``--allow-candidate``.
 
@@ -126,6 +128,16 @@ COMPONENTS = ("finger_filter", "vocabulary_gate", "meaning_guard", "nmm", "switc
 FINGER_FILTERS = {"E": (5.0, 4), "W": (1.9, 1)}
 LEVER_COMPONENT = {"F": "finger_filter", "V": "vocabulary_gate"}   # the stacked read's composed levers -> component
 CANDIDATE_LEVERS = ("F", "C", "V")                                 # stacked_read.LEVERS, in its order
+#: the canonical SHA-256 of configs/rc0/candidate_v1.json: an edited candidate file is never switched on
+CANDIDATE_CONFIG_SHA256 = "6a1dcc804e8a9166a6edeca289ff5e4d14861833a23947b829be796fe48a0554"
+#: the stacked read's verdict, pinned in code (stacked_read.PREFIX, stacked_read.PROBE, reports/stacked_read_rule.md)
+STACKED_VERDICT_KEY = "acquisition/2026-10-17-v1/youtube-asl-v1/round20/stacked-read/verdict.json"
+STACKED_VERDICT_KIND = "stacked-read-verdict"
+STACKED_RULE_SHA256 = "0477f8878332c9a8463f628f47ed772c08321bab871a859131604295161ae351"
+#: TODO: pin the stored verdict's SHA-256 here once it lands (None: any object passing stacked_switch's checks)
+STACKED_VERDICT_SHA256 = None
+#: the stores the switch may read the verdict from (``--store``): R2 only, never a local directory or a cached copy
+SWITCH_STORES = ("r2",)
 CONSENSUS_BODY = (0, 1, 2, 3, 4, 5, 6, 27)                     # scripts/phase3/lever23.py: arm chain, each hand's wrist point
 CONSENSUS_HANDS = tuple(range(7, 27)) + tuple(range(28, 48))   # its 40 hand-local points
 
@@ -220,8 +232,15 @@ def component_errors(c: dict) -> list[str]:
 
 
 def component_code_errors(c: dict) -> list[str]:
-    """The components' versions against the code here: a changed meaning trace or NMM layer refuses the configuration."""
+    """The components' versions against the code here: a changed meaning trace or NMM layer refuses the configuration;
+    a switch must name the stacked verdict pinned in code (``STACKED_VERDICT_KEY``, kind, rule SHA-256)."""
     errors = []
+    if "switch" in c:
+        s = c["switch"]
+        want = dict(verdict_key=STACKED_VERDICT_KEY, kind=STACKED_VERDICT_KIND, declared_rule_sha256=STACKED_RULE_SHA256)
+        wrong = sorted(k for k, x in want.items() if s[k] != x)
+        if wrong:
+            errors.append(f"switch: {wrong} differ from the stacked verdict pinned in code (STACKED_VERDICT_*)")
     if "meaning_guard" in c:
         from signtranslator.planning.meaning_trace import VERSION
         if c["meaning_guard"]["version"] != VERSION:
@@ -365,7 +384,7 @@ def base_errors(c: dict) -> list[str]:
     return [f"a switched candidate must keep every official pin: {differ} differ from {DEFAULT_CONFIG}"] if differ else []
 
 
-def stacked_switch(store, config: dict) -> dict:
+def stacked_switch(store, config: dict, store_spec: str = "r2") -> dict:
     """Whether the stored stacked verdict switches this configuration on (reports/stacked_read_rule.md section 4).
 
     Reads the verdict object only for its identity (``kind``, ``declared_rule_sha256``), ``void`` and the lever fields
@@ -373,14 +392,31 @@ def stacked_switch(store, config: dict) -> dict:
     score is read, returned or printed. On only if: the object exists; it is the declared stacked read's verdict; ``void``
     is false; its base is the switch's; its included levers and its adopted form (also RC0's form) are exactly the
     switch's ``requires_levers`` on that base; and the lever verdicts it planned from are the ones this configuration
-    pins (W2(b)'s verdict for F, the gate for V). Returns ``{on, reason, key, sha256}``."""
+    pins (W2(b)'s verdict for F, the gate for V).
+
+    The configuration must be the pinned candidate (``CANDIDATE_CONFIG_SHA256``) naming the verdict pinned in code. The
+    verdict is read from R2 only (``SWITCH_STORES``), straight from the inner store (never a local cached copy), with no
+    void marker under its prefix's ``void/``, and, once ``STACKED_VERDICT_SHA256`` is pinned, with that SHA-256.
+    Returns ``{on, reason, key, sha256, store, requires_levers}``."""
     s = config["switch"]
     key = s["verdict_key"]
-    out = dict(on=False, key=key, sha256=None, requires_levers=list(s["requires_levers"]))
+    out = dict(on=False, key=key, sha256=None, store=str(store_spec), requires_levers=list(s["requires_levers"]))
+    if canonical_sha256(config) != CANDIDATE_CONFIG_SHA256:
+        return dict(out, reason="the configuration is not the pinned candidate (CANDIDATE_CONFIG_SHA256)")
+    if (key, s["kind"], s["declared_rule_sha256"]) != (STACKED_VERDICT_KEY, STACKED_VERDICT_KIND, STACKED_RULE_SHA256):
+        return dict(out, reason="the switch does not name the stacked verdict pinned in code")
+    if str(store_spec) not in SWITCH_STORES:
+        return dict(out, reason=f"the switch reads the verdict only from {list(SWITCH_STORES)}, not --store {store_spec}")
+    store = getattr(store, "inner", store)          # never a cached copy: the stored object itself
+    prefix = key.rsplit("/", 1)[0]
+    if store.list(f"{prefix}/void/"):
+        return dict(out, reason=f"a void marker stands under {prefix}/void/: the stacked read is void")
     if not store.exists(key):
         return dict(out, reason="no stacked verdict is stored yet")
     raw = store.get(key)
     out["sha256"] = hashlib.sha256(raw).hexdigest()
+    if STACKED_VERDICT_SHA256 is not None and out["sha256"] != STACKED_VERDICT_SHA256:
+        return dict(out, reason="the stored stacked verdict is not the one pinned in code (STACKED_VERDICT_SHA256)")
     try:
         v = json.loads(raw)
     except json.JSONDecodeError:
@@ -412,20 +448,30 @@ def form_of(levers) -> str:
     return "+".join(["B"] + [x for x in CANDIDATE_LEVERS if x in set(levers)])
 
 
-def load_switched(spec, *, allow_candidate: bool, store_factory) -> tuple[dict, str, dict | None, dict | None]:
+def load_switched(spec, *, allow_candidate: bool, store_factory, store_spec: str = "r2",
+                  require_switch: bool = False) -> tuple[dict, str, dict | None, dict | None]:
     """(configuration, file SHA-256, switch, fallback) for ``translate``.
 
     A configuration without ``switch`` loads as ``load_config`` does. One with a switch runs as RC0's candidate only
     when ``stacked_switch`` says on (no ``--allow-candidate`` needed). Otherwise: named by its alias (``--config
     rc0-candidate``) it falls back to the official configuration, with a message on stderr and ``fallback`` in the
-    record; named by its path it is refused, unless ``--allow-candidate`` runs it as an unswitched candidate."""
+    record; named by its path it is refused, unless ``--allow-candidate`` runs it as an unswitched candidate. A file
+    whose canonical hash is not ``CANDIDATE_CONFIG_SHA256`` (an edited candidate) is refused by its alias.
+    ``require_switch`` (``--require-switch``): stop with a non-zero exit instead of falling back or running unswitched."""
     path = config_path(spec)
     c, sha = load_config(path, allow_candidate=True)
     if "switch" not in c:
+        if require_switch:
+            raise SystemExit(f"--require-switch: {path} ({c['name']}) has no switch")
         if not allow_candidate:
             c, sha = load_config(path)
         return c, sha, None, None
-    switch = stacked_switch(store_factory(), c)
+    if str(spec) in CONFIG_ALIASES and canonical_sha256(c) != CANDIDATE_CONFIG_SHA256:
+        raise SystemExit(f"{path} is not the pinned candidate configuration (CANDIDATE_CONFIG_SHA256): an edited "
+                         "candidate file is refused")
+    switch = stacked_switch(store_factory(), c, store_spec)
+    if require_switch and not switch["on"]:
+        raise SystemExit(f"--require-switch: {path} ({c['name']}) is not switched on: {switch['reason']}")
     if switch["on"] or allow_candidate:
         return c, sha, switch, None
     if str(spec) in CONFIG_ALIASES:
@@ -1192,7 +1238,9 @@ def record_path(args) -> Path:
 def translate(args) -> dict:
     clock = {"start": time.time()}
     config, config_sha, switch, fallback = load_switched(args.config, allow_candidate=args.allow_candidate,
-                                                         store_factory=lambda: open_store(args.store, Path(args.work_dir)))
+                                                         store_factory=lambda: open_store(args.store, Path(args.work_dir)),
+                                                         store_spec=args.store,
+                                                         require_switch=getattr(args, "require_switch", False))
     rec = dict(kind=RECORD_KIND, schema_version=1, notice=NOTICE, created_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                text=args.text, config=dict(path=str(DEFAULT_CONFIG if fallback else config_path(args.config)),
                                             name=config["name"], status=effective_status(config),
@@ -1435,6 +1483,8 @@ def parse_args(argv=None):
     t.add_argument("--device", default="cpu", choices=("cpu",), help="where missing words are generated (MPS: the prior "
                    "loads float64 buffers MPS refuses)")
     t.add_argument("--allow-candidate", action="store_true", help="run a configuration not adopted by a declared read")
+    t.add_argument("--require-switch", action="store_true", help="a switched candidate (rc0-candidate) must be switched "
+                   "on by the stored stacked verdict: exit non-zero instead of falling back to the official configuration")
     t.add_argument("--sample-id", help=argparse.SUPPRESS)
     t.add_argument("--blender", default=str(DEFAULT_BLENDER))
     t.add_argument("--nice", type=int, default=10, help="niceness of the render process (0: none)")

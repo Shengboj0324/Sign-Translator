@@ -181,13 +181,16 @@ These are FLORES (Wikinews, Wikivoyage, Wikibooks) sentences, outside How2Sign's
 floor for every form, and coverage is lower (47.6% of content tokens, against 57.7% on D20), so the margins are not
 comparable with the D20 or C20 figures above.
 
-**The automatic readers disagree** (F036, interpretation of a void read). The U1 joint reader (v1's parent fine-tuned on
+**The automatic readers disagree** (an interpretation of a void read). The U1 joint reader (v1's parent fine-tuned on
 How2Sign c02/c04 with both camera paths; R2 `round20/u1-joint-fit/report.json`) is **void by its own competence gate**:
 on likelihood it ranks real signing below blank on both paths (one-camera -0.033, two-camera -0.043 nats), although its
 BLEU over blank is +2.0 and +2.3. Its label is withheld. Read only as interpretation, the readers do not agree on what the
-generated output is worth:
+generated output is worth. The generated column is the official form at predicted timing on **W5's draws 9–16 only
+(8 draws)**, not the 24-draw mean above. The real column is each reader's own score for real one-camera signing on the
+same D20 sentences. The parent's **2.03** there is a coincidence of digits: it is not the realistic 2.03 above, which is
+v1 reading the generated official form over 24 draws.
 
-| Reader | Generated (W5 official draws 9–16, predicted timing) | Real one-camera, same sentences | Two-camera minus one-camera, real |
+| Reader | Generated (official form, W5 draws 9–16, 8 draws) | Real one-camera, as this reader reads it | Two-camera minus one-camera, real |
 |---|---|---|---|
 | v1 (the declared instrument) | 2.10 | 2.85 | +1.64 |
 | v1's parent | 3.07 | 2.03 | +0.10 [-0.53, +0.76] |
@@ -229,16 +232,24 @@ understand it.**
 - **Negation: dropped by the official plan, restored by the candidate, and still unjudged.** The official word plan
   keeps only vocabulary entries, so the negation of a contraction disappears: "I don't have money" becomes MONEY, and "I
   can't go" and "I won't go" become GO. On 26,286 How2Sign training sentences (signer groups c02 and c04 only;
-  `reports/meaning_trace_c02_c04.json`), the official plan loses 2,106 of 4,422 negations, and all 1,878 sentences with an *n't* lose one. With the
-  contractions fix, none of those sentences loses its negation (22 negations missing elsewhere, 202 uncertain). With the NMM layer the headshake can also carry a negation.
-  Whether a signer reads the result as negated is untested.
-- **Added negation.** The contractions fix has no scope: "Why don't you sit down?" becomes WHY NOT SIT DOWN, a negation
-  where English makes a suggestion. The meaning guard flags this as a conflict and labels the output incomplete.
+  `reports/meaning_trace_c02_c04.json`), the official plan loses 2,106 of 4,422 negations, and all 1,878 sentences with
+  an *n't* lose one. With the contractions fix, none of those sentences loses its negation (22 negations missing
+  elsewhere, 202 uncertain). With the NMM layer the headshake can also carry a negation. Whether a signer reads the
+  result as negated is untested.
+- **How these training-text figures were measured.** The figures for the fixes in this section (negation, modality,
+  incomplete share) apply the contractions and digits fixes in full: every contraction part and number word the
+  vocabulary holds may be signed. The candidate limits them to the gate's 404 recognised targets and adds its 17 gated
+  words, so its own figures may differ slightly. They have not been measured on training text.
+- **Known issue: suggestions signed with NOT.** The contractions fix has no scope. A suggestion such as "Why don't you
+  sit down?" becomes WHY NOT SIT DOWN, and "Why not …?" keeps its NOT, so English that suggests is signed as a negation.
+  With the NMM layer on, such a sentence may also get a negation headshake. The meaning guard flags the *n't* case as a
+  conflict and labels the output incomplete. RC0 v1 keeps this behaviour as measured. The fix is planned for meaning
+  trace v2 and candidate v2.
 - **Modality is still missing in about 60% of modal uses.** On the same training text, 5,871 of 9,685 modal uses (61%)
   are missing in the official plan and 5,669 (59%) with the fixes. *Have to* is all stop words, and *will*, *could*, *may*
   and *might* are not in the vocabulary. Modal fixes need vocabulary or a construction, which RC0 doesn't have.
 - **The meaning guard is a rule-based check, not a reader.** It labels **18.5%** of those training sentences incomplete
-  under the official plan, and **11.6%** with the contractions and digits fixes. Its English rules have not been checked
+  under the official plan, and **11.6%** with the full contractions and digits fixes (not limited to the gate's targets). Its English rules have not been checked
   by signers. Names and pronouns are traced but are not critical, so a dropped name ("Chicago") does not make an output
   incomplete. The renderer has no caption card, so the incomplete label is in the record and in the printed line beside
   the video, not in the video.
@@ -308,9 +319,12 @@ have, so the official hash is unchanged:
 
 **The switch.** The candidate runs only if the stored stacked verdict exists, is the declared rule's, is not void,
 included F and V, adopted `B+F+V` as RC0's form on the official base, and planned from the same W2(b) and gate objects the
-configuration pins. Only those fields are read, never a score. Otherwise `--config rc0-candidate` falls back to
-`official.json`, prints why, and records `config.fallback`. Named by its path, the candidate is refused without
-`--allow-candidate`.
+configuration pins. Only those fields are read, never a score. The verdict's key, kind and rule SHA-256 are pinned in the
+code, and so is the candidate file's own canonical hash (`CANDIDATE_CONFIG_SHA256`, `6a1dcc80…`): an edited candidate
+file is refused. The verdict is read from R2 only, straight from the store rather than a local cached copy, and any void
+marker under the stacked read's `void/` switches it off. Its own SHA-256 is to be pinned once it lands. Otherwise
+`--config rc0-candidate` falls back to `official.json`, prints why, and records `config.fallback`; with
+`--require-switch` it exits non-zero instead. Named by its path, the candidate is refused without `--allow-candidate`.
 
 Coming changes plug in by configuration, once a declared read adopts them:
 - **W5's slower-wrist variants** (word core margin 0, optionally a core squeeze cap of 1.5 or 1.25) are in

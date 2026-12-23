@@ -95,12 +95,11 @@ pair would show the same video twice.*
   (`new-2`). None comes from a corpus.
 - **Not used:** the rater draw's 260 sentences, D20, C20, the reserve, and the stacked read's FLORES sentences. The six
   D20 sentences above are not reused for RC0 v1.
-- **Check before rendering**, by normalised text (`round20_lib.text_key`), as `rc0_demo.py select` does:
-  - against D20 and the rater export's texts;
-  - against the stacked read's input set `round20/stacked-read/inputs/fresh-set.json`, opened only after its verdict
-    is stored.
-
-  C20 and the reserve are not opened. A sentence written for the demo can match one of them only by coincidence.
+- **Checked by `rc0_demo.py check-texts`**, by normalised text (`round20_lib.text_key`). It fails closed if any demo
+  sentence matches a caption in How2Sign's train, val or test CSVs, original and re-aligned, for every signer. That
+  covers D20, C20, the reserve and the rater draw without opening their lists. It also fails on any 2M-Flores-ASL /
+  FLORES-200 sentence, dev (the stacked read's source) and devtest. It prints only match or no match per id.
+- **Outcome, run 2026-12-23 on R2: no match for all ten** (v1-01 to v1-10; exit 0). Run it again if a sentence changes.
 - **Chosen to show what RC0 does and fails to do.** That means negation, questions, numbers, and failure and incomplete
   cases, including one the meaning guard does not catch. The sentences were not chosen by how a render looks; none has
   been rendered.
@@ -116,13 +115,13 @@ render's own record is the authority; if it differs from this table, the record 
 |---|---|---|---|---|
 | v1-01 | I don't have any money. | negation (*n't*) | ANY MONEY / **INCOMPLETE**: negation *don't* missing | NOT ANY MONEY / COMPLETE |
 | v1-02 | Please don't touch the stove. | negation in a request | PLEASE TOUCH / **INCOMPLETE**: negation *don't* missing | PLEASE NOT TOUCH / COMPLETE (*stove* dropped: not in the vocabulary) |
-| v1-03 | She can't come to the party tonight. | negated modal | SHE COME PARTY TONIGHT / **INCOMPLETE**: negation and modality *can't* missing | SHE NOT COME PARTY TONIGHT / **INCOMPLETE**: modality *can't* missing, negation uncertain |
+| v1-03 | She can't come to the party tonight. | negated modal | SHE COME PARTY TONIGHT / **INCOMPLETE**: negation and modality *can't* missing | SHE NOT COME PARTY TONIGHT / **INCOMPLETE**: modality *can't* missing, negation uncertain (*to verify with the gate*: NOT depends on the gate's targets) |
 | v1-04 | Where can I buy a train ticket? | wh-question | WHERE CAN BUY TRAIN TICKET / COMPLETE | the same words, with the wh brows / COMPLETE |
 | v1-05 | Is the store open on Sunday? | yes/no question | STORE OPEN ON SUNDAY / COMPLETE | the same words, with the yes/no raise / COMPLETE |
 | v1-06 | I need 3 apples. | number (digit) | APPLE / **INCOMPLETE**: number *3* missing | THREE APPLE / COMPLETE (*need* dropped) |
 | v1-07 | The bus leaves at 7 o'clock. | number with a unit: failure | BUS LEAVE / **INCOMPLETE**: number *7* and unit *o'clock* missing | BUS LEAVE SEVEN / **INCOMPLETE**: unit *o'clock* missing |
 | v1-08 | We will have to wait for an hour. | modality: failure | WE WAIT FOR HOUR / **INCOMPLETE**: modality *have to* missing | the same / **INCOMPLETE** |
-| v1-09 | Why don't you sit down? | suggestion: the candidate's regression | WHY SIT DOWN / COMPLETE | WHY NOT SIT DOWN / **INCOMPLETE**: negation added from *don't* (a suggestion) |
+| v1-09 | Why don't you sit down? | suggestion: the candidate's regression (known issue, kept as measured) | WHY SIT DOWN / COMPLETE | WHY NOT SIT DOWN / **INCOMPLETE**: negation added from *don't* (a suggestion); a headshake may be drawn |
 | v1-10 | My brother lives in Chicago. | dropped name: a failure the guard does not flag | MY BROTHER LIVE IN / COMPLETE (*Chicago* dropped) | the same / COMPLETE (*Chicago* dropped; names are not critical, and nothing is fingerspelled) |
 
 **What the pairs can and cannot show.**
@@ -147,14 +146,16 @@ export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM
 DEMO=~/sign-translator-demos/rc0-v1           # local; keep at least 40 GB free (rc0_demo.MIN_FREE_GB)
 RC="nice -n 10 python scripts/rc_translate.py"
 
-# 0. Preflight: the candidate must be switched on (state only, no render). Stop if this exits 1.
-$RC "I don't have any money." --config rc0-candidate --no-render --state-out "$DEMO/preflight/s.state.npz"
-python -c "import json,sys; r=json.load(open('$DEMO/preflight/s.state.json')); sys.exit(0 if r['config'].get('switch',{}).get('on') else 1)"
+set -e
+# 0. The texts, then a preflight: the candidate must be switched on (state only, no render; exits non-zero otherwise)
+python scripts/rc0_demo.py check-texts
+$RC "I don't have any money." --config rc0-candidate --require-switch --no-render --state-out "$DEMO/preflight/s.state.npz"
 
-# 1. One pair per sentence: official (meaning guard on: the record changes, the video does not) and candidate
+# 1. One pair per sentence: official (meaning guard on: the record changes, the video does not) and candidate, which
+#    stops with a non-zero exit instead of falling back if the verdict does not switch it on
 pair() {   # pair ID "SENTENCE"
-  $RC "$2" --config rc0-official --meaning-guard --out "$DEMO/$1/official/avatar.mp4" --keep-frames
-  $RC "$2" --config rc0-candidate              --out "$DEMO/$1/candidate/avatar.mp4" --keep-frames
+  $RC "$2" --config rc0-official --meaning-guard   --out "$DEMO/$1/official/avatar.mp4" --keep-frames
+  $RC "$2" --config rc0-candidate --require-switch --out "$DEMO/$1/candidate/avatar.mp4" --keep-frames
 }
 pair v1-01 "I don't have any money."
 pair v1-02 "Please don't touch the stove."

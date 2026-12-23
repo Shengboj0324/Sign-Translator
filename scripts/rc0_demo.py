@@ -3,6 +3,7 @@
     rc0_demo.py select --out configs/rc0/demo_set.json        (reads D20 and the rater export's index; no clip)
     rc0_demo.py render --set configs/rc0/demo_set.json --dir DIR [--only ID]
     rc0_demo.py upload --set configs/rc0/demo_set.json --dir DIR
+    rc0_demo.py check-texts                                     (RC0 v1 pairs: no demo text in How2Sign or FLORES)
 
 **The rule, fixed before any demo render** (docs/RC0_DEMO.md):
 - six How2Sign val sentences from D20 by ``random.Random(SEED).sample``, among D20's rows outside the rater draw (the
@@ -18,6 +19,12 @@ checking that more than ``MIN_FREE_GB`` of disk is free; each render keeps its P
 small contact sheet. **upload** stores every sentence's render folder, video, state and record under
 ``PREFIX/<id>/`` (``render_avatar.archive_render``: written once, an existing different object refused), then
 ``PREFIX/INDEX.json``; nothing is written outside ``PREFIX``.
+
+**check-texts** (RC0 v1, docs/RC0_DEMO.md): fails closed (exit 2) if any of ``V1_PAIRS``' sentences has the normalised text
+key (``round20_lib.text_key``) of any caption in How2Sign's train, val or test CSVs (original and re-aligned, every signer:
+this covers D20, C20, the reserve and the rater draw without opening their lists) or of any 2M-Flores-ASL / FLORES-200
+sentence (dev, the stacked read's source, and devtest). A missing source, a missing column or an empty source also
+fails. It prints only match or no match per demo id: no source text.
 """
 from __future__ import annotations
 
@@ -45,6 +52,18 @@ PICK = 6
 TOKENS = (4, 10)
 MIN_FREE_GB = 40.
 NEW = ("Thank you for helping me today.", "Where can I buy a train ticket?")
+#: RC0 v1 before/after pairs (docs/RC0_DEMO.md): written for the demo on 2026-12-23, except v1-04 (``NEW[1]``)
+V1_PAIRS = (("v1-01", "I don't have any money."), ("v1-02", "Please don't touch the stove."),
+            ("v1-03", "She can't come to the party tonight."), ("v1-04", "Where can I buy a train ticket?"),
+            ("v1-05", "Is the store open on Sunday?"), ("v1-06", "I need 3 apples."),
+            ("v1-07", "The bus leaves at 7 o'clock."), ("v1-08", "We will have to wait for an hour."),
+            ("v1-09", "Why don't you sit down?"), ("v1-10", "My brother lives in Chicago."))
+H2S_PUBLIC = "acquisition/2026-10-17-v1/how2sign-public"
+FLORES = "acquisition/2026-10-30-v1/2m-flores-asl/files/data"
+#: (key, delimiter, column) of every text source check-texts compares against
+TEXT_SOURCES = tuple((f"{H2S_PUBLIC}/how2sign{r}_{p}.csv", "\t", "SENTENCE") for r in ("", "_realigned")
+                     for p in ("train", "val", "test")) + \
+    tuple((f"{FLORES}/{s}/metadata.csv", ",", "sentence") for s in ("dev", "devtest"))
 WHY_D20 = ("How2Sign val, D20 (signer groups c01/c03/c05: not c00, not test); not one of the rater draw's 260 rows "
            "(clip or text); D20 is disjoint from C20 and the reserve in clips and texts")
 WHY_NEW = ("written for this demo on 2026-12-21, not from any corpus, so in no test partition, C20 or reserve; its text "
@@ -86,6 +105,35 @@ def select(store, bundle: dict) -> dict:
                                               rater_export=dict(key=rc.EXPORT_INDEX[0], sha256=rc.EXPORT_INDEX[1]),
                                               eligible=len(eligible), excluded_readme=sorted(readme), new=list(NEW)),
                 sentences=rows)
+
+
+def source_keys(store, key: str, delimiter: str, column: str) -> set:
+    """The normalised text keys of one source's ``column``; fails closed on a missing source, column or empty set."""
+    import csv
+    import io
+    from round20_lib import text_key
+    if not store.exists(key):
+        raise SystemExit(f"check-texts: {key} is not stored: cannot check (fail closed)")
+    csv.field_size_limit(1 << 24)
+    rows = csv.DictReader(io.StringIO(store.get(key).decode("utf-8")), delimiter=delimiter)
+    if column not in (rows.fieldnames or ()):
+        raise SystemExit(f"check-texts: {key} has no {column} column (fail closed)")
+    keys = {text_key(r[column]) for r in rows if r.get(column)}
+    if not keys:
+        raise SystemExit(f"check-texts: {key} holds no text (fail closed)")
+    return keys
+
+
+def check_texts(store, pairs=None, sources=None) -> dict:
+    """{demo id: True if its text key matches any source's} (default: ``V1_PAIRS`` against ``TEXT_SOURCES``). Nothing
+    else leaves this function."""
+    from round20_lib import text_key
+    pairs = V1_PAIRS if pairs is None else pairs
+    sources = TEXT_SOURCES if sources is None else sources
+    known = set()
+    for key, delimiter, column in sources:
+        known |= source_keys(store, key, delimiter, column)
+    return {i: text_key(text) in known for i, text in pairs}
 
 
 def contact_sheet(video: Path, out: Path, frames: int = 4, height: int = 192) -> None:
@@ -164,6 +212,7 @@ def main(argv=None) -> int:
     r = sub.add_parser("render")
     r.add_argument("--only")
     u = sub.add_parser("upload")
+    sub.add_parser("check-texts")
     for q in (r, u):
         q.add_argument("--set", required=True)
         q.add_argument("--dir", required=True, type=Path)
@@ -172,6 +221,11 @@ def main(argv=None) -> int:
         q.add_argument("--config")
     args = p.parse_args(argv)
     from train_text_to_motion import make_store
+    if args.command == "check-texts":
+        matched = check_texts(make_store("r2"))
+        for i, hit in matched.items():
+            print(f"{i}: {'MATCH' if hit else 'no match'}", flush=True)
+        return 2 if any(matched.values()) else 0
     if args.command == "select":
         import rc_translate as rc
         work = args.work_dir or rc.DEFAULT_WORK_DIR

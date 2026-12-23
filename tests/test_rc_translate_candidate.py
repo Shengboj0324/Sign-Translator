@@ -162,8 +162,15 @@ def cw(world, monkeypatch):  # noqa: F811
     path = write(world["tmp"], c, "candidate_v1.json")
     monkeypatch.setattr(rc, "DEFAULT_CONFIG", world["path"])
     monkeypatch.setattr(rc, "CONFIG_ALIASES", {"rc0-official": world["path"], "rc0-candidate": path})
+    monkeypatch.setattr(rc, "STACKED_VERDICT_KEY", STACKED_KEY)              # this world's pins, as world() does for official
+    monkeypatch.setattr(rc, "CANDIDATE_CONFIG_SHA256", rc.canonical_sha256(c))
+    monkeypatch.setattr(rc, "SWITCH_STORES", ("r2", f"dir:{world['tmp'] / 'store'}"))     # this world's store stands in for R2
     common = world["common"][world["common"].index("--work-dir"):world["common"].index("--bundle")]   # bundles built on use
     return dict(world, cpath=path, candidate=c, w2b_sha=w2b_sha, gate_sha=gate_sha, ccommon=common)
+
+
+def spec(cw):
+    return f"dir:{cw['tmp'] / 'store'}"
 
 
 def run(cw, text, name, config, *extra):
@@ -174,8 +181,8 @@ def run(cw, text, name, config, *extra):
 
 def test_the_candidate_refuses_without_a_stored_non_void_stacked_verdict(cw, capsys):
     text = "cut the onion in half"
-    rstore = rc.open_store(f"dir:{cw['tmp'] / 'store'}", cw["tmp"] / "work")
-    assert rc.stacked_switch(rstore, cw["candidate"])["reason"] == "no stacked verdict is stored yet"
+    rstore = rc.open_store(spec(cw), cw["tmp"] / "work")
+    assert rc.stacked_switch(rstore, cw["candidate"], spec(cw))["reason"] == "no stacked verdict is stored yet"
     with pytest.raises(SystemExit, match="switched on only by the stacked verdict"):     # by path: refused
         run(cw, text, "refused", cw["cpath"])
     assert not (cw["tmp"] / "refused").exists()
@@ -194,19 +201,19 @@ def test_the_candidate_refuses_without_a_stored_non_void_stacked_verdict(cw, cap
     cases = [(dict(void=True), "void"), (dict(void=None), "void"), (dict(kind="other"), "not the declared"),
              (dict(declared_rule_sha256="0" * 64), "not the declared"), (dict(base="v2"), "base"),
              (dict(levers=["V"]), "did not include F+V"), (dict(adopted=None, rc0_form="official"), "did not adopt B+F+V"),
+             (dict(rc0_form="official"), "did not adopt B+F+V"), (dict(adopted="B+F", rc0_form="B+F+V"), "did not adopt"),
              (dict(adopted="B+F+C+V", rc0_form="B+F+C+V"), "did not adopt B+F+V"),
              (dict(sources=dict(w2b=dict(sha256="0" * 64), gate=dict(sha256=cw["gate_sha"]))), "planned F from another"),
              (dict(sources=None), "planned F from another")]
     for k, (change, reason) in enumerate(cases):
         put(cw["store"], STACKED_KEY, stacked(cw, **change))
-        switch = rc.stacked_switch(rc.open_store(f"dir:{cw['tmp'] / 'store'}", cw["tmp"] / f"w{k}"), cw["candidate"])
+        switch = rc.stacked_switch(rc.open_store(spec(cw), cw["tmp"] / f"w{k}"), cw["candidate"], spec(cw))
         assert switch["on"] is False and reason in switch["reason"], (change, switch)
         assert SECRET not in json.dumps(switch)
     out, rec = run(cw, text, "fallback-void", "rc0-candidate")
     assert rec["config"]["fallback"]["switch"]["sha256"] == hashlib.sha256(cw["store"].get(STACKED_KEY)).hexdigest()
     (cw["store"].root / STACKED_KEY).write_text("not json")
-    assert "not JSON" in rc.stacked_switch(rc.open_store(f"dir:{cw['tmp'] / 'store'}", cw["tmp"] / "wj"),
-                                           cw["candidate"])["reason"]
+    assert "not JSON" in rc.stacked_switch(rc.open_store(spec(cw), cw["tmp"] / "wj"), cw["candidate"], spec(cw))["reason"]
     printed = capsys.readouterr()
     assert SECRET not in printed.out + printed.err
 
@@ -348,3 +355,142 @@ def test_the_record_labels_an_incomplete_video_record_only(cw, monkeypatch):
     assert rec["video"]["meaning_label"] == dict(status="incomplete", where="record only",
                                                  why="the avatar renderer has no caption or title card")
     shutil.rmtree(cw["tmp"] / "vid")
+
+
+# ---- review fixes: pins in code, R2 only, no cached verdict, void markers, --require-switch, golden B+F+V ----------------
+
+def test_the_switch_pins_are_code_constants_equal_to_the_stacked_reads():
+    import scripts.stacked_read as S
+    assert rc.STACKED_VERDICT_KEY == f"{S.PREFIX}/verdict.json" and rc.STACKED_VERDICT_KIND == f"{S.PROBE}-verdict"
+    assert rc.STACKED_RULE_SHA256 == hashlib.sha256((ROOT / "reports" / "stacked_read_rule.md").read_bytes()).hexdigest()
+    assert rc.STACKED_VERDICT_SHA256 is None and rc.SWITCH_STORES == ("r2",)           # TODO: pin once the verdict lands
+    c = committed()
+    assert rc.canonical_sha256(c) == rc.CANDIDATE_CONFIG_SHA256
+    assert (c["switch"]["verdict_key"], c["switch"]["kind"], c["switch"]["declared_rule_sha256"]) == \
+        (rc.STACKED_VERDICT_KEY, rc.STACKED_VERDICT_KIND, rc.STACKED_RULE_SHA256)
+    c["switch"]["verdict_key"] = "elsewhere/verdict.json"
+    assert rc.config_errors(c) == [] and "pinned in code" in rc.component_code_errors(c)[0]
+
+
+def test_an_edited_candidate_file_is_refused_by_its_alias_and_never_switched_on(tmp_path, monkeypatch):
+    c = committed()
+    c["description"] = c["description"] + " (edited)"                 # every pin still valid: only the file hash moved
+    path = write(tmp_path, c, "candidate_v1.json")
+    monkeypatch.setattr(rc, "CONFIG_ALIASES", dict(rc.CONFIG_ALIASES, **{"rc0-candidate": path}))
+    with pytest.raises(SystemExit, match="not the pinned candidate"):
+        rc.load_switched("rc0-candidate", allow_candidate=False, store_factory=lambda: None)
+    class Never:
+        def __getattr__(self, name):
+            raise AssertionError("the store must not be read for an edited candidate")
+    assert rc.stacked_switch(Never(), c)["reason"] == "the configuration is not the pinned candidate (CANDIDATE_CONFIG_SHA256)"
+
+
+def test_the_switch_reads_r2_only_never_a_cached_copy_and_honours_void_markers(cw, monkeypatch):
+    put(cw["store"], STACKED_KEY, stacked(cw))
+    store = rc.open_store(spec(cw), cw["tmp"] / "wc")
+    on = rc.stacked_switch(store, cw["candidate"], spec(cw))
+    assert on["on"] is True and on["store"] == spec(cw)
+    # a local directory store is not R2: refused, even with a valid verdict in it
+    monkeypatch.setattr(rc, "SWITCH_STORES", ("r2",))
+    off = rc.stacked_switch(store, cw["candidate"], spec(cw))
+    assert off["on"] is False and "only from ['r2']" in off["reason"] and off["sha256"] is None
+    monkeypatch.setattr(rc, "SWITCH_STORES", ("r2", spec(cw)))
+    # a copy kept by the caching store is never read: the stored object, now void, decides
+    store.get(STACKED_KEY)
+    assert any(store.directory.iterdir())
+    put(cw["store"], STACKED_KEY, stacked(cw, void=True))
+    assert "void" in rc.stacked_switch(store, cw["candidate"], spec(cw))["reason"]
+    # a void marker under the stacked read's prefix switches it off whatever the verdict says
+    put(cw["store"], STACKED_KEY, stacked(cw))
+    cw["store"].put(STACKED_KEY.rsplit("/", 1)[0] + "/void/draw201.json", b"{}")
+    assert "void marker" in rc.stacked_switch(store, cw["candidate"], spec(cw))["reason"]
+    # once its SHA-256 is pinned, any other object is refused
+    cw["store"].root.joinpath(STACKED_KEY.rsplit("/", 1)[0], "void", "draw201.json").unlink()
+    monkeypatch.setattr(rc, "STACKED_VERDICT_SHA256", "0" * 64)
+    assert "STACKED_VERDICT_SHA256" in rc.stacked_switch(store, cw["candidate"], spec(cw))["reason"]
+    monkeypatch.setattr(rc, "STACKED_VERDICT_SHA256", hashlib.sha256(cw["store"].get(STACKED_KEY)).hexdigest())
+    assert rc.stacked_switch(store, cw["candidate"], spec(cw))["on"] is True
+
+
+def test_require_switch_exits_instead_of_falling_back(cw):
+    assert rc.parse_args(["x", "--out", "v.mp4"]).require_switch is False
+    with pytest.raises(SystemExit, match="--require-switch: .* is not switched on: no stacked verdict"):
+        run(cw, "cut the onion", "req", "rc0-candidate", "--require-switch")
+    assert not (cw["tmp"] / "req").exists()
+    with pytest.raises(SystemExit, match="has no switch"):
+        run(cw, "cut the onion", "req2", "rc0-official", "--require-switch")
+    put(cw["store"], STACKED_KEY, stacked(cw))
+    _, rec = run(cw, "cut the onion", "req3", "rc0-candidate", "--require-switch")
+    assert rec["config"]["switch"]["on"] is True and rec["config"]["switch"]["store"] == spec(cw)
+
+
+def test_the_switched_state_is_the_stacked_reads_b_f_v_composition(cw):
+    """Golden: on the synthetic world, the switched candidate's state (before the NMM layer, which draws nothing on this
+    sentence) equals stacked_read.compose_forms' B+F+V form from the same bundle and word states."""
+    import numpy as np
+    import scripts.stacked_read as S
+    text = "cut the onion in half"
+    sid = f"round15-eval-{S.VARIANT}@predicted:0"
+    put(cw["store"], STACKED_KEY, stacked(cw))
+    out, rec = run(cw, text, "golden", "rc0-candidate", "--sample-id", sid)
+    assert rec["nmm"]["markers"] == [] and rec["selection"]["entries"] == ["cut", "onion", "half"]
+    config, _ = rc.load_config(cw["cpath"], allow_candidate=True)
+    bundle = rc.load_bundle(Path(rec["bundle"]["path"]), config)
+    rstore = rc.open_store(spec(cw), cw["tmp"] / "work")
+    import scripts.round20_word_cache as cwc
+    real = cwc.sample_entry
+    cwc.sample_entry = lambda *a, **k: (_ for _ in ()).throw(AssertionError("generated twice"))
+    try:                                 # "half" comes from the run's own local word cache, not a new generation
+        states, rows = rc.resolve_words(rec["selection"]["entries"], bundle, config, rstore, cw["tmp"] / "work",
+                                        missing="generate", device="cpu")
+    finally:
+        cwc.sample_entry = real
+    assert rows["half"]["source"] == "generated_here"
+    f = bundle["fractions"]
+    b = dict(model=bundle["stage2_model"], plan_model=rc.plan_model(bundle), duration=bundle["duration_model"],
+             fractions=dict(entries={k: tuple(v) for k, v in f["entries"].items()}, all=tuple(f["all"]), clips=f["clips"]))
+    res = dict(r10=bundle["vocabulary"], vocab=rc.vocabulary_of(bundle), options=rc.expansion_options(bundle),
+               admitted=bundle["expansion"]["extra_vocab"])
+    plan = dict(forms=["B+F+V"], base_options=["--core-margin", "0.1"], finger=[5.0, 4])
+    forms, recs = S.compose_forms(b, res, states, [dict(text=text)], plan, template=None)
+    golden = forms["B+F+V"][0]
+    assert recs["B+F+V"][0]["words"] == rec["selection"]["entries"]
+    from signtranslator.pose.multichannel import MultichannelMotion
+    mine = MultichannelMotion.load(out, expected_sha256=rec["state"]["sha256"])
+    assert np.array_equal(np.asarray(mine.timestamps), np.asarray(golden.timestamps))
+    assert set(mine.channels) == set(golden.channels)
+    for k, c in golden.channels.items():
+        assert np.array_equal(mine.channels[k].values, c.values) and np.array_equal(mine.channels[k].valid, c.valid), k
+
+
+def test_check_texts_fails_closed_and_prints_only_match_or_not(tmp_path, capsys, monkeypatch):
+    import scripts.rc0_demo as demo
+    from signtranslator.data.text_motion_dataset import DirectoryStore
+    store = DirectoryStore(tmp_path / "s")
+    sources = (("h/train.csv", "\t", "SENTENCE"), ("f/dev/metadata.csv", ",", "sentence"))
+    store.put("h/train.csv", "VIDEO_ID\tSENTENCE\nx\tSo, you get that look there.\ny\tI need  3 Apples!\n".encode())
+    store.put("f/dev/metadata.csv", b'id,sentence\n1,"Text about a train, far away."\n')
+    pairs = (("a", "I need 3 apples."), ("b", "Where can I buy a train ticket?"))
+    assert demo.check_texts(store, pairs, sources) == {"a": True, "b": False}        # normalised: case, spaces, punctuation
+    for broken, message in ((("h/missing.csv", "\t", "SENTENCE"), "not stored"), (("h/train.csv", "\t", "TEXT"), "no TEXT column")):
+        with pytest.raises(SystemExit, match=message):
+            demo.check_texts(store, pairs, (sources[0], broken))
+    store.put("h/empty.csv", b"VIDEO_ID\tSENTENCE\n")
+    with pytest.raises(SystemExit, match="holds no text"):
+        demo.check_texts(store, pairs, (("h/empty.csv", "\t", "SENTENCE"),))
+    # the command prints only ids and match / no match, and exits 2 on any match
+    import train_text_to_motion
+    monkeypatch.setattr(train_text_to_motion, "make_store", lambda spec: store)
+    monkeypatch.setattr(demo, "TEXT_SOURCES", sources)
+    monkeypatch.setattr(demo, "V1_PAIRS", pairs)
+    assert demo.main(["check-texts"]) == 2
+    assert capsys.readouterr().out.splitlines() == ["a: MATCH", "b: no match"]
+
+
+def test_the_demo_plan_lists_the_v1_pairs():
+    import scripts.rc0_demo as demo
+    doc = (ROOT / "docs" / "RC0_DEMO.md").read_text()
+    for i, text in demo.V1_PAIRS:
+        assert f'pair {i} "{text}"' in doc and f"| {i} | {text} |" in doc
+    assert [t for i, t in demo.V1_PAIRS if i == "v1-04"] == [demo.NEW[1]]
+    assert "--require-switch" in doc.split("pair() {")[1].split("}")[0]

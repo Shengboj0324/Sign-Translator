@@ -68,9 +68,10 @@ python scripts/rc_translate.py verify --count 260                        # rebui
   the same sentences. (The often-quoted 2.400 was read at the real recording's length, on one draw.)
 - **The candidate's headline: TBD.** The stacked read (official + finger filter + vocabulary fixes) reports its
   likelihood margin over blank against the official form: **TBD** [TBD, TBD], verdict **TBD**.
-- **The automatic readers disagree.** On the same generated output, v1 reads 2.10 against 2.85 for real one-camera
-  signing, its parent reads 3.07 against 2.03, and a jointly trained reader 3.77 against 3.81. That last reader failed its
-  own competence check, so these figures are interpretation only. None of them measures whether people understand the
+- **The automatic readers disagree.** On the same generated output (the official form, 8 word draws), v1 reads 2.10
+  against its own 2.85 for real one-camera signing. v1's parent reads 3.07 against its own 2.03 for real signing; that
+  2.03 is the parent's reading of real signing, not the realistic score above. A jointly trained reader gives 3.77 against
+  3.81. That last reader failed its own competence check, so these figures are interpretation only. None of them measures whether people understand the
   signing. See [`docs/MODEL_CARD.md`](MODEL_CARD.md), section 5.
 - **Demos.** Eight official-form demo sentences with their contact sheets, and the RC0 v1 plan of ten before/after
   pairs (official against candidate, including failure cases), are in [`docs/RC0_DEMO.md`](RC0_DEMO.md).
@@ -81,8 +82,9 @@ python scripts/rc_translate.py verify --count 260                        # rebui
 - **Lost words.** The vocabulary covers 57.7% of content words on the development set. Pronouns and names are usually
   dropped, and there is no fingerspelling. The official form also drops digits and the negation of *don't*, *can't* and
   *won't*. The candidate signs digits and NOT, and the meaning guard reports what is still lost.
-- **Negation and modality.** The contractions fix restores negation in every training sentence with *n't*, but it has
-  no scope: "Why don't you sit down?" becomes a negation, which the guard flags. Modality (*have to*, *will*, *could*,
+- **Negation and modality.** Measured with the full contractions fix on training text, it restores negation in every
+  sentence with *n't*. But it has no scope: suggestions such as "Why don't you sit down?" and "Why not …?" are signed
+  with NOT and may get a negation headshake. The guard flags the *n't* case; a fix is planned for the next candidate. Modality (*have to*, *will*, *could*,
   *may*, *might*) is still missing in about 60% of modal uses on training text.
 - **Speed and joins.** Wrists move about 2× real signers' speed, and joins between words are short crossfades.
 - **The avatar.** It is a preview rig: contacts aren't preserved, there are no lips, and hair doesn't move.
