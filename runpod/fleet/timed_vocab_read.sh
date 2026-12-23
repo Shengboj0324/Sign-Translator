@@ -21,7 +21,8 @@
 # from B+F+Vt, at the stacked read's measured all-in 1.8-2.6 s per sentence-form): 3.4-4.1 h per draw, 109-131 GPU-hours for 32 draws plus about 3 for
 # the smokes: about $122-146 at $1.09/h; worst case (1.5x) about $220. Wall time about 24-29 h (seven draws on the busiest pod). BUDGET_SECONDS (default
 # 44 h, about 1.5x the busiest pod's estimate + the smoke) is checked before every draw. Every phase resumes: a stored set, entry list or plan must be
-# byte-identical; a stored cache shard is kept and not rebuilt; a stored index skips the draw's cache; a final draw is not read again.
+# byte-identical; a stored cache shard is kept and not rebuilt; a stored index skips the draw's cache; a final draw is not read again. A failed
+# shard never stops its siblings; a folder holding sample files no stored shard names moves the draw's build to caches/draw<K>-r<n>/.
 # Timeouts: inputs, plan, entries 30 min; smoke check 1 h; each cache shard CACHE_TIMEOUT 3 h; cache merge 30 min; a draw's run RUN_TIMEOUT 4 h; its control
 # 15 min; each upload 20 min; verdict 3 h; each plus a 60 s kill grace.
 # Per draw: the run's output (figures) to the pod's disk only; the control (structure only); then the draw's files to $D/draws/draw<K>/ in order (shard,
@@ -147,7 +148,8 @@ cache() {
       --entries-file "$entries" --entries-sha256 "$esha" --samples "$samples" --choose "$choose" --shards 4 --shard $s --draw "$k" \
       > "$W/quiet/cache-$k-$s.log" 2>&1 & pids+=($!)
   done
-  while :; do       # the first failed shard stops the others at once (W5's pattern); the shards it stored are kept for the rerun
+  while :; do       # a failed shard does not stop its siblings: each finishes and stores its shard (a killed shard would leave sample files
+                    # without its shard file, and a rerun samples other bits: refused). The rerun builds only the shards still missing.
     running=0
     for q in "${pids[@]:-}"; do
       [ -n "$q" ] || continue
@@ -155,7 +157,6 @@ cache() {
       if kill -0 "$q" 2>/dev/null; then running=1; continue; fi
       wait "$q" || failed=1; ended="$ended$q "
     done
-    if [ $failed = 1 ]; then for q in "${pids[@]:-}"; do [ -n "$q" ] && kill "$q" 2>/dev/null; done; break; fi
     [ $running = 0 ] && break
     sleep 10
   done
@@ -220,7 +221,8 @@ if [ "${TV_CACHE_ONLY:-0}" = 1 ]; then          # extra caches only: no instrume
   LOGKEY=cache-$RUN
   for k in $TODO; do
     guard || done_ 1
-    cache "$k" "$D/caches/draw$k" "$E/extra.json" 16 4,8,16 || done_ 1
+    XP=$(timeout -k 60 "$STEP_TIMEOUT" python $T extra-prefix --draw "$k") || { alert "draw $k: no usable extra-cache folder"; done_ 1; }
+    cache "$k" "$XP" "$E/extra.json" 16 4,8,16 || done_ 1
   done
   step echo "pod $POD: extra caches of $(echo $TODO | wc -w) draws stored"
   done_ 0
@@ -242,8 +244,11 @@ cp "$E/plan.json" "$OUT/plan.json" || done_ 1
 for k in $TODO; do
   run others --prefix "$D" --run "$RUN" || { alert "the read is void: this pod stops"; done_ 1; }
   guard || done_ 1
-  cache "$k" "$D/caches/draw$k" "$E/extra.json" 16 4,8,16 || done_ 1
-  read_draw "$k" "$OUT/draw$k" "$OUT/plan.json" "$E/entries.json" "$D/caches/draw$k" --void-prefix "$D/void"
+  # the draw's extra-cache folder: caches/draw<K>/, or the declared retry folder caches/draw<K>-r<n>/ when an earlier build left sample
+  # files no stored shard names (timed_vocab_read.extra_folder); the control accepts only the lowest-n complete index
+  XP=$(timeout -k 60 "$STEP_TIMEOUT" python $T extra-prefix --draw "$k") || { alert "draw $k: no usable extra-cache folder"; done_ 1; }
+  cache "$k" "$XP" "$E/extra.json" 16 4,8,16 || done_ 1
+  read_draw "$k" "$OUT/draw$k" "$OUT/plan.json" "$E/entries.json" "$XP" --void-prefix "$D/void"
   status=$?
   if [ "$status" = 3 ]; then                     # the failed draw is promoted (control.json reproduced=false): the verdict is written void
     run_in "$UPLOAD_TIMEOUT" upload --out-dir "$OUT/draw$k" --prefix "$D/draws/draw$k" || alert "draw $k: the void draw's upload failed"

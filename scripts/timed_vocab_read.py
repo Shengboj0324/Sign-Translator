@@ -540,21 +540,35 @@ def read_plan(sentences: list[dict]) -> dict:
     return out
 
 
-def read_subsets(store, forms: dict, todo: dict, texts: list[str], device: str, template) -> dict:
+def stratum_maps(kinds: list[str], seed: int = 0) -> tuple[list[int], list[int]]:
+    """(deranged, next): per sentence the index whose text is its deranged reference (a derangement, seed ``seed``, within its own stratum)
+    and the index whose words are its next-sentence (mismatched) words: the next sentence of its own stratum, cyclically. So the natural set's
+    mismatched references come from the natural set only."""
+    from sentence_exposure_diagnostic import derangement
+    perm, nxt = [None] * len(kinds), [None] * len(kinds)
+    for kind in dict.fromkeys(kinds):
+        idx = [i for i, k in enumerate(kinds) if k == kind]
+        d = derangement(len(idx), seed) if len(idx) > 1 else [0]
+        for j, i in enumerate(idx):
+            perm[i], nxt[i] = idx[d[j]], idx[(j + 1) % len(idx)]
+    return perm, nxt
+
+
+def read_subsets(store, forms: dict, todo: dict, texts: list[str], device: str, template, kinds: list[str] | None = None) -> dict:
     """``stacked_read.read_forms`` on each form's listed sentences only (``todo``: {form: [indices]}): v1's hypothesis, own and deranged
-    reference log-likelihood per token (the derangement over the whole set, seed 0, as ``read_forms``), the blank at the form's own length,
-    recogniser v2's own-word and next-sentence recall, the six span readings. Translation and likelihood run per block of 32 sentences of
+    reference log-likelihood per token (a derangement, seed 0, within each stratum: ``stratum_maps``; with one stratum, ``read_forms``'s), the
+    blank at the form's own length, recogniser v2's own-word and next-sentence recall (the next sentence of its own stratum), the six span
+    readings. Translation and likelihood run per block of 32 sentences of
     the whole set (``round15_compose_eval.blocks``), so a form read on every sentence is read exactly as ``read_forms`` reads it."""
     import torch
     import round15_compose_eval as CE
     from pilot_content_check import MIX_SHA
     from score_back_translation import load_translator, reference_log_likelihood, translate
-    from sentence_exposure_diagnostic import derangement
     import sentence_word_spotting as sws
     import validate_sign_recognizer as vsr
     from evaluate_text_to_motion import at_rate
     n = len(texts)
-    perm = derangement(n, 0)
+    perm, nxt = stratum_maps(list(kinds or ["natural"] * n))
     kp = json.loads(store.get(f"training-runs/{CE.TRANSLATOR_RUN}/best.json"))["checkpoint_key"]
     translator, kind = load_translator(store, kp, MIX_SHA)
     translator = translator.to(torch.device(device))
@@ -590,7 +604,7 @@ def read_subsets(store, forms: dict, todo: dict, texts: list[str], device: str, 
             pred = sws.window_predictions(recogniser, at_rate(states[i], CE.FPS), device, windows=CE.SPOT["windows"], hop=CE.SPOT["hop"],
                                           k=CE.SPOT["top_k"])
             own = sws.score_form([pred], [words[i]], index)[0]
-            other = sws.score_form([pred], [words[(i + 1) % n]], index)[0]
+            other = sws.score_form([pred], [words[nxt[i]]], index)[0]
             out[f][i].update(recall=own["recall"], recall_mismatched=other["recall"], wrist=CE.span_readings(states[i]))
     return out
 
@@ -888,7 +902,54 @@ def run_plan(args) -> int:
     return 0
 
 
-# ---- one draw: three cache parts, every form composed and read ----------------------------------------------------------------
+# ---- the extra cache's folder: caches/draw<K>/, or a declared retry folder ----------------------------------------------------
+
+MAX_RETRY = 9
+_STATE_KEY = re.compile(rb'"state_key":\s*"([^"]+)"')
+
+
+def extra_folders(draw: int, base: str = PREFIX) -> list[str]:
+    """The draw's extra-cache folders in order: caches/draw<K>, then the retry folders caches/draw<K>-r1, -r2, ..."""
+    return [f"{base}/caches/draw{draw}" + (f"-r{n}" if n else "") for n in range(MAX_RETRY + 1)]
+
+
+def orphans(store, folder: str) -> list[str]:
+    """Sample files in ``folder`` no stored shard file names: left by a shard that stopped after writing them and before its shard file.
+    A rerun samples other bits on another device and ``round20_word_cache.py`` refuses them, so such a folder is never built in again."""
+    keys = store.list(folder + "/")
+    named = set()
+    for k in keys:
+        if re.fullmatch(re.escape(folder) + r"/shard-\d+-of-\d+\.json", k):
+            named |= {m.decode() for m in _STATE_KEY.findall(store.get(k))}
+    return sorted(k for k in keys if k.startswith(f"{folder}/states/") and k not in named)
+
+
+def extra_folder(store, draw: int, base: str = PREFIX) -> tuple[str, bool]:
+    """(folder, complete): the lowest-n folder that holds a complete index (complete), else the lowest-n folder a build may use: empty, or
+    an unfinished build without orphan sample files (it resumes per shard). A folder with orphans is skipped for the next retry folder."""
+    for folder in extra_folders(draw, base):
+        if store.exists(f"{folder}/index.json"):
+            return folder, True
+        if not store.list(folder + "/") or not orphans(store, folder):
+            return folder, False
+    raise SystemExit(f"draw {draw}: every extra-cache folder up to -r{MAX_RETRY} holds orphan sample files")
+
+
+def complete_extra(store, draw: int, base: str = PREFIX) -> str | None:
+    """The key of the draw's accepted extra-cache index: the lowest-n folder's complete index (none: None)."""
+    for folder in extra_folders(draw, base):
+        if store.exists(f"{folder}/index.json"):
+            return f"{folder}/index.json"
+    return None
+
+
+def run_extra_prefix(args) -> int:
+    folder, _ = extra_folder(open_store(args.store), args.draw)
+    print(folder, flush=True)
+    return 0
+
+
+# ---- one draw: two cache parts, every form composed and read -----------------------------------------------------------------
 
 def cache_misses(parts: dict, draw: int, needed, *, smoke: bool = False) -> list[str]:
     """What must hold of a draw's cache parts ({part: index}): every one the official recipe at this draw (every recipe key equal across
@@ -945,7 +1006,8 @@ def run_draw(args) -> int:
     forms, recs = compose_forms(b, res, states, entries["sentences"], plan, template)
     texts = [r["text"] for r in records]
     todo = read_plan(entries["sentences"])
-    reads = fill_copies(read_subsets(store, forms, todo, texts, args.device, template), todo, entries["sentences"])
+    reads = fill_copies(read_subsets(store, forms, todo, texts, args.device, template, [s.get("stratum", "natural") for s in entries["sentences"]]),
+                        todo, entries["sentences"])
     rows = draw_rows(records, recs, reads)
 
     def about(key, sha, index):
@@ -974,7 +1036,7 @@ def draw_rows(records: list[dict], recs: dict, reads: dict) -> list[dict]:
 
 # ---- per-draw control (structure; nothing here compares with an instrument figure) ----------------------------------------------
 
-def control_rows(shard: dict, plan: dict, entries: dict, *, draw: int, smoke: bool = False) -> list[str]:
+def control_rows(shard: dict, plan: dict, entries: dict, *, draw: int, smoke: bool = False, extra_key: str | None = None) -> list[str]:
     """What must hold of one draw's read: its plan, entries, set and order; every cache part this draw's official cache (the stored ones the
     plan's); every form on every sentence with the entries list's words at the entries list's frames; each sentence's timing record holding
     the rule (``check_timing``); finite likelihoods."""
@@ -999,8 +1061,8 @@ def control_rows(shard: dict, plan: dict, entries: dict, *, draw: int, smoke: bo
     if (caches.get("stacked") or {}).get("sha256") != (plan["caches"].get(str(draw)) or {}).get("stacked"):
         misses.append("the stacked cache is not the plan's")
     extra = caches.get("extra") or {}
-    if not smoke and extra.get("key") != f"{PREFIX}/caches/draw{draw}/index.json":
-        misses.append("the extra cache is not this read's cache of this draw (caches/draw<K>/)")
+    if not smoke and extra.get("key") != (extra_key or f"{PREFIX}/caches/draw{draw}/index.json"):
+        misses.append("the extra cache is not this read's accepted cache of this draw (the lowest-n complete caches/draw<K>[-r<n>]/)")
     if extra.get("entries_listed") != G.canonical_sha256(sorted(entries.get("extra") or [])):
         misses.append("the extra cache does not hold exactly the entries list's extra entries")
     expected = {s["id"]: s for s in entries["sentences"]}
@@ -1041,9 +1103,13 @@ def run_control(args) -> int:
     entries = json.loads(Path(args.entries).read_bytes())
     entries["_sha256"] = hashlib.sha256(Path(args.entries).read_bytes()).hexdigest()
     shard = json.loads((Path(args.dir) / f"run-draw{args.draw}.json").read_bytes())
-    misses = control_rows(shard, plan, entries, draw=args.draw, smoke=args.smoke)
+    extra_key = None if args.smoke else complete_extra(open_store(args.store), args.draw)
+    misses = control_rows(shard, plan, entries, draw=args.draw, smoke=args.smoke, extra_key=extra_key)
+    if not args.smoke and extra_key is None:
+        misses.append("no complete extra cache of this draw")
     out = dict(kind=f"{PROBE}-control", draw=args.draw, smoke=args.smoke, reproduced=not misses, misses=misses[:50], missed=len(misses),
-               code_digest=code_digest(), rule_sha256=rule_sha256(), environment=environment(), plan_sha256=plan["_sha256"])
+               code_digest=code_digest(), rule_sha256=rule_sha256(), environment=environment(), plan_sha256=plan["_sha256"],
+               extra_cache=extra_key)
     write_report_once(Path(args.output_file), out)
     print(json.dumps(dict(control=args.draw, reproduced=out["reproduced"], missed=len(misses))), flush=True)
     if misses and getattr(args, "void_prefix", None) and not args.smoke:
@@ -1175,7 +1241,7 @@ def density_read(shards: dict, idx) -> dict:
 
 
 def void_reasons(plan: dict, shards: dict, controls: dict, records: list[dict], *, entries_sha256: str | None = None,
-                 extra_sha256: str | None = None) -> list[str]:
+                 extra_sha256: str | None = None, extra_keys: dict | None = None) -> list[str]:
     """Why the stored draws cannot be read together: a control that did not hold; a smoke; another plan; not the set's sentences in order
     or strata; another entries list than the stored one; an extra cache built from another entry list than the stored one; any form's
     frames or blank likelihoods differing between draws (another environment)."""
@@ -1196,6 +1262,9 @@ def void_reasons(plan: dict, shards: dict, controls: dict, records: list[dict], 
             wrong.append(f"draw {k}: read from another entries list than the stored inputs/entries.json")
         if extra_sha256 is not None and ((sh.get("caches") or {}).get("extra") or {}).get("entries_file") != extra_sha256:
             wrong.append(f"draw {k}: its extra cache was built from another list than the stored inputs/extra.json")
+        if extra_keys is not None and (((sh.get("caches") or {}).get("extra") or {}).get("key") != extra_keys.get(k)
+                                       or c.get("extra_cache") != extra_keys.get(k)):
+            wrong.append(f"draw {k}: its extra cache is not the draw's accepted (lowest-n complete) one")
         frames = [[r["forms"][f]["frames"] for f in sorted(r["forms"])] for r in sh["rows"]]
         blank = [[r["forms"][f]["blank_own"] for f in sorted(r["forms"])] for r in sh["rows"]]
         if first is None:
@@ -1209,7 +1278,7 @@ def void_reasons(plan: dict, shards: dict, controls: dict, records: list[dict], 
 
 
 def verdict(plan: dict, shards: dict, controls: dict, records: list[dict], set_counts: dict, *, declared: str, boot: int = BOOT,
-            entries_sha256: str | None = None, extra_sha256: str | None = None) -> dict:
+            entries_sha256: str | None = None, extra_sha256: str | None = None, extra_keys: dict | None = None) -> dict:
     """The rule's verdict (section 5 of reports/timed_vocab_rule.md). ``records``: the natural set, then the changed stratum, each with its
     ``stratum``. Refused: controls under another rule, draws read by more than one code or by other code than this, a draw missing, the sets
     not their declared sizes. Void (written, nothing adopted): a control miss, a smoke, another plan, set, entries list or extra list, an
@@ -1228,7 +1297,8 @@ def verdict(plan: dict, shards: dict, controls: dict, records: list[dict], set_c
                rule=dict(sha256=rule_sha256(), declared_sha256=declared, declared_utc=declared_time(), ni_margin=NI_MARGIN,
                          changed_margin=CHANGED_MARGIN, specific_margin=SPECIFIC_MARGIN, bleu_margin=BLEU_MARGIN, spotting_floor=SPOT_FLOOR,
                          alpha_one_sided=ALPHA, bootstrap=boot, empty_density=EMPTY_DENSITY))
-    void = void_reasons(plan, {k: shards[k] for k in present}, controls, records, entries_sha256=entries_sha256, extra_sha256=extra_sha256)
+    void = void_reasons(plan, {k: shards[k] for k in present}, controls, records, entries_sha256=entries_sha256, extra_sha256=extra_sha256,
+                        extra_keys=extra_keys)
     missing = [k for k in DRAWS if k not in present]
     if void:
         return dict(out, void=True, void_reasons=void, missing_draws=missing, adopted=False,
@@ -1289,8 +1359,9 @@ def run_verdict(args) -> int:
             continue
         shards[k] = json.loads(store.get(f"{folder}run-draw{k}.json"))
         controls[k] = json.loads(store.get(folder + "control.json"))
+    extra_keys = {k: complete_extra(store, k) for k in DRAWS}
     out = dict(verdict(plan, shards, controls, records, counts, declared=declared, boot=args.bootstrap, entries_sha256=entries_sha,
-                       extra_sha256=extra_sha), declared_rule_sha256=declared)
+                       extra_sha256=extra_sha, extra_keys=extra_keys), declared_rule_sha256=declared)
     write_report_once(Path(args.output_file), out)
     print(json.dumps(dict(verdict="written", void=out["void"])), flush=True)          # no figure, no adoption
     return 2 if out["void"] else 0
@@ -1768,7 +1839,9 @@ def build_parser() -> argparse.ArgumentParser:
     ex.add_argument("--key", required=True)
     ix = sub.add_parser("index-sha")
     ix.add_argument("--key", required=True)
-    for q in (dv, mc, s, dr, i, e, pl, pre, st, rd, c, sc, u, r, v, ot, log, ex, ix):
+    xp = sub.add_parser("extra-prefix", help="the draw's extra-cache folder (caches/draw<K>/ or a retry folder)")
+    xp.add_argument("--draw", type=int, required=True)
+    for q in (dv, mc, s, dr, i, e, pl, pre, st, rd, c, sc, u, r, v, ot, log, ex, ix, xp):
         q.add_argument("--store", default="r2")
     return p
 
@@ -1779,7 +1852,8 @@ def main(argv=None) -> int:
             "inputs": run_inputs, "entries": run_entries, "plan": run_plan, "preflight": run_preflight, "start": run_start,
             "run-draw": run_draw, "control": run_control, "smoke-check": run_smoke_check, "upload": run_upload,
             "recover-draw": run_recover_draw, "verdict": run_verdict, "power": run_power, "others": run_others,
-            "upload-log": run_upload_log, "exists": run_exists, "index-sha": run_index_sha}[args.command](args)
+            "upload-log": run_upload_log, "exists": run_exists, "index-sha": run_index_sha,
+            "extra-prefix": run_extra_prefix}[args.command](args)
 
 
 if __name__ == "__main__":

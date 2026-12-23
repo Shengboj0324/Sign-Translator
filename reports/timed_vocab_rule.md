@@ -1,6 +1,6 @@
 # Timed vocabulary read: rule (DRAFT)
 
-**DRAFT, not yet declared.** Written 2026-12-23 20:40 UTC; the two independent reviews' fixes (go with fixes: S1–S8, C1–C4) applied 2026-12-23 22:10 UTC, before any instrument read of this rule's sentences. It needs an independent review of the code and this rule before it is declared; the job refuses a declared read unless `TV_DECLARED` is this file's SHA-256 and the file no longer reads as a draft (`timed_vocab_read.check_declared`).
+**DRAFT, not yet declared.** Written 2026-12-23 20:40 UTC; the two independent reviews' fixes (go with fixes: S1–S8, C1–C4) applied 2026-12-23 22:10 UTC; the re-review's fixes (1–6) applied 2026-12-23 23:40 UTC, before any instrument read of this rule's sentences. It needs an independent review of the code and this rule before it is declared; the job refuses a declared read unless `TV_DECLARED` is this file's SHA-256 and the file no longer reads as a draft (`timed_vocab_read.check_declared`).
 
 Eval only: nothing trains. The only generation is the word cache of the entries the stacked read's stored caches do not hold, made with the official recipe at the same draws and seeds (the stacked caches are reused, section 4). Code: `signtranslator/generation/timed_vocabulary.py` (the timing rule), `scripts/timed_vocab_read.py`, `runpod/fleet/timed_vocab_read.sh`, tests `tests/test_timed_vocab_read.py`.
 
@@ -168,7 +168,7 @@ Every form is composed by the stacked read's engine (`stacked_read.compose_one`'
 - **The modality read is not used for caches.** It was stopped on 2026-12-23 at 19:48 UTC (its premise failed: the stacked verdict kept RC0 official), and it will store no more caches. This read neither waits for its caches nor reads them.
 - **Each draw's cache has two pinned parts:**
   - **The stacked read's stored cache of that draw: declared reuse.** It holds all 794 entries of `inputs/entries.json` (`1ddc043a…`), best of 16, with a chosen sample for every entry. At the dry run all 32 were stored and complete (`stacked_complete`).
-  - **This read's extra cache of the 353 entries the stacked caches lack, built here** (`round20_word_cache.py run --entries-file --draw K`, under `round20/timed-vocab-read/caches/draw<K>/`).
+  - **This read's extra cache of the 353 entries the stacked caches lack, built here** (`round20_word_cache.py run --entries-file --draw K`, under `round20/timed-vocab-read/caches/draw<K>/`, or a declared retry folder, below).
 - **The recipe:** W14b step 30000, gains on, guidance 1.5, part temperatures 1.1/1.1/1.1/1.0, 16 samples, v3d's choice.
 - **The seeds** are `rerank_seeds(draw_seed(e, K), 16)`: per entry and draw, independent of any sentence.
 - **What the reuse rests on: the same code, seed and recipe, GPU nondeterminism aside.** A stacked cache entry and one this read would make share:
@@ -183,7 +183,16 @@ Every form is composed by the stacked read's engine (`stacked_read.compose_one`'
   - both parts are draw K and best of 16;
   - no entry is in both;
   - every needed entry is in one.
-- **The control also requires** the extra cache's key to be this read's `caches/draw<K>/index.json`, and its entries to be exactly the entry list's extra entries.
+- **Retry folders, declared.** The extra cache is built in four shards.
+  - A failed shard never stops its siblings: each finishes and stores its shard file.
+  - The risk is a shard that dies after writing sample files but before its shard file. A rerun on another device may sample other bits, which `round20_word_cache.py` refuses ("exists with other content"), and that would block the draw for good.
+  - So a draw's build goes to the first folder of `caches/draw<K>/`, `caches/draw<K>-r1/`, `-r2/`, … (to `-r9`) that is either empty or holds no sample file unnamed by a stored shard file ("orphans"; `extra_folder`, `orphans`). A folder with orphans is never built in again.
+  - **Exactly one extra cache is accepted per draw: the lowest-n folder holding a complete `index.json`** (`complete_extra`).
+- **The control also requires:**
+  - the extra cache's key to be that accepted index, recorded in `control.json` as `extra_cache`;
+  - its entries to be exactly the entry list's extra entries.
+
+  The verdict re-checks both against the store for every draw.
 - **The verdict also requires** every shard's entry list to be the stored `inputs/entries.json`, and every extra cache to be built from the stored `inputs/extra.json`.
 - **The plan pins** each stacked index by SHA-256 and refuses an incomplete one.
 - **Reuse costs independence.** This read shares word samples with the stacked read, so their results correlate through the draws. It never opens the stacked read's draws, consensus, logs or verdict. The store refuses every key under `round20/stacked-read/` except its set, entry list and caches of draws 201–232, and every key under `round20/modality-read/` except its set (`timed_vocab_read.allowed`).
@@ -192,9 +201,9 @@ Every form is composed by the stacked read's engine (`stacked_read.compose_one`'
 
 **Per draw, form and sentence read:**
 - v1's hypothesis;
-- the own and deranged reference log-likelihood per token (derangement over both strata together, seed 0);
+- the own and deranged reference log-likelihood per token. The derangement (seed 0) runs within each stratum, so the natural set's deranged references come from the natural set only (`stratum_maps`; with one stratum it is `read_forms`'s);
 - the blank's own log-likelihood at the form's own length;
-- recogniser v2 own-word and next-sentence recall;
+- recogniser v2 own-word and next-sentence recall, the next sentence of the sentence's own stratum;
 - the six span readings.
 
 These are the stacked read's reads, in its blocks of 32.
@@ -242,7 +251,7 @@ These are the stacked read's reads, in its blocks of 32.
 **Void (a verdict is written, nothing is adopted, not retried):**
 - a control miss:
   - another plan, entry list, either set or their order, or another empty-selection density;
-  - a cache part not this draw's official one, a stored part not the plan's, or an extra cache not this read's own of this draw or not holding exactly the extra entries;
+  - a cache part not this draw's official one, a stored part not the plan's, or an extra cache not the draw's accepted one (the lowest-n complete `caches/draw<K>[-r<n>]/`) or not holding exactly the extra entries;
   - a form missing, or not the sentence's stratum's forms;
   - words or frames other than the entry list's;
   - a sentence whose timing breaks the rule (`check_timing`): an untimed form off F0; B+F+V and B+F+Vt with other words; the official words not kept in order; B+F+t not the official words at B+F+Vt's frames; a timed form not at `timed_frames`, shorter than B, denser than B, or with fewer frames per unit of plan weight;
@@ -250,7 +259,7 @@ These are the stacked read's reads, in its blocks of 32.
   - a likelihood missing;
 - a smoke's read among the draws;
 - a shard not the sets' sentences in order and strata;
-- a shard read from another entry list than the stored one, or an extra cache built from another list than the stored one;
+- a shard read from another entry list than the stored one, or an extra cache built from another list than the stored one, or not the draw's accepted one;
 - any form's frames, or its blank's likelihoods, differing between draws (another environment).
 
 ## 6. Power and size
@@ -306,7 +315,7 @@ In the simulation, videos are clustered as in the natural set, there are 32 draw
   - At 451 the guard passes a harmless V_t with probability 0.996 under the stacked read's figures, and 0.88 if the spread is half as large again.
   - 600 would buy 0.96 in that stress case, at 150 more sentences × 3 forms per draw.
 - **Smallest detectable harm.** With the stacked read's figures, the guard fails with probability 0.88 at a true −0.025 nats and 0.97 at −0.03. So it catches a harm of about 0.026 nats on the changed sentences with probability 0.9, and about 0.018 nats half the time.
-- **The level runs at 0.030–0.031 against the nominal 0.025.** That is within Monte Carlo error (about 0.005) of nominal, possibly slightly anti-conservative. The guard's margin is a non-inferiority bound, so this errs toward passing V_t.
+- **The guard's level.** At truth 0 the bound lies above the truth in 0.023 (300 sentences), 0.030 (451) and 0.034 (600) of reads with the planned spread. Pooled, that is about 0.029 ± 0.003, consistent with the nominal 0.025 (Monte Carlo SE about 0.005 per cell). The margin (−0.03 nats) and the one-sided 0.025 level stay as declared.
 
 **The wrist floor (S5).** It is not simulated. It compares means over 25,600 natural-set sentence reads, without inference.
 - **From section 1's motion check:** V_t's expected pool-wide effect is negative on five readings (−0.004 to −0.011), against a noise of the realised mean of about 0.001–0.0015. On those readings B+F+Vt lies below B with near certainty.
@@ -334,6 +343,7 @@ In the simulation, videos are clustered as in the natural set, there are 32 draw
 **Every phase resumes (C1):**
 - the sets, the entry lists and the plan are stored write-once, and a rerun must rebuild them byte-identical;
 - a stored cache shard is kept and not rebuilt (`round20_word_cache.py` refuses to write it again), so a rerun builds only the missing shards;
+- a failed shard does not stop its siblings, and a folder with orphan sample files moves the draw's build to the next retry folder (section 4);
 - a stored cache index skips the draw's cache;
 - a final draw is not read again, and a seen one is only recovered.
 

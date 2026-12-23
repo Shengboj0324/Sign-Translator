@@ -384,13 +384,13 @@ class FakeState:
         self.words, self.timestamps, self.filtered = list(words), list(range(frames)), filtered
 
 
-def fake_composition(mp, calls):
+def fake_composition(mp, calls, mod=None):
     import signtranslator.generation.composition_v2 as CV2
 
     def compose_at(b, res, states, words, frames, *, margin, sample_id):
         calls.append((tuple(words), frames))
         return FakeState(words, frames), dict(frames=frames, fit="fitted")
-    mp.setattr(X, "compose_at", compose_at)
+    mp.setattr(mod or X, "compose_at", compose_at)
     mp.setattr(CV2, "finger_filter_state", lambda st, hz, order: FakeState(st.words, len(st.timestamps), True))
     mp.setattr(S, "blank_of", lambda template, frames: FakeState([], frames))
 
@@ -592,7 +592,7 @@ def draws(delta=0., spot=0., spot_both=0., spec=0., bleu_bad=False, wrist=0., bl
                 own = base_own + ((shift + (changed_delta if r["stratum"] == "changed" else 0.) + rng.normal() * .002) if t else 0.)
                 words = ["go", "not"] if (ch and f not in ("B", "B+F+t")) else ["go"]
                 fr[f] = dict(own=own, deranged=own - .1 - (spec if t else 0.), blank_own=.2 + (blank_extra if t else 0.), tokens=10,
-                             frames=100 + i + (10 if (ch and f != "B" and f != "B+F+V") else 0),
+                             frames=100 + i + (10 if (ch and f != "B" and f != "B+F+V" and i != 10) else 0),   # 10: empty official, F0
                              recall=.5 + (spot + spot_both if t else 0.) + rng.normal() * .01, recall_mismatched=.1 + (spot_both if t else 0.),
                              wrist={rate: {side: v + (wrist if t else 0.) for side, v in sides.items()} for rate, sides in WRIST_SPAN.items()},
                              hypothesis="zzz qqq" if (t and bleu_bad) else " ".join(r["text"].split()[:4]), words=words)
@@ -608,14 +608,22 @@ def controls(shards, **kw):
     return {k: dict(dict(reproduced=True, smoke=False, code_digest=X.code_digest(), rule_sha256=DECLARED, plan_sha256="P"), **kw) for k in shards}
 
 
-def decide(mod=None, boot=200, shards=None, ctl=None, n_natural=None, **kw):
+def decide(mod=None, boot=200, shards=None, ctl=None, n_natural=None, extra_keys=None, **kw):
     mod = mod or X
     shards = shards or draws(**kw)
+    if extra_keys is not None:
+        for k in shards:
+            shards[k]["caches"]["extra"]["key"] = extra_keys[k]
+    if ctl is None:
+        ctl = controls(shards)
+        for k in ctl:
+            if extra_keys is not None:
+                ctl[k]["extra_cache"] = extra_keys[k]
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(mod, "SET_SENTENCES", S_N if n_natural is None else n_natural)
         mp.setattr(mod, "CHANGED_SENTENCES", C_N)
-        return mod.verdict(plan_for(), shards, ctl or controls(shards), ALL, {}, declared=DECLARED, boot=boot, entries_sha256="E",
-                           extra_sha256="X")
+        return mod.verdict(plan_for(), shards, ctl, ALL, {}, declared=DECLARED, boot=boot, entries_sha256="E",
+                           extra_sha256="X", extra_keys=extra_keys)
 
 
 def test_non_inferiority_adopts_and_superiority_is_reported():
@@ -646,6 +654,141 @@ def test_the_changed_subset_guard_reads_both_strata_and_the_pooled_primary_the_n
     assert o["primary"]["likelihood_margin"]["difference"] == pytest.approx(0., abs=.005) and o["primary"]["checks"]["non_inferior"]
     assert "raw_own" in sub and "raw_blank" in sub and "raw_own" in o["primary"] and "raw_blank" in o["primary"]
     assert decide(delta=0., changed_delta=-.02)["primary"]["checks"]["changed_subset"]
+
+
+def test_a_v_changed_sentence_at_the_official_length_is_still_in_the_changed_subset():
+    sh = draws()
+    r10 = sh[201]["rows"][10]
+    assert r10["forms"]["B+F+Vt"]["frames"] == r10["forms"]["B"]["frames"] and r10["forms"]["B+F+Vt"]["words"] != r10["forms"]["B"]["words"]
+    _, changed = X.strata(sh)
+    assert 10 in changed and len(changed) == C_N + S_N // 5
+
+
+def test_swapped_stratum_labels_void_the_verdict():
+    sh = draws()
+    sh[214]["rows"][1]["stratum"], sh[214]["rows"][S_N]["stratum"] = "changed", "natural"
+    sh[214]["rows"][1]["forms"], sh[214]["rows"][S_N]["forms"] = sh[214]["rows"][1]["forms"], sh[214]["rows"][S_N]["forms"]
+    assert any("in their order" in r for r in decide(shards=sh)["void_reasons"])
+
+
+def test_the_verdict_accepts_only_each_draws_accepted_extra_cache():
+    sh = draws()
+    keys = {k: f"{X.PREFIX}/caches/draw{k}-r1/index.json" if k == 203 else f"{X.PREFIX}/caches/draw{k}/index.json" for k in sh}
+    assert not decide(shards=sh, extra_keys=keys)["void"]
+    sh = draws()
+    c = controls(sh, extra_cache=None)
+    for k in sh:
+        c[k]["extra_cache"] = keys[k]
+    c[203]["extra_cache"] = f"{X.PREFIX}/caches/draw203/index.json"
+    for k in sh:
+        sh[k]["caches"]["extra"]["key"] = keys[k]
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(X, "SET_SENTENCES", S_N)
+        mp.setattr(X, "CHANGED_SENTENCES", C_N)
+        o = X.verdict(plan_for(), sh, c, ALL, {}, declared=DECLARED, boot=100, entries_sha256="E", extra_sha256="X", extra_keys=keys)
+    assert o["void"] and any("accepted" in r for r in o["void_reasons"])
+
+
+def extra_folder_battery(mod) -> bool:
+    """A build folder with sample files no stored shard names is skipped for the next retry folder; the lowest-n complete index is the one
+    accepted; an unfinished build without orphans resumes in place."""
+    import tempfile
+    from signtranslator.data.text_motion_dataset import DirectoryStore
+    with tempfile.TemporaryDirectory() as t:
+        st = mod.Store(DirectoryStore(Path(t)))
+        base = f"{mod.PREFIX}/caches/draw205"
+        assert mod.extra_folder(st, 205) == (base, False) and mod.complete_extra(st, 205) is None
+        st.put(f"{base}/states/a-s1.npz", b"a")
+        st.put(f"{base}/shard-0-of-4.json", json.dumps(dict(rows=[dict(chosen={"16": dict(state_key=f"{base}/states/a-s1.npz")})])).encode())
+        assert mod.orphans(st, base) == [] and mod.extra_folder(st, 205) == (base, False)
+        st.put(f"{base}/states/b-s2.npz", b"b")                     # a sibling stopped after its samples, before its shard file
+        assert mod.orphans(st, base) == [f"{base}/states/b-s2.npz"] and mod.extra_folder(st, 205) == (f"{base}-r1", False)
+        st.put(f"{base}-r1/index.json", b"{}")
+        assert mod.extra_folder(st, 205) == (f"{base}-r1", True) and mod.complete_extra(st, 205) == f"{base}-r1/index.json"
+        st.put(f"{base}-r2/index.json", b"{}")
+        assert mod.complete_extra(st, 205) == f"{base}-r1/index.json"
+        st.put(f"{base}/index.json", b"{}")
+        assert mod.complete_extra(st, 205) == f"{base}/index.json" and mod.extra_folder(st, 205) == (base, True)
+    return True
+
+
+def test_a_folder_with_orphan_samples_moves_the_build_to_a_retry_folder():
+    assert extra_folder_battery(X)
+    assert X.extra_folders(201)[:2] == [f"{X.PREFIX}/caches/draw201", f"{X.PREFIX}/caches/draw201-r1"] and len(X.extra_folders(201)) == 10
+    assert X.allowed(f"{X.PREFIX}/caches/draw201-r1/states/x-s1.npz")
+
+
+def test_the_control_accepts_only_the_lowest_complete_extra_cache_and_records_it(tmp_path, monkeypatch):
+    plan, entries = plan_for(), control_entries()
+    good = shard_for(201, entries, plan)
+    retry = f"{X.PREFIX}/caches/draw201-r1/index.json"
+    assert any("accepted cache" in m for m in X.control_rows(good, plan, entries, draw=201, extra_key=retry))
+    sh = json.loads(json.dumps(good))
+    sh["caches"]["extra"]["key"] = retry
+    assert X.control_rows(sh, plan, entries, draw=201, extra_key=retry) == []
+    from signtranslator.data.text_motion_dataset import DirectoryStore
+    st = X.Store(DirectoryStore(tmp_path / "s"))
+    st.put(retry, b"{}")
+    monkeypatch.setattr(X, "open_store", lambda spec: st)
+    monkeypatch.setattr(X, "rule_sha256", lambda: "r" * 64)
+    d = tmp_path / "d"
+    d.mkdir()
+    (d / "run-draw201.json").write_text(json.dumps(sh))
+    pf, ef = tmp_path / "p.json", tmp_path / "e.json"
+    pf.write_text(json.dumps({k: v for k, v in plan.items() if k != "_sha256"}))
+    ef.write_text(json.dumps({k: v for k, v in entries.items() if k != "_sha256"}))
+    sh2 = dict(sh, plan_sha256=hashlib.sha256(pf.read_bytes()).hexdigest(), entries_sha256=hashlib.sha256(ef.read_bytes()).hexdigest())
+    (d / "run-draw201.json").write_text(json.dumps(sh2))
+    args = types.SimpleNamespace(store="x", plan=str(pf), entries=str(ef), draw=201, dir=str(d), output_file=str(d / "control.json"), smoke=False,
+                                 void_prefix=None)
+    assert X.run_control(args) == 0
+    assert json.loads((d / "control.json").read_text())["extra_cache"] == retry
+    st.put(f"{X.PREFIX}/caches/draw201/index.json", b"{}")             # a lower complete index appears: the shard's is no longer accepted
+    (d / "control.json").unlink()
+    assert X.run_control(args) == 3
+
+
+def read_strata_battery(mod) -> bool:
+    import score_back_translation as SBT
+    entries, _ = mod.entries_payload(RECORDS[:6] + CHANGED[:2], RES, BUNDLE, {"stacked": {}}, smoke=False)
+    texts = [r["text"] for r in RECORDS[:6] + CHANGED[:2]]
+    with pytest.MonkeyPatch.context() as mp:                             # the read itself takes its references within each stratum
+        fake_composition(mp, [], mod)
+        fake_reader(mp, [])
+        seen_texts = []
+        real = SBT.reference_log_likelihood
+        mp.setattr(SBT, "reference_log_likelihood", lambda tr, kind, states, tx: (seen_texts.append(list(tx)), real(tr, kind, states, tx))[1])
+        forms, _ = mod.compose_forms(BUNDLE, RES, {}, entries["sentences"], plan_for(), None)
+        todo = mod.read_plan(entries["sentences"])
+        mod.read_subsets(JsonStore(), forms, {f: (v if f == "B" else []) for f, v in todo.items()}, texts, "cpu", None,
+                         [x["stratum"] for x in entries["sentences"]])
+    assert set(seen_texts[1][6:]) <= set(texts[6:]) and set(seen_texts[1][:6]) <= set(texts[:6])
+    perm, nxt = mod.stratum_maps(["natural"] * 5 + ["changed"] * 3)
+    assert all(perm[i] < 5 and perm[i] != i and nxt[i] < 5 for i in range(5))
+    assert all(perm[i] >= 5 and perm[i] != i and nxt[i] >= 5 for i in range(5, 8))
+    from sentence_exposure_diagnostic import derangement
+    p1, n1 = mod.stratum_maps(["natural"] * 6)
+    assert list(p1) == list(derangement(6, 0)) and n1 == [1, 2, 3, 4, 5, 0]   # one stratum: read_forms's references
+    return True
+
+
+def test_mismatched_references_come_from_the_sentences_own_stratum(monkeypatch):
+    assert read_strata_battery(X)
+    entries, _ = entries_for(RECORDS[:6] + CHANGED[:2])
+    fake_composition(monkeypatch, [])
+    seen = []
+    fake_reader(monkeypatch, seen)
+    import score_back_translation as SBT
+    texts_seen = []
+    real = SBT.reference_log_likelihood
+    monkeypatch.setattr(SBT, "reference_log_likelihood", lambda tr, kind, states, texts: (texts_seen.append(list(texts)), real(tr, kind, states, texts))[1])
+    forms, _ = X.compose_forms(BUNDLE, RES, {}, entries["sentences"], plan_for(), None)
+    todo = X.read_plan(entries["sentences"])
+    texts = [r["text"] for r in RECORDS[:6] + CHANGED[:2]]
+    X.read_subsets(JsonStore(), forms, {f: (v if f == "B" else []) for f, v in todo.items()}, texts, "cpu", None,
+                   [s["stratum"] for s in entries["sentences"]])
+    deranged = texts_seen[1]                                           # B's own, then its deranged references, block 0
+    assert deranged[:6] != texts[:6] and set(deranged[:6]) <= set(texts[:6]) and set(deranged[6:]) <= set(texts[6:])
 
 
 def test_spotting_is_own_recall_minus_mismatched_recall():
@@ -731,8 +874,10 @@ def test_the_primary_and_every_guard_are_read_at_their_declared_levels(monkeypat
     real, real_bleu = M.twoway, M.twoway_bleu
     monkeypatch.setattr(M, "twoway", lambda D, rs, *, level: (seen.append(level), real(D, rs, level=level))[1])
     monkeypatch.setattr(M, "twoway_bleu", lambda a, b, r, rs, *, level: (seen.append(("bleu", level)), real_bleu(a, b, r, rs, level=level))[1])
-    decide(delta=.02, boot=40)
+    o = decide(delta=.02, boot=40)
     assert seen[:4] == [.025, .025, .025, ("bleu", .025)]            # primary, specific, spotting, BLEU
+    assert len(seen) > 30 and all(x in (.025, ("bleu", .025)) for x in seen)   # every bound, the changed-subset guard's included
+    assert o["primary"]["changed_subset"]["likelihood_margin"]["lower_adjusted"] <= o["primary"]["changed_subset"]["likelihood_margin"]["ci95"][0] + 1e-12
 
 
 def test_the_bootstrap_clusters_by_video():
@@ -926,6 +1071,17 @@ MUTANTS = [
     ('        if not store.exists(key):\n            raise SystemExit(f"{key} is not stored: the plan waits',
      '        if False:\n            raise SystemExit(f"{key} is not stored: the plan waits'),
     ('    if entries.get("empty_density") != EMPTY_DENSITY:', '    if False:'),
+    ('        return M.twoway(values(shards, arm, field, idx) - values(shards, base, field, idx), rs, level=ALPHA)',
+     '        return M.twoway(values(shards, arm, field, idx) - values(shards, base, field, idx), rs, level=.05)'),
+    ('               or (r["stratum"] == "natural" and r["forms"]["B+F+Vt"]["words"] != r["forms"]["B"]["words"])]',
+     '               or (r["stratum"] == "natural" and r["forms"]["B+F+Vt"]["frames"] != r["forms"]["B"]["frames"])]'),
+    ('        if [r["id"] for r in sh["rows"]] != signs or [r.get("stratum") for r in sh["rows"]] != kinds:',
+     '        if [r["id"] for r in sh["rows"]] != signs:'),
+    ('    return sorted(k for k in keys if k.startswith(f"{folder}/states/") and k not in named)', '    return []'),
+    ('        if not store.list(folder + "/") or not orphans(store, folder):', '        if True:'),
+    ('        if extra_keys is not None and (((sh.get("caches") or {}).get("extra") or {}).get("key") != extra_keys.get(k)',
+     '        if extra_keys is not None and False and (((sh.get("caches") or {}).get("extra") or {}).get("key") != extra_keys.get(k)'),
+    ('    perm, nxt = stratum_maps(list(kinds or ["natural"] * n))', '    perm, nxt = stratum_maps(["natural"] * n)'),
     ('    return M.resamples(len(DRAWS), [records[i]["video"] for i in idx], boot)', '    return M.resamples(len(DRAWS), [records[i]["id"] for i in idx], boot)'),
     ('else shards[k]["rows"][i]["forms"][form]["wrist"][rate][side] for i in idx] for k in DRAWS], float)',
      'else shards[k]["rows"][i]["forms"][form]["wrist"][rate][side] for i in idx[:5]] for k in DRAWS], float)'),
@@ -941,7 +1097,7 @@ MUTANTS = [
     ('        if extra_sha256 is not None and ((sh.get("caches") or {}).get("extra") or {}).get("entries_file") != extra_sha256:', '        if False:'),
     ('    return [f for f, sha in SAMPLING_SHA.items() if hashlib.sha256((root / f).read_bytes()).hexdigest() != sha]', '    return []'),
     ('    if changed:\n        raise SystemExit(f"{changed[0]} is not the sampling code', '    if False:\n        raise SystemExit(f"{changed[0]} is not the sampling code'),
-    ('    if not smoke and extra.get("key") != f"{PREFIX}/caches/draw{draw}/index.json":', '    if False:'),
+    ('    if not smoke and extra.get("key") != (extra_key or f"{PREFIX}/caches/draw{draw}/index.json"):', '    if False:'),
     ('    if extra.get("entries_listed") != G.canonical_sha256(sorted(entries.get("extra") or [])):', '    if False:'),
     ('        for f in STRATUM_FORMS[s.get("stratum", "natural")]:\n            x = s["forms"][f]', '        for f in FORMS:\n            x = s["forms"][f]'),
     ('    if forms["B+F+t"]["words"] != forms["B"]["words"] or forms["B+F+t"]["frames"] != forms["B+F+Vt"]["frames"]:', '    if False:'),
@@ -1017,6 +1173,17 @@ def battery(mod) -> bool:
         sh[211]["rows"][0]["id"], sh[211]["rows"][5]["id"] = sh[211]["rows"][5]["id"], sh[211]["rows"][0]["id"]
         assert decide(mod, shards=sh)["void"]
         assert decide(mod, delta=0., blank_extra=.1)["primary"]["checks"]["non_inferior"] is False
+        sh = draws()                                                      # stratum labels swapped, everything else in place
+        sh[214]["rows"][1]["stratum"], sh[214]["rows"][S_N]["stratum"] = "changed", "natural"
+        sh[214]["rows"][1]["forms"], sh[214]["rows"][S_N]["forms"] = sh[214]["rows"][1]["forms"], sh[214]["rows"][S_N]["forms"]
+        assert any("in their order" in r for r in decide(mod, shards=sh)["void_reasons"])
+        sh = draws()
+        assert decide(mod, shards=sh, extra_keys={k: "X" for k in sh})["void"] is False
+        c = controls(sh, extra_cache="X")
+        c[215]["extra_cache"] = "Y"
+        assert decide(mod, shards=sh, ctl=c, extra_keys={k: "X" for k in sh})["void"]
+        assert extra_folder_battery(mod)
+        assert read_strata_battery(mod)
         crowd = [oasl(f"w{i}", "Y9", f"t{i}") for i in range(5)]
         assert refuses(lambda: mod.draw_changed(crowd, [], lambda t: True, n=3, per_video=2), "changed sentences")
         sh = draws()
@@ -1051,7 +1218,7 @@ def battery(mod) -> bool:
         with pytest.MonkeyPatch.context() as mp:
             mp.setattr(M, "twoway", lambda D, rs, *, level: (seen.append(level), real(D, rs, level=level))[1])
             decide(mod, delta=.02, boot=40)
-        assert seen[:3] == [.025, .025, .025]
+        assert seen[:3] == [.025, .025, .025] and all(x == .025 for x in seen)
         from round20_lib import text_key
         rows = [oasl("va", "ya", "I will go home."), oasl("vb", "yb", "Will the d20 go home?"), oasl("vc", "YT", "We will go home."),
                 oasl("vd", "yd", "I will eat rice.")]
@@ -1191,6 +1358,7 @@ def test_the_job_parses_and_keeps_its_order():
     assert smoke < declared < job.index("run preflight") < job.index('--store-key "$D/inputs/plan.json"') < job.index("run start")
     assert job.index("TV_CACHE_ONLY:-0") < job.index('--store-key "$D/inputs/plan.json"')
     assert job.index('upload --out-dir "$OUT/draw$k" --prefix "$D/draws/draw$k"') > job.index('read_draw "$k"')
+    assert job.count('python $T extra-prefix --draw "$k"') == 2 and 'read_draw "$k" "$OUT/draw$k" "$OUT/plan.json" "$E/entries.json" "$XP"' in job
     assert "make_store" not in job
 
 
@@ -1223,6 +1391,34 @@ cache 201 P/caches/draw201 e.json 16 4,8,16
     log.unlink()
     r = subprocess.run(["bash", str(harness)], capture_output=True, text=True, env=dict(PATH="/usr/bin:/bin", INDEX="1"))
     assert r.returncode == 0 and "extra cache stored" in r.stdout and not log.exists()
+
+
+def test_a_failed_shard_does_not_stop_its_siblings(tmp_path):
+    """C2(a): a shard that fails leaves its siblings running to their end (each stores its shard file); the draw's cache then fails, without
+    a merge."""
+    job = JOB.read_text()
+    body = job[job.index("cache() {"):job.index("\n}\n", job.index("cache() {")) + 3]
+    assert 'kill "$q"' not in body
+    log = tmp_path / "calls.log"
+    harness = tmp_path / "h.sh"
+    harness.write_text(f"""#!/bin/bash
+W={tmp_path}; THREADS=4; CACHE_TIMEOUT=60; STEP_TIMEOUT=60; WC=wc.py; RECIPE=""
+mkdir -p "$W/quiet"
+step() {{ "$@"; }}
+alert() {{ echo "ALERT $*"; }}
+quiet() {{ shift 2; "$@"; }}
+sha_of() {{ echo s; }}
+stored() {{ return 1; }}
+python() {{ case "$*" in *"--shard 0 "*) return 1 ;; *"--shard 3 "*) sleep 2; echo "done 3" >> {log} ;; *) echo "$*" >> {log} ;; esac; }}
+timeout() {{ shift 3; "$@"; }}
+{body}
+cache 201 P/caches/draw201 e.json 16 4,8,16
+echo "status $?"
+""")
+    r = subprocess.run(["bash", str(harness)], capture_output=True, text=True)
+    calls = log.read_text().splitlines()
+    assert "done 3" in calls and "status 1" in r.stdout and "a cache shard failed" in r.stdout
+    assert not any(c.startswith("wc.py merge") for c in calls)
 
 
 def test_the_word_cache_accepts_the_extra_entries_at_the_stacked_draws(tmp_path):
