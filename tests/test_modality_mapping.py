@@ -121,7 +121,7 @@ def test_might_and_may_are_maybe_and_may_i_is_can():
 def test_could_is_can_with_its_note_and_traced_as_mapped():
     assert words("you could try", modality=True) == ["can", "try"]
     (r,) = modal_rows("you could try", modality=True)
-    assert r["rule"] == "ability_past" and r["mapped"] and "past or conditional" in r["note"]
+    assert r["rule"] == "ability_past" and r["mapped"] and "past, conditional" in r["note"]
     (m,) = items(trace("you could try", modality=True), "modality")
     assert m["state"] == "uncertain" and m["state_reason"] == "mapped"
     assert any(e.get("reason") == "mapped" and e["rules"] == ["ability_past"] for e in m["evidence"])
@@ -145,7 +145,9 @@ def test_never_mapped_would_may_not_had_better():
     assert words("It would be nice", modality=True) == ["nice"]
     assert words("You may not enter", modality=True) == ["not", "enter"]
     assert words("You'd better go", modality=True) == ["better", "go"]
-    assert vx.MODALITY_UNMAPPED.keys() == {"conditional", "may_not", "had_better"}
+    assert vx.MODALITY_UNMAPPED.keys() == {"conditional", "may_not", "had_better", "negated_obligation",
+                                           "unsigned_no_obligation", "month_may", "unsure_could", "past_intention",
+                                           "suggestion_shall"}
 
 
 # ---- negation --------------------------------------------------------------------------------------------------------
@@ -234,3 +236,72 @@ def test_report_counts_mapped_reasons_and_leaves_default_selectors_alone():
     assert report.summarise(texts, VOCAB) == {k: out[k] for k in report.DEFAULT_SELECTORS}
     with pytest.raises(SystemExit):
         report.parse_args(["--texts", "x", "--vocab", "y", "--output", "z", "--selectors", "modality,bogus"])
+
+
+# ---- review fixes (2026-12-23) -------------------------------------------------------------------------------------
+
+REVIEW = dict(VOCAB, **{w: 1. for w in ("rain", "die", "swim", "young", "room", "clean", "no", "nobody", "nothing",
+                                        "without", "when", "me", "every", "pay", "change", "burn", "sauce", "easy")})
+
+
+def test_an_obligation_after_a_negation_word_is_never_must():
+    for t in ("No need to go", "Nobody has to go", "Nothing has to change", "Not every room has to be clean",
+              "You won't have to go", "We can go without having to pay", "You might not have to go",
+              "Few people have to go", "He hardly needs to go", "the need to go", "Every need to go"):
+        for c in (False, True):
+            rows = vx.expanded_selection(t, REVIEW, contractions=c, modality=True)
+            assert "must" not in [r["entry"] for r in rows], (t, c)
+            ob = [it for it in items(mt.meaning_trace(t, rows), "modality") if it["concept"] == "obligation"]
+            assert ob and all(it.get("state_reason") != "mapped" for it in ob), (t, c)
+    assert words("You won't have to go", REVIEW, modality=True) == ["future", "not", "go"]   # won't still mapped
+    assert words("You might not have to go", REVIEW, modality=True) == ["maybe", "not", "go"]
+    assert words("You have to go", REVIEW, modality=True) == ["must", "go"]
+    assert vx.modality_why_not(dict(concept="obligation", modal="has to", reading="obligation", lo=1, hi=2),
+                               mt.extract_items("Nobody has to go")[2], {0}) == "negated_obligation"
+
+
+def test_no_obligation_maps_to_need_only_when_its_negation_is_signed():
+    v = dict(REVIEW, need=1.)
+    assert words("You didn't have to go", v, modality=True) == ["go"]                  # n't unsigned: no NEED
+    assert words("You didn't have to go", v, modality=True, contractions=True) == ["not", "need", "go"]
+    assert words("You don't have to go", v, modality=True, fix_targets=frozenset({"need", "go"}),
+                 contractions=True) == ["go"]                                          # NOT not a target: unsigned
+    tr = trace("You didn't have to go", v, modality=True)
+    assert items(tr, "modality")[0]["state"] == "missing"
+
+
+def test_the_month_may_is_never_mapped():
+    for t in ("We met in May", "I was born on May 5", "Last May I left", "until May we rest", "Then May came"):
+        assert not modal_rows(t, REVIEW, modality=True), t
+    for t in ("we met in may", "May 5 is my birthday", "since may we rest"):               # no capital to go by
+        assert not modal_rows(t, REVIEW, modality=True), t
+    assert words("In May, it might rain", REVIEW, modality=True) == ["maybe", "rain"]
+    assert words("I may go", REVIEW, modality=True) == ["maybe", "go"]
+
+
+def test_could_epistemic_ability_request_and_unsure():
+    assert words("It could rain", REVIEW, modality=True) == ["maybe", "rain"]
+    assert words("You could have died", REVIEW, modality=True) == ["maybe", "die"]
+    assert modal_rows("You could have died", REVIEW, modality=True)[0]["rule"] == "epistemic_could"
+    assert words("Could you help me?", REVIEW, modality=True) == ["can", "help", "me"]
+    assert words("I could swim when I was young", REVIEW, modality=True) == ["can", "swim", "when", "young"]
+    assert modal_rows("I could swim when I was young", REVIEW, modality=True)[0]["rule"] == "ability_past"
+    assert words("The sauce could burn", REVIEW, modality=True) == ["sauce", "burn"]      # unsure: unmapped
+    assert not modal_rows("It couldn't be easier", REVIEW, modality=True)                # never MAYBE NOT
+    assert words("It could rain", {k: x for k, x in REVIEW.items() if k != "maybe"}, modality=True) == ["rain"]
+
+
+def test_a_multi_word_entry_straddling_have_to_blocks_the_mapping():
+    v = dict(VOCAB, **{"to go": 1.})
+    rows = vx.expanded_selection("I have to go", v, modality=True)
+    assert rows == comp.selection_details("I have to go", v) and [r["entry"] for r in rows][-1] == "to go"
+    v = dict(VOCAB, **{"i have": 1.})
+    assert vx.expanded_selection("I have to go", v, modality=True) == comp.selection_details("I have to go", v)
+
+
+def test_past_intention_and_shall_we_are_not_future():
+    assert words("I was going to show you", modality=True) == ["go", "show"]
+    assert words("They were going to show you", modality=True) == ["go", "show"]
+    assert words("Shall we go?", modality=True) == ["go"]
+    assert words("We shall see", modality=True) == ["future", "see"]
+    assert "strengthening" in vx.MODALITY_RULES["necessity"][1]

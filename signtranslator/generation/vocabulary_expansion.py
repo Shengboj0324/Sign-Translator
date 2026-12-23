@@ -44,8 +44,12 @@ rule is allowed: a multi-letter entry of ``vocab`` (restricted to ``fix_targets`
 ``extra_vocab`` (the gate-admitted entries). No label is invented, and a span whose rule has no allowed label stays
 as it was. A modal token's own n't is kept: the token is mapped only if NOT is allowed too ("won't" -> FUTURE NOT,
 "mightn't" -> MAYBE NOT; "can't"/"couldn't" -> CANNOT when allowed). Negated "have to"/"need to" and "needn't" (no
-obligation) map only to NEED, never to MUST (NOT MUST reads as a prohibition); "may not" (permission or possibility)
-and "would" (no sign) are never mapped. A mapped row has ``via`` "modality", its ``rule`` and ``mapped`` (False only
+obligation) map only to NEED, never to MUST (NOT MUST reads as a prohibition), and only when a kept row signs their
+negation. Never mapped (``MODALITY_UNMAPPED``, ``modality_why_not``): "would" (no sign), "may not" (permission or
+possibility), an obligation after a negation word of its clause or a noun "need" ("Nobody has to", "no need to": MUST
+could read NO MUST), the month "May", a "could" whose reading is unsure (epistemic "could" after it/this/that/there
+or "could have" + participle is MAYBE; with a personal subject or a "Could you" request, CAN), "was/were going to"
+and "Shall we/I".  A mapped row has ``via`` "modality", its ``rule`` and ``mapped`` (False only
 when the label is the modal's own word, "mustn't" -> MUST NOT); the meaning trace counts a mapped modal as uncertain
 with the state reason "mapped". Research only: a fluent signer must confirm every rule.
 
@@ -372,14 +376,17 @@ MODALITY_RULES = {
     "future": (("will", "future"), "will/shall/'ll/won't, gonna, going to + verb as WILL or FUTURE (one sign in "
                                    "common references); ASL may carry the time by a time sign instead"),
     "ability": (("can",), "can't/cannot as CAN with NOT"),
-    "ability_past": (("can",), "'could' as CAN: its past or conditional sense is lost"),
+    "ability_past": (("can",), "'could' with a personal subject (\"I could swim\", \"Could you help me?\") as CAN: its "
+                               "past, conditional or polite sense is lost"),
+    "epistemic_could": (("maybe", "perhaps"), "epistemic 'could' (\"It could rain\", \"You could have died\") as MAYBE"),
     "inability": (("cannot",), "can't/cannot as CANNOT (one sign)"),
     "inability_past": (("cannot",), "'couldn't' as CANNOT: its past or conditional sense is lost"),
     "must": (("must", "have to"), "must/mustn't as MUST (with NOT)"),
     "obligation": (("have to", "must"), "have/has to, have got to, gotta as MUST (HAVE-TO and MUST: one sign in "
                                         "common references)"),
     "obligation_past": (("have to", "must"), "'had to' as MUST: the past is lost"),
-    "necessity": (("need to", "need", "must"), "'need to' as NEED, else MUST (stronger than need)"),
+    "necessity": (("need to", "need", "must"), "'need to' as NEED, else MUST: a strengthening (need is weaker than "
+                                               "must), kept deliberately because r10 has no NEED"),
     "no_obligation": (("need",), "no obligation (don't have to, don't need to, needn't) only as NEED beside its "
                                  "negation; never MUST, since NOT MUST reads as a prohibition"),
     "advice": (("should",), "should/shouldn't/ought to as SHOULD"),
@@ -393,9 +400,30 @@ MODALITY_UNMAPPED = {
     "conditional": "would/'d has no sign of its own; ASL marks a condition with IF/SUPPOSE and the clause",
     "may_not": "'may not' is ambiguous (not permitted, or possibly not): no rule chooses",
     "had_better": "'had better' keeps the official selection (BETTER); SHOULD or MUST are for a signer to choose",
+    "negated_obligation": "an obligation (must, have/has/had to, got to, need to) after a negation word of its clause "
+                          "(\"Nobody has to\", \"won't have to\", \"without having to\", \"not every ... has to\") "
+                          "or a noun 'need' (\"no need to\", \"the need to\"): MUST could read NO MUST or NOT MUST",
+    "unsigned_no_obligation": "a no-obligation span whose negation no kept row signs (\"You didn't have to go\" "
+                              "without contractions): NEED alone would read as an obligation",
+    "month_may": "'May' capitalised mid-sentence, before a number or after in/on/since/until/by/last/next/early/late/"
+                 "mid: the month",
+    "unsure_could": "'could' with another subject (\"The sauce could burn\"): ability or possibility, no rule chooses",
+    "past_intention": "'was/were going to' is a past intention, not the future",
+    "suggestion_shall": "'Shall I/we ...' is a suggestion or an offer, not the future",
 }
+#: obligation rules that a preceding negation word blocks (``MODALITY_UNMAPPED["negated_obligation"]``)
+_OBLIGATION_RULES = frozenset({"must", "obligation", "obligation_past", "necessity"})
+_NEED_NOUN_AFTER = frozenset({"no", "a", "an", "the", "any", "every", "this", "that", "my", "your", "our", "their",
+                              "his", "her", "its"})
+_MONTH_BEFORE = frozenset({"in", "on", "since", "until", "by", "last", "next", "early", "late", "mid", "of", "from",
+                           "through", "till", "during", "before", "after"})
+_PERSONAL_SUBJECTS = frozenset({"i", "you", "we", "he", "she", "they"})
+_EPISTEMIC_SUBJECTS = frozenset({"it", "this", "that", "there", "which"})
+_PARTICIPLES = frozenset("""been done gone made had got gotten seen known taken given broken written said told found left
+lost put cut hit hurt run come become brought bought thought caught taught kept held felt meant sent spent built won
+fallen eaten driven ridden risen grown thrown shown drawn worn torn sworn chosen frozen stolen forgotten begun""".split())
 #: a negated ability modal may be signed by one negative sign (CANNOT) instead of CAN NOT
-_NEGATED_RULE = {"ability": "inability", "ability_past": "inability_past"}
+_NEGATED_RULE = {"ability": "inability", "ability_past": "inability_past"}     # an epistemic "couldn't": MAYBE NOT
 #: (modal word of the token, label): the label is the modal's own word, so no mapping ("can't" -> CANNOT)
 _IDENTITY = frozenset({("can", "cannot")})
 _MODAL_WORDS = frozenset({"can", "could", "will", "would", "shall", "should", "must", "may", "might", "need", "gotta",
@@ -421,16 +449,81 @@ def _modal_parts(token: str) -> list[str]:
     return expand_contraction(token) or [token]
 
 
-def modality_rule(item: dict, toks) -> str | None:
+def _clause_start(toks, k: int) -> bool:
+    """Token ``k`` opens its clause (only discourse openers before it)."""
+    from ..grammar.nmm_layer import OPENERS
+    return all(t["text"] in OPENERS for t in toks[:k] if t["clause"] == toks[k]["clause"])
+
+
+def negation_tokens(toks, items=(), not_items=()) -> set[int]:
+    """Indices of the tokens that negate or may negate: the trace's negation triggers (negative-polarity words
+    included), its not-items (an asking or idiomatic n't), and any other negation or negative-polarity word."""
+    from ..planning import meaning_trace as mt
+    out = {it["trigger"] for it in items if it["type"] == "negation"} | {n["token"] for n in not_items}
+    return out | {t["i"] for t in toks if mt.is_negation_word(t["text"]) or t["text"] in mt.NEGATIVE_POLARITY}
+
+
+def modality_why_not(item: dict, toks, negations=frozenset()) -> str | None:
+    """The ``MODALITY_UNMAPPED`` key that keeps a modality item from any mapping, or None. ``negations``:
+    ``negation_tokens``."""
+    concept, lex, reading = item["concept"], item["modal"], item.get("reading")
+    k = item["lo"]
+    word = lambda j: toks[j]["text"] if 0 <= j < len(toks) and toks[j]["clause"] == toks[k]["clause"] else None  # noqa: E731
+    if concept == "conditional":
+        return "conditional"
+    if concept == "advice" and lex.endswith("better"):
+        return "had_better"
+    if concept == "possibility" and str(reading).startswith("ambiguous"):
+        return "may_not"
+    if reading != "no_obligation" and concept == "obligation":
+        if any(j < k and toks[j]["clause"] == toks[k]["clause"] for j in negations):
+            return "negated_obligation"
+        if lex.split(" ")[0] in ("need", "needs", "needed") and word(k - 1) in _NEED_NOUN_AFTER:
+            return "negated_obligation"
+    if lex == "may":
+        surface = toks[k]["surface"] or ""
+        mid = any(t["sentence"] == toks[k]["sentence"] for t in toks[:k])
+        nxt = word(k + 1)
+        if (mid and surface[:1].isupper()) or (nxt is not None and nxt[:1].isdigit()) or word(k - 1) in _MONTH_BEFORE:
+            return "month_may"
+    if _modal_parts(lex)[0] == "could" and (_could_reading(toks, k) is None or (
+            "not" in _modal_parts(lex) and _could_reading(toks, k) == "epistemic")):
+        return "unsure_could"                                       # "It couldn't be easier" is no MAYBE NOT
+    if lex in ("shall", "shan't") and _clause_start(toks, k) and word(k + 1) in _SUBJECTS_AFTER_MAY:
+        return "suggestion_shall"
+    return None
+
+
+def _could_reading(toks, k: int) -> str | None:
+    """"epistemic" (after it/this/that/there/which, or "could have" + a past participle), "ability" (a personal
+    subject before it, or a clause-opening "Could you/I/we ...", a request), else None (unsure)."""
+    same = lambda j: 0 <= j < len(toks) and toks[j]["clause"] == toks[k]["clause"]      # noqa: E731
+    prev = toks[k - 1]["text"] if same(k - 1) else None
+    nxt = toks[k + 1]["text"] if same(k + 1) else None
+    after = toks[k + 2]["text"] if same(k + 2) else None
+    if nxt == "have" and after is not None and (after in _PARTICIPLES or (after.endswith("ed") and len(after) > 3)):
+        return "epistemic"
+    if prev in _EPISTEMIC_SUBJECTS:
+        return "epistemic"
+    if prev in _PERSONAL_SUBJECTS or (_clause_start(toks, k) and nxt in _PERSONAL_SUBJECTS):
+        return "ability"
+    return None
+
+
+def modality_rule(item: dict, toks, negations=frozenset()) -> str | None:
     """The ``MODALITY_RULES`` key of a modality item (``meaning_trace.extract_items``), or None when it is never
-    mapped (``MODALITY_UNMAPPED``)."""
+    mapped (``MODALITY_UNMAPPED``, ``modality_why_not``)."""
+    if modality_why_not(item, toks, negations) is not None:
+        return None
     concept, lex, reading = item["concept"], item["modal"], item.get("reading")
     if reading == "no_obligation":
         return "no_obligation"
     if concept == "future":
         return "future"
     if concept == "ability":
-        return "ability_past" if _modal_parts(lex)[0] == "could" else "ability"
+        if _modal_parts(lex)[0] != "could":
+            return "ability"
+        return "epistemic_could" if _could_reading(toks, item["lo"]) == "epistemic" else "ability_past"
     if concept == "obligation":
         if lex.startswith("had "):
             return "obligation_past"
@@ -438,31 +531,27 @@ def modality_rule(item: dict, toks) -> str | None:
             return "necessity"
         return "must" if lex in ("must", "mustn't") else "obligation"
     if concept == "advice":
-        return None if lex.endswith("better") else "advice"
+        return "advice"
     if concept == "possibility":
-        if str(reading).startswith("ambiguous"):
-            return None
-        k = item["lo"]
-        clause = toks[k]["clause"]
-        before = [t for t in toks[:k] if t["clause"] == clause]
-        from ..grammar.nmm_layer import OPENERS
-        if lex == "may" and all(t["text"] in OPENERS for t in before) and k + 1 < len(toks) and \
-                toks[k + 1]["text"] in _SUBJECTS_AFTER_MAY:
+        if lex == "may" and _clause_start(toks, item["lo"]) and item["lo"] + 1 < len(toks) and \
+                toks[item["lo"] + 1]["text"] in _SUBJECTS_AFTER_MAY:
             return "permission"
         return "possibility"
-    return None                                                     # conditional
+    return None
 
 
 def lexical_modal_spans(toks) -> list[dict]:
     """The modal spans the meaning trace does not count (module docstring): "gonna"; "going to" + a verb of
-    ``GOING_TO_VERBS`` in the same clause; "able to" after a form of be (or be + not)."""
+    ``GOING_TO_VERBS`` in the same clause, not after was/were (a past intention); "able to" after a form of be (or
+    be + not)."""
     out = []
     words = [t["text"] for t in toks]
     for k, w in enumerate(words):
         same = lambda j: 0 <= j < len(words) and toks[j]["clause"] == toks[k]["clause"]      # noqa: E731
         if w == "gonna":
             out.append(dict(lo=k, hi=k, concept="future", modal="gonna", rule="future"))
-        elif w == "going" and same(k + 2) and words[k + 1] == "to" and words[k + 2] in GOING_TO_VERBS:
+        elif w == "going" and same(k + 2) and words[k + 1] == "to" and words[k + 2] in GOING_TO_VERBS and not (
+                same(k - 1) and words[k - 1] in ("was", "were", "wasn't", "weren't")):          # past intention
             out.append(dict(lo=k, hi=k + 1, concept="future", modal="going to", rule="future"))
         elif w == "able" and same(k + 1) and words[k + 1] == "to" and same(k - 1) and (
                 words[k - 1] in _BE_FORMS or (words[k - 1] == "not" and same(k - 2) and words[k - 2] in _BE_FORMS)):
@@ -510,10 +599,18 @@ def map_modality(rows, text, vocab, *, extra_vocab=None, targets=None, stop_word
     # an n't that negates nothing (an asking auxiliary, a suggestion, an idiom): its token is never mapped, so the
     # mapping adds no NOT the English does not have ("Can't you see?")
     not_negations = {n["token"] for n in not_items}
+    negations = negation_tokens(toks, items, not_items)
+    by_id = {it["id"]: it for it in items}
+    kept_spans = [spans[k] for k, r in enumerate(rows) if r["kind"] in KEPT_EXPANDED and mt.is_negation_entry(r["entry"])]
     found = []
     for it in items:
         if it["type"] == "modality":
-            rule = modality_rule(it, toks)
+            rule = modality_rule(it, toks, negations)
+            if rule == "no_obligation":                             # its negation must be signed, or NEED reads "need"
+                neg = by_id.get(it.get("negated"))
+                inside = neg is not None and it["lo"] <= neg["trigger"] <= it["hi"]     # needn't: NOT added below
+                if neg is None or not (inside or any(a <= neg["trigger"] <= b for a, b in kept_spans)):
+                    rule = None
             if rule is not None and not not_negations & set(range(it["lo"], it["hi"] + 1)):
                 found.append(dict(lo=it["lo"], hi=it["hi"], concept=it["concept"], modal=it["modal"], rule=rule))
     found += lexical_modal_spans(toks)
@@ -978,7 +1075,7 @@ def letter_check(train: dict, heldout: dict, samples: dict, rule: dict | None = 
 __all__ = ["OPTIONS", "S_IS", "IRREGULAR", "SUFFIXES", "expand_contraction", "cardinal_words", "number_words",
            "compound_digit_tokens", "SIGNED_NAMES", "name_evidence", "LETTERS", "SPELL_MAX_LETTERS", "SPELLING", "RARE_MAX", "NAME_SHARE", "FUNCTION_WORDS", "spelling_lexicon",
            "spelling_candidate", "expanded_selection", "MODALITY_RULES", "MODALITY_UNMAPPED", "GOING_TO_VERBS",
-           "modality_rule", "lexical_modal_spans", "map_modality", "KEPT_EXPANDED", "words_and_groups", "expansion_statistics",
+           "modality_rule", "modality_why_not", "negation_tokens", "lexical_modal_spans", "map_modality", "KEPT_EXPANDED", "words_and_groups", "expansion_statistics",
            "LETTER_TIMING", "letter_seconds", "letter_weights", "spelled_fitted_plan", "GATE", "r5", "gate_anchors", "gate_entry",
            "gate_vocabulary", "resample_track", "draw_agreement", "LETTER_CHECK", "HANDSHAPE_AMBIGUOUS",
            "letter_centroids", "classify_handshapes", "copy_threshold", "copy_share", "letter_check"]
