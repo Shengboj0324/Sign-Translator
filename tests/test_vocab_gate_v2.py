@@ -512,7 +512,7 @@ def test_the_job_passes_entries_to_both_lists_calls_and_logs_them(tmp_path):
     out, calls = run_job(tmp_path / "full", undeclared, ENTRIES="must")
     assert "V2_DECLARED" in out and "VOCAB-GATE-V2-DONE 1" in out                       # a full run refuses while V2_DECLARED is empty
     assert not any(" lists " in f" {c} " for c in calls)
-    declared = undeclared.replace('V2_DECLARED="d3441b2827eb254ad6ea697f515398f10bb5befe"', 'V2_DECLARED="' + "e" * 40 + '"')
+    declared = undeclared.replace('V2_DECLARED=""', 'V2_DECLARED="' + "e" * 40 + '"')
     (tmp_path / "full2").mkdir()
     out, calls = run_job(tmp_path / "full2", declared, ENTRIES="must")
     assert "VOCAB-GATE-V2-DONE 0" in out, out
