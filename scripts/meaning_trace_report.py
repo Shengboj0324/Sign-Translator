@@ -17,6 +17,10 @@ CSV, and c00 is held out; any other row is refused before a text is read. ``--te
 the caller vouches that it holds no D20, C20, rater-draw, reserve or FLORES-stacked sentence. Texts are traced once each
 (exact duplicates removed); the output holds counts only unless ``--examples`` asks for a few texts per cell.
 
+**Version.** ``--trace-version v2`` traces with the meaning trace's version 2 (questions, suggestions and names
+critical); the output then also counts suggestion and named-entity subtypes and the questions by how they were found
+(question mark or inversion) and whether a statement follows them (``v2_questions``). The default is v1, as before.
+
 **Vocabulary.** ``--vocab`` (a JSON object or list of entries) or ``--vocab-from-config`` (the configuration's mix
 manifest from R2, ``compositional.training_vocabulary`` over its corpora, as ``rc_translate.build_bundle``;
 ``--vocab-cache`` keeps it).
@@ -64,7 +68,7 @@ def plan_rows(text: str, vocab, selector: str):
     raise ValueError(f"unknown selector {selector}")
 
 
-def summarise(texts, vocab, selectors=DEFAULT_SELECTORS, examples: int = 0) -> dict:
+def summarise(texts, vocab, selectors=DEFAULT_SELECTORS, examples: int = 0, version: str = "v1") -> dict:
     """Counts per selector: item type x state, subtypes of negation, modality and number, the guard's verdicts, the
     critical items missing, conflicts, and the n't sentences (the audit's 5.5 measure: a sentence with an n't negation
     item, and whether every such negation is realised)."""
@@ -81,25 +85,34 @@ def summarise(texts, vocab, selectors=DEFAULT_SELECTORS, examples: int = 0) -> d
         sentences_with_items = 0
         reasons = collections.Counter()
         mapping_rules = collections.Counter()
+        v2_questions = collections.defaultdict(lambda: collections.Counter(dict.fromkeys(mt.STATES, 0)))
+        subtype_types = ("negation", "modality", "number", "question") + (
+            ("suggestion", "named_entity") if version == "v2" else ())
         for text in texts:
             rows, scopes = plan_rows(text, vocab, sel)
             for r in rows:
                 if r.get("via") == "modality":
                     mapping_rules[f"{r['rule']}:{r['entry']}" + ("" if r["mapped"] else ":identity")] += 1
-            tr = mt.meaning_trace(text, rows, scopes=scopes, selector=sel)
+            tr = mt.meaning_trace(text, rows, scopes=scopes, selector=sel, version=version)
             verdicts[tr["guard"]["status"]] += 1
             sentences_with_items += any(it["critical"] for it in tr["items"])
             for it in tr["items"]:
                 by_type[it["type"]][it["state"]] += 1
                 if it.get("state_reason"):
                     reasons[f"{it['type']}:{it['state']}:{it['state_reason']}"] += 1
-                if it["type"] in ("negation", "modality", "number", "question"):
+                if it["type"] in subtype_types:
                     key = f"{it['type']}:{it['subtype']}" + (f":{it['reading']}" if it["type"] == "modality" else "")
                     by_subtype[key][it["state"]] += 1
+                if version == "v2" and it["type"] == "question":
+                    v2_questions[f"{it['subtype']}:{it['detected']}:"
+                                 f"{'followed' if it.get('followed_by_statement') else 'alone'}"][it["state"]] += 1
                 if examples and len(cells[(it["type"], it["state"])]) < examples and it["critical"]:
                     cells[(it["type"], it["state"])].append(dict(text=text, item=it["text"]))
             for it in mt.critical_missing(tr):
                 missing_kinds[it["type"] if it["subtype"] != "unit" else "unit"] += 1
+            if version == "v2":
+                for kind in sorted({it["type"] if it["subtype"] != "unit" else "unit" for it in mt.critical_missing(tr)}):
+                    missing_kinds[f"sentences_with:{kind}"] += 1
             for c in tr["conflicts"]:
                 conflicts[f"{c['type']}:{c['channel']}:{c['reason']}"] += 1
             negs = [it for it in tr["items"] if it["type"] == "negation" and it["subtype"] == "contraction"]
@@ -116,14 +129,17 @@ def summarise(texts, vocab, selectors=DEFAULT_SELECTORS, examples: int = 0) -> d
             nt_sentences=dict(sorted(nt.items())),
             **({"state_reasons": dict(sorted(reasons.items())), "modality_rows": dict(sorted(mapping_rules.items()))}
                if sel.endswith("modality") else {}),
+            **({"v2_questions": {k: dict(sorted(c.items())) for k, c in sorted(v2_questions.items())}}
+               if version == "v2" else {}),
             **({"examples": {f"{t}:{s}": v for (t, s), v in sorted(cells.items())}} if examples else {}))
     return out
 
 
 # ---- inputs --------------------------------------------------------------------------------------------------------
 
-def how2sign_train_texts(store) -> tuple[list[str], dict]:
-    """How2Sign realigned train CSV texts of signer groups c02 and c04 only (module docstring), and their source."""
+def how2sign_train_rows(store) -> tuple[list[dict], list[dict], dict, bytes]:
+    """(kept rows, all rows, components, raw CSV) of How2Sign's realigned train CSV: signer groups c02 and c04 only
+    (module docstring); ``check_rows`` refuses any other row before a text is read."""
     from measure_nmm_kinematics import CSV_KEY, MEASURED_COMPONENTS, PLAN, check_rows, eligible, forbidden_components
     assert MEASURED_COMPONENTS == ("c02", "c04") and not set(MEASURED_COMPONENTS) & set(forbidden_components())
     raw = store.get(CSV_KEY)
@@ -131,6 +147,13 @@ def how2sign_train_texts(store) -> tuple[list[str], dict]:
     components = json.loads(PLAN.read_text())["sample_components"]
     kept = eligible(rows, components)
     check_rows(kept, components)                    # refuses any row outside c02/c04 before a text is read
+    return kept, rows, components, raw
+
+
+def how2sign_train_texts(store) -> tuple[list[str], dict]:
+    """How2Sign realigned train CSV texts of signer groups c02 and c04 only (module docstring), and their source."""
+    from measure_nmm_kinematics import CSV_KEY, MEASURED_COMPONENTS
+    kept, rows, components, raw = how2sign_train_rows(store)
     texts = [r["SENTENCE"] for r in kept]
     return texts, dict(csv_key=CSV_KEY, csv_sha256=hashlib.sha256(raw).hexdigest(), components=list(MEASURED_COMPONENTS),
                        csv_rows=len(rows), rows_kept=len(kept),
@@ -159,6 +182,7 @@ def parse_args(argv=None):
     p.add_argument("--selectors", default=",".join(DEFAULT_SELECTORS), help=f"of {', '.join(SELECTORS)}")
     p.add_argument("--limit", type=int, default=0, help="first N distinct texts (a smoke)")
     p.add_argument("--examples", type=int, default=0, help="up to N example texts per critical (type, state) cell")
+    p.add_argument("--trace-version", default="v1", choices=("v1", "v2"), help="the meaning trace's version (default v1)")
     p.add_argument("--output", type=Path, required=True)
     args = p.parse_args(argv)
     args.selectors = tuple(s for s in args.selectors.split(",") if s)
@@ -187,7 +211,7 @@ def main(argv=None) -> int:
         vsource = dict(file=str(args.vocab))
     elif args.vocab_cache and args.vocab_cache.exists():
         cached = json.loads(args.vocab_cache.read_text())
-        vocab, vsource = cached["vocabulary"], dict(cached["source"], cache=str(args.vocab_cache))
+        vocab, vsource = cached["vocabulary"], dict(cached["source"], cache=args.vocab_cache.name)   # no local path
     else:
         vocab, vsource = config_vocabulary(store, args.vocab_from_config)
         if args.vocab_cache:
@@ -197,9 +221,9 @@ def main(argv=None) -> int:
     if args.limit:
         distinct = distinct[:args.limit]
     report = dict(kind=KIND, texts=dict(source, rows=len(texts), distinct_traced=len(distinct)), vocabulary=vsource,
-                  selectors=summarise(distinct, vocab, args.selectors, args.examples))
-    from signtranslator.planning.meaning_trace import VERSION
-    report["meaning_trace_version"] = VERSION
+                  selectors=summarise(distinct, vocab, args.selectors, args.examples, args.trace_version))
+    from signtranslator.planning.meaning_trace import VERSIONS
+    report["meaning_trace_version"] = VERSIONS[args.trace_version]
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with open(args.output, "x") as f:
         f.write(json.dumps(report, indent=1, sort_keys=True) + "\n")

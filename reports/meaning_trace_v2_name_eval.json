@@ -1,0 +1,179 @@
+{
+ "all": {
+  "v1": {
+   "entity": {
+    "fn": 12,
+    "fp": 42,
+    "precision": 0.584,
+    "recall": 0.831,
+    "tp": 59
+   },
+   "sentence": {
+    "false_alarms": 16,
+    "flagged": 56,
+    "missed_all": 4,
+    "sentences": 520,
+    "with_names": 43
+   },
+   "token": {
+    "fn": 15,
+    "fp": 46,
+    "precision": 0.689,
+    "recall": 0.872,
+    "tp": 102
+   }
+  },
+  "v2": {
+   "entity": {
+    "fn": 4,
+    "fp": 24,
+    "precision": 0.736,
+    "recall": 0.944,
+    "tp": 67
+   },
+   "sentence": {
+    "false_alarms": 11,
+    "flagged": 53,
+    "missed_all": 1,
+    "sentences": 520,
+    "with_names": 43
+   },
+   "token": {
+    "fn": 6,
+    "fp": 32,
+    "precision": 0.776,
+    "recall": 0.949,
+    "tp": 111
+   }
+  }
+ },
+ "csv_sha256": "67a8f4fb6dc066f38006b89ac84c27a4b05d7fa07d5e6952f997042724d7a847",
+ "headline": {
+  "entity": {
+   "fn": 7,
+   "fp": 9,
+   "precision": 0.727,
+   "recall": 0.774,
+   "tp": 24
+  },
+  "note": "the v2 detector frozen before the held-out labels were compared; the other figures follow tuning on the samples and are secondary",
+  "token": {
+   "fn": 20,
+   "fp": 7,
+   "precision": 0.865,
+   "recall": 0.692,
+   "tp": 45
+  }
+ },
+ "kind": "meaning-trace-name-eval-v1",
+ "labels": {
+  "file": "reports/meaning_trace_v2_name_labels.json",
+  "sha256": "64f872e2b91849328c8de467090f9686913e6775431754ee9b8082d52c6ae512"
+ },
+ "samples": {
+  "development": {
+   "names": 40,
+   "scores": {
+    "v1": {
+     "entity": {
+      "fn": 6,
+      "fp": 24,
+      "precision": 0.586,
+      "recall": 0.85,
+      "tp": 34
+     },
+     "sentence": {
+      "false_alarms": 11,
+      "flagged": 36,
+      "missed_all": 4,
+      "sentences": 320,
+      "with_names": 28
+     },
+     "token": {
+      "fn": 6,
+      "fp": 36,
+      "precision": 0.561,
+      "recall": 0.885,
+      "tp": 46
+     }
+    },
+    "v2": {
+     "entity": {
+      "fn": 1,
+      "fp": 12,
+      "precision": 0.765,
+      "recall": 0.975,
+      "tp": 39
+     },
+     "sentence": {
+      "false_alarms": 7,
+      "flagged": 34,
+      "missed_all": 1,
+      "sentences": 320,
+      "with_names": 28
+     },
+     "token": {
+      "fn": 1,
+      "fp": 25,
+      "precision": 0.671,
+      "recall": 0.981,
+      "tp": 51
+     }
+    }
+   },
+   "sentences": 320
+  },
+  "held_out": {
+   "names": 31,
+   "scores": {
+    "v1": {
+     "entity": {
+      "fn": 6,
+      "fp": 18,
+      "precision": 0.581,
+      "recall": 0.806,
+      "tp": 25
+     },
+     "sentence": {
+      "false_alarms": 5,
+      "flagged": 20,
+      "missed_all": 0,
+      "sentences": 200,
+      "with_names": 15
+     },
+     "token": {
+      "fn": 9,
+      "fp": 10,
+      "precision": 0.848,
+      "recall": 0.862,
+      "tp": 56
+     }
+    },
+    "v2": {
+     "entity": {
+      "fn": 3,
+      "fp": 12,
+      "precision": 0.7,
+      "recall": 0.903,
+      "tp": 28
+     },
+     "sentence": {
+      "false_alarms": 4,
+      "flagged": 19,
+      "missed_all": 0,
+      "sentences": 200,
+      "with_names": 15
+     },
+     "token": {
+      "fn": 5,
+      "fp": 7,
+      "precision": 0.896,
+      "recall": 0.923,
+      "tp": 60
+     }
+    }
+   },
+   "sentences": 200
+  }
+ }
+}

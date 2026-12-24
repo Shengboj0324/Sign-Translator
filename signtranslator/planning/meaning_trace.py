@@ -70,6 +70,45 @@ future and conditional (will, would: ASL carries tense by time signs and context
 its negation item). ``critical_missing`` lists the critical items in state ``missing``; ``guard`` gives the verdict
 ``incomplete`` (a critical item missing, or a conflict), ``uncertain`` (a critical item uncertain) or ``complete``.
 
+**Version 2** (``version="v2"``; opt-in, the default stays v1 until reviewed; ``rc_translate.py --meaning-guard v2``).
+Negation, modality, number and pronoun items, the not-items and the conflicts are v1's, unchanged; questions and names
+are found anew, suggestions become their own type, and all three are critical (``V2_CRITICAL_TYPES``):
+
+* **question** (``_v2_items``): with a question mark, v1's wh, yes_no, tag and negative_polar items, the opening
+  auxiliary read after discourse openers *and greetings* ("Hello, have you ever ...?" is yes/no, not wh); without one,
+  subject-auxiliary inversion at the sentence's start (``_inverted``: "Is the store open on Sunday", "Why do I want
+  ..."; not the imperatives "Do this", "Do it again", "Have a look"; not an n't auxiliary: "Don't you worry"; not a
+  conditional "Should you need help, call me.", "Had I known, ...", "Were it not for you, ..."), recorded as
+  ``detected``. A question followed by a later statement in the same text is ``followed_by_statement``: it may be
+  rhetorical ("So what do you do? You take ...") or real ("Do you have a car? I need a ride."), so when unmarked it is
+  uncertain rather than missing, and stays critical. States: a wh-question is realised by its wh-sign (any position: ASL
+  allows initial and final wh-signs) or wh brows; a yes/no, tag or negative-polar question only by yes/no brows (the
+  NMM layer, ``--nmm``, which marks only sentences ending in "?") or a manual question marker that a planner adds as
+  such (a row with ``via == QUESTION_MARKER_VIA``; the English word "question" signed QUESTION does not count). No
+  planner adds one yet, so without ``--nmm`` every yes/no question is missing: the output reads as a statement.
+* **suggestion** (``suggestions_v2``; subtypes ``SUGGESTION_SUBTYPES``): v1's "why don't you/we" + a suggestion verb
+  and "why not" + a word, "let's" anywhere, "let us" (not "let us know"), a clause-initial "lets" before anything but a
+  determiner or pronoun ("lets go"; "it lets you" is the verb), a clause-initial "how about" (not before a person),
+  "shall we/I" and "would you mind". Its sentence gets no question item. Realised by a suggestion sign in the sentence
+  (``SUGGESTION_SIGNS``: SUGGEST, SHOULD, RECOMMEND, LET'S), for "shall we" and "would you mind" also by yes/no brows
+  (the ASL question form) and for "would you mind" by PLEASE; "why not" by the one sign WHY-NOT ("why not" entry), and
+  uncertain as WHY then NOT. Missing when the suggestion's WHY or HOW is signed literally (WHY SIT DOWN reads as asking
+  for a reason, whatever else is signed), when nothing carries it, or when its n't is signed as NOT (v1's conflict).
+  A dropped "let's"/"let us" is uncertain instead (in How2Sign mostly narration filler: "let's take a look"), still
+  critical, so the guard asks for review.
+* **named_entity** (``proper_nouns.detect``; subtype: the evidence, ``speaker``, ``capitalised``, ``gazetteer`` or
+  ``title``): capitalisation outside a sentence's start (tightened: no single letters, common acronyms, words after a
+  quotation mark, colon or bracket), a small built-in gazetteer in any position and case (homographs such as "Bill" and
+  "May" only when capitalised mid-sentence), speaker labels ("DAVID: ..."); an all-caps sentence uses the gazetteer
+  only. Realised when fingerspelled, or signed by the name's own sign (``proper_nouns.SIGNED_PROPER``: days, months,
+  countries and cities ASL signs, ...; not a homograph); any other sign over it is uncertain (BILL for "Bill" may be
+  the noun; NEW for "New York" is part of it); nothing: missing, except a name found only by capitalisation, which is
+  uncertain (that evidence is often a capitalised label: "Quick Mask", "Jump Kick"). Name detection on hand-labelled
+  c02/c04 train captions, held-out sample with the detector frozen beforehand (the headline): per name precision
+  0.727, recall 0.774; per token 0.865 and 0.692. After one rule was removed on seeing those errors (not blind): per
+  token 0.896 and 0.923 held out, 0.776 and 0.949 on all 520 sentences.
+  ``reports/meaning_trace_v2_name_eval.json`` (``scripts/meaning_trace_name_eval.py``).
+
 Research only: the English parse is rule-based; fluent signers, not these rules, decide which realisations are acceptable.
 """
 from __future__ import annotations
@@ -80,7 +119,11 @@ from ..generation.compositional import normalise
 from ..grammar import nmm_layer as nl
 
 VERSION = "meaning-trace-v1"
+VERSION_V2 = "meaning-trace-v2"
+#: ``extract_items``/``meaning_trace``'s ``version`` -> the trace's version string (v1 stays the default)
+VERSIONS = {"v1": VERSION, "v2": VERSION_V2}
 TYPES = ("negation", "modality", "question", "number", "named_entity", "pronoun")
+TYPES_V2 = TYPES + ("suggestion",)
 STATES = ("realized", "licensed_omission", "uncertain", "missing")
 CRITICAL_TYPES = ("negation", "modality", "number")
 KEPT = ("exact", "fallback")          # compositional.KEPT
@@ -467,9 +510,163 @@ def _named_entities(toks) -> list[dict]:
     return out
 
 
-def extract_items(text: str) -> tuple[list[dict], list[dict], list[dict]]:
+# ---- v2: questions, suggestions, names -----------------------------------------------------------------------------
+
+#: item types v2 makes critical
+V2_CRITICAL_TYPES = ("question", "suggestion", "named_entity")
+#: greetings skipped, as discourse openers are, before a question's first word ("Hello, have you ever ...?")
+GREETINGS = frozenset({"hi", "hello", "hey"})
+#: auxiliaries that open a yes/no question without a question mark, and the subjects each may take (``_inverted``)
+INVERSION_AUX = frozenset({"is", "are", "was", "were", "am", "can", "could", "will", "would", "should", "shall", "may",
+                           "might", "must", "do", "does", "did", "have", "has", "had"})
+PERSONAL = frozenset({"i", "you", "he", "she", "it", "we", "they"})
+#: auxiliaries whose inversion before a comma clause is a condition, not a question ("Should you need help, ...")
+CONDITIONAL_AUX = frozenset({"should", "had", "were"})
+SUBJECT_DETERMINERS = frozenset({"the", "a", "an", "this", "that", "these", "those", "my", "your", "his", "her", "our",
+                                 "their", "its", "any", "some", "there"})
+#: plan rows that mark a question manually (a QM sign): only rows a planner adds as such (``via``), never the English
+#: word "question" signed as QUESTION
+QUESTION_MARKER_VIA = "question_marker"
+#: signs that carry a suggestion (an entry whose words include one): SUGGEST, SHOULD, RECOMMEND, LET'S
+SUGGESTION_SIGNS = frozenset({"suggest", "suggestion", "should", "recommend", "let's", "lets"})
+SUGGESTION_SUBTYPES = ("why_dont", "why_not", "lets", "how_about", "shall_we", "would_you_mind")
+#: after "how about" these ask about a person ("And how about you?"): a question, not a suggestion
+HOW_ABOUT_PERSONS = frozenset({"you", "him", "her", "them", "me", "us", "yourself"})
+
+
+def _lead(sentence_toks) -> list[dict]:
+    """The sentence's tokens from its first word that is not a discourse opener or a greeting."""
+    for n, t in enumerate(sentence_toks):
+        if t["text"] not in nl.OPENERS and t["text"] not in GREETINGS:
+            return sentence_toks[n:]
+    return []
+
+
+def _inverted(lead) -> tuple[str, int] | None:
+    """("yes_no" or "wh", the wh-word's index) of a sentence without a question mark that opens with subject-auxiliary
+    inversion: an auxiliary then a subject ("Is the store open", "Do you want"; not the imperatives "Do this", "Do it
+    again", "Have a look"), or a wh-word, an auxiliary and a subject ("Why do I want ...", "Where is the store"). A
+    contracted n't auxiliary does not count ("Don't you worry"), nor a conditional inversion: "should", "had" or "were"
+    opening a clause that a comma closes before the sentence goes on ("Should you need help, call me.", "Had I known,
+    ...", "Were it not for you, ...")."""
+    w = [t["text"] for t in lead[:3]]
+    same = [t for t in lead[:3] if t["clause"] == lead[0]["clause"]] if lead else []
+    if w and w[0] in CONDITIONAL_AUX:
+        first = [t for t in lead if t["clause"] == lead[0]["clause"]]
+        if len(first) < len(lead) and "," in (first[-1]["after"] or ""):
+            return None
+    if len(same) >= 2 and w[0] in INVERSION_AUX:
+        subj = w[1]
+        if w[0] == "do":
+            ok = subj in ("i", "you", "we", "they")
+        elif w[0] in ("have", "had"):
+            ok = subj in PERSONAL - {"it"}
+        else:
+            ok = subj in PERSONAL or subj in SUBJECT_DETERMINERS
+        return ("yes_no", lead[0]["i"]) if ok else None
+    if len(same) >= 3 and nl.wh_word(w[0]) and "'" not in w[0] and nl.is_auxiliary(w[1]) and \
+            (w[1] in ("do", "does", "did") or w[2] in PERSONAL or w[2] in SUBJECT_DETERMINERS):
+        return "wh", lead[0]["i"]
+    return None
+
+
+def suggestions_v2(toks) -> list[tuple[str, int, int]]:
+    """(subtype, first, last token) of each suggestion or indirect request (``SUGGESTION_SUBTYPES``): v1's "why don't
+    you/we" + a suggestion verb and "why not" + a word (``suggestions``); "let's" anywhere, "let us" (not "let us
+    know"), a clause-initial "lets" before anything but a determiner or pronoun ("lets go"; "it lets you" is the verb);
+    a clause-initial "how about" (not before a person: "how about you?"), "shall we/I" and "would you mind"."""
+    v1, _ = suggestions(toks)
+    out = [("why_not" if toks[a + 1]["text"] == "not" else "why_dont", a, b) for a, b in v1]
+    used = {i for _, a, b in out for i in range(a, b + 1)}
+    for t in toks:
+        k = t["i"]
+        nxt = toks[k + 1]["text"] if k + 1 < len(toks) and toks[k + 1]["clause"] == t["clause"] else None
+        if k in used:
+            continue
+        if t["text"] == "let's":
+            out.append(("lets", k, k))
+        elif t["text"] == "let" and nxt == "us" and not (k + 2 < len(toks) and toks[k + 2]["text"] == "know"):
+            out.append(("lets", k, k + 1))
+    for s in sorted({t["sentence"] for t in toks}):
+        for clause in _clause_starts([t for t in toks if t["sentence"] == s]):
+            w = [t["text"] for t in clause[:4]]
+            if not w or clause[0]["i"] in used:
+                continue
+            a = clause[0]["i"]
+            if w[0] == "lets" and len(w) > 1 and w[1] not in DETERMINERS and w[1] not in PRONOUN_BASES:
+                out.append(("lets", a, a))
+            elif w[:2] == ["how", "about"] and len(w) > 2 and w[2] not in HOW_ABOUT_PERSONS:
+                out.append(("how_about", a, a + 1))
+            elif w[:1] == ["shall"] and len(w) > 1 and w[1] in ("we", "i"):
+                out.append(("shall_we", a, a + 1))
+            elif w[:3] == ["would", "you", "mind"]:
+                out.append(("would_you_mind", a, a + 2))
+    return sorted(set(out), key=lambda x: x[1])
+
+
+def _v2_items(text: str, toks) -> list[dict]:
+    """v2's question, suggestion and named-entity items (module docstring, "Version 2")."""
+    from . import proper_nouns as pn
+    items: list[dict] = []
+    ends = nl.sentence_ends(text)
+    tokenized = nl.tokenize(text)
+    sugg = suggestions_v2(toks)
+    for kind, a, b in sugg:
+        items.append(_item("suggestion", kind, a, b, toks, sentence=toks[a]["sentence"]))
+    with_sugg = {toks[a]["sentence"] for _, a, _ in sugg}
+    asked = []                                                  # (sentence, its question items)
+    for s_ in sorted({t["sentence"] for t in toks}):
+        if s_ in with_sugg:
+            continue
+        mine = [t for t in toks if t["sentence"] == s_]
+        lead = _lead(mine)
+        found: list[dict] = []
+        if ends.get(s_) == "?":
+            asking = nl.question_auxiliaries([u for u in tokenized if u.sentence == s_])
+            lo, hi = mine[0]["i"], mine[-1]["i"]
+            last = _content([t for t in mine if t["clause"] == mine[-1]["clause"]])
+            tag = None
+            if last and last[0]["clause"] != mine[0]["clause"] and nl.is_auxiliary(last[0]["text"]):
+                tag = (min(t["i"] for t in mine if t["clause"] == mine[-1]["clause"]), hi)
+            for a in sorted(asking):
+                if tag is None or not tag[0] <= a <= tag[1]:
+                    found.append(_item("question", "negative_polar", a, a, toks, detected="question_mark"))
+            aux_first = bool(lead) and nl.is_auxiliary(lead[0]["text"])
+            whs = [t for t in mine if nl.wh_word(t["text"])]
+            if whs and not aux_first:
+                found += [_item("question", "wh", t["i"], t["i"], toks, wh_word=t["text"], detected="question_mark")
+                          for t in whs]
+            elif tag is not None:
+                found.append(_item("question", "tag", tag[0], tag[1], toks, detected="question_mark"))
+            elif not asking:
+                found.append(_item("question", "yes_no", lo, hi, toks, detected="question_mark"))
+        elif lead:
+            inv = _inverted(lead)
+            if inv is not None and inv[0] == "yes_no":
+                found.append(_item("question", "yes_no", mine[0]["i"], mine[-1]["i"], toks, detected="inversion"))
+            elif inv is not None:
+                found.append(_item("question", "wh", inv[1], inv[1], toks, wh_word=toks[inv[1]]["text"],
+                                   detected="inversion"))
+        if found:
+            asked.append((s_, found))
+            items += found
+    sentences = sorted({t["sentence"] for t in toks})
+    questions = {s_ for s_, _ in asked} | with_sugg
+    for s_, found in asked:                                     # a later statement may answer it: rhetorical?
+        if any(x > s_ and x not in questions for x in sentences):
+            for it in found:
+                it.update(followed_by_statement=True)
+    for e in pn.detect(toks):
+        items.append(_item("named_entity", e["source"], e["lo"], e["hi"], toks))
+    return items
+
+
+def extract_items(text: str, version: str = "v1") -> tuple[list[dict], list[dict], list[dict]]:
     """(items, not_items, tokens) of ``text`` (module docstring). Items are ordered by first token, then type; each
-    has an ``id``. ``not_items``: negation words that are not negations, with the reason."""
+    has an ``id``. ``not_items``: negation words that are not negations, with the reason. ``version`` "v2" replaces
+    the question and named-entity items by v2's and adds suggestion items (``_v2_items``); every other item is v1's."""
+    if version not in VERSIONS:
+        raise ValueError(f"unknown meaning-trace version {version!r}")
     toks = tokens_of(text)
     if not toks:
         return [], [], toks
@@ -623,8 +820,11 @@ def extract_items(text: str) -> tuple[list[dict], list[dict], list[dict]]:
                 it["licensed"] = "expletive_it"
             items.append(it)
 
+    if version == "v2":
+        items = [it for it in items if it["type"] not in ("question", "named_entity")] + _v2_items(text, toks)
+
     # order, ids, links
-    rank = {k: n for n, k in enumerate(TYPES)}
+    rank = {k: n for n, k in enumerate(TYPES_V2)}
     ordered = [it for _, it in sorted(enumerate(items), key=lambda p: (
         p[1]["lo"] if p[1]["lo"] is not None else p[1]["anchor"], rank[p[1]["type"]], p[0]))]
     for k, it in enumerate(ordered):
@@ -639,7 +839,10 @@ def extract_items(text: str) -> tuple[list[dict], list[dict], list[dict]]:
         if it["type"] == "modality":
             g = it.pop("_neg", None)
             it["negated"] = g["id"] if g is not None else None
-        it["critical"] = bool(it["type"] in CRITICAL_TYPES and it.get("critical", True))
+        if version == "v2" and it["type"] in V2_CRITICAL_TYPES:
+            it["critical"] = bool(it.get("critical", True))
+        else:
+            it["critical"] = bool(it["type"] in CRITICAL_TYPES and it.get("critical", True))
     return ordered, not_items, toks
 
 
@@ -794,10 +997,100 @@ def _state(item: dict, plan, scopes, toks, items_by_id) -> tuple[str, list[dict]
     raise ValueError(f"unknown item type {kind}")
 
 
-def meaning_trace(text: str, rows=None, *, plan=None, scopes=None, selector: str | None = None) -> dict:
+def _sentence_span(toks, s: int) -> tuple[int, int]:
+    mine = [t["i"] for t in toks if t["sentence"] == s]
+    return mine[0], mine[-1]
+
+
+def _state_v2(item: dict, plan, scopes, toks) -> tuple[str, list[dict]]:
+    """The state of a v2 question, suggestion or named-entity item (module docstring, "Version 2")."""
+    from . import proper_nouns as pn
+    kind, sub = item["type"], item["subtype"]
+    cover = _covering(plan, item["lo"], item["hi"])
+    s_lo, s_hi = _sentence_span(toks, toks[item["lo"]]["sentence"])
+    in_sentence = _covering(plan, s_lo, s_hi)
+    if kind == "question":
+        marker = "wh" if sub == "wh" else "yes_no"
+        nmm = [s for s in scopes if s["marker"] == marker and s["lo"] <= item["hi"] and s["hi"] >= item["lo"] and s["words"]]
+        if sub == "wh":
+            manual = [e for e in cover if not is_negation_entry(e["entry"])]
+        else:
+            manual = [e for e in in_sentence if e.get("via") == QUESTION_MARKER_VIA]
+        ev = [_ev(e) for e in manual] + [_nmm_ev(s) for s in nmm]
+        if ev:
+            return "realized", ev
+        note = ("no wh-sign and no wh brows" if sub == "wh" else
+                "no question marker: no yes/no brows (the NMM layer, --nmm) and no QM sign; the output reads as a "
+                "statement")
+        if item.get("detected") == "inversion":
+            note += " (no question mark: the NMM layer marks only sentences ending in '?')"
+        if item.get("followed_by_statement"):
+            return "uncertain", [dict(note=note + "; a statement follows, so it may be rhetorical (answered at once) "
+                                               "or a real question (\"Do you have a car? I need a ride.\")",
+                                      reason="followed_by_statement")]
+        return "missing", [dict(note=note)]
+    if kind == "suggestion":
+        wh_tok = item["lo"] if sub in ("why_dont", "why_not", "how_about") else None
+        literal = [e for e in plan if wh_tok is not None and e["lo"] <= wh_tok <= e["hi"]]
+        if sub == "why_not":
+            whole = [e for e in literal if e["entry"] == "why not"]
+            if whole:
+                return "realized", [_ev(e) for e in whole]
+            nots = [e for e in plan if e["lo"] <= item["hi"] <= e["hi"] and is_negation_entry(e["entry"])]
+            if literal and nots:
+                return "uncertain", [_ev(e) for e in literal + nots] + [dict(
+                    note="signed WHY then NOT, two signs: whether they read as the suggestion WHY-NOT is unreviewed")]
+        if literal:
+            return "missing", [_ev(e) for e in literal] + [dict(
+                note=f"signed literally as {literal[0]['entry'].upper()}: it reads as a question "
+                     + ("for a reason" if sub != "how_about" else "about manner") + ", not a suggestion")]
+        signs = [e for e in in_sentence if any(w in SUGGESTION_SIGNS for w in e["entry"].split(" "))]
+        if sub == "would_you_mind":
+            signs += [e for e in in_sentence if e["entry"] == "please"]
+        ev = [_ev(e) for e in signs]
+        if sub in ("shall_we", "would_you_mind"):
+            ev += [_nmm_ev(s) for s in scopes if s["marker"] == "yes_no" and s["lo"] <= s_hi and s["hi"] >= s_lo
+                   and s["words"]]
+        if ev:
+            return "realized", ev
+        if sub == "lets":
+            return "uncertain", [dict(note="no sign carries \"let's\" (LET'S, SUGGEST, SHOULD): often narration filler "
+                                           "(\"let's take a look\"), so uncertain, not missing; a reviewer decides",
+                                      reason="lets_dropped")]
+        return "missing", [dict(note="no sign carries the suggestion (SUGGEST, SHOULD, LET'S"
+                                     + (", PLEASE or yes/no brows" if sub in ("shall_we", "would_you_mind") else "")
+                                     + ")")]
+    if kind == "named_entity":
+        name = " ".join(pn._stem(t["text"]) for t in toks[item["lo"]:item["hi"] + 1])
+        signed = pn.SIGNED_PROPER - pn.HOMOGRAPHS
+        whole = [e for e in cover if e["channel"] == "manual" and e["entry"] == name and name in signed]
+        if whole:
+            return "realized", [_ev(e) for e in whole]
+        per_token = {}
+        for j in range(item["lo"], item["hi"] + 1):
+            per_token[j] = [e for e in _covering(plan, j, j) if e["channel"] == "fingerspelling" or (
+                e["entry"] == pn._stem(toks[j]["text"]) and e["entry"] in signed)]
+        if all(per_token.values()):
+            ev = [_ev(e) for j in per_token for e in per_token[j]]
+            return "realized", [x for k, x in enumerate(ev) if x not in ev[:k]]
+        if cover:
+            return "uncertain", [_ev(e) for e in cover] + [dict(
+                note="signed, but not by fingerspelling or a sign of this name: a lexical sign may be another sense "
+                     "(\"Bill\" as BILL) or only part of the name")]
+        if sub == "capitalised":
+            return "uncertain", [dict(note="neither signed nor fingerspelled, but found only by capitalisation (often a "
+                                           "capitalised label, not a name): uncertain, not missing",
+                                      reason="capitalised_only")]
+        return "missing", [dict(note="neither signed nor fingerspelled: the name is lost")]
+    raise ValueError(f"not a v2 item type: {kind}")
+
+
+def meaning_trace(text: str, rows=None, *, plan=None, scopes=None, selector: str | None = None,
+                  version: str = "v1") -> dict:
     """The trace of ``text`` under a word plan: ``rows`` (a selection's rows; ``plan_from_rows``) or ``plan`` (its
-    entries), and optionally the NMM layer's ``scopes`` (``nmm_scopes``). JSON-serialisable (module docstring)."""
-    items, not_items, toks = extract_items(text)
+    entries), and optionally the NMM layer's ``scopes`` (``nmm_scopes``). JSON-serialisable (module docstring).
+    ``version``: "v1" (the default, unchanged) or "v2" (questions, suggestions and names critical)."""
+    items, not_items, toks = extract_items(text, version)
     if rows is not None:
         if plan is not None:
             raise ValueError("give rows or plan, not both")
@@ -811,7 +1104,10 @@ def meaning_trace(text: str, rows=None, *, plan=None, scopes=None, selector: str
     by_id = {it["id"]: it for it in items}
     # modals first: a negation over a modal reads the modal's state
     for it in sorted(items, key=lambda x: x["type"] != "modality"):
-        state, ev = _state(it, plan, scopes, toks, by_id)
+        if version == "v2" and it["type"] in V2_CRITICAL_TYPES:
+            state, ev = _state_v2(it, plan, scopes, toks)
+        else:
+            state, ev = _state(it, plan, scopes, toks, by_id)
         it["_state"] = state
         it["state"] = state
         it["evidence"] = ev
@@ -841,7 +1137,7 @@ def meaning_trace(text: str, rows=None, *, plan=None, scopes=None, selector: str
                                   tokens=[s["trigger"], s["trigger"]], scope=[s["lo"], s["hi"]],
                                   reason=reasons[s["trigger"]]))
     for it in items:                                                # a suggestion signed as a plain negation
-        if it["type"] == "question" and it["subtype"] == "suggestion":
+        if (it["type"] == "question" and it["subtype"] == "suggestion") or it["type"] == "suggestion":
             hits = [c for c in conflicts if it["lo"] <= c["tokens"][0] <= it["hi"]]
             if hits:
                 it.update(critical=True, state="missing", channels=sorted({c["channel"] for c in hits}))
@@ -849,7 +1145,7 @@ def meaning_trace(text: str, rows=None, *, plan=None, scopes=None, selector: str
     summary = {}
     for it in items:
         summary.setdefault(it["type"], {k: 0 for k in STATES})[it["state"]] += 1
-    trace = dict(kind="meaning-trace", version=VERSION, selector=selector, text=text, tokens=[t["text"] for t in toks],
+    trace = dict(kind="meaning-trace", version=VERSIONS[version], selector=selector, text=text, tokens=[t["text"] for t in toks],
                  plan=plan, nmm_scopes=scopes, items=items, not_items=not_items, conflicts=conflicts, summary=summary)
     trace["guard"] = guard(trace)
     return trace
@@ -880,11 +1176,23 @@ def guard(trace: dict) -> dict:
                 critical_uncertain=[_brief(it) for it in unsure], conflicts=len(trace["conflicts"]))
 
 
+#: v2's names of its item types in ``describe``
+V2_NAMES = {"question": {"yes_no": "yes/no question", "wh": "wh-question", "tag": "tag question",
+                         "negative_polar": "yes/no question", None: "question"},
+            "suggestion": {None: "suggestion"}, "named_entity": {None: "name"}}
+
+
 def describe(trace: dict) -> str:
     """One line for a person: the verdict and what is missing or wrong."""
     g = trace["guard"]
+    v2 = trace.get("version") == VERSION_V2
+
     def name(it):
-        return "unit" if it["subtype"] == "unit" else it["type"]
+        if it["subtype"] == "unit":
+            return "unit"
+        if v2 and it["type"] in V2_NAMES:
+            return V2_NAMES[it["type"]].get(it["subtype"], V2_NAMES[it["type"]][None])
+        return it["type"]
     parts = [f"{name(it)} '{it['text']}' missing" for it in g["critical_missing"]]
     parts += [f"negation added from '{' '.join(trace['tokens'][c['tokens'][0]:c['tokens'][1] + 1])}' ({c['reason']})"
               for c in trace["conflicts"]]
