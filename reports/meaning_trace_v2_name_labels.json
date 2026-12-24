@@ -1,0 +1,3449 @@
+[
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "aOZYGJYBzAo_15-8-rgb_front",
+"text_sha256": "742472c6b9166afc8e94f7a4d16254cc50965593ceeebb2c90209dafa6d83228"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "CKearM4IZws_9-8-rgb_front",
+"text_sha256": "52e860e92f02ab7819f3b6c2a33f768723f4e64efeac7453c14401f72002846c"
+},
+{
+"entities": [
+[
+9,
+9
+]
+],
+"sample": "development",
+"sentence_name": "5T4P9SM0_ck_0-5-rgb_front",
+"text_sha256": "4223f3ae138f2674e075ec95fd7f5f67e9050708f66c3857afe991da788d8e5a"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "aGITFRfpMJA_8-8-rgb_front",
+"text_sha256": "9636af5ba57fbf2509fbd2c29bfade1447d2296b442c1446eedee1ba5ae736a3"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "00DKFksyVnQ_1-5-rgb_front",
+"text_sha256": "e2e901a05670dfced7fd618908c1fb313435b1a3ba318fe072d3d720f27eb71e"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "CerG8JKzDIE_14-8-rgb_front",
+"text_sha256": "3d60f20393dffce62a3bced950791c4b139bb8488250853bceee47b089bd3082"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "cRRD3k2ZGSc_1-8-rgb_front",
+"text_sha256": "87f5077f6923b5be1b12af06b2179b6118959402aae288cb174e21ca4bc58f2f"
+},
+{
+"entities": [
+[
+4,
+5
+]
+],
+"sample": "development",
+"sentence_name": "ey9K0GWYkSI_2-8-rgb_front",
+"text_sha256": "7b6719c521d6d43b48c3e4f7bb4be0c084dee9a0dcff3d7f0a544a9cd712ee21"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "0C9R7XjhUuo_1-8-rgb_front",
+"text_sha256": "11dbf349b2f27d31f3cf1f39c45cabc681d005132ef78a98e1ce9694f31abdb0"
+},
+{
+"entities": [
+[
+2,
+3
+],
+[
+6,
+8
+]
+],
+"sample": "development",
+"sentence_name": "0ACeI3_jN3k_0_1_2_3-8-rgb_front",
+"text_sha256": "f8f7eebe192a8b823b9e3d00d7c7e23abaa213522dc7276a009c87ea520b560d"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "0H0_rY2_6wQ_12-5-rgb_front",
+"text_sha256": "4ce8d578559a9118cea5b8f99578a137a5e70212c236cd0e3383f0661dd7c804"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1-QN6nnXLmg_8-5-rgb_front",
+"text_sha256": "ab31411fb5b54d9bc6af4d9905593bb253ee4b2a6b7c176ee1b1f6f626065ed4"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "CTERDLghzFw_0-8-rgb_front",
+"text_sha256": "4f5459e661c2bae007def3d4b1f8fae53f359a23c1cd383f4eefa732bcae00ea"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "_ClrZy5Kkkk_13-5-rgb_front",
+"text_sha256": "f21f81575beb2051ebb38e4e6d89796ccfc38fd821bb06e5e46ed56201c427ae"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1RQ3dFBCjmI_5-5-rgb_front",
+"text_sha256": "072c12d3faee20632d095ad3f1325fcc6c108aec7b586a8ae1ed0a0f30f7cbe2"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "5c6jezj8l68_7-8-rgb_front",
+"text_sha256": "a970bd6b74058e7a1bb5a94dadc92917e145ab82961578b351d7e5cbd1716752"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "-BFCJ9zmfOo_9-8-rgb_front",
+"text_sha256": "689e95f25cef5e312841d50de65c359e79033656eb660238e3e49595755dd448"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "bgGB_uXI5Sc_9-8-rgb_front",
+"text_sha256": "e0b37fb6a784b1f7c12930e849f3a3b69edc6e93b171b748f2a98c448ec99dff"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1g93sGtZViI_9-8-rgb_front",
+"text_sha256": "3b4a51f1204a9283e6539628fd29d6edd66ef0b0dd3d2b2127f308e934166741"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "-cSzPRipb94_5-5-rgb_front",
+"text_sha256": "e51131b70ef1ae33afe65ca622e68cea30e5ffaeda1e5cc8a9e4f9771ee7699b"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "Fp15jJGIfkA_3-5-rgb_front",
+"text_sha256": "38e7fdcfa2db3ba38dd683105b1526f50617e8da8bca324aa372acb24d95995e"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1XE5LtnrkWk_4-5-rgb_front",
+"text_sha256": "9c980c664c52f9e7cf5b86f3ef18dd6ff04370346b15337c06416aa07e7c75e1"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "5T4P9SM0_ck_25-5-rgb_front",
+"text_sha256": "717b65816efb4a5d4b4cff98a319b9a8aaa0ea0858cfe3fd40bbdd07a22ef78d"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "-a9uCz7Bo5E_22-8-rgb_front",
+"text_sha256": "873ebfbe19c5b6de70c9ec83a948372552f68911258030541f35663550eeaf9d"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "034pv2RSK8E_0-8-rgb_front",
+"text_sha256": "653392549c9bb0540a08e036d135db75841f437489abaf3145cb593fc51c2707"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "4MXwmQ7Ht6E_5-8-rgb_front",
+"text_sha256": "4f0635c9e2bb33e985b7cf0b2d07cdc0b9bf56de5acd614afef860da8a502cf2"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "5uS1lEos3KI_7-8-rgb_front",
+"text_sha256": "1273c099f8b6462d2521fd6ab1317856933d9fa353ba1c5ca85b946b950ac890"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "5nk3hS9UHl0_1-8-rgb_front",
+"text_sha256": "03cc62b8a5e9e27df33fb03156ced7d0eb1bc6a2a9d2255f79e9b5833d15da07"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "BbM3wYI7H8U_6-8-rgb_front",
+"text_sha256": "ef85e50ca4b3dd06200b7da21a72b36bf0ce7b9c9524bc9076493c5825ad696d"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "-CmdMw3PKV8_15-8-rgb_front",
+"text_sha256": "ed50f685c7bc865783c5aed7c334c3f5cbada2f22dc929c440eb6a6d44c0f5a7"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "F8eQI8E-6q4_9-5-rgb_front",
+"text_sha256": "f0d29e32e15749df2ce91a236da5d053093978689e1a0db01a5d032478b65a27"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1UWz92TxRLA_10-5-rgb_front",
+"text_sha256": "4be4f8fd6c6723f1e1a694e63d8cbf6cad8eb7e6fd1dff4b54be7f0e1eadf456"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1gTkFzIRzYk_3-8-rgb_front",
+"text_sha256": "85be1cc76fb5dc4750b075de704ef6fc582177ed76298bcd7d262a9fe35041d4"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "dEimfSueTwk_11-5-rgb_front",
+"text_sha256": "8068745a70c287722cae0aff89b540d3ed4ae84db5414a33a4329d2dccea9ae6"
+},
+{
+"entities": [
+[
+0,
+0
+]
+],
+"sample": "development",
+"sentence_name": "02aFykvwx6M_7-8-rgb_front",
+"text_sha256": "df45612c0cd586e2a549b774af59a98731d4c91da87c8152e7b65329e5a2b7e7"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "btSrRQAWN6k_4-4-rgb_front",
+"text_sha256": "d50172feb323c39466e632f36418332984342dda8c014d88d4d3e5eb0cecaa1e"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "cVgkQk7bIP4_14-5-rgb_front",
+"text_sha256": "1ad66d475706320e7971c69410b5da2e0808a12fb2f3bc318923ba1189c86fbb"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "11nApVmQepI_13-8-rgb_front",
+"text_sha256": "1a182d1d41218a70943ddf17447c05f6589391d6459f60d26a7b9729ff68804d"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1LjH--6h_rk_3-5-rgb_front",
+"text_sha256": "792fe0acfd24c6af02529ef86b4596f321c272666d56d80181e10ac471af7a23"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "aygp09D7Z_w_13-5-rgb_front",
+"text_sha256": "6849fe82c2fc5054c597d5d77bf1d8dafbd176531fb5938b9f31bc178c5b6232"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "2A_JTXsVmVc_19-8-rgb_front",
+"text_sha256": "3dacca6acab19e9d2b70ca8012747fa38ffe6d55bf92ae73d36959e731eba43e"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1Z4f7kN6yWY_6-8-rgb_front",
+"text_sha256": "8ed4420ad0fa81ccc5462ee49c468cb33030199c18d4bb4f975a5199ea745807"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "5newWSXJB1I_2-8-rgb_front",
+"text_sha256": "d01a74e98ad056285f9000ebd4e9187f2a6aee5efbf79d3581501e132a80dbf6"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "-9umTJVGSqk_6-8-rgb_front",
+"text_sha256": "766eef1fa3becf2c23eafdff8cdd9182cefd85c75608b59453058400b1676f17"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "08nsvHZLNfE_11-5-rgb_front",
+"text_sha256": "4ef63884d1d2e697ac429f699bc1122de42806773237ac2bb2e16d90bd184b48"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "FlXsdKWNhlM_9-8-rgb_front",
+"text_sha256": "4e87a7196046ea63d901556a6f495ba149c834fb73bda85b6612f17cebe6878f"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "cwXQVmfKj48_5-5-rgb_front",
+"text_sha256": "7511d78ae4a2d7150d4789cf64a06a18d2c634c8b37c0ce1619e92df911aecab"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "4MXwmQ7Ht6E_9-8-rgb_front",
+"text_sha256": "fdc29343e2ee6ddee4c3d1d184ead83bff5cb1e5480e53a47cad73be462bfe9e"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "034pv2RSK8E_10-8-rgb_front",
+"text_sha256": "974ffb45c530bbae0bbf98fc997d5e4c5e4b9a3085a4022d64246b7fd62c1b5d"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "EvS51qz56A0_7-8-rgb_front",
+"text_sha256": "5332bbd06c78d4279b7b171ef5d2b398cc3d66d14a410d8a5e54c5ab060e6718"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "3mNAaB29C7E_1-5-rgb_front",
+"text_sha256": "4d2421096f81262a959ef36418b3d536efce1d33a752d29f70873ea3a1c50bec"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "-08ZGCviCm4_8-5-rgb_front",
+"text_sha256": "ad6ece8edac1ad496302a4694eeb2424600bae6fccf18e997170b3c51aa41aa3"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "-CZLAzGuTSk_3-8-rgb_front",
+"text_sha256": "470792a48f745456095be6ca69796b9416e0b2b5d8418b32ad1e8cc00e8ad180"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "3Sd2KRf-Fvo_3-5-rgb_front",
+"text_sha256": "5858d9031d1c8548bf5dd27c13bbb959c910fd4a472a6c690a898a2ffc99bdb0"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "19f_ac2f2C8_5-8-rgb_front",
+"text_sha256": "1dc3a021d28b966d1ddf8637733365bb7ddb0d2bfa59b6f18fe3b651a588e998"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "DG-NczwMCoM_2-5-rgb_front",
+"text_sha256": "8ed2ab0f54f2135adf2587dca36f358c6592f7a8e2f6dd29f386de3c0d9359bf"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1kMlu1Z5DWM_16-8-rgb_front",
+"text_sha256": "6de1a7e562cbc08c423ec15f61a34ddf27a1eb6c9b8946159ab1f61e65a31b74"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "FobG3xIO2r0_1-8-rgb_front",
+"text_sha256": "79a8258f58b519be1f863de503ab7733fbcb9916e677f7bec3b0824386b5a55c"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "23vZCOWd5oE_17-5-rgb_front",
+"text_sha256": "6643654a756543ef79a6cc4f72151058382f9a4b180658afa53368b64928e8a2"
+},
+{
+"entities": [
+[
+13,
+13
+]
+],
+"sample": "development",
+"sentence_name": "fqEO3MuTlEE_13-5-rgb_front",
+"text_sha256": "1e4e37b8949444ef05596b8ea3428e672d03ecf0df73f41b99f9e24a47b1fe99"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1VmLO8XFzqE_4-5-rgb_front",
+"text_sha256": "79ee19322baf6ad20f5dbd2744b00783f8ec5ff94855b6f96dae16940cf2900f"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "d-UFZZklFmM_3-5-rgb_front",
+"text_sha256": "978f3c71215dbf2623d2af00ddc53672b9b48b650df7e27d04f1e3240e60afa0"
+},
+{
+"entities": [
+[
+17,
+17
+]
+],
+"sample": "development",
+"sentence_name": "F-p1IdedNbg_11-8-rgb_front",
+"text_sha256": "80a39d3db8f375e1f57e3225e4cf99a4c2ce453be0a12348a4eed4abb2010f9d"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1NDBxRcroFc_10-5-rgb_front",
+"text_sha256": "2f8981c1839299802606a18ef2b009e7b73976f0d8b140ae5d7357f884059685"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "0CAt2QlIcco_9-8-rgb_front",
+"text_sha256": "9d012425d39127c7614fa8b1e5e25430faad8ecd120d3563a8e9a832a9b97d54"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "caSH1HZRhZA_23-5-rgb_front",
+"text_sha256": "947974cded55836aa54748de6e4314d31e29a171c26ec700bb338c9d418702da"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "0-4j8fghNOE_4-5-rgb_front",
+"text_sha256": "f227485811bb16cc112fdf759c9b53df1d50dba2338f20cdb6f8cd95b379f22a"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "-9nBmSvp2Co_15-8-rgb_front",
+"text_sha256": "98e7f3b80b87fc1a56895462e7b4989afe84f39bbf985f9d014c5fe236ad2fb5"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "DnWpxYlY4cc_6-5-rgb_front",
+"text_sha256": "0262e0e9f5b22e212be0754c67190dad3df319e4d7518f393ed29ed0abda62e8"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "cYdu_WW4808_0-5-rgb_front",
+"text_sha256": "1e28839856d5755c90c6ed6204af2c663f20b94c7c0925022b139e25e493d4c5"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1XzuqBmJxK4_13-8-rgb_front",
+"text_sha256": "0f02bffdb4d76046f3ba6a4241a8301af93e05aad2214b364bfa0c5c0935fb0f"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "06bQ_DxQGJU_2-5-rgb_front",
+"text_sha256": "28e36ff733ea7f745970f910b51eda01ccdc5d7c4c116a02886b5defe2643306"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "BOAuIAm-p_A_13-8-rgb_front",
+"text_sha256": "523aeaa76d0b0d7ecac737f43ee6182d3fa472e34daf03b91f906b25e72080f8"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "dq9LGNzm2Mo_15-8-rgb_front",
+"text_sha256": "c33637df0020d489c727ab2ceca7f7b7e0fda42fadf2eaf3f95f724008a99954"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "DD8ux-rdam4_1-8-rgb_front",
+"text_sha256": "8ce826f8f46517c3d73e243ee33620d2ef5f1309a1cf6aebb0538eef660d6141"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "0HObK-sd2ds_1-5-rgb_front",
+"text_sha256": "28a18d500aaf3ee4b09506331977e70b1cf5af50b49529884aa645f9b0283959"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "DBJPKwp0ERI_3-8-rgb_front",
+"text_sha256": "cd4073bfe23f5216e3a4537eac91bef20d01942e01a1daed9aabc104bacdd900"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "EIpx6DCSGFA_4-5-rgb_front",
+"text_sha256": "0bc0084f96c7d4ac487a0ce1f4b4cac622fdb4ded4409946c1c5e533930379cc"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "0JtcVYXue30_4-5-rgb_front",
+"text_sha256": "b454ccc51815acec575615d9a20a16f3aacbdfca954439c3874049da2e8ea4af"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "b1hxJIvcgls_10-8-rgb_front",
+"text_sha256": "c8abccdda23edb2faa0968568b78445347a2ffdaf895948a7565b735457085e8"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "2t0bY_rE108_0-8-rgb_front",
+"text_sha256": "fedec9d6d55d4977ad6cd6c39f59ccda99bf900cf4b16ae4cb60a13cfe26480d"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1yckSw3bsVs_0-8-rgb_front",
+"text_sha256": "e5f4f1e72aba9194089f5df9587d89e617563f0b5010028a6937a049d5fdacbc"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "3uWEhIUwMrY_7-8-rgb_front",
+"text_sha256": "672cbb0658a0db22c8c4420f2a2c3970047ae5fe8bf37fb20a1db1ded63f6a1b"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "fFk8oRYSMq0_25-5-rgb_front",
+"text_sha256": "8861357b651327bf5db259f5c82b93416b815383ea528952023c6a3d9a2db12a"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "Ch6nqZwWgbw_11-5-rgb_front",
+"text_sha256": "e545725ac925844a2cb5fb723b2dd4af9fea90819f517f02e05d111ed1fc49fb"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1Eq8tHs0zGA_3-5-rgb_front",
+"text_sha256": "7de7bae36a3a0d4684dea38894da171ca41d31c214d5a4c6154713ea717b9ce5"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1sIQ1SMNHqM_12-8-rgb_front",
+"text_sha256": "dec29be0c6d87b6e2867f688c383607a7f125456538fbf2ddaf134dec0e44383"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "eQK8aUVlgXw_3-5-rgb_front",
+"text_sha256": "9b9b8b549913f0fde8cd0aee6647f99e756ee38c7494dc28ccdcba1247aef4fe"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1s7e4sHQiAs_8-8-rgb_front",
+"text_sha256": "ec22dbe3e7706f19cfc604fb1d6619d507e847d045d80b889419dc58306b7162"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "2-u7JiruMzo_8-8-rgb_front",
+"text_sha256": "3c31b97b5d96b05077f9b5def63ca17d1b7b078b3f0462c001361d326d86205e"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "10d1oeViKYw_15-5-rgb_front",
+"text_sha256": "d5964d46df7db3cca6fc84f386b2c6d2af69613e9f7c2f2eb193aa2c436f2fb5"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1Tix6cnQko4_15-5-rgb_front",
+"text_sha256": "7d86ad6a26660dedcd787e93181fa80e73022eadeaa95560fe1b8edca43daee5"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1LgVgklOYCQ_16-5-rgb_front",
+"text_sha256": "4cf72c76d33cf0a458bdfcf14464e14a21b3803975ed6c958fadd2f474320688"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "ERrylmFZEZM_1-5-rgb_front",
+"text_sha256": "34ecfa75d4489f94731530ffa2d74294811a45db1a3c178d3531ba2c8c2c97ed"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "fAtXQBL65O8_12-5-rgb_front",
+"text_sha256": "489d014aa3796cdab45eb78c13cfc647a91aea359afd32a9fbfea8b15d8eeec4"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "48DncKS_yN0_17-8-rgb_front",
+"text_sha256": "0bd4f155f006f422a029c81ae0946274d3903143dc463431aafbedfd63ffed72"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "Fi7eWZ_NcJw_8-5-rgb_front",
+"text_sha256": "40bb66e64c5a185f40faa65df519df31d535c1ab167e623630dfaa6a91239ab3"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "0zzQqETJdi8_24-5-rgb_front",
+"text_sha256": "93caba1e4d54eed02788372f15b287bd243f0387429eafad0127aa1a225dd7a5"
+},
+{
+"entities": [
+[
+4,
+4
+],
+[
+19,
+19
+]
+],
+"sample": "development",
+"sentence_name": "2XnIHZ9qbsI_2-5-rgb_front",
+"text_sha256": "a1b760c5593f99f45e0947b40ea18ff52d629c077b7bc584890af0ebc3d6d089"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1cbTN8a73zo_5-5-rgb_front",
+"text_sha256": "97da901e1e46d0345f804cb12c9dff6a91ac187d99f089fa15792dd12f331841"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "CUWThEnO-OQ_1-5-rgb_front",
+"text_sha256": "e6cca0ce8003e29f8a76861bf270cecc0d7d95f8fbe66bf082f6bee98c928be9"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "-3sFcDBFxc8_16-5-rgb_front",
+"text_sha256": "086fa1d8384ed53e8a893802b09db3a1e81fa924e636c34b0ce834807db9b131"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "achHLgzoXMk_3-8-rgb_front",
+"text_sha256": "6417dca742caeab69ef4d618e6d28be00732abf9e34029f29ddbaa2463a6fa16"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1LjH--6h_rk_7-5-rgb_front",
+"text_sha256": "d42eb8a231d1c863131e86f448b135446320c10902874fe9df2500314995d518"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "2Z3CpALUO9o_24-8-rgb_front",
+"text_sha256": "be300cf9f7b7229d229382e93c82763f89678e16f3d1bcff12e14391ece659ec"
+},
+{
+"entities": [
+[
+3,
+3
+]
+],
+"sample": "development",
+"sentence_name": "1EeikJuDNao_11-5-rgb_front",
+"text_sha256": "fecdac189fd6d7b45ff958e177b6509d5fcaf6ab9c99d2841d70b897289326a0"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "-dyT7rtkAMk_13-5-rgb_front",
+"text_sha256": "b2c879155cfd842f6f2751f7dfad16c08549052bfda88c2cfbe540f50ef75d44"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "3-fARE8grc0_9-8-rgb_front",
+"text_sha256": "fe762730f82840b44a7c7e228b18cc1ee402ad69bda234b1ac9565db7cd86b63"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "0wf7V55xjvQ_20-8-rgb_front",
+"text_sha256": "cde12bcad3c294ad4e606910fe1b1bb82381026eaaefb6d8b43c21c0f08d732a"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "btgl52iuJGk_13-8-rgb_front",
+"text_sha256": "ea08f4a17f2288ac8071124c229137c57e6e656157f3d0dc592ea7b21a16a0c8"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "0-bR2rq-qps_18-5-rgb_front",
+"text_sha256": "e9efe968ea9b10edbbe66823d02507d2b121fca9e09022c173caad0e9f7de5c2"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "bALpZEr8flU_8-8-rgb_front",
+"text_sha256": "3a09b56521d9b0b503aff84e025ffe4b6a96453413ed5e5792b06ef698986c0e"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "-DV52J2dGWQ_2-8-rgb_front",
+"text_sha256": "e61c30f0f8e2e388e479253a009a9337f6af0518a07ff31257b0732d158eab03"
+},
+{
+"entities": [
+[
+4,
+4
+]
+],
+"sample": "development",
+"sentence_name": "c4cLox0Z9AA_10-8-rgb_front",
+"text_sha256": "a59ba0619f5a68485147d600f9fa924063a9af2d0c8d3b71c9eb30724db774f5"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "DBDddxX-CJA_16-8-rgb_front",
+"text_sha256": "52f86020e0976df9c8363add08991af6e8fe909a8eb3aa8afbd4de09df881600"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "0wahXwItLRY_0-8-rgb_front",
+"text_sha256": "7bdc567d1c0c171570b820b2ffc6b729ccc941fd57f4f95a0beb6a6943a5c7ff"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "4UlmDZi98fk_3-5-rgb_front",
+"text_sha256": "d5ff2ab3d4b1c747b63bc323d818ed1115631c3938728f9a0a4d2e98a24e5f52"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "10SU1bmcfAw_0-5-rgb_front",
+"text_sha256": "1700bb414f744becf4194a69b0cc37ac2756eb799d1803b1eaa5db272c44e3da"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1KWcAgqPvEw_6-5-rgb_front",
+"text_sha256": "132ab6ccef1c514f111e34e3e7d76e9462492689449f61c87887ee5d0f322fd1"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "0za4Bypd9Y8_0-5-rgb_front",
+"text_sha256": "c35d308e890d35dc77f3f376729c3be5225c931be5263b20bc4a400f84ea97ff"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "5YMC8pMGeTA_17-8-rgb_front",
+"text_sha256": "0b344613eeeb970534d83cee2717c040524f2216724e4456820440d6ec69bff3"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "aSafa3cyBuw_9-5-rgb_front",
+"text_sha256": "0cad3521aad00212a2526ac50e0a688bee275d67a8ea36321ba6a37e69d4d8d6"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "bYiJSQI2Wzs_11-8-rgb_front",
+"text_sha256": "81ec62919b963b88c4051eeb3e0041cb8f5e1f013cb49bbc1c14b1eef7e54790"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1d3UApdR58M_1-8-rgb_front",
+"text_sha256": "b42f91523dce6c95bb1475479a07faaa0a00e0930c6c70b3f6abac97515beb71"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1cZcma6WzEg_8-8-rgb_front",
+"text_sha256": "7defe2b188a7eeb24253ed5083636a4585ceb2583442637bb485a72b3089e93c"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1yFEO-of5B0_7-8-rgb_front",
+"text_sha256": "91fd78081201a7eb207cdfe762ba1aee47376d10e57a1e97037429b60b7eb939"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "-1PeVdIwiq0_16-8-rgb_front",
+"text_sha256": "0216b74debd734a3f066e89cdef2b16cc85fb3f9553267eb96935d2a497813c6"
+},
+{
+"entities": [
+[
+12,
+12
+]
+],
+"sample": "development",
+"sentence_name": "2uM9Vdo_uLQ_9-8-rgb_front",
+"text_sha256": "3a99c4d42252f91b5302b5202f4ae0ace5c421d1dbb5524bf57b5ee2ef17bd9d"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "5sFOPW5LyA4_19-8-rgb_front",
+"text_sha256": "a3e8a57fd69bd41dd3e47ae2f40a6fb91445385ba2dd70deb50d8bef5f8ef874"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "2QE61mte5v4_9-8-rgb_front",
+"text_sha256": "0eb87d3f3be6d5ec1398bd92aaf66160c5f341d3afee8d29d77503995bc576df"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "55iR3RXwuTA_7-8-rgb_front",
+"text_sha256": "cd80df460dc5dbeb4ec7f090c0def90be4de5e3c55cd6070b22fd8d809104b38"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "CMJDDVY5Wlo_3-5-rgb_front",
+"text_sha256": "51d05d8c3fd4640a09fc882b54aae6ffb6919b86f34b770ad1b72d1e08fc86f4"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "0xxbsy0Ek9I_18-5-rgb_front",
+"text_sha256": "3f4295dd2bb41ac4aecd0bd05f27eba0d40b574d6bb0c5ef155eded3eaa00e24"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "0-zewtxhuR8_8-5-rgb_front",
+"text_sha256": "3b17b84df94134324ca104e2481a73a1f6eaf66317e564c08f494059437b24ae"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "E4dMO7t5pBI_10-8-rgb_front",
+"text_sha256": "171bb0187f51b66f5a9c7dc792d7a895829af0c947141a8f7acf6c3fa0845319"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "55iR3RXwuTA_8-8-rgb_front",
+"text_sha256": "54eee291a99e1c83ebd6c64fc553acbac3aadef2a25f1c388202f182b3ddc1c0"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "aOZYGJYBzAo_1-8-rgb_front",
+"text_sha256": "fc9210facb6430cc034cbf4d1a5e891dceb8e18d0c216616afb3d8ab6f8312fb"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "0yeKUlT9LnU_6-5-rgb_front",
+"text_sha256": "a6e6749cdfcbc60595fbdeddc5986c6f84ff8fa9277e48600e0eb7a5e399a888"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "20ooSJixdyg_5-8-rgb_front",
+"text_sha256": "803475839603ab224ca093f0129db67d6cf8473ce011121cb98442cab8034274"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "5S5lUNRT85M_9-8-rgb_front",
+"text_sha256": "82f70acc59866d768f1806b3ef2c667ef1bb386b686e9b1ebee7867086675662"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "0sY5frjH9nw_10-8-rgb_front",
+"text_sha256": "67cc28e8990a10848f9f8094eba9abec5423a481734621e69659e050eef27302"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "5uS1lEos3KI_18-8-rgb_front",
+"text_sha256": "a2ccd2accb26925d0c2929ebd0ba9cef9b63432190ccbb44a36b6484d94221ef"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1DgRPcY65Mk_8-5-rgb_front",
+"text_sha256": "6a6223aad12f191650a08f13c83f71eac5f92e3161f25c46c1037066e888c5df"
+},
+{
+"entities": [
+[
+2,
+2
+],
+[
+3,
+3
+],
+[
+7,
+7
+],
+[
+8,
+8
+]
+],
+"sample": "development",
+"sentence_name": "-70D86eMmIc_5-5-rgb_front",
+"text_sha256": "645a9a37cda6d506aebc02c4308208600a748da76a04c5851e32ebc61a2b399c"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "ChTrqV8j3Fk_9-8-rgb_front",
+"text_sha256": "3a94663597e6910ac8e7ce40035cc650829e727876fe9628743db8dc0463b644"
+},
+{
+"entities": [
+[
+12,
+12
+]
+],
+"sample": "development",
+"sentence_name": "F0Cu-UAAR8I_11-8-rgb_front",
+"text_sha256": "3057ee7ae2d87f76d16008e6f8f8bf2c2484e71583258a98c1c07bea5a156fd6"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "3EqWVwr_Iqc_5-5-rgb_front",
+"text_sha256": "1f0991c13324c5876215f0b703bb6e47b6df84f24c90008e5c366d38854b7b08"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "ca1_W8LZUmA_1-5-rgb_front",
+"text_sha256": "e8ccec32b4bbf5cf505092b62b1f61c4573f94316bc0fc82b19a40737448a891"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "cvn7htBA8Xc_10-8-rgb_front",
+"text_sha256": "fd6ca3fdeb0b2f588a79b6b072cea53c7efed9963a236e00ae406f173d151207"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "0IEzAXxCjO4_4-5-rgb_front",
+"text_sha256": "ba35418b44472510f2d7ed767fbc5c0dfa80480443df7d7cf6eb631120c8823f"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "Dw9swLUK-Ek_5-5-rgb_front",
+"text_sha256": "e9858749e2526d5f72c2655268e8cd60bd5e5a05be08a7cdf1169fefd72772fa"
+},
+{
+"entities": [
+[
+2,
+3
+],
+[
+6,
+8
+],
+[
+14,
+14
+]
+],
+"sample": "development",
+"sentence_name": "aWHvLSxSrck_0-8-rgb_front",
+"text_sha256": "ad16bb322eeb8d7e796b564eb2e7ff1fe7d4f6586ab45c1ad40799fd9b381766"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "F-p1IdedNbg_22-8-rgb_front",
+"text_sha256": "8ae1e8c17e7ba0c6e71a267186f926bc2be39b0f53945b8694aa1d06e23cd68d"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1PeSVVH-lR4_10-8-rgb_front",
+"text_sha256": "5a6f256b5ec52fbad581f9d50b34f75a3840efeecef5e4e5d4064e31ea3fc322"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "bFWnB7lyEh8_8-8-rgb_front",
+"text_sha256": "27baf6a34cc81b674ead2d732898226693682d347dd12eda34c4e8346a6294ed"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1Y3Ruxz7AUw_5-8-rgb_front",
+"text_sha256": "317126b84925b1526cfc4f5de0f20a495ac20833f55bb1a9c8fae5efc3f90968"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "11QBsM0-DF4_4-8-rgb_front",
+"text_sha256": "1d2dd159820d1484c73d5f11cdbc2eb312883fdeed7802715fd39fe0fd9fcad2"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "BpZeIf6VvuM_5-5-rgb_front",
+"text_sha256": "a8f63d2704833e115edc690d142176c987d652beb0a0de4344b7d30dc34b5fb2"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "10SU1bmcfAw_22-5-rgb_front",
+"text_sha256": "dc2604f32855c3d99523e05ae1adfe1a3fc244328a078e38296134d4afacd0cd"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "FSEbzZjZg0A_2-5-rgb_front",
+"text_sha256": "9770853e8257922cc23c0c0f9d162aa90beac4fb3b5f2d6e5821aaff4f69c9e3"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "-06_nJnhORg_14-5-rgb_front",
+"text_sha256": "760e95c86a069426b0af89fb8db2c8284b53707b3a75a339ba617e7af1097020"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "-CmdMw3PKV8_33-8-rgb_front",
+"text_sha256": "a84048a0be4f113f7084d960dee92bf033ef67afac847485f82c5ee8ec69afa3"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "eS58monGmKo_2-8-rgb_front",
+"text_sha256": "e5e920ad3e14303c10c9274b12f80e52d4627fffd37a46f6c96e33be875f79cc"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "-f0h1J3POAg_1-5-rgb_front",
+"text_sha256": "95708f2b6ea04cf3cf5b1851a3877528a21647a7fefdbd44b522254b3a0e2e72"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "3IN4lL2Emjg_7-5-rgb_front",
+"text_sha256": "d64949f02c6ef5a05c1ecf633e8304e22a0dcac13a868cd0ddff8c7791157807"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1cZMGr3-y6A_6-8-rgb_front",
+"text_sha256": "4134130088347f65085f3e16b51c88b290181ddc7248bd03848ae719c808d51c"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "00T6xK82A7k_17-5-rgb_front",
+"text_sha256": "fbe9d4cc15e0786e07658a9ea481b0948001045f004a754a032e5c0c6d888f8b"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "bxPH-LRp-mY_12-8-rgb_front",
+"text_sha256": "108046dd8710303bc9ef4f89f9959badd1b9dc551f248e4e561ec266ee70df31"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "0sal9F4RXeY_32-8-rgb_front",
+"text_sha256": "c991dea6783db3689180f372eefecdce75c6c0db1e35ed15a8c7d7b281101adb"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "bnIoz-4U3xw_16-8-rgb_front",
+"text_sha256": "27b6ca47316ba0c2faec18249bbb5ade13510f69e31da55e21f42a41de48e927"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1T7lJGCShG0_15-5-rgb_front",
+"text_sha256": "2d954d50ee8a9b2419eb1a0654794b45a19f43d0239235168019b128da1c49f8"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "dEimfSueTwk_5-5-rgb_front",
+"text_sha256": "e9702787ca513aa83f38533e9350f8ec8273747af94e47ddd1bcfce3c1be3995"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "04VKILduLSM_8-8-rgb_front",
+"text_sha256": "fdb38ee29a3b53febbdeda1ca7a40195cf1302630c34fa60a9a6a905afffa9c8"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1OxarI6IjP4_5-8-rgb_front",
+"text_sha256": "d3d095a155ab2db4c4753c7f8437791fe8ffd9d50981aa62cb3781339e607e0a"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "-AZVqXtWGg0_26-8-rgb_front",
+"text_sha256": "8b2fa631665f947d6d73759c51c6727e3fa79fd5023b039289162e9e6adca102"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1Vq_uqeckF8_22-8-rgb_front",
+"text_sha256": "60c4cae30917fa363a2e8e3f2064e61dc6060ccf11a70178bd13e7485f41bfef"
+},
+{
+"entities": [
+[
+11,
+11
+],
+[
+14,
+14
+]
+],
+"sample": "development",
+"sentence_name": "-CI0wTBVlaI_15-8-rgb_front",
+"text_sha256": "0150cf81b84600c42818b4ef3dcb35d9214d5d6241864b5cb0a91c63dc0961cb"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "aFIzcs0uO6U_0-8-rgb_front",
+"text_sha256": "6efae9f8887704fb4a81f41fdea3c1b93af0af8c664a8045405b52b0bc6ecd98"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1GOCWKAvuH8_7-5-rgb_front",
+"text_sha256": "098d324c9db0d25922acfd3998a6b7e69e36f333fe0358c11e20154391386c7c"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1cSjZ5kNZw8_1-8-rgb_front",
+"text_sha256": "d1557bcea44f4b5d6268b7db21a6aef0867ece6923e3baa1ffdb1112c5da6fc3"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "17wK8JXEJvo_10-8-rgb_front",
+"text_sha256": "f67dc9f14024ba4129ebe710a705d8b256d294cdb3fdea78567949e534dbfbd5"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "-cjui5FUrLQ_0-5-rgb_front",
+"text_sha256": "62fc5d7cb852fd2b6483b7c691fd7388d3e4749a4a22d599dc1cf83f1983be54"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "eGHj55105uM_3-5-rgb_front",
+"text_sha256": "225bafe749f7e13f214a14141d00b3bbcec30f6f31f54236ff1d21033b967f05"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "3RqJnxOWNyM_8-8-rgb_front",
+"text_sha256": "0d27add27dc5fe4609580db5e110f86729345f15437ca6ca3ee84ad0b15af26c"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1ptcPCWBvBc_1-8-rgb_front",
+"text_sha256": "579569aa9e7d5d43c6d0faaea7edb4d332d69bdc3395162f5e8e9961aebdb26a"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1gXWDKek85Y_4-8-rgb_front",
+"text_sha256": "a54850cebead3d619232a9fba0726a93933c55258670b1ce44888fc30a6170eb"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "-CmdMw3PKV8_16-8-rgb_front",
+"text_sha256": "48dd8e6ad111efa4b074c044a39fa72ba8b5e1c4aae9c633f8845a9f7510fa20"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "bhwmLgCrgVU_9-8-rgb_front",
+"text_sha256": "c75579cc432b5a197fe46f5e302025ba949e582c3c31ebf898c9b95b32401241"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "21BHzn_li1s_9-5-rgb_front",
+"text_sha256": "a580007d82d2dbcd0515e73cd9c0795fd2c0f75eafa0ee6dca6e0bee6be8cf18"
+},
+{
+"entities": [
+[
+7,
+7
+]
+],
+"sample": "development",
+"sentence_name": "aVY3jET8UVY_8-5-rgb_front",
+"text_sha256": "2b72e51bbc90dd96b710faafbd8204574cdc40e1d8ef73efac5b1ab520041802"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "FnLCL8TUVJA_22-8-rgb_front",
+"text_sha256": "ddd1c4dea7264354bcd91de54c18c025effb5cf9a9d34c661b12b0f3496c6fd6"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "-0sphqZT1eQ_6-5-rgb_front",
+"text_sha256": "7507022e31c72c3349f05980d2963d4662894ef8df70a7315e2e39fa01e992e7"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1oys0KyRSS0_12-8-rgb_front",
+"text_sha256": "878c85b668c9a45cdf595ec692969042162c001b302f1235da89ed4b5567a050"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1thCOHYInqk_2-8-rgb_front",
+"text_sha256": "8255272ddb787cb981045ad2515e6d90b059635deac15016103c72326c4f7473"
+},
+{
+"entities": [
+[
+7,
+8
+],
+[
+14,
+14
+]
+],
+"sample": "development",
+"sentence_name": "DXZnIJIa918_8-8-rgb_front",
+"text_sha256": "c943853cf5c242ffd56ff83495e963033b001864a2ca9feb712b2562cbfe668c"
+},
+{
+"entities": [
+[
+0,
+0
+],
+[
+17,
+17
+],
+[
+21,
+21
+]
+],
+"sample": "development",
+"sentence_name": "C_DbdCYZc5s_10-5-rgb_front",
+"text_sha256": "23701eff870fa675dc9cf1f2da02336a94902f1b285db20c8455836affaa9a07"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "09GN-XezUJg_9-8-rgb_front",
+"text_sha256": "06e7e1571450e1ea9f3a12d28da4c06e4347ce0110584564701c1ec0fb69db70"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "EbGnmoS4D4U_3-8-rgb_front",
+"text_sha256": "a6aea8f2462756e48f89ebd4c932f7965a1db33bfe0912cc188a6a06fe3f9fa9"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1WWRpyZXTnU_7-5-rgb_front",
+"text_sha256": "39e440feae8be2e83dbd7cc3129e35e2bab2f8174fe4a1079e37ba44bde0054f"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "cZbKzFhPbsg_11-8-rgb_front",
+"text_sha256": "4d8375cf2874da927e71728a0d672f3a38a716f6c5c8ebe31e25aa53333a84d6"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "0pryZawZCJI_6-5-rgb_front",
+"text_sha256": "d140eddaaabc57d647bab0ce1bbec5b81730cf084b1fd9dee02df0f08771d89e"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1Dd3HPlgDWw_5-5-rgb_front",
+"text_sha256": "c67b613ab32451b641f739cde2cee8110e6805a540053c13826d94e243819d0c"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "bSr7V1-5eUI_2-8-rgb_front",
+"text_sha256": "5cb458409028bb9d8db45571ca6d92b4d3b8b6730a8ac57cb50be1ebe2896491"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "11MdTWBChk0_4-8-rgb_front",
+"text_sha256": "f5f85455d0e8f83bc8c8f44970cf10e476715d785cde54eab95bb983d13305d9"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "0xxbsy0Ek9I_19-5-rgb_front",
+"text_sha256": "38b74cfe11b67597d43a3df82a52c29ce6a296dd1e7c998206d6ad4cc5315b48"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "0uCaKKqoPSk_4-8-rgb_front",
+"text_sha256": "5dbc1a243980dc26390c47bee32fd5de4b9ba4070af80c8ee2cad0e6edb855c0"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "15bYoBr7BWs_7-8-rgb_front",
+"text_sha256": "e65866576f5e623f383f72410f43cdf39610739f35868d53ad6d4a99650a632c"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1eZfIr9oNZo_4-8-rgb_front",
+"text_sha256": "4792d017f4cbe7991f5f6acb2b078e935ff02b09bf8f1fc00bd65d2ec77081f8"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "EDwjk7W45lo_10-8-rgb_front",
+"text_sha256": "16b492b6f8582a1284035e8fe70d13ee7909182fc1c354a44612dfc9f2e99cc9"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "DmM1wHOWDyA_7-5-rgb_front",
+"text_sha256": "c5c01e53ed9908213cf96f2d32b2dd066895b1dd4439b59f2e48b9e21b4eb3eb"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1eGSa8J2kko_10-8-rgb_front",
+"text_sha256": "31ff5585728ef61608376e4be8c1fc4ac108fe6e885e1d63de8f4d4903aa4ac6"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "b6ZncJ7ikxQ_2-8-rgb_front",
+"text_sha256": "8b92fe7c8363f9e2fe169dee7c122b04fa997ff8b3a1266ac76d5ec43a7cf2a1"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "3Uu9_GGILmc_2-5-rgb_front",
+"text_sha256": "b4d5fe8a76cbf6e02e899ef92dd8fb3a98b3ee006b40eee236d2b531a6d7aa26"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "dz1K0E0eewQ_10-5-rgb_front",
+"text_sha256": "ee3bbea4b72ab87a0f728e1e5a979914967cd409affcd4b37f170fc51de9927d"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1pDmmsYwDJA_5-8-rgb_front",
+"text_sha256": "0468936160a8328e186c5f0d8531641358bbbc432db0592de5dab69bcac20cc4"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "0veHGYSKaDc_29-8-rgb_front",
+"text_sha256": "1ac5afef229440efb0aec90e9552b940b0cd0fd0701a0e776f46ffc7d5b96605"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "13xhoBKaViM_9-8-rgb_front",
+"text_sha256": "34c4f8ad111700db394b80a738ff98729c500f1068c53ea98b85406d50ea9639"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1jAFRRkU4ic_6-8-rgb_front",
+"text_sha256": "c96e7d60c9a255b6cae76fc27018215ac866564245fa67596dbeed5037debf69"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "CKO9_7Msf9c_10-5-rgb_front",
+"text_sha256": "56d65832db3f6213108f4c2121dca421992b27d024b53dc5ec8fc687feb01275"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "0yIzZP0UGdw_20-8-rgb_front",
+"text_sha256": "32e3430c910faaca052e6faa398859964a944cb64e30743735413e3543c58a15"
+},
+{
+"entities": [
+[
+14,
+14
+]
+],
+"sample": "development",
+"sentence_name": "1OzBoBBc4bw_7-8-rgb_front",
+"text_sha256": "7bca293120419b7e7228207174c9b8f611c07d3fc3aefb1d55e93b9d5f908539"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "bwvtAII4pG0_8-5-rgb_front",
+"text_sha256": "b76dcb96fd7b9684701f4deabb155ef44d31247747cdb79ae1ba72e3db679e2a"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "0sY5frjH9nw_11-8-rgb_front",
+"text_sha256": "bfa890d88571824fd7cb66458a05bb077fbe394159383f9bfb166618a1029e8e"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "bfNbGx1yLdE_16-4-rgb_front",
+"text_sha256": "d0748baf93975dab5cd9120a6f1a02ed5029ddc4044cf26961562148f2853e88"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "08PDyCn-pxI_1-5-rgb_front",
+"text_sha256": "7e496a4062d1b49246433dcc0df684e32988705077dc4501a40775b3b22f2fce"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1YZI_p9Xbh8_7-8-rgb_front",
+"text_sha256": "e26079e1e3b4473f07487c16080f7732e97948f0962b3c1e75e25c6ccba33829"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "2Avq_ST7qPU_6-5-rgb_front",
+"text_sha256": "13e5e957d13c878f338fc5cda921efd5913b9133e2ea7e03f40544296533e497"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "23LLbhn_Mjg_6-5-rgb_front",
+"text_sha256": "ec91b4c0a5416d416894e58718c3662cc039249fd276b0539768d90ff71e82fe"
+},
+{
+"entities": [
+[
+0,
+0
+]
+],
+"sample": "development",
+"sentence_name": "0psMj0gsJjs_16-5-rgb_front",
+"text_sha256": "878d27e576e3e0df209548060fd0c9e353c6b51a9f09810c6bcd85fd89424df5"
+},
+{
+"entities": [
+[
+31,
+31
+]
+],
+"sample": "development",
+"sentence_name": "3epphBG88cE_20-5-rgb_front",
+"text_sha256": "4295de8bb6a3df8da9117b6feb567599defa50c429d7ffa6c033005dbeecb2ea"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "17bhb8Eom5g_6-8-rgb_front",
+"text_sha256": "04a64e8bed5d8340ddd025d8ec0e52a3c570d036425d5e6f93cb7c358aa86411"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "08nsvHZLNfE_33-5-rgb_front",
+"text_sha256": "d6f73dee10b0679198323631a9dc48b964ed46a3439c82e68fbc48d9de263008"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1UB3Hyum1m4_6-5-rgb_front",
+"text_sha256": "7822b12c31f782783c9ca98739796dcc283e3d9859fe036f47471ea088f08b18"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1IHiA_6XXrI_18-5-rgb_front",
+"text_sha256": "85aa11df3420f4013e2e79adbd565b2d5ce0db5736ce133c5dd9f467bbd64789"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "06tA1xvaSt8_4-5-rgb_front",
+"text_sha256": "1d51145d2d9c4de9a21653aaa78a5158f3712104269c2ca87f52cd83c5f2c2be"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "03lzv6OzJhE_4-8-rgb_front",
+"text_sha256": "a1c17ac5cc00b8ed8de5f82d692f39c51ff04721ed70cf668c7902b1461c981b"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "C9TWqHwLWcg_15-8-rgb_front",
+"text_sha256": "9cbfa3a040050a6e63b4b2706c05a55baa737616a2062c51d37916782db692b8"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1RgGCJ0hw6k_15-5-rgb_front",
+"text_sha256": "59df98e4e2e0eda726a02cc0115557c1f1e179845ac9028e2c8945b16f8e7822"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1D4N5VhBMmg_1-5-rgb_front",
+"text_sha256": "fcd902207bcef2d325d21186b67b0bae193cef88f764ba25a26d53e3151edc21"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1HVI7U22egg_14-5-rgb_front",
+"text_sha256": "87d4c6460c1125d7a961ecf8591b44583fe40b6961b0cb37aa74330355b5dda0"
+},
+{
+"entities": [
+[
+4,
+5
+]
+],
+"sample": "development",
+"sentence_name": "CTERDLghzFw_2-8-rgb_front",
+"text_sha256": "90e62363a52c74c86b35e09408b03e1cffe7c850b5d15cda69e93c2cfd179e99"
+},
+{
+"entities": [
+[
+12,
+12
+],
+[
+19,
+19
+]
+],
+"sample": "development",
+"sentence_name": "1tIp58DN8Nw_2-5-rgb_front",
+"text_sha256": "dc33fa307c760ae4add60d3cd2935a740897066430e94a2c7dd663864308eec5"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1Yp-xuljnDM_11-8-rgb_front",
+"text_sha256": "f2a3526808fd236cdbd28ffb86f83d742fa93302d3d743bbad85ea0510fb2297"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "D9kXrUDRKu8_13-5-rgb_front",
+"text_sha256": "0b99da461d878aaa79805136d35f1b6ff36c899af700408d4100f9accc30c966"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "16W1jnZzfi4_8-8-rgb_front",
+"text_sha256": "5d5aa5dc67f803faddbb2b625f606f33fb5830748ba87cfb6703848ab49f53c7"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "DBDddxX-CJA_23-8-rgb_front",
+"text_sha256": "4bd60c03d1731a9a89f51e7f25a5d06dfad71a07004bdd8cdcc7bed16d88c429"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "bbIbBpRt8IM_3-5-rgb_front",
+"text_sha256": "38431d55feb25af4e619584a2e34aa47d0cf721b83b17defef7ca8d4c89a7ad0"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "FTuTLRq7014_4-8-rgb_front",
+"text_sha256": "9219fdbc34f2c0ad1667c03152e3a14092a053413b50941b54d699bf0ff3c574"
+},
+{
+"entities": [
+[
+0,
+1
+]
+],
+"sample": "development",
+"sentence_name": "FStKSCmBx00_0-4-rgb_front",
+"text_sha256": "8c6f639b69ca058f18540fb617cca2153ae9e8ee3dcd6620ce336f3f91b2ca9b"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "0ICZi26jdaQ_5-5-rgb_front",
+"text_sha256": "9678facd9141b575f06407d98886260c092087c19058368d14b0855652773267"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1KKlZKlWdTM_23-5-rgb_front",
+"text_sha256": "c9636c17fb2a378d74ad68c3934b5f622718b6ae37790177a8ca0d9b05a5111a"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1lR7MGvcZ_U_3-8-rgb_front",
+"text_sha256": "5e51fcabfc7094e6b1e207e5c75de93767d7e698db8cc70bbc4d76d2e77e52f9"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "CQsuwAS9zJk_4-8-rgb_front",
+"text_sha256": "06aff5caf2d0f7eb3c16e198de3aa0b25b4c6543b46b4b4e8be4fabe861d43aa"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "18c67jsMBxE_1-8-rgb_front",
+"text_sha256": "269a2669210f4f5a3678b48afc935d8474ea3c77c6e9bc623da84c762d4ec69c"
+},
+{
+"entities": [
+[
+0,
+0
+]
+],
+"sample": "development",
+"sentence_name": "1Q7oQwL6QaQ_10-8-rgb_front",
+"text_sha256": "99869f2daa276971fefd6aab00140fdb26f27afda2b74e12d8a3b9d079371b3c"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1ZWGv-_yKrU_1-8-rgb_front",
+"text_sha256": "1c51e1d45d9ad762da75ead10271255dea8683ed93688690ab36c909ca3f2bb5"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "-EsVrbRTMU4_4-8-rgb_front",
+"text_sha256": "27742f6e3762e394d970a464a457277b33952afb7c7b8d75db4c84744fed01c7"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "077IIb5uuCs_3-5-rgb_front",
+"text_sha256": "c53e06963a31342198933c8a7283f955f4b30cf7472d72315e20f62b73501c1c"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "bUsxa-igAF0_13-8-rgb_front",
+"text_sha256": "d445a823ed86207110cded22421c450f48dd8a07796612c3e7d397c49eb1028f"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "2oIjI5k0n44_11-5-rgb_front",
+"text_sha256": "aafc328e419e5d31e717fafde527f4c305dd7e6179863bdf8862e0a93efa96d8"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "f1R7MZSlOOg_7-5-rgb_front",
+"text_sha256": "d34def2ff49266d5164d6476aff06bacefa41d2e55f780d983ca1f410f6b95b6"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "-AKdG2AyDW4_1-8-rgb_front",
+"text_sha256": "444c23fd6a954de90a434f5d60c6e975510c050731ad78974289ccc82faabb2b"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "-AhZpejVexQ_8-5-rgb_front",
+"text_sha256": "686516bef400beed5f755af1ef06d9e093c60c9d362ef99a9345ba73038ce8e5"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "EqJqWYBEUPQ_3-8-rgb_front",
+"text_sha256": "6c0fe1bb41cc86f820e8ea309a50e8e4af348b7aa4d7730fff76d0de07d1379a"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1g93sGtZViI_15-8-rgb_front",
+"text_sha256": "c76176b54ee942f165805fc259dadb166fa8b8c66afe4252f43e608014a0233d"
+},
+{
+"entities": [
+[
+1,
+2
+]
+],
+"sample": "development",
+"sentence_name": "1KoWaCTX1jU_24-5-rgb_front",
+"text_sha256": "bf9104f9d023c26a5abc8b91c3800a5b1b20dd1f6eb1a9af658fc871e59ca46b"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "dT5xm3lFdbo_11-5-rgb_front",
+"text_sha256": "7cd0d3608e3812657c03e8a72d078734ef23777fa603359a641a830771bafb3b"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "-F6vN4bOBWs_0-8-rgb_front",
+"text_sha256": "2e495e2a5b53d0e52372cbd21dd375f8ead1d24e0780b66b68aa5e27ab4fd9f2"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "2VaCIOSpIWc_16-8-rgb_front",
+"text_sha256": "ebcb16a1969b86e6040b9a7d7a5bbe4e28acd88eb9acb94f41fc82a92179983f"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1AaO0RFu9j8_24-8-rgb_front",
+"text_sha256": "baf6d8f95f5d0b01bb3930662f447afc2227cd105002d4da871b185e95d69b48"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "2ufkA0BzGSY_4-8-rgb_front",
+"text_sha256": "52f9d6ac85668a0d0ec5e66269bc105bec837747ba99c26d62d13128473b263d"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "aD-Fbewpd3s_23-8-rgb_front",
+"text_sha256": "6bde6bf68edb96975e38161fb81a40a77e82b0b44229abb6f04623aa5494bf3d"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "-dyT7rtkAMk_19-5-rgb_front",
+"text_sha256": "abf30e9f2379fcc6d822bb59975674577dab838cf9be222219ced9e6256e9d7e"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "e5SqBxoPVzw_7-5-rgb_front",
+"text_sha256": "51c784ee6642ed8485c025eeb5086e7819ab90942be7ba21c384f2e7fe46bc51"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "14i542dF6Ps_1-8-rgb_front",
+"text_sha256": "89596e0b144123b456eacddfcf8dbeedd88f2c0f33748c2a7d3e892690d3e00d"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "21BHzn_li1s_5-5-rgb_front",
+"text_sha256": "376785c02563677dd0141fb51c571dab2610b557537ea6704c8bc680829007e3"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "028cpYJmYAk_5-8-rgb_front",
+"text_sha256": "897d66397dca588d684616ac9defbc5c6e14fdc9552e957f1b7078a9e66381a0"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1e2wDf5R_zk_6-8-rgb_front",
+"text_sha256": "9cfe97563c989533404431f927eef9b490a6eba28ab9ad33629795190393dfbb"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1MQCIqeTLk0_3-5-rgb_front",
+"text_sha256": "6d515b9770668fdad750522942e8bd89b51f0efa69535647d6ee49bc148f0caf"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1eGSa8J2kko_5-8-rgb_front",
+"text_sha256": "2b712934837d84b45e6bfca616c7e10b7d7f46abd37181dd7ed97229c6e90950"
+},
+{
+"entities": [
+[
+0,
+0
+]
+],
+"sample": "development",
+"sentence_name": "bbNhK0g8fJY_16-8-rgb_front",
+"text_sha256": "035c5e2cba8e21aa2205a74938a50b225beb01b0e165e22ec1edd93a1f82f62e"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "0ICZi26jdaQ_16-5-rgb_front",
+"text_sha256": "8123212e31b9fc267fdc371d15f8c5d7164f44089a541681f4864411f02f06f4"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "EUX-PNdmh-g_1-5-rgb_front",
+"text_sha256": "148f01d12ff5ab976613c78de35038ee07e770996fb9bd59684495102df6261e"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "02WRxAwx-Bo_23-8-rgb_front",
+"text_sha256": "73b2f496ca945f7897539f257713d8cdedee7a4c0cb87e0b4d8d13a5f0c7021c"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "ENBcYRl4X3Y_1-8-rgb_front",
+"text_sha256": "45ada84a8a83aa3fa1aa71de8d6741ee8373b176b692f3ab1f72b42cc4bf42f2"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "0rsdwK7sHjE_7-5-rgb_front",
+"text_sha256": "b2dd80d72ae7a4f0c369111b0223368e3d679d612c1606663106a4e1c09189c2"
+},
+{
+"entities": [
+[
+11,
+11
+]
+],
+"sample": "development",
+"sentence_name": "dS9mMXiUnkQ_10-5-rgb_front",
+"text_sha256": "1df7d64ceee72a471fa610fdce59a01fdd91a240417680c4c07c99c388d81690"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1NnjqlLI_6s_4-8-rgb_front",
+"text_sha256": "e0a08ae5cad9cab06c56aa97fbc076bf1c082feb6ddafcdf480795b6e93afbe9"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "azQqsfnTGgs_6-5-rgb_front",
+"text_sha256": "80003fd1e18c6e8f15df7790634b7bcdf8d9733ad9f7a961b29fb90be7163e6b"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "0-bR2rq-qps_10-5-rgb_front",
+"text_sha256": "b07526fae135b7aeca1783be4e9833dd8e21146da0ae053bdca504935e510e15"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "EN_Lv4gfL_A_5-8-rgb_front",
+"text_sha256": "4815396a3e9f2bd671ae753857a25c1b5dbb6361ab9489e2c976adca9124e45c"
+},
+{
+"entities": [
+[
+5,
+6
+]
+],
+"sample": "development",
+"sentence_name": "e2nHkrL-Ejo_3-5-rgb_front",
+"text_sha256": "f0f318eeab482fc1103739679635cdbd7a5bfde0f50303f60a7589a703c2f268"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1XOuWR5CP6o_17-5-rgb_front",
+"text_sha256": "7d249de4b543b99bea778e0d4eb702433da2961fcde93762a6610ae649b762b4"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "cx9q2GQwZCo_8-8-rgb_front",
+"text_sha256": "0a95de4c56b53b855180ef63aced00332cf131729757bc7fce4cd5904121166b"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "-916rCqIrfY_8-5-rgb_front",
+"text_sha256": "8dfb7bd44f66a93d918583c7516069a1fbb9874fa0923f95c44d8b19718bf377"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1-2UTIfxWao_14-5-rgb_front",
+"text_sha256": "370f57d6492a78f83e5dca89c0b7cfa625ae661b8db9f7904ffc946730698903"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "0EjXICFqrKo_4-8-rgb_front",
+"text_sha256": "e143f4e4e11bef756ed4776e0d446f55aeee41aa507502ecfcb524c00c4f5311"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "--dANj_01AU_10-5-rgb_front",
+"text_sha256": "c3b3a0ab93f6a82fea64049da82b6446c709f912b5fd4a34aff13be491f23080"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "5YMC8pMGeTA_6-8-rgb_front",
+"text_sha256": "a3b17fc85673d519ddad07809253f50e8d233189b0330df9010ef1db8cb8c968"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1TymrHMv7nE_11-5-rgb_front",
+"text_sha256": "8d464c721bd02f231880a68ed13a6212b65820650cd46c1fd949aef353a2b55b"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1Cjb2vNtyho_4-5-rgb_front",
+"text_sha256": "31a185195a77393dd198ffa3da351f209e885c3a57a6edd05d170f44bc4d80fd"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "13SBIjnC5qA_7-8-rgb_front",
+"text_sha256": "644e514eb1c4a7aedaf6d3e62d54d3786ad64bf35e944bf71c9fdbb2512ab147"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "2G29ijsPVXI_2-5-rgb_front",
+"text_sha256": "a283642f34caa055e05cba595c74c74ac92953fb3f25a859cd7d90db9c9d076b"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "07HhpnroTXs_1-5-rgb_front",
+"text_sha256": "05b39b23c2023b4ed2a883316f3fc151a2fb655d09f00e768800cbfb929dc4f9"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "006LlgDKKGM_3-5-rgb_front",
+"text_sha256": "17075c3b79cd9f4357b893ce5fea70ffa3f0204d6cf42608372a338585fe823a"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1PhHBWErK9Q_6-8-rgb_front",
+"text_sha256": "3fdaba9867a085303e5c91077b61f16264b3bd109e0d2fcef70b0a5ae526b132"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "07U8pEf63Pw_19-5-rgb_front",
+"text_sha256": "f21df380fa46f1f624036b4d06950413acbc2ae0aafe12e3504ecd4a87ea6196"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "CQYIOWzYywU_10-5-rgb_front",
+"text_sha256": "687c865e987d005d79ee6686912e397639239ad3c21ae54da255d1a23b33d668"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "av-Klzbg3HI_1-5-rgb_front",
+"text_sha256": "c7b3b6902bd12dcb35e4ddde78334ee413820747e590bfb72fa43f38327a7f83"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "0CPT0O-r-70_3-8-rgb_front",
+"text_sha256": "504031847fa3f8d35771c152cb96f3de70f091f30f131a6fa256cd8c6e724f29"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "aa3nSACjDQM_4-5-rgb_front",
+"text_sha256": "a67c13d891b7e908d480eba5cc3441eee53911d86cce0f7bf6f6d7ff9612b9f4"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "2OuMczapT_M_11-8-rgb_front",
+"text_sha256": "2b8052d74868bfc64ba36dfc469b37a12784b0208fa855ed41021620d6f51115"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1Yp-xuljnDM_23-8-rgb_front",
+"text_sha256": "37049d3e072f64b5941f69c3390b6f2337bdf9daef5bfa87c51f2b729313a9d1"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "BKHAvX9rFw0_11-8-rgb_front",
+"text_sha256": "ac3eb6499bbaca15033b6a38cd7759d8adf0dde5774a56ff5600749864d8cf64"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "4BZVj8FDDvY_10-5-rgb_front",
+"text_sha256": "af542f15648b916dc1e4a20ac922d93294e06b3836dcba55877ae933bddd9507"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "0xxbsy0Ek9I_11-5-rgb_front",
+"text_sha256": "a50fbb1a82a527010339dc8a82c5a58611958031f563572e58008c310e1d4fa2"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "0xmdaovBNms_6-5-rgb_front",
+"text_sha256": "2a8d9d89003550481eb1f036ed66d9123d16849540e96fd158a834ecd2c6cc6a"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "3dCgOOUXZBY_4-8-rgb_front",
+"text_sha256": "b71c1922029159ec520463359f5b7309dd80aa42bd113c037c01387c5b479af0"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "1B56XMJ-j1Q_13-8-rgb_front",
+"text_sha256": "860ede2808e2507ca59a0f29cdac0dc9d5b55ccc9cbd37ed58f9c270304d6306"
+},
+{
+"entities": [],
+"sample": "development",
+"sentence_name": "CmFW0P_9Tmw_7-8-rgb_front",
+"text_sha256": "5a11b18b3e7e69fdd0ef85afdcdba21cedcf6ab711e76295f7461ca815e8f0a8"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "0G4GGoZBQPo_9-8-rgb_front",
+"text_sha256": "de1f8df18fce52427189194d91373e223fe46def58e750b15873ca9ab0b5b8f6"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1yq7yP8Dda8_6-8-rgb_front",
+"text_sha256": "181796f5959a395b0742b2d4944c8b7b37bcebb32ad77cba73fd6e3c70563916"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "dzctDQsw2dk_10-8-rgb_front",
+"text_sha256": "8c649ec7bf22cec34205277a99f4ea817fe4b5af4ea3a1a306c80691ee228da4"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "57_1T6O51TQ_12-8-rgb_front",
+"text_sha256": "7572eae38a4960a51cdbe8b5c3e7910d54f119f5151edb7c93ff4ffc10be4aef"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "EPayNV0Nmqk_11-5-rgb_front",
+"text_sha256": "49b011f585e58b8f9008f6a704f1d6c888ea2dfe69416980c6e7477fdd7678c1"
+},
+{
+"entities": [
+[
+0,
+1
+],
+[
+4,
+5
+]
+],
+"sample": "held_out",
+"sentence_name": "BFTBP-LfR0A_0-8-rgb_front",
+"text_sha256": "d246f3e43d8b337c509a9dc1511b3099579544ee4a3e393b3e96ad26d7d82237"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1T2EUqlbTtk_13-5-rgb_front",
+"text_sha256": "cd4a6bb8536df491580f955ef8097ffad13901901b298a20968bbe02aadd9f93"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "-CiUc2Gk4v8_11-8-rgb_front",
+"text_sha256": "27047b7d235175290d3f2a650c27f8dc1bbe63322c59c981fbc17f2d0ff8870c"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1bA7XtuyoYY_4-8-rgb_front",
+"text_sha256": "52ed570ce26913f01f15262c43aa5ce698555a1d39fb0de28b8872494ec18937"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "b4bK9WtPz4A_5-5-rgb_front",
+"text_sha256": "5f763ac18948318587456529f5ff45e722cc1fa452082fbd76277d4e5c484642"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "dBIPltG0S5k_13-8-rgb_front",
+"text_sha256": "abcebf5bc42b752c1a81382d43293e07a2600cfe8978746a3ed74b71481b8ca1"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "BJebuYFoRis_8-8-rgb_front",
+"text_sha256": "31c5a2e3cb9d6cf8f0dd7bd853c321675632a412de141dadd13147b2f16930e7"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "10mCoCsahVo_1-8-rgb_front",
+"text_sha256": "b7e176665ca95c24f9aa9c7d24d7b6c8b82dfe54a7741776707f06b69178048c"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "-0N0jbyBW6g_1-5-rgb_front",
+"text_sha256": "0326826854c55456eccb44af06745c7f41bb4eb56d3400b66cd37095f923d8c4"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "D2nOIpFXjYE_9-5-rgb_front",
+"text_sha256": "44124fc4d383879b316f24a200f9c9efbed442accc7c7c2a01a49d7096a9801a"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "--7E2sU6zP4_10-5-rgb_front",
+"text_sha256": "c6c8434d26c024284e2ad0adc9be9826c8ce96b3096171b9a22ea2997efe8156"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "18NasCihOMs_28-8-rgb_front",
+"text_sha256": "f4cd3182c5a939614ef8a1ee12903c259c80a6f4c70c16d241044dca7eb7e8f2"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "05LWN7tIdEo_3-5-rgb_front",
+"text_sha256": "9b4dd45437acfb9b37f96d2e40b8c6b2f29542bff5c31ba457d71153105790f4"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1EidpMNIaJE_8-5-rgb_front",
+"text_sha256": "5a8ddf4025d944e78a745441660d7976ab5e6659d555f86dd4af00b467b78b30"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "cQBrXCcfDyc_7-5-rgb_front",
+"text_sha256": "9b14dd01ade1d101a0b667c4a29416350b3225fbd2569f898d6cddd85bfafbc5"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "bgGB_uXI5Sc_7-8-rgb_front",
+"text_sha256": "5b367d7f457a8a185f2059e9c8be96541d9f4f1afdd9feec26f43d4f9c4c047a"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1_7KwjlgBVw_1-8-rgb_front",
+"text_sha256": "6b94d896f896192570636f101b37ad1f1a1bd5ed1106a955ccbd75f4ff97d102"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1Z4f7kN6yWY_3-8-rgb_front",
+"text_sha256": "c89913744ee3cd516770f54f0b1f1c0aafeedf0f4eb32ad5e75e9f87e08dcc5b"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "5VseAeFbfgI_24-8-rgb_front",
+"text_sha256": "7c7aea08898d97ce9a61e9187c19be93f56bf2bc5e0c7539c1fa860b9aab3063"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "17wFk7bkWoo_8-8-rgb_front",
+"text_sha256": "c7ae2af575481956433c3d1d1d5264f9fb35db3ee3956442c7dc7bd1d861fdf3"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "Fw2DNP8_qo8_1-8-rgb_front",
+"text_sha256": "531540c75ebb13889a465d5414efc022937cda405ce233f8d205feba703856a7"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "ELYVP7C91YU_4-8-rgb_front",
+"text_sha256": "ef7f1e681be906cb6e9524058955a1fdcf22f4ab051154801a3a322819510871"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "CerG8JKzDIE_11-8-rgb_front",
+"text_sha256": "250292f8cd70c4c6994aa1a2971de7b825337c4c800da9ba16bc705d59b95a15"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1Eq8tHs0zGA_4-5-rgb_front",
+"text_sha256": "acc397f31e0672d5a2e392097c24018b240a7edc4f6eac287210518360bec6ee"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "d-wjMWfpeZc_2-5-rgb_front",
+"text_sha256": "64bac9f2a99f379909f82c33f09fb9c1bf3b5be9330e9cf208ccfeae0fe1e9d7"
+},
+{
+"entities": [
+[
+5,
+5
+]
+],
+"sample": "held_out",
+"sentence_name": "0reLP4Ynpnk_1-5-rgb_front",
+"text_sha256": "1af3d80553c18a51735146f6516d79160df6325b847302e64cbfd5fa3fc78190"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "2uM9Vdo_uLQ_18-8-rgb_front",
+"text_sha256": "0230bb1ade6d507fe5e879cc22c3c59d1f2e2bdf607799cf017e053d36087667"
+},
+{
+"entities": [
+[
+0,
+1
+]
+],
+"sample": "held_out",
+"sentence_name": "1cp9sjT_1Tc_0-8-rgb_front",
+"text_sha256": "916e5f655c161735c75b2f0ac34dc2b8aade6b704e28cf36a5ed03df3ee087d4"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "0KU13AH-7bQ_9-5-rgb_front",
+"text_sha256": "0307240e329f9434350208f69967825044f638083a158a12695bb7c89eae2f10"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "aNME-T1NzK8_8-8-rgb_front",
+"text_sha256": "a1655435a74bbdacbb039df433618162c22a7c4e33dc93faf56cb186c7c7661c"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "0plX1nykYwE_2-5-rgb_front",
+"text_sha256": "c703c186282dce3fa10224a555f6d58deb39d87404c36a3bf8013baa74bbd9da"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "3daeOlNR8_A_7-5-rgb_front",
+"text_sha256": "839765e4aa005d91b9cd4c40e870f3ad1020ffb5d1598e1b5a34a8f08eae9547"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "F5zIuQnrWNc_3-5-rgb_front",
+"text_sha256": "e9b17e7c163b93422d967451cb723891a53d3520b8cb09eb73bae4b0c98af770"
+},
+{
+"entities": [
+[
+6,
+6
+]
+],
+"sample": "held_out",
+"sentence_name": "BQGyl8K8KZE_7-8-rgb_front",
+"text_sha256": "2c25bc74854170836d2306d68e962c303a16350a3d75ebbeebc156e2548b714e"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "EauGmYmH6rc_10-5-rgb_front",
+"text_sha256": "f11a4a8525a71c7bc56bb5e40827011e3c05e695e470d8bb133582a7b8027b5c"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "-FE9cQO9pmU_10-8-rgb_front",
+"text_sha256": "04815e5a626955d50fd467fc3fbd5768e561c233adde79b740a515089245d3ab"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "0rsdwK7sHjE_19-5-rgb_front",
+"text_sha256": "2279d493d7b36a7db055d7bbaa2e8235a4e66b54fc9f432db8575f5b37225aa1"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1cDoGd8wPfw_10-5-rgb_front",
+"text_sha256": "f3def6120d34766f7fee6ca677cfa53c0fee002f803b10f46f4f907d34705820"
+},
+{
+"entities": [
+[
+13,
+13
+]
+],
+"sample": "held_out",
+"sentence_name": "C8GFJV9AXYM_2-8-rgb_front",
+"text_sha256": "584efca18249dd0a4611490ebcae8febe9f9d68c34050f71398280aea42667c7"
+},
+{
+"entities": [
+[
+3,
+3
+],
+[
+9,
+10
+],
+[
+16,
+16
+],
+[
+17,
+18
+]
+],
+"sample": "held_out",
+"sentence_name": "-cSzPRipb94_0-5-rgb_front",
+"text_sha256": "12c9b3360369c01cc192b272f23302c3222e4f16e41f322fcafacc4edbab8dde"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1KoWaCTX1jU_2-5-rgb_front",
+"text_sha256": "9d3c28c40212413d8648180f7596bf7df97bca38608c69ffa54f38607c74d9d2"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "0zkdvbrsm-U_6-5-rgb_front",
+"text_sha256": "5656389fd9381189a32f09bc570680ce6b24544eadf8cfb43c6a542bb9ba4392"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "azmxjENWcXo_10-5-rgb_front",
+"text_sha256": "5c441dc373557b1166eae8e0f08b3ddf56b15b92a0da3feac5ac8142e96b8945"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "EA5TtaqpJ9w_15-4-rgb_front",
+"text_sha256": "cf5802e308f8af0b8999dc24aa804aad9286853454667505b903e7befd076004"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1cj15Is-Wjs_20-8-rgb_front",
+"text_sha256": "7c7e18f9e3005a6892f6a14b47d411f735d72be6497cf7c30a37d284471f6677"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1sIQ1SMNHqM_16-8-rgb_front",
+"text_sha256": "15b41f73dc69af98e12701ccf4217dc951efc2f240165711aa7db4838325d198"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "03jABW2MKkk_3-8-rgb_front",
+"text_sha256": "64ab990171603143cba6b40d72e7e25c22a6ab3d816a2ed09c49bdb3ca5bab12"
+},
+{
+"entities": [
+[
+0,
+1
+]
+],
+"sample": "held_out",
+"sentence_name": "18NasCihOMs_0-8-rgb_front",
+"text_sha256": "5e8653e198f0e830fcebef007e3ce51431500abb26315c769fbcd8a13c0e9829"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "0H0_rY2_6wQ_0-5-rgb_front",
+"text_sha256": "7654016e397ea9c5cfe72dde4afc08a9e796832ae196893fcae189624cf004cc"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "16iJ0z4FUqc_18-8-rgb_front",
+"text_sha256": "4575d8b56bcf3f7716180ddd00f96ab5601c5d4ca3549ed4180396993b425030"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "07EGkSiMsL0_18-5-rgb_front",
+"text_sha256": "0aecc2b9c7dc3a5c20393b64ee37a3486add5e63c865b9c6b8374d6309186b39"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "2XzcMIKRN8Y_4-5-rgb_front",
+"text_sha256": "a97f021c0bf1b24e633865811721e94df2e87bbf6aaaa93d4506e573613edf45"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "-EgUpIYXF3k_2-8-rgb_front",
+"text_sha256": "ae9a36909591afe9e0ab28c6d8817cc45cdf99d037ec51c2f1233cd0edfd8724"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "biBBePKaQMY_21-4-rgb_front",
+"text_sha256": "786900ba5a11d92e42e1de0b1f7f188974495a34dad6c93322430a0aaef2873c"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "e9UWZ3kkA7Y_5-8-rgb_front",
+"text_sha256": "c73c80c800ae028d71ea0e2de423fafc03bab8a6bdf6be805ee5b92add72be77"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "146HWl-YGTo_18-8-rgb_front",
+"text_sha256": "bd7e5f8a828a11b4b7faf6089b696d9e38535346d61b69a42084b593f4510241"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "BbM3wYI7H8U_2-8-rgb_front",
+"text_sha256": "84e17593dd8aa2fd9395ac6c1a520617dc34eefcf7d8df0eba060ebb51a2a4ca"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "Fw5oYBjjmSI_15-5-rgb_front",
+"text_sha256": "b79afddaa683261dd555f1dd2201fcc93d468cdb317f9532889f099cfe2e0d98"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "ao4EesD6R44_0-5-rgb_front",
+"text_sha256": "6ccbaad446b0b31cf970fb4e01a7f4960317f882001faecbb12d9775657605a7"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "DopLUa7Gl8s_4-5-rgb_front",
+"text_sha256": "5d25357361a2907d1ce0c6a5c9d106c255cf6504614b4d243b532d9febb791cb"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "blRbyoIFBss_13-5-rgb_front",
+"text_sha256": "0bbe85f8933dc3557a898bb086ab536e7b3140a3b414ec7afacab82589ddc603"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1f6MTI3qidQ_22-8-rgb_front",
+"text_sha256": "e3851a82c70f05567d17383fbe3f3db051ba68c802ac0e31e0210595f3380d29"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "4BZVj8FDDvY_6-5-rgb_front",
+"text_sha256": "e2413d05c2aed4bb97a8beb25446d6c49e60aaad1d106e2a8457f385fcee7400"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "D9OtAUV9AJY_10-8-rgb_front",
+"text_sha256": "82f2dbe144a767072130db857a7514f48841baffd8fd85a5bb879709f6a2d70b"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "2XnIHZ9qbsI_17-5-rgb_front",
+"text_sha256": "9a1b0226fad2545f5a204be9147aeab4c84b5032aa40230d302d47077665efb9"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "FW1gcMU_joc_2-5-rgb_front",
+"text_sha256": "038a2df29e212226490bff105c59d9f0bc05933d20bf89f7241caaec13792001"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "04DtdCu2kfg_15-5-rgb_front",
+"text_sha256": "0820057a2b2d40c06bcf821c908e803612e94dff5a8243eb31924d778a2c236c"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "14Pag7RIAsk_6-8-rgb_front",
+"text_sha256": "b2a004ac35f77373e371d0f1e4b2610de8abf5083db64af3dc75e4c44537ba4e"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "btSrRQAWN6k_2-4-rgb_front",
+"text_sha256": "581f912d8b5dc327a45fa68c526706747ded8854c8f4977dfd9e9bd651e9ee31"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1QeMNh_DAqo_39-5-rgb_front",
+"text_sha256": "e5d4fe2959a409885298ad297f9d5c927211b6b2e652aefae56d3494dd356e37"
+},
+{
+"entities": [
+[
+4,
+5
+]
+],
+"sample": "held_out",
+"sentence_name": "1E70qW68aZw_1-5-rgb_front",
+"text_sha256": "74b7b1b03aa6f55a5faa8d20ac81d16a26f388c5cb824208bbc95dfff3fe86e4"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "4YRehZfsLDY_6-5-rgb_front",
+"text_sha256": "27839c1f2d3de9938dc9a43a8c342f394d3cb27c10613a693529b22c9ce2f9e8"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "dH0pIsPTIug_3-8-rgb_front",
+"text_sha256": "1ec9e8bfef2806d1a3e2d6cf20d2055d6db839e60c67cb639e4d237f4aa87be5"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1CR54FShtPE_11-5-rgb_front",
+"text_sha256": "38bbfeab134f9ea6cfda45feee68de0429d35a8c6759d51c867281a95cca20fb"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "2Fq1vWH06us_9-5-rgb_front",
+"text_sha256": "c28f761bf2fd99c014d4f81f6b86e2fae7422f65b14f02589b4f4a15402d092b"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1mcmnmxg64U_0-8-rgb_front",
+"text_sha256": "bc2bb5ed705cbfc43c6efffda421eeaa086f4b61bd1a97bac025429d30685fff"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "0wfnuu7s92U_5-5-rgb_front",
+"text_sha256": "85b6bd805c2e7869964903e66f63ef772a95d55734668fa6defe9c8146b2af73"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "--8pSDeC-fg_8-5-rgb_front",
+"text_sha256": "f03cc9e2826dbba952fec9df5cbf34b0cfbbbf1879cd38c5b1922bf52f0ba28b"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "fy64LazcBA4_18-5-rgb_front",
+"text_sha256": "aa9377c058dfeeffad83172242e3ddcdce0fc1e0e60ab4d1cf1cbbfbe1068a40"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "2KGzerm1dT0_6-5-rgb_front",
+"text_sha256": "c5801428ee3f1c30f33486d5f5972d8a14e503a49d5df5b49b82de342c326958"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "EmxarfGOKd0_28-8-rgb_front",
+"text_sha256": "63e58d9c511d50712019b41f11cf4d7c9d3426a63bc9d9124e527da042bff9e5"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "BbBdxWO88-I_26-8-rgb_front",
+"text_sha256": "4cc57ebb15cf7b194a60938ee2adb771dd445462a658e8f03e2aca976209545f"
+},
+{
+"entities": [
+[
+1,
+3
+],
+[
+8,
+11
+]
+],
+"sample": "held_out",
+"sentence_name": "1QJtPze0F3k_0-8-rgb_front",
+"text_sha256": "0f273bf72315f0035b2393f3b2531891f866b66816b11746fd90791505283003"
+},
+{
+"entities": [
+[
+10,
+11
+],
+[
+14,
+15
+]
+],
+"sample": "held_out",
+"sentence_name": "0-zewtxhuR8_3-5-rgb_front",
+"text_sha256": "7927d1bb0af5af3848a121647204fa45bb2d6b03e2eb7310c47020537b7cd21e"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1e2wDf5R_zk_3-8-rgb_front",
+"text_sha256": "cf4a98fce2ce0b1d08a29d106423d8130dbf3084c899f41a416d5cc2eb0d99e3"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "477ZE29Y6eU_11-8-rgb_front",
+"text_sha256": "971670ad5e469efa7016bd4ec72c75affda2ec6e1fbac408842058b107f9b677"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "54ERX_j7PGE_4-5-rgb_front",
+"text_sha256": "88216f0b661f96192f700d57462b30f54c34d484b10c6b10873660287944623a"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1gWf0iJUvyg_12-8-rgb_front",
+"text_sha256": "7feb2a7777981f5c5cdf462f6a5de20d75066b923551f917ee6e84da93b28e90"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1bA7XtuyoYY_6-8-rgb_front",
+"text_sha256": "d3d52a42a3a183427abb81395146b2967f006227f61ecde362e92b65e015f3fc"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1QIHG8XLXHg_2-5-rgb_front",
+"text_sha256": "490093338b48f108f126a436e0ee316bb52a8ae1664fb54d492da4f504a0f3c5"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1RvUSobtOfk_2-5-rgb_front",
+"text_sha256": "c2a57de6ebd42fbce6d96f283e832a8e968bae1b82708debf93407ee4332ccb3"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "eQK8aUVlgXw_6-5-rgb_front",
+"text_sha256": "a0ee9c7236f37a9e188226ff94c68ae0d25755ae4e482c3db6afadb8b21fb433"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "chdVD0wH8HU_7-5-rgb_front",
+"text_sha256": "58c4700923d66d039a5dd9c7a980974023e139e0ac4129ffbf2635c1ec60e9aa"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1cDoGd8wPfw_14-5-rgb_front",
+"text_sha256": "50b038d55358ff51b67ea91ca8370d8885bd72e2e697e42a609ee537829b4e8b"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "0t7zBQHtvaM_7-5-rgb_front",
+"text_sha256": "2fbfa0303e707c8df8ebdb45251fb57b2935a150898f534963ad3f5435ea99a6"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "-8j9K3T5lkw_5-8-rgb_front",
+"text_sha256": "4c32f7036c81ff9effc8d2ac65ea762569334e08877c96b164c187ddc4f6cc95"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "bFaFfad7uCs_15-8-rgb_front",
+"text_sha256": "88953ac6b7d745b540b3402109d991a61ab168e3dcacde0ac3b06c3b5627df1c"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1VQZlvupNgo_8-5-rgb_front",
+"text_sha256": "97fd6f126e5dee93c55fcadd9de34d08565f2fec42d45394f0a388699695f116"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "BOAuIAm-p_A_5-8-rgb_front",
+"text_sha256": "872bf99f85f964ca274f621f74b34508065eb2cf8bc99d17a6f7edfec0f68928"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "c8qCeBSlaOw_1-8-rgb_front",
+"text_sha256": "3cc929b438aead6100120c80b5132e5cb6be2b6b71ac0fd09a4aae3062d983b0"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "02WRxAwx-Bo_15-8-rgb_front",
+"text_sha256": "0d02351e050a2fc43b6e6f8715c9f3a7f50d475d2062bd6bd5bfaeebfcdd3cef"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "cbBb4MkVqQw_14-5-rgb_front",
+"text_sha256": "c24a109dd6a96fedd8ecdf3ac40d46b1bd41eccbea39d7357cf7d0c8858824ca"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "CR-YuYN2oxA_2-5-rgb_front",
+"text_sha256": "f4631c1f02d5f183c6b20b5ca9706eed34eb39d4448c49e9c773485eb2669b61"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "anxhVQxvPGs_6-5-rgb_front",
+"text_sha256": "99289d46c0273f964aa17ecdd9f8c43f9dd1479d7b2986dba0ff0e7364c26501"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1mOC52dYaUk_12-8-rgb_front",
+"text_sha256": "bba1f46c4bf8290ff8b18d60323d39058f50522a84c8136d817c01ffe804bccc"
+},
+{
+"entities": [
+[
+0,
+12
+],
+[
+14,
+15
+],
+[
+16,
+17
+],
+[
+19,
+20
+]
+],
+"sample": "held_out",
+"sentence_name": "17hrR6QZBdU_31-8-rgb_front",
+"text_sha256": "b2486305341601ea6ba7fd41faf475861fd2c16b0f375db32a4a205e33f77f1f"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "14weIYQswlE_1-8-rgb_front",
+"text_sha256": "44df22c8fb5beb3533d874e6e9519bb994e73e8ea15bbefbebeb985ced4d3b10"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1XOuWR5CP6o_15-5-rgb_front",
+"text_sha256": "c011c6acc525397abfbc6e38f074b4287c0a8dd06376606313824f9db87910ee"
+},
+{
+"entities": [
+[
+1,
+1
+]
+],
+"sample": "held_out",
+"sentence_name": "1bm6Ur4Z4BQ_1-8-rgb_front",
+"text_sha256": "41a9bebeb4bce5a44bb2db804e6e6171d7b98b89de3c4d62c5b51b104ad9c4f3"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "0GPQtW2tlvw_0-8-rgb_front",
+"text_sha256": "f0c77490f67df8cbff606d399a70a7e7da73ba53ba7a6ab8702b70228a99a095"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "02LnULLXds4_16-8-rgb_front",
+"text_sha256": "e792e67165818bfbe8a37e5d6b4c06ba6853aa55feb1e3c29879268d87e5c73e"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "14fs-ot5KCc_1-8-rgb_front",
+"text_sha256": "7d290329624a8e15db7a94132da7a781e41052883f3563b98948aaf578a405c7"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "eUMcnlp5jNs_8-5-rgb_front",
+"text_sha256": "1fece1f3d5dfe7e8a14885272e0c4b082fe5825711a7e53ca34d98c63fde7a56"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "bbNhK0g8fJY_23-8-rgb_front",
+"text_sha256": "de1ef38b63352d43027aebdb550c148970b3cfb90214d90feb18eb5e1c55c0a2"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "CdaX8MDsJkc_11-5-rgb_front",
+"text_sha256": "9527b83aa68d317c04e67b13273b8ceada0a45d7842c6f3729b9da6cee3e0e30"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "4C6UadTF65I_2-5-rgb_front",
+"text_sha256": "c430a86c1965dc62009b4f88b5a4e69aedc341303f1ab22986f21ffdce294dfb"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "BpZeIf6VvuM_4-5-rgb_front",
+"text_sha256": "d80dcb0e1ffea374ec67dc609235c5629ac7834d7a94076c77ccc69071819519"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "eUMcnlp5jNs_0-5-rgb_front",
+"text_sha256": "0280de3d837e41a4b4e89312981a45fc2b396df24c7822f0cc3c7dadcf69ae1b"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "eefsk97G-44_11-5-rgb_front",
+"text_sha256": "e2dc9288c112aa122949571705bf86bfa00def3aae53e757a046b24c54397f83"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "-1eulcDdoVQ_3-5-rgb_front",
+"text_sha256": "52fb51082680a2e8303eabc9fd54cda714d63e21f9ea4f729d78adfc3eeee837"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "14hq4hRjwLc_7-8-rgb_front",
+"text_sha256": "76259bf019b0d969c3f4a2f20560ec09ced91082926c17be6be70f9d032e18f1"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "02QGTJlJYnM_7-8-rgb_front",
+"text_sha256": "77dbec2c5bee0259a67d68476b4240f49dc00ea09d207e4542516d6761e7c34e"
+},
+{
+"entities": [
+[
+2,
+3
+],
+[
+7,
+9
+],
+[
+11,
+12
+],
+[
+14,
+14
+],
+[
+15,
+15
+]
+],
+"sample": "held_out",
+"sentence_name": "EvS51qz56A0_3-8-rgb_front",
+"text_sha256": "1be6c1c3a627be088877359402d543862b6eb31d7bbad489ae759f3c79ba6c1d"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "DJAnvtfxgzQ_2-5-rgb_front",
+"text_sha256": "70a6b200bd72b07c00b3ce969542508d624ec0a226f0ff662305b4f38ff17521"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "EA5TtaqpJ9w_7-4-rgb_front",
+"text_sha256": "c8a7f3f1df04552bd24e84ab512a41d7f7a440abab614c0370360078dc4c56e7"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "bUsxa-igAF0_16-8-rgb_front",
+"text_sha256": "818a717b7f769bcc02ff3b8a97b79e304142350dc280ff979d69c52831a1f6c0"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "dC0nsP_KIw4_7-8-rgb_front",
+"text_sha256": "5fef8bc483adaac1c2bd4f0f69d8e9e5d28bf6729946afdf740bd8b0b244503c"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "4G2TEC5lS_g_13-5-rgb_front",
+"text_sha256": "c8200e138577ef4241a8ef2706b8c0dcfb4b3b125f5c586b80c51b793fa39d37"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "cx9q2GQwZCo_18-8-rgb_front",
+"text_sha256": "7b6e9de6faea2d87bf35920e5f3618ab17a2a10b673e869aa85b8ab1f2399ec5"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1QeMNh_DAqo_0-5-rgb_front",
+"text_sha256": "3c5ed3e4cbccd32de22e1c1c4bd7b2fdfeaaed94d39a2acee5cc1f464e332dc0"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "00YBzfWomz8_9-5-rgb_front",
+"text_sha256": "443ad0387dd8d2048e8c0f5cee5ef88675fee473dc388b2dbca6ac26994d1380"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "dS9mMXiUnkQ_19-5-rgb_front",
+"text_sha256": "0a54b99d9c6399b3954ae1fc224735b4a3f6efefddb57da89b0090ff06a034a6"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "2-2lfoZ24hE_6-8-rgb_front",
+"text_sha256": "d50aef8a4095d70ab15c1a9c2d4ad46e59709673c64791514f32964b4a37e86a"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "cXKFA8qu81E_3-5-rgb_front",
+"text_sha256": "5227c8d50e151e78b2ce62afdfbcb9d1b54a3d51656f6fd12d188509e1390cf9"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "0plX1nykYwE_9-5-rgb_front",
+"text_sha256": "1ec3f8a10ea6f4be928219d3e386b8f66122199e947d49184a482db37c8ff161"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1imaK8eDk5Q_4-8-rgb_front",
+"text_sha256": "fa09ecd10d86241c979cda4cbed1dfbcf932d56be2ac37e06f3d33d738729285"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "-FmyGR0GA_E_2-8-rgb_front",
+"text_sha256": "a0eacc25a357a9853e06c945c3018e2e169bbbf60100fd542c025796f8f2dc9a"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1P6n7Tv8oco_16-8-rgb_front",
+"text_sha256": "c8e11a11969df92d0c28aa13f323bc2b507c99b2a135145763d576fd46cb0129"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "4BKUiL-ou2Q_10-8-rgb_front",
+"text_sha256": "9bcd2a5f62906faa9d2ef6f4280270eea6ede3d8448f6c92ce0b229188585762"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1ib_NnOrt6A_2-8-rgb_front",
+"text_sha256": "980528d2ae0503dec10987e6d4c7ae462ea12c0d947bc08d0223308f1f5c3933"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "cfT0AmWaVUo_0-5-rgb_front",
+"text_sha256": "f3fa223e25cbdc52e64ae70c837416f6feb2ae1150abe6ca48517fd5bc28e999"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "eANyqXdSpSk_2-5-rgb_front",
+"text_sha256": "9b3afb14cd3eb7abac7ac26049dd052063d16e8a11934a4a929091a95f48d001"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "DrzPForr8Yw_3-5-rgb_front",
+"text_sha256": "11d56929a7e1c4c4499f14c1aa930a04afcf01fc8e299c978e3aa416b0a271f6"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "BM_Z20gA5Ko_5-8-rgb_front",
+"text_sha256": "b5eb40c676d6c87ce003bfe97bef73d930a7918f98f0d42139310e2c25b4fbb9"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "2hpQUMOiUu8_3-5-rgb_front",
+"text_sha256": "b919e511722c6d6613fc20f2ee300612379cc03922944a263f15d7ce9262cfe0"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "CJO5S96W7Cs_7-8-rgb_front",
+"text_sha256": "a8613805956a2336abdd0dee246ece6e3eb47fddc3617765d04b034fddba15e7"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1NnjqlLI_6s_3-8-rgb_front",
+"text_sha256": "812db78371753584c68c00dbe54b576c4948d953de40e04e7b6ddb54e2fa6098"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "bVioRHqYVpU_5-8-rgb_front",
+"text_sha256": "821870785d3c122e04c43e0445089c64d37cc1d62199c8924335c61e8b27245a"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "21PbS6wnHtY_4-5-rgb_front",
+"text_sha256": "9ec5b3a57858eff6e6f5d0e42e50a4290016287bbf558276e7381f8d7eec3ca6"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1cj15Is-Wjs_14-8-rgb_front",
+"text_sha256": "b551b080f3a27a1fa64cd23c2a6bfa4e3e864fa83ae299d9dd432ae899776c6b"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "eSKKvQaZVHk_3-5-rgb_front",
+"text_sha256": "2ec904a96a04056fe0279626107c2e518d2589abdb06590b9b78b6b683f51a25"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "D9kXrUDRKu8_4-5-rgb_front",
+"text_sha256": "cb877419172de4309d38f4fbf5d426a911554cd030ed5207096c7cc239ca96ba"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1rc77BaY7jg_6-8-rgb_front",
+"text_sha256": "79cb73b292df923e93514ac143b2f0da04f0c9498855caacb30ff66edb6fe955"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1CR54FShtPE_6-5-rgb_front",
+"text_sha256": "03411bb180b4253b64e4c8e1234ee63b08616357cd50cf8d6bedb7a71933ff8e"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "0Gyur-C_KEo_1-5-rgb_front",
+"text_sha256": "bba64a28c6dbe605e5376e34605441a95643aa90da335351757a2028456d5656"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "aGITk8jgtwQ_2-5-rgb_front",
+"text_sha256": "c2fe0f3f453e3642336334a5ab2f472aa6156782f6843620669307a66b51e6fe"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "3oSvyY2f4ZQ_4-5-rgb_front",
+"text_sha256": "51f8834a3a07e74ac431e41ff25a4622b8a5d3f7c11ec26f60e2e3db40d93d7c"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1XOuWR5CP6o_4-5-rgb_front",
+"text_sha256": "cd2bb1b889d613cb0cded693d83732034a0d50f44f682462dd17cc79eac2dc39"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "48DncKS_yN0_4-8-rgb_front",
+"text_sha256": "f03356f95d32ebc52ad017a6feddb935b72330e1a5f8f2e4574ac1cea4fb98ee"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "aE7Yb_KJLUk_8-8-rgb_front",
+"text_sha256": "d00975fcf4117aefb4ff739294abc78de42850e48a81cd57f90ad1e3fed76da4"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "Bda6fYAIFgg_4-8-rgb_front",
+"text_sha256": "7f1277955930092ea82552dfab6113882e7f4293c18734b5a6c9e8ed96d9bb0d"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "Fw5oYBjjmSI_6-5-rgb_front",
+"text_sha256": "1023b5aab1fb56d7ba987c3c4719a973cc23f687e32664b2483042e410849c4c"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "5YMC8pMGeTA_12-8-rgb_front",
+"text_sha256": "e904f45ccc7134970b884801005da0918b78a8995d9e8009552ca54550ec9e7f"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "5c2eJSafE3M_11-5-rgb_front",
+"text_sha256": "4c66550d4c4645e610f803dd078fcf216029d7250a51cd5206206ef64c15ffa0"
+},
+{
+"entities": [
+[
+2,
+2
+],
+[
+4,
+5
+],
+[
+7,
+7
+],
+[
+8,
+8
+]
+],
+"sample": "held_out",
+"sentence_name": "CnycvXFq8H4_0-5-rgb_front",
+"text_sha256": "c2ffe425e4b31c97f4b358e3ea1c045d933c20177633ddf3a48a0be08430dd57"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "DDbXcFzIXH4_11-8-rgb_front",
+"text_sha256": "d3b955c799a53cefa00f85a80d79344a7434ebb4268316582fdf37803c9693da"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "2l9_6UKlhmM_12-8-rgb_front",
+"text_sha256": "5f43e4f9fd67a46adb07aba0fb294cdad6fac1bf45f57a281cd431a2aff3880a"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "3lExstvqB9M_10-8-rgb_front",
+"text_sha256": "ce453bffc9f8a6c7041eef59b0f8c992c0a5da938470d1e0abe0cac02cd4511f"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "BgBlryfScI0_1-5-rgb_front",
+"text_sha256": "c31d8049d18909f6a8888d51e8c7c5c395d3d029b2c49f075efe7f1037b668c8"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "cG6jFsMdpnw_0-8-rgb_front",
+"text_sha256": "569e32c87dd4bb8fea8c61c30842c1d1fe947ba2f4f6823ed88a063a52057708"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "fAtXQBL65O8_0-5-rgb_front",
+"text_sha256": "e4318fb2f4c50d9982d7c22bcb46be99cc191378f07dbd98926c93fa803280d9"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "47oJoR2BC34_6-8-rgb_front",
+"text_sha256": "8a3bde9353618786b58e49f1694b06d79cf41e3e4ffea07ef26ddf203046cd1c"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1eA1cI1yI7w_1-8-rgb_front",
+"text_sha256": "8c78db919d110a91c30d019655752f54431d8d6ed9c343ad4317589380318d87"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "bb2M6v4T7ZA_8-8-rgb_front",
+"text_sha256": "eb5b0d5f8fbc657515671e369ca6d6aa8ed6ca56a084fd0e38b1a67842f7aa39"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "10VoWaHH80U_2-5-rgb_front",
+"text_sha256": "0f6880ef3b521aac8de6f4f19df8f0f0a1f6e388b7174aafd1e3cfb72c2e74fb"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "0xh74_xfC5A_19-5-rgb_front",
+"text_sha256": "ad2e0c906f058b07a0d4c8c8004fb9234fff1330af6ebf48a80f42defc3b6673"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "077IIb5uuCs_8-5-rgb_front",
+"text_sha256": "7a13d01da2c7a38d5ed1635624f1679c95b82af1c39d36cc3ca34e20e933b4f3"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1s3sDViHORA_21-8-rgb_front",
+"text_sha256": "6962aa441b395e00d8703086f6b7d5594ab73649c6eaad04758e00823f56d662"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "18cpZSBTUQE_10-8-rgb_front",
+"text_sha256": "69fbbfceea6534b81084e10922d0209b09a836078f917e6d6705ab5df8cd799d"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "FSEbzZjZg0A_8-5-rgb_front",
+"text_sha256": "2c927d494079685ceb30cfef7d7c186329fa8d3357b97bfae81d76968b30f6f1"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "aomlhMR9PLQ_1-8-rgb_front",
+"text_sha256": "a2880adaa5d37eae2d7bb7b00ebdc8dd373211fadfe9b5fb6b6a929439b31c9b"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "2G29ijsPVXI_6-5-rgb_front",
+"text_sha256": "b3515abb0e7e341e05a6e793644ac6cbb167807f9e70db621df98ea378681bdb"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "06jk1stVwMI_19-5-rgb_front",
+"text_sha256": "322b3dc2edf4a724acca245beb23d29404ade28eb85783d2fd25db97bf12f202"
+},
+{
+"entities": [
+[
+7,
+7
+]
+],
+"sample": "held_out",
+"sentence_name": "0Dgty_NNa48_0-5-rgb_front",
+"text_sha256": "ecf6f41ccf1cabce28fcb62061a54a7197b14c875f5729589dc6876646581690"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "bcM7xvycZAs_10-8-rgb_front",
+"text_sha256": "ab0b936443bec1d923a68fc8f252142b616bb1aaf92d5bad92a14c9ad58ac221"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1gjp23WV368_4-8-rgb_front",
+"text_sha256": "cecc1fb3d2b06cb4e347fd402245f1f661cb2dcb11cbd8f3e106b4d62276cab9"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "0tbZoN0v4OE_7-8-rgb_front",
+"text_sha256": "b8e7ec51c875f325290ddf7fdc97dd9473f96cc0578740ea3d0faebe4b52f126"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1DGYl4msYVM_14-5-rgb_front",
+"text_sha256": "f26a1a21848f1d941182e49d424a39bcb079136c0153181d096299b635127f4a"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "beVJrP2hs8o_1-4-rgb_front",
+"text_sha256": "3f94e0d52d73c258900d1727ea7867706d803ad21d4a9d451aa41c8cfce565db"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1Yp-xuljnDM_19-8-rgb_front",
+"text_sha256": "93b261dd8494f5904ea404e439c7bb025a5cd81151f869b490aed930113caadb"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "a6xKFGeHX4A_1-5-rgb_front",
+"text_sha256": "7e4fb022765efbbeeb573be3f03b916f54c0103820c03cc75cb036dee555901d"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "23vZCOWd5oE_10-5-rgb_front",
+"text_sha256": "9595645105a309ecd8318be415d583a730f2723ed7466f7875953ef892f20338"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "1A8BFSmdCoU_4-8-rgb_front",
+"text_sha256": "09c6906a353f7bc4c7363ded6e18a8bed6356ce63aa102e6e7d40a2e41a28ed7"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "0HW3SuQbV7g_7-5-rgb_front",
+"text_sha256": "4ae6e920d71512980c0b97d03286ed0997ed05ebb0cf1dab0eceb12bc37abdc8"
+},
+{
+"entities": [],
+"sample": "held_out",
+"sentence_name": "4K_FAmYAd2o_2-8-rgb_front",
+"text_sha256": "7aaad73532f7e2b8c147770066e87d55c575ad316b91e3933b3930a0d34bf42a"
+}
+]

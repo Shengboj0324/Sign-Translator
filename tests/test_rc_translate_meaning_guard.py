@@ -83,3 +83,24 @@ def test_an_empty_plan_still_writes_its_trace(world):  # noqa: F811
     rec = json.loads(out.with_suffix(".json").read_text())
     assert rec["incomplete"] is True and rec["empty"] is True
     assert (world["tmp"] / "empty" / "s.state.meaning_trace.json").exists()
+
+
+def test_guard_v2_is_opt_in_and_flags_an_unmarked_question(world, faced, capsys):  # noqa: F811
+    """``--meaning-guard v2``: the record and trace say v2; the question that v1 passes is incomplete without the NMM
+    layer and complete with its yes/no raise; ``--meaning-guard`` alone stays v1."""
+    _, _, question = texts(world)
+    _, rec1 = run(world, question, "q1", "--meaning-guard")
+    assert rec1["meaning_guard"]["version"] == "meaning-trace-v1" and "incomplete" not in rec1
+    _, rec2 = run(world, question, "q2", "--meaning-guard", "v2")
+    g = rec2["meaning_guard"]
+    trace = json.loads((world["tmp"] / "q2" / "s.state.meaning_trace.json").read_text())
+    assert g["version"] == trace["version"] == "meaning-trace-v2"
+    q = next(it for it in trace["items"] if it["type"] == "question")
+    assert q["subtype"] == "yes_no" and q["state"] == "missing" and q["critical"]
+    assert rec2["incomplete"] is True and g["status"] == "incomplete"
+    assert [m["type"] for m in g["critical_missing"]] == ["question"]
+    assert any("question, suggestion or name" in w for w in rec2["warnings"])
+    assert "meaning guard: INCOMPLETE: yes/no question" in capsys.readouterr().err
+    _, rec3 = run(world, question, "q3", "--meaning-guard=v2", "--nmm")
+    assert rec3["meaning_guard"]["version"] == "meaning-trace-v2" and "incomplete" not in rec3
+    assert rec3["meaning_guard"]["status"] == "complete"

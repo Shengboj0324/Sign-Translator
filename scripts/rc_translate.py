@@ -36,7 +36,11 @@
    ``<record>.meaning_trace.json``. If a negation, modal or number is missing, or a negation was added (a suggestion's
    n't signed as NOT), the record is marked ``incomplete`` and the verdict printed to stderr: the output is not presented
    as a complete translation. The guard reads the plan only: the plan, the state and the render are unchanged, and
-   without ``--meaning-guard`` the record has no guard field.
+   without ``--meaning-guard`` the record has no guard field. ``--meaning-guard v2`` runs the trace's version 2
+   (opt-in until reviewed; ``--meaning-guard`` alone, or ``v1``, is version 1): questions (yes/no, wh, tag),
+   suggestions ("Why don't you ...", "Let's ...", "How about ...", "Shall we ...", "Would you mind ...") and names are
+   critical too, so a question signed with no question marker, a suggestion signed as WHY + verb, or a dropped name
+   also marks the record incomplete. (A configuration's guard, and the fallback's, stays version 1.)
 5. **Avatar:** ``scripts/render_avatar.py`` in its own process (the current avatar settings, 768 px), then the video
    is copied to ``--out``.
 
@@ -1215,18 +1219,19 @@ def selector_name(bundle: dict) -> str:
     return "official+contractions+digits+gated" if bundle.get("expansion") else "official"
 
 
-def meaning_guard(text: str, plan: dict, *, nmm: bool, path: Path, selector: str = "official") -> dict:
-    """Trace the plan's meaning (``meaning_trace.meaning_trace``; with the NMM layer's scopes when ``nmm``), write the
-    trace to ``path`` (never overwriting) and return the record's ``meaning_guard`` field."""
+def meaning_guard(text: str, plan: dict, *, nmm: bool, path: Path, selector: str = "official",
+                  version: str = "v1") -> dict:
+    """Trace the plan's meaning (``meaning_trace.meaning_trace``, ``version`` v1 or v2; with the NMM layer's scopes
+    when ``nmm``), write the trace to ``path`` (never overwriting) and return the record's ``meaning_guard`` field."""
     from signtranslator.planning import meaning_trace as mt
     scopes = mt.nmm_scopes(text, plan["selection"], plan["entries"]) if nmm and plan["entries"] else None
-    trace = mt.meaning_trace(text, plan["selection"], scopes=scopes, selector=selector)
+    trace = mt.meaning_trace(text, plan["selection"], scopes=scopes, selector=selector, version=version)
     payload = (json.dumps(trace, indent=1, sort_keys=True) + "\n").encode()
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "xb") as f:
         f.write(payload)
     g = trace["guard"]
-    return dict(version=mt.VERSION, status=g["status"], complete=g["status"] == "complete", summary=mt.describe(trace),
+    return dict(version=trace["version"], status=g["status"], complete=g["status"] == "complete", summary=mt.describe(trace),
                 critical_missing=g["critical_missing"], critical_uncertain=g["critical_uncertain"],
                 conflicts=trace["conflicts"], nmm_scopes=scopes is not None,
                 trace_file=dict(path=str(path), sha256=hashlib.sha256(payload).hexdigest()))
@@ -1313,15 +1318,18 @@ def translate(args) -> dict:
                                            if r["kind"] == "unmatched"])
         seconds["plan"] = round(time.time() - t, 3)
         if guard:                                     # reads the plan only: nothing downstream changes
+            version = getattr(args, "meaning_guard_version", "v1")
             rec["meaning_guard"] = meaning_guard(args.text, plan, nmm=nmm, path=trace_path(args),
-                                                 selector=selector_name(bundle))
+                                                 selector=selector_name(bundle), version=version)
             if not rec["meaning_guard"]["complete"]:
                 print(f"meaning guard: {rec['meaning_guard']['summary']}", file=sys.stderr, flush=True)
             if rec["meaning_guard"]["status"] == "incomplete":
                 rec["incomplete"] = True
-                rec.setdefault("warnings", []).append("meaning guard: INCOMPLETE: a negation, modal or number of the "
-                                                      "English is missing from the output, or a negation was added; "
-                                                      "this is not a complete translation")
+                rec.setdefault("warnings", []).append(
+                    "meaning guard: INCOMPLETE: a negation, modal or number of the English is missing from the output, "
+                    "or a negation was added; this is not a complete translation" if version == "v1" else
+                    "meaning guard: INCOMPLETE: a negation, modal, number, question, suggestion or name of the English is "
+                    "missing from the output, or a negation was added; this is not a complete translation")
         if not plan["entries"]:
             rec.update(empty=True, timing_seconds=seconds)
             _write_record(rec, record_path(args))
@@ -1465,10 +1473,33 @@ def verify(args) -> dict:
 
 # ---- command line --------------------------------------------------------------------------------------------------
 
+#: ``--meaning-guard``'s optional version argument -> ``meaning_trace``'s version
+GUARD_VERSIONS = ("v1", "v2")
+
+
+def _guard_version_argv(argv: list[str]) -> list[str]:
+    """``--meaning-guard v2`` and ``--meaning-guard=v2`` as ``--meaning-guard --meaning-guard-version v2``: the flag
+    stays a switch, so ``--meaning-guard "Some text"`` still reads the text as the sentence (only a following ``v1``
+    or ``v2`` is taken as the version)."""
+    out, k = [], 0
+    while k < len(argv):
+        a = argv[k]
+        if a.startswith("--meaning-guard="):
+            out += ["--meaning-guard", "--meaning-guard-version", a.split("=", 1)[1]]
+        elif a == "--meaning-guard" and k + 1 < len(argv) and argv[k + 1] in GUARD_VERSIONS:
+            out += ["--meaning-guard", "--meaning-guard-version", argv[k + 1]]
+            k += 1
+        else:
+            out.append(a)
+        k += 1
+    return out
+
+
 def parse_args(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
     if argv and argv[0] not in SUBCOMMANDS and argv[0] not in ("-h", "--help"):
         argv = ["translate", *argv]
+    argv = _guard_version_argv(argv)
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter,
                                 epilog=__doc__)
     sub = p.add_subparsers(dest="command", required=True)
@@ -1497,7 +1528,9 @@ def parse_args(argv=None):
     t.add_argument("--meaning-guard", action="store_true", help="trace the English's negation, modality, numbers, "
                    "questions, names and pronouns to the plan, write <record>.meaning_trace.json and mark the record "
                    "incomplete when a negation, modal or number is missing (signtranslator/planning/meaning_trace.py; "
-                   "off by default)")
+                   "off by default). --meaning-guard v2: the trace's version 2, which also makes questions, suggestions "
+                   "and names critical (opt-in until reviewed; alone, the flag runs v1)")
+    t.add_argument("--meaning-guard-version", choices=GUARD_VERSIONS, default=None, help=argparse.SUPPRESS)
     t.add_argument("--explicit-face-baseline", action="store_true", help="always render with a brow baseline file: the "
                    "state's own medians when the layer wrote none (a rater arm with the layer off), so every arm has one "
                    "settings-hash form; off by default")
@@ -1523,6 +1556,10 @@ def parse_args(argv=None):
             p.error("--nmm reads the English text: not with --from-state")
         if args.meaning_guard and args.from_state:
             p.error("--meaning-guard reads the English text: not with --from-state")
+        if args.meaning_guard_version is not None and not args.meaning_guard:
+            p.error("the guard's version goes with --meaning-guard")
+    if args.command == "translate":
+        args.meaning_guard_version = args.meaning_guard_version or "v1"
         if args.no_render:
             if args.out:
                 p.error("--no-render writes no video: drop --out")

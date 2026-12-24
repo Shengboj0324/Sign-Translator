@@ -1,0 +1,531 @@
+{
+ "index": {
+  "key": "renders/rc0-demo-v1/INDEX.json",
+  "sha256": "d0a0aedd47f8e582fe5e642d3c5741469d4701a7cb4b17c7fd92663303131e27"
+ },
+ "items": [
+  {
+   "arm": "official",
+   "id": "v1-01",
+   "nmm": false,
+   "record_sha256": "9a8901df74b19798476125ee94705bc33694448de62ebe14db540549005709fb",
+   "text": "I don't have any money.",
+   "traced": {
+    "items": [],
+    "status": "incomplete",
+    "summary": "INCOMPLETE: negation 'don't' missing",
+    "version": "meaning-trace-v2"
+   },
+   "v1": {
+    "status": "incomplete",
+    "summary": "INCOMPLETE: negation 'don't' missing"
+   },
+   "words": [
+    "any",
+    "money"
+   ]
+  },
+  {
+   "arm": "nmm-illustration",
+   "id": "v1-01",
+   "nmm": true,
+   "record_sha256": "28ce75fc0813687769c9052e71604907595c84382967dea5d180b7309608c964",
+   "text": "I don't have any money.",
+   "traced": {
+    "items": [],
+    "status": "complete",
+    "summary": "COMPLETE",
+    "version": "meaning-trace-v2"
+   },
+   "v1": {
+    "status": "complete",
+    "summary": "COMPLETE"
+   },
+   "words": [
+    "any",
+    "money"
+   ]
+  },
+  {
+   "arm": "official",
+   "id": "v1-02",
+   "nmm": false,
+   "record_sha256": "865980dcca29c703608b0b8fc6219e4612200cecd588c885f1a07f672a809245",
+   "text": "Please don't touch the stove.",
+   "traced": {
+    "items": [],
+    "status": "incomplete",
+    "summary": "INCOMPLETE: negation 'don't' missing",
+    "version": "meaning-trace-v2"
+   },
+   "v1": {
+    "status": "incomplete",
+    "summary": "INCOMPLETE: negation 'don't' missing"
+   },
+   "words": [
+    "please",
+    "touch"
+   ]
+  },
+  {
+   "arm": "nmm-illustration",
+   "id": "v1-02",
+   "nmm": true,
+   "record_sha256": "59dc89080799f65132773a765b677205d218966ea7245ca96d5babe276071dcf",
+   "text": "Please don't touch the stove.",
+   "traced": {
+    "items": [],
+    "status": "complete",
+    "summary": "COMPLETE",
+    "version": "meaning-trace-v2"
+   },
+   "v1": {
+    "status": "complete",
+    "summary": "COMPLETE"
+   },
+   "words": [
+    "please",
+    "touch"
+   ]
+  },
+  {
+   "arm": "official",
+   "id": "v1-03",
+   "nmm": false,
+   "record_sha256": "b4c31ee70a35fd144774b31a25f7744ecdfb4e7ebe533739af86696c05f0df2b",
+   "text": "She can't come to the party tonight.",
+   "traced": {
+    "items": [],
+    "status": "incomplete",
+    "summary": "INCOMPLETE: negation 'can't' missing; modality 'can't' missing",
+    "version": "meaning-trace-v2"
+   },
+   "v1": {
+    "status": "incomplete",
+    "summary": "INCOMPLETE: negation 'can't' missing; modality 'can't' missing"
+   },
+   "words": [
+    "she",
+    "come",
+    "party",
+    "tonight"
+   ]
+  },
+  {
+   "arm": "nmm-illustration",
+   "id": "v1-03",
+   "nmm": true,
+   "record_sha256": "b6bdf8caddea5a2383d86b6e24d8436d1117e387861849db2c8d6d9e67e19321",
+   "text": "She can't come to the party tonight.",
+   "traced": {
+    "items": [],
+    "status": "incomplete",
+    "summary": "INCOMPLETE: modality 'can't' missing; negation 'can't' uncertain",
+    "version": "meaning-trace-v2"
+   },
+   "v1": {
+    "status": "incomplete",
+    "summary": "INCOMPLETE: modality 'can't' missing; negation 'can't' uncertain"
+   },
+   "words": [
+    "she",
+    "come",
+    "party",
+    "tonight"
+   ]
+  },
+  {
+   "arm": "official",
+   "id": "v1-04",
+   "nmm": false,
+   "record_sha256": "0296ce064299a887f59a398189b973c1ea1a30ed723f41eea7260c8c68f30d8c",
+   "text": "Where can I buy a train ticket?",
+   "traced": {
+    "items": [
+     {
+      "critical": true,
+      "state": "realized",
+      "subtype": "wh",
+      "text": "where",
+      "type": "question"
+     }
+    ],
+    "status": "complete",
+    "summary": "COMPLETE",
+    "version": "meaning-trace-v2"
+   },
+   "v1": {
+    "status": "complete",
+    "summary": "COMPLETE"
+   },
+   "words": [
+    "where",
+    "can",
+    "buy",
+    "train",
+    "ticket"
+   ]
+  },
+  {
+   "arm": "nmm-illustration",
+   "id": "v1-04",
+   "nmm": true,
+   "record_sha256": "0bab8b7f25aa6b6dc1c6079d12a8ee9e619f8eefd93fde51548a89cd2a664d6f",
+   "text": "Where can I buy a train ticket?",
+   "traced": {
+    "items": [
+     {
+      "critical": true,
+      "state": "realized",
+      "subtype": "wh",
+      "text": "where",
+      "type": "question"
+     }
+    ],
+    "status": "complete",
+    "summary": "COMPLETE",
+    "version": "meaning-trace-v2"
+   },
+   "v1": {
+    "status": "complete",
+    "summary": "COMPLETE"
+   },
+   "words": [
+    "where",
+    "can",
+    "buy",
+    "train",
+    "ticket"
+   ]
+  },
+  {
+   "arm": "official",
+   "id": "v1-05",
+   "nmm": false,
+   "record_sha256": "d4650d06d56d1de1a480cc6e0fbfd6df7e038b0aa26f568078eae20f001266a6",
+   "text": "Is the store open on Sunday?",
+   "traced": {
+    "items": [
+     {
+      "critical": true,
+      "state": "missing",
+      "subtype": "yes_no",
+      "text": "is the store open on sunday",
+      "type": "question"
+     },
+     {
+      "critical": true,
+      "state": "realized",
+      "subtype": "gazetteer",
+      "text": "sunday",
+      "type": "named_entity"
+     }
+    ],
+    "status": "incomplete",
+    "summary": "INCOMPLETE: yes/no question 'is the store open on sunday' missing",
+    "version": "meaning-trace-v2"
+   },
+   "v1": {
+    "status": "complete",
+    "summary": "COMPLETE"
+   },
+   "words": [
+    "store",
+    "open",
+    "on",
+    "sunday"
+   ]
+  },
+  {
+   "arm": "nmm-illustration",
+   "id": "v1-05",
+   "nmm": true,
+   "record_sha256": "da56a48092f6ebf1551f18536c963fca993ccbf680f74716190eec9d8b3dd4e8",
+   "text": "Is the store open on Sunday?",
+   "traced": {
+    "items": [
+     {
+      "critical": true,
+      "state": "realized",
+      "subtype": "yes_no",
+      "text": "is the store open on sunday",
+      "type": "question"
+     },
+     {
+      "critical": true,
+      "state": "realized",
+      "subtype": "gazetteer",
+      "text": "sunday",
+      "type": "named_entity"
+     }
+    ],
+    "status": "complete",
+    "summary": "COMPLETE",
+    "version": "meaning-trace-v2"
+   },
+   "v1": {
+    "status": "complete",
+    "summary": "COMPLETE"
+   },
+   "words": [
+    "store",
+    "open",
+    "on",
+    "sunday"
+   ]
+  },
+  {
+   "arm": "official",
+   "id": "v1-06",
+   "nmm": false,
+   "record_sha256": "9bb9052e934f4b0854e6baf716856fe80df70d7234b3104eb7c78bc017d66e6e",
+   "text": "I need 3 apples.",
+   "traced": {
+    "items": [],
+    "status": "incomplete",
+    "summary": "INCOMPLETE: number '3' missing",
+    "version": "meaning-trace-v2"
+   },
+   "v1": {
+    "status": "incomplete",
+    "summary": "INCOMPLETE: number '3' missing"
+   },
+   "words": [
+    "apple"
+   ]
+  },
+  {
+   "arm": "nmm-illustration",
+   "id": "v1-06",
+   "nmm": true,
+   "record_sha256": "7eb075de57de7e18c07f4e7529edff7b3ea88d8c453de6f18ad152137b2c08a7",
+   "text": "I need 3 apples.",
+   "traced": {
+    "items": [],
+    "status": "incomplete",
+    "summary": "INCOMPLETE: number '3' missing",
+    "version": "meaning-trace-v2"
+   },
+   "v1": {
+    "status": "incomplete",
+    "summary": "INCOMPLETE: number '3' missing"
+   },
+   "words": [
+    "apple"
+   ]
+  },
+  {
+   "arm": "official",
+   "id": "v1-07",
+   "nmm": false,
+   "record_sha256": "a367746daf9da99502e2f06894eed61b7bc09ebaa24ac73e54226f5eed43135c",
+   "text": "The bus leaves at 7 o'clock.",
+   "traced": {
+    "items": [],
+    "status": "incomplete",
+    "summary": "INCOMPLETE: number '7' missing; unit 'o'clock' missing",
+    "version": "meaning-trace-v2"
+   },
+   "v1": {
+    "status": "incomplete",
+    "summary": "INCOMPLETE: number '7' missing; unit 'o'clock' missing"
+   },
+   "words": [
+    "bus",
+    "leave"
+   ]
+  },
+  {
+   "arm": "nmm-illustration",
+   "id": "v1-07",
+   "nmm": true,
+   "record_sha256": "63972700a9bd1f89d4c92ea47efda08b48d6b416bd5f987112bab2dda7e56db1",
+   "text": "The bus leaves at 7 o'clock.",
+   "traced": {
+    "items": [],
+    "status": "incomplete",
+    "summary": "INCOMPLETE: number '7' missing; unit 'o'clock' missing",
+    "version": "meaning-trace-v2"
+   },
+   "v1": {
+    "status": "incomplete",
+    "summary": "INCOMPLETE: number '7' missing; unit 'o'clock' missing"
+   },
+   "words": [
+    "bus",
+    "leave"
+   ]
+  },
+  {
+   "arm": "official",
+   "id": "v1-08",
+   "nmm": false,
+   "record_sha256": "d3deb734160c5e3503d0b9eb463bc4f16b21887f9e1c9118d29940a51125dcba",
+   "text": "We will have to wait for an hour.",
+   "traced": {
+    "items": [],
+    "status": "incomplete",
+    "summary": "INCOMPLETE: modality 'have to' missing",
+    "version": "meaning-trace-v2"
+   },
+   "v1": {
+    "status": "incomplete",
+    "summary": "INCOMPLETE: modality 'have to' missing"
+   },
+   "words": [
+    "we",
+    "wait",
+    "for",
+    "hour"
+   ]
+  },
+  {
+   "arm": "nmm-illustration",
+   "id": "v1-08",
+   "nmm": true,
+   "record_sha256": "adc93b33d3e756a4a68821b0f2f0737ae058673d430a183ac5cff0b5e01e716e",
+   "text": "We will have to wait for an hour.",
+   "traced": {
+    "items": [],
+    "status": "incomplete",
+    "summary": "INCOMPLETE: modality 'have to' missing",
+    "version": "meaning-trace-v2"
+   },
+   "v1": {
+    "status": "incomplete",
+    "summary": "INCOMPLETE: modality 'have to' missing"
+   },
+   "words": [
+    "we",
+    "wait",
+    "for",
+    "hour"
+   ]
+  },
+  {
+   "arm": "official",
+   "id": "v1-09",
+   "nmm": false,
+   "record_sha256": "c71e85a687ae6d3a8f59d562f0678c39fa47eb857db56175a400079c459aaf2b",
+   "text": "Why don't you sit down?",
+   "traced": {
+    "items": [
+     {
+      "critical": true,
+      "state": "missing",
+      "subtype": "why_dont",
+      "text": "why don't you",
+      "type": "suggestion"
+     }
+    ],
+    "status": "incomplete",
+    "summary": "INCOMPLETE: suggestion 'why don't you' missing",
+    "version": "meaning-trace-v2"
+   },
+   "v1": {
+    "status": "complete",
+    "summary": "COMPLETE"
+   },
+   "words": [
+    "why",
+    "sit",
+    "down"
+   ]
+  },
+  {
+   "arm": "nmm-illustration",
+   "id": "v1-09",
+   "nmm": true,
+   "record_sha256": "2c631e9d62d4846fdf5c17444e54dda399a76ec5b821c06817b55bad6b06b86c",
+   "text": "Why don't you sit down?",
+   "traced": {
+    "items": [
+     {
+      "critical": true,
+      "state": "missing",
+      "subtype": "why_dont",
+      "text": "why don't you",
+      "type": "suggestion"
+     }
+    ],
+    "status": "incomplete",
+    "summary": "INCOMPLETE: suggestion 'why don't you' missing",
+    "version": "meaning-trace-v2"
+   },
+   "v1": {
+    "status": "complete",
+    "summary": "COMPLETE"
+   },
+   "words": [
+    "why",
+    "sit",
+    "down"
+   ]
+  },
+  {
+   "arm": "official",
+   "id": "v1-10",
+   "nmm": false,
+   "record_sha256": "44e0f02c40be72f50e70b8cb6bef3003005e8195c12ee29a7696ee6dc78bec03",
+   "text": "My brother lives in Chicago.",
+   "traced": {
+    "items": [
+     {
+      "critical": true,
+      "state": "missing",
+      "subtype": "gazetteer",
+      "text": "chicago",
+      "type": "named_entity"
+     }
+    ],
+    "status": "incomplete",
+    "summary": "INCOMPLETE: name 'chicago' missing",
+    "version": "meaning-trace-v2"
+   },
+   "v1": {
+    "status": "complete",
+    "summary": "COMPLETE"
+   },
+   "words": [
+    "my",
+    "brother",
+    "live",
+    "in"
+   ]
+  },
+  {
+   "arm": "nmm-illustration",
+   "id": "v1-10",
+   "nmm": true,
+   "record_sha256": "f0e5e855c9700cc4934b2821b10602e2ff0a2ca13bf47b515c7e8c08dd09114d",
+   "text": "My brother lives in Chicago.",
+   "traced": {
+    "items": [
+     {
+      "critical": true,
+      "state": "missing",
+      "subtype": "gazetteer",
+      "text": "chicago",
+      "type": "named_entity"
+     }
+    ],
+    "status": "incomplete",
+    "summary": "INCOMPLETE: name 'chicago' missing",
+    "version": "meaning-trace-v2"
+   },
+   "v1": {
+    "status": "complete",
+    "summary": "COMPLETE"
+   },
+   "words": [
+    "my",
+    "brother",
+    "live",
+    "in"
+   ]
+  }
+ ],
+ "kind": "meaning-trace-rc0-demo-v1",
+ "plans_only": true,
+ "version": "meaning-trace-v2"
+}

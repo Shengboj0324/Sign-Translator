@@ -141,6 +141,17 @@ negation, modal or number. Three sentences lost meaning without a flag (v1-05, -
 word except the pronoun. All 20 renders passed the renderer's acceptance and mirror checks and were rendered from a clean
 tree at commit `a589130`.
 
+**Meaning trace v2 (2026-12-23, plans only, nothing re-rendered).** The three unflagged losses led to version 2 of the
+meaning trace (`signtranslator/planning/meaning_trace.py`, opt-in with `--meaning-guard v2`; RC0 still runs v1 until
+v2 is reviewed). It makes questions, suggestions and names critical. Re-traced from the stored records' plans
+(`scripts/meaning_trace_rc0_demo.py`, `reports/meaning_trace_v2_rc0_demo.json`):
+
+- **v1-05**: INCOMPLETE, the yes/no question is missing (no question marker without `--nmm`). In the NMM illustration
+  the yes/no raise carries it, so that arm is complete.
+- **v1-09**: INCOMPLETE in both arms. The suggestion is signed as WHY SIT DOWN, the literal reading.
+- **v1-10**: INCOMPLETE in both arms. *Chicago* is missing.
+- **The other seven**: verdicts unchanged. v1-04 stays complete, because WHERE carries the wh-question.
+
 **What these videos can and cannot show.** They show what the plan carries and what the guard reports. They cannot show
 whether a signer understands any of them: **no Deaf reader has seen them**, and none of these sentences has been read by
 any automatic instrument either. Words come in English order, pronouns are mostly dropped, and wrists move fast. The
