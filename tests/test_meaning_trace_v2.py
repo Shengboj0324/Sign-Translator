@@ -120,7 +120,8 @@ def test_an_unknown_version_is_refused():
     ("Is the store open on Sunday", "yes_no"), ("Do you want children", "yes_no"), ("Can you see it", "yes_no"),
     ("Have you ever been there", "yes_no"), ("So, are we done", "yes_no"), ("Hello, have you ever wondered", "yes_no"),
     ("Why do I want to stay on top of a ball if it's already down.", "wh"), ("Where is the store.", "wh"),
-    ("How do you do that", "wh")])
+    ("How do you do that", "wh"), ("Should you call him", "yes_no"), ("Were they there", "yes_no"),
+    ("Had you seen it before", "yes_no")])
 def test_questions_without_a_question_mark_by_inversion(text, subtype):
     t = trace(text)
     q = one(t, "question")
@@ -133,20 +134,28 @@ def test_questions_without_a_question_mark_by_inversion(text, subtype):
     "Do this again.", "Do it now.", "Do the same thing.", "Have a look.", "Have it ready.", "Can definitely see smoke.",
     "What I do is put it there.", "Where there is smoke there is fire.", "When you do this, stop.",
     "Don't you worry.", "Is isopropyl alcohol.", "What is important is the base.", "I wonder if it is open.",
-    "It lets you cut it."])
+    "It lets you cut it.", "Should you need help, call me.", "Had I known, I would have come.",
+    "Were it not for you, I would be lost.", "So, should you need more, just add it."])
 def test_statements_and_imperatives_are_no_questions(text):
     assert not of_type(trace(text), "question") and not of_type(trace(text), "suggestion")
 
 
-def test_rhetorical_questions_are_traced_but_not_critical():
-    t = trace("So what do you do? You take a cup.")
+def test_a_question_followed_by_a_statement_is_uncertain_when_unmarked_and_stays_critical():
+    t = trace("So what do you do? You take a cup.")             # rhetorical, wh-sign kept
     q = one(t, "question")
-    assert q["rhetorical"] and not q["critical"] and q["state"] == "realized"
-    t = trace("Is it hard? No.")
-    q = one(t, "question", "yes_no")
-    assert q["rhetorical"] and not q["critical"] and q["state"] == "missing" and t["guard"]["status"] == "complete"
-    t = trace("Is it hard? Is it open?")                         # two questions: neither answered
-    assert all(it["critical"] and not it.get("rhetorical") for it in of_type(t, "question"))
+    assert q["followed_by_statement"] and q["critical"] and q["state"] == "realized"
+    for text in ("Is it hard? No.", "Do you have a car? I need a ride."):   # rhetorical, or a real question
+        t = trace(text)
+        q = one(t, "question", "yes_no")
+        assert q["followed_by_statement"] and q["critical"] and q["state"] == "uncertain"
+        assert q["evidence"][-1]["reason"] == "followed_by_statement" and t["guard"]["status"] == "uncertain"
+    t = trace("Is it hard? No.", nmm=True)                       # the yes/no raise over HARD
+    assert one(t, "question", "yes_no")["state"] == "realized"
+    t = trace("Is it hard? Is it open?")                         # two questions, no statement after the first
+    qs = of_type(t, "question")
+    assert len(qs) == 2 and all(it["critical"] and it["state"] == "missing" and not it.get("followed_by_statement")
+                                for it in qs)
+    assert t["guard"]["status"] == "incomplete"
 
 
 def test_wh_tag_and_negative_polar_questions():
@@ -201,7 +210,10 @@ def test_how_about_you_is_a_wh_question():
 
 
 def test_suggestion_states():
-    assert one(trace("Let's go."), "suggestion")["state"] == "missing"
+    s = one(trace("Let's go."), "suggestion")                   # dropped "let's": uncertain, still critical
+    assert s["state"] == "uncertain" and s["critical"] and s["evidence"][-1]["reason"] == "lets_dropped"
+    assert trace("Let's go.")["guard"]["status"] == "uncertain"
+    assert one(trace("lets go to the store"), "suggestion")["state"] == "uncertain"
     t = trace("How about pizza?")
     s = one(t, "suggestion")
     assert entries(t) == ["how", "about", "pizza"] and s["state"] == "missing" and "HOW" in s["evidence"][-1]["note"]
@@ -261,7 +273,12 @@ def test_name_detection(text, expected):
 
 
 def test_name_states():
-    assert one(trace("My brother lives in Chicago."), "named_entity")["state"] == "missing"
+    assert one(trace("My brother lives in Chicago."), "named_entity")["state"] == "missing"         # gazetteer
+    n = one(trace("I met Kalama today."), "named_entity")                     # capitalisation only: uncertain
+    assert (n["subtype"], n["state"], n["critical"]) == ("capitalised", "uncertain", True)
+    assert n["evidence"][-1]["reason"] == "capitalised_only"
+    assert one(trace("DAVID: Hello there."), "named_entity")["state"] == "missing"              # speaker label
+    assert one(trace("I met Dr. Kalama today."), "named_entity")["state"] == "missing"          # title
     assert one(trace("Is the store open on Sunday?"), "named_entity")["state"] == "realized"
     t = trace("I paid Bill.")                                    # BILL: maybe the noun
     assert one(t, "named_entity")["state"] == "uncertain" and t["guard"]["status"] == "uncertain"
@@ -370,13 +387,13 @@ def test_the_report_counts_v2(tmp_path):
     r = json.loads(out.read_text())
     assert r["meaning_trace_version"] == "meaning-trace-v2"
     o = r["selectors"]["official"]
-    assert o["guard"] == {"complete": 1, "incomplete": 4}
-    assert o["critical_missing"] == {"named_entity": 1, "question": 1, "suggestion": 2, "sentences_with:named_entity": 1,
-                                     "sentences_with:question": 1, "sentences_with:suggestion": 2}
-    assert o["subtypes"]["suggestion:why_dont"]["missing"] == 1 and o["subtypes"]["suggestion:lets"]["missing"] == 1
+    assert o["guard"] == {"complete": 1, "incomplete": 3, "uncertain": 1}
+    assert o["critical_missing"] == {"named_entity": 1, "question": 1, "suggestion": 1, "sentences_with:named_entity": 1,
+                                     "sentences_with:question": 1, "sentences_with:suggestion": 1}
+    assert o["subtypes"]["suggestion:why_dont"]["missing"] == 1 and o["subtypes"]["suggestion:lets"]["uncertain"] == 1
     assert o["v2_questions"] == {
-        "wh:question_mark:rhetorical": {"licensed_omission": 0, "missing": 0, "realized": 1, "uncertain": 0},
-        "yes_no:question_mark:critical": {"licensed_omission": 0, "missing": 1, "realized": 0, "uncertain": 0}}
+        "wh:question_mark:followed": {"licensed_omission": 0, "missing": 0, "realized": 1, "uncertain": 0},
+        "yes_no:question_mark:alone": {"licensed_omission": 0, "missing": 1, "realized": 0, "uncertain": 0}}
     out1 = tmp_path / "r1.json"
     assert rep.main(["--texts", str(texts), "--vocab", str(vocab), "--selectors", "official", "--output", str(out1)]) == 0
     r1 = json.loads(out1.read_text())

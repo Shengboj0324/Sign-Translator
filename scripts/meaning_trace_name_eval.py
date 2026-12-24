@@ -20,6 +20,10 @@ frozen; one rule (a Title Case mode, which hid the names of sentences such as "T
 removed after seeing the held-out errors, so the held-out figures after that change are not fully blind: the report
 gives the frozen detector's held-out figures too (``FROZEN_HELD_OUT``).
 
+**Headline**: the frozen detector's held-out scores (``FROZEN_HELD_OUT``, ``headline`` in the output): per name
+precision 0.727 and recall 0.774, per token 0.865 and 0.692. The other figures were measured after tuning on the
+samples and are secondary.
+
 **Scores**: token level (a token inside a labelled name), entity level (exact span) and sentence level (a sentence
 with a detected name and no labelled one: a false alarm of the guard).
 """
@@ -100,7 +104,9 @@ def main(argv=None) -> int:
                   samples={k: dict(sentences=len(v), names=sum(len(s) for _, s in v), scores=score(v))
                            for k, v in sorted(samples.items())},
                   all=score([x for v in samples.values() for x in v]),
-                  frozen_held_out_v2={k: _rates(c) for k, c in FROZEN_HELD_OUT.items()})
+                  headline=dict(note="the v2 detector frozen before the held-out labels were compared; the other "
+                                     "figures follow tuning on the samples and are secondary",
+                                **{k: _rates(c) for k, c in FROZEN_HELD_OUT.items()}))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with open(args.output, "x") as f:
         f.write(json.dumps(report, indent=1, sort_keys=True) + "\n")

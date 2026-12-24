@@ -48,7 +48,7 @@
   }
  },
  "csv_sha256": "67a8f4fb6dc066f38006b89ac84c27a4b05d7fa07d5e6952f997042724d7a847",
- "frozen_held_out_v2": {
+ "headline": {
   "entity": {
    "fn": 7,
    "fp": 9,
@@ -56,6 +56,7 @@
    "recall": 0.774,
    "tp": 24
   },
+  "note": "the v2 detector frozen before the held-out labels were compared; the other figures follow tuning on the samples and are secondary",
   "token": {
    "fn": 20,
    "fp": 7,

@@ -77,9 +77,11 @@ are found anew, suggestions become their own type, and all three are critical (`
 * **question** (``_v2_items``): with a question mark, v1's wh, yes_no, tag and negative_polar items, the opening
   auxiliary read after discourse openers *and greetings* ("Hello, have you ever ...?" is yes/no, not wh); without one,
   subject-auxiliary inversion at the sentence's start (``_inverted``: "Is the store open on Sunday", "Why do I want
-  ..."; not the imperatives "Do this", "Do it again", "Have a look"; not an n't auxiliary: "Don't you worry"), recorded
-  as ``detected``. A question followed by a later statement in the same text is ``rhetorical`` (answered at once: "So
-  what do you do? You take ...") and not critical. States: a wh-question is realised by its wh-sign (any position: ASL
+  ..."; not the imperatives "Do this", "Do it again", "Have a look"; not an n't auxiliary: "Don't you worry"; not a
+  conditional "Should you need help, call me.", "Had I known, ...", "Were it not for you, ..."), recorded as
+  ``detected``. A question followed by a later statement in the same text is ``followed_by_statement``: it may be
+  rhetorical ("So what do you do? You take ...") or real ("Do you have a car? I need a ride."), so when unmarked it is
+  uncertain rather than missing, and stays critical. States: a wh-question is realised by its wh-sign (any position: ASL
   allows initial and final wh-signs) or wh brows; a yes/no, tag or negative-polar question only by yes/no brows (the
   NMM layer, ``--nmm``, which marks only sentences ending in "?") or a manual question marker that a planner adds as
   such (a row with ``via == QUESTION_MARKER_VIA``; the English word "question" signed QUESTION does not count). No
@@ -92,14 +94,20 @@ are found anew, suggestions become their own type, and all three are critical (`
   (the ASL question form) and for "would you mind" by PLEASE; "why not" by the one sign WHY-NOT ("why not" entry), and
   uncertain as WHY then NOT. Missing when the suggestion's WHY or HOW is signed literally (WHY SIT DOWN reads as asking
   for a reason, whatever else is signed), when nothing carries it, or when its n't is signed as NOT (v1's conflict).
+  A dropped "let's"/"let us" is uncertain instead (in How2Sign mostly narration filler: "let's take a look"), still
+  critical, so the guard asks for review.
 * **named_entity** (``proper_nouns.detect``; subtype: the evidence, ``speaker``, ``capitalised``, ``gazetteer`` or
   ``title``): capitalisation outside a sentence's start (tightened: no single letters, common acronyms, words after a
   quotation mark, colon or bracket), a small built-in gazetteer in any position and case (homographs such as "Bill" and
   "May" only when capitalised mid-sentence), speaker labels ("DAVID: ..."); an all-caps sentence uses the gazetteer
   only. Realised when fingerspelled, or signed by the name's own sign (``proper_nouns.SIGNED_PROPER``: days, months,
   countries and cities ASL signs, ...; not a homograph); any other sign over it is uncertain (BILL for "Bill" may be
-  the noun; NEW for "New York" is part of it); nothing: missing. Precision and recall on hand-labelled c02/c04 train
-  captions: ``reports/meaning_trace_v2_name_eval.json`` (``scripts/meaning_trace_name_eval.py``).
+  the noun; NEW for "New York" is part of it); nothing: missing, except a name found only by capitalisation, which is
+  uncertain (that evidence is often a capitalised label: "Quick Mask", "Jump Kick"). Name detection on hand-labelled
+  c02/c04 train captions, held-out sample with the detector frozen beforehand (the headline): per name precision
+  0.727, recall 0.774; per token 0.865 and 0.692. After one rule was removed on seeing those errors (not blind): per
+  token 0.896 and 0.923 held out, 0.776 and 0.949 on all 520 sentences.
+  ``reports/meaning_trace_v2_name_eval.json`` (``scripts/meaning_trace_name_eval.py``).
 
 Research only: the English parse is rule-based; fluent signers, not these rules, decide which realisations are acceptable.
 """
@@ -504,7 +512,7 @@ def _named_entities(toks) -> list[dict]:
 
 # ---- v2: questions, suggestions, names -----------------------------------------------------------------------------
 
-#: item types v2 makes critical (per item: a rhetorical question is not)
+#: item types v2 makes critical
 V2_CRITICAL_TYPES = ("question", "suggestion", "named_entity")
 #: greetings skipped, as discourse openers are, before a question's first word ("Hello, have you ever ...?")
 GREETINGS = frozenset({"hi", "hello", "hey"})
@@ -512,6 +520,8 @@ GREETINGS = frozenset({"hi", "hello", "hey"})
 INVERSION_AUX = frozenset({"is", "are", "was", "were", "am", "can", "could", "will", "would", "should", "shall", "may",
                            "might", "must", "do", "does", "did", "have", "has", "had"})
 PERSONAL = frozenset({"i", "you", "he", "she", "it", "we", "they"})
+#: auxiliaries whose inversion before a comma clause is a condition, not a question ("Should you need help, ...")
+CONDITIONAL_AUX = frozenset({"should", "had", "were"})
 SUBJECT_DETERMINERS = frozenset({"the", "a", "an", "this", "that", "these", "those", "my", "your", "his", "her", "our",
                                  "their", "its", "any", "some", "there"})
 #: plan rows that mark a question manually (a QM sign): only rows a planner adds as such (``via``), never the English
@@ -536,9 +546,15 @@ def _inverted(lead) -> tuple[str, int] | None:
     """("yes_no" or "wh", the wh-word's index) of a sentence without a question mark that opens with subject-auxiliary
     inversion: an auxiliary then a subject ("Is the store open", "Do you want"; not the imperatives "Do this", "Do it
     again", "Have a look"), or a wh-word, an auxiliary and a subject ("Why do I want ...", "Where is the store"). A
-    contracted n't auxiliary does not count ("Don't you worry")."""
+    contracted n't auxiliary does not count ("Don't you worry"), nor a conditional inversion: "should", "had" or "were"
+    opening a clause that a comma closes before the sentence goes on ("Should you need help, call me.", "Had I known,
+    ...", "Were it not for you, ...")."""
     w = [t["text"] for t in lead[:3]]
     same = [t for t in lead[:3] if t["clause"] == lead[0]["clause"]] if lead else []
+    if w and w[0] in CONDITIONAL_AUX:
+        first = [t for t in lead if t["clause"] == lead[0]["clause"]]
+        if len(first) < len(lead) and "," in (first[-1]["after"] or ""):
+            return None
     if len(same) >= 2 and w[0] in INVERSION_AUX:
         subj = w[1]
         if w[0] == "do":
@@ -636,10 +652,10 @@ def _v2_items(text: str, toks) -> list[dict]:
             items += found
     sentences = sorted({t["sentence"] for t in toks})
     questions = {s_ for s_, _ in asked} | with_sugg
-    for s_, found in asked:                                     # answered by a later statement: rhetorical
+    for s_, found in asked:                                     # a later statement may answer it: rhetorical?
         if any(x > s_ and x not in questions for x in sentences):
             for it in found:
-                it.update(rhetorical=True, critical=False)
+                it.update(followed_by_statement=True)
     for e in pn.detect(toks):
         items.append(_item("named_entity", e["source"], e["lo"], e["hi"], toks))
     return items
@@ -1008,6 +1024,10 @@ def _state_v2(item: dict, plan, scopes, toks) -> tuple[str, list[dict]]:
                 "statement")
         if item.get("detected") == "inversion":
             note += " (no question mark: the NMM layer marks only sentences ending in '?')"
+        if item.get("followed_by_statement"):
+            return "uncertain", [dict(note=note + "; a statement follows, so it may be rhetorical (answered at once) "
+                                               "or a real question (\"Do you have a car? I need a ride.\")",
+                                      reason="followed_by_statement")]
         return "missing", [dict(note=note)]
     if kind == "suggestion":
         wh_tok = item["lo"] if sub in ("why_dont", "why_not", "how_about") else None
@@ -1033,6 +1053,10 @@ def _state_v2(item: dict, plan, scopes, toks) -> tuple[str, list[dict]]:
                    and s["words"]]
         if ev:
             return "realized", ev
+        if sub == "lets":
+            return "uncertain", [dict(note="no sign carries \"let's\" (LET'S, SUGGEST, SHOULD): often narration filler "
+                                           "(\"let's take a look\"), so uncertain, not missing; a reviewer decides",
+                                      reason="lets_dropped")]
         return "missing", [dict(note="no sign carries the suggestion (SUGGEST, SHOULD, LET'S"
                                      + (", PLEASE or yes/no brows" if sub in ("shall_we", "would_you_mind") else "")
                                      + ")")]
@@ -1053,6 +1077,10 @@ def _state_v2(item: dict, plan, scopes, toks) -> tuple[str, list[dict]]:
             return "uncertain", [_ev(e) for e in cover] + [dict(
                 note="signed, but not by fingerspelling or a sign of this name: a lexical sign may be another sense "
                      "(\"Bill\" as BILL) or only part of the name")]
+        if sub == "capitalised":
+            return "uncertain", [dict(note="neither signed nor fingerspelled, but found only by capitalisation (often a "
+                                           "capitalised label, not a name): uncertain, not missing",
+                                      reason="capitalised_only")]
         return "missing", [dict(note="neither signed nor fingerspelled: the name is lost")]
     raise ValueError(f"not a v2 item type: {kind}")
 

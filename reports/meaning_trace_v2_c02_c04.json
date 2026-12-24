@@ -9,24 +9,24 @@
    },
    "critical_missing": {
     "modality": 2431,
-    "named_entity": 2582,
+    "named_entity": 1060,
     "negation": 22,
     "number": 1712,
-    "question": 349,
+    "question": 348,
     "sentences_with:modality": 2147,
-    "sentences_with:named_entity": 1975,
+    "sentences_with:named_entity": 936,
     "sentences_with:negation": 20,
     "sentences_with:number": 1183,
-    "sentences_with:question": 348,
-    "sentences_with:suggestion": 337,
+    "sentences_with:question": 347,
+    "sentences_with:suggestion": 3,
     "sentences_with:unit": 370,
-    "suggestion": 344,
+    "suggestion": 3,
     "unit": 441
    },
    "guard": {
-    "complete": 20377,
-    "incomplete": 5647,
-    "uncertain": 262
+    "complete": 20373,
+    "incomplete": 4509,
+    "uncertain": 1404
    },
    "items": {
     "modality": {
@@ -37,9 +37,9 @@
     },
     "named_entity": {
      "licensed_omission": 0,
-     "missing": 2582,
+     "missing": 1060,
      "realized": 80,
-     "uncertain": 688
+     "uncertain": 2210
     },
     "negation": {
      "licensed_omission": 0,
@@ -61,15 +61,15 @@
     },
     "question": {
      "licensed_omission": 0,
-     "missing": 362,
+     "missing": 348,
      "realized": 375,
-     "uncertain": 0
+     "uncertain": 13
     },
     "suggestion": {
      "licensed_omission": 0,
-     "missing": 344,
+     "missing": 3,
      "realized": 6,
-     "uncertain": 1
+     "uncertain": 342
     }
    },
    "nt_sentences": {
@@ -79,7 +79,7 @@
     "sentences": 1878
    },
    "sentences": 26286,
-   "sentences_with_critical_items": 13084,
+   "sentences_with_critical_items": 13087,
    "subtypes": {
     "modality:ability:ability": {
      "licensed_omission": 0,
@@ -161,9 +161,9 @@
     },
     "named_entity:capitalised": {
      "licensed_omission": 0,
-     "missing": 1522,
+     "missing": 0,
      "realized": 3,
-     "uncertain": 512
+     "uncertain": 2034
     },
     "named_entity:gazetteer": {
      "licensed_omission": 0,
@@ -287,9 +287,9 @@
     },
     "question:tag": {
      "licensed_omission": 0,
-     "missing": 38,
+     "missing": 36,
      "realized": 0,
-     "uncertain": 0
+     "uncertain": 2
     },
     "question:wh": {
      "licensed_omission": 0,
@@ -299,9 +299,9 @@
     },
     "question:yes_no": {
      "licensed_omission": 0,
-     "missing": 318,
+     "missing": 306,
      "realized": 0,
-     "uncertain": 0
+     "uncertain": 11
     },
     "suggestion:how_about": {
      "licensed_omission": 0,
@@ -311,9 +311,9 @@
     },
     "suggestion:lets": {
      "licensed_omission": 0,
-     "missing": 341,
+     "missing": 0,
      "realized": 6,
-     "uncertain": 0
+     "uncertain": 341
     },
     "suggestion:shall_we": {
      "licensed_omission": 0,
@@ -335,65 +335,65 @@
     }
    },
    "v2_questions": {
-    "negative_polar:question_mark:critical": {
+    "negative_polar:question_mark:alone": {
      "licensed_omission": 0,
      "missing": 6,
      "realized": 0,
      "uncertain": 0
     },
-    "tag:question_mark:critical": {
+    "tag:question_mark:alone": {
      "licensed_omission": 0,
      "missing": 36,
      "realized": 0,
      "uncertain": 0
     },
-    "tag:question_mark:rhetorical": {
+    "tag:question_mark:followed": {
      "licensed_omission": 0,
-     "missing": 2,
+     "missing": 0,
      "realized": 0,
-     "uncertain": 0
+     "uncertain": 2
     },
-    "wh:inversion:critical": {
+    "wh:inversion:alone": {
      "licensed_omission": 0,
      "missing": 0,
      "realized": 21,
      "uncertain": 0
     },
-    "wh:inversion:rhetorical": {
+    "wh:inversion:followed": {
      "licensed_omission": 0,
      "missing": 0,
      "realized": 1,
      "uncertain": 0
     },
-    "wh:question_mark:critical": {
+    "wh:question_mark:alone": {
      "licensed_omission": 0,
      "missing": 0,
      "realized": 341,
      "uncertain": 0
     },
-    "wh:question_mark:rhetorical": {
+    "wh:question_mark:followed": {
      "licensed_omission": 0,
      "missing": 0,
      "realized": 12,
      "uncertain": 0
     },
-    "yes_no:inversion:critical": {
+    "yes_no:inversion:alone": {
      "licensed_omission": 0,
-     "missing": 29,
+     "missing": 28,
      "realized": 0,
      "uncertain": 0
     },
-    "yes_no:question_mark:critical": {
+    "yes_no:question_mark:alone": {
      "licensed_omission": 0,
      "missing": 278,
      "realized": 0,
      "uncertain": 0
     },
-    "yes_no:question_mark:rhetorical": {
+    "yes_no:question_mark:followed": {
      "licensed_omission": 0,
-     "missing": 11,
+     "missing": 0,
      "realized": 0,
-     "uncertain": 0
+     "uncertain": 11
     }
    }
   },
@@ -404,24 +404,24 @@
    },
    "critical_missing": {
     "modality": 2431,
-    "named_entity": 2582,
+    "named_entity": 1060,
     "negation": 22,
     "number": 828,
-    "question": 349,
+    "question": 348,
     "sentences_with:modality": 2147,
-    "sentences_with:named_entity": 1975,
+    "sentences_with:named_entity": 936,
     "sentences_with:negation": 20,
     "sentences_with:number": 715,
-    "sentences_with:question": 348,
-    "sentences_with:suggestion": 337,
+    "sentences_with:question": 347,
+    "sentences_with:suggestion": 3,
     "sentences_with:unit": 370,
-    "suggestion": 344,
+    "suggestion": 3,
     "unit": 441
    },
    "guard": {
-    "complete": 20658,
-    "incomplete": 5362,
-    "uncertain": 266
+    "complete": 20654,
+    "incomplete": 4205,
+    "uncertain": 1427
    },
    "items": {
     "modality": {
@@ -432,9 +432,9 @@
     },
     "named_entity": {
      "licensed_omission": 0,
-     "missing": 2582,
+     "missing": 1060,
      "realized": 80,
-     "uncertain": 688
+     "uncertain": 2210
     },
     "negation": {
      "licensed_omission": 0,
@@ -456,15 +456,15 @@
     },
     "question": {
      "licensed_omission": 0,
-     "missing": 362,
+     "missing": 348,
      "realized": 375,
-     "uncertain": 0
+     "uncertain": 13
     },
     "suggestion": {
      "licensed_omission": 0,
-     "missing": 344,
+     "missing": 3,
      "realized": 6,
-     "uncertain": 1
+     "uncertain": 342
     }
    },
    "nt_sentences": {
@@ -474,7 +474,7 @@
     "sentences": 1878
    },
    "sentences": 26286,
-   "sentences_with_critical_items": 13084,
+   "sentences_with_critical_items": 13087,
    "subtypes": {
     "modality:ability:ability": {
      "licensed_omission": 0,
@@ -556,9 +556,9 @@
     },
     "named_entity:capitalised": {
      "licensed_omission": 0,
-     "missing": 1522,
+     "missing": 0,
      "realized": 3,
-     "uncertain": 512
+     "uncertain": 2034
     },
     "named_entity:gazetteer": {
      "licensed_omission": 0,
@@ -682,9 +682,9 @@
     },
     "question:tag": {
      "licensed_omission": 0,
-     "missing": 38,
+     "missing": 36,
      "realized": 0,
-     "uncertain": 0
+     "uncertain": 2
     },
     "question:wh": {
      "licensed_omission": 0,
@@ -694,9 +694,9 @@
     },
     "question:yes_no": {
      "licensed_omission": 0,
-     "missing": 318,
+     "missing": 306,
      "realized": 0,
-     "uncertain": 0
+     "uncertain": 11
     },
     "suggestion:how_about": {
      "licensed_omission": 0,
@@ -706,9 +706,9 @@
     },
     "suggestion:lets": {
      "licensed_omission": 0,
-     "missing": 341,
+     "missing": 0,
      "realized": 6,
-     "uncertain": 0
+     "uncertain": 341
     },
     "suggestion:shall_we": {
      "licensed_omission": 0,
@@ -730,65 +730,65 @@
     }
    },
    "v2_questions": {
-    "negative_polar:question_mark:critical": {
+    "negative_polar:question_mark:alone": {
      "licensed_omission": 0,
      "missing": 6,
      "realized": 0,
      "uncertain": 0
     },
-    "tag:question_mark:critical": {
+    "tag:question_mark:alone": {
      "licensed_omission": 0,
      "missing": 36,
      "realized": 0,
      "uncertain": 0
     },
-    "tag:question_mark:rhetorical": {
+    "tag:question_mark:followed": {
      "licensed_omission": 0,
-     "missing": 2,
+     "missing": 0,
      "realized": 0,
-     "uncertain": 0
+     "uncertain": 2
     },
-    "wh:inversion:critical": {
+    "wh:inversion:alone": {
      "licensed_omission": 0,
      "missing": 0,
      "realized": 21,
      "uncertain": 0
     },
-    "wh:inversion:rhetorical": {
+    "wh:inversion:followed": {
      "licensed_omission": 0,
      "missing": 0,
      "realized": 1,
      "uncertain": 0
     },
-    "wh:question_mark:critical": {
+    "wh:question_mark:alone": {
      "licensed_omission": 0,
      "missing": 0,
      "realized": 341,
      "uncertain": 0
     },
-    "wh:question_mark:rhetorical": {
+    "wh:question_mark:followed": {
      "licensed_omission": 0,
      "missing": 0,
      "realized": 12,
      "uncertain": 0
     },
-    "yes_no:inversion:critical": {
+    "yes_no:inversion:alone": {
      "licensed_omission": 0,
-     "missing": 29,
+     "missing": 28,
      "realized": 0,
      "uncertain": 0
     },
-    "yes_no:question_mark:critical": {
+    "yes_no:question_mark:alone": {
      "licensed_omission": 0,
      "missing": 278,
      "realized": 0,
      "uncertain": 0
     },
-    "yes_no:question_mark:rhetorical": {
+    "yes_no:question_mark:followed": {
      "licensed_omission": 0,
-     "missing": 11,
+     "missing": 0,
      "realized": 0,
-     "uncertain": 0
+     "uncertain": 11
     }
    }
   },
@@ -796,24 +796,24 @@
    "conflicts": {},
    "critical_missing": {
     "modality": 2605,
-    "named_entity": 2588,
+    "named_entity": 1060,
     "negation": 2106,
     "number": 1712,
-    "question": 373,
+    "question": 372,
     "sentences_with:modality": 2287,
-    "sentences_with:named_entity": 1977,
+    "sentences_with:named_entity": 936,
     "sentences_with:negation": 1896,
     "sentences_with:number": 1183,
-    "sentences_with:question": 371,
-    "sentences_with:suggestion": 337,
+    "sentences_with:question": 370,
+    "sentences_with:suggestion": 3,
     "sentences_with:unit": 370,
-    "suggestion": 344,
+    "suggestion": 3,
     "unit": 441
    },
    "guard": {
-    "complete": 18966,
-    "incomplete": 7070,
-    "uncertain": 250
+    "complete": 18962,
+    "incomplete": 5990,
+    "uncertain": 1334
    },
    "items": {
     "modality": {
@@ -824,9 +824,9 @@
     },
     "named_entity": {
      "licensed_omission": 0,
-     "missing": 2588,
+     "missing": 1060,
      "realized": 79,
-     "uncertain": 683
+     "uncertain": 2211
     },
     "negation": {
      "licensed_omission": 0,
@@ -848,15 +848,15 @@
     },
     "question": {
      "licensed_omission": 0,
-     "missing": 388,
+     "missing": 372,
      "realized": 349,
-     "uncertain": 0
+     "uncertain": 15
     },
     "suggestion": {
      "licensed_omission": 0,
-     "missing": 344,
+     "missing": 3,
      "realized": 6,
-     "uncertain": 1
+     "uncertain": 342
     }
    },
    "nt_sentences": {
@@ -866,7 +866,7 @@
     "sentences": 1878
    },
    "sentences": 26286,
-   "sentences_with_critical_items": 13084,
+   "sentences_with_critical_items": 13087,
    "subtypes": {
     "modality:ability:ability": {
      "licensed_omission": 0,
@@ -948,9 +948,9 @@
     },
     "named_entity:capitalised": {
      "licensed_omission": 0,
-     "missing": 1528,
+     "missing": 0,
      "realized": 2,
-     "uncertain": 507
+     "uncertain": 2035
     },
     "named_entity:gazetteer": {
      "licensed_omission": 0,
@@ -1074,21 +1074,21 @@
     },
     "question:tag": {
      "licensed_omission": 0,
-     "missing": 38,
+     "missing": 36,
      "realized": 0,
-     "uncertain": 0
+     "uncertain": 2
     },
     "question:wh": {
      "licensed_omission": 0,
-     "missing": 26,
+     "missing": 24,
      "realized": 349,
-     "uncertain": 0
+     "uncertain": 2
     },
     "question:yes_no": {
      "licensed_omission": 0,
-     "missing": 318,
+     "missing": 306,
      "realized": 0,
-     "uncertain": 0
+     "uncertain": 11
     },
     "suggestion:how_about": {
      "licensed_omission": 0,
@@ -1098,9 +1098,9 @@
     },
     "suggestion:lets": {
      "licensed_omission": 0,
-     "missing": 341,
+     "missing": 0,
      "realized": 6,
-     "uncertain": 0
+     "uncertain": 341
     },
     "suggestion:shall_we": {
      "licensed_omission": 0,
@@ -1122,65 +1122,65 @@
     }
    },
    "v2_questions": {
-    "negative_polar:question_mark:critical": {
+    "negative_polar:question_mark:alone": {
      "licensed_omission": 0,
      "missing": 6,
      "realized": 0,
      "uncertain": 0
     },
-    "tag:question_mark:critical": {
+    "tag:question_mark:alone": {
      "licensed_omission": 0,
      "missing": 36,
      "realized": 0,
      "uncertain": 0
     },
-    "tag:question_mark:rhetorical": {
+    "tag:question_mark:followed": {
      "licensed_omission": 0,
-     "missing": 2,
+     "missing": 0,
      "realized": 0,
-     "uncertain": 0
+     "uncertain": 2
     },
-    "wh:inversion:critical": {
+    "wh:inversion:alone": {
      "licensed_omission": 0,
      "missing": 0,
      "realized": 21,
      "uncertain": 0
     },
-    "wh:inversion:rhetorical": {
+    "wh:inversion:followed": {
      "licensed_omission": 0,
      "missing": 0,
      "realized": 1,
      "uncertain": 0
     },
-    "wh:question_mark:critical": {
+    "wh:question_mark:alone": {
      "licensed_omission": 0,
      "missing": 24,
      "realized": 317,
      "uncertain": 0
     },
-    "wh:question_mark:rhetorical": {
+    "wh:question_mark:followed": {
      "licensed_omission": 0,
-     "missing": 2,
+     "missing": 0,
      "realized": 10,
-     "uncertain": 0
+     "uncertain": 2
     },
-    "yes_no:inversion:critical": {
+    "yes_no:inversion:alone": {
      "licensed_omission": 0,
-     "missing": 29,
+     "missing": 28,
      "realized": 0,
      "uncertain": 0
     },
-    "yes_no:question_mark:critical": {
+    "yes_no:question_mark:alone": {
      "licensed_omission": 0,
      "missing": 278,
      "realized": 0,
      "uncertain": 0
     },
-    "yes_no:question_mark:rhetorical": {
+    "yes_no:question_mark:followed": {
      "licensed_omission": 0,
-     "missing": 11,
+     "missing": 0,
      "realized": 0,
-     "uncertain": 0
+     "uncertain": 11
     }
    }
   },
@@ -1190,24 +1190,24 @@
    },
    "critical_missing": {
     "modality": 2605,
-    "named_entity": 2588,
+    "named_entity": 1060,
     "negation": 78,
     "number": 1712,
-    "question": 52,
+    "question": 51,
     "sentences_with:modality": 2287,
-    "sentences_with:named_entity": 1977,
+    "sentences_with:named_entity": 936,
     "sentences_with:negation": 75,
     "sentences_with:number": 1183,
-    "sentences_with:question": 52,
-    "sentences_with:suggestion": 336,
+    "sentences_with:question": 51,
+    "sentences_with:suggestion": 2,
     "sentences_with:unit": 370,
-    "suggestion": 343,
+    "suggestion": 2,
     "unit": 441
    },
    "guard": {
-    "complete": 20372,
-    "incomplete": 5549,
-    "uncertain": 365
+    "complete": 20373,
+    "incomplete": 4416,
+    "uncertain": 1497
    },
    "items": {
     "modality": {
@@ -1218,9 +1218,9 @@
     },
     "named_entity": {
      "licensed_omission": 0,
-     "missing": 2588,
+     "missing": 1060,
      "realized": 79,
-     "uncertain": 683
+     "uncertain": 2211
     },
     "negation": {
      "licensed_omission": 0,
@@ -1242,15 +1242,15 @@
     },
     "question": {
      "licensed_omission": 0,
-     "missing": 54,
+     "missing": 51,
      "realized": 683,
-     "uncertain": 0
+     "uncertain": 2
     },
     "suggestion": {
      "licensed_omission": 0,
-     "missing": 343,
+     "missing": 2,
      "realized": 7,
-     "uncertain": 1
+     "uncertain": 342
     }
    },
    "nt_sentences": {
@@ -1260,7 +1260,7 @@
     "sentences": 1878
    },
    "sentences": 26286,
-   "sentences_with_critical_items": 13084,
+   "sentences_with_critical_items": 13087,
    "subtypes": {
     "modality:ability:ability": {
      "licensed_omission": 0,
@@ -1342,9 +1342,9 @@
     },
     "named_entity:capitalised": {
      "licensed_omission": 0,
-     "missing": 1528,
+     "missing": 0,
      "realized": 2,
-     "uncertain": 507
+     "uncertain": 2035
     },
     "named_entity:gazetteer": {
      "licensed_omission": 0,
@@ -1480,9 +1480,9 @@
     },
     "question:yes_no": {
      "licensed_omission": 0,
-     "missing": 45,
+     "missing": 42,
      "realized": 273,
-     "uncertain": 0
+     "uncertain": 2
     },
     "suggestion:how_about": {
      "licensed_omission": 0,
@@ -1492,9 +1492,9 @@
     },
     "suggestion:lets": {
      "licensed_omission": 0,
-     "missing": 341,
+     "missing": 0,
      "realized": 6,
-     "uncertain": 0
+     "uncertain": 341
     },
     "suggestion:shall_we": {
      "licensed_omission": 0,
@@ -1516,65 +1516,65 @@
     }
    },
    "v2_questions": {
-    "negative_polar:question_mark:critical": {
+    "negative_polar:question_mark:alone": {
      "licensed_omission": 0,
      "missing": 0,
      "realized": 6,
      "uncertain": 0
     },
-    "tag:question_mark:critical": {
+    "tag:question_mark:alone": {
      "licensed_omission": 0,
      "missing": 7,
      "realized": 29,
      "uncertain": 0
     },
-    "tag:question_mark:rhetorical": {
+    "tag:question_mark:followed": {
      "licensed_omission": 0,
      "missing": 0,
      "realized": 2,
      "uncertain": 0
     },
-    "wh:inversion:critical": {
+    "wh:inversion:alone": {
      "licensed_omission": 0,
      "missing": 0,
      "realized": 21,
      "uncertain": 0
     },
-    "wh:inversion:rhetorical": {
+    "wh:inversion:followed": {
      "licensed_omission": 0,
      "missing": 0,
      "realized": 1,
      "uncertain": 0
     },
-    "wh:question_mark:critical": {
+    "wh:question_mark:alone": {
      "licensed_omission": 0,
      "missing": 2,
      "realized": 339,
      "uncertain": 0
     },
-    "wh:question_mark:rhetorical": {
+    "wh:question_mark:followed": {
      "licensed_omission": 0,
      "missing": 0,
      "realized": 12,
      "uncertain": 0
     },
-    "yes_no:inversion:critical": {
+    "yes_no:inversion:alone": {
      "licensed_omission": 0,
-     "missing": 29,
+     "missing": 28,
      "realized": 0,
      "uncertain": 0
     },
-    "yes_no:question_mark:critical": {
+    "yes_no:question_mark:alone": {
      "licensed_omission": 0,
      "missing": 14,
      "realized": 264,
      "uncertain": 0
     },
-    "yes_no:question_mark:rhetorical": {
+    "yes_no:question_mark:followed": {
      "licensed_omission": 0,
-     "missing": 2,
+     "missing": 0,
      "realized": 9,
-     "uncertain": 0
+     "uncertain": 2
     }
    }
   }
@@ -1596,7 +1596,7 @@
   "rows_kept": 27204
  },
  "vocabulary": {
-  "cache": "/private/tmp/claude-501/s/211360666117/scratchpad/mt2/vocab_cache.json",
+  "cache": "vocab_cache.json",
   "corpora": [
    "asllvd-text-v1",
    "rit-text-r6",

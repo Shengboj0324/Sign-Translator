@@ -19,7 +19,7 @@ the caller vouches that it holds no D20, C20, rater-draw, reserve or FLORES-stac
 
 **Version.** ``--trace-version v2`` traces with the meaning trace's version 2 (questions, suggestions and names
 critical); the output then also counts suggestion and named-entity subtypes and the questions by how they were found
-(question mark or inversion) and whether they are rhetorical (``v2_questions``). The default is v1, as before.
+(question mark or inversion) and whether a statement follows them (``v2_questions``). The default is v1, as before.
 
 **Vocabulary.** ``--vocab`` (a JSON object or list of entries) or ``--vocab-from-config`` (the configuration's mix
 manifest from R2, ``compositional.training_vocabulary`` over its corpora, as ``rc_translate.build_bundle``;
@@ -105,7 +105,7 @@ def summarise(texts, vocab, selectors=DEFAULT_SELECTORS, examples: int = 0, vers
                     by_subtype[key][it["state"]] += 1
                 if version == "v2" and it["type"] == "question":
                     v2_questions[f"{it['subtype']}:{it['detected']}:"
-                                 f"{'rhetorical' if it.get('rhetorical') else 'critical'}"][it["state"]] += 1
+                                 f"{'followed' if it.get('followed_by_statement') else 'alone'}"][it["state"]] += 1
                 if examples and len(cells[(it["type"], it["state"])]) < examples and it["critical"]:
                     cells[(it["type"], it["state"])].append(dict(text=text, item=it["text"]))
             for it in mt.critical_missing(tr):
@@ -211,7 +211,7 @@ def main(argv=None) -> int:
         vsource = dict(file=str(args.vocab))
     elif args.vocab_cache and args.vocab_cache.exists():
         cached = json.loads(args.vocab_cache.read_text())
-        vocab, vsource = cached["vocabulary"], dict(cached["source"], cache=str(args.vocab_cache))
+        vocab, vsource = cached["vocabulary"], dict(cached["source"], cache=args.vocab_cache.name)   # no local path
     else:
         vocab, vsource = config_vocabulary(store, args.vocab_from_config)
         if args.vocab_cache:
