@@ -1,6 +1,6 @@
-# Timed vocabulary read: rule (DRAFT)
+# Timed vocabulary read: rule
 
-**DRAFT, not yet declared.** Written 2026-12-23 20:40 UTC; the two independent reviews' fixes (go with fixes: S1–S8, C1–C4) applied 2026-12-23 22:10 UTC; the re-review's fixes (1–6) applied 2026-12-23 23:40 UTC, before any instrument read of this rule's sentences. It needs an independent review of the code and this rule before it is declared; the job refuses a declared read unless `TV_DECLARED` is this file's SHA-256 and the file no longer reads as a draft (`timed_vocab_read.check_declared`).
+**Declared 2026-12-24 00:45 UTC** by the coordinator under the owner's delegation, after two independent reviews (go with fixes: S1–S8, C1–C4) and an independent re-review (go with fixes: 1–6), all applied. Decision on the stacked-cache reuse: **reuse**, as declared in section 4 (both reviews found it legitimate; the sampling path is pinned by SHA-256 and checked on every pod). History: Written 2026-12-23 20:40 UTC; the two independent reviews' fixes (go with fixes: S1–S8, C1–C4) applied 2026-12-23 22:30 UTC (84f4583); the re-review's fixes (1–6) applied 2026-12-23 23:51 UTC (34dc45e), before any instrument read of this rule's sentences. The job refuses a declared read unless `TV_DECLARED` is this file's SHA-256 and the file no longer reads as a draft (`timed_vocab_read.check_declared`).
 
 Eval only: nothing trains. The only generation is the word cache of the entries the stacked read's stored caches do not hold, made with the official recipe at the same draws and seeds (the stacked caches are reused, section 4). Code: `signtranslator/generation/timed_vocabulary.py` (the timing rule), `scripts/timed_vocab_read.py`, `runpod/fleet/timed_vocab_read.sh`, tests `tests/test_timed_vocab_read.py`.
 
@@ -430,6 +430,6 @@ CPU=8 DISK=50 bash run_job_pod.sh tv-verdict "TV_PHASE=verdict TV_DECLARED=<sha2
 - **Code digest.** `provenance.code_digest` covers every `scripts/*.py`. Merging this read into main changes the digest of any job bundled from main afterwards.
 - **The stacked-cache reuse rests on the sampling code being unchanged** (section 4, pinned). The review should confirm it, or choose the full rebuild (about $180 more).
 
-**Before declaring:**
-- a re-review of the fixes;
-- the review's decision on reusing the stacked caches.
+**Before declaring (done 2026-12-24 00:45 UTC):**
+- a re-review of the fixes: go with fixes 1–6, applied in 34dc45e;
+- the decision on reusing the stacked caches: reuse.

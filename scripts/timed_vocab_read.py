@@ -1,4 +1,4 @@
-"""Timed vocabulary read (rule DRAFT: ``reports/timed_vocab_rule.md``): may RC0 take the vocabulary fixes when each added sign gets its own
+"""Timed vocabulary read (rule: ``reports/timed_vocab_rule.md``): may RC0 take the vocabulary fixes when each added sign gets its own
 time? The stacked read (2026-12-23) found official + finger filter F + vocabulary fixes V non-inferior on every likelihood and BLEU guard, but
 V crossed the wrist floor: V adds signs at the same predicted sentence length, so signing gets denser and the wrists faster. V_t keeps V's
 words and gives each added sign its own time (``signtranslator.generation.timed_vocabulary.timed_frames``: the form is lengthened so its
