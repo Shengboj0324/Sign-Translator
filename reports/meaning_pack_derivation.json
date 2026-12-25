@@ -1,0 +1,645 @@
+{
+ "asllrp_letters": {
+  "letter_over_sign": 0.4722,
+  "lexical_seconds": {
+   "n": 10524,
+   "p10": 0.0667,
+   "p25": 0.1334,
+   "p50": 0.2002,
+   "p75": 0.3003,
+   "p90": 0.4338
+  },
+  "seconds_per_letter": {
+   "2": {
+    "n": 98,
+    "p10": 0.0417,
+    "p25": 0.0584,
+    "p50": 0.0834,
+    "p75": 0.1064,
+    "p90": 0.1418
+   },
+   "3": {
+    "n": 62,
+    "p10": 0.0667,
+    "p25": 0.0779,
+    "p50": 0.1001,
+    "p75": 0.1209,
+    "p90": 0.1496
+   },
+   "4": {
+    "n": 72,
+    "p10": 0.063,
+    "p25": 0.0751,
+    "p50": 0.0918,
+    "p75": 0.121,
+    "p90": 0.1656
+   },
+   "5": {
+    "n": 178,
+    "p10": 0.0537,
+    "p25": 0.0801,
+    "p50": 0.1001,
+    "p75": 0.1264,
+    "p90": 0.1468
+   },
+   "all": {
+    "n": 410,
+    "p10": 0.0542,
+    "p25": 0.075,
+    "p50": 0.0945,
+    "p75": 0.1201,
+    "p90": 0.1501
+   }
+  }
+ },
+ "code_digest": "ef2152b9b8287f299d057e3b7e52a7ab1a9c34dba4d16335b026d23585c0c0f4",
+ "forms": {
+  "R": {
+   "changed": 0,
+   "changed_share": 0.0,
+   "density_mean": 1.2854,
+   "density_vs_base": 0.0,
+   "long_share": 0.006,
+   "meaning": {
+    "by_type": {
+     "modality": {
+      "critical": 6419,
+      "missing": 2586,
+      "uncertain": 0
+     },
+     "named_entity": {
+      "critical": 3350,
+      "missing": 1060,
+      "uncertain": 2211
+     },
+     "negation": {
+      "critical": 4383,
+      "missing": 23,
+      "uncertain": 348
+     },
+     "number": {
+      "critical": 6854,
+      "missing": 1200,
+      "uncertain": 22
+     },
+     "question": {
+      "critical": 736,
+      "missing": 369,
+      "uncertain": 14
+     },
+     "suggestion": {
+      "critical": 351,
+      "missing": 3,
+      "uncertain": 342
+     },
+     "unit": {
+      "critical": 1015,
+      "missing": 441,
+      "uncertain": 6
+     }
+    },
+    "complete_share": 0.754111,
+    "conflicts": 10,
+    "critical": 23108,
+    "incomplete_sentences": 4488,
+    "missing": 5682,
+    "sentences": 26286,
+    "uncertain": 2943,
+    "untraced": 0
+   },
+   "meaning_changed": {
+    "by_type": {},
+    "complete_share": null,
+    "conflicts": 0,
+    "critical": 0,
+    "incomplete_sentences": 0,
+    "missing": 0,
+    "sentences": 0,
+    "uncertain": 0,
+    "untraced": 0
+   },
+   "pack_rows": {
+    "clock_rows": 0,
+    "clock_spans": 0,
+    "letters": 0,
+    "modality": 0,
+    "spelled_words": 0
+   },
+   "predicted_wrist_changed": 0.0,
+   "predicted_wrist_changed_units": 0.0,
+   "predicted_wrist_raw_pooled": 0.0,
+   "predicted_wrist_raw_pooled_units": 0.0,
+   "ratio_max": 8.0,
+   "ratio_p95": 1.2051,
+   "regressions": 0,
+   "rising_share": 0.0,
+   "seconds_added_where_changed": 0.0,
+   "unit_density_mean": 1.2854,
+   "unit_density_vs_base": 0.0,
+   "unit_rising_share": 0.0
+  },
+  "R+C": {
+   "changed": 6,
+   "changed_share": 0.0002,
+   "density_mean": 1.2854,
+   "density_vs_base": -0.0,
+   "long_share": 0.0061,
+   "meaning": {
+    "by_type": {
+     "modality": {
+      "critical": 6419,
+      "missing": 2586,
+      "uncertain": 0
+     },
+     "named_entity": {
+      "critical": 3350,
+      "missing": 1060,
+      "uncertain": 2211
+     },
+     "negation": {
+      "critical": 4383,
+      "missing": 23,
+      "uncertain": 348
+     },
+     "number": {
+      "critical": 6854,
+      "missing": 1198,
+      "uncertain": 24
+     },
+     "question": {
+      "critical": 736,
+      "missing": 369,
+      "uncertain": 14
+     },
+     "suggestion": {
+      "critical": 351,
+      "missing": 3,
+      "uncertain": 342
+     },
+     "unit": {
+      "critical": 1015,
+      "missing": 437,
+      "uncertain": 6
+     }
+    },
+    "complete_share": 0.754371,
+    "conflicts": 10,
+    "critical": 23108,
+    "incomplete_sentences": 4484,
+    "missing": 5676,
+    "sentences": 26286,
+    "uncertain": 2945,
+    "untraced": 0
+   },
+   "meaning_changed": {
+    "by_type": {
+     "modality": {
+      "critical": 1,
+      "missing": 1,
+      "uncertain": 0
+     },
+     "negation": {
+      "critical": 3,
+      "missing": 0,
+      "uncertain": 0
+     },
+     "number": {
+      "critical": 11,
+      "missing": 0,
+      "uncertain": 2
+     },
+     "unit": {
+      "critical": 6,
+      "missing": 1,
+      "uncertain": 0
+     }
+    },
+    "complete_share": 0.904762,
+    "conflicts": 0,
+    "critical": 21,
+    "incomplete_sentences": 2,
+    "missing": 2,
+    "sentences": 6,
+    "uncertain": 2,
+    "untraced": 0
+   },
+   "pack_rows": {
+    "clock_rows": 16,
+    "clock_spans": 8,
+    "letters": 0,
+    "modality": 0,
+    "spelled_words": 0
+   },
+   "predicted_wrist_changed": -0.0232,
+   "predicted_wrist_changed_units": -0.0232,
+   "predicted_wrist_raw_pooled": -0.0,
+   "predicted_wrist_raw_pooled_units": -0.0,
+   "ratio_max": 8.0,
+   "ratio_p95": 1.2051,
+   "regressions": 0,
+   "rising_share": 0.0,
+   "seconds_added_where_changed": 1.6181,
+   "unit_density_mean": 1.2854,
+   "unit_density_vs_base": -0.0,
+   "unit_rising_share": 0.0
+  },
+  "R+M": {
+   "changed": 7114,
+   "changed_share": 0.2706,
+   "density_mean": 1.281,
+   "density_vs_base": -0.0044,
+   "long_share": 0.0081,
+   "meaning": {
+    "by_type": {
+     "modality": {
+      "critical": 6419,
+      "missing": 593,
+      "uncertain": 1838
+     },
+     "named_entity": {
+      "critical": 3350,
+      "missing": 1060,
+      "uncertain": 2211
+     },
+     "negation": {
+      "critical": 4383,
+      "missing": 23,
+      "uncertain": 188
+     },
+     "number": {
+      "critical": 6854,
+      "missing": 1200,
+      "uncertain": 22
+     },
+     "question": {
+      "critical": 736,
+      "missing": 369,
+      "uncertain": 14
+     },
+     "suggestion": {
+      "critical": 351,
+      "missing": 3,
+      "uncertain": 342
+     },
+     "unit": {
+      "critical": 1015,
+      "missing": 441,
+      "uncertain": 6
+     }
+    },
+    "complete_share": 0.840358,
+    "conflicts": 10,
+    "critical": 23108,
+    "incomplete_sentences": 2913,
+    "missing": 3689,
+    "sentences": 26286,
+    "uncertain": 4621,
+    "untraced": 0
+   },
+   "meaning_changed": {
+    "by_type": {
+     "modality": {
+      "critical": 2908,
+      "missing": 135,
+      "uncertain": 1838
+     },
+     "named_entity": {
+      "critical": 819,
+      "missing": 254,
+      "uncertain": 540
+     },
+     "negation": {
+      "critical": 1379,
+      "missing": 7,
+      "uncertain": 40
+     },
+     "number": {
+      "critical": 2070,
+      "missing": 375,
+      "uncertain": 4
+     },
+     "question": {
+      "critical": 108,
+      "missing": 43,
+      "uncertain": 4
+     },
+     "suggestion": {
+      "critical": 46,
+      "missing": 2,
+      "uncertain": 43
+     },
+     "unit": {
+      "critical": 333,
+      "missing": 137,
+      "uncertain": 3
+     }
+    },
+    "complete_share": 0.875636,
+    "conflicts": 1,
+    "critical": 7663,
+    "incomplete_sentences": 724,
+    "missing": 953,
+    "sentences": 7114,
+    "uncertain": 2472,
+    "untraced": 0
+   },
+   "pack_rows": {
+    "clock_rows": 0,
+    "clock_spans": 0,
+    "letters": 0,
+    "modality": 8867,
+    "spelled_words": 0
+   },
+   "predicted_wrist_changed": -0.02,
+   "predicted_wrist_changed_units": -0.02,
+   "predicted_wrist_raw_pooled": -0.0054,
+   "predicted_wrist_raw_pooled_units": -0.0054,
+   "ratio_max": 8.0,
+   "ratio_p95": 1.3333,
+   "regressions": 0,
+   "rising_share": 0.0135,
+   "seconds_added_where_changed": 0.643,
+   "unit_density_mean": 1.281,
+   "unit_density_vs_base": -0.0044,
+   "unit_rising_share": 0.0135
+  },
+  "R+P": {
+   "changed": 7118,
+   "changed_share": 0.2708,
+   "density_mean": 1.281,
+   "density_vs_base": -0.0044,
+   "long_share": 0.0082,
+   "meaning": {
+    "by_type": {
+     "modality": {
+      "critical": 6419,
+      "missing": 593,
+      "uncertain": 1838
+     },
+     "named_entity": {
+      "critical": 3350,
+      "missing": 1060,
+      "uncertain": 2211
+     },
+     "negation": {
+      "critical": 4383,
+      "missing": 23,
+      "uncertain": 188
+     },
+     "number": {
+      "critical": 6854,
+      "missing": 1198,
+      "uncertain": 24
+     },
+     "question": {
+      "critical": 736,
+      "missing": 369,
+      "uncertain": 14
+     },
+     "suggestion": {
+      "critical": 351,
+      "missing": 3,
+      "uncertain": 342
+     },
+     "unit": {
+      "critical": 1015,
+      "missing": 437,
+      "uncertain": 6
+     }
+    },
+    "complete_share": 0.840618,
+    "conflicts": 10,
+    "critical": 23108,
+    "incomplete_sentences": 2908,
+    "missing": 3683,
+    "sentences": 26286,
+    "uncertain": 4623,
+    "untraced": 0
+   },
+   "meaning_changed": {
+    "by_type": {
+     "modality": {
+      "critical": 2908,
+      "missing": 135,
+      "uncertain": 1838
+     },
+     "named_entity": {
+      "critical": 819,
+      "missing": 254,
+      "uncertain": 540
+     },
+     "negation": {
+      "critical": 1381,
+      "missing": 7,
+      "uncertain": 40
+     },
+     "number": {
+      "critical": 2078,
+      "missing": 374,
+      "uncertain": 6
+     },
+     "question": {
+      "critical": 108,
+      "missing": 43,
+      "uncertain": 4
+     },
+     "suggestion": {
+      "critical": 46,
+      "missing": 2,
+      "uncertain": 43
+     },
+     "unit": {
+      "critical": 337,
+      "missing": 136,
+      "uncertain": 3
+     }
+    },
+    "complete_share": 0.876123,
+    "conflicts": 1,
+    "critical": 7677,
+    "incomplete_sentences": 723,
+    "missing": 951,
+    "sentences": 7118,
+    "uncertain": 2474,
+    "untraced": 0
+   },
+   "pack_rows": {
+    "clock_rows": 16,
+    "clock_spans": 8,
+    "letters": 0,
+    "modality": 8867,
+    "spelled_words": 0
+   },
+   "predicted_wrist_changed": -0.02,
+   "predicted_wrist_changed_units": -0.02,
+   "predicted_wrist_raw_pooled": -0.0054,
+   "predicted_wrist_raw_pooled_units": -0.0054,
+   "ratio_max": 8.0,
+   "ratio_p95": 1.3333,
+   "regressions": 0,
+   "rising_share": 0.0136,
+   "seconds_added_where_changed": 0.6439,
+   "unit_density_mean": 1.281,
+   "unit_density_vs_base": -0.0044,
+   "unit_rising_share": 0.0136
+  },
+  "R+P+S": {
+   "changed": 7888,
+   "changed_share": 0.3001,
+   "density_mean": 1.3012,
+   "density_vs_base": 0.0158,
+   "long_share": 0.0165,
+   "meaning": {
+    "by_type": {
+     "modality": {
+      "critical": 6419,
+      "missing": 593,
+      "uncertain": 1838
+     },
+     "named_entity": {
+      "critical": 3350,
+      "missing": 65,
+      "uncertain": 2567
+     },
+     "negation": {
+      "critical": 4383,
+      "missing": 23,
+      "uncertain": 188
+     },
+     "number": {
+      "critical": 6854,
+      "missing": 1198,
+      "uncertain": 24
+     },
+     "question": {
+      "critical": 736,
+      "missing": 369,
+      "uncertain": 14
+     },
+     "suggestion": {
+      "critical": 351,
+      "missing": 3,
+      "uncertain": 342
+     },
+     "unit": {
+      "critical": 1015,
+      "missing": 437,
+      "uncertain": 6
+     }
+    },
+    "complete_share": 0.883677,
+    "conflicts": 10,
+    "critical": 23108,
+    "incomplete_sentences": 2099,
+    "missing": 2688,
+    "sentences": 26286,
+    "uncertain": 4979,
+    "untraced": 0
+   },
+   "meaning_changed": {
+    "by_type": {
+     "modality": {
+      "critical": 2992,
+      "missing": 146,
+      "uncertain": 1838
+     },
+     "named_entity": {
+      "critical": 2131,
+      "missing": 64,
+      "uncertain": 1378
+     },
+     "negation": {
+      "critical": 1438,
+      "missing": 7,
+      "uncertain": 42
+     },
+     "number": {
+      "critical": 2201,
+      "missing": 409,
+      "uncertain": 8
+     },
+     "question": {
+      "critical": 141,
+      "missing": 59,
+      "uncertain": 6
+     },
+     "suggestion": {
+      "critical": 58,
+      "missing": 2,
+      "uncertain": 53
+     },
+     "unit": {
+      "critical": 363,
+      "missing": 144,
+      "uncertain": 3
+     }
+    },
+    "complete_share": 0.910875,
+    "conflicts": 1,
+    "critical": 9324,
+    "incomplete_sentences": 632,
+    "missing": 831,
+    "sentences": 7888,
+    "uncertain": 3328,
+    "untraced": 0
+   },
+   "pack_rows": {
+    "clock_rows": 16,
+    "clock_spans": 8,
+    "letters": 6618,
+    "modality": 8867,
+    "spelled_words": 1216
+   },
+   "predicted_wrist_changed": 0.0649,
+   "predicted_wrist_changed_units": -0.0467,
+   "predicted_wrist_raw_pooled": 0.0195,
+   "predicted_wrist_raw_pooled_units": -0.014,
+   "ratio_max": 26.2,
+   "ratio_p95": 1.4423,
+   "regressions": 0,
+   "rising_share": 0.0503,
+   "seconds_added_where_changed": 1.0598,
+   "unit_density_mean": 1.2741,
+   "unit_density_vs_base": -0.0113,
+   "unit_rising_share": 0.0153
+  }
+ },
+ "kind": "meaning-pack-read-derivation",
+ "letters": {
+  "base_lexical_plan_weight_median": 0.5417,
+  "letter_weight": {
+   "3": 0.54,
+   "4": 0.48,
+   "5": 0.41,
+   "between": 0.04167
+  },
+  "planned_letter_over_sign": {
+   "3": 0.9969,
+   "4": 0.8861,
+   "5": 0.7569
+  },
+  "realised_letters_per_second": {
+   "p10": 1.262,
+   "p50": 2.4,
+   "p90": 3.429
+  },
+  "spelled_sentences": 1000
+ },
+ "sentences": 26286,
+ "source": {
+  "by_component": {
+   "c02": 26806,
+   "c04": 398
+  },
+  "components": [
+   "c02",
+   "c04"
+  ],
+  "csv_key": "acquisition/2026-10-17-v1/how2sign-public/how2sign_realigned_train.csv",
+  "csv_rows": 31165,
+  "csv_sha256": "67a8f4fb6dc066f38006b89ac84c27a4b05d7fa07d5e6952f997042724d7a847",
+  "distinct_traced": 26286,
+  "note": "How2Sign realigned train CSV, signers c02 and c04 (text only; no instrument)",
+  "rows_kept": 27204
+ }
+}
