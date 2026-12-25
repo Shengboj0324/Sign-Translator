@@ -321,8 +321,8 @@ def fake_composition(mp, calls):
 
     def compose_at(b, res, states, words, frames, *, margin, sample_id):
         calls.append((tuple(words), frames, margin))
-        return FakeState(words, frames), dict(frames=frames, fit="fitted")
-    mp.setattr(TVR, "compose_at", compose_at)
+        return FakeState(words, frames), dict(frames=frames, fit="fitted", cores=[frames], windows=[7])
+    mp.setattr(X, "compose_at", compose_at)
     mp.setattr(CV2, "finger_filter_state", lambda st, hz, order: FakeState(st.words, len(st.timestamps), True))
     mp.setattr(S, "blank_of", lambda template, frames: FakeState([], frames))
 
@@ -335,6 +335,18 @@ def test_compose_forms_filters_every_form_and_shares_equal_frames(monkeypatch):
     assert out[X.BASE][0] is out[X.CAP_ONLY][0] and out[X.ARM][0] is out[X.FLOOR_ONLY][0] and out[X.BASE][0] is not out[X.ARM][0]
     assert all(out[f][0].filtered for f in X.FORMS) and len(out[X.ARM][0].timestamps) == 120
     assert sorted(calls) == [(("go",), 100, .1), (("go",), 120, .1)] and rec[X.BASE][1]["empty"] and not out[X.BASE][1].words
+    assert rec[X.ARM][0]["cores"] == [120] and rec[X.ARM][0]["windows"] == [7] and rec[X.BASE][1]["cores"] == rec[X.BASE][1]["windows"] == []
+
+
+def test_the_reads_compose_at_records_the_rendered_cores_and_windows(monkeypatch):
+    import round15_stage2 as r2
+    import round20_lib
+    parts = dict(cores=[FakeState(["go"], 11), FakeState(["home"], 13)])
+    monkeypatch.setattr(round20_lib, "cached_material", lambda job, states, cores, rule: dict(parts=parts))
+    monkeypatch.setattr(r2, "render_form", lambda material, job, ref, model, **kw: (FakeState(job["words"], round(ref * 24)),
+                                                                                       dict(frames=round(ref * 24), fit="fitted", cores=[20, 30])))
+    st, fp = X.compose_at(BUNDLE, RES, {}, ["go", "home"], 60, margin=.1, sample_id="x")
+    assert fp == dict(frames=60, fit="fitted", cores=[20, 30], windows=[11, 13]) and len(st.timestamps) == 60
 
 
 # ---- entries, caches -----------------------------------------------------------------------------------------------------------
@@ -412,7 +424,7 @@ def test_the_sampling_path_change_refuses_the_plan(monkeypatch):
 def plan_for():
     return dict(kind="timing-floor-cap-read-plan", smoke=False, base="official", base_options=["--core-margin", "0.1"], finger=[5.0, 4],
                 forms=list(X.FORMS), caches={str(k): dict(stacked=f"{k:064d}"[-64:], timed=X.TIMED_CACHES[k]) for k in X.DRAWS},
-                draws=list(X.DRAWS), sets={s: X.pin_of(s)[1] for s in X.STRATA}, _sha256="P")
+                draws=list(X.DRAWS), sets={s: X.pin_of(s)[1] for s in X.STRATA}, preconditions=dict(length=dict(passes=True)), _sha256="P")
 
 
 def shard_for(k, entries, plan, **kw):
@@ -421,7 +433,8 @@ def shard_for(k, entries, plan, **kw):
         t = dict(own=.3, deranged=.2, blank_own=.2, tokens=10, hypothesis="h", recall=.5, recall_mismatched=.1, wrist={})
         forms = {}
         for f in X.FORMS:
-            x = dict(t, frames=s["frames"][f], words=s["words"], fit="fitted")
+            x = dict(t, frames=s["frames"][f], words=s["words"], fit="fitted", windows=list(s["cores"]),
+                     cores=TFL.plan_cores(s["weights"], s["gap_ratio"], s["frames"][f]) if s["words"] else [])
             src = X.copy_source(s, f)
             if src:
                 x["copied_from"] = src
@@ -545,11 +558,12 @@ def test_non_inferiority_adopts_and_superiority_is_reported():
 
 @pytest.mark.parametrize("kw,check", [
     (dict(spot=-.3), "spotting_guard"), (dict(spec=-.2), "sentence_specific"), (dict(bleu_bad=True), "bleu_guard"), (dict(wrist=.5), "wrist_floor"),
-    (dict(changed_delta=-.1), "changed_subset"), (dict(long=2), "length_guard"),
+    (dict(changed_delta=-.2), "changed_subset"),
 ])
-def test_each_guard_alone_blocks_adoption(kw, check):
-    o = decide(delta=.01, **kw)
-    assert o["primary"]["checks"][check] is False and not o["adopted"]
+def test_each_guard_alone_blocks_adoption_and_superiority(kw, check):
+    o = decide(delta=.05, **kw)
+    assert o["primary"]["checks"][check] is False and not o["adopted"] and o["primary"]["superior"] is False
+    assert "length_guard" not in o["primary"]["checks"] and o["preconditions_met_before_reading"]["length_on_the_read"]["passes"]
     assert all(v for c, v in o["primary"]["checks"].items() if c != check), o["primary"]["checks"]
 
 
@@ -561,6 +575,48 @@ def test_the_changed_subset_reads_both_strata_and_the_capped_stratum_is_report_o
     assert o["primary"]["checks"]["non_inferior"] and "raw_own" in sub and "raw_blank" in sub and "raw_own" in o["primary"]
     assert o["report_only"]["capped: B+F+Vt* against B+F+Vt"]["sentences"] == N_CAP and o["subsets"]["cap_binds"] == N_CAP
     assert decide(delta=0., changed_delta=-.02)["primary"]["checks"]["changed_subset"]
+
+
+def test_the_length_precondition_refuses_before_any_read(monkeypatch):
+    def rec(f0, fv, fa):
+        return dict(official=dict(frames=f0), frames={X.BASE: fv, X.ARM: fa, X.FLOOR_ONLY: fa, X.CAP_ONLY: fv})
+    ok = [rec(100, 100, 100)] * 199 + [rec(100, 250, 120)]
+    assert X.length_precondition(ok)["passes"] and X.check_precondition(ok)["arm"] == 0.
+    assert X.length_precondition([rec(100, 250, 210)] + [rec(100, 100, 100)] * 199)["passes"]            # 0.5%, as RC0's: allowed
+    bad = [rec(100, 100, 210)] + [rec(100, 100, 100)] * 199                                                # T* 0.5%, RC0 0%
+    with pytest.raises(SystemExit, match="length precondition"):
+        X.check_precondition(bad)
+    monkeypatch.setattr(TVR, "sampling_path_misses", lambda root=None: [])
+    monkeypatch.setattr(M, "gates", lambda store: (None, None, dict(fix_targets_sha256="u")))
+    monkeypatch.setattr(X, "stored_caches", lambda store, draws: {})
+    monkeypatch.setattr(X, "natural_timing", lambda store: bad)
+    with pytest.raises(SystemExit, match="length precondition"):
+        X.make_plan(None)
+    assert X.make_plan(None, smoke=True)["preconditions"] is None
+    monkeypatch.setattr(X, "natural_timing", lambda store: ok)
+    assert X.make_plan(None)["preconditions"]["length"]["passes"]
+    with pytest.raises(SystemExit, match="length precondition"):
+        decide(long=2)
+
+
+def test_the_changed_subset_reports_raw_own_and_blank_by_direction_and_says_when_the_blank_carries_it():
+    o = decide(delta=-.005)
+    r = o["changed_subset_raw"]
+    assert r["floor_lengthened"]["sentences"] + r["cap_shortened"]["sentences"] == o["primary"]["changed_subset"]["sentences"]
+    assert r["cap_shortened"]["sentences"] == 0 and "raw_own" in r["floor_lengthened"] and not r["rests_on_blank"]
+    o = decide(delta=0., blank_shift=-.03)                               # own unchanged, blank 0.04 lower: the margin rests on the blank
+    assert o["adopted"] and o["changed_subset_raw"]["rests_on_blank"] and "rests partly on the blank" in o["outcome"]
+    assert o["changed_subset_raw"]["excess"] == pytest.approx(.04, abs=.002)
+    o = decide(delta=.05)
+    assert "superior on the duration-matched margin" in o["outcome"]
+
+
+def test_the_floor_check_catches_an_unfloored_record_even_when_the_rule_is_patched(monkeypatch):
+    text = next(r["text"] for r in RECORDS if (lambda t: t["frames"][X.FLOOR_ONLY] != t["frames"][X.BASE] and len(t["words"]) > 1)(
+        X.timing_record(r["text"], RES, BUNDLE)))
+    monkeypatch.setattr(TFL, "floored_frames", lambda w, g, c, base, *a, **k: base)
+    rec = X.timing_record(text, RES, BUNDLE)
+    assert X.check_timing(rec) == [f"{X.ARM}: a core below its floor"]
 
 
 def test_the_length_guard_counts_the_natural_set_against_rc0():
@@ -664,7 +720,17 @@ MUTANTS = [
     ('    sub["passes"] = bool(sub["likelihood_margin"]["lower_adjusted"] > -CHANGED_MARGIN)', '    sub["passes"] = True'),
     ('    sub = margin_only(shards, records, *DECISION, idx["changed"], boot=boot)', '    sub = margin_only(shards, records, *DECISION, idx["natural"], boot=boot)'),
     ('                passes=bool(share[ARM] <= LONG_SHARE_MAX and share[ARM] <= share[BASE]))', '                passes=True)'),
-    ('    checks = dict(primary["checks"], changed_subset=sub["passes"], length_guard=long["passes"])', '    checks = dict(primary["checks"], changed_subset=sub["passes"])'),
+    ('    if not (long["passes"] and ((plan.get("preconditions") or {}).get("length") or {}).get("passes")):', '    if False:'),
+    ('                passes=bool(arm <= LONG_SHARE_MAX and arm <= base))', '                passes=True)'),
+    ('    preconditions = None if smoke else dict(length=check_precondition(natural_timing(store)))', '    preconditions = None'),
+    ('                superior=bool(all(checks.values()) and lik["lower_adjusted"] > 0.), likelihood_margin=lik, sentence_specific=spec,',
+     '                superior=bool(True and lik["lower_adjusted"] > 0.), likelihood_margin=lik, sentence_specific=spec,'),
+    ('    primary = dict(primary, checks=checks, passes=all(checks.values()), superior=bool(all(checks.values()) and',
+     '    primary = dict(primary, checks=checks, passes=all(checks.values()), superior=bool(True and'),
+    ('        if any(c < k for c, k in zip(cores, TFL.floor_needs(rec["cores"]))):', '        if False:'),
+    ('            elif x.get("cores") != (TFL.plan_cores(want["weights"], want["gap_ratio"], x["frames"]) if want["words"] else []):', '            elif False:'),
+    ('            if x.get("windows") != list(want["cores"]):', '            if False:'),
+    ('                         rests_on_blank=bool(own - blank > BLANK_EXCESS),', '                         rests_on_blank=False,'),
     ('    adopted = primary["passes"]', '    adopted = primary["checks"]["non_inferior"]'),
     ('                changed=[i for i, r in enumerate(rows) if r["stratum"] == "changed" or (r["stratum"] == "natural" and fr(r, ARM) != fr(r, BASE))],',
      '                changed=[i for i, r in enumerate(rows) if r["stratum"] != "natural" or fr(r, ARM) != fr(r, BASE)],'),
@@ -713,9 +779,14 @@ def battery(mod) -> bool:
             o = decide(mod, delta=.01)
             assert o["adopted"] and o["primary"]["arm"] == "B+F+Vt*"
             for kw, check in ((dict(spot=-.3), "spotting_guard"), (dict(spec=-.2), "sentence_specific"), (dict(bleu_bad=True), "bleu_guard"),
-                              (dict(wrist=.5), "wrist_floor"), (dict(changed_delta=-.1), "changed_subset"), (dict(long=2), "length_guard")):
-                o = decide(mod, delta=.01, **kw)
-                assert not o["adopted"] and not o["primary"]["checks"][check], check
+                              (dict(wrist=.5), "wrist_floor"), (dict(changed_delta=-.2), "changed_subset")):
+                o = decide(mod, delta=.05, **kw)
+                assert not o["adopted"] and not o["primary"]["checks"][check] and o["primary"]["superior"] is False, check
+                assert o["report_only"]["natural: B+F+Vt+floor against B+F+Vt"]["superior"] is False or check == "changed_subset", check
+            assert refuses(lambda: decide(mod, long=2), "length precondition")
+            o = decide(mod, delta=0., blank_shift=-.03)
+            assert o["changed_subset_raw"]["rests_on_blank"] and "rests partly" in o["outcome"]
+            assert not decide(mod, delta=-.005)["changed_subset_raw"]["rests_on_blank"]
             o = decide(mod, delta=.01, changed_delta=-.1)
             assert o["primary"]["changed_subset"]["sentences"] == N_CH + N_NAT // 5
             assert not decide(mod, delta=-.2)["adopted"]
@@ -740,7 +811,8 @@ def battery(mod) -> bool:
             assert mod.control_rows(good, plan, entries, draw=201) == []
             changed = next(i for i, s in enumerate(entries["sentences"]) if X.star_changes(s))
             same = next(i for i, s in enumerate(entries["sentences"]) if not X.star_changes(s))
-            for change in (lambda b: b["rows"][changed]["forms"][X.ARM].__setitem__("frames", 33),
+            w = entries["sentences"][changed]
+            for change in (lambda b: b["rows"][changed]["forms"][X.ARM].update(frames=33, cores=TFL.plan_cores(w["weights"], w["gap_ratio"], 33)),
                            lambda b: b["rows"][0]["forms"][X.ARM].__setitem__("words", ["eat"]),
                            lambda b: b["rows"][same]["forms"][X.ARM].pop("copied_from"),
                            lambda b: b["rows"][same]["forms"][X.ARM].__setitem__("own", .9)):
@@ -754,7 +826,8 @@ def battery(mod) -> bool:
                     e2, sh = json.loads(json.dumps(entries)), json.loads(json.dumps(good))
                     for f in forms:
                         e2["sentences"][i]["frames"][f] += k
-                        sh["rows"][i]["forms"][f]["frames"] += k
+                        x, w = sh["rows"][i]["forms"][f], e2["sentences"][i]
+                        x.update(frames=x["frames"] + k, cores=TFL.plan_cores(w["weights"], w["gap_ratio"], x["frames"] + k) if w["words"] else [])
                     if all("rule's frames" in m or "V_t's frames" in m for m in X.check_timing(e2["sentences"][i])):
                         break
                 assert mod.control_rows(sh, plan, dict(e2, _sha256="E"), draw=201), (i, forms)
@@ -762,6 +835,27 @@ def battery(mod) -> bool:
             ss = [sent(100, 120, 120, 100), sent(300, 175, 300, 175), sent(100, 100, 100, 100)]
             assert [mod.copy_source(s, X.ARM) for s in ss] == [None, None, X.BASE]
             assert [mod.copy_source(s, X.CAP_ONLY) for s in ss] == [X.BASE, X.ARM, X.BASE]
+            def lrec(f0, fv, fa):
+                return dict(official=dict(frames=f0), frames={X.BASE: fv, X.ARM: fa, X.FLOOR_ONLY: fa, X.CAP_ONLY: fv})
+            bad = [lrec(100, 100, 210)] + [lrec(100, 100, 100)] * 199
+            assert not mod.length_precondition(bad)["passes"]
+            with pytest.MonkeyPatch.context() as mq:
+                mq.setattr(TVR, "sampling_path_misses", lambda root=None: [])
+                mq.setattr(M, "gates", lambda store: (None, None, dict(fix_targets_sha256="u")))
+                mq.setattr(mod, "stored_caches", lambda store, draws: {})
+                mq.setattr(mod, "natural_timing", lambda store: bad)
+                assert refuses(lambda: mod.make_plan(None), "length precondition")
+            sh = json.loads(json.dumps(good))
+            sh["rows"][changed]["forms"][X.ARM]["cores"] = [1] * len(sh["rows"][changed]["forms"][X.ARM]["cores"])
+            assert any("rendered cores" in m for m in mod.control_rows(sh, plan, entries, draw=201))
+            sh = json.loads(json.dumps(good))
+            sh["rows"][changed]["forms"][X.ARM]["windows"] = [1] * len(sh["rows"][changed]["forms"][X.ARM]["windows"])
+            assert any("core windows" in m for m in mod.control_rows(sh, plan, entries, draw=201))
+            text = next(r["text"] for r in RECORDS if (lambda t: t["frames"][X.FLOOR_ONLY] != t["frames"][X.BASE] and len(t["words"]) > 1)(
+                X.timing_record(r["text"], RES, BUNDLE)))
+            with pytest.MonkeyPatch.context() as mq:
+                mq.setattr(TFL, "floored_frames", lambda w, g, c, base, *a, **k: base)
+                assert mod.check_timing(mod.timing_record(text, RES, BUNDLE))
             from signtranslator.data.text_motion_dataset import DirectoryStore
             import tempfile
             with tempfile.TemporaryDirectory() as t:

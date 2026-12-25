@@ -9,7 +9,7 @@ Eval only: nothing trains. The only generation is the word cache of the 137 entr
 - **I053, over-expansion.** V_t keeps every official sign's plan scale. When the official plan is one light sign, the official form stretches that sign far past its isolated length, and V_t gives every added sign the same stretch. "Here's another one." goes from 25 to 129 frames. On How2Sign c02/c04 train text, V_t's frames over the official frames have a median of 1.13, p95 1.78, p99 2.94 and a maximum of 8.0 on the sentences V changes. 3.6% of those sentences run over 2× the official length.
 - **I054, compression.** The length is predicted from the English text alone: T = max(0.5, −0.083 + 0.3691 × normalised tokens). The sign-fitted plan divides it over the signs by weight, and nothing keeps a sign's core from being resampled far below its own length. Example: "tree" alone gets 12 frames, while TREE's core spans 25 frames (frames 12–36 of its 50-frame clip).
 
-**The question.** On fresh sentences no instrument has read, are RC0's words at T* non-inferior to RC0 on instrument v1's likelihood margin over each form's own blank, and do they keep every guard? The guards include the wrist floor and a new length guard. If everything passes, T* may replace V_t's timing in RC0.
+**The question.** On fresh sentences no instrument has read, are RC0's words at T* non-inferior to RC0 on instrument v1's likelihood margin over each form's own blank, and do they keep every guard? The guards include the wrist floor; a length precondition (no more sentences over twice the official length than RC0) is met before reading. If everything passes, T* may replace V_t's timing in RC0.
 
 ## 1. The rule T*
 
@@ -27,6 +27,7 @@ A form with no word is the blank: the cap only. A sign's core c_k is `compositio
 
 What T* guarantees, per sentence:
 - **The floor never raises density:** it only adds frames.
+- **The floor takes precedence over the cap: T* may exceed 1.75 × F0.** It does in 0.39% of train sentences and, text only, in 3 natural, 6 changed-stratum and 3 capped-stratum sentences.
 - **The cap removes only frames V_t added,** and never goes below the official length.
 - **No sign is squeezed below 0.365 of its own core; a single sign is not squeezed at all.** One caveat: the allocation is not monotone in F. F* is the smallest length that holds the floor, and F* + 1 may not hold it. The control checks F* itself.
 
@@ -54,7 +55,7 @@ Per-occurrence quantiles of continuous duration over the sign-fitted span (`timi
 
 Source: How2Sign train, signers c02 and c04 (18,289 records, every train record with a text). For each record, the real sentence's seconds (`continuous.seconds`) over its predicted seconds. Quantiles: p50 0.928, p90 1.500, **p95 1.746**, p99 2.608.
 
-**The declared ratio is the p95, 1.746, rounded to 1.75:** V_t may lengthen a sentence only as far as 19 in 20 real train sentences run over their prediction. No evaluation set is read: D20, C20, the rater draw and the reserve are How2Sign val records of c01, c03 and c05; FLORES, OpenASL and the timed read's sets are not touched.
+**The declared ratio is the p95, 1.746, rounded to 1.75:** V_t may lengthen a sentence only as far as 19 in 20 real train sentences run over their prediction. No evaluation set is read. The r10 manifest's How2Sign records are: train c02 17,945 and c04 344 (the only ones read); val c01 1,142, c03 1,627 and c05 327; test c00 92; heldout_official 3,019. D20, C20, the rater draw and the reserve are val records of c01, c03 and c05. FLORES, OpenASL and the timed read's sets are not touched. **The p95 is an in-sample residual:** these are the duration model's own fit records, almost all one signer (c02). On train text the cap binds on 0.79% of sentences.
 
 ### 1.3 What T* does on train text (text only, no instrument; 18,289 sentences)
 
@@ -76,6 +77,16 @@ Each column is one form's frames against RC0's (B+F+Vt), all on RC0's words. Den
   - "You can't lie to yourself.": 148 → 74;
   - the digit list "1 and 2, 3, …": 1,256 → 275.
 - **The cap raises density only on the 0.79% it shortens** (+0.002 pooled). **The floor lowers density everywhere it binds.** Net: T* lowers the mean density by 0.055 entries per second, so the cap does not re-create untimed V's wrist rise (+0.327 predicted for V on its changed sentences, section 1 of the timed rule).
+- **Alternatives, the same train text** (each changes one constant of T*):
+
+| Variant | Changes | Over 2× official: all / V-changed | Max ratio | Density vs RC0 | Predicted wrist | Seconds added where changed |
+|---|---:|---:|---:|---:|---:|---:|
+| **T\* (cap 1.75, floor 0.365)** | **20.5%** | **0.08% / 0.07%** | **2.38** | **−0.055** | **−0.068** | **+1.14** |
+| floor at the per-entry median 0.452 | 44.8% | 0.60% / 0.74% | 2.86 | −0.144 | −0.178 | +1.89 |
+| cap at p90 (1.50) | 21.0% | 0.08% / 0.07% | 2.38 | −0.054 | −0.066 | +1.09 |
+| cap at p99 (2.61) | 20.0% | 0.63% / 3.66% | 2.64 | −0.057 | −0.070 | +1.22 |
+
+- **When the choice criterion was fixed.** The medians (floor) and the p95 (cap) were chosen on 2026-12-25, after the train-text figures of the position-aware floor and of the p90, p95 and p99 caps had been seen, and before the dry run counted any OpenASL sentence. No OpenASL figure informed either constant. The table above was added at the review; it did not change the choice.
 - **What drives the floor:** light entries whose annotated weight is far below their generated core. The binding sign in the 3,460 train sentences the continuous floor (0.365, before section 1.4's single-sign floor) changes:
   - ONE 745 (weight 0.2 s, core 13 frames);
   - THAT 309;
@@ -87,6 +98,8 @@ Each column is one form's frames against RC0's (B+F+Vt), all on RC0's words. Den
 - **I054's example:** "tree" alone goes from 12 to 25 frames, its whole core, by the single-sign floor (section 1.4). The continuous floor alone would keep it at 12 (12/25 = 0.48 ≥ 0.365).
 
 ### 1.4 A single sign: its whole core
+
+**`SINGLE_FRACTION` 1.0 is a design choice, not a derived figure.** This rule's first version kept "tree" at 12 frames and said the ASLLRP single-sign median (0.475) did not support lengthening single words; the coordinator then asked for citation timing for one-sign inputs, and this section reverses that call by design. The evidence below is indirect, and the How2Sign figure is biased upward (a one-entry sentence also holds signs the selection does not cover).
 
 A form with exactly one selected entry is an isolated, citation-form utterance, not continuous signing, so the continuous compression of section 1.1 does not apply. Its one sign is floored at its whole sign-fitted core (`SINGLE_FRACTION` 1.0): the core of its generated clip, which is itself a citation production, is not squeezed. With one sign the plan has no transitions, so F* = max(F_cap, c_1).
 
@@ -161,7 +174,7 @@ All forms are RC0's words (candidate_v1's options: gate v1's free fixes on its t
 - pretrained text parts may have seen such captions (paired: both arms);
 - text only, no real form is read;
 - the changed and capped strata are selected subpopulations;
-- the length guard is text only, so its outcome on this set is already known (section 5).
+- the length precondition is text only, so it is known to hold before reading (section 5).
 
 ## 4. Draws and caches: two stored parts reused, one built
 
@@ -198,17 +211,19 @@ All forms are RC0's words (candidate_v1's options: gate v1's free fixes on its t
   - If all six of RC0's lie inside the pinned real-signer span, all six of T*'s must too.
   - Otherwise none may lie further outside.
   - On the timed read's set RC0 read raw pooled 1.658 and raw left 1.722, both outside the span (upper bounds 1.546 and 1.615).
-- **Length guard (new; natural):** B+F+Vt*'s share of sentences over **2× the official** frames must be at most **1%** and at most RC0's share.
-  - Text only, so the dry run already knows it: RC0 4 of 800 (0.50%), T* 1 of 800 (0.13%).
-  - It is declared so that no later rule change can lengthen sentences without the guard reading it.
+
+**The changed-subset guard is the real test; P1 is close to decorative.** 80% of the natural set is identical in both arms, so P1 is diluted fivefold: under the ×2 stress it still passes 0.855 of reads even when every changed sentence is −0.03 nats worse (section 6).
+
+**Precondition, met before reading (not a guard):** the length precondition. On the natural set, B+F+Vt*'s share of sentences over **2× the official** frames must be at most **1%** and at most RC0's share. It is text only. `inputs` (before any spend) and the plan refuse to start if it fails, and the verdict re-reads it on the stored frames (refused if it fails) and reports it under "preconditions met before reading". The dry run found RC0 4 of 800 (0.50%) and T* 1 of 800 (0.13%).
 
 **Adoption.**
 - **If P1 and every guard pass:** T* may replace V_t's timing in RC0. A configuration that switches it on must cite this verdict and needs its own review.
 - **Otherwise:** RC0 keeps V_t.
 
 **Report only, deciding nothing:**
-- superiority (P2): the same lower bound above 0;
-- **the raw own and raw blank differences** of the decision pair, on the natural set and on the changed subset (what each side of the margin did: a longer form lowers both, as the timed read's B+F+t against B showed, −0.040 and −0.039 nats);
+- superiority (P2), **on the duration-matched margin only**: the same lower bound above 0;
+- **the raw own and raw blank differences** of the decision pair, on the natural set and on the changed subset, the changed subset also split into floor-lengthened and cap-shortened sentences (what each side of the margin did: a longer form lowers both, as the timed read's B+F+t against B showed, −0.040 and −0.039 nats);
+- **declared now:** if on the changed subset raw blank's drop exceeds raw own's drop by more than **0.015 nats**, the outcome text states that the non-inferiority rests partly on the blank reading worse at the longer length. The duration-matched margin still decides; no raw-own guard is added;
 - on the changed subset: the floor alone and the cap alone against RC0;
 - on the capped stratum: T* and the cap alone against RC0;
 - on every sentence the cap binds: the cap alone;
@@ -222,6 +237,7 @@ All forms are RC0's words (candidate_v1's options: gate v1's free fixes on its t
 - a draw not final;
 - strata not 800, 300 and 100;
 - a stored plan other than the one this code makes then.
+- the length precondition failing on the plan or on the read's stored frames.
 
 **Void (a verdict is written, nothing is adopted, not retried):**
 - a control miss:
@@ -258,7 +274,8 @@ The draw SD is not shrunk (conservative). 20% of the sentence effect is shared w
   - The natural set alone gives 159 changed sentences: SE about 0.007.
   - At 458–459 the guard passes a harmless T* with probability ≥ 0.946 even if OpenASL's spread is twice the planning figure. That meets the ≥ 0.9 target at the declared −0.03 margin.
   - 600 buys 0.983 in that stress case, at 142 more sentences × 2 reads per draw.
-- **P1** passes with probability at least 0.997 at truth 0 in every cell: 80% of the natural set is identical in both arms, so its difference there is exactly 0.
+- **P1** passes with probability at least 0.997 at truth 0 in every cell: 80% of the natural set is identical in both arms, so its difference there is exactly 0. It passes 0.855 even at −0.03 on every changed sentence under ×2 stress, so it is close to decorative; the changed-subset guard is the real test.
+- **Independence simplifications.** The simulation draws the natural set and the changed subset independently. In the read they share the draw effect (the same 32 draws) and 159 sentences (the natural set's changed ones are in both), and its video layout is a planned one (a third of videos holding two sentences), not the sets' own. These simplifications only affect the joint pass rate of P1 and the changed guard. Every guard must pass on its own, so each guard's pass rate above is what matters, and those are simulated as the verdict decides them.
 - **The sentence-specific, spotting and BLEU guards** were not simulated. They passed the timed read's B+F+Vt against B with lower bounds +0.0040, −0.0022 and +0.020, on a comparison that moved V's words as well as the timing. Here the words do not move.
 - **The wrist floor** is not simulated: it compares means over 25,600 natural-set reads.
   - Text only, T* lowers the natural set's mean density from 1.2539 to 1.2003 entries per second (−0.054).
@@ -271,7 +288,7 @@ The draw SD is not shrunk (conservative). 20% of the sentence effect is shared w
 
 **Smoke first, per pod.** Nothing decides on it.
 1. a10's stored D20 composition reproduced by this read's engine.
-2. Every form on the first 5 How2Sign c02 train sentences T* changes, on draw 201's stacked and timed caches plus a 4-sample extra cache under `smoke/`: the declared three-part path.
+2. Every form on 7 How2Sign c02 train sentences (the first 5 T* changes, the first where the cap binds, the first single-sign one T* changes), on draw 201's stacked and timed caches plus a 4-sample extra cache under `smoke/`: the declared three-part path.
 
 **Preflight:**
 - the declared SHA;
@@ -298,7 +315,8 @@ The draw SD is not shrunk (conservative). 20% of the sentence effect is shared w
 - every stored cache index's SHA-256 (stacked and timed);
 - the sampling path's seven SHA-256s;
 - the three sets;
-- the guards' constants.
+- the guards' constants;
+- the length precondition, as met on the natural set.
 
 The verdict refuses unless the stored plan equals the plan this code makes then.
 
@@ -327,14 +345,15 @@ The verdict refuses unless the stored plan equals the plan this code makes then.
 | Wall time | about 12–15 h on five pods at $5.45/h (seven draws on pods 0–1) |
 | Verdict | CPU, under 3 h |
 
-**Commands, after the declaration** (from `~/.sign-translator-ops`; the bundle frozen at the declaring commit):
+**Commands, after the declaration** (from `~/.sign-translator-ops`; the bundle frozen at the declaring commit `<c>`, the same bundle on every command):
 
 ```
-GPU_STRICT=1 GPU="NVIDIA L40S" DISK=150 DCS="SECURE:" bash run_job_pod.sh tfc-smoke "TFC_PHASE=draws TFC_POD=0 SMOKE=1 bash runpod/fleet/timing_floor_cap_read.sh"
+bash make_bundle_at.sh <c> code-tfc-<c>.tgz
+BUNDLE=code-tfc-<c>.tgz GPU_STRICT=1 GPU="NVIDIA L40S" DISK=150 DCS="SECURE:" bash run_job_pod.sh tfc-smoke "TFC_PHASE=draws TFC_POD=0 SMOKE=1 bash runpod/fleet/timing_floor_cap_read.sh"
 for p in 0 1 2 3 4; do   # five L40S, $5.45/h, no other project pod running
-  GPU_STRICT=1 GPU="NVIDIA L40S" DISK=150 DCS="SECURE:" bash run_job_pod.sh tfc-p$p "TFC_PHASE=draws TFC_POD=$p TFC_DECLARED=<sha256> bash runpod/fleet/timing_floor_cap_read.sh" &
+  BUNDLE=code-tfc-<c>.tgz GPU_STRICT=1 GPU="NVIDIA L40S" DISK=150 DCS="SECURE:" bash run_job_pod.sh tfc-p$p "TFC_PHASE=draws TFC_POD=$p TFC_DECLARED=<sha256> bash runpod/fleet/timing_floor_cap_read.sh" &
 done; wait
-CPU=8 DISK=50 bash run_job_pod.sh tfc-verdict "TFC_PHASE=verdict TFC_DECLARED=<sha256> bash runpod/fleet/timing_floor_cap_read.sh"
+BUNDLE=code-tfc-<c>.tgz CPU=8 DISK=50 bash run_job_pod.sh tfc-verdict "TFC_PHASE=verdict TFC_DECLARED=<sha256> bash runpod/fleet/timing_floor_cap_read.sh"
 ```
 
 **Keys:** under `acquisition/2026-10-17-v1/youtube-asl-v1/round20/timing-floor-cap-read/`.
@@ -353,7 +372,7 @@ CPU=8 DISK=50 bash run_job_pod.sh tfc-verdict "TFC_PHASE=verdict TFC_DECLARED=<s
 - **The single-sign floor's evidence is indirect.** How2Sign one-entry sentences contain unselected signs too, so their real length over-states the one sign's time; ASLLRP's 4 single-sign utterances (median 0.475) point the other way. Its effect on this read is small (1 natural sentence, 7 in the changed stratum).
 - **The floor adds +1.14 s where it binds, through light entries** (ONE, THAT, FIRST). The plan scales every sign to give one light sign its floor. A per-sign plan reweighting would add fewer seconds but changes the plan model, which is outside this rule.
 - **The floor's median is occurrence-weighted.** The median of per-entry medians is 0.452; frequent short function signs pull the pooled median down.
-- **The cap's p95 comes from How2Sign train,** almost all one signer (c02).
+- **The cap's p95 is an in-sample residual** of the duration model's own fit records, almost all one signer (c02); it binds on 0.79% of train.
 - **The timing-only planning figure comes from V_t's lengthening** (+1.2 s on V's sentences). T*'s changed sentences are other sentences; the ×2 stress column covers a wider spread.
 - **The capped stratum shares 97 of its 100 sentences' videos** with the other sets. It is report only and bootstrapped on its own videos.
 - **A sign's core is nominal:** the generated clip's frames at its listed seconds (float32 rounding could differ by a frame at an exact half).

@@ -137,7 +137,8 @@ BLEU_MARGIN = .50
 SPOT_FLOOR = -.02
 CHANGED_MARGIN = .03                                 # the changed-subset guard: the margin on every sentence T* changes (natural + changed)
 LONG_RATIO = 2.                                      # the length guard: frames over 2 x the official frames
-LONG_SHARE_MAX = .01                                 # ... in at most 1% of the natural set, and never in more of it than RC0
+LONG_SHARE_MAX = .01                                 # ... in at most 1% of the natural set, and never in more of it than RC0 (a precondition)
+BLANK_EXCESS = .015                                  # the outcome states it when raw blank's drop exceeds raw own's by more (changed subset)
 ALPHA = .025
 BOOT = 10000
 LIKELIHOOD_TOLERANCE = 1e-3
@@ -326,6 +327,22 @@ def cap_binds(rec: dict) -> bool:
     return rec["frames"][CAP_ONLY] != rec["frames"][BASE]
 
 
+def length_precondition(natural: list[dict]) -> dict:
+    """The declared precondition (rule section 5): on the natural set (text only), T*'s share of sentences over ``LONG_RATIO`` x the
+    official frames at most ``LONG_SHARE_MAX`` and at most RC0's. Checked before any spend (``inputs``) and in the plan."""
+    arm, base = long_share(natural, ARM), long_share(natural, BASE)
+    return dict(arm=round(arm, 4), base=round(base, 4), limit=LONG_SHARE_MAX, sentences=len(natural),
+                passes=bool(arm <= LONG_SHARE_MAX and arm <= base))
+
+
+def check_precondition(natural: list[dict]) -> dict:
+    out = length_precondition(natural)
+    if not out["passes"]:
+        raise SystemExit(f"the length precondition fails: T* runs over {LONG_RATIO:g}x the official length in {out['arm']} of the natural set "
+                         f"(RC0 {out['base']}, limit {LONG_SHARE_MAX}): the read does not start")
+    return out
+
+
 def long_share(recs: list[dict], form: str) -> float:
     """The share of sentences whose ``form`` frames exceed ``LONG_RATIO`` x the official frames."""
     return float(np.mean([r["frames"][form] > LONG_RATIO * r["official"]["frames"] for r in recs])) if recs else 0.
@@ -455,12 +472,34 @@ def run_inputs(args) -> int:
                 raise SystemExit(f"{key} stands with other bytes")
         elif args.upload_set:
             store.put(key, body)
+    res = resources(store)
+    b = S.bundle(store, res)
+    check_precondition([timing_record(r["text"], res, b) for r in json.loads(sets["natural"])["records"]])
     Path(args.set_file).write_bytes(sets["natural"])
     print(json.dumps(dict(inputs="clear", code_digest=code_digest(), sets={s: pin_of(s)[1][:8] for s in STRATA})), flush=True)
     return 0
 
 
 # ---- composition and reads ---------------------------------------------------------------------------------------------------
+
+def compose_at(b: dict, res: dict, states: dict, words, frames: int, *, margin: float, sample_id: str):
+    """``timed_vocab_read.compose_at`` (the stacked read's engine at exactly ``frames`` frames), recording the rendered plan's core frames
+    (``cores``) and the core windows it resampled (``windows``: each cached sample's sign-fitted core, in frames)."""
+    from functools import partial
+    import round15_stage2 as r2
+    from round20_lib import cached_material
+    from signtranslator.generation.compositional import CORE_RULE
+    planned = r2.plan_words(list(words), b["plan_model"], res["vocab"])
+    job = dict(mode="core_crossfade", words=list(words), generate=planned["generate"], targets=planned["targets"],
+               weights=planned["weights"], block="matched")
+    cores = partial(r2.sign_core, fractions=b["fractions"], margin=margin, tighten=False)
+    material = cached_material(job, states, cores=cores, rule=dict(CORE_RULE, margin=margin))
+    state, fp = r2.render_form(material, job, frames / TVL.FPS, b["model"], timing="sign-fitted", total_fit="pad", sample_id=sample_id)
+    if fp["frames"] != frames or len(state.timestamps) != frames:
+        raise SystemExit(f"composed {fp['frames']} frames, not the planned {frames}")
+    return state, dict(frames=fp["frames"], fit=fp["fit"], cores=[int(x) for x in fp["cores"]],
+                       windows=[len(c.timestamps) for c in material["parts"]["cores"]])
+
 
 def compose_forms(b: dict, res: dict, states: dict, sentences: list[dict], plan: dict, template) -> tuple[dict, dict]:
     """({form: [state per sentence]}, {form: [record per sentence]}): RC0's words at each form's recorded frames (``compose_at``), the
@@ -475,10 +514,10 @@ def compose_forms(b: dict, res: dict, states: dict, sentences: list[dict], plan:
             frames = s["frames"][f]
             if frames not in done:
                 if s["words"]:
-                    st, fp = TV.compose_at(b, res, states, s["words"], frames, margin=margin, sample_id=f"round15-eval-{S.VARIANT}@predicted:{i}")
+                    st, fp = compose_at(b, res, states, s["words"], frames, margin=margin, sample_id=f"round15-eval-{S.VARIANT}@predicted:{i}")
                     st = finger_filter_state(st, hz, order=order)
                 else:
-                    st, fp = S.blank_of(template, frames), dict(frames=frames, fit="empty")
+                    st, fp = S.blank_of(template, frames), dict(frames=frames, fit="empty", cores=[], windows=[])
                 done[frames] = (st, fp)
             st, fp = done[frames]
             out[f].append(st)
@@ -517,15 +556,25 @@ def fill_copies(reads: dict, sentences: list[dict]) -> dict:
 # ---- entries, caches, plan ---------------------------------------------------------------------------------------------------
 
 def smoke_texts(res: dict, b: dict) -> list[dict]:
-    """The smoke's sentences: the first ``SMOKE_SENTENCES`` How2Sign c02 train records, in manifest order, whose T* frames are not RC0's
-    (no evaluation set)."""
-    out = []
+    """The smoke's sentences, How2Sign c02 train records in manifest order (no evaluation set): the first ``SMOKE_SENTENCES`` whose T*
+    frames are not RC0's, then the first where the cap binds and the first single-sign one T* changes (each once)."""
+    first, cap, single = [], None, None
     for r in res["manifest"]["records"]:
         if r.get("corpus") == G.H2S and r.get("partition") == "train" and r.get("signer_component") == "c02" and r.get("text"):
-            if star_changes(timing_record(r["text"], res, b)):
-                out.append(dict(id=f"smoke-{r['sign']}", text=r["text"]))
-                if len(out) == SMOKE_SENTENCES:
-                    break
+            rec = timing_record(r["text"], res, b)
+            item = dict(id=f"smoke-{r['sign']}", text=r["text"])
+            if star_changes(rec) and len(first) < SMOKE_SENTENCES:
+                first.append(item)
+            if cap is None and cap_binds(rec):
+                cap = item
+            if single is None and len(rec["words"]) == 1 and star_changes(rec):
+                single = item
+            if len(first) == SMOKE_SENTENCES and cap and single:
+                break
+    out = []
+    for item in first + [cap, single]:
+        if item is not None and item not in out:
+            out.append(item)
     return out
 
 
@@ -616,12 +665,21 @@ def stored_caches(store, draws) -> dict:
     return out
 
 
+def natural_timing(store) -> list[dict]:
+    """The natural set's timing records (text only), from the stored, pinned set."""
+    res = resources(store)
+    b = S.bundle(store, res)
+    check_bundle(b)
+    return [timing_record(r["text"], res, b) for r in load_records(store) if r["stratum"] == "natural"]
+
+
 def make_plan(store, *, smoke: bool = False) -> dict:
     import w2b_finger_read as W2B
     changed = TV.sampling_path_misses()
     if changed:
         raise SystemExit(f"{changed[0]} is not the sampling code the stored caches were made with: the reuse does not hold")
     c = rc0_config()
+    preconditions = None if smoke else dict(length=check_precondition(natural_timing(store)))
     _, _, union = M.gates(store)
     draws = [SMOKE_DRAW] if smoke else list(DRAWS)
     return dict(kind=f"{PROBE}-plan", smoke=smoke, base="official", base_options=W2B.ARMS["official"],
@@ -634,7 +692,8 @@ def make_plan(store, *, smoke: bool = False) -> dict:
                             core_margin=TFL.CORE_MARGIN, duration=list(S.DURATION_PIN), stage2_model=S.MODEL_SHA),
                 stacked_entries_sha256=STACKED_ENTRIES[1], timed_extra_sha256=TIMED_EXTRA[1], caches=stored_caches(store, draws),
                 sampling_path=dict(TV.SAMPLING_SHA), draws=draws, sets=None if smoke else {s: pin_of(s)[1] for s in STRATA},
-                changed_margin=CHANGED_MARGIN, long_ratio=LONG_RATIO, long_share_max=LONG_SHARE_MAX, nmm=False, meaning_guard=False)
+                changed_margin=CHANGED_MARGIN, long_ratio=LONG_RATIO, long_share_max=LONG_SHARE_MAX, preconditions=preconditions, nmm=False,
+                meaning_guard=False)
 
 
 def run_plan(args) -> int:
@@ -793,6 +852,10 @@ def control_rows(shard: dict, plan: dict, entries: dict, *, draw: int, smoke: bo
                 misses.append(f"{row['id']} {f}: other words than the entries list's")
             if x.get("frames") != want["frames"][f]:
                 misses.append(f"{row['id']} {f}: not at the entries list's frames")
+            elif x.get("cores") != (TFL.plan_cores(want["weights"], want["gap_ratio"], x["frames"]) if want["words"] else []):
+                misses.append(f"{row['id']} {f}: the rendered cores are not the plan's")
+            if x.get("windows") != list(want["cores"]):
+                misses.append(f"{row['id']} {f}: the resampled core windows are not the recorded cores")
         for f in FORMS:
             src = copy_source(want, f)
             if x_copied(forms[f]) != src:
@@ -1014,7 +1077,7 @@ def verdict(plan: dict, shards: dict, controls: dict, records: list[dict], set_c
                plan_sha256=plan.get("_sha256"),
                rule=dict(sha256=rule_sha256(), declared_sha256=declared, declared_utc=declared_time(), ni_margin=NI_MARGIN,
                          changed_margin=CHANGED_MARGIN, specific_margin=SPECIFIC_MARGIN, bleu_margin=BLEU_MARGIN, spotting_floor=SPOT_FLOOR,
-                         long_ratio=LONG_RATIO, long_share_max=LONG_SHARE_MAX, alpha_one_sided=ALPHA, bootstrap=boot, **rule_constants()))
+                         long_ratio=LONG_RATIO, long_share_max=LONG_SHARE_MAX, blank_excess=BLANK_EXCESS, alpha_one_sided=ALPHA, bootstrap=boot, **rule_constants()))
     void = void_reasons(plan, {k: shards[k] for k in present}, controls, records, entries_sha256=entries_sha256, extra_sha256=extra_sha256,
                         extra_keys=extra_keys)
     missing = [k for k in DRAWS if k not in present]
@@ -1031,10 +1094,19 @@ def verdict(plan: dict, shards: dict, controls: dict, records: list[dict], set_c
     sub = margin_only(shards, records, *DECISION, idx["changed"], boot=boot)
     sub["passes"] = bool(sub["likelihood_margin"]["lower_adjusted"] > -CHANGED_MARGIN)
     long = length_guard(shards, idx["natural"])
-    checks = dict(primary["checks"], changed_subset=sub["passes"], length_guard=long["passes"])
+    if not (long["passes"] and ((plan.get("preconditions") or {}).get("length") or {}).get("passes")):
+        raise SystemExit("the length precondition does not hold on the plan or on the read's frames: the read should not have started")
+    checks = dict(primary["checks"], changed_subset=sub["passes"])
     primary = dict(primary, checks=checks, passes=all(checks.values()), superior=bool(all(checks.values()) and
                                                                                      primary["likelihood_margin"]["lower_adjusted"] > 0.),
-                   changed_subset=sub, length_guard=long)
+                   changed_subset=sub)
+    lengthened = [i for i in idx["changed"] if shards[DRAWS[0]]["rows"][i]["forms"][ARM]["frames"] > shards[DRAWS[0]]["rows"][i]["forms"][BASE]["frames"]]
+    shortened = [i for i in idx["changed"] if shards[DRAWS[0]]["rows"][i]["forms"][ARM]["frames"] < shards[DRAWS[0]]["rows"][i]["forms"][BASE]["frames"]]
+    own, blank = sub["raw_own"]["difference"], sub["raw_blank"]["difference"]
+    blank_reading = dict(own_drop=round(-own, 6), blank_drop=round(-blank, 6), excess=round(own - blank, 6), limit=BLANK_EXCESS,
+                         rests_on_blank=bool(own - blank > BLANK_EXCESS),
+                         floor_lengthened=margin_only(shards, records, *DECISION, lengthened, boot=boot),
+                         cap_shortened=margin_only(shards, records, *DECISION, shortened, boot=boot))
     report = {"changed: B+F+Vt+floor against B+F+Vt (the floor alone)": margin_only(shards, records, FLOOR_ONLY, BASE, idx["changed"], boot=boot),
               "changed: B+F+Vt+cap against B+F+Vt (the cap alone)": margin_only(shards, records, CAP_ONLY, BASE, idx["changed"], boot=boot),
               "capped: B+F+Vt* against B+F+Vt": margin_only(shards, records, ARM, BASE, idx["capped"], boot=boot),
@@ -1044,14 +1116,18 @@ def verdict(plan: dict, shards: dict, controls: dict, records: list[dict], set_c
     rs = resamples_of(records, idx["natural"], boot)
     levels = {f: M.twoway(values(shards, f, "margin", idx["natural"]), rs, level=ALPHA) for f in FORMS}
     adopted = primary["passes"]
-    return dict(out, void=False, primary=primary, report_only=report,
+    return dict(out, void=False, primary=primary, report_only=report, changed_subset_raw=blank_reading,
+                preconditions_met_before_reading=dict(plan["preconditions"], length_on_the_read=long),
                 lengths={s: length_read(shards, i) for s, i in idx.items() if i},
                 subsets={s: len(i) for s, i in idx.items()},
                 headline=dict(difference=primary["likelihood_margin"], forms=levels, superiority_claimed=primary["superior"]), adopted=adopted,
                 estimand=("the pool-wide effect on fresh OpenASL captions (natural set); the changed-subset guard: the effect on captions T* "
                           "changes (natural and changed strata); the capped stratum: report only"),
-                outcome=("B+F+Vt* passes: T* may replace V_t's timing in RC0 (non-inferior" + (", superior" if primary["superior"] else "")
-                         + "); a configuration that switches it on must cite this verdict" if adopted
+                outcome=("B+F+Vt* passes: T* may replace V_t's timing in RC0 (non-inferior" + (", superior on the duration-matched margin"
+                                                                                                  if primary["superior"] else "")
+                         + ")" + ("; its non-inferiority rests partly on the blank reading worse at the longer length (on the changed subset raw "
+                                  f"blank's drop exceeds raw own's by more than {BLANK_EXCESS} nats)" if blank_reading["rests_on_blank"] else "")
+                         + "; a configuration that switches it on must cite this verdict" if adopted
                          else "B+F+Vt* fails: RC0 keeps V_t"))
 
 
@@ -1256,6 +1332,9 @@ def run_dry_run(args) -> int:
                changed_subset=sum(star_changes(r) for r in nat) + len(changed),
                changed_stratum_cap_binds=sum(cap_binds(r) for r in recs["changed"]),
                natural_long_share={f: round(long_share(nat, f), 4) for f in FORMS},
+               over_cap_by_floor={k: sum(r["frames"][ARM] > max(r["official"]["frames"], math.ceil(TFL.CAP_RATIO * r["official"]["frames"] - 1e-9))
+                                         for r in v) for k, v in recs.items()},
+               length_precondition=length_precondition(nat),
                natural_density={f: round(dn(f), 4) for f in FORMS},
                predicted_wrist_raw_pooled=round(W5_SLOPE * (dn(ARM) - dn(BASE)), 4),
                natural_empty=sum(1 for r in nat if not r["words"]),
