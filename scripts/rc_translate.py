@@ -1,7 +1,7 @@
 """Release candidate entry point: English text to an avatar video, with the official composition form and a record.
 
-    rc_translate.py "Thank you for your help." --out video.mp4
-    rc_translate.py translate "..." --out video.mp4 [--config configs/rc0/official.json] [--work-dir DIR]
+    rc_translate.py "Thank you for your help." --out video.mp4                  (RC0: --config rc0, the default)
+    rc_translate.py translate "..." --out video.mp4 [--config rc0|rc0-official|FILE] [--work-dir DIR]
     rc_translate.py translate --from-state STATE.npz --out video.mp4        (render a stored generated state)
     rc_translate.py build-bundle [--config ...] --out FILE                    (reads the store once)
     rc_translate.py verify [--config ...] --count N                           (rebuilds stored official states)
@@ -83,6 +83,24 @@ instead of falling back. Not switched on: the alias falls back to the official c
 plan only; F, V and the NMM layer are off) and the record's ``config.fallback``; the file named by its path is refused
 unless ``--allow-candidate``.
 
+**RC0 candidate v2** (``--config rc0-candidate-v2``, ``configs/rc0/candidate_v2.json``; ``--config rc0``, translate's
+default, names the same file): the timed vocabulary read's form B+F+Vt (reports/timed_vocab_rule.md) on the official base,
+every pin unchanged: ``finger_filter`` (F, as candidate v1), ``vocabulary_gate`` (V's words, as candidate v1: gate v1's free
+fixes and admitted entries, no spelling; the read's report-only modality arm is not part of it), ``timed_vocabulary`` (each
+added sign gets its own time: ``timed_form`` runs the read's own ``timed_vocab_read.timing_record`` and ``check_timing``,
+and the composition fills ``timed_vocabulary.timed_frames``' frames; ``timed_compose_check`` refuses unless the state is
+the read's ``compose_at``'s bit for bit) and the meaning guard on (v1; ``--meaning-guard v2`` opt-in). No NMM layer: the
+read's form had none (``--nmm`` stays an opt-in flag). It switches on only by ``timed_switch``: the stored verdict
+(``round20/timed-vocab-read/verdict.json``) read uncached from R2 only, its SHA-256 equal to ``TIMED_VERDICT_SHA256``, no
+void marker, the declared rule's, not void, ``adopted`` true with decision ``["B+F+Vt", "B"]``, under the pinned read plan
+(``TIMED_PLAN_*``) whose base, finger filter, gate, candidate words, timing rule and "no NMM" are this configuration's; the
+file itself pinned by ``CANDIDATE_V2_CONFIG_SHA256``. The pinned verdict of 2026-12-24 adopts B+F+Vt (non-inferior and
+superior), so ``rc0`` runs candidate v2; if the switch is off, ``rc0`` and ``rc0-candidate-v2`` fall back to the official
+configuration with the meaning guard (a message on stderr, ``config.fallback`` in the record), ``--require-switch`` exits
+non-zero instead, and the path is refused unless ``--allow-candidate``. The official configuration stays reachable as
+``--config rc0-official``; ``build-bundle`` and ``verify`` default to it. Candidate v1 is unchanged.
+``scripts/rc0_candidate_v2_check.py`` re-composes the read's train smoke sentences both ways and compares them.
+
 **Every request prints** the record's path, then the output (the video, else the state) and the meaning trace's summary
 beside it (``output_line``: ``COMPLETE``, ``UNCERTAIN`` or ``INCOMPLETE`` and the items missing; ``not traced`` when the
 guard is off). An incomplete translation is ``incomplete: true`` in the record; the renderer has no caption card
@@ -126,9 +144,18 @@ OFFICIAL_CONFIG_SHA256 = "96aecc9e8179b40bbb9361da9d70571053f2ebea8c50f15b7db9d3
 #: names ``--config`` takes besides a path; ``rc0-candidate`` runs only when the stacked verdict switches it on
 #: (``stacked_switch``), else falls back to the official configuration with a message
 CANDIDATE_V1 = ROOT / "configs" / "rc0" / "candidate_v1.json"
-CONFIG_ALIASES = {"rc0-official": DEFAULT_CONFIG, "rc0-candidate": CANDIDATE_V1}
+#: RC0 candidate v2 (official + F + V_t + the meaning guard): runs only when the timed vocabulary read's verdict switches
+#: it on (``timed_switch``), else falls back to the official configuration with the meaning guard
+CANDIDATE_V2 = ROOT / "configs" / "rc0" / "candidate_v2.json"
+#: ``rc0`` (translate's default): RC0 as it ships, i.e. candidate v2 when its switch is on, else its fallback
+RC0_ALIAS = "rc0"
+CONFIG_ALIASES = {"rc0-official": DEFAULT_CONFIG, "rc0-candidate": CANDIDATE_V1, "rc0-candidate-v2": CANDIDATE_V2,
+                  RC0_ALIAS: CANDIDATE_V2}
 #: the configuration's optional components (absent from official.json, so its canonical hash is unchanged)
 COMPONENTS = ("finger_filter", "vocabulary_gate", "meaning_guard", "nmm", "switch")
+#: candidate v2's further component (V_t's timing); with ``COMPONENTS``, every optional key a configuration may hold
+TIMED_COMPONENTS = ("timed_vocabulary",)
+ALL_COMPONENTS = COMPONENTS + TIMED_COMPONENTS
 #: W2(b)'s filters (``w2b_finger_read.FILTERS``; a test holds them equal): name -> (cutoff Hz, Butterworth order)
 FINGER_FILTERS = {"E": (5.0, 4), "W": (1.9, 1)}
 LEVER_COMPONENT = {"F": "finger_filter", "V": "vocabulary_gate"}   # the stacked read's composed levers -> component
@@ -144,6 +171,22 @@ STACKED_RULE_SHA256 = "0477f8878332c9a8463f628f47ed772c08321bab871a8591316042951
 #: declared wrist-speed floor), so the candidate never switches on: ``--config rc0-candidate`` falls back to the official
 #: configuration with the meaning guard. A new verdict needs a new declared read and a new pin here.
 STACKED_VERDICT_SHA256 = "875f615f89f34b7da3cc478f073f3a4f44b0a38a8152fc77d1508e06fede1080"
+#: the canonical SHA-256 of configs/rc0/candidate_v2.json: an edited v2 file is never switched on
+CANDIDATE_V2_CONFIG_SHA256 = "b142e5a446517d6e0359f2c2374f421d9546fa55536e18137cfe7c1c3b5d3772"
+#: the timed vocabulary read's verdict, pinned in code (timed_vocab_read.PREFIX, reports/timed_vocab_rule.md)
+TIMED_VERDICT_KEY = "acquisition/2026-10-17-v1/youtube-asl-v1/round20/timed-vocab-read/verdict.json"
+TIMED_VERDICT_KIND = "timed-vocab-read-verdict"
+TIMED_RULE_SHA256 = "404022ca9a13fba58bbb5d20feda4a64ca557af7bad91ec4d248e99b1d1679fc"
+#: the stored verdict's SHA-256 (2026-12-24: void false, adopted true, decision ["B+F+Vt", "B"], non-inferior and
+#: superior), so candidate v2 switches on. A new verdict needs a new declared read and a new pin here.
+TIMED_VERDICT_SHA256 = "09c0d858f26a6bd4b19ae29f4818468ad966333d3baf93d88f8f672ee790f1d8"
+TIMED_DECISION = ("B+F+Vt", "B")
+#: the read's plan (the verdict's ``plan_sha256``): its base, finger filter, gate v1, timing rule and "no NMM" are what
+#: candidate v2 must equal
+TIMED_PLAN_KEY = "acquisition/2026-10-17-v1/youtube-asl-v1/round20/timed-vocab-read/inputs/plan.json"
+TIMED_PLAN_SHA256 = "8073cf22f8749eeb5363ad11de4efa3efc13b220ad49c4e85752767c31c64668"
+TIMED_RULE_NAME = "timed_vocabulary.timed_frames"
+TIMED_MODULE = "signtranslator/generation/timed_vocabulary.py"
 #: the stores the switch may read the verdict from (``--store``): R2 only, never a local directory or a cached copy
 SWITCH_STORES = ("r2",)
 CONSENSUS_BODY = (0, 1, 2, 3, 4, 5, 6, 27)                     # scripts/phase3/lever23.py: arm chain, each hand's wrist point
@@ -185,10 +228,10 @@ def _pin(name, d, fields) -> list[str]:
 
 
 def component_errors(c: dict) -> list[str]:
-    """Problems with the optional components (``COMPONENTS``): each names its provenance (a stored verdict's key and
+    """Problems with the optional components (``ALL_COMPONENTS``): each names its provenance (a stored verdict's key and
     SHA-256, or a module version); the official configuration has none of them."""
     errors = []
-    present = [k for k in COMPONENTS if k in c]
+    present = [k for k in ALL_COMPONENTS if k in c]
     if present and c.get("status") != "candidate":
         errors.append(f"{present}: components run only in a configuration whose status is candidate")
     if "finger_filter" in c:
@@ -213,6 +256,11 @@ def component_errors(c: dict) -> list[str]:
         errors += _pin("meaning_guard", c["meaning_guard"], dict(on="bool", version="text", module="text", merged="sha1"))
     if "nmm" in c:
         errors += _pin("nmm", c["nmm"], dict(on="bool", version="text", parameters_sha256="sha", module="text", report="text"))
+    if is_timed(c):
+        return errors + timed_component_errors(c)
+    if "timed_vocabulary" in c:
+        errors.append("timed_vocabulary is the timed vocabulary read's lever: it needs that read's switch "
+                      f"(switch.kind {TIMED_VERDICT_KIND})")
     if "switch" in c:
         s = c["switch"]
         errors += _pin("switch", s, dict(verdict_key="key", kind="text", declared_rule_sha256="sha", base="text",
@@ -239,11 +287,67 @@ def component_errors(c: dict) -> list[str]:
     return errors
 
 
+def is_timed(c) -> bool:
+    """A configuration switched by the timed vocabulary read (candidate v2), not by the stacked read (candidate v1)."""
+    return isinstance(c, dict) and isinstance(c.get("switch"), dict) and c["switch"].get("kind") == TIMED_VERDICT_KIND
+
+
+def timed_component_errors(c: dict) -> list[str]:
+    """Candidate v2's components: the timed read's form B+F+Vt on the official base, i.e. exactly F (``finger_filter``),
+    V's words (``vocabulary_gate``) and their timing (``timed_vocabulary``), with the meaning guard allowed (it reads the
+    plan only) and no NMM layer or draw consensus (the read's plan has neither). Its switch names the read's verdict and
+    its decision."""
+    errors = []
+    s = c["switch"]
+    errors += _pin("switch", s, dict(verdict_key="key", kind="text", declared_rule_sha256="sha", base="text",
+                                     decision="decision"))
+    if s.get("decision") != list(TIMED_DECISION):
+        errors.append(f"switch.decision: {list(TIMED_DECISION)} (the timed read's decision arm against the official form)")
+    if s.get("base") != "official":
+        errors.append("switch.base: official (the timed read's base is the official form)")
+    missing = [k for k in ("finger_filter", "vocabulary_gate", "timed_vocabulary") if k not in c]
+    if missing:
+        errors.append(f"the timed read's form B+F+Vt is F, V's words and their timing together (missing {missing})")
+    if "nmm" in c:
+        errors.append("nmm: the timed read's form has no NMM layer (its plan: nmm false); --nmm stays an opt-in flag")
+    if c.get("draw_consensus") is not None:
+        errors.append("switch: draw consensus is not part of the timed read's form")
+    t = c.get("timed_vocabulary")
+    if t is not None:
+        if not isinstance(t, dict) or set(t) != {"rule", "module", "empty_density", "read_plan"}:
+            errors.append("timed_vocabulary: exactly rule, module, empty_density and read_plan")
+        else:
+            if t["rule"] != TIMED_RULE_NAME or t["module"] != TIMED_MODULE:
+                errors.append(f"timed_vocabulary: rule {TIMED_RULE_NAME} in {TIMED_MODULE}")
+            d = t["empty_density"]
+            if not isinstance(d, (int, float)) or isinstance(d, bool) or not math.isfinite(d) or d <= 0:
+                errors.append("timed_vocabulary.empty_density: a positive finite number (entries per second)")
+            errors += _pin("timed_vocabulary.read_plan", t["read_plan"], dict(key="key", sha256="sha"))
+    f = c.get("finger_filter")
+    if isinstance(f, dict) and isinstance(f.get("verdict"), dict) and f["verdict"].get("base_arm") != s.get("base"):
+        errors.append("finger_filter.verdict.base_arm must be the switch's base")
+    return errors
+
+
 def component_code_errors(c: dict) -> list[str]:
     """The components' versions against the code here: a changed meaning trace or NMM layer refuses the configuration;
-    a switch must name the stacked verdict pinned in code (``STACKED_VERDICT_KEY``, kind, rule SHA-256)."""
+    a switch must name the stacked verdict pinned in code (``STACKED_VERDICT_KEY``, kind, rule SHA-256), or for candidate
+    v2 the timed vocabulary read's (``TIMED_VERDICT_*``), whose timing must be the code's (``timed_vocabulary``) and whose
+    read plan the pinned one (``TIMED_PLAN_*``)."""
     errors = []
-    if "switch" in c:
+    if is_timed(c):
+        s = c["switch"]
+        want = dict(verdict_key=TIMED_VERDICT_KEY, kind=TIMED_VERDICT_KIND, declared_rule_sha256=TIMED_RULE_SHA256)
+        wrong = sorted(k for k, x in want.items() if s[k] != x)
+        if wrong:
+            errors.append(f"switch: {wrong} differ from the timed vocabulary read's verdict pinned in code (TIMED_VERDICT_*)")
+        from signtranslator.generation.timed_vocabulary import EMPTY_DENSITY
+        t = c["timed_vocabulary"]
+        if t["empty_density"] != EMPTY_DENSITY:
+            errors.append(f"timed_vocabulary.empty_density {t['empty_density']}: the code here is {EMPTY_DENSITY}")
+        if t["read_plan"] != dict(key=TIMED_PLAN_KEY, sha256=TIMED_PLAN_SHA256):
+            errors.append("timed_vocabulary.read_plan: not the timed read's plan pinned in code (TIMED_PLAN_*)")
+    elif "switch" in c:
         s = c["switch"]
         want = dict(verdict_key=STACKED_VERDICT_KEY, kind=STACKED_VERDICT_KIND, declared_rule_sha256=STACKED_RULE_SHA256)
         wrong = sorted(k for k, x in want.items() if s[k] != x)
@@ -267,8 +371,8 @@ def config_errors(c) -> list[str]:
     errors = []
     top = {"kind", "schema_version", "name", "status", "description", "sources", "vocabulary", "stage2_model_sha256",
            "duration_model", "words", "composition", "draw_consensus", "avatar"}
-    if not top <= set(c) or not set(c) <= top | set(COMPONENTS):
-        errors.append(f"keys: missing {sorted(top - set(c))}, unknown {sorted(set(c) - top - set(COMPONENTS))}")
+    if not top <= set(c) or not set(c) <= top | set(ALL_COMPONENTS):
+        errors.append(f"keys: missing {sorted(top - set(c))}, unknown {sorted(set(c) - top - set(ALL_COMPONENTS))}")
         return errors
     errors += component_errors(c)
     if c["schema_version"] != 1:
@@ -456,15 +560,93 @@ def form_of(levers) -> str:
     return "+".join(["B"] + [x for x in CANDIDATE_LEVERS if x in set(levers)])
 
 
+def timed_switch(store, config: dict, store_spec: str = "r2") -> dict:
+    """Whether the stored timed vocabulary read's verdict switches candidate v2 on (reports/timed_vocab_rule.md).
+
+    Reads the verdict only for its identity (``kind``, ``declared_rule_sha256``), ``void``, ``adopted``, ``decision`` and
+    ``plan_sha256``, and the read's plan (pinned: ``TIMED_PLAN_*``) only for what the form is (base, decision, finger
+    filter, gate v1, the candidate whose words it read, the timing rule, no NMM, not a smoke); no score is read, returned
+    or printed. On only if: the configuration is the pinned candidate v2 (``CANDIDATE_V2_CONFIG_SHA256``) naming the
+    verdict pinned in code; the store is R2 (``SWITCH_STORES``), read straight (never a cached copy); no void marker
+    stands under the read's ``void/``; the verdict's SHA-256 is ``TIMED_VERDICT_SHA256``; it is the declared read's, not
+    void, adopted, with decision ``TIMED_DECISION``; and the plan it names is the pinned plan, whose form is this
+    configuration's. Returns ``{on, reason, key, sha256, store, decision, plan_sha256}``."""
+    s = config["switch"]
+    key = s["verdict_key"]
+    out = dict(on=False, key=key, sha256=None, store=str(store_spec), decision=list(s["decision"]), plan_sha256=None)
+    if canonical_sha256(config) != CANDIDATE_V2_CONFIG_SHA256:
+        return dict(out, reason="the configuration is not the pinned candidate v2 (CANDIDATE_V2_CONFIG_SHA256)")
+    if (key, s["kind"], s["declared_rule_sha256"]) != (TIMED_VERDICT_KEY, TIMED_VERDICT_KIND, TIMED_RULE_SHA256):
+        return dict(out, reason="the switch does not name the timed vocabulary read's verdict pinned in code")
+    if str(store_spec) not in SWITCH_STORES:
+        return dict(out, reason=f"the switch reads the verdict only from {list(SWITCH_STORES)}, not --store {store_spec}")
+    store = getattr(store, "inner", store)          # never a cached copy: the stored object itself
+    prefix = key.rsplit("/", 1)[0]
+    if store.list(f"{prefix}/void/"):
+        return dict(out, reason=f"a void marker stands under {prefix}/void/: the timed vocabulary read is void")
+    if not store.exists(key):
+        return dict(out, reason="no timed vocabulary verdict is stored")
+    raw = store.get(key)
+    out["sha256"] = hashlib.sha256(raw).hexdigest()
+    if out["sha256"] != TIMED_VERDICT_SHA256:
+        return dict(out, reason="the stored timed vocabulary verdict is not the one pinned in code (TIMED_VERDICT_SHA256)")
+    try:
+        v = json.loads(raw)
+    except json.JSONDecodeError:
+        return dict(out, reason="the stored timed vocabulary verdict is not JSON")
+    if not isinstance(v, dict) or v.get("kind") != s["kind"] or v.get("declared_rule_sha256") != s["declared_rule_sha256"]:
+        return dict(out, reason="the stored object is not the declared timed vocabulary read's verdict")
+    if v.get("void") is not False:
+        return dict(out, reason="the timed vocabulary verdict is void: nothing is adopted, RC0 stays on the official form")
+    if v.get("adopted") is not True:
+        return dict(out, reason="the timed vocabulary verdict did not adopt B+F+Vt: RC0 stays on the official form")
+    if v.get("decision") != list(TIMED_DECISION) or s["decision"] != list(TIMED_DECISION):
+        return dict(out, reason=f"the timed vocabulary verdict's decision is not {list(TIMED_DECISION)}")
+    out["plan_sha256"] = v.get("plan_sha256")
+    pin = config["timed_vocabulary"]["read_plan"]
+    if v.get("plan_sha256") != pin["sha256"] or pin != dict(key=TIMED_PLAN_KEY, sha256=TIMED_PLAN_SHA256):
+        return dict(out, reason="the verdict was read under another plan than the one pinned in code (TIMED_PLAN_SHA256)")
+    if not store.exists(pin["key"]):
+        return dict(out, reason="the timed vocabulary read's plan is not stored")
+    raw = store.get(pin["key"])
+    if hashlib.sha256(raw).hexdigest() != pin["sha256"]:
+        return dict(out, reason="the stored plan is not the one pinned in code (TIMED_PLAN_SHA256)")
+    p = json.loads(raw)
+    f, g = config["finger_filter"], config["vocabulary_gate"]
+    want = dict(kind="timed-vocab-read-plan", smoke=False, base=s["base"], decision=list(TIMED_DECISION),
+                finger=[float(f["hz"]), int(f["order"])], candidate_sha256=CANDIDATE_CONFIG_SHA256, nmm=False,
+                gate=dict(key=g["key"], sha256=g["sha256"]),
+                timing=dict(rule=TIMED_RULE_NAME, empty_density=config["timed_vocabulary"]["empty_density"]))
+    got = dict({k: p.get(k) for k in ("kind", "smoke", "base", "decision", "finger", "candidate_sha256", "nmm")},
+               gate=(p.get("gates") or {}).get("v1"),
+               timing={k: (p.get("timing") or {}).get(k) for k in ("rule", "empty_density")})
+    differ = sorted(k for k in want if got[k] != want[k])
+    if differ:
+        return dict(out, reason=f"the timed read's form is not this configuration's: {differ} differ")
+    return dict(out, on=True, reason="the timed vocabulary verdict adopted B+F+Vt (non-inferior) against the official form")
+
+
+def config_switch(store, config: dict, store_spec: str = "r2") -> dict:
+    """The switch of a switched configuration: the timed read's for candidate v2, the stacked read's otherwise."""
+    return timed_switch(store, config, store_spec) if is_timed(config) else stacked_switch(store, config, store_spec)
+
+
+def pinned_candidate_sha256(config: dict) -> str:
+    """The canonical SHA-256 a switched configuration named by an alias must have."""
+    return CANDIDATE_V2_CONFIG_SHA256 if is_timed(config) else CANDIDATE_CONFIG_SHA256
+
+
 def load_switched(spec, *, allow_candidate: bool, store_factory, store_spec: str = "r2",
                   require_switch: bool = False) -> tuple[dict, str, dict | None, dict | None]:
     """(configuration, file SHA-256, switch, fallback) for ``translate``.
 
     A configuration without ``switch`` loads as ``load_config`` does. One with a switch runs as RC0's candidate only
-    when ``stacked_switch`` says on (no ``--allow-candidate`` needed). Otherwise: named by its alias (``--config
-    rc0-candidate``) it falls back to the official configuration, with a message on stderr and ``fallback`` in the
-    record; named by its path it is refused, unless ``--allow-candidate`` runs it as an unswitched candidate. A file
-    whose canonical hash is not ``CANDIDATE_CONFIG_SHA256`` (an edited candidate) is refused by its alias.
+    when its switch says on (``config_switch``: ``stacked_switch`` for candidate v1, ``timed_switch`` for candidate v2;
+    no ``--allow-candidate`` needed). Otherwise: named by its alias (``--config rc0-candidate``, ``rc0-candidate-v2`` or
+    ``rc0``) it falls back to the official configuration, with a message on stderr and ``fallback`` in the record; named
+    by its path it is refused, unless ``--allow-candidate`` runs it as an unswitched candidate. A file whose canonical
+    hash is not its pin (``CANDIDATE_CONFIG_SHA256``, ``CANDIDATE_V2_CONFIG_SHA256``: an edited candidate) is refused by
+    its alias.
     ``require_switch`` (``--require-switch``): stop with a non-zero exit instead of falling back or running unswitched."""
     path = config_path(spec)
     c, sha = load_config(path, allow_candidate=True)
@@ -474,22 +656,30 @@ def load_switched(spec, *, allow_candidate: bool, store_factory, store_spec: str
         if not allow_candidate:
             c, sha = load_config(path)
         return c, sha, None, None
-    if str(spec) in CONFIG_ALIASES and canonical_sha256(c) != CANDIDATE_CONFIG_SHA256:
-        raise SystemExit(f"{path} is not the pinned candidate configuration (CANDIDATE_CONFIG_SHA256): an edited "
+    if str(spec) in CONFIG_ALIASES and canonical_sha256(c) != pinned_candidate_sha256(c):
+        name = "CANDIDATE_V2_CONFIG_SHA256" if is_timed(c) else "CANDIDATE_CONFIG_SHA256"
+        raise SystemExit(f"{path} is not the pinned candidate configuration ({name}): an edited "
                          "candidate file is refused")
-    switch = stacked_switch(store_factory(), c, store_spec)
+    switch = config_switch(store_factory(), c, store_spec)
     if require_switch and not switch["on"]:
         raise SystemExit(f"--require-switch: {path} ({c['name']}) is not switched on: {switch['reason']}")
     if switch["on"] or allow_candidate:
         return c, sha, switch, None
     if str(spec) in CONFIG_ALIASES:
+        off = ("the finger filter and the timed vocabulary fixes are off" if is_timed(c) else
+               "the finger filter, the vocabulary fixes and the NMM layer are off")
         message = (f"{spec} ({c['name']}) is not switched on: {switch['reason']} ({switch['key']}). Falling back to the "
                    f"official configuration ({DEFAULT_CONFIG}); the meaning guard stays on (it reads the plan only), and "
-                   "the finger filter, the vocabulary fixes and the NMM layer are off.")
+                   f"{off}.")
         print(message, file=sys.stderr, flush=True)
         official, official_sha = load_config(DEFAULT_CONFIG)
         return official, official_sha, None, dict(requested=str(spec), requested_name=c["name"], requested_path=str(path),
                                                   requested_file_sha256=sha, switch=switch, message=message)
+    if is_timed(c):
+        raise SystemExit(f"{path} ({c['name']}) is a candidate switched on only by the timed vocabulary read's verdict, "
+                         f"which does not switch it on: {switch['reason']}; --config rc0 (or rc0-candidate-v2) falls back "
+                         "to the official configuration, or give --allow-candidate to run it as an unswitched candidate "
+                         "(the record says so)")
     raise SystemExit(f"{path} ({c['name']}) is a candidate switched on only by the stacked verdict, which does not switch "
                      f"it on: {switch['reason']}; --config rc0-candidate falls back to the official configuration, or "
                      "give --allow-candidate to run it as an unswitched candidate (the record says so)")
@@ -877,9 +1067,12 @@ def resolve_words(entries, bundle, config, store, work_dir: Path, *, missing: st
     return states, rows
 
 
-def compose(bundle: dict, config: dict, plan: dict, states: dict, text: str, *, sample_id: str):
+def compose(bundle: dict, config: dict, plan: dict, states: dict, text: str, *, sample_id: str, frames: int | None = None):
     """(state, frame plan, material rows) of the configured composition of a planned sentence: the path
-    ``round15_compose_eval.run`` takes for ``core_crossfade@predicted`` with a word cache."""
+    ``round15_compose_eval.run`` takes for ``core_crossfade@predicted`` with a word cache. ``frames`` (candidate v2's
+    timed length, ``timed_form``): the sign-fitted plan fills exactly that many frames (reference length frames / 24, as
+    ``timed_vocab_read.compose_at`` gives it) instead of the predicted length; None (every other configuration): the
+    predicted length, unchanged."""
     from functools import partial
     import round15_stage2 as r2
     from round20_lib import cached_material
@@ -899,10 +1092,67 @@ def compose(bundle: dict, config: dict, plan: dict, states: dict, text: str, *, 
     cores = partial(r2.sign_core, fractions=fractions, margin=margin, tighten=False)
     material = cached_material(job, states, cores=cores, rule=dict(CORE_RULE, margin=margin))
     seconds = predicted_seconds(bundle["duration_model"], text)
-    state, frame_plan = r2.render_form(material, job, seconds, model, timing="sign-fitted", total_fit="pad",
+    reference = seconds if frames is None else frames / FPS
+    state, frame_plan = r2.render_form(material, job, reference, model, timing="sign-fitted", total_fit="pad",
                                        sample_id=sample_id, squeeze_cap=comp["core_squeeze_cap"])
+    if frames is not None and (frame_plan["frames"] != frames or len(state.timestamps) != frames):
+        raise SystemExit(f"composed {frame_plan['frames']} frames, not the timed {frames}")
     return state, dict(frame_plan, predicted_seconds=seconds, weights=planned["weights"],
-                       weight_sources=planned["weight_sources"]), material["segments"]
+                       weight_sources=planned["weight_sources"],
+                       **({} if frames is None else {"reference_seconds": reference})), material["segments"]
+
+
+# ---- candidate v2: the timed vocabulary read's form (imported from the read, not copied) ------------------------------
+
+def read_views(bundle: dict) -> tuple[dict, dict]:
+    """(b, res): the bundle as ``timed_vocab_read``'s timing and composition read it (``stacked_read.bundle`` and
+    ``modality_read.resources``' fields): the stage-2 model, the plan model without the admitted entries' annotated
+    timing, the duration fit, the core fractions (the admitted entries' own excluded); the r10 vocabulary, the vocabulary
+    with the admitted entries, and the selections' options (O: official; A: candidate v1's, i.e. gate v1's fixes and
+    admitted entries, no spelling; A+M, the read's report-only modality arm, is not part of B+F+Vt: given the official
+    options, it is computed on the official words and never used)."""
+    f = bundle["fractions"]
+    b = dict(model=bundle["stage2_model"], plan_model=plan_model(bundle), duration=bundle["duration_model"],
+             fractions=dict(entries={k: tuple(v) for k, v in f["entries"].items()}, all=tuple(f["all"]), clips=f["clips"]))
+    res = dict(r10=bundle["vocabulary"], vocab=vocabulary_of(bundle),
+               options={"O": None, "A": expansion_options(bundle), "A+M": None})
+    return b, res
+
+
+def timed_form(bundle: dict, text: str, plan: dict) -> dict:
+    """Candidate v2's words and frames for one sentence: ``timed_vocab_read.timing_record``'s ``B+F+Vt`` form (V's words,
+    each added sign given its own time by ``timed_vocabulary.timed_frames``), checked by the read's own
+    ``check_timing``, and equal to this entry point's plan (``plan_text``). Text only: the same in every draw."""
+    import timed_vocab_read as TV
+    if not bundle.get("expansion"):
+        raise SystemExit("the timed form needs V's bundle (vocabulary_gate)")
+    b, res = read_views(bundle)
+    rec = TV.timing_record(text, res, b)
+    misses = TV.check_timing(rec)
+    if misses:
+        raise SystemExit(f"the timed read's timing check fails on this sentence: {misses[0]}")
+    off, form = rec["official"], rec["forms"]["B+F+Vt"]
+    if list(form["words"]) != list(plan["entries"]):
+        raise SystemExit(f"the timed read's words {form['words']} are not the plan's {plan['entries']}")
+    return dict(rule=TIMED_RULE_NAME, words=list(form["words"]), frames=form["frames"], n=form["n"], w=form["w"],
+                official=dict(words=list(rec["forms"]["B"]["words"]), frames=off["frames"], n=off["n"], w=off["w"]),
+                same_words=list(form["words"]) == list(rec["forms"]["B"]["words"]),
+                added_frames=form["frames"] - off["frames"])
+
+
+def timed_compose_check(bundle: dict, config: dict, states: dict, timed: dict, state, *, sample_id: str) -> None:
+    """The composed state must be ``timed_vocab_read.compose_at``'s (the read's composition of B+F+Vt, before the finger
+    filter) bit for bit: timestamps and every channel's values and validity. Refuses otherwise."""
+    import numpy as np
+    import timed_vocab_read as TV
+    b, res = read_views(bundle)
+    theirs, _ = TV.compose_at(b, res, states, timed["words"], timed["frames"], margin=float(config["composition"]["core_margin"]),
+                              sample_id=sample_id)
+    same = (np.array_equal(np.asarray(state.timestamps), np.asarray(theirs.timestamps)) and set(state.channels) == set(theirs.channels)
+            and all(np.array_equal(state.channels[k].values, c.values) and np.array_equal(state.channels[k].valid, c.valid)
+                    for k, c in theirs.channels.items()))
+    if not same:
+        raise SystemExit("the timed composition differs from the timed read's (timed_vocab_read.compose_at): refused")
 
 
 def consensus_choice(states, scale=None) -> dict:
@@ -1264,12 +1514,14 @@ def translate(args) -> dict:
         rec["config"]["fallback"] = fallback
         rec["warnings"] = [f"fallback: {fallback['message']}"]
     if not is_official(config):
-        rec["warnings"] = [f"candidate configuration {config['name']}: switched on by the stacked verdict "
+        rec["warnings"] = [f"candidate configuration {config['name']}: switched on by the "
+                           f"{'timed vocabulary read' if is_timed(config) else 'stacked'} verdict "
                            f"({switch['key']}, sha256 {switch['sha256']})" if switch and switch["on"] else
                            f"candidate configuration {config['name']}: not adopted by a declared read"
                            + (" (it says official, but is not the pinned official configuration)"
                               if config["status"] == "official" else "")
-                           + (f"; the stacked verdict does not switch it on ({switch['reason']})" if switch else "")]
+                           + (f"; the {'timed vocabulary read' if is_timed(config) else 'stacked'} verdict does not "
+                              f"switch it on ({switch['reason']})" if switch else "")]
     work_dir = Path(args.work_dir)
     out_state = Path(args.state_out) if args.state_out else Path(args.out).with_suffix(".state.npz")
     texted = not args.from_state                     # components that read the English need the text
@@ -1350,17 +1602,25 @@ def translate(args) -> dict:
             rec["draw_consensus"] = choice
             seconds["words"] = round(time.time() - t, 2)
         else:
+            timed = timed_form(bundle, args.text, plan) if "timed_vocabulary" in config else None
             states, word_rows = resolve_words(plan["entries"], bundle, config, store, work_dir, missing=args.missing,
                                               device=args.device, log=lambda m: print(m, file=sys.stderr, flush=True))
             seconds["words"] = round(time.time() - t, 2)
             t = time.time()
-            state, frame_plan, segments = compose(bundle, config, plan, states, args.text, sample_id=sid)
+            state, frame_plan, segments = compose(bundle, config, plan, states, args.text, sample_id=sid,
+                                                  frames=timed["frames"] if timed else None)
+            if timed:                                 # V_t: the read's own composition, bit for bit, or refused
+                timed_compose_check(bundle, config, states, timed, state, sample_id=sid)
+                rec["timed_vocabulary"] = dict(timed, empty_density=config["timed_vocabulary"]["empty_density"],
+                                               checked_against="timed_vocab_read.compose_at")
         seconds["compose"] = round(time.time() - t, 3)
         rec["words"] = [dict(entry=s["word"], core=[s["lo"], s["hi"]], core_reason=s["reason"], clip_frames=s["frames"],
                              **{k: word_rows[s["word"]].get(k) for k in ("source", "cache", "state_key", "state_sha256", "seed",
                                                                         "index", "score", "scorer", "label")})
                         for s in segments]
         rec["plan"] = dict(predicted_seconds=round(frame_plan["predicted_seconds"], 4), frames=frame_plan["frames"],
+                           **({"reference_seconds": round(frame_plan["reference_seconds"], 4)}
+                              if "reference_seconds" in frame_plan else {}),
                            seconds=round(frame_plan["frames"] / FPS, 4), cores=list(frame_plan["cores"]),
                            gaps=list(frame_plan["gaps"]), fit=frame_plan["fit"], weights=frame_plan["weights"],
                            weight_sources=frame_plan["weight_sources"],
@@ -1539,9 +1799,14 @@ def parse_args(argv=None):
     v = sub.add_parser("verify", help="rebuild stored official states and compare their hashes")
     v.add_argument("--count", type=int, default=20)
     for q in (t, b, v):
-        q.add_argument("--config", default=str(DEFAULT_CONFIG), help="a configuration file, or a name: rc0-official, or "
-                       "rc0-candidate (configs/rc0/candidate_v1.json, run only when the stored stacked verdict switches it "
-                       "on; otherwise translate falls back to the official configuration with a message)")
+        q.add_argument("--config", default=RC0_ALIAS if q is t else str(DEFAULT_CONFIG),
+                       help="a configuration file, or a name: rc0 (translate's default: RC0 as it ships, i.e. candidate "
+                       "v2, configs/rc0/candidate_v2.json, when the stored timed vocabulary verdict pinned in the code "
+                       "switches it on, else the official configuration with the meaning guard, with a message), "
+                       "rc0-official (the official configuration; build-bundle's and verify's default), rc0-candidate-v2 "
+                       "(the same as rc0), or rc0-candidate (configs/rc0/candidate_v1.json, run only when the stored "
+                       "stacked verdict switches it on; otherwise translate falls back to the official configuration with "
+                       "a message)")
         q.add_argument("--work-dir", type=Path, default=DEFAULT_WORK_DIR)
         q.add_argument("--store", default="r2", help="r2 (R2_* environment) or dir:/path")
         if q is not b:

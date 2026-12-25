@@ -1,0 +1,127 @@
+{
+  "kind": "sign-translator-rc-config",
+  "schema_version": 1,
+  "name": "rc0-candidate-v2",
+  "status": "candidate",
+  "description": "RC0 candidate v2: the official composition form (configs/rc0/official.json, every pin unchanged) plus F, the finger filter E (5 Hz, 4th order, on the composed state's finger channels), V_t, the vocabulary's free fixes (contractions, digits, the 17 gate-admitted words; no fingerspelling) with each added sign given its own time (timed_vocabulary.timed_frames: the sentence is lengthened so its density never rises above the official form's and no official sign loses frames), and the meaning guard on (v1; --meaning-guard v2 opt-in). No NMM layer (the timed read's form had none; --nmm stays an opt-in flag). This is the timed read's B+F+Vt form. Switched on only by the stored timed vocabulary read's verdict pinned in code (adopted, decision B+F+Vt against B); otherwise --config rc0 and --config rc0-candidate-v2 fall back to the official configuration with the meaning guard.",
+  "sources": [
+    "reports/timed_vocab_rule.md (declared 2026-12-24 01:34 UTC, SHA-256 404022ca...): the timed vocabulary read decides whether B+F+Vt enters RC0",
+    "R2 round20/timed-vocab-read/verdict.json (SHA-256 09c0d858...): adopted, decision B+F+Vt against B, non-inferior and superior; 800 fresh OpenASL sentences x 32 draws",
+    "R2 round20/timed-vocab-read/inputs/plan.json (SHA-256 8073cf22...): the read's plan: official base, finger filter [5.0, 4], gate v1's words, timing rule timed_vocabulary.timed_frames, no NMM, no meaning guard",
+    "R2 round20/w2b-fingers/verdict.json (W2(b) declared read, 2026-12-22 21:25 UTC): adopted E (5 Hz, order 4) on the official base",
+    "R2 round20/vocab-gate/gate.json (gate v1): not void, 17 admitted, 404 fix targets, spelling not allowed",
+    "signtranslator/planning/meaning_trace.py (meaning-trace-v1), merged at 6dd8e6f (2026-12-23 01:11 UTC) after two independent reviews; it reads the plan only"
+  ],
+  "vocabulary": {
+    "mix_key": "acquisition/2026-10-17-v1/youtube-asl-v1/round10-mixed-v1/manifest.json",
+    "mix_sha256": "ccfd10b8961e95523ac7938c84261c89f22c8ae786af961908fbeba21fa5647a",
+    "corpora": [
+      "asllvd-text-v1",
+      "rit-text-r6",
+      "wlasl-text-r6",
+      "semlex-text-v1"
+    ],
+    "extension": null
+  },
+  "stage2_model_sha256": "42389ca48d48ac9923843557d66cd3e98c0faf0d5df54a3d5752ddb41f4e6f21",
+  "duration_model": {
+    "intercept": -0.083,
+    "slope": 0.3691,
+    "records": 18289
+  },
+  "words": {
+    "generator_checkpoint_key": "training-runs/tokens-rvq-d0b-prior-r14b-w14b/checkpoints/step-00030000.pt",
+    "generator_checkpoint_sha256": "0a689471fc6ea90277ba29fd96650119e404da6ccc63907978b9e3edaa71e563",
+    "generator_mix_sha256": "710a3941dce4abf099a336705203a719f441c8cac5847b0e59ed7679d515eb7d",
+    "guidance": 1.5,
+    "part_temperature": {
+      "body": 1.1,
+      "left_hand": 1.1,
+      "right_hand": 1.1,
+      "face": 1.0
+    },
+    "decoder_gains": true,
+    "decoder_gains_key": "training-runs/tokens-rvq-d0b-r3d-d2/decoder-gains-step-00005000.json",
+    "decoder_gains_sha256": "1437b965490ba5dd41b61e3411fb807615cc2431c9a775c8d88d51899c895f45",
+    "samples": 16,
+    "best_of": 16,
+    "scorer": "sign-recognizer-v3d",
+    "scorer_run_sha256": "3b50a8168e9365984a1f5eb42dd1525466e700bae4036c9bb485a23704cd7ba0",
+    "scorer_labels_sha256": "4a8be70f2e91d76c7bf67f3a72019a54f2c9c285bd801b5a44783ac6b18e88ac",
+    "scorer_checkpoint_key": "training-runs/sign-recognizer-v3d/checkpoints/step-00012000.pt",
+    "scorer_checkpoint_sha256": "0c6c10e232037e869f3983ed6df16df44b3e0a092cbfa34d40ca744cbf00a4e2",
+    "caches": [
+      {
+        "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/phase-a/cache-w14b-r10/index.json",
+        "sha256": "d316d544b3a76099e6b5960a8c521ec57aa232f583379b09043b8ec17fc9756a"
+      },
+      {
+        "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/phase-b/cache-w14b-gains-val1000-n16/index.json",
+        "sha256": "fecec2d0e97988b02f4267b7cf795b80ec61e6383b336d903398479f8269fd6a"
+      }
+    ]
+  },
+  "composition": {
+    "variant": "core_crossfade",
+    "timing": "sign-fitted",
+    "length": "predicted",
+    "core_margin": 0.1,
+    "core_squeeze_cap": null
+  },
+  "draw_consensus": null,
+  "avatar": {
+    "resolution": 768,
+    "render_settings_sha256": "f66db03efc05697b46f2ce0634ac1c73bdd41d994fa7f1b35770d6496d6b38b3",
+    "blender_version": "Blender 5.3.0 | build hash: 02f0899d78e3",
+    "code_digest": "5ea19db370026a160479e92528543e839eb7f0bc209c30fe402c85fc5cb6ce64"
+  },
+  "finger_filter": {
+    "hz": 5.0,
+    "order": 4,
+    "verdict": {
+      "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w2b-fingers/verdict.json",
+      "sha256": "7309f0d4bb8f845bf94aff04a84068302dd604d1362c1ecb763ff574d219e2cd",
+      "kind": "w2b-finger-read-verdict",
+      "declared_rule_sha256": "f83f419c983b890387b96bb34861aa05b43da82bbfc6f5d040f506bce4f637a5",
+      "adopted": "E",
+      "base_arm": "official"
+    }
+  },
+  "vocabulary_gate": {
+    "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/vocab-gate/gate.json",
+    "sha256": "cbbde6092a8b73ca2d135acd61cecb274f06f1bcc75b9959962ec7e351c0790d",
+    "kind": "vocab-gate",
+    "admitted_sha256": "7eaba69bd6c726f98db60a147979cb9cc2bcdd11da0476a2f5e3ed55ce1727e1",
+    "options": {
+      "contractions": true,
+      "digits": true,
+      "gated_words": true,
+      "spelling": false
+    }
+  },
+  "meaning_guard": {
+    "on": true,
+    "version": "meaning-trace-v1",
+    "module": "signtranslator/planning/meaning_trace.py",
+    "merged": "6dd8e6fda0cb5e5e605b19be31e4fde6bf69bc52"
+  },
+  "timed_vocabulary": {
+    "rule": "timed_vocabulary.timed_frames",
+    "module": "signtranslator/generation/timed_vocabulary.py",
+    "empty_density": 1.2824,
+    "read_plan": {
+      "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/timed-vocab-read/inputs/plan.json",
+      "sha256": "8073cf22f8749eeb5363ad11de4efa3efc13b220ad49c4e85752767c31c64668"
+    }
+  },
+  "switch": {
+    "verdict_key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/timed-vocab-read/verdict.json",
+    "kind": "timed-vocab-read-verdict",
+    "declared_rule_sha256": "404022ca9a13fba58bbb5d20feda4a64ca557af7bad91ec4d248e99b1d1679fc",
+    "base": "official",
+    "decision": [
+      "B+F+Vt",
+      "B"
+    ]
+  }
+}
