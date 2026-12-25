@@ -3,8 +3,11 @@
 > **RC0 (2026-12-24): the official configuration + finger filter + timed vocabulary fixes + meaning guard.** The
 > vocabulary fixes sign the negation of *n't* contractions as NOT, digits as number signs and 17 gate-admitted words, and
 > each added sign now gets its own time. A declared read on 800 fresh sentences found this form non-inferior to the
-> official one, and better, on every automatic reading, with the wrist-speed guard passed (section 5). An earlier form
-> without the timing failed that guard and was not shipped. Automatic readers only: no Deaf reader has evaluated any
+> official one on every automatic reading, and better on likelihood, BLEU and the sentence-specific margin, with the
+> wrist-speed guard passed (section 5). Of its likelihood gain over the official form (+0.0126), +0.0079 (lower bound
+> +0.0042) is the output's own likelihood and +0.0048 comes from the blank reference, which is less likely at the longer
+> length. The same words without the timing gained +0.0126 on their own output but failed the wrist-speed guard, so that
+> form was not shipped. Added signs can make a sentence much longer (section 6). Automatic readers only: no Deaf reader has evaluated any
 > output. The meaning guard flags what is still lost (modals, units, questions, suggestions signed with NOT) instead of
 > hiding it (section 6).
 
@@ -233,6 +236,8 @@ changed-sentence guard.
 | Timed vocabulary read, instrument v1, predicted timing | Value |
 |---|---|
 | Likelihood margin over blank, timed form minus official (primary; non-inferiority margin −0.015) | **+0.0126**, 95% lower bound **+0.0081**: non-inferior and better |
+| Of which: the output's own likelihood | +0.0079, lower bound +0.0042 |
+| Of which: the blank reference, at the timed form's longer length | its likelihood −0.0048 (a longer blank explains the English less well), which raises the margin by +0.0048 |
 | BLEU, timed minus official (guard) | +0.077, lower bound +0.020: passed |
 | Sentence-specific margin (guard) | +0.0089, lower bound +0.0040: passed |
 | Word spotting, recogniser v2 (guard) | −0.0002 (lower bound −0.0022, floor −0.02): unchanged |
@@ -241,8 +246,10 @@ changed-sentence guard.
 | Verdict | **Adopted:** the timed fixes may join RC0 |
 
 Report only, not part of the verdict:
-- **Untimed fixes again fail the wrist floor** (raw pooled 1.664 → 1.690) with similar reader gains (likelihood
-  +0.0126): the timing, not the words, keeps the wrists down.
+- **Untimed fixes again fail the wrist floor** (raw pooled 1.664 → 1.690). Their margin gain is also +0.0126, all of it
+  on their own output (+0.0126, at the official length, so the blank does not change), against +0.0079 for the timed
+  form's own output: the timed form gives up part of the own-output gain, and the timing, not the words, keeps the wrists
+  down.
 - **Timing alone, with the official words,** changes the likelihood margin by −0.0008 (lower bound −0.0087): the gain
   comes from the added words, not from the longer sentences.
 - **Density.** The fixes change 10.1% of the 800 sentences; the timed form is on average 3 frames longer (130.3 to 133.3
@@ -342,6 +349,14 @@ understand it.**
 - **English order.** A signer may not follow word-for-word English, and nobody has checked.
 - **Too fast, with abrupt joins.** Wrists move about twice real speed, and the 4-frame crossfades between words can look
   abrupt. The timed fixes keep added signs from making this worse, but do not slow the official signs.
+- **Added signs can make a sentence much longer.** Measured on How2Sign c02/c04 train text (18,289 sentences, text only;
+  the fixes change 2,839 of them), the ratio of RC0's frames to the official form's, over the changed sentences, has a
+  median of 1.13, a 90th percentile of 1.50, a 95th of 1.78, a 99th of 2.94 and a maximum of 8.0. 102 changed sentences
+  (3.6%) more than double in length and 27 more than triple. The extremes come from the rule's plan-weight term when the
+  official plan is a single light sign: "Here's another one." goes from 25 to 129 frames (5.4 s), and "I don't know." from
+  25 to 71. On the demo, "I need 3 apples." goes from 33 to 76 frames. Whether the added length looks natural is
+  **unevaluated**. A cap on the lengthening is a planned follow-up; it needs its own declared test before it can change
+  RC0.
 - **Timing.** Predicted lengths run long on average (1.198×) and miss individual sentences by more.
 - **Avatar.** Retargeting copies bone directions onto the MakeHuman default body, so hand-to-face and hand-to-hand
   contacts aren't preserved. Hands are moved out of the body by at most 15 cm, there's no lip geometry, the face is a

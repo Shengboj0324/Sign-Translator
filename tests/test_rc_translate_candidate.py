@@ -255,7 +255,8 @@ def test_a_switched_candidate_runs_official_plus_f_v_guard_and_nmm(cw, capsys):
     trace = json.loads(Path(rec["meaning_guard"]["trace_file"]["path"]).read_text())
     assert trace["selector"] == "official+contractions+digits+gated" and [e["entry"] for e in trace["plan"]] == rec["selection"]["entries"]
     # the summary line beside the output path
-    assert f"{out}\tmeaning: {rec['meaning_guard']['summary']}" in printed.out.splitlines()
+    assert f"{out}\tmeaning: {rec['meaning_guard']['summary']}\tform: rc0-candidate-test" in printed.out.splitlines()
+    assert rec["form"] == "rc0-candidate-test"
     # a contraction whose parts the world's vocabulary lacks stays one unmatched row; with the NMM layer on, the
     # negation is carried by its headshake, and the guard counts it (channel nmm)
     _, rec = run(cw, "I don't cut the onion.", "switched-neg", "rc0-candidate")
@@ -330,13 +331,15 @@ def test_every_request_prints_its_meaning_summary_beside_the_output(cw, capsys):
     out, rec = run(cw, "I don't cut the onion.", "neg", "rc0-official", "--meaning-guard")
     lines = capsys.readouterr().out.splitlines()
     assert rec["incomplete"] is True and rec["meaning_guard"]["status"] == "incomplete"
-    assert lines[-1] == f"{out}\tmeaning: INCOMPLETE: negation 'don't' missing" and lines[-2] == str(out.with_suffix(".json"))
+    assert lines[-1] == f"{out}\tmeaning: INCOMPLETE: negation 'don't' missing\tform: rc0-official"
+    assert lines[-2] == str(out.with_suffix(".json")) and rec["form"] == "rc0-official"
     out, rec = run(cw, "cut the onion", "off", "rc0-official")
-    assert capsys.readouterr().out.splitlines()[-1] == f"{out}\tmeaning: not traced (--meaning-guard off)"
+    assert capsys.readouterr().out.splitlines()[-1] == f"{out}\tmeaning: not traced (--meaning-guard off)\tform: rc0-official"
     assert "meaning_guard" not in rec
     with pytest.raises(SystemExit, match="nothing to sign"):
         run(cw, "I don't zzzz.", "empty", "rc0-official", "--meaning-guard")
-    assert capsys.readouterr().out.splitlines()[-1] == "(no output: nothing to sign)\tmeaning: INCOMPLETE: negation 'don't' missing"
+    assert capsys.readouterr().out.splitlines()[-1] == \
+        "(no output: nothing to sign)\tmeaning: INCOMPLETE: negation 'don't' missing\tform: rc0-official"
 
 
 def test_the_record_labels_an_incomplete_video_record_only(cw, monkeypatch):
@@ -544,7 +547,9 @@ def test_the_pinned_stacked_verdict_keeps_rc0_official_with_the_meaning_guard(cw
     assert rec["config"]["fallback"]["switch"] == dict(switch)
     assert not {"finger_filter", "nmm"} & set(rec) and rec["selection"]["entries"] == ["cut", "onion"]
     assert rec["meaning_guard"]["status"] == "incomplete" and rec["incomplete"] is True       # the guard flags, not hides
-    assert printed.out.splitlines()[-1] == f"{out}\tmeaning: INCOMPLETE: negation 'don't' missing"
+    assert printed.out.splitlines()[-1] == (f"{out}\tmeaning: INCOMPLETE: negation 'don't' missing\tform: official "
+                                            "(FALLBACK: the stacked verdict did not adopt B+F+V as RC0's form)")
+    assert rec["form"] == "official (FALLBACK: the stacked verdict did not adopt B+F+V as RC0's form)"
     _, rec_official = run(cw, text, "pinned-official", "rc0-official", "--meaning-guard")
     assert rec["state"]["sha256"] == rec_official["state"]["sha256"]
     printed = capsys.readouterr()

@@ -179,7 +179,11 @@ def load(path, rec):
 
 def test_without_a_stored_verdict_rc0_falls_back_to_the_official_form_with_the_guard(tw, capsys):
     out, rec = run(tw, TEXT, "fallback")                                     # no --config: rc0
-    err = capsys.readouterr().err
+    printed = capsys.readouterr()
+    err = printed.err
+    reason = "no timed vocabulary verdict is stored"
+    assert rec["form"] == f"official (FALLBACK: {reason})"
+    assert printed.out.splitlines()[-1] == f"{out}\tmeaning: {rec['meaning_guard']['summary']}\tform: official (FALLBACK: {reason})"
     assert "rc0 (rc0-candidate-v2-test) is not switched on: no timed vocabulary verdict is stored" in err
     assert "the finger filter and the timed vocabulary fixes are off" in err
     assert rec["config"]["requested"] == "rc0" and rec["config"]["status"] == "official"
@@ -268,6 +272,7 @@ def test_switched_on_rc0_runs_v2_the_timed_reads_b_f_vt_form_bit_for_bit(tw, cap
     out, rec = run(tw, TEXT, "v2", "--sample-id", sid)                         # no --config: rc0, switched on
     printed = capsys.readouterr()
     assert SECRET not in printed.out + printed.err + json.dumps(rec)
+    assert rec["form"] == "rc0-candidate-v2-test" and printed.out.splitlines()[-1].endswith("\tform: rc0-candidate-v2-test")
     assert rec["config"]["name"] == "rc0-candidate-v2-test" and rec["config"]["requested"] == "rc0"
     assert rec["config"]["switch"]["on"] is True and rec["config"]["switch"]["sha256"] == hashlib.sha256(tw["store"].get(TIMED_KEY)).hexdigest()
     assert "switched on by the timed vocabulary read verdict" in rec["warnings"][0] and "fallback" not in rec["config"]
@@ -339,3 +344,43 @@ def test_v1_candidate_behaviour_is_unchanged_beside_v2(tw, capsys):
     assert "rc0-candidate (rc0-candidate-test) is not switched on: no stacked verdict is stored yet" in err
     assert "the finger filter, the vocabulary fixes and the NMM layer are off" in err
     assert rec["config"]["status"] == "official" and "timed_vocabulary" not in rec
+
+
+def test_from_state_rerenders_offline_without_reading_r2_or_the_switch(tw, monkeypatch, capsys):
+    """A plain re-render (``--from-state``) reads no store and no switch: with no R2 environment and every store opener
+    failing, the default (rc0) re-renders with the official configuration and says so."""
+    import os
+    store_verdict(tw, verdict(tw))
+    state, rec0 = run(tw, TEXT, "src")                                        # a v2 state, made with the world's store
+    for k in [k for k in os.environ if k.startswith("R2_")]:
+        monkeypatch.delenv(k)
+
+    def no_store(*a, **k):
+        raise AssertionError("a re-render must not open a store")
+    import train_text_to_motion
+    monkeypatch.setattr(rc, "open_store", no_store)
+    monkeypatch.setattr(train_text_to_motion, "make_store", no_store)
+    monkeypatch.setattr(rc, "timed_switch", no_store)
+    monkeypatch.setattr(rc, "stacked_switch", no_store)
+    check = dict(render_settings_sha256="1" * 64)
+    monkeypatch.setattr(rc, "check_avatar", lambda config, blender: dict(check))
+
+    def render(state_path, sha, out_dir, **k):
+        out_dir.mkdir(parents=True, exist_ok=True)
+        (out_dir / "avatar.mp4").write_bytes(b"mp4")
+        return dict(check)
+    monkeypatch.setattr(rc, "render", render)
+    monkeypatch.setattr(rc, "render_summary", lambda v: dict(acceptance=True))
+    video = tw["tmp"] / "rerender" / "v.mp4"
+    capsys.readouterr()
+    rc.main(["translate", "--from-state", str(state), "--out", str(video), "--work-dir", str(tw["tmp"] / "work")])
+    rec = json.loads(video.with_suffix(".json").read_text())
+    assert rec["mode"] == "from_state" and rec["source_state"]["sha256"] == rec0["state"]["sha256"]
+    assert rec["config"]["name"] == tw["config"]["name"] and rec["config"]["status"] == "official"
+    assert rec["config"]["path"] == str(tw["path"]) and "switch" not in rec["config"] and "fallback" not in rec["config"]
+    assert rec["config"]["rerender"]["requested"] == "rc0" and rec["config"]["rerender"]["requested_name"] == "rc0-candidate-v2-test"
+    assert rec["form"] == "stored state re-rendered (official avatar settings)" and "meaning_guard" not in rec
+    assert capsys.readouterr().out.splitlines()[-1] == \
+        f"{video}\tmeaning: not traced (--from-state)\tform: stored state re-rendered (official avatar settings)"
+    with pytest.raises(SystemExit):
+        rc.parse_args(["translate", "--from-state", str(state), "--out", str(video), "--require-switch"])

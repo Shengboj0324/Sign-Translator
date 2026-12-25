@@ -260,7 +260,12 @@ Frames are at 24 fps. Guard v1 is the line each v2 run printed beside its video;
   not signed as one). In RC0 demo v1 it was WHY SIT DOWN, marked complete by guard v1.
 - **Each added sign gets its own time.** Every sentence with an added sign is longer (42 to 63 frames for v1-01, 33 to 76
   for v1-06, where THREE's typical length is large against the one official sign); sentences whose words did not change
-  keep the official length.
+  keep the official length. Such expansions can be much larger: on How2Sign training text (18,289 sentences, 2,839
+  changed by the fixes) the changed sentences' length ratio has a median of 1.13, a 95th percentile of 1.78, a 99th of
+  2.94 and a maximum of 8.0, with 102 (3.6%) more than doubling and 27 more than tripling; the extremes are sentences
+  whose official plan is one light sign ("Here's another one.": 25 to 129 frames, 5.4 s; "I don't know.": 25 to 71).
+  Whether the added length looks natural is unevaluated; a length cap is a planned follow-up needing its own declared
+  test.
 - **Where the words did not change** (v1-04, -05, -08, -10), the motion differs from RC0 demo v1's only in the two hands'
   finger channels: the finger filter. That was checked on the stored states (same frames, every other channel equal), and
   the words generated on this Mac (*ticket*, *Sunday*, *brother*) came out the same as in v1.

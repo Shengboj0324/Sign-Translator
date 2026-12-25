@@ -30,8 +30,12 @@ After the record's path, each run prints the output and its meaning summary on o
 
 ```
 money.json
-money.mp4	meaning: COMPLETE
+money.mp4	meaning: COMPLETE	form: rc0-candidate-v2
 ```
+
+The last field names the form that ran: `rc0-candidate-v2` (RC0), `rc0-official`, or `official (FALLBACK: <reason>)`
+when RC0's check failed; the record holds the same in `form`. `--from-state` re-renders a stored state without reading
+the store or the check (`form: stored state re-rendered (official avatar settings)`).
 
 RC0 signs NOT ANY MONEY here; the official form signs ANY MONEY and prints `INCOMPLETE: negation 'don't' missing`. A
 translation that loses a negation, a modal or a number, or adds a negation, prints `INCOMPLETE` and the items, and its
@@ -74,8 +78,11 @@ python scripts/rc_translate.py verify --count 260                        # rebui
 - **Why RC0 adds the timed vocabulary fixes.** On 800 fresh OpenASL sentences × 32 word draws, a declared read (rule
   fixed in advance) compared RC0's form with the official form on back-translator v1: likelihood margin over blank
   **+0.0126** (95% lower bound +0.0081: non-inferior and better), BLEU +0.077 (lower bound +0.020), sentence-specific
-  margin +0.0089 (lower bound +0.0040), word spotting −0.0002 (unchanged), and the wrist-speed guard passed (raw pooled
-  wrist speed 1.664 → 1.658; both forms outside the real signers' span, as the official form already was). On the 451
+  margin +0.0089 (lower bound +0.0040), word spotting −0.0002 (unchanged: non-inferior, not better), and the wrist-speed
+  guard passed (raw pooled wrist speed 1.664 → 1.658; both forms outside the real signers' span, as the official form
+  already was). Of the +0.0126, the output's own likelihood gives +0.0079 (lower bound +0.0042) and the blank reference,
+  less likely at the longer length, +0.0048. The same words without the timing gained +0.0126 on their own output but
+  failed the wrist-speed guard. On the 451
   sentences the fixes change, the margin rose by +0.111 (lower bound +0.093). The fixes change about one sentence in ten,
   and those sentences carry most of the gain. A modality mapping read on top (+0.0011, lower bound −0.0015) was not
   decided, so it is not included. These are automatic reader scores, not comprehension.
@@ -111,8 +118,13 @@ python scripts/rc_translate.py verify --count 260                        # rebui
 - **What the meaning guard's default version does not check:** question marking and names. On the demos it marks a
   yes/no question left unmarked and a dropped city name COMPLETE; `--meaning-guard v2` (opt-in until reviewed) flags
   both. These are verdicts on ten demo sentences, not a measurement.
-- **Speed and joins.** Wrists move about 2× real signers' speed, and joins between words are short crossfades. Added
-  signs lengthen the sentence (on the demos, 42 to 63 frames for "I don't have any money."), so it doesn't get faster.
+- **Speed, length and joins.** Wrists move about 2× real signers' speed, and joins between words are short crossfades.
+  Added signs lengthen the sentence so that it doesn't get faster, sometimes a lot: on How2Sign training text (18,289
+  sentences, 2,839 changed by the fixes), the changed sentences' length ratio to the official form has a median of 1.13,
+  a 95th percentile of 1.78, a 99th of 2.94 and a maximum of 8.0; 102 of them (3.6%) more than double and 27 more than
+  triple. The extremes are sentences whose official plan is one light sign: "Here's another one." goes from 25 to 129
+  frames (5.4 s), "I don't know." from 25 to 71. Whether the added length looks natural is unevaluated; a length cap is a
+  planned follow-up that needs its own declared test.
 - **The avatar.** It is a preview rig: contacts aren't preserved, there are no lips, and hair doesn't move.
 - **No Deaf evaluation result exists yet.** The release bar, read only by Deaf raters, hasn't been measured. Nothing
   here shows that a person understands the output.

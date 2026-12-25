@@ -1494,14 +1494,48 @@ def record_path(args) -> Path:
     return base.with_suffix(".json")
 
 
+def rerender_config(spec) -> tuple[dict, str, dict | None]:
+    """(configuration, file SHA-256, re-render note) for ``--from-state``: a plain re-render of a stored state reads no
+    store and no switch. A switched configuration (``rc0``, the candidates) renders with the official configuration,
+    whose avatar settings every candidate shares (``base_errors``); any other configuration loads as ``load_config``
+    does (a candidate still needs ``--allow-candidate``, checked by the caller)."""
+    path = config_path(spec)
+    c, sha = load_config(path, allow_candidate=True)
+    if "switch" not in c:
+        return c, sha, None
+    official, official_sha = load_config(DEFAULT_CONFIG)
+    return official, official_sha, dict(
+        requested=str(spec), requested_name=c["name"], requested_path=str(path),
+        why="--from-state re-renders a stored state: no text, no composition, so no store and no switch is read; the "
+            "avatar settings are the official configuration's, which every switched candidate keeps")
+
+
+def form_label(rec: dict) -> str:
+    """The form that ran, as the printed line and the record's ``form`` give it: the configuration's name, the official
+    configuration with the fallback's reason, or a re-render of a stored state."""
+    if rec.get("mode") == "from_state" or rec["config"].get("rerender"):
+        return "stored state re-rendered (official avatar settings)"
+    fb = rec["config"].get("fallback")
+    if fb:
+        return f"official (FALLBACK: {fb['switch']['reason']})"
+    return rec["config"]["name"]
+
+
 def translate(args) -> dict:
     clock = {"start": time.time()}
-    config, config_sha, switch, fallback = load_switched(args.config, allow_candidate=args.allow_candidate,
-                                                         store_factory=lambda: open_store(args.store, Path(args.work_dir)),
-                                                         store_spec=args.store,
-                                                         require_switch=getattr(args, "require_switch", False))
+    rerender = None
+    if args.from_state:                              # a plain re-render: no store, no switch
+        config, config_sha, rerender = rerender_config(args.config)
+        switch = fallback = None
+        if rerender is None and not is_official(config) and not args.allow_candidate:
+            config, config_sha = load_config(config_path(args.config))     # refuses, as before
+    else:
+        config, config_sha, switch, fallback = load_switched(args.config, allow_candidate=args.allow_candidate,
+                                                             store_factory=lambda: open_store(args.store, Path(args.work_dir)),
+                                                             store_spec=args.store,
+                                                             require_switch=getattr(args, "require_switch", False))
     rec = dict(kind=RECORD_KIND, schema_version=1, notice=NOTICE, created_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-               text=args.text, config=dict(path=str(DEFAULT_CONFIG if fallback else config_path(args.config)),
+               text=args.text, config=dict(path=str(DEFAULT_CONFIG if fallback or rerender else config_path(args.config)),
                                             name=config["name"], status=effective_status(config),
                                             declared_status=config["status"],
                                             file_sha256=config_sha, sha256=canonical_sha256(config), settings=config),
@@ -1510,6 +1544,8 @@ def translate(args) -> dict:
         rec["config"]["requested"] = str(args.config)
     if switch is not None:
         rec["config"]["switch"] = switch
+    if rerender is not None:
+        rec["config"]["rerender"] = rerender
     if fallback is not None:
         rec["config"]["fallback"] = fallback
         rec["warnings"] = [f"fallback: {fallback['message']}"]
@@ -1584,6 +1620,7 @@ def translate(args) -> dict:
                     "missing from the output, or a negation was added; this is not a complete translation")
         if not plan["entries"]:
             rec.update(empty=True, timing_seconds=seconds)
+            rec["form"] = form_label(rec)
             _write_record(rec, record_path(args))
             print(output_line(rec), flush=True)
             raise SystemExit("no word of this sentence is in the vocabulary: nothing to sign (record written)")
@@ -1676,21 +1713,23 @@ def translate(args) -> dict:
             shutil.rmtree(render_dir / "rerender", ignore_errors=True)
     seconds["total"] = round(time.time() - clock["start"], 2)
     rec["timing_seconds"] = seconds
+    rec["form"] = form_label(rec)
     _write_record(rec, record_path(args))
     print(output_line(rec), flush=True)
     return rec
 
 
 def output_line(rec: dict) -> str:
-    """The line printed for each request after the record's path: the output (video, else state) and the meaning
-    trace's summary beside it: COMPLETE, UNCERTAIN or INCOMPLETE and the items missing (``meaning_trace.describe``)."""
+    """The line printed for each request after the record's path: the output (video, else state), the meaning trace's
+    summary beside it (COMPLETE, UNCERTAIN or INCOMPLETE and the items missing: ``meaning_trace.describe``), and the form
+    that ran (``form_label``: e.g. ``rc0-candidate-v2``, or ``official (FALLBACK: <reason>)``)."""
     out = (rec.get("video") or {}).get("path") or (rec.get("state") or {}).get("path") or "(no output: nothing to sign)"
     g = rec.get("meaning_guard")
     if g is None:
         meaning = "not traced (--meaning-guard off)" if rec.get("mode") == "translate" else "not traced (--from-state)"
     else:
         meaning = g["summary"]
-    return f"{out}\tmeaning: {meaning}"
+    return f"{out}\tmeaning: {meaning}\tform: {rec.get('form') or form_label(rec)}"
 
 
 def _write_record(rec: dict, path: Path) -> None:
@@ -1821,6 +1860,8 @@ def parse_args(argv=None):
             p.error("--nmm reads the English text: not with --from-state")
         if args.meaning_guard and args.from_state:
             p.error("--meaning-guard reads the English text: not with --from-state")
+        if args.require_switch and args.from_state:
+            p.error("--require-switch reads the switch: not with --from-state (a re-render reads no switch)")
         if args.meaning_guard_version is not None and not args.meaning_guard:
             p.error("the guard's version goes with --meaning-guard")
     if args.command == "translate":
