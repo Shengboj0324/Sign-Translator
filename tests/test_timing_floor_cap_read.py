@@ -46,7 +46,7 @@ GR = cg.gap_ratio(TIMING)
 # ---- T*: the library ----------------------------------------------------------------------------------------------------------------
 
 def test_the_constants_are_the_derivations():
-    assert (TFL.CAP_RATIO, TFL.FLOOR_FRACTION, TFL.CORE_MARGIN, TFL.FPS) == (1.75, .365, .1, 24)
+    assert (TFL.CAP_RATIO, TFL.FLOOR_FRACTION, TFL.SINGLE_FRACTION, TFL.CORE_MARGIN, TFL.FPS) == (1.75, .365, 1., .1, 24)
 
 
 def test_core_frames_are_the_compositions_fraction_window():
@@ -88,14 +88,18 @@ def test_the_floor_is_the_smallest_length_that_keeps_every_core_at_its_fraction(
         cores = [int(x) for x in rng.integers(3, 40, n)]
         base = int(rng.integers(1, 200))
         F = TFL.floored_frames(w, GR, cores, base)
-        need = [TFL.floor_need(c) for c in cores]
+        need = [TFL.floor_need(c, 1. if n == 1 else .365) for c in cores]
         assert F >= base and all(c >= k for c, k in zip(TFL.plan_cores(w, GR, F), need))
         if F > base:                                                    # the smallest: one frame fewer breaks a core
             assert any(c < k for c, k in zip(TFL.plan_cores(w, GR, F - 1), need))
     assert TFL.floored_frames([], GR, [], 12) == 12
     assert TFL.floor_need(25) == 10 and TFL.floor_need(1) == 1 and TFL.floor_need(13) == 5
-    assert TFL.floored_frames([.8], GR, [25], 12) == 12                 # TREE alone at 12 frames: 12 / 25 = 0.48 >= 0.365
-    assert TFL.floored_frames([.8], GR, [40], 12) == 15
+    assert TFL.floored_frames([.8], GR, [25], 12) == 25                 # TREE alone: a single sign keeps its whole citation core
+    assert TFL.floored_frames([.8], GR, [40], 12) == 40 and TFL.floored_frames([.8], GR, [25], 30) == 30
+    assert TFL.floored_frames([.8], GR, [25], 12, single=.365) == 12    # at the continuous fraction it would keep 12 (0.48 >= 0.365)
+    assert TFL.floor_needs([25]) == [25] and TFL.floor_needs([25, 13]) == [10, 5]
+    two = TFL.floored_frames([.8, .8], GR, [25, 25], 12)                # two signs: the continuous fraction, not the whole core
+    assert all(c >= 10 for c in TFL.plan_cores([.8, .8], GR, two)) and any(c < 25 for c in TFL.plan_cores([.8, .8], GR, two))
     with pytest.raises(ValueError):
         TFL.floored_frames([.5], GR, [10, 3], 12)
     with pytest.raises(ValueError):
@@ -125,6 +129,8 @@ def test_t_star_is_the_cap_then_the_floor():
 def test_each_sentences_record_holds_the_rule(text):
     rec = X.timing_record(text, RES, BUNDLE)
     assert X.check_timing(rec) == []
+    if len(rec["words"]) == 1:                                          # a single sign: its whole core
+        assert rec["frames"][X.ARM] >= rec["cores"][0]
     tv = TVR.timing_record(text, RES, BUNDLE)
     assert rec["frames"][X.BASE] == tv["forms"]["B+F+Vt"]["frames"] and rec["words"] == tv["forms"]["B+F+Vt"]["words"]
     assert rec["official"]["frames"] == tv["official"]["frames"] and rec["cores"] == X.sign_cores(rec["words"], BUNDLE, RES)
@@ -181,7 +187,7 @@ def test_the_rule_names_its_figures_and_pins():
     text = X.RULE.read_text()
     for figure in (X.SET_SHA, X.CHANGED_SHA, X.CAPPED_SHA, TVR.SET_SHA, TVR.CHANGED_SHA, M.SET_SHA, "−0.015 nats", "−0.03 nats", "−0.50", "−0.02",
                    "10,000", "201–232", "1.75", "1.746", "0.365", "0.3654", "9,114", "18,289", "1.236", "09c0d858", "b142e5a4", "3ccce1e3",
-                   "22,163", "458", "137 entries", "$1.09", "duration-matched", "tree", "I053", "I054", "2× the official", "raw own", "raw blank",
+                   "22,163", "459", "666", "1.78", "25 frames", "137 entries", "$1.09", "duration-matched", "tree", "I053", "I054", "2× the official", "raw own", "raw blank",
                    "GPU nondeterminism aside", "13ea125"):
         assert figure in text, figure
     assert (X.NI_MARGIN, X.SPECIFIC_MARGIN, X.BLEU_MARGIN, X.SPOT_FLOOR, X.ALPHA, X.BOOT, X.CHANGED_MARGIN) == (.015, .015, .5, -.02, .025, 10000, .03)
@@ -693,6 +699,8 @@ LIBRARY_MUTANTS = [
     ('    return max(int(round(float(seconds) * fps)), 1)', '    return max(int(math.ceil(float(seconds) * fps)), 1)'),
     ('CAP_RATIO = 1.75', 'CAP_RATIO = 2.0'),
     ('FLOOR_FRACTION = .365', 'FLOOR_FRACTION = .3'),
+    ('    return [floor_need(c, single if len(cores) == 1 else fraction) for c in cores]', '    return [floor_need(c, fraction) for c in cores]'),
+    ('SINGLE_FRACTION = 1.', 'SINGLE_FRACTION = .365'),
 ]
 
 
@@ -776,7 +784,9 @@ def library_battery(lib) -> bool:
         assert lib.floor_need(25) == 10 and lib.floor_need(13) == 5
         assert lib.clip_frames(2.06255) == 50 and lib.clip_frames(1.01) == 24 and lib.core_frames(2.06255, (.2711, .6913)) == 25
         assert lib.core_frames(1.0, (.31, .6)) == TFL.core_frames(1.0, (.31, .6))
-        assert lib.floored_frames([.8], GR, [40], 12) == 15 and lib.floored_frames([.8], GR, [25], 30) == 30
+        assert lib.floored_frames([.8], GR, [40], 12) == 40 and lib.floored_frames([.8], GR, [25], 30) == 30
+        assert lib.floored_frames([.8, .8], GR, [25, 25], 12) == TFL.floored_frames([.8, .8], GR, [25, 25], 12)
+        assert lib.floor_needs([25]) == [25] and lib.floor_needs([25, 13]) == [10, 5] and lib.SINGLE_FRACTION == 1.
         assert lib.star_frames(25, 129, [.5583, .2], GR, [20, 13]) == TFL.star_frames(25, 129, [.5583, .2], GR, [20, 13])
         assert lib.star_frames(20, 100, [.2, .2], GR, [60, 60]) == TFL.star_frames(20, 100, [.2, .2], GR, [60, 60])
         return True

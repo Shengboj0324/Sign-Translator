@@ -107,17 +107,17 @@ SET_SENTENCES = 800
 PER_VIDEO = 2
 MIN_TOKENS, MAX_TOKENS = M.MIN_TOKENS, M.MAX_TOKENS
 SET_KEY = f"{PREFIX}/inputs/fresh-set.json"
-SET_SHA = "471db820339de1938acdf4da778458f2c14792ad892779aa18f01f983bbf26ad"   # `sentence-set`, built 2026-12-25 from the pinned inputs
+SET_SHA = "6c94f80068d83d05c272919298aec170b53b777e678d1266258bbb4bfc592a23"   # `sentence-set`, built 2026-12-25 from the pinned inputs
 CHANGED_NAME = "openasl-tstar-changed"
 CHANGED_SALT = "timing-floor-cap-read|changed"
 CHANGED_SENTENCES = 300
 CHANGED_KEY = f"{PREFIX}/inputs/changed-set.json"
-CHANGED_SHA = "3d29a0e905996b310e59055fbdee3bd122b65ae6a60958940def3bbf32215770"   # `sentence-set`, built 2026-12-25 from the pinned inputs
+CHANGED_SHA = "ce33751d86829b83427c7a355b2dfd4a0f9b616362923ed7835bddc644f77d18"   # `sentence-set`, built 2026-12-25 from the pinned inputs
 CAPPED_NAME = "openasl-cap-binds"
 CAPPED_SALT = "timing-floor-cap-read|capped"
 CAPPED_SENTENCES = 100
 CAPPED_KEY = f"{PREFIX}/inputs/capped-set.json"
-CAPPED_SHA = "3a8ca5f70ce977fb0a082df5673bbc20e9f8d389cecc3f1890b5923a880b42e0"   # `sentence-set`, built 2026-12-25 from the pinned inputs
+CAPPED_SHA = "3344a1fbd25e413b9e6bbd44feff5c4fac4617e2d0081845bae3282748fba6a4"   # `sentence-set`, built 2026-12-25 from the pinned inputs
 STRATA = ("natural", "changed", "capped")
 # ---- forms ---------------------------------------------------------------------------------------------------------------------
 BASE, ARM, FLOOR_ONLY, CAP_ONLY = "B+F+Vt", "B+F+Vt*", "B+F+Vt+floor", "B+F+Vt+cap"
@@ -302,13 +302,18 @@ def check_timing(rec: dict) -> list[str]:
             out.append(f"{f}: not the rule's frames")
     if words:
         cores = TFL.plan_cores(rec["weights"], rec["gap_ratio"], fr[ARM])
-        if any(c < TFL.floor_need(k) for c, k in zip(cores, rec["cores"])):
+        if any(c < k for c, k in zip(cores, TFL.floor_needs(rec["cores"]))):
             out.append(f"{ARM}: a core below its floor")
         if fr[FLOOR_ONLY] < fr[BASE] or fr[ARM] < fr[CAP_ONLY]:
             out.append("the floor shortened a form")
     if fr[CAP_ONLY] > max(off["frames"], math.ceil(TFL.CAP_RATIO * off["frames"] - 1e-9)) or fr[CAP_ONLY] > fr[BASE]:
         out.append(f"{CAP_ONLY}: over the cap or over V_t")
     return out
+
+
+def rule_constants() -> dict:
+    return dict(cap_ratio=TFL.CAP_RATIO, floor_fraction=TFL.FLOOR_FRACTION, single_fraction=TFL.SINGLE_FRACTION, core_margin=TFL.CORE_MARGIN,
+                empty_density=TVL.EMPTY_DENSITY)
 
 
 def star_changes(rec: dict) -> bool:
@@ -371,7 +376,8 @@ def stratum_payload(stratum: str, chosen: list[dict], counts: dict) -> dict:
                 rule=rules[stratum], pins=dict(openasl=OPENASL[1], youtube_asl_ids=M.YOUTUBE_ASL_IDS[1], modality_set=M.SET_SHA,
                                                timed_sets=[TV.SET_SHA, TV.CHANGED_SHA], gate_v1=M.GATE_V1[1],
                                                excluded={k: p[1] for k, (p, _) in M.EXCLUDED.items()},
-                                               rule=dict(cap_ratio=TFL.CAP_RATIO, floor_fraction=TFL.FLOOR_FRACTION)),
+                                               rule=dict(cap_ratio=TFL.CAP_RATIO, floor_fraction=TFL.FLOOR_FRACTION,
+                                                         single_fraction=TFL.SINGLE_FRACTION)),
                 counts=counts, sentences=len(chosen), videos=len({r["yid"] for r in chosen}),
                 records=[dict(id=f"openasl-{r['vid']}", text=r["raw-text"], video=r["yid"], split=r["split"]) for r in chosen])
 
@@ -555,8 +561,7 @@ def entries_payload(records: list[dict], res: dict, b: dict, cached: dict, *, sm
         raise SystemExit("every entry is in the stored caches: no extra cache (the job assumes one)")
     payload = dict(kind=f"{PROBE}-entries", smoke=smoke, entries=dict(sorted(entries.items())), extra=sorted(extra), sentences=per,
                    stacked_entries_sha256=STACKED_ENTRIES[1], timed_extra_sha256=TIMED_EXTRA[1],
-                   sets=None if smoke else {s: pin_of(s)[1] for s in STRATA}, rule=dict(cap_ratio=TFL.CAP_RATIO, floor_fraction=TFL.FLOOR_FRACTION,
-                                                                                    core_margin=TFL.CORE_MARGIN, empty_density=TVL.EMPTY_DENSITY))
+                   sets=None if smoke else {s: pin_of(s)[1] for s in STRATA}, rule=rule_constants())
     return payload, dict(entries=extra)
 
 
@@ -625,8 +630,8 @@ def make_plan(store, *, smoke: bool = False) -> dict:
                 gates=dict(v1=dict(key=M.GATE_V1[0], sha256=M.GATE_V1[1]), v2=dict(key=M.GATE_V2[0], sha256=M.GATE_V2[1]),
                            union_fix_targets_sha256=union["fix_targets_sha256"]),
                 timing=dict(rc0_rule="timed_vocabulary.timed_frames", rule="timing_floor_cap.star_frames", empty_density=TVL.EMPTY_DENSITY,
-                            cap_ratio=TFL.CAP_RATIO, floor_fraction=TFL.FLOOR_FRACTION, core_margin=TFL.CORE_MARGIN,
-                            duration=list(S.DURATION_PIN), stage2_model=S.MODEL_SHA),
+                            cap_ratio=TFL.CAP_RATIO, floor_fraction=TFL.FLOOR_FRACTION, single_fraction=TFL.SINGLE_FRACTION,
+                            core_margin=TFL.CORE_MARGIN, duration=list(S.DURATION_PIN), stage2_model=S.MODEL_SHA),
                 stacked_entries_sha256=STACKED_ENTRIES[1], timed_extra_sha256=TIMED_EXTRA[1], caches=stored_caches(store, draws),
                 sampling_path=dict(TV.SAMPLING_SHA), draws=draws, sets=None if smoke else {s: pin_of(s)[1] for s in STRATA},
                 changed_margin=CHANGED_MARGIN, long_ratio=LONG_RATIO, long_share_max=LONG_SHARE_MAX, nmm=False, meaning_guard=False)
@@ -750,8 +755,7 @@ def control_rows(shard: dict, plan: dict, entries: dict, *, draw: int, smoke: bo
     sets = {s: pin_of(s)[1] for s in STRATA}
     if not smoke and (shard.get("sets") != sets or entries.get("sets") != sets or plan.get("sets") != sets):
         misses.append("another sentence set")
-    if entries.get("rule") != dict(cap_ratio=TFL.CAP_RATIO, floor_fraction=TFL.FLOOR_FRACTION, core_margin=TFL.CORE_MARGIN,
-                                   empty_density=TVL.EMPTY_DENSITY):
+    if entries.get("rule") != rule_constants():
         misses.append("another rule constant")
     caches = shard.get("caches") or {}
     for part in CACHE_PARTS:
@@ -1010,8 +1014,7 @@ def verdict(plan: dict, shards: dict, controls: dict, records: list[dict], set_c
                plan_sha256=plan.get("_sha256"),
                rule=dict(sha256=rule_sha256(), declared_sha256=declared, declared_utc=declared_time(), ni_margin=NI_MARGIN,
                          changed_margin=CHANGED_MARGIN, specific_margin=SPECIFIC_MARGIN, bleu_margin=BLEU_MARGIN, spotting_floor=SPOT_FLOOR,
-                         long_ratio=LONG_RATIO, long_share_max=LONG_SHARE_MAX, alpha_one_sided=ALPHA, bootstrap=boot, cap_ratio=TFL.CAP_RATIO,
-                         floor_fraction=TFL.FLOOR_FRACTION))
+                         long_ratio=LONG_RATIO, long_share_max=LONG_SHARE_MAX, alpha_one_sided=ALPHA, bootstrap=boot, **rule_constants()))
     void = void_reasons(plan, {k: shards[k] for k in present}, controls, records, entries_sha256=entries_sha256, extra_sha256=extra_sha256,
                         extra_keys=extra_keys)
     missing = [k for k in DRAWS if k not in present]
@@ -1175,7 +1178,11 @@ def derivation(recs: list[dict], real: list[float | None], b: dict) -> dict:
     f0 = np.array([r["official"]["frames"] for r in recs], float)
     changed_v = np.array([r["words"] != r["official"]["words"] for r in recs])
     ratio_real = np.array([s * TFL.FPS / f for s, f in zip(real, f0) if s])
+    single = [r for r in recs if len(r["words"]) == 1]
+    one = [s * TFL.FPS / r["cores"][0] for s, r in zip(real, recs) if s and len(r["words"]) == 1]
     out = dict(sentences=len(recs), v_changed=int(changed_v.sum()),
+               single_sign=dict(sentences=len(single), floored=sum(r["frames"][FLOOR_ONLY] != r["frames"][BASE] for r in single),
+                                real_over_core={f"p{p}": round(float(np.percentile(one, p)), 4) for p in (25, 50, 75)} if one else None),
                real_over_predicted={f"p{p}": round(float(np.percentile(ratio_real, p)), 4) for p in (50, 90, 95, 99)}, rules={})
     dens = lambda f: np.array([TVL.density(r["n"], r["frames"][f]) for r in recs])   # noqa: E731
     base = dens(BASE)
@@ -1252,6 +1259,8 @@ def run_dry_run(args) -> int:
                natural_density={f: round(dn(f), 4) for f in FORMS},
                predicted_wrist_raw_pooled=round(W5_SLOPE * (dn(ARM) - dn(BASE)), 4),
                natural_empty=sum(1 for r in nat if not r["words"]),
+               single_sign_floored={k: sum(len(r["words"]) == 1 and r["frames"][ARM] != r["frames"][BASE] for r in v) for k, v in recs.items()},
+               single_sign={k: sum(len(r["words"]) == 1 for r in v) for k, v in recs.items()},
                entries=len(words), extra=len(words - held), reads_per_draw={f: len(v) for f, v in todo.items()},
                reads_total=sum(len(v) for v in todo.values()), timing_misses=sum(len(check_timing(r)) for r in allrecs),
                stacked_caches_complete=sum(store.exists(f"{S.PREFIX}/caches/draw{k}/index.json")

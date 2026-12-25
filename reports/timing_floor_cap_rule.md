@@ -21,14 +21,14 @@ Eval only: nothing trains. The only generation is the word cache of the 137 entr
 The rule:
 
 1. **Cap:** F_cap = min(F_Vt, max(F0, ceil(1.75 × F0))).
-2. **Floor:** F* = the smallest F ≥ F_cap at which `compositional_grammar.fitted_plan` gives every sign k at least ceil(0.365 × c_k) core frames. This is the plan the composition renders.
+2. **Floor:** F* = the smallest F ≥ F_cap at which `compositional_grammar.fitted_plan` gives every sign k at least ceil(0.365 × c_k) core frames. This is the plan the composition renders. **A single-sign form** (exactly one selected entry) is an isolated, citation-form utterance: its one sign is floored at its whole core, c_1 frames (`SINGLE_FRACTION` 1.0, section 1.4).
 
 A form with no word is the blank: the cap only. A sign's core c_k is `compositional.fraction_window` on its generated clip of round(24 × its listed seconds) frames: the entry's ASLLVD fraction (else the pooled one), widened by the official 0.1 s margin on each side. This is exactly the window `round15_stage2.sign_core` cuts, and `timing_floor_cap.core_frames` is tested equal to it on 3,000 random clips. The rule reads only the text's selections and the pinned plan model. So it is the same in every draw, and each form's blank is duration-matched per form and sentence.
 
 What T* guarantees, per sentence:
 - **The floor never raises density:** it only adds frames.
 - **The cap removes only frames V_t added,** and never goes below the official length.
-- **No sign is squeezed below 0.365 of its own core.** One caveat: the allocation is not monotone in F. F* is the smallest length that holds the floor, and F* + 1 may not hold it. The control checks F* itself.
+- **No sign is squeezed below 0.365 of its own core; a single sign is not squeezed at all.** One caveat: the allocation is not monotone in F. F* is the smallest length that holds the floor, and F* + 1 may not hold it. The control checks F* itself.
 
 ### 1.1 The floor's fraction: 0.365
 
@@ -62,29 +62,40 @@ Each column is one form's frames against RC0's (B+F+Vt), all on RC0's words. Den
 
 | | RC0 (V_t) | cap alone | floor alone | **T\*** |
 |---|---:|---:|---:|---:|
-| sentences whose frames change | | 0.79% | 18.9% | **19.7%** |
-| frames / official: p95, p99, max | 1.20, 1.65, 8.0 | 1.20, 1.65, 1.76 | 1.38, 1.79, 8.0 | **1.38, 1.75, 2.38** |
-| over 2× the official length: all / V-changed | 0.56% / 3.59% | 0% / 0% | 0.61% / 3.66% | **0.05% / 0.07%** |
-| mean density (RC0 1.2792) | | +0.0018 | −0.0521 | **−0.0503** |
+| sentences whose frames change | | 0.79% | 19.7% | **20.5%** |
+| frames / official: p95, p99, max | 1.20, 1.65, 8.0 | 1.20, 1.65, 1.76 | 1.41, 1.83, 8.0 | **1.41, 1.75, 2.38** |
+| over 2× the official length: all / V-changed | 0.56% / 3.59% | 0% / 0% | 0.63% / 3.66% | **0.08% / 0.07%** |
+| mean density (RC0 1.2792) | | +0.0018 | −0.0568 | **−0.0550** |
 | sentences whose density rises against RC0 | | 0.79% | 0% | 0.79% |
-| predicted wrist, raw pooled | | +0.002 | −0.064 | **−0.062** |
-| seconds added where the form changes | | −1.91 | +1.31 | **+1.18** |
+| predicted wrist, raw pooled | | +0.002 | −0.070 | **−0.068** |
+| seconds added where the form changes | | −1.91 | +1.27 | **+1.14** |
 
 - **The cap alone fixes I053's examples:**
   - "Here's another one.": 129 → 44 frames;
   - "There's also 100 grits.": 236 → 58;
   - "You can't lie to yourself.": 148 → 74;
   - the digit list "1 and 2, 3, …": 1,256 → 275.
-- **The cap raises density only on the 0.79% it shortens** (+0.002 pooled). **The floor lowers density everywhere it binds.** Net: T* lowers the mean density by 0.050 entries per second, so the cap does not re-create untimed V's wrist rise (+0.327 predicted for V on its changed sentences, section 1 of the timed rule).
-- **What drives the floor:** light entries whose annotated weight is far below their generated core. The binding sign in 3,460 floored train sentences:
+- **The cap raises density only on the 0.79% it shortens** (+0.002 pooled). **The floor lowers density everywhere it binds.** Net: T* lowers the mean density by 0.055 entries per second, so the cap does not re-create untimed V's wrist rise (+0.327 predicted for V on its changed sentences, section 1 of the timed rule).
+- **What drives the floor:** light entries whose annotated weight is far below their generated core. The binding sign in the 3,460 train sentences the continuous floor (0.365, before section 1.4's single-sign floor) changes:
   - ONE 745 (weight 0.2 s, core 13 frames);
   - THAT 309;
   - FIRST 248;
   - GO 225;
   - BECAUSE 134;
   - ALSO 134.
-- **By length:** the floor binds in 0% of one-token sentences and in 15–28% of every longer length.
-- **I054's example is not changed.** "tree" alone keeps 12 frames. Its core is squeezed to 12/25 = 0.48 of its length, which is above the median real continuous compression (0.365) and at the single-sign utterances' median (0.475). Lengthening it needs the utterance-final standard (0.583, 15 frames), which section 1.1 rejects as a sentence-wide rule. **The data do not support I054's premise for single words.** How2Sign's real one-token clips have a median of 0.38 s.
+- **By length:** the continuous floor binds in 0% of one-token sentences and in 15–28% of every longer length; the single-sign floor (section 1.4) adds 150 sentences with one selected entry.
+- **I054's example:** "tree" alone goes from 12 to 25 frames, its whole core, by the single-sign floor (section 1.4). The continuous floor alone would keep it at 12 (12/25 = 0.48 ≥ 0.365).
+
+### 1.4 A single sign: its whole core
+
+A form with exactly one selected entry is an isolated, citation-form utterance, not continuous signing, so the continuous compression of section 1.1 does not apply. Its one sign is floored at its whole sign-fitted core (`SINGLE_FRACTION` 1.0): the core of its generated clip, which is itself a citation production, is not squeezed. With one sign the plan has no transitions, so F* = max(F_cap, c_1).
+
+Evidence (non-evaluation material only):
+- **How2Sign c02/c04 train:** the 666 sentences whose RC0 selection has exactly one entry run, in real time, a median 1.78× that entry's core (p25 0.87, p75 3.03). So a real one-entry utterance is longer than the core in about four of five cases; RC0 gives fewer frames than the core in 22.5% of them.
+- **The generated clip** is produced at the entry's typical isolated (citation) length; its core window is that production's own sign, margins included.
+- **Against:** ASLLRP's 4 single-sign train utterances have a median ratio of 0.475 (section 1.1). Four is too few to set a fraction.
+
+Effect: the single-sign floor changes 150 train sentences (0.82% of 18,289) beyond the continuous floor. Against the continuous floor alone, T*'s mean density falls by a further 0.005 entries per second and its predicted raw pooled wrist effect by a further 0.006 (all figures in section 1.3 include it). On this read's sets (text only): 26 natural sentences have one entry and the single-sign floor changes 1 of them; 7 of the changed stratum's 300 (all of its 7 one-entry sentences); none of the capped stratum. The natural set's predicted wrist effect moves from −0.0660 to −0.0663.
 
 ## 2. Forms
 
@@ -129,20 +140,20 @@ All forms are RC0's words (candidate_v1's options: gate v1's free fixes on its t
 
 **The natural set:** the pool-wide estimand.
 - The pool ordered by SHA-256(`timing-floor-cap-read|` + clip id), at most 2 per video, the first **800** (515 videos).
-- SHA-256 `471db820339de1938acdf4da778458f2c14792ad892779aa18f01f983bbf26ad`.
-- Text only: T* changes 158 of them (19.75%); the cap binds in 4; 8 have an empty selection.
+- SHA-256 `6c94f80068d83d05c272919298aec170b53b777e678d1266258bbb4bfc592a23`.
+- Text only: T* changes 159 of them (19.9%); the cap binds in 4; 8 have an empty selection; 26 have one entry.
 - **The primary and every guard but the changed-subset guard read this set only.**
 
 **The changed stratum:** power for the changed-subset guard; it never enters the primary.
 - Pool captions outside the natural set's clips whose T* frames differ from RC0's (text only), at most 2 per video, videos the natural set does not use first, each tier ordered by SHA-256(`timing-floor-cap-read|changed|` + clip id), the first **300**.
-- 198 videos, none shared with the natural set; the cap binds in 3.
-- SHA-256 `3d29a0e905996b310e59055fbdee3bd122b65ae6a60958940def3bbf32215770`.
-- **The changed subset** = the natural set's 158 + the stratum's 300 = **458 sentences**.
+- 197 videos, none shared with the natural set; the cap binds in 3; 7 have one entry.
+- SHA-256 `ce33751d86829b83427c7a355b2dfd4a0f9b616362923ed7835bddc644f77d18`.
+- **The changed subset** = the natural set's 159 + the stratum's 300 = **459 sentences**.
 
 **The capped stratum:** report only.
 - Captions outside both sets' clips where the cap binds, at most 2 per video, videos neither uses first, each tier ordered by SHA-256(`timing-floor-cap-read|capped|` + clip id), the first **100**.
 - 84 videos; 97 of the 100 share a video with the natural or changed set (the cap binds in few captions, and the disjoint videos run out).
-- SHA-256 `3a8ca5f70ce977fb0a082df5673bbc20e9f8d389cecc3f1890b5923a880b42e0`.
+- SHA-256 `3344a1fbd25e413b9e6bbd44feff5c4fac4617e2d0081845bae3282748fba6a4`.
 - Without it the cap's own effect would rest on about 7 sentences.
 
 **Limits, stated before any read:**
@@ -179,7 +190,7 @@ All forms are RC0's words (candidate_v1's options: gate v1's free fixes on its t
 **Primary (P1), the natural set.** Likelihood margin over blank, B+F+Vt* minus B+F+Vt, paired per draw and sentence. Non-inferiority: the one-sided 97.5% lower bound must be above **−0.015 nats**.
 
 **Guards (all required):**
-- **Changed subset.** The same margin on the 458 sentences T* changes (natural and changed strata). The lower bound must be above **−0.03 nats**. On the other 642 natural sentences the states are identical and the difference is exactly 0, so the primary is diluted about fivefold.
+- **Changed subset.** The same margin on the 459 sentences T* changes (natural and changed strata). The lower bound must be above **−0.03 nats**. On the other 641 natural sentences the states are identical and the difference is exactly 0, so the primary is diluted about fivefold.
 - **Sentence-specific margin** (natural): own − deranged, lower bound above **−0.015 nats**.
 - **Spotting** (natural): own-word recall minus next-sentence recall, 95% lower bound above **−0.02**.
 - **BLEU** (natural): per-draw corpus BLEU difference, lower bound above **−0.50**.
@@ -240,17 +251,17 @@ The draw SD is not shrunk (conservative). 20% of the sentence effect is shared w
 | Changed subset | Sentence SD | SE | Passes at truth 0 | at −0.02 | Level at −0.03 | P1 passes at −0.03 on the changed |
 |---:|---|---:|---:|---:|---:|---:|
 | 300 | ×1 / ×1.5 / ×2 | 0.0052 / 0.0077 / 0.0103 | 1.000 / 0.978 / 0.820 | 0.479 / 0.255 / 0.162 | 0.028 / 0.029 / 0.029 | 1.000 / 0.971 / 0.846 |
-| **458 (this read)** | **×1 / ×1.5 / ×2** | **0.0043 / 0.0063 / 0.0084** | **1.000 / 0.994 / 0.946** | 0.668 / 0.356 / 0.223 | 0.023 / 0.023 / 0.024 | 1.000 / 0.983 / 0.855 |
+| **458 (this read: 459)** | **×1 / ×1.5 / ×2** | **0.0043 / 0.0063 / 0.0084** | **1.000 / 0.994 / 0.946** | 0.668 / 0.356 / 0.223 | 0.023 / 0.023 / 0.024 | 1.000 / 0.983 / 0.855 |
 | 600 | ×1 / ×1.5 / ×2 | 0.0037 / 0.0055 / 0.0073 | 1.000 / 1.000 / 0.983 | 0.790 / 0.461 / 0.295 | 0.028 / 0.029 / 0.030 | 1.000 / 0.970 / 0.859 |
 
-- **Why 458.**
-  - The natural set alone gives 158 changed sentences: SE about 0.007.
-  - At 458 the guard passes a harmless T* with probability ≥ 0.946 even if OpenASL's spread is twice the planning figure. That meets the ≥ 0.9 target at the declared −0.03 margin.
+- **Why 459.**
+  - The natural set alone gives 159 changed sentences: SE about 0.007.
+  - At 458–459 the guard passes a harmless T* with probability ≥ 0.946 even if OpenASL's spread is twice the planning figure. That meets the ≥ 0.9 target at the declared −0.03 margin.
   - 600 buys 0.983 in that stress case, at 142 more sentences × 2 reads per draw.
 - **P1** passes with probability at least 0.997 at truth 0 in every cell: 80% of the natural set is identical in both arms, so its difference there is exactly 0.
 - **The sentence-specific, spotting and BLEU guards** were not simulated. They passed the timed read's B+F+Vt against B with lower bounds +0.0040, −0.0022 and +0.020, on a comparison that moved V's words as well as the timing. Here the words do not move.
 - **The wrist floor** is not simulated: it compares means over 25,600 natural-set reads.
-  - Text only, T* lowers the natural set's mean density from 1.2539 to 1.2005 entries per second (−0.053).
+  - Text only, T* lowers the natural set's mean density from 1.2539 to 1.2003 entries per second (−0.054).
   - W5's slope predicts −0.066 raw pooled (−0.039 at 3 Hz).
   - The noise of the realised mean is about 0.001–0.0015, so T* is predicted below RC0 on every reading.
 
@@ -307,7 +318,7 @@ The verdict refuses unless the stored plan equals the plan this code makes then.
 | Item | Estimate |
 |---|---|
 | Extra cache per draw | 137 entries × 16 samples = 2,192 samples at W5's 2,892 per L40S-hour: 0.76 h |
-| Read per draw | 1,761 sentence-form reads (RC0 1,200, T* 558, cap alone 3, floor alone 0) at the stacked read's measured 1.8–2.6 s each: 0.88–1.27 h |
+| Read per draw | 1,762 sentence-form reads (RC0 1,200, T* 559, cap alone 3, floor alone 0) at the stacked read's measured 1.8–2.6 s each: 0.88–1.27 h |
 | Per draw | 1.64–2.03 h |
 | 32 draws | 52–65 L40S-hours |
 | Smokes (five pods) | about 3 h |
@@ -339,8 +350,8 @@ CPU=8 DISK=50 bash run_job_pod.sh tfc-verdict "TFC_PHASE=verdict TFC_DECLARED=<s
 **Not known:** any instrument's read of any sentence of the three sets, and any wrist reading of them.
 
 **Doubts:**
-- **I054 is not fixed for single words.** By the ASLLRP data "tree" at 12 frames is not over-squeezed (section 1.3). If the owner wants citation timing for one-sign inputs, that is a separate rule with a separate justification.
-- **The floor adds +1.18 s where it binds, through light entries** (ONE, THAT, FIRST). The plan scales every sign to give one light sign its floor. A per-sign plan reweighting would add fewer seconds but changes the plan model, which is outside this rule.
+- **The single-sign floor's evidence is indirect.** How2Sign one-entry sentences contain unselected signs too, so their real length over-states the one sign's time; ASLLRP's 4 single-sign utterances (median 0.475) point the other way. Its effect on this read is small (1 natural sentence, 7 in the changed stratum).
+- **The floor adds +1.14 s where it binds, through light entries** (ONE, THAT, FIRST). The plan scales every sign to give one light sign its floor. A per-sign plan reweighting would add fewer seconds but changes the plan model, which is outside this rule.
 - **The floor's median is occurrence-weighted.** The median of per-entry medians is 0.452; frequent short function signs pull the pooled median down.
 - **The cap's p95 comes from How2Sign train,** almost all one signer (c02).
 - **The timing-only planning figure comes from V_t's lengthening** (+1.2 s on V's sentences). T*'s changed sentences are other sentences; the ×2 stress column covers a wider spread.

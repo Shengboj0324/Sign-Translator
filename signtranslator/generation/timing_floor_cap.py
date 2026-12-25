@@ -20,7 +20,9 @@ the V_t frame count of the form's words, and the form's signs k with plan weight
    9,114 ASLLRP train occurrences of a vocabulary entry, of the sign's continuous duration over the entry's sign-fitted span (its
    annotated position, ``fractions``, on its generated clip): no sign is squeezed in time beyond what a real signer's median continuous
    production of it does. The core resampling scales the whole window c_k (sign and margins) by one factor, so that factor is compared
-   with the sign proper's real compression.
+   with the sign proper's real compression. **A single-sign form** (exactly one selected entry) is an isolated, citation-form
+   utterance: its one sign is floored at ``SINGLE_FRACTION`` 1.0 of its own core (its generated citation clip's core, unsqueezed). On
+   How2Sign c02/c04 train, the 666 sentences with one selected entry run a median 1.78x that core in real time (p25 0.87).
 
 The floor only adds frames, so it never raises the density; the cap only removes frames V_t added. A form with no word is the blank: the
 cap only. The rule reads the text's selections and the pinned plan model only: it is the same in every draw, so a form's blank is
@@ -36,6 +38,8 @@ CAP_RATIO = 1.75
 #: The median (0.3654, rounded to three places) over ASLLRP train occurrences of a vocabulary entry of continuous seconds / the entry's
 #: sign-fitted span seconds (``timing_floor_cap_read.py derive``; 2026-12-25).
 FLOOR_FRACTION = .365
+#: A single-sign form's floor: its one sign keeps its whole citation core (``reports/timing_floor_cap_rule.md`` section 1.4).
+SINGLE_FRACTION = 1.
 #: The official core margin (``--core-margin 0.1``) in seconds: each core window is widened by it on both sides.
 CORE_MARGIN = .1
 FPS = 24
@@ -66,6 +70,12 @@ def floor_need(core: int, fraction: float = FLOOR_FRACTION) -> int:
     return max(1, math.ceil(float(fraction) * int(core) - 1e-9))
 
 
+def floor_needs(cores, fraction: float = FLOOR_FRACTION, single: float = SINGLE_FRACTION) -> list[int]:
+    """Each sign's floor: ``floor_need`` at ``single`` for a single-sign form, else at ``fraction``."""
+    cores = [int(c) for c in cores]
+    return [floor_need(c, single if len(cores) == 1 else fraction) for c in cores]
+
+
 def plan_cores(weights, gap_ratio: float, frames: int) -> list[int]:
     """The core frames the sign-fitted plan gives each sign at ``frames`` frames (``compositional_grammar.fitted_plan``)."""
     from .compositional_grammar import fitted_plan
@@ -82,9 +92,9 @@ def capped_frames(frames0: int, frames_vt: int, ratio: float = CAP_RATIO) -> int
     return min(frames_vt, max(frames0, math.ceil(float(ratio) * frames0 - 1e-9)))
 
 
-def floored_frames(weights, gap_ratio: float, cores, base: int, fraction: float = FLOOR_FRACTION) -> int:
-    """The smallest frame count F >= ``base`` at which the sign-fitted plan gives every sign k at least ``floor_need(cores[k])`` core
-    frames. No sign: ``base``."""
+def floored_frames(weights, gap_ratio: float, cores, base: int, fraction: float = FLOOR_FRACTION, single: float = SINGLE_FRACTION) -> int:
+    """The smallest frame count F >= ``base`` at which the sign-fitted plan gives every sign k at least its floor (``floor_needs``)
+    core frames. No sign: ``base``."""
     weights, cores, base = list(weights), [int(c) for c in cores], int(base)
     if len(weights) != len(cores):
         raise ValueError("one core per weighted sign")
@@ -92,7 +102,7 @@ def floored_frames(weights, gap_ratio: float, cores, base: int, fraction: float 
         raise ValueError("a form has at least one frame")
     if not weights:
         return base
-    need = [floor_need(c, fraction) for c in cores]
+    need = floor_needs(cores, fraction, single)
     for F in range(base, base + MAX_SEARCH):
         if all(c >= n for c, n in zip(plan_cores(weights, gap_ratio, F), need)):
             return F
@@ -105,5 +115,6 @@ def star_frames(frames0: int, frames_vt: int, weights, gap_ratio: float, cores, 
     return floored_frames(weights, gap_ratio, cores, capped_frames(frames0, frames_vt, ratio), fraction)
 
 
-__all__ = ["CAP_RATIO", "FLOOR_FRACTION", "CORE_MARGIN", "FPS", "clip_frames", "core_frames", "floor_need", "plan_cores", "capped_frames",
+__all__ = ["CAP_RATIO", "FLOOR_FRACTION", "SINGLE_FRACTION", "CORE_MARGIN", "FPS", "clip_frames", "core_frames", "floor_need", "floor_needs",
+           "plan_cores", "capped_frames",
            "floored_frames", "star_frames"]
