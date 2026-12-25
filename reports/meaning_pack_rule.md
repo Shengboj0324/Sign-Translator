@@ -1,6 +1,6 @@
 # Meaning pack read: rule
 
-**Status: DRAFT, not yet declared.** The job refuses a declared read unless `MP_DECLARED` is this file's SHA-256 and the file passes `meaning_pack_read.check_declared`. Declaring replaces this status line only, after the review, with the time read from the clock.
+**Declared 2026-12-25 15:18 UTC** by the coordinator under the owner's delegation, after two independent reviews (go with fixes: R1–R7, C1–C5) and an independent re-review (go with fixes: 1–4), all applied (f95b858), before the timing floor and cap read's verdict was stored and before any instrument read of this rule's sentences. The job refuses a declared read unless `MP_DECLARED` is this file's SHA-256 and the file passes `meaning_pack_read.check_declared`.
 
 Eval only: nothing trains. The only generation is the word cache of the 210 entries that neither the stacked read's stored caches nor the timed read's stored extra caches hold (25 of them letters). It uses the official recipe at the same draws and seeds. Code: `signtranslator/generation/meaning_pack.py` (the pack), `scripts/meaning_pack_read.py`, `runpod/fleet/meaning_pack_read.sh`, tests `tests/test_meaning_pack_read.py`.
 

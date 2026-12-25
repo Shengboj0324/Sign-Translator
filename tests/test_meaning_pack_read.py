@@ -903,7 +903,13 @@ def declare(text: str, when: str = "2026-12-26 12:00") -> str:
 def test_the_rule_is_unfinished_and_becomes_declarable_by_its_status_line_alone(tmp_path):
     text = X.RULE.read_text()
     head = text[:4000]
-    assert X.declared_time() is None and "not yet declared" in head and "DRAFT" in head
+    if X.declared_time() is not None:                      # the declared rule passes its own check; then test the mechanism on a copy
+        sha = hashlib.sha256(X.RULE.read_bytes()).hexdigest()
+        assert X.check_declared(sha) == sha and X.declared_time() == "2026-12-25 15:18 UTC"
+        assert "draft" not in head.lower() and "not yet declared" not in head.lower()
+        text = text.replace(text.split("\n")[2], "**Status: DRAFT, not yet declared.** (test copy)", 1)
+        head = text[:4000]
+    assert "not yet declared" in head and "DRAFT" in head
     with pytest.raises(SystemExit):
         X.check_declared(hashlib.sha256(text.encode()).hexdigest())
     declared = declare(text)
