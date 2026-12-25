@@ -1,6 +1,6 @@
 """Meaning pack read (rule: ``reports/meaning_pack_rule.md``): may the meaning pack P (``signtranslator.generation.meaning_pack``: the
-modality mapping M with its inability fallback, and the clock mapping C) join RC0? Fingerspelled names S are read beside it, report only
-(the declared letter check refuses the prior's letters). Eval only: nothing trains; the only generation is the word cache of the entries
+modality mapping M with its inability fallback) join RC0? The clock mapping C and fingerspelled names S are read beside it, report only
+(C changes too few captions to be powered; the declared letter check refuses the prior's letters). Eval only: nothing trains; the only generation is the word cache of the entries
 the stacked and timed reads' stored caches lack (the official recipe, the same draws and seeds).
 
 **The rule is ``reports/meaning_pack_rule.md``.** A declared read refuses to start unless that file exists, does not read as unfinished in
@@ -8,25 +8,27 @@ its first 4,000 bytes (``tok_rt_read.check_declared``), and its SHA-256 is the o
 the rule's conditions and changes none.
 
 **The base** is RC0 (configs/rc0/candidate_v2.json: official + finger filter F + candidate_v1's vocabulary fixes timed by V_t), or RC0 at
-T* if the timing floor and cap read's verdict (R2 ``round20/timing-floor-cap-read/verdict.json``) stands, is not void and adopted T*: the
-plan reads that verdict's ``adopted`` and ``void`` fields only, records its SHA-256 and the base timing, and refuses while no verdict
-stands. Every form is timed by the base's rule (``form_frames``).
+T* if the timing floor and cap read's verdict (R2 ``round20/timing-floor-cap-read/verdict.json``) stands, is not void and adopted T* (a void
+verdict: RC0 at V_t). The plan reads that verdict's ``kind``, ``void``, ``adopted`` and ``declared_rule_sha256`` only (refused unless the
+last is the declared T* rule's), records its SHA-256, its stored time, this rule's declaration time and the base timing, and refuses while no
+verdict stands or if this rule was not declared before the verdict was stored (``base_timing``). Every form is timed by the base's rule (``form_frames``).
 
 **Forms** (``FORMS``; finger filter E on every form; composed by the stacked read's engine at the form's frame count):
 - ``R``: RC0's words (candidate_v1's options), the base timing: the base;
-- ``R+P``: P = M + C on the union of gate v1's and v2's fix targets (as the timed read's B+F+Vt+M): the decision arm;
-- ``R+M``, ``R+C``: one component each (report only);
+- ``R+P``: P = M on the union of gate v1's and v2's fix targets (as the timed read's B+F+Vt+M): the decision arm;
+- ``R+P+C``: P plus the clock mapping (report only);
 - ``R+P+S``: P plus fingerspelled names, every letter of the vocabulary, letters timed at the declared letter rate (report only).
 
 **Sentences** (``sentence-set``): fresh OpenASL v1.0 captions outside every text and video the timing floor and cap read excluded and
 outside its three sets (6c94f800, ce33751d, 3344a1fb), 3-40 tokens, one per normalised text. Four pinned strata: the natural set (the
 pool-wide estimand), the changed stratum (captions P changes: power for the changed-subset guard), the names stratum (captions S changes:
-report only) and the clock stratum (captions C changes: report only).
+report only) and the clock stratum (captions C changes beyond P: report only).
 
 **Verdict**: R+P against R, paired per draw and sentence; every bound the two-way bootstrap over the 32 draws and the videos. Primary
 (natural set): likelihood margin over each form's own blank, non-inferiority at -0.015 nats; guards: the same margin on every sentence P
-changes (natural and changed strata) at -0.03 nats, sentence-specific margin, recogniser v2 spotting, BLEU, the wrist floor.
-Preconditions, text only, met before reading: the meaning co-primary (the meaning guard v2's critical-item completeness of R+P above R's on
+changes (natural and changed strata) at -0.03 nats, the sentence-specific margin on the natural set (-0.015) and on the changed subset
+(-0.03), recogniser v2 spotting, BLEU, the wrist floor.
+Preconditions, text only, met before reading: the meaning precondition (the meaning guard v2's critical-item completeness of R+P above R's on
 the changed subset and the natural set, no sentence with a critical item missing that R carries, no added conflict) and the length
 precondition.
 
@@ -82,6 +84,7 @@ PREFIX = f"{R20}/meaning-pack-read"
 # ---- the base: RC0, or RC0 at T* if the timing floor and cap read adopted it ----------------------------------------------------
 RC0_SHA256 = TFC.RC0_SHA256
 TSTAR_VERDICT_KEY = f"{TFC.PREFIX}/verdict.json"
+TSTAR_RULE_SHA256 = "fcf1b18b2676d41db23f03d919ed7fe78fdc03d189b0c3d2130924cbd19b7b6a"   # the declared T* rule (reports/timing_floor_cap_rule.md)
 BASE_TIMINGS = ("vt", "tstar")
 TSTAR_SETS = {"tstar-natural": (TFC.SET_KEY, TFC.SET_SHA, TFC.SET_SENTENCES), "tstar-changed": (TFC.CHANGED_KEY, TFC.CHANGED_SHA, TFC.CHANGED_SENTENCES),
               "tstar-capped": (TFC.CAPPED_KEY, TFC.CAPPED_SHA, TFC.CAPPED_SENTENCES)}
@@ -95,35 +98,36 @@ SET_SENTENCES = 800
 PER_VIDEO = 2
 MIN_TOKENS, MAX_TOKENS = M.MIN_TOKENS, M.MAX_TOKENS
 SET_KEY = f"{PREFIX}/inputs/fresh-set.json"
-SET_SHA = "f0126a3ea32e9d938e14c3cc792a61056f7a4e563a850c373471a9fdd39b643a"   # `sentence-set`, built 2026-12-25 from the pinned inputs (dry run)
+SET_SHA = "abbb551103caff91192c743759bea9251662bc0c705267f1f9f94eadc5931703"   # `sentence-set`, built 2026-12-25 from the pinned inputs (dry run)
 CHANGED_NAME = "openasl-p-changed"
 CHANGED_SALT = "meaning-pack-read|changed"
-CHANGED_SENTENCES = 830
+CHANGED_SENTENCES = 831
 CHANGED_KEY = f"{PREFIX}/inputs/changed-set.json"
-CHANGED_SHA = "3a91741aca5ad099ccb02b6f553a165c68324c2deb9b0cdc30aefb32c29c1d9f"   # `sentence-set`, built 2026-12-25 from the pinned inputs (dry run)
+CHANGED_SHA = "600f175be4bda8e3fec203d1aa8eb1107a005dcb2128ed579f27167c5e89c1ee"   # `sentence-set`, built 2026-12-25 from the pinned inputs (dry run)
 NAMES_NAME = "openasl-s-changed"
 NAMES_SALT = "meaning-pack-read|names"
 NAMES_SENTENCES = 150
 NAMES_KEY = f"{PREFIX}/inputs/names-set.json"
-NAMES_SHA = "619286f652e7e82c757cca34287b6eeab75708e37185696800813355b5d05fe1"   # `sentence-set`, built 2026-12-25 from the pinned inputs (dry run)
+NAMES_SHA = "11fa2a4f1f7cf55a9eeb46576bea6cf3b8ff40004d95570c7e125338a768ad5b"   # `sentence-set`, built 2026-12-25 from the pinned inputs (dry run)
 CLOCK_NAME = "openasl-c-changed"
 CLOCK_SALT = "meaning-pack-read|clock"
-CLOCK_SENTENCES = 14
+CLOCK_SENTENCES = 22
 CLOCK_KEY = f"{PREFIX}/inputs/clock-set.json"
-CLOCK_SHA = "9942d6270d1c3274af208287ac1f349d3beb65b78319981021601886569f1e54"   # `sentence-set`, built 2026-12-25 from the pinned inputs (dry run)
+CLOCK_SHA = "56db9a10c40c0de04a477be9655b3f9864f9df533044add10aea01deab51c2e9"   # `sentence-set`, built 2026-12-25 from the pinned inputs (dry run)
 STRATA = ("natural", "changed", "names", "clock")
 # ---- forms ---------------------------------------------------------------------------------------------------------------------
-BASE, ARM, M_ONLY, C_ONLY, SPELLED = "R", "R+P", "R+M", "R+C", "R+P+S"
-FORMS = (BASE, ARM, M_ONLY, C_ONLY, SPELLED)
+BASE, ARM, CLOCKED, SPELLED = "R", "R+P", "R+P+C", "R+P+S"
+FORMS = (BASE, ARM, CLOCKED, SPELLED)
 DECISION = (ARM, BASE)                               # the arm, against the base
 #: form -> (fix targets: "v1" candidate_v1's, "union" gate v1's and v2's; the pack's components)
-SELECTION = {BASE: ("v1", ()), ARM: ("union", ("modality", "clock")), M_ONLY: ("union", ("modality",)), C_ONLY: ("union", ("clock",)),
-             SPELLED: ("union", ("modality", "clock", "names"))}
+SELECTION = {BASE: ("v1", ()), ARM: ("union", ("modality",)), CLOCKED: ("union", ("modality", "clock")),
+             SPELLED: ("union", ("modality", "names"))}
 P_COMPONENTS = SELECTION[ARM][1]
 DRAWS = TV.DRAWS
 PODS = {p: DRAWS[p::5] for p in range(5)}            # 7, 7, 6, 6, 6 draws: five L40S at $5.45/h
 SMOKE_DRAW = 201
 SMOKE_SENTENCES = 5
+SMOKE_TIMING = "tstar"                               # the smoke composes at T*'s frames: cap, floor and the letter floor run on a pod
 CACHE_N = 16
 CACHE_PARTS = TFC.CACHE_PARTS                        # stacked, timed, extra
 RECIPE_KEYS = M.RECIPE_KEYS
@@ -133,9 +137,10 @@ SPECIFIC_MARGIN = .015
 BLEU_MARGIN = .50
 SPOT_FLOOR = -.02
 CHANGED_MARGIN = .03                                 # the changed-subset guard: the margin on every sentence P changes (natural + changed)
+CHANGED_SPECIFIC_MARGIN = .03                        # ... and the sentence-specific margin (own minus deranged) on the same sentences
 LONG_RATIO = 2.                                      # the length precondition: frames over 2 x the official frames ...
 LONG_EXTRA_MAX = .01                                 # ... in at most 1 point more of the natural set than the base
-MEANING_VERSION = "v2"                               # the meaning guard's version for the meaning co-primary
+MEANING_VERSION = "v2"                               # the meaning guard's version for the meaning precondition
 ALPHA = .025
 BOOT = 10000
 LIKELIHOOD_TOLERANCE = 1e-3
@@ -222,19 +227,52 @@ def open_store(spec: str) -> Store:
     return Store(make_store(spec))
 
 
-def base_timing(store) -> dict:
-    """The base's timing from the timing floor and cap read's stored verdict: ``tstar`` if it is not void and adopted T*, else ``vt``. No
-    verdict stored: refused (the base is decided by that verdict). Only ``kind``, ``void``, ``adopted`` and ``declared_rule_sha256`` are
-    read; no figure."""
+def stored_time(store, key: str) -> str | None:
+    """The stored object's LastModified (UTC, ``YYYY-MM-DDTHH:MM:SSZ``): R2's head, a directory store's file time; None if unknown."""
+    from datetime import datetime, timezone
+    s3, bucket = getattr(store, "s3", None), getattr(store, "bucket", None)
+    if s3 is not None and bucket is not None:
+        return s3.head_object(Bucket=bucket, Key=key)["LastModified"].astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    root = getattr(getattr(store, "_store", store), "root", None)
+    if root is not None:
+        return datetime.fromtimestamp((Path(root) / key).stat().st_mtime, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return None
+
+
+def utc(stamp: str):
+    """A datetime of "YYYY-MM-DD HH:MM UTC" (a declaration) or "YYYY-MM-DDTHH:MM:SSZ" (a stored time)."""
+    from datetime import datetime, timezone
+    for fmt in ("%Y-%m-%d %H:%M UTC", "%Y-%m-%dT%H:%M:%SZ"):
+        try:
+            return datetime.strptime(stamp, fmt).replace(tzinfo=timezone.utc)
+        except ValueError:
+            continue
+    raise ValueError(f"not a UTC time: {stamp!r}")
+
+
+def base_timing(store, *, declared: str | None = None) -> dict:
+    """The base's timing from the timing floor and cap read's stored verdict: ``tstar`` if it is not void and adopted T*, else ``vt`` (a void
+    verdict: the base is RC0 at V_t, recorded). Refused: no verdict stored (the base waits for it); a verdict of another kind or of another
+    rule than ``TSTAR_RULE_SHA256``; this rule not declared, or declared at or after the verdict was stored (``declared``: this rule's
+    declaration time, default ``declared_time()``). Only ``kind``, ``void``, ``adopted`` and ``declared_rule_sha256`` are read; no figure."""
     if not store.exists(TSTAR_VERDICT_KEY):
         raise SystemExit(f"{TSTAR_VERDICT_KEY} is not stored: the base waits for the timing floor and cap verdict")
     raw = store.get(TSTAR_VERDICT_KEY)
     body = json.loads(raw)
     if body.get("kind") != f"{TFC.PROBE}-verdict":
         raise SystemExit(f"{TSTAR_VERDICT_KEY} is not the timing floor and cap read's verdict")
+    if body.get("declared_rule_sha256") != TSTAR_RULE_SHA256:
+        raise SystemExit(f"{TSTAR_VERDICT_KEY} names rule {body.get('declared_rule_sha256')}, not the declared T* rule {TSTAR_RULE_SHA256}")
+    declared = declared if declared is not None else declared_time()
+    stored = stored_time(store, TSTAR_VERDICT_KEY)
+    if declared is None or stored is None:
+        raise SystemExit("this rule's declaration time or the T* verdict's stored time is unknown: the base cannot be fixed")
+    if not utc(declared) < utc(stored):
+        raise SystemExit(f"this rule was declared {declared}, not before the T* verdict was stored ({stored}): refused")
     adopted = body.get("void") is False and body.get("adopted") is True
     return dict(timing="tstar" if adopted else "vt", verdict_key=TSTAR_VERDICT_KEY, verdict_sha256=hashlib.sha256(raw).hexdigest(),
-                adopted=bool(adopted), void=bool(body.get("void")), declared_rule_sha256=body.get("declared_rule_sha256"))
+                adopted=bool(adopted), void=bool(body.get("void")), declared_rule_sha256=body.get("declared_rule_sha256"),
+                rule_declared=declared, verdict_stored=stored)
 
 
 # ---- selections and timing --------------------------------------------------------------------------------------------------
@@ -427,13 +465,13 @@ def p_changes(rec: dict) -> bool:
 
 
 def s_changes(rec: dict) -> bool:
-    """S spells a name the pack leaves unsigned (text only)."""
+    """S spells a name P leaves unsigned (text only)."""
     return rec["forms"][SPELLED]["groups"] != rec["forms"][ARM]["groups"]
 
 
 def c_changes(rec: dict) -> bool:
-    """C maps a clock time (text only)."""
-    return rec["forms"][C_ONLY]["words"] != rec["forms"][BASE]["words"]
+    """C maps a clock time P leaves as it was (text only)."""
+    return rec["forms"][CLOCKED]["words"] != rec["forms"][ARM]["words"]
 
 
 def rule_constants() -> dict:
@@ -486,7 +524,7 @@ def meaning_regressions(recs: list[dict], form: str = ARM, base: str = BASE) -> 
 
 
 def meaning_precondition(natural: list[dict], changed: list[dict]) -> dict:
-    """The meaning co-primary (rule section 5), text only: on the changed subset and on the natural set R+P's completeness above the base's;
+    """The meaning precondition (rule section 5), text only: on the changed subset and on the natural set R+P's completeness above the base's;
     on both, no sentence where R+P loses a critical item the base carries or adds a conflict."""
     out = {}
     for name, recs in (("changed_subset", changed), ("natural", natural)):
@@ -803,7 +841,7 @@ def run_entries(args) -> int:
     store = open_store(args.store)
     res = resources(store)
     b = S.bundle(store, res)
-    timing = "vt" if args.smoke else base_timing(store)["timing"]
+    timing = SMOKE_TIMING if args.smoke else base_timing(store)["timing"]
     records = smoke_texts(res, b) if args.smoke else load_records(store)
     payload, extra = entries_payload(records, res, b, cached_lists(store), timing, smoke=args.smoke)
     for path, body, key in ((args.output_file, payload, args.store_key), (args.extra_file, extra, args.extra_key)):
@@ -826,7 +864,7 @@ def make_plan(store, *, smoke: bool = False) -> dict:
     if changed:
         raise SystemExit(f"{changed[0]} is not the sampling code the stored caches were made with: the reuse does not hold")
     c = TFC.rc0_config()
-    base = dict(timing="vt", smoke=True) if smoke else base_timing(store)
+    base = dict(timing=SMOKE_TIMING, smoke=True) if smoke else base_timing(store)
     pre = None
     if not smoke:
         res = resources(store)
@@ -1083,7 +1121,8 @@ def margin_only(shards: dict, records: list[dict], arm: str, base: str, idx, *, 
 
     def diff(field):
         return M.twoway(values(shards, arm, field, idx) - values(shards, base, field, idx), rs, level=ALPHA)
-    return dict(arm=arm, base=base, sentences=len(idx), likelihood_margin=diff("margin"), raw_own=diff("own"), raw_blank=diff("blank_own"))
+    return dict(arm=arm, base=base, sentences=len(idx), likelihood_margin=diff("margin"), sentence_specific=diff("specific"), raw_own=diff("own"),
+                raw_blank=diff("blank_own"))
 
 
 def differs(row: dict, a: str, b: str) -> bool:
@@ -1100,8 +1139,7 @@ def strata(shards: dict) -> dict:
                 changed=[i for i, r in enumerate(rows) if r["stratum"] == "changed" or (r["stratum"] == "natural" and words(r, ARM) != words(r, BASE))],
                 names=[i for i, r in enumerate(rows) if r["stratum"] == "names"],
                 clock=[i for i, r in enumerate(rows) if r["stratum"] == "clock"],
-                m_changes=[i for i, r in enumerate(rows) if differs(r, M_ONLY, BASE)],
-                c_changes=[i for i, r in enumerate(rows) if differs(r, C_ONLY, BASE)],
+                c_changes=[i for i, r in enumerate(rows) if differs(r, CLOCKED, ARM)],
                 s_changes=[i for i, r in enumerate(rows) if differs(r, SPELLED, ARM)])
 
 
@@ -1180,7 +1218,7 @@ def verdict(plan: dict, shards: dict, controls: dict, records: list[dict], set_c
                base_timing=plan.get("base_timing"), draws=list(DRAWS), draws_read=present, sentences=len(records), code_digest=code_digest(),
                note=NOT_DECIDED, set_counts=set_counts, plan_sha256=plan.get("_sha256"),
                rule=dict(sha256=rule_sha256(), declared_sha256=declared, declared_utc=declared_time(), ni_margin=NI_MARGIN,
-                         changed_margin=CHANGED_MARGIN, specific_margin=SPECIFIC_MARGIN, bleu_margin=BLEU_MARGIN, spotting_floor=SPOT_FLOOR,
+                         changed_margin=CHANGED_MARGIN, changed_specific_margin=CHANGED_SPECIFIC_MARGIN, specific_margin=SPECIFIC_MARGIN, bleu_margin=BLEU_MARGIN, spotting_floor=SPOT_FLOOR,
                          long_ratio=LONG_RATIO, long_extra_max=LONG_EXTRA_MAX, alpha_one_sided=ALPHA, bootstrap=boot, **rule_constants()))
     void = void_reasons(plan, {k: shards[k] for k in present}, controls, records, entries_sha256=entries_sha256, extra_sha256=extra_sha256,
                         extra_keys=extra_keys)
@@ -1200,15 +1238,15 @@ def verdict(plan: dict, shards: dict, controls: dict, records: list[dict], set_c
     primary = compare(shards, records, *DECISION, idx["natural"], boot=boot, report_only=False)
     sub = margin_only(shards, records, *DECISION, idx["changed"], boot=boot)
     sub["passes"] = bool(sub["likelihood_margin"]["lower_adjusted"] > -CHANGED_MARGIN)
-    checks = dict(primary["checks"], changed_subset=sub["passes"])
+    sub["specific_passes"] = bool(sub["sentence_specific"]["lower_adjusted"] > -CHANGED_SPECIFIC_MARGIN)
+    checks = dict(primary["checks"], changed_subset=sub["passes"], changed_subset_specific=sub["specific_passes"])
     primary = dict(primary, checks=checks, passes=all(checks.values()),
                    superior=bool(all(checks.values()) and primary["likelihood_margin"]["lower_adjusted"] > 0.), changed_subset=sub)
     report = {"changed: R+P against R, every guard": compare(shards, records, ARM, BASE, idx["changed"], boot=boot, report_only=True),
-              "natural: R+M against R (M alone)": compare(shards, records, M_ONLY, BASE, idx["natural"], boot=boot, report_only=True),
-              "natural: R+C against R (C alone)": compare(shards, records, C_ONLY, BASE, idx["natural"], boot=boot, report_only=True),
-              "M changes, every stratum: R+M against R": margin_only(shards, records, M_ONLY, BASE, idx["m_changes"], boot=boot),
-              "C changes, every stratum: R+C against R": margin_only(shards, records, C_ONLY, BASE, idx["c_changes"], boot=boot),
-              "clock stratum: R+P against R": margin_only(shards, records, ARM, BASE, idx["clock"], boot=boot),
+              "C changes, every stratum: R+P+C against R+P (the clock's increment)": margin_only(shards, records, CLOCKED, ARM, idx["c_changes"],
+                                                                                                    boot=boot),
+              "clock stratum: R+P+C against R+P": margin_only(shards, records, CLOCKED, ARM, idx["clock"], boot=boot),
+              "natural: R+P+C against R": compare(shards, records, CLOCKED, BASE, idx["natural"], boot=boot, report_only=True),
               "S changes, every stratum: R+P+S against R+P (spelling's increment)": margin_only(shards, records, SPELLED, ARM, idx["s_changes"],
                                                                                                  boot=boot),
               "names stratum: R+P+S against R+P, every guard": compare(shards, records, SPELLED, ARM, idx["names"], boot=boot, report_only=True)
@@ -1270,64 +1308,86 @@ def run_verdict(args) -> int:
 #: 0.0092, a sentence SD of 0.195): word changes of the free fixes, the ``x1.6`` stress.
 M_PLANNING = dict(natural=800, changed=75, difference=.0011, lower=-.0015)
 V_PLANNING = dict(changed=451, difference=.111, lower=.093)
+#: The timed read's sentence-specific margin, B+F+Vt against B on its natural set (+0.0089, lower bound +0.0040; docs/MODEL_CARD.md
+#: section 9): 81 of its 800 sentences changed (10.1%), all of the variance on them.
+SPEC_PLANNING = dict(natural=800, changed=81, difference=.0089, lower=.0040)
+#: Sentence-level correlation of the margin and sentence-specific effects (``modality_read.PLANNING``'s planning value).
+SPEC_CORRELATION = M.PLANNING["specific_correlation"]
 #: The draw component: the stacked read's changed-sentence planning figure (``timed_vocab_read.CHANGED_PLANNING``: the SD of the 32
 #: per-draw means over its 36 changed sentences), not shrunk for more sentences (conservative).
 DRAW_SD = TV.CHANGED_PLANNING["per_draw_sd"]
 
 
 def planning_sd() -> dict:
-    """The sentence SDs: M's (the timed read's M arm: its natural-set SE scaled to the 75 changed sentences, times sqrt(75)) and V's (the
-    timed read's changed subset: SE times sqrt(451)); the draw SD (``DRAW_SD``)."""
+    """The sentence SDs: M's margin (the timed read's M arm, without the CANNOT fallback: its natural-set SE scaled to the 75 changed
+    sentences, times sqrt(75)); V's margin (the timed read's changed subset: SE times sqrt(451)); V's sentence-specific margin (its natural SE
+    scaled to the 81 changed, times sqrt(81)); the draw SD (``DRAW_SD``)."""
     se_nat = (M_PLANNING["difference"] - M_PLANNING["lower"]) / 1.96
     se_m = se_nat * M_PLANNING["natural"] / M_PLANNING["changed"]
     se_v = (V_PLANNING["difference"] - V_PLANNING["lower"]) / 1.96
+    se_s = (SPEC_PLANNING["difference"] - SPEC_PLANNING["lower"]) / 1.96 * SPEC_PLANNING["natural"] / SPEC_PLANNING["changed"]
     return dict(sentence_sd=round(se_m * math.sqrt(M_PLANNING["changed"]), 5), v_sentence_sd=round(se_v * math.sqrt(V_PLANNING["changed"]), 5),
-                draw_sd=DRAW_SD, se_natural_m=round(se_nat, 6), se_changed_m=round(se_m, 6), se_changed_v=round(se_v, 6))
+                specific_sd=round(se_s * math.sqrt(SPEC_PLANNING["changed"]), 5), draw_sd=DRAW_SD, se_natural_m=round(se_nat, 6),
+                se_changed_m=round(se_m, 6), se_changed_v=round(se_v, 6), se_changed_specific=round(se_s, 6))
 
 
 def simulate(*, sentences: int, changed_share: float, changed: int, draws: int = len(DRAWS), truth: float = 0., sd: float, draw_sd: float,
-             reps: int = 1000, boot: int = 1000, seed: int = 0) -> dict:
+             spec_sd: float | None = None, rho: float = SPEC_CORRELATION, reps: int = 1000, boot: int = 1000, seed: int = 0) -> dict:
     """Simulated reads decided as the verdict decides (``timing_floor_cap_read.simulate``'s model): the natural set (``sentences``, a
     ``changed_share`` of them changed; an unchanged sentence's difference is exactly 0) and the changed subset (``changed`` sentences). Per
-    changed sentence and draw D = truth + s_i + d_u: s_i with SD ``sd``, 20% shared by a video's sentences; d_u with SD ``draw_sd``."""
+    changed sentence and draw D = truth + s_i + d_u: s_i with SD ``sd``, 20% shared by a video's sentences; d_u with SD ``draw_sd``. With
+    ``spec_sd``, the sentence-specific margin on the changed subset as well (truth 0; its sentence effects correlated ``rho`` with the
+    margin's), and the joint pass of P1 and both changed-subset guards."""
     rng = np.random.default_rng(seed)
     nat_clusters = M.planned_clusters(sentences, int(round(sentences * .67)))
     ch_clusters = M.planned_clusters(changed, int(round(changed * .67)))
     n_ch = int(round(sentences * changed_share))
-    hits = dict(p1=0, changed_guard=0, level=0)
+    hits = dict(p1=0, changed_guard=0, level=0, specific_guard=0, joint=0)
     ses = []
     for k in range(reps):
         rs_n, rs_c = M.resamples(draws, nat_clusters, boot, seed=k), M.resamples(draws, ch_clusters, boot, seed=10 ** 6 + k)
 
-        def matrix(clusters, mask):
+        def effects(clusters):
             of = np.asarray(clusters)
-            sv = rng.normal(0, np.sqrt(.2) * sd, of.max() + 1)[of] + rng.normal(0, np.sqrt(.8) * sd, len(of))
-            D = truth + sv[None, :] + rng.normal(0, draw_sd, draws)[:, None]
-            return D * mask[None, :]
-        nat = matrix(nat_clusters, (np.arange(sentences) < n_ch).astype(float))
-        ch = matrix(ch_clusters, np.ones(changed))
-        hits["p1"] += M.twoway(nat, rs_n, level=ALPHA)["lower_adjusted"] > -NI_MARGIN
+            return rng.normal(0, np.sqrt(.2), of.max() + 1)[of] + rng.normal(0, np.sqrt(.8), len(of))
+
+        def matrix(z, sd_, mask, t):
+            return (t + sd_ * z[None, :] + rng.normal(0, draw_sd, draws)[:, None]) * mask[None, :]
+        nat = matrix(effects(nat_clusters), sd, (np.arange(sentences) < n_ch).astype(float), truth)
+        z = effects(ch_clusters)
+        ch = matrix(z, sd, np.ones(changed), truth)
+        p1 = M.twoway(nat, rs_n, level=ALPHA)["lower_adjusted"] > -NI_MARGIN
         r = M.twoway(ch, rs_c, level=ALPHA)
-        hits["changed_guard"] += r["lower_adjusted"] > -CHANGED_MARGIN
+        guard = r["lower_adjusted"] > -CHANGED_MARGIN
+        spec_ok = True
+        if spec_sd is not None:
+            zs = rho * z + np.sqrt(1 - rho ** 2) * effects(ch_clusters)
+            spec_ok = M.twoway(matrix(zs, spec_sd, np.ones(changed), 0.), rs_c, level=ALPHA)["lower_adjusted"] > -CHANGED_SPECIFIC_MARGIN
+        hits["p1"] += p1
+        hits["changed_guard"] += guard
         hits["level"] += r["lower_adjusted"] > truth
+        hits["specific_guard"] += spec_ok
+        hits["joint"] += p1 and guard and spec_ok
         ses.append(r["se"])
     return dict({k: round(v / reps, 4) for k, v in hits.items()}, se=round(float(np.mean(ses)), 5), sentences=sentences,
-                changed_share=changed_share, changed=changed, truth=truth, sd=sd, draw_sd=draw_sd, reps=reps, boot=boot)
+                changed_share=changed_share, changed=changed, truth=truth, sd=sd, spec_sd=spec_sd, draw_sd=draw_sd, reps=reps, boot=boot)
 
 
 def run_power(args) -> int:
     from tok_probes import write_report_once
     fig = planning_sd()
+    scale = fig["specific_sd"] / fig["v_sentence_sd"]                    # the sentence-specific spread per unit of the margin's
     out = {}
     for n in [int(x) for x in args.changed.split(",")]:
         for name, sd in (("m", fig["sentence_sd"]), ("v", fig["v_sentence_sd"]), ("m_x2", 2 * fig["sentence_sd"])):
             for truth in (0., -.02, -.03):
                 key = f"changed{n}-{name}-truth{truth:g}"
                 out[key] = simulate(sentences=SET_SENTENCES, changed_share=args.share, changed=n, truth=truth, sd=sd, draw_sd=fig["draw_sd"],
-                                    reps=args.reps, boot=args.boot)
-                print(key, {x: out[key][x] for x in ("p1", "changed_guard", "level", "se")}, flush=True)
+                                    spec_sd=sd * scale, reps=args.reps, boot=args.boot)
+                print(key, {x: out[key][x] for x in ("p1", "changed_guard", "specific_guard", "joint", "level", "se")}, flush=True)
     write_report_once(Path(args.output_file), dict(kind=f"{PROBE}-power", level=ALPHA, margin=NI_MARGIN, changed_margin=CHANGED_MARGIN,
-                                                   planning=dict(M_PLANNING, v=V_PLANNING, figures=fig), results=out))
+                                                   changed_specific_margin=CHANGED_SPECIFIC_MARGIN, specific_correlation=SPEC_CORRELATION,
+                                                   planning=dict(M_PLANNING, v=V_PLANNING, specific=SPEC_PLANNING, figures=fig), results=out))
     return 0
 
 
@@ -1460,7 +1520,7 @@ def run_dry_run(args) -> int:
         todo = read_plan(recs)
         dn = lambda f: float(np.mean([TVL.density(len(r["forms"][f]["words"]), r["forms"][f]["frames"]) for r in nat]))   # noqa: E731
         out["timings"][t] = dict(natural_changed=sum(p_changes(r) for r in nat), changed_subset=len(ch),
-                                 natural_m=sum(r["forms"][M_ONLY]["words"] != r["forms"][BASE]["words"] for r in nat),
+
                                  natural_c=sum(c_changes(r) for r in nat), natural_s=sum(s_changes(r) for r in nat),
                                  natural_long_share={f: round(long_share(nat, f), 4) for f in FORMS}, preconditions=preconditions(nat, ch),
                                  natural_density={f: round(dn(f), 4) for f in FORMS},
@@ -1561,7 +1621,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.description = __doc__.split("\n\n")[0]
     sub = next(a for a in p._actions if isinstance(a, argparse._SubParsersAction))
     sub.choices["derive"].add_argument("--limit", type=int, default=0, help="the first N distinct texts only (a local check)")
-    sub.choices["power"].set_defaults(changed="300,600,900", share=70 / 800)
+    sub.choices["power"].set_defaults(changed="300,600,900", share=69 / 800)
     return p
 
 

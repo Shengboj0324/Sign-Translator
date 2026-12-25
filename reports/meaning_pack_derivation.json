@@ -52,7 +52,7 @@
    }
   }
  },
- "code_digest": "ef2152b9b8287f299d057e3b7e52a7ab1a9c34dba4d16335b026d23585c0c0f4",
+ "code_digest": "be593e26b823c7edb1a10932b79dbbf5fb8633636ae56959e7f6277eddb0e7aa",
  "forms": {
   "R": {
    "changed": 0,
@@ -138,113 +138,8 @@
    "unit_density_vs_base": 0.0,
    "unit_rising_share": 0.0
   },
-  "R+C": {
-   "changed": 6,
-   "changed_share": 0.0002,
-   "density_mean": 1.2854,
-   "density_vs_base": -0.0,
-   "long_share": 0.0061,
-   "meaning": {
-    "by_type": {
-     "modality": {
-      "critical": 6419,
-      "missing": 2586,
-      "uncertain": 0
-     },
-     "named_entity": {
-      "critical": 3350,
-      "missing": 1060,
-      "uncertain": 2211
-     },
-     "negation": {
-      "critical": 4383,
-      "missing": 23,
-      "uncertain": 348
-     },
-     "number": {
-      "critical": 6854,
-      "missing": 1198,
-      "uncertain": 24
-     },
-     "question": {
-      "critical": 736,
-      "missing": 369,
-      "uncertain": 14
-     },
-     "suggestion": {
-      "critical": 351,
-      "missing": 3,
-      "uncertain": 342
-     },
-     "unit": {
-      "critical": 1015,
-      "missing": 437,
-      "uncertain": 6
-     }
-    },
-    "complete_share": 0.754371,
-    "conflicts": 10,
-    "critical": 23108,
-    "incomplete_sentences": 4484,
-    "missing": 5676,
-    "sentences": 26286,
-    "uncertain": 2945,
-    "untraced": 0
-   },
-   "meaning_changed": {
-    "by_type": {
-     "modality": {
-      "critical": 1,
-      "missing": 1,
-      "uncertain": 0
-     },
-     "negation": {
-      "critical": 3,
-      "missing": 0,
-      "uncertain": 0
-     },
-     "number": {
-      "critical": 11,
-      "missing": 0,
-      "uncertain": 2
-     },
-     "unit": {
-      "critical": 6,
-      "missing": 1,
-      "uncertain": 0
-     }
-    },
-    "complete_share": 0.904762,
-    "conflicts": 0,
-    "critical": 21,
-    "incomplete_sentences": 2,
-    "missing": 2,
-    "sentences": 6,
-    "uncertain": 2,
-    "untraced": 0
-   },
-   "pack_rows": {
-    "clock_rows": 16,
-    "clock_spans": 8,
-    "letters": 0,
-    "modality": 0,
-    "spelled_words": 0
-   },
-   "predicted_wrist_changed": -0.0232,
-   "predicted_wrist_changed_units": -0.0232,
-   "predicted_wrist_raw_pooled": -0.0,
-   "predicted_wrist_raw_pooled_units": -0.0,
-   "ratio_max": 8.0,
-   "ratio_p95": 1.2051,
-   "regressions": 0,
-   "rising_share": 0.0,
-   "seconds_added_where_changed": 1.6181,
-   "unit_density_mean": 1.2854,
-   "unit_density_vs_base": -0.0,
-   "unit_rising_share": 0.0
-  },
-  "R+M": {
-   "changed": 7114,
+  "R+P": {
+   "changed": 7113,
    "changed_share": 0.2706,
    "density_mean": 1.281,
    "density_vs_base": -0.0044,
@@ -253,7 +148,7 @@
     "by_type": {
      "modality": {
       "critical": 6419,
-      "missing": 593,
+      "missing": 594,
       "uncertain": 1838
      },
      "named_entity": {
@@ -264,7 +159,7 @@
      "negation": {
       "critical": 4383,
       "missing": 23,
-      "uncertain": 188
+      "uncertain": 189
      },
      "number": {
       "critical": 6854,
@@ -287,19 +182,19 @@
       "uncertain": 6
      }
     },
-    "complete_share": 0.840358,
+    "complete_share": 0.840315,
     "conflicts": 10,
     "critical": 23108,
-    "incomplete_sentences": 2913,
-    "missing": 3689,
+    "incomplete_sentences": 2914,
+    "missing": 3690,
     "sentences": 26286,
-    "uncertain": 4621,
+    "uncertain": 4622,
     "untraced": 0
    },
    "meaning_changed": {
     "by_type": {
      "modality": {
-      "critical": 2908,
+      "critical": 2907,
       "missing": 135,
       "uncertain": 1838
      },
@@ -309,7 +204,7 @@
       "uncertain": 540
      },
      "negation": {
-      "critical": 1379,
+      "critical": 1378,
       "missing": 7,
       "uncertain": 40
      },
@@ -334,12 +229,12 @@
       "uncertain": 3
      }
     },
-    "complete_share": 0.875636,
+    "complete_share": 0.875604,
     "conflicts": 1,
-    "critical": 7663,
+    "critical": 7661,
     "incomplete_sentences": 724,
     "missing": 953,
-    "sentences": 7114,
+    "sentences": 7113,
     "uncertain": 2472,
     "untraced": 0
    },
@@ -347,7 +242,7 @@
     "clock_rows": 0,
     "clock_spans": 0,
     "letters": 0,
-    "modality": 8867,
+    "modality": 8866,
     "spelled_words": 0
    },
    "predicted_wrist_changed": -0.02,
@@ -358,13 +253,13 @@
    "ratio_p95": 1.3333,
    "regressions": 0,
    "rising_share": 0.0135,
-   "seconds_added_where_changed": 0.643,
+   "seconds_added_where_changed": 0.6431,
    "unit_density_mean": 1.281,
    "unit_density_vs_base": -0.0044,
    "unit_rising_share": 0.0135
   },
-  "R+P": {
-   "changed": 7118,
+  "R+P+C": {
+   "changed": 7117,
    "changed_share": 0.2708,
    "density_mean": 1.281,
    "density_vs_base": -0.0044,
@@ -373,7 +268,7 @@
     "by_type": {
      "modality": {
       "critical": 6419,
-      "missing": 593,
+      "missing": 594,
       "uncertain": 1838
      },
      "named_entity": {
@@ -384,7 +279,7 @@
      "negation": {
       "critical": 4383,
       "missing": 23,
-      "uncertain": 188
+      "uncertain": 189
      },
      "number": {
       "critical": 6854,
@@ -407,19 +302,19 @@
       "uncertain": 6
      }
     },
-    "complete_share": 0.840618,
+    "complete_share": 0.840575,
     "conflicts": 10,
     "critical": 23108,
-    "incomplete_sentences": 2908,
-    "missing": 3683,
+    "incomplete_sentences": 2909,
+    "missing": 3684,
     "sentences": 26286,
-    "uncertain": 4623,
+    "uncertain": 4624,
     "untraced": 0
    },
    "meaning_changed": {
     "by_type": {
      "modality": {
-      "critical": 2908,
+      "critical": 2907,
       "missing": 135,
       "uncertain": 1838
      },
@@ -429,7 +324,7 @@
       "uncertain": 540
      },
      "negation": {
-      "critical": 1381,
+      "critical": 1380,
       "missing": 7,
       "uncertain": 40
      },
@@ -454,12 +349,12 @@
       "uncertain": 3
      }
     },
-    "complete_share": 0.876123,
+    "complete_share": 0.876091,
     "conflicts": 1,
-    "critical": 7677,
+    "critical": 7675,
     "incomplete_sentences": 723,
     "missing": 951,
-    "sentences": 7118,
+    "sentences": 7117,
     "uncertain": 2474,
     "untraced": 0
    },
@@ -467,7 +362,7 @@
     "clock_rows": 16,
     "clock_spans": 8,
     "letters": 0,
-    "modality": 8867,
+    "modality": 8866,
     "spelled_words": 0
    },
    "predicted_wrist_changed": -0.02,
@@ -478,38 +373,38 @@
    "ratio_p95": 1.3333,
    "regressions": 0,
    "rising_share": 0.0136,
-   "seconds_added_where_changed": 0.6439,
+   "seconds_added_where_changed": 0.644,
    "unit_density_mean": 1.281,
    "unit_density_vs_base": -0.0044,
    "unit_rising_share": 0.0136
   },
   "R+P+S": {
-   "changed": 7888,
-   "changed_share": 0.3001,
+   "changed": 7872,
+   "changed_share": 0.2995,
    "density_mean": 1.3012,
    "density_vs_base": 0.0158,
-   "long_share": 0.0165,
+   "long_share": 0.0164,
    "meaning": {
     "by_type": {
      "modality": {
       "critical": 6419,
-      "missing": 593,
+      "missing": 594,
       "uncertain": 1838
      },
      "named_entity": {
       "critical": 3350,
-      "missing": 65,
-      "uncertain": 2567
+      "missing": 69,
+      "uncertain": 2576
      },
      "negation": {
       "critical": 4383,
       "missing": 23,
-      "uncertain": 188
+      "uncertain": 189
      },
      "number": {
       "critical": 6854,
-      "missing": 1198,
-      "uncertain": 24
+      "missing": 1200,
+      "uncertain": 22
      },
      "question": {
       "critical": 736,
@@ -523,40 +418,40 @@
      },
      "unit": {
       "critical": 1015,
-      "missing": 437,
+      "missing": 441,
       "uncertain": 6
      }
     },
-    "complete_share": 0.883677,
+    "complete_share": 0.883201,
     "conflicts": 10,
     "critical": 23108,
-    "incomplete_sentences": 2099,
-    "missing": 2688,
+    "incomplete_sentences": 2109,
+    "missing": 2699,
     "sentences": 26286,
-    "uncertain": 4979,
+    "uncertain": 4987,
     "untraced": 0
    },
    "meaning_changed": {
     "by_type": {
      "modality": {
-      "critical": 2992,
+      "critical": 2991,
       "missing": 146,
       "uncertain": 1838
      },
      "named_entity": {
-      "critical": 2131,
-      "missing": 64,
-      "uncertain": 1378
+      "critical": 2097,
+      "missing": 68,
+      "uncertain": 1353
      },
      "negation": {
-      "critical": 1438,
+      "critical": 1435,
       "missing": 7,
       "uncertain": 42
      },
      "number": {
-      "critical": 2201,
-      "missing": 409,
-      "uncertain": 8
+      "critical": 2193,
+      "missing": 410,
+      "uncertain": 6
      },
      "question": {
       "critical": 141,
@@ -569,36 +464,36 @@
       "uncertain": 53
      },
      "unit": {
-      "critical": 363,
-      "missing": 144,
+      "critical": 359,
+      "missing": 145,
       "uncertain": 3
      }
     },
-    "complete_share": 0.910875,
+    "complete_share": 0.909748,
     "conflicts": 1,
-    "critical": 9324,
-    "incomplete_sentences": 632,
-    "missing": 831,
-    "sentences": 7888,
-    "uncertain": 3328,
+    "critical": 9274,
+    "incomplete_sentences": 637,
+    "missing": 837,
+    "sentences": 7872,
+    "uncertain": 3301,
     "untraced": 0
    },
    "pack_rows": {
-    "clock_rows": 16,
-    "clock_spans": 8,
-    "letters": 6618,
-    "modality": 8867,
-    "spelled_words": 1216
+    "clock_rows": 0,
+    "clock_spans": 0,
+    "letters": 6563,
+    "modality": 8866,
+    "spelled_words": 1185
    },
-   "predicted_wrist_changed": 0.0649,
-   "predicted_wrist_changed_units": -0.0467,
+   "predicted_wrist_changed": 0.0652,
+   "predicted_wrist_changed_units": -0.0466,
    "predicted_wrist_raw_pooled": 0.0195,
-   "predicted_wrist_raw_pooled_units": -0.014,
+   "predicted_wrist_raw_pooled_units": -0.0139,
    "ratio_max": 26.2,
-   "ratio_p95": 1.4423,
+   "ratio_p95": 1.4357,
    "regressions": 0,
-   "rising_share": 0.0503,
-   "seconds_added_where_changed": 1.0598,
+   "rising_share": 0.0498,
+   "seconds_added_where_changed": 1.0556,
    "unit_density_mean": 1.2741,
    "unit_density_vs_base": -0.0113,
    "unit_rising_share": 0.0153
@@ -619,11 +514,11 @@
    "5": 0.7569
   },
   "realised_letters_per_second": {
-   "p10": 1.262,
-   "p50": 2.4,
+   "p10": 1.263,
+   "p50": 2.435,
    "p90": 3.429
   },
-  "spelled_sentences": 1000
+  "spelled_sentences": 989
  },
  "sentences": 26286,
  "source": {

@@ -5,6 +5,7 @@ four strata, copies, the per-draw control, the primary and every guard, void and
 decision, timing and hygiene code, and the job. No R2, no GPU, no instrument."""
 import hashlib
 import json
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -138,6 +139,17 @@ def test_the_clock_maps_nothing_it_cannot_sign_whole():
     assert words("Run 3:45 minutes.", clock=True) == words("Run 3:45 minutes.")
 
 
+def test_minutes_under_ten_need_zero_whole_or_nothing():
+    assert words("at 7:01", clock=True) == words("at 7:01")                         # ZERO is no target: the time stays unmapped
+    zero = dict(U, fix_targets=frozenset(U["fix_targets"]) | {"zero"})
+    vocab_zero = dict(VOCAB, zero=1.)
+    got = VE.words_and_groups(MP.pack_selection("at 7:01", vocab_zero, zero, clock=True))[0]
+    assert got == ["time", "seven", "zero", "one"]
+    assert VE.words_and_groups(MP.pack_selection("at 7:00", vocab_zero, zero, clock=True))[0] == ["time", "seven"]
+    assert VE.words_and_groups(MP.pack_selection("at 7:05", vocab_zero, zero, clock=True))[0] == \
+        VE.words_and_groups(MP.pack_selection("at 7:05", vocab_zero, zero))[0]           # FIVE is no target
+
+
 def test_an_hour_the_official_selection_kept_needs_no_target():
     vocab_targets = dict(U, fix_targets=frozenset(U["fix_targets"]) - {"seven"})
     assert words("seven o'clock", vocab_targets, clock=True) == ["time", "seven"]  # SEVEN is the official selection's own sign
@@ -164,7 +176,9 @@ def test_cant_is_one_cannot_sign_when_can_fails_the_gate():
     assert not row["mapped"] and row["rule"] == "inability"
 
 
-@pytest.mark.parametrize("text", ["Can't you see?", "It couldn't be easier.", "The sauce couldn't burn.", "I can't help but laugh."])
+@pytest.mark.parametrize("text", ["Can't you see?", "It couldn't be easier.", "The sauce couldn't burn.", "I can't help but laugh.",
+                                  "It can't be true.", "That can't be right.", "There can't be two.", "You can't have seen it.",
+                                  "She couldn't have known.", "I can't help laughing.", "I can't help it.", "We can't help but smile."])
 def test_the_fallback_never_signs_an_asking_or_unsure_nt(text):
     assert not any(r.get("fallback") == "inability" for r in MP.pack_selection(text, VOCAB, U, modality=True)), text
 
@@ -193,7 +207,8 @@ def test_names_are_spelled_from_high_precision_evidence_only():
     assert spelled("DAVID: I met Sarah Jones.") == ["david", "sarah"]               # 5 + 5 letters; JONES would pass the 12-letter budget
     assert spelled("This is Julio Nutt at the Jim McLean Golf School.") == ["jim"]  # capitalised-only words never: GOLF, SCHOOL, MCLEAN
     assert spelled("Dr. Smith's office.") == ["smith"]                               # a gazetteer surname: the title's own rule is not reached
-    assert spelled("We met Dr. Nutt today.") == ["dr", "nutt"]                       # a title and its name: both spelled
+    assert spelled("We met Dr. Nutt today.") == ["nutt"]                             # a title's name, not the title
+    assert spelled("We met Mr. Brown today.") == ["brown"]
     assert spelled("I love Bob.") == [] and spelled("We met Quick Mask.") == []      # a homograph or a capitalised label: never
     assert spelled("I live in America.") == []                                       # the vocabulary signs it: never replaced
     assert spelled("I moved to New York.") == ["york"]                               # NEW is kept as the official selection signed it
@@ -384,18 +399,46 @@ class DictStore:
         return self.d[k]
 
 
-def test_the_base_is_the_t_star_verdicts_and_waits_for_it():
+def test_the_base_is_the_t_star_verdicts_and_waits_for_it(monkeypatch):
+    monkeypatch.setattr(X, "stored_time", lambda store, key: "2026-12-26T01:00:00Z")
+    early = "2026-12-25 22:00 UTC"
     with pytest.raises(SystemExit, match="waits"):
-        X.base_timing(DictStore({}))
-    kind = f"{TFC.PROBE}-verdict"
+        X.base_timing(DictStore({}), declared=early)
+    kind, rule = f"{TFC.PROBE}-verdict", X.TSTAR_RULE_SHA256
     for body, want in ((dict(kind=kind, void=False, adopted=True), "tstar"), (dict(kind=kind, void=False, adopted=False), "vt"),
                        (dict(kind=kind, void=True, adopted=False), "vt"), (dict(kind=kind, void=True, adopted=True), "vt"),
                        (dict(kind=kind, adopted=True), "vt")):
-        raw = json.dumps(body).encode()
-        got = X.base_timing(DictStore({X.TSTAR_VERDICT_KEY: raw}))
+        raw = json.dumps(dict(body, declared_rule_sha256=rule)).encode()
+        got = X.base_timing(DictStore({X.TSTAR_VERDICT_KEY: raw}), declared=early)
         assert got["timing"] == want and got["verdict_sha256"] == hashlib.sha256(raw).hexdigest(), body
+        assert got["rule_declared"] == early and got["verdict_stored"] == "2026-12-26T01:00:00Z" and got["void"] == bool(body.get("void"))
+    good = json.dumps(dict(kind=kind, void=False, adopted=True, declared_rule_sha256=rule)).encode()
     with pytest.raises(SystemExit, match="not the timing floor"):
-        X.base_timing(DictStore({X.TSTAR_VERDICT_KEY: json.dumps(dict(kind="other", void=False, adopted=True)).encode()}))
+        X.base_timing(DictStore({X.TSTAR_VERDICT_KEY: json.dumps(dict(kind="other", void=False, adopted=True, declared_rule_sha256=rule)).encode()}),
+                      declared=early)
+    with pytest.raises(SystemExit, match="not the declared T"):
+        X.base_timing(DictStore({X.TSTAR_VERDICT_KEY: json.dumps(dict(kind=kind, void=False, adopted=True, declared_rule_sha256="b" * 64)).encode()}),
+                      declared=early)
+    for late in ("2026-12-26 01:00 UTC", "2026-12-26 02:00 UTC"):
+        with pytest.raises(SystemExit, match="not before"):
+            X.base_timing(DictStore({X.TSTAR_VERDICT_KEY: good}), declared=late)
+    monkeypatch.setattr(X, "declared_time", lambda rule=None: None)
+    with pytest.raises(SystemExit, match="unknown"):
+        X.base_timing(DictStore({X.TSTAR_VERDICT_KEY: good}))
+    monkeypatch.setattr(X, "stored_time", lambda store, key: None)
+    with pytest.raises(SystemExit, match="unknown"):
+        X.base_timing(DictStore({X.TSTAR_VERDICT_KEY: good}), declared=early)
+    assert X.utc("2026-12-26 00:30 UTC") < X.utc("2026-12-26T00:31:00Z")
+    with pytest.raises(ValueError):
+        X.utc("yesterday")
+
+
+def test_stored_time_reads_a_directory_store(tmp_path):
+    from signtranslator.data.text_motion_dataset import DirectoryStore
+    st = X.Store(DirectoryStore(tmp_path / "s"))
+    st.put(f"{X.PREFIX}/x.json", b"1")
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", X.stored_time(st, f"{X.PREFIX}/x.json"))
+    assert X.stored_time(DictStore({}), "k") is None
 
 
 # ---- hygiene ------------------------------------------------------------------------------------------------------------------------
@@ -474,23 +517,23 @@ def test_the_four_strata_are_disjoint_hashed_and_selected_by_text_only():
 def sent(**frames):
     forms = {f: dict(words=["go"], groups=[None], frames=100) for f in X.FORMS}
     for f, v in frames.items():
-        forms[{"B": X.BASE, "P": X.ARM, "M": X.M_ONLY, "C": X.C_ONLY, "S": X.SPELLED}[f]] = v
+        forms[{"B": X.BASE, "P": X.ARM, "C": X.CLOCKED, "S": X.SPELLED}[f]] = v
     return dict(forms=forms)
 
 
 def test_copies_follow_the_state():
     p = dict(words=["go", "must"], groups=[None, None], frames=110)
     s_ = dict(words=["go", "must", "a", "b"], groups=[None, None, 0, 0], frames=130)
-    ss = [sent(), sent(P=p, M=p), sent(P=p, M=p, S=s_), sent(P=p, C=dict(words=["go", "time"], groups=[None, None], frames=105), S=p)]
+    ss = [sent(), sent(P=p, C=p), sent(P=p, C=p, S=s_), sent(P=p, C=dict(words=["go", "must", "time"], groups=[None] * 3, frames=115), S=p)]
     todo = X.read_plan(ss)
-    assert todo[X.BASE] == [0, 1, 2, 3] and todo[X.ARM] == [1, 2, 3] and todo[X.M_ONLY] == [] and todo[X.C_ONLY] == [3] and todo[X.SPELLED] == [2]
-    assert [X.copy_source(s, X.M_ONLY) for s in ss] == [X.BASE, X.ARM, X.ARM, X.BASE]
+    assert todo[X.BASE] == [0, 1, 2, 3] and todo[X.ARM] == [1, 2, 3] and todo[X.CLOCKED] == [3] and todo[X.SPELLED] == [2]
+    assert [X.copy_source(s, X.CLOCKED) for s in ss] == [X.BASE, X.ARM, X.ARM, None]
     assert [X.copy_source(s, X.SPELLED) for s in ss] == [X.BASE, X.BASE, None, X.ARM]
     same_frames_other_groups = sent(P=dict(words=["a", "b"], groups=[None, None], frames=100), S=dict(words=["a", "b"], groups=[0, 0], frames=100))
     assert X.copy_source(same_frames_other_groups, X.SPELLED) is None
     reads = {f: [dict(own=float(i), f=f) if i in todo[f] else None for i in range(4)] for f in X.FORMS}
     full = X.fill_copies(reads, ss)
-    assert full[X.M_ONLY][1] == dict(own=1., f=X.ARM, copied_from=X.ARM) and all("copied_from" not in x for x in full[X.BASE])
+    assert full[X.CLOCKED][1] == dict(own=1., f=X.ARM, copied_from=X.ARM) and all("copied_from" not in x for x in full[X.BASE])
 
 
 class FakeState:
@@ -509,7 +552,7 @@ def test_compose_forms_filters_every_form_and_shares_equal_states(monkeypatch):
     monkeypatch.setattr(CV2, "finger_filter_state", lambda st, hz, order: FakeState(st.words, len(st.timestamps), True))
     monkeypatch.setattr(S, "blank_of", lambda template, frames: FakeState([], frames))
     p = dict(words=["go", "must"], groups=[None, None], frames=110)
-    ss = [sent(P=p, M=p, S=dict(words=["go", "a"], groups=[None, 0], frames=120)), dict(forms={f: dict(words=[], groups=[], frames=50) for f in X.FORMS})]
+    ss = [sent(P=p, C=p, S=dict(words=["go", "a"], groups=[None, 0], frames=120)), dict(forms={f: dict(words=[], groups=[], frames=50) for f in X.FORMS})]
     out, rec = X.compose_forms(BUNDLE, RES, {}, ss, dict(base_options=["--core-margin", "0.1"], finger=[5., 4]), None)
     assert calls == [(("go",), (None,), 100), (("go", "must"), (None, None), 110), (("go", "a"), (None, 0), 120)]
     assert all(out[f][0].filtered for f in X.FORMS) and not out[X.BASE][1].filtered and rec[X.SPELLED][0]["groups"] == [None, 0]
@@ -622,7 +665,7 @@ def test_the_control_checks_structure_only():
             (lambda b: b["rows"][0]["forms"][X.ARM].pop("copied_from"), "copied where"),
             (lambda b: b["rows"][changed]["forms"][X.ARM].__setitem__("copied_from", X.BASE), "copied where"),
             (lambda b: b["rows"][0]["forms"][X.ARM].__setitem__("own", .9), "copied reads"),
-            (lambda b: b["rows"][0]["forms"].pop(X.C_ONLY), "a form missing")):
+            (lambda b: b["rows"][0]["forms"].pop(X.CLOCKED), "a form missing")):
         bad = json.loads(json.dumps(good))
         change(bad)
         assert any(needle in m for m in X.control_rows(bad, plan, entries, draw=201)), needle
@@ -654,8 +697,8 @@ def changed_row(i, r):
 
 
 def draws(delta=0., changed_delta=0., spot=0., spec=0., bleu_bad=False, wrist=0., seed=0, words_at=None, blank_drift=0., sentence_sd=0., s_delta=0.,
-          blank_shift=0.):
-    """{draw: shard}: R+P (and R+M, R+P+S) shifted by ``delta`` (``changed_delta`` more on the changed stratum) over R on the sentences P changes
+          blank_shift=0., changed_spec=0.):
+    """{draw: shard}: R+P (and R+P+C, R+P+S) shifted by ``delta`` (``changed_delta`` more on the changed stratum) over R on the sentences P changes
     (every fifth natural one and every other stratum's); its wrist readings by ``wrist`` there; R+P+S another ``s_delta`` on the names
     stratum; ``sentence_sd``: a fixed per-sentence effect."""
     rng = np.random.default_rng(seed)
@@ -669,14 +712,14 @@ def draws(delta=0., changed_delta=0., spot=0., spec=0., bleu_bad=False, wrist=0.
             own0 = .3 + .05 * np.sin(i) + dk + rng.normal() * .01
             fr = {}
             for f in X.FORMS:
-                t = ch and f in (X.ARM, X.M_ONLY, X.SPELLED)
+                t = ch and f in (X.ARM, X.CLOCKED, X.SPELLED)
                 extra = s_delta if (r["stratum"] == "names" and f == X.SPELLED) else 0.
                 own = own0 + ((delta + fixed[i] + (changed_delta if r["stratum"] == "changed" else 0.) + rng.normal() * .002) if t else 0.) + extra
                 words_ = ["go", "must"] if t else ["go"]
                 groups = [None] * len(words_)
                 if f == X.SPELLED and r["stratum"] == "names":
                     words_, groups = words_ + ["a", "b"], groups + [0, 0]
-                fr[f] = dict(own=own, deranged=own - .1 - (spec if t else 0.), blank_own=.2 + ((blank_shift - .01) if t else 0.) + blank_drift * k, tokens=10,
+                fr[f] = dict(own=own, deranged=own - .1 - ((spec + (changed_spec if r["stratum"] == "changed" else 0.)) if t else 0.), blank_own=.2 + ((blank_shift - .01) if t else 0.) + blank_drift * k, tokens=10,
                              frames=100 + i + (12 if t else 0) + (5 if f == X.SPELLED and r["stratum"] == "names" else 0),
                              recall=.5 + (spot if t else 0.) + rng.normal() * .01, recall_mismatched=.1,
                              wrist={rate: {side: v + ((wrist - .01) if t else 0.) for side, v in sides.items()} for rate, sides in WRIST.items()},
@@ -727,12 +770,13 @@ def test_non_inferiority_adopts_and_superiority_is_reported():
 
 @pytest.mark.parametrize("kw,check", [
     (dict(spot=-.3), "spotting_guard"), (dict(spec=-.2), "sentence_specific"), (dict(bleu_bad=True), "bleu_guard"), (dict(wrist=.5), "wrist_floor"),
-    (dict(changed_delta=-.2), "changed_subset"),
+    (dict(changed_delta=-.2), "changed_subset"), (dict(changed_spec=-.2), "changed_subset_specific"),
 ])
 def test_each_guard_alone_blocks_adoption_and_superiority(kw, check):
     o = decide(delta=.05, **kw)
     assert o["primary"]["checks"][check] is False and not o["adopted"] and o["primary"]["superior"] is False
-    assert all(v for c, v in o["primary"]["checks"].items() if c != check), o["primary"]["checks"]
+    also = {"sentence_specific": {"changed_subset_specific"}}.get(check, set())          # a shift on every changed sentence fails both
+    assert all(v for c, v in o["primary"]["checks"].items() if c != check and c not in also), o["primary"]["checks"]
 
 
 def test_the_changed_subset_reads_both_strata_and_the_report_strata_decide_nothing():
@@ -743,7 +787,7 @@ def test_the_changed_subset_reads_both_strata_and_the_report_strata_decide_nothi
     o = decide(delta=.02, s_delta=-.5)                                   # spelling much worse: report only
     assert o["adopted"] and o["report_only"]["S changes, every stratum: R+P+S against R+P (spelling's increment)"]["sentences"] == N_NM
     assert o["report_only"]["S changes, every stratum: R+P+S against R+P (spelling's increment)"]["likelihood_margin"]["difference"] < -.4
-    assert o["report_only"]["M changes, every stratum: R+M against R"]["sentences"] == N_CH + N_NAT // 5 + N_NM + N_CL
+    assert o["report_only"]["C changes, every stratum: R+P+C against R+P (the clock's increment)"]["sentences"] == 0
 
 
 def test_a_failed_precondition_on_the_stored_records_refuses():
@@ -860,11 +904,12 @@ def test_the_rule_names_its_figures_and_pins():
     text = X.RULE.read_text()
     for figure in (TFC.SET_SHA, TFC.CHANGED_SHA, TFC.CAPPED_SHA, TVR.SET_SHA, TVR.CHANGED_SHA, M.SET_SHA, "−0.015 nats", "−0.03 nats", "−0.50",
                    "−0.02", "10,000", "201–232", "1.236", "09c0d858", "b142e5a4", "3ccce1e3", "20,963", "900", "$1.09", "duration-matched",
-                   "+0.0011", "−0.0015", "6 of 26", "raw own", "raw blank", "GPU nondeterminism aside", "13ea125", "0.68"):
+                   "+0.0011", "−0.0015", "6 of 26", "raw own", "raw blank", "fcf1b18b2676d41db23f03d919ed7fe78fdc03d189b0c3d2130924cbd19b7b6a", "0.806", "MP_CACHE_ONLY=1", "GPU nondeterminism aside", "13ea125", "0.68"):
         assert figure in text, figure
     assert (X.NI_MARGIN, X.SPECIFIC_MARGIN, X.BLEU_MARGIN, X.SPOT_FLOOR, X.ALPHA, X.BOOT, X.CHANGED_MARGIN) == (.015, .015, .5, -.02, .025, 10000, .03)
-    assert (X.LONG_RATIO, X.LONG_EXTRA_MAX) == (2., .01) and X.DECISION == ("R+P", "R") and X.P_COMPONENTS == ("modality", "clock")
-    assert (X.SET_SENTENCES, X.CHANGED_SENTENCES, X.NAMES_SENTENCES, X.CLOCK_SENTENCES, X.PER_VIDEO) == (800, 830, 150, 14, 2)
+    assert (X.LONG_RATIO, X.LONG_EXTRA_MAX, X.CHANGED_SPECIFIC_MARGIN) == (2., .01, .03) and X.DECISION == ("R+P", "R")
+    assert X.P_COMPONENTS == ("modality",) and X.FORMS == ("R", "R+P", "R+P+C", "R+P+S")
+    assert (X.SET_SENTENCES, X.CHANGED_SENTENCES, X.NAMES_SENTENCES, X.CLOCK_SENTENCES, X.PER_VIDEO) == (800, 831, 150, 22, 2)
 
 
 def test_the_pins_are_rc0_and_the_earlier_reads():
@@ -872,13 +917,14 @@ def test_the_pins_are_rc0_and_the_earlier_reads():
     assert X.DRAWS == TVR.DRAWS and [len(d) for d in X.PODS.values()] == [7, 7, 6, 6, 6] and X.PREFIX.endswith("round20/meaning-pack-read")
     assert len({X.SET_SALT, X.CHANGED_SALT, X.NAMES_SALT, X.CLOCK_SALT, TFC.SET_SALT, TFC.CHANGED_SALT, TFC.CAPPED_SALT, TVR.SET_SALT,
                 TVR.CHANGED_SALT, M.SET_SALT}) == 10
-    assert X.SELECTION[X.BASE] == ("v1", ()) and X.SELECTION[X.SPELLED][1] == ("modality", "clock", "names") and X.MEANING_VERSION == "v2"
+    assert X.SELECTION[X.BASE] == ("v1", ()) and X.SELECTION[X.SPELLED][1] == ("modality", "names") and X.MEANING_VERSION == "v2"
+    assert X.SELECTION[X.CLOCKED][1] == ("modality", "clock") and X.TSTAR_RULE_SHA256.startswith("fcf1b18b")
 
 
 def test_the_power_planning_figures():
     fig = X.planning_sd()
     assert fig["sentence_sd"] == pytest.approx(.1226, abs=.001) and fig["v_sentence_sd"] == pytest.approx(.195, abs=.001)
-    assert fig["draw_sd"] == TVR.CHANGED_PLANNING["per_draw_sd"]
+    assert fig["draw_sd"] == TVR.CHANGED_PLANNING["per_draw_sd"] and fig["specific_sd"] == pytest.approx(.222, abs=.001)
 
 
 # ---- mutants ---------------------------------------------------------------------------------------------------------------------
@@ -894,6 +940,10 @@ def refuses(fn, match: str = "") -> bool:
 
 
 MUTANTS = [
+    ('    if body.get("declared_rule_sha256") != TSTAR_RULE_SHA256:', '    if False:'),
+    ('    if not utc(declared) < utc(stored):', '    if not utc(declared) <= utc(stored):'),
+    ('    if not utc(declared) < utc(stored):', '    if False:'),
+    ('    sub["specific_passes"] = bool(sub["sentence_specific"]["lower_adjusted"] > -CHANGED_SPECIFIC_MARGIN)', '    sub["specific_passes"] = True'),
     ('non_inferior=bool(lik["lower_adjusted"] > -NI_MARGIN)', 'non_inferior=bool(lik["difference"] > -NI_MARGIN)'),
     ('bleu_guard=bool(bleu["lower_adjusted"] > -BLEU_MARGIN)', 'bleu_guard=True'),
     ('spotting_guard=bool(spot["ci95"][0] > SPOT_FLOOR)', 'spotting_guard=True'),
@@ -947,6 +997,12 @@ MUTANTS = [
     ('            if any(abs(a - b) > LIKELIHOOD_TOLERANCE for x, y in zip(blank, first[1]) for a, b in zip(x, y)):', '            if False:'),
 ]
 LIBRARY_MUTANTS = [
+    ('rule not in VE._NEGATED_RULE or _not_inability(toks, it["lo"]):', 'rule not in VE._NEGATED_RULE:'),
+    ('    if word(k - 1) in VE._EPISTEMIC_SUBJECTS:\n        return True\n', ''),
+    ('    if nxt == "have" and after is not None and (after in VE._PARTICIPLES or (after.endswith("ed") and len(after) > 3)):\n        return True\n', ''),
+    ('    return nxt == "help" and after is not None and (after.endswith("ing") or after in ("it", "but"))', '    return False'),
+    ('(["zero"] if c["minute"] < 10 else []) + ', ''),
+    (' if stems[j] not in pn.TITLES})', '})'),
     ('        if not allowed(CLOCK_LABEL) or not all(ok(w) for w in hour_words + minute_words):', '        if not allowed(CLOCK_LABEL):'),
     ('            if m and hour <= 23 and int(m.group(1)) <= 59 and not joined_on:', '            if m and hour <= 23 and int(m.group(1)) <= 59:'),
     ('                if not (unit_at < n and toks[unit_at]["text"] in DURATION_UNITS) and not (period and not 1 <= hour <= 12):',
@@ -966,7 +1022,8 @@ LIBRARY_MUTANTS = [
     ('    if not allowed("cannot"):', '    if False:'),
     ('        if it["type"] != "modality" or it["concept"] != "ability" or it["lo"] != it["hi"] or it["lo"] in asking:',
      '        if it["type"] != "modality" or it["concept"] != "ability" or it["lo"] != it["hi"]:'),
-    ('        if token not in ("can\'t", "couldn\'t") or rule not in VE._NEGATED_RULE:', '        if token not in ("can\'t", "couldn\'t"):'),
+    ('        if token not in ("can\'t", "couldn\'t") or rule not in VE._NEGATED_RULE or _not_inability(toks, it["lo"]):',
+     '        if token not in ("can\'t", "couldn\'t") or _not_inability(toks, it["lo"]):'),
     ('    if modality:\n        rows = map_inability(', '    if False:\n        rows = map_inability('),
     ('        if _matchable(label, vocab) and (targets is None or label in targets):', '        if _matchable(label, vocab):'),
     ('    return next((label for label, hours in PERIOD_LABELS.get(period, {}).items() if hour in hours), None)', '    return "morning" if period else None'),
@@ -982,7 +1039,8 @@ def battery(mod) -> bool:
             o = decide(mod, delta=.01)
             assert o["adopted"] and o["primary"]["arm"] == "R+P"
             for kw, check in ((dict(spot=-.3), "spotting_guard"), (dict(spec=-.2), "sentence_specific"), (dict(bleu_bad=True), "bleu_guard"),
-                              (dict(wrist=.5), "wrist_floor"), (dict(changed_delta=-.2), "changed_subset")):
+                              (dict(wrist=.5), "wrist_floor"), (dict(changed_delta=-.2), "changed_subset"),
+                              (dict(changed_spec=-.2), "changed_subset_specific")):
                 o = decide(mod, delta=.05, **kw)
                 assert not o["adopted"] and not o["primary"]["checks"][check] and o["primary"]["superior"] is False, check
             o = decide(mod, delta=.01, changed_delta=-.1)
@@ -1019,9 +1077,14 @@ def battery(mod) -> bool:
             sh[203]["rows"][0]["forms"][X.BASE]["blank_own"] += .01
             assert decide(mod, shards=sh)["void"]
             assert refuses(lambda: decide(mod, shards=draws(), ctl=controls(draws(), code_digest="c" * 64)), "not this code")
-            kind = f"{TFC.PROBE}-verdict"
-            assert mod.base_timing(DictStore({X.TSTAR_VERDICT_KEY: json.dumps(dict(kind=kind, void=False, adopted=True)).encode()}))["timing"] == "tstar"
-            assert mod.base_timing(DictStore({X.TSTAR_VERDICT_KEY: json.dumps(dict(kind=kind, void=True, adopted=True)).encode()}))["timing"] == "vt"
+            kind, rule, early = f"{TFC.PROBE}-verdict", X.TSTAR_RULE_SHA256, "2026-12-25 22:00 UTC"
+            mp.setattr(mod, "stored_time", lambda store, key: "2026-12-26T01:00:00Z")
+            v = lambda **kw: DictStore({X.TSTAR_VERDICT_KEY: json.dumps(dict(dict(kind=kind, declared_rule_sha256=rule), **kw)).encode()})  # noqa: E731
+            assert mod.base_timing(v(void=False, adopted=True), declared=early)["timing"] == "tstar"
+            assert mod.base_timing(v(void=True, adopted=True), declared=early)["timing"] == "vt"
+            assert refuses(lambda: mod.base_timing(v(void=False, adopted=True, declared_rule_sha256="b" * 64), declared=early), "not the declared")
+            assert refuses(lambda: mod.base_timing(v(void=False, adopted=True), declared="2026-12-26 01:00 UTC"), "not before")
+            assert refuses(lambda: mod.base_timing(v(void=False, adopted=True), declared="2026-12-26 03:00 UTC"), "not before")
             for key in (f"{R20}/reserve.json", "acquisition/x/reserve/y.json", f"{TFC.PREFIX}/inputs/plan.json", f"{TVR.PREFIX}/caches/draw233/index.json",
                         f"{S.PREFIX}/caches/draw233/index.json", f"{R20}/w5-variants/w5-verdict.json"):
                 assert not mod.allowed(key), key
@@ -1073,8 +1136,8 @@ def battery(mod) -> bool:
                 assert x["cores"] == want
                 assert all(c >= TFL.floor_need(k) for c, k in zip(X.plan_cores(x["weights"], x["groups"], GR, x["frames"]), want)), text
             p = dict(words=["go", "must"], groups=[None, None], frames=110)
-            ss = [sent(P=p, M=p), sent(P=dict(words=["a", "b"], groups=[None, None], frames=100), S=dict(words=["a", "b"], groups=[0, 0], frames=100))]
-            assert mod.copy_source(ss[0], X.M_ONLY) == X.ARM and mod.copy_source(ss[1], X.SPELLED) is None
+            ss = [sent(P=p, C=p), sent(P=dict(words=["a", "b"], groups=[None, None], frames=100), S=dict(words=["a", "b"], groups=[0, 0], frames=100))]
+            assert mod.copy_source(ss[0], X.CLOCKED) == X.ARM and mod.copy_source(ss[1], X.SPELLED) is None
         return True
     except (AssertionError, SystemExit, KeyError, IndexError, TypeError, ValueError, StopIteration):
         if DEBUG:
@@ -1095,8 +1158,12 @@ def library_battery(lib) -> bool:
         assert VE.words_and_groups(lib.pack_selection("at 7 o'clock", VOCAB, no_time, clock=True))[0] == \
             VE.words_and_groups(lib.pack_selection("at 7 o'clock", VOCAB, no_time))[0]
         assert sel("She can't come to the party.", modality=True) == ["cannot", "come", "party"]
-        for text in ("Can't you see?", "It couldn't be easier."):
+        for text in ("Can't you see?", "It couldn't be easier.", "The sauce couldn't burn.", "It can't be true.", "You can't have seen it.", "I can't help laughing.",
+                     "I can't help it."):
             assert not any(r.get("fallback") for r in lib.pack_selection(text, VOCAB, U, modality=True)), text
+        assert sel("at 7:01", clock=True) == sel("at 7:01")
+        assert VE.words_and_groups(lib.pack_selection("at 7:01", dict(VOCAB, zero=1.), dict(U, fix_targets=frozenset(U["fix_targets"]) | {"zero"}),
+                                                      clock=True))[0] == ["time", "seven", "zero", "one"]
         no = dict(U, fix_targets=frozenset(U["fix_targets"]) - {"cannot"})
         assert VE.words_and_groups(lib.pack_selection("She can't come.", VOCAB, no, modality=True))[0] == \
             VE.words_and_groups(lib.pack_selection("She can't come.", VOCAB, no))[0]
@@ -1106,7 +1173,7 @@ def library_battery(lib) -> bool:
         assert sp("This is Julio Nutt at the Jim McLean Golf School.") == ["jim"] and sp("We met Quick Mask.") == []
         assert sp("I live in America.") == [] and sp("My brother lives in Chicago.", letters="chicgo") == []
         assert sp("We visited Ohio and Utah and Iowa and Texas.") == ["ohio", "utah", "iowa"]
-        assert sp("José Smith") in (["smith"], []) and sp("We saw May and Bob.") == [] and sp("We met Dr. Nutt today.") == ["dr", "nutt"]
+        assert sp("José Smith") in (["smith"], []) and sp("We saw May and Bob.") == [] and sp("We met Dr. Nutt today.") == ["nutt"] and sp("We met Mr. Brown.") == ["brown"]
         assert [lib.period_label(p, h) for p, h in (("am", 9), ("pm", 3), ("pm", 7))] == ["morning", "afternoon", "night"]
         return True
     except (AssertionError, ValueError, KeyError, TypeError):

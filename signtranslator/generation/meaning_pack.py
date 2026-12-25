@@ -1,4 +1,4 @@
-"""The meaning pack P: three switchable planner options on top of RC0's word selection that carry meaning-critical
+"""The meaning pack: three switchable planner options on top of RC0's word selection that carry meaning-critical
 items the selection drops (``reports/meaning_pack_rule.md``). Pure and deterministic: no model, no store, no randomness.
 
 RC0's selection (``vocabulary_expansion.expanded_selection`` with candidate_v1's options) still loses, on How2Sign c02/c04 train
@@ -8,12 +8,14 @@ grammar and are not part of P. The three components, each off by default:
 
 **M, the modality mapping** (``modality``): ``vocabulary_expansion.map_modality`` itself, unchanged (the timed read's report-only
 arm B+F+Vt+M), reached through ``expanded_selection(..., modality=True)``, plus one fallback (``map_inability``): "can't" and
-"couldn't" as one CANNOT sign when the contraction fix kept their NOT but CAN is not allowed (it fails the gate's G1, so
-``map_modality`` leaves "She can't come" as SHE NOT COME, which reads "she does not come").
+"couldn't" as one CANNOT sign when CAN is not allowed (it fails the gate's G1, so ``map_modality`` leaves "She can't come" as SHE NOT
+COME, which reads "she does not come"). Never for an n't that negates nothing ("Can't you see?"), an epistemic reading (after
+it/this/that/there/which, or before "have" + a past participle: "it can't be", "you can't have seen"), "can't help" + -ing, "help it" or
+"help but" (an idiom, not inability), or a "could" ``map_modality`` refuses as unsure.
 
 **C, the clock mapping** (``clock``; ``clock_spans``, ``map_clock``). A clock time is signed TIME + the hour's number signs (+ the
 minutes' number signs), the way ASL marks a clock time with the TIME sign (a tap on the wrist) before the number; "a.m." is signed
-MORNING and "p.m." AFTERNOON (hours 12 and 1-5) or NIGHT (6-11) after it. A research hypothesis: a fluent signer must confirm the order
+MORNING (1-11) or MIDNIGHT (12) and "p.m." NOON (12), AFTERNOON (1-5) or NIGHT (6-11) after it (``PERIOD_LABELS``). A research hypothesis: a fluent signer must confirm the order
 and the period signs. A span is a clock time only when it is unambiguous:
 
 - ``H o'clock`` (H a digit token or a number word, 1-12);
@@ -21,7 +23,8 @@ and the period signs. A span is a clock time only when it is unambiguous:
   not after a currency sign, and not followed by a duration unit ("3:45 minutes" is a duration, not a time);
 - ``H am``/``H pm``/``H a.m.``/``H p.m.``/``Hpm`` (H 1-12).
 
-Minutes 00 add no number sign ("7:00" is TIME SEVEN). Every label must be allowed as the free fixes' are: a multi-letter entry of
+Minutes 00 add no number sign ("7:00" is TIME SEVEN); minutes 01-09 are ZERO + the digit ("7:05" is TIME SEVEN ZERO FIVE), so ZERO must
+be allowed too. Every label must be allowed as the free fixes' are: a multi-letter entry of
 ``vocab`` restricted to ``targets`` (the gate's G1 targets; None: every entry), or a gate-admitted entry of ``extra_vocab``, or a sign
 the official selection already keeps inside the span. The time is mapped whole or not at all: TIME and every number sign of the hour
 and minutes allowed, else the span keeps its rows ("7:30" without an allowed THIRTY stays as it was: TIME SEVEN alone would state
@@ -31,7 +34,8 @@ span's first row holds the span's tokens; the later rows hold none (``vocabulary
 meaning trace's spans stay aligned.
 
 **S, names fingerspelled** (``names``; ``name_tokens``, ``spell_names``). Only names found by the merged detector's high-precision
-evidence (``planning.proper_nouns.detect``): a gazetteer word or phrase, a speaker label or a title abbreviation with its name, never a
+evidence (``planning.proper_nouns.detect``): a gazetteer word or phrase, a speaker label or a title abbreviation's name (the title itself,
+Mr., Dr., ..., is not spelled: "Mr. Brown" is B-R-O-W-N), never a
 word found only by capitalisation (per-name precision 0.68 on hand-labelled train captions). Inside a gazetteer entity the detector
 may widen the hit over a capitalised run ("Jim McLean Golf School"); only the tokens that are themselves gazetteer words or phrases
 are spelled ("jim"), never the capitalised-only ones. A token is spelled only when the selection leaves it unmatched (an official
@@ -43,7 +47,8 @@ exceed the remaining budget is skipped. Rows: kind "spelled", ``via`` "names", `
 
 **The letters are not validated.** The declared letter check (R2 ``round20/vocab-gate/gate.json``) refused spelling: the prior's
 letters are recognised by handshape but 20 of the 26 are copies of their (about two) ASLLVD training clips, i.e. retrieval by another
-route. S is therefore a report-only component of the read; it may not be adopted under the current letter check.
+route. S is therefore a report-only component of the read; it may not be adopted under the current letter check. C is report-only too:
+too few clock times reach it to be powered.
 
 ``pack_selection`` composes them: ``expanded_selection(text, vocab, **options, modality=M)``, then ``map_clock`` (C), then
 ``spell_names`` (S). With C and S off it is ``expanded_selection`` itself, row for row; with everything off, the official selection.
@@ -101,7 +106,7 @@ def map_inability(rows, text, vocab, *, extra_vocab=None, targets=None, stop_wor
             continue
         token = toks[it["lo"]]["text"]
         rule = VE.modality_rule(it, toks, negations)
-        if token not in ("can't", "couldn't") or rule not in VE._NEGATED_RULE:
+        if token not in ("can't", "couldn't") or rule not in VE._NEGATED_RULE or _not_inability(toks, it["lo"]):
             continue
         inside = _replace(rows, spans, it["lo"], it["hi"])
         if inside is None:
@@ -121,6 +126,19 @@ def map_inability(rows, text, vocab, *, extra_vocab=None, targets=None, stop_wor
         elif k not in skip:
             out.append(r)
     return out
+
+
+def _not_inability(toks, k: int) -> bool:
+    """Token ``k`` ("can't", "couldn't") is not an inability: epistemic after it/this/that/there/which ("it can't be true") or before
+    "have" + a past participle ("you can't have seen it"); the idiom "can't help" + -ing, "help it" or "help but"."""
+    same = lambda j: 0 <= j < len(toks) and toks[j]["clause"] == toks[k]["clause"]      # noqa: E731
+    word = lambda j: toks[j]["text"] if same(j) else None                              # noqa: E731
+    nxt, after = word(k + 1), word(k + 2)
+    if word(k - 1) in VE._EPISTEMIC_SUBJECTS:
+        return True
+    if nxt == "have" and after is not None and (after in VE._PARTICIPLES or (after.endswith("ed") and len(after) > 3)):
+        return True
+    return nxt == "help" and after is not None and (after.endswith("ing") or after in ("it", "but"))
 
 
 # ---- C: clock times -------------------------------------------------------------------------------------------------
@@ -241,7 +259,7 @@ def map_clock(rows, text, vocab, *, extra_vocab=None, targets=None, stop_words=S
         kept = {rows[k]["entry"] for k in inside if rows[k]["kind"] in VE.KEPT_EXPANDED}
         ok = lambda w: bool(allowed(w)) or w in kept                                         # noqa: E731
         hour_words = VE.cardinal_words(c["hour"])
-        minute_words = VE.cardinal_words(c["minute"]) if c["minute"] else []
+        minute_words = (["zero"] if c["minute"] < 10 else []) + VE.cardinal_words(c["minute"]) if c["minute"] else []
         if not allowed(CLOCK_LABEL) or not all(ok(w) for w in hour_words + minute_words):
             continue                                                                     # whole or nothing
         source = " ".join(t["text"] for t in toks[c["lo"]:c["hi"] + 1])
@@ -282,7 +300,7 @@ def name_tokens(toks) -> dict[int, str]:
         if e["source"] not in NAME_SOURCES:
             continue
         if e["source"] in ("speaker", "title"):
-            out.update({j: e["source"] for j in range(e["lo"], e["hi"] + 1)})
+            out.update({j: e["source"] for j in range(e["lo"], e["hi"] + 1) if stems[j] not in pn.TITLES})
             continue
         for j in range(e["lo"], e["hi"] + 1):
             if stems[j] in pn.GAZETTEER or (stems[j] == "may" and j == e["lo"] == e["hi"]):
