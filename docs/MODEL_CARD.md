@@ -253,7 +253,7 @@ These are FLORES (Wikinews, Wikivoyage, Wikibooks) sentences, outside How2Sign's
 floor for every form, and coverage is lower (47.6% of content tokens, against 57.7% on D20), so the margins are not
 comparable with the D20 or C20 figures above.
 
-**The timed vocabulary fixes (2026-12-24): adopted, now RC0.** The timed vocabulary read kept the vocabulary fixes' words
+**The timed vocabulary fixes (2026-12-24): adopted, part of RC0.** The timed vocabulary read kept the vocabulary fixes' words
 and gave each added sign its own time (section 1, item 6). Its rule (`reports/timed_vocab_rule.md`) was fixed before any of
 its sentences was read. It compared official + finger filter + timed fixes with the official form on **800 fresh OpenASL
 sentences** that no instrument had read, outside every set the project had used, × **32 fresh word draws**, with a
