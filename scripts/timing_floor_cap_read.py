@@ -1104,7 +1104,7 @@ def verdict(plan: dict, shards: dict, controls: dict, records: list[dict], set_c
     shortened = [i for i in idx["changed"] if shards[DRAWS[0]]["rows"][i]["forms"][ARM]["frames"] < shards[DRAWS[0]]["rows"][i]["forms"][BASE]["frames"]]
     own, blank = sub["raw_own"]["difference"], sub["raw_blank"]["difference"]
     blank_reading = dict(own_drop=round(-own, 6), blank_drop=round(-blank, 6), excess=round(own - blank, 6), limit=BLANK_EXCESS,
-                         rests_on_blank=bool(own - blank > BLANK_EXCESS),
+                         rests_on_blank=bool(blank < 0 and own - blank > BLANK_EXCESS),   # the blank fell, and by more than own
                          floor_lengthened=margin_only(shards, records, *DECISION, lengthened, boot=boot),
                          cap_shortened=margin_only(shards, records, *DECISION, shortened, boot=boot))
     report = {"changed: B+F+Vt+floor against B+F+Vt (the floor alone)": margin_only(shards, records, FLOOR_ONLY, BASE, idx["changed"], boot=boot),

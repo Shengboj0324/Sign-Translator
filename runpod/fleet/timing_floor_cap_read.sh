@@ -182,8 +182,9 @@ read_draw() {
   return 0
 }
 
-# ---- smoke: a10's stored D20 read reproduced by this engine (motion and the blank only), then every form on 5 How2Sign c02 train sentences T* changes, on
-# draw 201's stacked and timed caches plus a 4-sample extra cache of the entries both lack (the declared read's three-part path) ---------------------------
+# ---- smoke: a10's stored D20 read reproduced by this engine (motion and the blank only), then every form on up to 7 How2Sign c02 train sentences (the first 5 T*
+# changes, the first where the cap binds, the first single-sign one T* changes), on draw 201's stacked and timed caches plus a 4-sample extra
+# cache of the entries both lack (the declared read's three-part path) -----------------------------------------------------------------------
 SMOKE_OUT=$W/out/smoke-$RUN
 mkdir -p "$SMOKE_OUT" || done_ 2
 run_in "$CHECK_TIMEOUT" smoke-check --output-file "$SMOKE_OUT/smoke-check.json" --device "$DEV"

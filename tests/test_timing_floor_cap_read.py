@@ -695,6 +695,76 @@ def test_uploads_commit_each_draw_with_its_control_last():
     assert rels == ["draw201/recovered-from.json", "draw201/run-draw201.json", "draw201/control.json", "verdict.json"]
 
 
+SMOKE_MANIFEST = [dict(corpus=G.H2S, partition=part, signer_component=sig, sign=f"m{i}", text=t) for i, (part, sig, t) in enumerate([
+    ("train", "c04", "dog"), ("val", "c01", "We don't cook."), ("train", "c02", "I don't eat rice."), ("train", "c02", "The big dog."),
+    ("train", "c02", "I have 3 dogs at home."), ("train", "c02", "Here is one dog."), ("train", "c02", "big dog"),
+    ("train", "c02", "I have three dogs."), ("train", "c02", "The dog is one."), ("train", "c02", "We don't cook."), ("train", "c02", "It is not one."),
+    ("train", "c02", "eat"), ("train", "c02", "go")])]
+
+
+def smoke_ok(mod) -> bool:
+    got = [x["text"] for x in mod.smoke_texts(dict(RES, manifest=dict(records=SMOKE_MANIFEST)), BUNDLE)]
+    return got == ["I don't eat rice.", "I have 3 dogs at home.", "Here is one dog.", "big dog", "I have three dogs.", "We don't cook.", "eat"]
+
+
+def precondition_refuses_inputs(mod, tmp: Path) -> bool:
+    """``inputs`` refuses before writing the set file when the length precondition fails, and passes when it holds."""
+    import parent_controls as PC
+    body = json.dumps(dict(records=[dict(text="a"), dict(text="b")])).encode()
+
+    class St:
+        def exists(self, key):
+            return False
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(PC, "check_gpu", lambda gpu: None)
+        mp.setattr(mod, "rc0_config", lambda: {})
+        mp.setattr(mod, "open_store", lambda spec: St())
+        mp.setattr(mod, "build_sets", lambda store: {s_: body for s_ in X.STRATA})
+        mp.setattr(mod, "pin_of", lambda s_: (f"k/{s_}", hashlib.sha256(body).hexdigest(), 2))
+        mp.setattr(mod, "resources", lambda store: RES)
+        mp.setattr(S, "bundle", lambda store, res: BUNDLE)
+        mp.setattr(mod, "code_digest", lambda: "d")
+        for long, ok in ((210, False), (100, True)):
+            mp.setattr(mod, "timing_record", lambda t, res, b, long=long: dict(official=dict(frames=100), frames={X.BASE: 100, X.ARM: long,
+                                                                                                              X.FLOOR_ONLY: long, X.CAP_ONLY: 100}))
+            out = tmp / f"set-{long}.json"
+            args = types.SimpleNamespace(expect_gpu="x", store="x", set_file=str(out), upload_set=False)
+            if ok:
+                assert mod.run_inputs(args) == 0 and out.exists()
+            else:
+                assert refuses(lambda: mod.run_inputs(args), "length precondition") and not out.exists()
+    return True
+
+
+def natural_only(mod) -> bool:
+    recs = [dict(text="n1", stratum="natural"), dict(text="c1", stratum="changed"), dict(text="k1", stratum="capped"), dict(text="n2", stratum="natural")]
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(mod, "resources", lambda store: RES)
+        mp.setattr(S, "bundle", lambda store, res: BUNDLE)
+        mp.setattr(mod, "load_records", lambda store: recs)
+        mp.setattr(mod, "timing_record", lambda t, res, b: t)
+        return mod.natural_timing(None) == ["n1", "n2"]
+
+
+def test_the_smoke_takes_c02_train_the_cap_binding_and_a_single_entry_sentence():
+    assert smoke_ok(X)
+
+
+def test_inputs_refuse_on_a_failed_length_precondition(tmp_path):
+    assert precondition_refuses_inputs(X, tmp_path)
+
+
+def test_the_plans_precondition_reads_the_natural_set_only():
+    assert natural_only(X)
+
+
+def test_the_blank_statement_needs_the_blank_to_fall():
+    fell = decide(delta=0., blank_shift=-.03)["changed_subset_raw"]                # own 0, blank -0.04: the margin gain is the blank's
+    rose = decide(delta=.05, blank_shift=.02)["changed_subset_raw"]                # own +0.05, blank +0.01: both rose
+    assert fell["rests_on_blank"] and fell["excess"] == pytest.approx(.04, abs=.002)
+    assert not rose["rests_on_blank"] and rose["excess"] > .015 and rose["blank_drop"] < 0
+
+
 # ---- mutants ---------------------------------------------------------------------------------------------------------------------
 
 def refuses(fn, match: str = "") -> bool:
@@ -730,7 +800,18 @@ MUTANTS = [
     ('        if any(c < k for c, k in zip(cores, TFL.floor_needs(rec["cores"]))):', '        if False:'),
     ('            elif x.get("cores") != (TFL.plan_cores(want["weights"], want["gap_ratio"], x["frames"]) if want["words"] else []):', '            elif False:'),
     ('            if x.get("windows") != list(want["cores"]):', '            if False:'),
-    ('                         rests_on_blank=bool(own - blank > BLANK_EXCESS),', '                         rests_on_blank=False,'),
+    ('                         rests_on_blank=bool(blank < 0 and own - blank > BLANK_EXCESS),   # the blank fell, and by more than own',
+     '                         rests_on_blank=False,'),
+    ('                         rests_on_blank=bool(blank < 0 and own - blank > BLANK_EXCESS),   # the blank fell, and by more than own',
+     '                         rests_on_blank=bool(own - blank > BLANK_EXCESS),'),
+    ('        if r.get("corpus") == G.H2S and r.get("partition") == "train" and r.get("signer_component") == "c02" and r.get("text"):\n            rec = timing_record',
+     '        if r.get("corpus") == G.H2S and r.get("text"):\n            rec = timing_record'),
+    ('            if single is None and len(rec["words"]) == 1 and star_changes(rec):', '            if single is None and len(rec["words"]) <= 2 and star_changes(rec):'),
+    ('            if cap is None and cap_binds(rec):', '            if cap is None and False:'),
+    ('    for item in first + [cap, single]:', '    for item in first + [cap]:'),
+    ('    check_precondition([timing_record(r["text"], res, b) for r in json.loads(sets["natural"])["records"]])', '    pass'),
+    ('    return [timing_record(r["text"], res, b) for r in load_records(store) if r["stratum"] == "natural"]',
+     '    return [timing_record(r["text"], res, b) for r in load_records(store)]'),
     ('    adopted = primary["passes"]', '    adopted = primary["checks"]["non_inferior"]'),
     ('                changed=[i for i, r in enumerate(rows) if r["stratum"] == "changed" or (r["stratum"] == "natural" and fr(r, ARM) != fr(r, BASE))],',
      '                changed=[i for i, r in enumerate(rows) if r["stratum"] != "natural" or fr(r, ARM) != fr(r, BASE)],'),
@@ -787,6 +868,11 @@ def battery(mod) -> bool:
             o = decide(mod, delta=0., blank_shift=-.03)
             assert o["changed_subset_raw"]["rests_on_blank"] and "rests partly" in o["outcome"]
             assert not decide(mod, delta=-.005)["changed_subset_raw"]["rests_on_blank"]
+            assert not decide(mod, delta=.05, blank_shift=.02)["changed_subset_raw"]["rests_on_blank"]
+            assert smoke_ok(mod) and natural_only(mod)
+            import tempfile as tf
+            with tf.TemporaryDirectory() as t:
+                assert precondition_refuses_inputs(mod, Path(t))
             o = decide(mod, delta=.01, changed_delta=-.1)
             assert o["primary"]["changed_subset"]["sentences"] == N_CH + N_NAT // 5
             assert not decide(mod, delta=-.2)["adopted"]

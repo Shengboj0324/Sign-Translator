@@ -223,7 +223,7 @@ All forms are RC0's words (candidate_v1's options: gate v1's free fixes on its t
 **Report only, deciding nothing:**
 - superiority (P2), **on the duration-matched margin only**: the same lower bound above 0;
 - **the raw own and raw blank differences** of the decision pair, on the natural set and on the changed subset, the changed subset also split into floor-lengthened and cap-shortened sentences (what each side of the margin did: a longer form lowers both, as the timed read's B+F+t against B showed, −0.040 and −0.039 nats);
-- **declared now:** if on the changed subset raw blank's drop exceeds raw own's drop by more than **0.015 nats**, the outcome text states that the non-inferiority rests partly on the blank reading worse at the longer length. The duration-matched margin still decides; no raw-own guard is added;
+- **declared now:** if on the changed subset the raw blank difference is negative (the blank fell) and raw blank's drop exceeds raw own's drop by more than **0.015 nats**, the outcome text states that the non-inferiority rests partly on the blank reading worse at the longer length. That excess (raw own minus raw blank) equals the changed-subset margin difference, so the statement fires only when the margin's gain comes with a falling blank. The duration-matched margin still decides; no raw-own guard is added;
 - on the changed subset: the floor alone and the cap alone against RC0;
 - on the capped stratum: T* and the cap alone against RC0;
 - on every sentence the cap binds: the cap alone;
@@ -288,7 +288,7 @@ The draw SD is not shrunk (conservative). 20% of the sentence effect is shared w
 
 **Smoke first, per pod.** Nothing decides on it.
 1. a10's stored D20 composition reproduced by this read's engine.
-2. Every form on 7 How2Sign c02 train sentences (the first 5 T* changes, the first where the cap binds, the first single-sign one T* changes), on draw 201's stacked and timed caches plus a 4-sample extra cache under `smoke/`: the declared three-part path.
+2. Every form on up to 7 How2Sign c02 train sentences (the first 5 T* changes, the first where the cap binds, the first single-sign one T* changes), on draw 201's stacked and timed caches plus a 4-sample extra cache under `smoke/`: the declared three-part path.
 
 **Preflight:**
 - the declared SHA;
