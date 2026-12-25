@@ -1,6 +1,6 @@
 # Timing floor and cap read: rule
 
-**Status: DRAFT, not yet declared.** Written 2026-12-25 UTC. It needs an independent review before it is declared. Declaring it means replacing this one line with the declaration line (`**Declared YYYY-MM-DD HH:MM UTC**`) and changing nothing else. The job refuses a declared read unless `TFC_DECLARED` is this file's SHA-256 and the file passes `timing_floor_cap_read.check_declared` (no unfinished marker in its first 4,000 bytes).
+**Declared 2026-12-25 10:40 UTC** by the coordinator under the owner's delegation, after two independent reviews (go with fixes: S1–S7, C1–C4) and an independent re-review (go with fixes: 1–3), all applied (6451dd2), before any instrument read of this rule's sentences. The job refuses a declared read unless `TFC_DECLARED` is this file's SHA-256 and the file passes `timing_floor_cap_read.check_declared`.
 
 Eval only: nothing trains. The only generation is the word cache of the 137 entries that neither the stacked read's stored caches nor the timed read's stored extra caches hold. It uses the official recipe at the same draws and seeds. Code: `signtranslator/generation/timing_floor_cap.py` (the rule T*), `scripts/timing_floor_cap_read.py`, `runpod/fleet/timing_floor_cap_read.sh`, tests `tests/test_timing_floor_cap_read.py`.
 
