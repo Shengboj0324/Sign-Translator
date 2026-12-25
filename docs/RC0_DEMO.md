@@ -1,7 +1,9 @@
 # RC0 demo set
 
-*Two parts: the eight official-form demos rendered on 2026-12-21, then the RC0 demo v1, ten sentences rendered on
-2026-12-23 as RC0 ships: the official configuration with the meaning guard.*
+*Three parts: the eight official-form demos rendered on 2026-12-21; the RC0 demo v1, ten sentences rendered on
+2026-12-23 with the official configuration and the meaning guard; and the RC0 demo v2, the same ten sentences rendered on
+2026-12-24 as RC0 now ships: the official configuration with the finger filter, the timed vocabulary fixes and the
+meaning guard (`--config rc0`, the default).*
 
 There are eight sentences, rendered with the official configuration (`configs/rc0/official.json`, its earlier file `a2542a1a…`, before the pins were added) at commit 4ec2730.
 The machine-readable set is `configs/rc0/demo_set.json`, and the tool is `scripts/rc0_demo.py`.
@@ -85,6 +87,9 @@ row and recipe under `…/rc0-demo/new-2/generated-words/` (written once, with i
 *ticket*, took 39 s to generate on CPU on the first run, and was cached for the second.
 
 # RC0 demo v1: the official configuration with the meaning guard (rendered 2026-12-23)
+
+*Kept as rendered. Since 2026-12-24 RC0 is candidate v2 (RC0 demo v2, at the end of this page); this section describes
+RC0 as it was on 2026-12-23, and its official renders are the "official" side of demo v2's pairs.*
 
 **What RC0 is.** RC0 is the official configuration (`configs/rc0/official.json`) run with `--meaning-guard`. The
 stacked candidate (official + finger filter + vocabulary fixes + NMM layer, `--config rc0-candidate`) is not RC0: the
@@ -205,3 +210,100 @@ generation.
 byte-identical: on v1-06 every one of the 33 PNG frames differs, by at most 34 of 255 in a pixel and 0.13 on average.
 Each render's own re-render check (same process) passed, so the difference is between separate Blender runs of the same
 state and settings. A video's SHA-256 identifies that render, not the motion; compare states by their SHA-256.
+
+# RC0 demo v2: RC0 as it now ships (rendered 2026-12-24)
+
+**What RC0 is now.** RC0 is candidate v2 (`configs/rc0/candidate_v2.json`), the default of `rc_translate.py`
+(`--config rc0`): the official configuration, every pin unchanged, plus
+- the **finger filter** (5 Hz, 4th-order low-pass on the finger channels only);
+- the **vocabulary fixes**: contractions (*don't* is signed with NOT), digits (*3* is signed THREE) on the recognition
+  gate's targets, and the 17 words the gate admitted, with **each added sign given its own time** (the sentence is
+  lengthened so that it is never denser than the official form and no official sign loses frames);
+- the **meaning guard** (version 1 by default; version 2 with `--meaning-guard v2`).
+
+It switches on only because the declared timed vocabulary read adopted this form against the official one (model card,
+section 5). The configuration checks that stored verdict, pinned in the code, on every run; without it, `rc0` falls back to
+the official configuration with the meaning guard, which is what RC0 demo v1 shows. The official configuration stays
+reachable as `--config rc0-official`. No face or head layer is included.
+
+**Same sentences, same checks.** The ten sentences are RC0 demo v1's, rendered with the same avatar settings (768 px,
+EEVEE). `rc0_demo.py check-texts` printed "no match" for all ten again on 2026-12-24, and a preflight run with
+`--require-switch` confirmed the switch is on before any render. Every render was made from a clean tree, passed the
+renderer's acceptance and mirror checks, and records the stored verdict it was switched on by.
+
+## The ten sentences, RC0 demo v1 (official) against RC0 demo v2
+
+Frames are at 24 fps. Guard v1 is the line each v2 run printed beside its video; guard v2 is the same plan traced with
+`--meaning-guard v2` (state only, no render: its state is the rendered state, bit for bit).
+
+| id | Sentence | Official words (v1 demo) | RC0 v2 words | Frames, official → v2 | v2, guard v1 | v2, guard v2 |
+|---|---|---|---|---|---|---|
+| v1-01 | I don't have any money. | ANY MONEY | NOT ANY MONEY | 42 → 63 | COMPLETE | COMPLETE |
+| v1-02 | Please don't touch the stove. | PLEASE TOUCH | PLEASE NOT TOUCH | 42 → 68 | COMPLETE | COMPLETE |
+| v1-03 | She can't come to the party tonight. | SHE COME PARTY TONIGHT | SHE NOT COME PARTY TONIGHT | 60 → 75 | **INCOMPLETE**: modality *can't* missing; negation *can't* uncertain | the same |
+| v1-04 | Where can I buy a train ticket? | WHERE CAN BUY TRAIN TICKET | the same | 60 → 60 | COMPLETE | COMPLETE |
+| v1-05 | Is the store open on Sunday? | STORE OPEN ON SUNDAY | the same | 51 → 51 | COMPLETE | **INCOMPLETE**: yes/no question missing |
+| v1-06 | I need 3 apples. | APPLE | THREE APPLE | 33 → 76 | COMPLETE | COMPLETE |
+| v1-07 | The bus leaves at 7 o'clock. | BUS LEAVE | BUS LEAVE SEVEN | 51 → 77 | **INCOMPLETE**: unit *o'clock* missing | the same |
+| v1-08 | We will have to wait for an hour. | WE WAIT FOR HOUR | the same | 69 → 69 | **INCOMPLETE**: modality *have to* missing | the same |
+| v1-09 | Why don't you sit down? | WHY SIT DOWN | WHY NOT SIT DOWN | 42 → 58 | **INCOMPLETE**: question *why don't you* missing; negation added from *don't* | **INCOMPLETE**: suggestion *why don't you* missing; negation added from *don't* |
+| v1-10 | My brother lives in Chicago. | MY BROTHER LIVE IN | the same | 42 → 42 | COMPLETE | **INCOMPLETE**: name *Chicago* missing |
+
+**What changed against RC0 demo v1.**
+- **The *n't* negations are now signed as NOT.** In v1-01 and v1-02 the guard finds the negation realized, and the
+  sentences are complete. In v1-03 NOT is signed, but *can't* also carries the ability modal, which is still missing, so
+  the guard keeps the sentence incomplete and marks the negation uncertain.
+- **Digits are signed.** *3* is signed THREE (v1-06) and *7* SEVEN (v1-07); *o'clock* is still lost, and the guard says
+  so. In v1-06 *need* is still dropped (it is not a meaning-critical item).
+- **The suggestion is now signed with NOT, and flagged.** "Why don't you sit down?" becomes WHY NOT SIT DOWN: the
+  contractions fix has no scope. The guard marks it incomplete in both versions (the negation was added; the suggestion is
+  not signed as one). In RC0 demo v1 it was WHY SIT DOWN, marked complete by guard v1.
+- **Each added sign gets its own time.** Every sentence with an added sign is longer (42 to 63 frames for v1-01, 33 to 76
+  for v1-06, where THREE's typical length is large against the one official sign); sentences whose words did not change
+  keep the official length.
+- **Where the words did not change** (v1-04, -05, -08, -10), the motion differs from RC0 demo v1's only in the two hands'
+  finger channels: the finger filter. That was checked on the stored states (same frames, every other channel equal), and
+  the words generated on this Mac (*ticket*, *Sunday*, *brother*) came out the same as in v1.
+- **Unchanged failures.** Guard v1 still marks v1-05 (no question marking) and v1-10 (*Chicago* dropped; names are not
+  fingerspelled) complete; guard v2 flags both. v1-08 still loses *have to*. Pronouns are mostly dropped.
+
+**Summary.** Guard v1 marks 4 of 10 incomplete (v1-03, -07, -08, -09), against 6 of 10 for RC0 demo v1; guard v2 marks
+6 of 10 (adding v1-05 and v1-10). The drop comes from v1-01, v1-02 and v1-06, whose negation or number is now signed.
+These are guard verdicts on ten sentences, a demonstration rather than a measurement: the guard is a rule-based check of
+the word plan, not a reader, and **no Deaf reader has seen these videos**. No automatic instrument has read these ten
+sentences either. Whether a signer reads NOT ANY MONEY as the intended negation is untested.
+
+## Where the outputs are
+
+- **R2, write-once:** `renders/rc0-demo-v2/`. Each `<id>/candidate-v2/` holds the video (`avatar.mp4`), the record
+  (`avatar.json`), the meaning trace, the composed state, the render folder (PNG frames, bundle, verification, mirror
+  probe, re-render, Blender logs), a four-frame contact sheet (`preview.png`) and the run's printed output, with an
+  `INDEX.json` of bytes and SHA-256. Each `<id>/guard-v2/` holds the `--meaning-guard v2` run (state, record, trace, printed
+  output). `pairs/<id>.png` puts RC0 demo v1's official contact sheet above v2's for each sentence. `INDEX.json` at the
+  prefix lists the ten items with their guard verdicts, words, frames and hashes, and a paired listing of each sentence's
+  official render (under `renders/rc0-demo-v1/`) against its v2 render. `tools/` holds the render and upload scripts and
+  the render log (which records the check-texts and preflight exits). In all, 885 objects and 626,157,058 bytes; every
+  object was re-read after writing and checked against its index.
+- **Not in git:** no video, frame or state. Local copies are in `~/sign-translator-demos/rc0-demo-v2/`.
+
+## Render commands (as run, 2026-12-24)
+
+```bash
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+DEMO=~/sign-translator-demos/rc0-demo-v2
+RC="nice -n 10 python scripts/rc_translate.py translate"
+
+python scripts/rc0_demo.py check-texts        # must print "no match" for all ten
+$RC "I don't have any money." --config rc0 --require-switch --no-render --state-out "$DEMO/preflight/s.state.npz"
+
+render_v2() {   # render_v2 ID "SENTENCE": RC0 (guard v1), then guard v2 on the same plan, state only
+  $RC "$2" --config rc0 --require-switch --out "$DEMO/$1/candidate-v2/avatar.mp4" --keep-frames
+  $RC "$2" --config rc0 --require-switch --meaning-guard v2 --no-render --state-out "$DEMO/$1/guard-v2/s.state.npz"
+}
+render_v2 v1-01 "I don't have any money."
+# ... and so on for v1-02 to v1-10, the sentences in the table above
+```
+
+A render took 17–24 s of Blender time; each run took 22–67 s end to end, the longer ones generating an uncached word on
+the CPU first (the v2 configuration keeps its own local word cache, so *ticket*, *Sunday*, *apple*, *bus* and *brother*
+were generated again).
