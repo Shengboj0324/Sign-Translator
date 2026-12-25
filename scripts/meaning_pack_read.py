@@ -674,10 +674,10 @@ def run_inputs(args) -> int:
     PC.check_gpu(args.expect_gpu)
     TFC.rc0_config()
     store = open_store(args.store)
-    try:
+    if store.exists(TSTAR_VERDICT_KEY):                  # any refusal of the base (another rule, declared too late) stops the job
         base = base_timing(store)
         timings = (base["timing"],)
-    except SystemExit:                                   # no T* verdict yet (a smoke may run): both bases must meet the preconditions
+    else:                                                # no T* verdict yet (a smoke may run): both bases must meet the preconditions
         base, timings = dict(timing="pending"), BASE_TIMINGS
     res = resources(store)
     b = S.bundle(store, res)
@@ -1214,7 +1214,7 @@ def verdict(plan: dict, shards: dict, controls: dict, records: list[dict], set_c
     if present and digests != {code_digest()}:
         raise SystemExit(f"the draws were read by code {sorted(map(str, digests))}, not this code {code_digest()}")
     out = dict(kind=f"{PROBE}-verdict", forms=list(FORMS), decision=list(DECISION), components=list(P_COMPONENTS),
-               candidate="RC0's words with the meaning pack P (modality mapping and clock mapping) at the base's timing",
+               candidate="RC0's words with the meaning pack P (the modality mapping with its inability fallback) at the base's timing",
                base_timing=plan.get("base_timing"), draws=list(DRAWS), draws_read=present, sentences=len(records), code_digest=code_digest(),
                note=NOT_DECIDED, set_counts=set_counts, plan_sha256=plan.get("_sha256"),
                rule=dict(sha256=rule_sha256(), declared_sha256=declared, declared_utc=declared_time(), ni_margin=NI_MARGIN,
@@ -1260,7 +1260,7 @@ def verdict(plan: dict, shards: dict, controls: dict, records: list[dict], set_c
                 headline=dict(difference=primary["likelihood_margin"], forms=levels, superiority_claimed=primary["superior"]), adopted=adopted,
                 estimand=("the pool-wide effect on fresh OpenASL captions (natural set); the changed-subset guard: the effect on captions P "
                           "changes (natural and changed strata); the names and clock strata: report only"),
-                outcome=("R+P passes: the meaning pack (M and C) may join the base (non-inferior" + (", superior on the duration-matched margin"
+                outcome=("R+P passes: P, the modality mapping with its inability fallback, may join the base (non-inferior" + (", superior on the duration-matched margin"
                                                                                                      if primary["superior"] else "")
                          + "); a configuration that switches it on must cite this verdict" if adopted else "R+P fails: the base stays without P"))
 

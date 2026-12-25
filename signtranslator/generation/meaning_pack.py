@@ -10,8 +10,9 @@ grammar and are not part of P. The three components, each off by default:
 arm B+F+Vt+M), reached through ``expanded_selection(..., modality=True)``, plus one fallback (``map_inability``): "can't" and
 "couldn't" as one CANNOT sign when CAN is not allowed (it fails the gate's G1, so ``map_modality`` leaves "She can't come" as SHE NOT
 COME, which reads "she does not come"). Never for an n't that negates nothing ("Can't you see?"), an epistemic reading (after
-it/this/that/there/which, or before "have" + a past participle: "it can't be", "you can't have seen"), "can't help" + -ing, "help it" or
-"help but" (an idiom, not inability), or a "could" ``map_modality`` refuses as unsure.
+it/this/that/there/which, before "be", or before "have" + a past participle: "it can't be", "you can't be serious", "you can't have seen"),
+"can't help" + -ing, "help it" or "help but" (an idiom, not inability), one adverb allowed between ("It just can't be true", "can't really
+help it"), or a "could" ``map_modality`` refuses as unsure.
 
 **C, the clock mapping** (``clock``; ``clock_spans``, ``map_clock``). A clock time is signed TIME + the hour's number signs (+ the
 minutes' number signs), the way ASL marks a clock time with the TIME sign (a tap on the wrist) before the number; "a.m." is signed
@@ -128,13 +129,22 @@ def map_inability(rows, text, vocab, *, extra_vocab=None, targets=None, stop_wor
     return out
 
 
+#: adverbs that may stand between "can't" and the word that decides its reading ("It just can't be true", "can't really help it")
+INTERVENING_ADVERBS = frozenset("""really just possibly even ever simply quite honestly actually truly seriously still always
+surely certainly hardly""".split())
+
+
 def _not_inability(toks, k: int) -> bool:
-    """Token ``k`` ("can't", "couldn't") is not an inability: epistemic after it/this/that/there/which ("it can't be true") or before
-    "have" + a past participle ("you can't have seen it"); the idiom "can't help" + -ing, "help it" or "help but"."""
+    """Token ``k`` ("can't", "couldn't") is not an inability: epistemic after it/this/that/there/which ("it can't be true"), before "be"
+    ("you can't be serious") or before "have" + a past participle ("you can't have seen it"); the idiom "can't help" + -ing, "help it" or
+    "help but". One adverb of ``INTERVENING_ADVERBS`` may stand on either side ("It just can't be true", "can't possibly have seen",
+    "can't really help it")."""
     same = lambda j: 0 <= j < len(toks) and toks[j]["clause"] == toks[k]["clause"]      # noqa: E731
     word = lambda j: toks[j]["text"] if same(j) else None                              # noqa: E731
-    nxt, after = word(k + 1), word(k + 2)
-    if word(k - 1) in VE._EPISTEMIC_SUBJECTS:
+    before = k - 2 if word(k - 1) in INTERVENING_ADVERBS else k - 1
+    first = k + 2 if word(k + 1) in INTERVENING_ADVERBS else k + 1
+    nxt, after = word(first), word(first + 1)
+    if word(before) in VE._EPISTEMIC_SUBJECTS or nxt == "be":
         return True
     if nxt == "have" and after is not None and (after in VE._PARTICIPLES or (after.endswith("ed") and len(after) > 3)):
         return True

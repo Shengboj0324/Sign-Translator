@@ -19,8 +19,9 @@ Eval only: nothing trains. The only generation is the word cache of the 210 entr
   - Why: CAN fails the gate's G1, so `map_modality` cannot sign CAN NOT, and "She can't come" stays SHE NOT COME, which reads "she does not come". CANNOT passes G1.
   - Never applied:
     - to an n't that negates nothing ("Can't you see?");
-    - to an epistemic reading: after it, this, that, there or which ("It can't be true", "There can't be two"), or before "have" + a past participle ("You can't have seen it");
+    - to an epistemic reading: after it, this, that, there or which ("It can't be true", "There can't be two"), before "be" ("You can't be serious"), or before "have" + a past participle ("You can't have seen it");
     - to "can't help" + -ing, "help it" or "help but" ("I can't help laughing"): an idiom, not inability. The meaning trace itself counts no modal in "can't help but" and "couldn't care less" (`NEGATION_IDIOMS`); the other "help" forms are blocked by this rule;
+    - one adverb may stand between in each of these (`INTERVENING_ADVERBS`: "It just can't be true", "You can't possibly have seen it", "I can't really help it");
     - to a "could" that `map_modality` refuses as unsure ("The sauce couldn't burn").
   - "couldn't" as CANNOT loses its past or conditional sense. The row records it as mapped, so the trace counts the modal as uncertain, not realised.
 
@@ -152,7 +153,7 @@ The declared weights give a letter 0.76–1.00 of the base's median lexical plan
 | Empty / repeated | 3 / 2,093 |
 | An excluded text | 3,380 (T* 800 + 300 + 100, timed 800 + 370, modality 600, r10 285, r14b 323, r19 406, STEM 1, D20 2, C20 2; a text may sit in several) |
 | Outside 3–40 tokens | 692 |
-| **Pool** | **20,963** (P changes 2,017; S beyond P 3,461; C beyond P 26) |
+| **Pool** | **20,963** (P changes about 2,017; S beyond P 3,461; C beyond P 26) |
 
 | Stratum | Sentences | Videos | SHA-256 | Role |
 |---|---:|---:|---|---|
@@ -161,8 +162,8 @@ The declared weights give a letter 0.76–1.00 of the base's median lexical plan
 | names: outside both, S spells a name P leaves unsigned | 150 | 119 | `11fa2a4f1f7cf55a9eeb46576bea6cf3b8ff40004d95570c7e125338a768ad5b` | report only |
 | clock: outside the three, C maps a time P leaves (every one left) | 22 | 21 | `56db9a10c40c0de04a477be9655b3f9864f9df533044add10aea01deab51c2e9` | report only |
 
-- **The natural set**, text only: P changes 69 sentences (8.6%); C would change 1 more, S 128.
-- **The changed subset** is the natural set's 69 plus the changed stratum's 831 = **900 sentences**. A video shared across strata is one cluster of the bootstrap.
+- **The natural set**, text only: P changes 68 sentences (8.5%); C would change 1 more, S 128.
+- **The changed subset** is the natural set's 68 plus the changed stratum's 831 = **899 sentences**. A video shared across strata is one cluster of the bootstrap.
 - **C's own effect rests on 25 sentences** (natural 1, changed 2, clock 22). It is report only and cannot be powered: the pool holds no more.
 
 **Limits, stated before any read:**
@@ -186,8 +187,8 @@ The declared weights give a letter 0.76–1.00 of the base's median lexical plan
 **Primary (P1), the natural set.** Likelihood margin over blank, R+P minus R, paired per draw and sentence. Non-inferiority: the one-sided 97.5% lower bound must be above **−0.015 nats**.
 
 **Guards (all required):**
-- **Changed subset, margin.** The same margin on the 900 sentences P changes (natural and changed strata). The lower bound must be above **−0.03 nats**. 91% of the natural set is identical in both arms, so P1 is diluted about elevenfold, and the changed-subset guards are the real test.
-- **Changed subset, sentence-specific margin.** Own − deranged, R+P minus R, on the same 900 sentences (paired per draw and sentence, the two-way bootstrap over draws and videos). The lower bound must be above **−0.03 nats**.
+- **Changed subset, margin.** The same margin on the 899 sentences P changes (natural and changed strata). The lower bound must be above **−0.03 nats**. 91% of the natural set is identical in both arms, so P1 is diluted about elevenfold, and the changed-subset guards are the real test.
+- **Changed subset, sentence-specific margin.** Own − deranged, R+P minus R, on the same 899 sentences (paired per draw and sentence, the two-way bootstrap over draws and videos). The lower bound must be above **−0.03 nats**.
 - **Sentence-specific margin** (natural): own − deranged, lower bound above **−0.015 nats**.
 - **Spotting** (natural): own-word recall minus next-sentence recall, 95% lower bound above **−0.02**.
 - **BLEU** (natural): per-draw corpus BLEU difference, lower bound above **−0.50**.
@@ -201,8 +202,8 @@ The declared weights give a letter 0.76–1.00 of the base's median lexical plan
 
 | | Critical items | Missing R → R+P | Not missing R → R+P | Incomplete sentences R → R+P | Regressed |
 |---|---:|---:|---:|---:|---:|
-| changed subset (900) | 1,700 | 632 → 326 (modality 315 → 9) | **62.82% → 80.82%** | 454 → 204 | 0 |
-| natural (800) | 1,242 | 307 → 280 (modality 35 → 8) | **75.28% → 77.46%** | 213 → 195 | 0 |
+| changed subset (899) | 1,698 | 631 → 326 (modality 314 → 9) | **62.84% → 80.80%** | 453 → 204 | 0 |
+| natural (800) | 1,242 | 307 → 281 (modality 35 → 9) | **75.28% → 77.38%** | 213 → 196 | 0 |
 
 - **The length precondition.** On the natural set, R+P's share of sentences over **2× the official** frames is at most R's share plus **1 point**. Dry run: V_t base R 0%, R+P 0.25%; T* base 0% and 0%.
 
@@ -255,7 +256,7 @@ The declared weights give a letter 0.76–1.00 of the base's median lexical plan
 - **The draw SD**: the stacked read's changed planning figure, 0.0157, not shrunk (conservative).
 - 20% of the sentence effect is shared within a video. An unchanged natural sentence contributes exactly 0.
 
-**Simulated** (`meaning_pack_read.py power`, `reports/meaning_pack_power.json`; 1,000 reads per cell, 1,000 resamples each, decided as the verdict decides; natural set 800 with 69 changed). Truth 0 for both changed-subset guards (−0.03 nats each). "Joint" is P1 and both changed-subset guards passing together; the other guards are not simulated.
+**Simulated** (`meaning_pack_read.py power`, `reports/meaning_pack_power.json`; 1,000 reads per cell, 1,000 resamples each, decided as the verdict decides; natural set 800 with 69 changed; the read has 68 and 899). Truth 0 for both changed-subset guards (−0.03 nats each). "Joint" is P1 and both changed-subset guards passing together; the other guards are not simulated.
 
 | Changed subset | Spread | Margin guard | Sentence-specific guard | Joint | Margin guard at −0.02 | Level at −0.03 |
 |---:|---|---:|---:|---:|---:|---:|
@@ -287,7 +288,7 @@ The declared weights give a letter 0.76–1.00 of the base's median lexical plan
 | Item | Estimate |
 |---|---|
 | Extra cache per draw | 210 entries × 16 samples = 3,360 samples at W5's 2,892 per L40S-hour: 1.16 h |
-| Read per draw | 3,127 sentence-form reads (R 1,803, R+P 901, R+P+S 397, R+P+C 26) at the stacked read's measured 1.8–2.6 s each: 1.56–2.26 h |
+| Read per draw | 3,126 sentence-form reads (R 1,803, R+P 900, R+P+S 397, R+P+C 26) at the stacked read's measured 1.8–2.6 s each: 1.56–2.26 h |
 | Per draw | 2.72–3.41 h |
 | 32 draws | 87–109 L40S-hours |
 | Smokes (five pods) | about 3 h |

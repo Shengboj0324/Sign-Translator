@@ -178,9 +178,25 @@ def test_cant_is_one_cannot_sign_when_can_fails_the_gate():
 
 @pytest.mark.parametrize("text", ["Can't you see?", "It couldn't be easier.", "The sauce couldn't burn.", "I can't help but laugh.",
                                   "It can't be true.", "That can't be right.", "There can't be two.", "You can't have seen it.",
-                                  "She couldn't have known.", "I can't help laughing.", "I can't help it.", "We can't help but smile."])
+                                  "She couldn't have known.", "I can't help laughing.", "I can't help it.", "We can't help but smile.",
+                                  "I can't really help it.", "It just can't be true.", "It just can't happen.", "You can't possibly have seen it.", "You can't be serious."])
 def test_the_fallback_never_signs_an_asking_or_unsure_nt(text):
     assert not any(r.get("fallback") == "inability" for r in MP.pack_selection(text, VOCAB, U, modality=True)), text
+
+
+def test_the_fallback_still_signs_an_inability_with_an_adverb():
+    assert words("She just can't come.", modality=True) == ["cannot", "come"]
+    assert words("She can't really swim.", modality=True)[:1] == ["cannot"]
+
+
+def test_inputs_refuse_on_any_base_refusal_but_a_missing_verdict(monkeypatch):
+    import parent_controls as PC
+    monkeypatch.setattr(PC, "check_gpu", lambda gpu: None)
+    monkeypatch.setattr(TFC, "rc0_config", lambda: {})
+    monkeypatch.setattr(X, "open_store", lambda spec: DictStore({X.TSTAR_VERDICT_KEY: b"{}"}))
+    monkeypatch.setattr(X, "base_timing", lambda store: (_ for _ in ()).throw(SystemExit("not before")))
+    with pytest.raises(SystemExit, match="not before"):
+        X.run_inputs(types.SimpleNamespace(expect_gpu="x", store="x", set_file="unused", upload_set=False))
 
 
 def test_the_fallback_also_signs_cant_without_the_contraction_fix():
@@ -998,7 +1014,9 @@ MUTANTS = [
 ]
 LIBRARY_MUTANTS = [
     ('rule not in VE._NEGATED_RULE or _not_inability(toks, it["lo"]):', 'rule not in VE._NEGATED_RULE:'),
-    ('    if word(k - 1) in VE._EPISTEMIC_SUBJECTS:\n        return True\n', ''),
+    ('    before = k - 2 if word(k - 1) in INTERVENING_ADVERBS else k - 1', '    before = k - 1'),
+    ('    first = k + 2 if word(k + 1) in INTERVENING_ADVERBS else k + 1', '    first = k + 1'),
+    ('    if word(before) in VE._EPISTEMIC_SUBJECTS or nxt == "be":', '    if word(before) in VE._EPISTEMIC_SUBJECTS:'),
     ('    if nxt == "have" and after is not None and (after in VE._PARTICIPLES or (after.endswith("ed") and len(after) > 3)):\n        return True\n', ''),
     ('    return nxt == "help" and after is not None and (after.endswith("ing") or after in ("it", "but"))', '    return False'),
     ('(["zero"] if c["minute"] < 10 else []) + ', ''),
@@ -1158,7 +1176,8 @@ def library_battery(lib) -> bool:
         assert VE.words_and_groups(lib.pack_selection("at 7 o'clock", VOCAB, no_time, clock=True))[0] == \
             VE.words_and_groups(lib.pack_selection("at 7 o'clock", VOCAB, no_time))[0]
         assert sel("She can't come to the party.", modality=True) == ["cannot", "come", "party"]
-        for text in ("Can't you see?", "It couldn't be easier.", "The sauce couldn't burn.", "It can't be true.", "You can't have seen it.", "I can't help laughing.",
+        for text in ("Can't you see?", "It couldn't be easier.", "The sauce couldn't burn.", "It can't be true.", "It just can't be true.", "It just can't happen.",
+                     "You can't possibly have seen it.", "I can't really help it.", "You can't be serious.", "You can't have seen it.", "I can't help laughing.",
                      "I can't help it."):
             assert not any(r.get("fallback") for r in lib.pack_selection(text, VOCAB, U, modality=True)), text
         assert sel("at 7:01", clock=True) == sel("at 7:01")

@@ -1,7 +1,7 @@
 #!/bin/bash
 # meaning_pack_read.sh — the meaning pack read (scripts/meaning_pack_read.py; rule reports/meaning_pack_rule.md, unfinished until declared):
-# the base (RC0, or RC0 at T* if the timing floor and cap verdict adopted it) against the base with the meaning pack P (the modality mapping with its
-# inability fallback and the clock mapping), with each component alone and P plus fingerspelled names (report only), read by instrument v1 and
+# the base (RC0, or RC0 at T* if the timing floor and cap verdict adopted it) against the base with the meaning pack P = M (the modality mapping with its
+# inability fallback), with P plus the clock mapping C and P plus fingerspelled names S (both report only), read by instrument v1 and
 # recogniser v2 on fresh OpenASL captions, over the stacked read's 32 draws (201-232). Eval only: nothing trains; the only generation is the cache of the
 # entries the stacked read's and the timed read's stored caches lack (the official recipe: W14b, gains on, best of 16 by v3d, the same seeds; letters by
 # the prior's own choice). Both stored caches are reused (declared in the rule).
