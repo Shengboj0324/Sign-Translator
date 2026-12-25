@@ -2,9 +2,10 @@
 
 *This is a draft of a section for the README. It is not yet part of the README.*
 
-> **RC0 (2026-12-23) is the official configuration with the meaning guard.** A stacked candidate (official + finger
-> filter + vocabulary fixes) improved the likelihood, sentence-specific and BLEU readings (word spotting unchanged) but
-> failed the declared wrist-speed guard, so it is not shipped. The meaning guard flags dropped negations, modals and numbers instead of hiding them.
+> **RC0 (2026-12-24) is the official configuration + finger filter + timed vocabulary fixes + meaning guard.** The
+> vocabulary fixes sign *n't* as NOT, digits as number signs and 17 gate-admitted words, and each added sign gets its own
+> time. On 800 fresh sentences an automatic reader found this form non-inferior to the official one, and better, with
+> wrists no faster. No Deaf reader has evaluated it. The meaning guard flags what is still lost instead of hiding it.
 
 ## Try it: English to an avatar video
 
@@ -17,28 +18,36 @@
 ```bash
 # once: the project environment, Blender 5.3.0 at /Applications/Blender.app (the configuration pins the version), and read access to the project's store
 export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
-nice python scripts/rc_translate.py "Where can I buy a train ticket?" --meaning-guard --out ticket.mp4   # RC0
+nice python scripts/rc_translate.py "I don't have any money." --out money.mp4      # RC0 (--config rc0, the default)
+nice python scripts/rc_translate.py "I don't have any money." --config rc0-official --meaning-guard --out official.mp4
 ```
 
-`--config rc0-candidate` names the stacked candidate. Its stored verdict did not adopt it, so the command prints why and
-falls back to the official form, with the meaning guard on: the same output as the command above.
+RC0 runs only because the declared read that adopted it left a stored verdict, which the code checks (by its pinned
+SHA-256) on every run. If that check failed, `--config rc0` would print why and fall back to the official form with the
+meaning guard; `--require-switch` makes it exit instead. `--config rc0-official` always runs the official form.
 
 After the record's path, each run prints the output and its meaning summary on one line:
 
 ```
-ticket.json
-ticket.mp4	meaning: COMPLETE
+money.json
+money.mp4	meaning: COMPLETE	form: rc0-candidate-v2
 ```
 
-A translation that loses a negation, a modal or a number, or adds a negation, prints `INCOMPLETE` and the items
-(for example `INCOMPLETE: negation 'don't' missing`), and its record says `"incomplete": true`. The video itself carries
-no label: the avatar renderer has no caption card.
+The last field names the form that ran: `rc0-candidate-v2` (RC0), `rc0-official`, or `official (FALLBACK: <reason>)`
+when RC0's check failed; the record holds the same in `form`. `--from-state` re-renders a stored state without reading
+the store or the check (`form: stored state re-rendered (official avatar settings)`).
+
+RC0 signs NOT ANY MONEY here; the official form signs ANY MONEY and prints `INCOMPLETE: negation 'don't' missing`. A
+translation that loses a negation, a modal or a number, or adds a negation, prints `INCOMPLETE` and the items, and its
+record says `"incomplete": true`. `--meaning-guard v2` also checks questions, suggestions and names. The video itself
+carries no label: the avatar renderer has no caption card.
 
 The command writes:
-- `ticket.mp4`: the avatar video, 768 × 768, 24 fps;
-- `ticket.json`: the record, with:
+- `money.mp4`: the avatar video, 768 × 768, 24 fps;
+- `money.json`: the record, with:
   - the sentence and which words were signed or dropped;
-  - with the meaning guard (`--meaning-guard`): the meaning trace's verdict and the missing items, with the full trace in `ticket.meaning_trace.json`;
+  - the meaning guard's verdict and the missing items, with the full trace in `money.meaning_trace.json`;
+  - for an added sign, the official and the timed frame counts;
   - each word's source;
   - the frame plan and the predicted length;
   - the configuration and its SHA-256;
@@ -46,7 +55,7 @@ The command writes:
   - the code digest and commit;
   - the render's settings hash and checks;
   - the time each step took;
-- `ticket.state.npz`: the composed motion, and `ticket.render/`, the render's verification and logs.
+- `money.state.npz`: the composed motion, and `money.render/`, the render's verification and logs.
 
 Other forms:
 
@@ -62,53 +71,74 @@ python scripts/rc_translate.py verify --count 260                        # rebui
   - the first run builds a small bundle from the store, which takes about 12 s;
   - a 2–3 s sentence whose words are all stored takes 20–28 s, almost all of it the Blender render;
   - each word that isn't stored is generated on the CPU, which takes about 30–40 s and is kept for next time.
-- **The realistic score.** At predicted timing, which is how it ships, the official form reads **2.03 BLEU** on the
-  back-translator v1, averaged over 24 fresh word draws of the development set. Real one-camera signing reads **2.85** on
-  the same sentences. (The often-quoted 2.400 was read at the real recording's length, on one draw.)
-- **Why the stacked candidate is not shipped.** On 359 fresh FLORES-200 dev sentences × 32 word draws, the stacked
+- **The realistic score.** At predicted timing, the official form reads **2.03 BLEU** on the back-translator v1,
+  averaged over 24 fresh word draws of the development set. Real one-camera signing reads **2.85** on the same sentences.
+  (The often-quoted 2.400 was read at the real recording's length, on one draw.) RC0's own form has been read only
+  against the official form, on other sentences (next point).
+- **Why RC0 adds the timed vocabulary fixes.** On 800 fresh OpenASL sentences × 32 word draws, a declared read (rule
+  fixed in advance) compared RC0's form with the official form on back-translator v1: likelihood margin over blank
+  **+0.0126** (95% lower bound +0.0081: non-inferior and better), BLEU +0.077 (lower bound +0.020), sentence-specific
+  margin +0.0089 (lower bound +0.0040), word spotting −0.0002 (unchanged: non-inferior, not better), and the wrist-speed
+  guard passed (raw pooled wrist speed 1.664 → 1.658; both forms outside the real signers' span, as the official form
+  already was). Of the +0.0126, the output's own likelihood gives +0.0079 (lower bound +0.0042) and the blank reference,
+  less likely at the longer length, +0.0048. The same words without the timing gained +0.0126 on their own output but
+  failed the wrist-speed guard. On the 451
+  sentences the fixes change, the margin rose by +0.111 (lower bound +0.093). The fixes change about one sentence in ten,
+  and those sentences carry most of the gain. A modality mapping read on top (+0.0011, lower bound −0.0015) was not
+  decided, so it is not included. These are automatic reader scores, not comprehension.
+- **Why the untimed fixes were not shipped (2026-12-23).** On 359 fresh FLORES-200 dev sentences × 32 word draws, the stacked
   form (official + finger filter + vocabulary fixes) raised the likelihood margin over blank by **+0.0068** (95% lower
   bound +0.0024, above 0; official +0.047 [0.022, 0.072], stacked +0.054 [0.029, 0.079]) and BLEU by +0.063 (lower
   bound −0.013); word spotting was unchanged. No superiority is claimed, because the form failed the wrist guard and was
   not adopted. But it **failed the declared wrist-speed guard**: pooled wrist speed rose from 1.533 to 1.548, past the real
   signers' upper bound of 1.546, and the left wrist from 1.621 to 1.637. The ablation points to the vocabulary fixes
-  (alone, they fail only the wrist guard); the likely mechanism, added signs within the same predicted length, is not
-  yet measured directly. The finger filter alone passed every check; it is not shipped
-  on its own because the rule judged the stacked form. These are automatic reader scores, not comprehension.
+  (alone, they fail only the wrist guard): added signs squeezed into the same predicted length. Giving each added sign
+  its own time (above) fixed that; without the timing, the fixes failed the wrist guard again in the later read (report
+  only). These are automatic reader scores, not comprehension.
 - **The automatic readers disagree.** On the same generated output (the official form, 8 word draws), v1 reads 2.10
   against its own 2.85 for real one-camera signing. v1's parent reads 3.07 against its own 2.03 for real signing; that
   2.03 is the parent's reading of real signing, not the realistic score above. A jointly trained reader gives 3.77 against
   3.81. That last reader failed its own competence check, so these figures are interpretation only. None of them measures whether people understand the
   signing. See [`docs/MODEL_CARD.md`](MODEL_CARD.md), section 5.
-- **Demos.** Eight official-form demo sentences with their contact sheets, and ten RC0 sentences with their meaning
-  guard verdicts (negation, questions, numbers and failure cases, with a labelled, unevaluated face-and-head
-  illustration), are in [`docs/RC0_DEMO.md`](RC0_DEMO.md).
+- **Demos.** Eight official-form demo sentences with their contact sheets, ten sentences rendered with the official
+  form and the meaning guard (with a labelled, unevaluated face-and-head illustration), and the same ten rendered with
+  RC0, paired with the official renders, are in [`docs/RC0_DEMO.md`](RC0_DEMO.md). On those ten, the meaning guard
+  marks 4 of RC0's outputs incomplete (6 with its version 2), against 6 for the official form.
 
 ### Limits
 
 - **English word order, not ASL grammar.** About half of the score's margin over blank comes from English order alone.
 - **Lost words.** The vocabulary covers 57.7% of content words on the development set. Pronouns and names are usually
-  dropped, and there is no fingerspelling. RC0 also drops digits and the negation of *don't*, *can't* and *won't*; the
-  meaning guard reports each of these as lost.
-- **Negation and modality.** RC0's word plan loses the negation of every *n't* contraction, and modality (*have to*,
-  *will*, *could*, *may*, *might*) is missing in about 60% of modal uses on training text. The meaning guard labels such
-  outputs incomplete; it does not repair them. The unshipped contractions fix restores negation, but it has no scope:
-  suggestions such as "Why don't you sit down?" would be signed with NOT.
-- **What the meaning guard does not yet check:** question marking, suggestions ("Why don't you …?") and names. On the
-  demos it marked three such sentences COMPLETE: a yes/no question left unmarked, a suggestion signed as WHY SIT DOWN,
-  and a dropped city name.
-- **Speed and joins.** Wrists move about 2× real signers' speed, and joins between words are short crossfades.
+  dropped, and **names are not fingerspelled** (the recognition gate refused spelling). Units such as *o'clock* can be
+  lost; the meaning guard reports them.
+- **Negation and modality.** RC0 signs the negation of *n't* contractions as NOT; nobody has checked that signers read
+  it as intended. The fix has no scope: "Why don't you sit down?" is signed WHY NOT SIT DOWN, which the meaning guard
+  labels incomplete. Modality (*have to*, *will*, *could*, *may*, *might*) is missing in about 60% of modal uses on
+  training text; a modality mapping is not included. The guard labels such outputs incomplete; it does not repair them.
+- **What the meaning guard's default version does not check:** question marking and names. On the demos it marks a
+  yes/no question left unmarked and a dropped city name COMPLETE; `--meaning-guard v2` (opt-in until reviewed) flags
+  both. These are verdicts on ten demo sentences, not a measurement.
+- **Speed, length and joins.** Wrists move about 2× real signers' speed, and joins between words are short crossfades.
+  Added signs lengthen the sentence so that it doesn't get faster, sometimes a lot: on How2Sign training text (18,289
+  sentences, 2,839 changed by the fixes), the changed sentences' length ratio to the official form has a median of 1.13,
+  a 95th percentile of 1.78, a 99th of 2.94 and a maximum of 8.0; 102 of them (3.6%) more than double and 27 more than
+  triple. The extremes are sentences whose official plan is one light sign: "Here's another one." goes from 25 to 129
+  frames (5.4 s), "I don't know." from 25 to 71. Whether the added length looks natural is unevaluated; a length cap is a
+  planned follow-up that needs its own declared test.
 - **The avatar.** It is a preview rig: contacts aren't preserved, there are no lips, and hair doesn't move.
 - **No Deaf evaluation result exists yet.** The release bar, read only by Deaf raters, hasn't been measured. Nothing
   here shows that a person understands the output.
 
 ### Configuration
 
-The default is `configs/rc0/official.json` (also `--config rc0-official`), and RC0 runs it with `--meaning-guard`. The
-stacked candidate is `configs/rc0/candidate_v1.json` (`--config rc0-candidate`): the official form, every pin unchanged,
-plus the finger filter, the vocabulary fixes, the meaning guard and the NMM layer. It switches on only with the stacked
-verdict pinned in the code, and that verdict did not adopt it, so it falls back to the official form. W5's slower-wrist forms, which
-their declared read did not adopt, are in `configs/rc0/candidates/`. They run only with `--allow-candidate`, and the
-record marks them as candidates.
+The default is RC0, `configs/rc0/candidate_v2.json` (`--config rc0`, also `--config rc0-candidate-v2`): the official
+form, every pin unchanged, plus the finger filter, the timed vocabulary fixes and the meaning guard. It switches on only
+with the timed vocabulary read's verdict pinned in the code, read from the project's store on every run; otherwise it
+falls back to the official form with the meaning guard. The official configuration is `configs/rc0/official.json`
+(`--config rc0-official`). The earlier stacked candidate, `configs/rc0/candidate_v1.json` (`--config rc0-candidate`:
+untimed fixes and the NMM layer), was not adopted and falls back to the official form. Slower-wrist forms, which their
+declared read did not adopt, are in `configs/rc0/candidates/`. They run only with `--allow-candidate`, and the record
+marks them as candidates.
 
 ### Licence status
 

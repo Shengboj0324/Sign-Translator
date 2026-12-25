@@ -39,7 +39,9 @@ def test_bare_text_is_the_translate_command():
     args = rc.parse_args(["Thank you.", "--out", "v.mp4"])
     assert args.command == "translate" and args.text == "Thank you." and args.out == "v.mp4"
     assert args.missing == "generate" and args.device == "cpu" and args.nice == 10 and not args.allow_candidate
-    assert Path(args.config) == OFFICIAL and rc.parse_args(["verify"]).count == 20
+    # translate's default is RC0 (candidate v2 when its verdict switches it on, else the official form with the guard)
+    assert args.config == "rc0" and rc.config_path(args.config) == rc.CANDIDATE_V2
+    assert Path(rc.parse_args(["verify"]).config) == OFFICIAL and rc.parse_args(["verify"]).count == 20
 
 
 @pytest.mark.parametrize("argv, message", [
