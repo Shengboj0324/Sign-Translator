@@ -1,0 +1,981 @@
+{
+ "data": {
+  "2m_flores_asl": {
+   "fs_words": 236,
+   "hours": 5.14,
+   "letter_tokens": 1268,
+   "letters": {
+    "a": 147,
+    "b": 34,
+    "c": 46,
+    "d": 36,
+    "e": 118,
+    "f": 27,
+    "g": 31,
+    "h": 40,
+    "i": 100,
+    "j": 7,
+    "k": 27,
+    "l": 73,
+    "m": 44,
+    "n": 87,
+    "o": 83,
+    "p": 42,
+    "q": 2,
+    "r": 81,
+    "s": 84,
+    "t": 74,
+    "u": 40,
+    "v": 10,
+    "w": 8,
+    "x": 6,
+    "y": 15,
+    "z": 6
+   },
+   "licence": "CC BY-SA 4.0",
+   "note": "sentence-level gloss; fingerspelled words marked by hyphenated letters; no timing",
+   "records": 1253,
+   "records_with_fs": 112
+  },
+  "asl_citizen": {
+   "letter_glosses": {},
+   "licence": "Microsoft Research License Terms (ASL Citizen): non-commercial, non-revenue-generating research only; no redistribution"
+  },
+  "asllrp_continuous": {
+   "fs_words": {
+    "test/multi": 267,
+    "test/single": 4,
+    "train/multi": 729,
+    "train/single": 4,
+    "val/multi": 155
+   },
+   "licence": "ASLLRP Sign Bank Data Terms of Use: research use only, no redistribution",
+   "note": "word-level spans only (frames of the whole fs- gloss); no per-letter boundaries",
+   "train_letter_tokens": 3144,
+   "train_letters": {
+    "a": 373,
+    "b": 163,
+    "c": 168,
+    "d": 66,
+    "e": 252,
+    "f": 66,
+    "g": 33,
+    "h": 146,
+    "i": 130,
+    "j": 115,
+    "k": 47,
+    "l": 140,
+    "m": 192,
+    "n": 174,
+    "o": 284,
+    "p": 88,
+    "q": 1,
+    "r": 230,
+    "s": 110,
+    "t": 149,
+    "u": 45,
+    "v": 13,
+    "w": 16,
+    "x": 17,
+    "y": 123,
+    "z": 3
+   },
+   "train_signers": 4
+  },
+  "asllvd": {
+   "fingerspelled_word_clips": {
+    "test": 3,
+    "train": 13
+   },
+   "letters": {
+    "test": {
+     "a": 1,
+     "b": 1,
+     "c": 1,
+     "d": 1,
+     "e": 0,
+     "f": 1,
+     "g": 1,
+     "h": 1,
+     "i": 1,
+     "j": 1,
+     "k": 1,
+     "l": 1,
+     "m": 1,
+     "n": 1,
+     "o": 0,
+     "p": 0,
+     "q": 0,
+     "r": 0,
+     "s": 0,
+     "t": 0,
+     "u": 0,
+     "v": 0,
+     "w": 0,
+     "x": 0,
+     "y": 0,
+     "z": 0
+    },
+    "train": {
+     "a": 2,
+     "b": 2,
+     "c": 2,
+     "d": 2,
+     "e": 2,
+     "f": 2,
+     "g": 2,
+     "h": 2,
+     "i": 1,
+     "j": 2,
+     "k": 2,
+     "l": 2,
+     "m": 2,
+     "n": 1,
+     "o": 2,
+     "p": 2,
+     "q": 2,
+     "r": 2,
+     "s": 2,
+     "t": 2,
+     "u": 2,
+     "v": 2,
+     "w": 2,
+     "x": 2,
+     "y": 2,
+     "z": 2
+    },
+    "val": {
+     "a": 0,
+     "b": 0,
+     "c": 0,
+     "d": 1,
+     "e": 1,
+     "f": 1,
+     "g": 1,
+     "h": 1,
+     "i": 1,
+     "j": 0,
+     "k": 1,
+     "l": 1,
+     "m": 1,
+     "n": 0,
+     "o": 0,
+     "p": 0,
+     "q": 0,
+     "r": 0,
+     "s": 0,
+     "t": 0,
+     "u": 0,
+     "v": 0,
+     "w": 0,
+     "x": 0,
+     "y": 0,
+     "z": 0
+    }
+   },
+   "licence": "ASLLRP Sign Bank Data Terms of Use: research use only, no redistribution",
+   "signers_all_letters": 4,
+   "signers_per_letter": {
+    "a": 3,
+    "b": 3,
+    "c": 3,
+    "d": 4,
+    "e": 3,
+    "f": 4,
+    "g": 4,
+    "h": 4,
+    "i": 3,
+    "j": 3,
+    "k": 4,
+    "l": 4,
+    "m": 4,
+    "n": 2,
+    "o": 2,
+    "p": 2,
+    "q": 2,
+    "r": 2,
+    "s": 2,
+    "t": 2,
+    "u": 2,
+    "v": 2,
+    "w": 2,
+    "x": 2,
+    "y": 2,
+    "z": 2
+   }
+  },
+  "generator_training_r14b_train": {
+   "asllvd-text-v1": {
+    "a": 2,
+    "b": 2,
+    "c": 2,
+    "d": 2,
+    "e": 2,
+    "f": 2,
+    "g": 2,
+    "h": 2,
+    "i": 1,
+    "j": 2,
+    "k": 2,
+    "l": 2,
+    "m": 2,
+    "n": 1,
+    "o": 2,
+    "p": 2,
+    "q": 2,
+    "r": 2,
+    "s": 2,
+    "t": 2,
+    "u": 2,
+    "v": 2,
+    "w": 2,
+    "x": 2,
+    "y": 2,
+    "z": 2
+   },
+   "semlex-text-v2": {
+    "b": 1,
+    "x": 1
+   }
+  },
+  "popsign_game_signs": {
+   "signs": 250,
+   "single_letters": []
+  },
+  "wlasl": {
+   "letter_glosses": {
+    "test": {
+     "b": 1
+    },
+    "train": {
+     "a": 1,
+     "e": 1,
+     "f": 1,
+     "g": 1,
+     "h": 1,
+     "i": 1,
+     "j": 1,
+     "k": 1,
+     "m": 1,
+     "n": 1,
+     "o": 1,
+     "p": 1,
+     "q": 1,
+     "r": 1,
+     "s": 1,
+     "t": 1,
+     "u": 1,
+     "v": 1,
+     "w": 1
+    },
+    "val": {
+     "d": 1
+    }
+   },
+   "licence": "WLASL v0.3 (Li et al., WACV 2020): C-UDA 1.0, computational use only; videos remain their sites' property; private store"
+  }
+ },
+ "gate": {
+  "centroid_distance_quantiles_between_letters": {
+   "0": 0.4313,
+   "0.1": 1.435,
+   "0.5": 2.0105
+  },
+  "copy_threshold": 0.685665,
+  "declared": {
+   "copy_quantile": 0.1,
+   "copy_share": 0.5,
+   "letters_needed": 20,
+   "real_accuracy": 0.5,
+   "sample_share": 0.5
+  },
+  "fail_reasons": {
+   "copy": 20,
+   "pass": 6
+  },
+  "median_within_letter_distance_failing": 0.9059,
+  "median_within_letter_distance_passing": 1.1184,
+  "passing": [
+   "b",
+   "g",
+   "h",
+   "m",
+   "p",
+   "q"
+  ],
+  "passing_by_copy_quantile": {
+   "0.05": [
+    "b",
+    "g",
+    "h",
+    "j",
+    "m",
+    "o",
+    "p",
+    "q",
+    "x",
+    "z"
+   ],
+   "0.1": [
+    "b",
+    "g",
+    "h",
+    "m",
+    "p",
+    "q"
+   ],
+   "0.25": [
+    "h",
+    "m",
+    "q"
+   ],
+   "0.5": [
+    "q"
+   ]
+  },
+  "passing_if_copy_test_removed": [
+   "a",
+   "b",
+   "c",
+   "d",
+   "e",
+   "f",
+   "g",
+   "h",
+   "i",
+   "j",
+   "k",
+   "l",
+   "m",
+   "n",
+   "o",
+   "p",
+   "q",
+   "r",
+   "s",
+   "t",
+   "u",
+   "v",
+   "w",
+   "x",
+   "y",
+   "z"
+  ],
+  "per_letter": {
+   "a": {
+    "class_share": 1.0,
+    "copy_share": 0.9375,
+    "distinct_clips_copied": 2,
+    "fails": [
+     "copy"
+    ],
+    "heldout_clips": 0,
+    "nearest_other_letter": "t",
+    "nearest_other_letter_distance": 1.1995,
+    "passes": false,
+    "sample_pair_distance_median": 0.4404,
+    "sample_to_nearest_clip_median": 0.462,
+    "sample_to_nearest_clip_p10_p90": [
+     0.4104,
+     0.5454
+    ],
+    "samples_nearest_own_letter_clip": 1.0,
+    "train_clips": 2,
+    "within_letter_train_distance": 0.4668
+   },
+   "b": {
+    "class_share": 0.9375,
+    "copy_share": 0.375,
+    "distinct_clips_copied": 2,
+    "fails": [],
+    "heldout_clips": 0,
+    "nearest_other_letter": "w",
+    "nearest_other_letter_distance": 1.1928,
+    "passes": true,
+    "sample_pair_distance_median": 0.797,
+    "sample_to_nearest_clip_median": 0.7637,
+    "sample_to_nearest_clip_p10_p90": [
+     0.6225,
+     0.9414
+    ],
+    "samples_nearest_own_letter_clip": 1.0,
+    "train_clips": 2,
+    "within_letter_train_distance": 1.1205
+   },
+   "c": {
+    "class_share": 0.875,
+    "copy_share": 0.75,
+    "distinct_clips_copied": 3,
+    "fails": [
+     "copy"
+    ],
+    "heldout_clips": 0,
+    "nearest_other_letter": "o",
+    "nearest_other_letter_distance": 1.3375,
+    "passes": false,
+    "sample_pair_distance_median": 0.6148,
+    "sample_to_nearest_clip_median": 0.6213,
+    "sample_to_nearest_clip_p10_p90": [
+     0.4634,
+     0.7607
+    ],
+    "samples_nearest_own_letter_clip": 0.875,
+    "train_clips": 2,
+    "within_letter_train_distance": 0.9294
+   },
+   "d": {
+    "class_share": 1.0,
+    "copy_share": 0.6875,
+    "distinct_clips_copied": 2,
+    "fails": [
+     "copy"
+    ],
+    "heldout_clips": 1,
+    "nearest_other_letter": "x",
+    "nearest_other_letter_distance": 0.9963,
+    "passes": false,
+    "sample_pair_distance_median": 0.6274,
+    "sample_to_nearest_clip_median": 0.641,
+    "sample_to_nearest_clip_p10_p90": [
+     0.5485,
+     0.7618
+    ],
+    "samples_nearest_own_letter_clip": 1.0,
+    "train_clips": 2,
+    "within_letter_train_distance": 0.9094
+   },
+   "e": {
+    "class_share": 1.0,
+    "copy_share": 0.9375,
+    "distinct_clips_copied": 2,
+    "fails": [
+     "copy"
+    ],
+    "heldout_clips": 1,
+    "nearest_other_letter": "r",
+    "nearest_other_letter_distance": 1.4503,
+    "passes": false,
+    "sample_pair_distance_median": 0.5356,
+    "sample_to_nearest_clip_median": 0.5142,
+    "sample_to_nearest_clip_p10_p90": [
+     0.4463,
+     0.6118
+    ],
+    "samples_nearest_own_letter_clip": 1.0,
+    "train_clips": 2,
+    "within_letter_train_distance": 0.8144
+   },
+   "f": {
+    "class_share": 1.0,
+    "copy_share": 1.0,
+    "distinct_clips_copied": 1,
+    "fails": [
+     "copy"
+    ],
+    "heldout_clips": 1,
+    "nearest_other_letter": "b",
+    "nearest_other_letter_distance": 1.2221,
+    "passes": false,
+    "sample_pair_distance_median": 0.1323,
+    "sample_to_nearest_clip_median": 0.3464,
+    "sample_to_nearest_clip_p10_p90": [
+     0.3372,
+     0.3708
+    ],
+    "samples_nearest_own_letter_clip": 1.0,
+    "train_clips": 2,
+    "within_letter_train_distance": 1.3917
+   },
+   "g": {
+    "class_share": 1.0,
+    "copy_share": 0.375,
+    "distinct_clips_copied": 2,
+    "fails": [],
+    "heldout_clips": 1,
+    "nearest_other_letter": "t",
+    "nearest_other_letter_distance": 1.3734,
+    "passes": true,
+    "sample_pair_distance_median": 0.8063,
+    "sample_to_nearest_clip_median": 0.8034,
+    "sample_to_nearest_clip_p10_p90": [
+     0.5433,
+     0.9108
+    ],
+    "samples_nearest_own_letter_clip": 1.0,
+    "train_clips": 2,
+    "within_letter_train_distance": 0.8981
+   },
+   "h": {
+    "class_share": 0.875,
+    "copy_share": 0.0,
+    "distinct_clips_copied": 0,
+    "fails": [],
+    "heldout_clips": 1,
+    "nearest_other_letter": "k",
+    "nearest_other_letter_distance": 1.5021,
+    "passes": true,
+    "sample_pair_distance_median": 0.7168,
+    "sample_to_nearest_clip_median": 0.9067,
+    "sample_to_nearest_clip_p10_p90": [
+     0.8074,
+     1.0096
+    ],
+    "samples_nearest_own_letter_clip": 0.875,
+    "train_clips": 2,
+    "within_letter_train_distance": 1.1163
+   },
+   "i": {
+    "class_share": 1.0,
+    "copy_share": 0.8125,
+    "distinct_clips_copied": 2,
+    "fails": [
+     "copy"
+    ],
+    "heldout_clips": 1,
+    "nearest_other_letter": "j",
+    "nearest_other_letter_distance": 0.787,
+    "passes": false,
+    "sample_pair_distance_median": 0.4726,
+    "sample_to_nearest_clip_median": 0.5995,
+    "sample_to_nearest_clip_p10_p90": [
+     0.5128,
+     0.6924
+    ],
+    "samples_nearest_own_letter_clip": 0.8125,
+    "train_clips": 1,
+    "within_letter_train_distance": null
+   },
+   "j": {
+    "class_share": 1.0,
+    "copy_share": 0.5625,
+    "distinct_clips_copied": 2,
+    "fails": [
+     "copy"
+    ],
+    "heldout_clips": 0,
+    "nearest_other_letter": "i",
+    "nearest_other_letter_distance": 0.787,
+    "passes": false,
+    "sample_pair_distance_median": 0.7432,
+    "sample_to_nearest_clip_median": 0.6652,
+    "sample_to_nearest_clip_p10_p90": [
+     0.5718,
+     0.8615
+    ],
+    "samples_nearest_own_letter_clip": 1.0,
+    "train_clips": 2,
+    "within_letter_train_distance": 0.8091
+   },
+   "k": {
+    "class_share": 1.0,
+    "copy_share": 0.9375,
+    "distinct_clips_copied": 2,
+    "fails": [
+     "copy"
+    ],
+    "heldout_clips": 1,
+    "nearest_other_letter": "p",
+    "nearest_other_letter_distance": 1.1809,
+    "passes": false,
+    "sample_pair_distance_median": 0.4929,
+    "sample_to_nearest_clip_median": 0.5177,
+    "sample_to_nearest_clip_p10_p90": [
+     0.4363,
+     0.6744
+    ],
+    "samples_nearest_own_letter_clip": 1.0,
+    "train_clips": 2,
+    "within_letter_train_distance": 0.8511
+   },
+   "l": {
+    "class_share": 1.0,
+    "copy_share": 0.6875,
+    "distinct_clips_copied": 2,
+    "fails": [
+     "copy"
+    ],
+    "heldout_clips": 1,
+    "nearest_other_letter": "z",
+    "nearest_other_letter_distance": 1.4218,
+    "passes": false,
+    "sample_pair_distance_median": 0.5553,
+    "sample_to_nearest_clip_median": 0.6283,
+    "sample_to_nearest_clip_p10_p90": [
+     0.4754,
+     0.752
+    ],
+    "samples_nearest_own_letter_clip": 1.0,
+    "train_clips": 2,
+    "within_letter_train_distance": 1.0563
+   },
+   "m": {
+    "class_share": 0.5,
+    "copy_share": 0.125,
+    "distinct_clips_copied": 2,
+    "fails": [],
+    "heldout_clips": 1,
+    "nearest_other_letter": "n",
+    "nearest_other_letter_distance": 1.229,
+    "passes": true,
+    "sample_pair_distance_median": 0.7894,
+    "sample_to_nearest_clip_median": 0.9076,
+    "sample_to_nearest_clip_p10_p90": [
+     0.6567,
+     1.0649
+    ],
+    "samples_nearest_own_letter_clip": 0.5,
+    "train_clips": 2,
+    "within_letter_train_distance": 0.9981
+   },
+   "n": {
+    "class_share": 1.0,
+    "copy_share": 0.9375,
+    "distinct_clips_copied": 2,
+    "fails": [
+     "copy"
+    ],
+    "heldout_clips": 0,
+    "nearest_other_letter": "t",
+    "nearest_other_letter_distance": 0.8177,
+    "passes": false,
+    "sample_pair_distance_median": 0.4462,
+    "sample_to_nearest_clip_median": 0.5833,
+    "sample_to_nearest_clip_p10_p90": [
+     0.4868,
+     0.6743
+    ],
+    "samples_nearest_own_letter_clip": 0.9375,
+    "train_clips": 1,
+    "within_letter_train_distance": null
+   },
+   "o": {
+    "class_share": 1.0,
+    "copy_share": 0.6875,
+    "distinct_clips_copied": 2,
+    "fails": [
+     "copy"
+    ],
+    "heldout_clips": 0,
+    "nearest_other_letter": "j",
+    "nearest_other_letter_distance": 1.3233,
+    "passes": false,
+    "sample_pair_distance_median": 0.3606,
+    "sample_to_nearest_clip_median": 0.6634,
+    "sample_to_nearest_clip_p10_p90": [
+     0.556,
+     0.7083
+    ],
+    "samples_nearest_own_letter_clip": 1.0,
+    "train_clips": 2,
+    "within_letter_train_distance": 1.1556
+   },
+   "p": {
+    "class_share": 1.0,
+    "copy_share": 0.0625,
+    "distinct_clips_copied": 1,
+    "fails": [],
+    "heldout_clips": 0,
+    "nearest_other_letter": "k",
+    "nearest_other_letter_distance": 1.1809,
+    "passes": true,
+    "sample_pair_distance_median": 0.6774,
+    "sample_to_nearest_clip_median": 0.8024,
+    "sample_to_nearest_clip_p10_p90": [
+     0.702,
+     0.9842
+    ],
+    "samples_nearest_own_letter_clip": 1.0,
+    "train_clips": 2,
+    "within_letter_train_distance": 1.3096
+   },
+   "q": {
+    "class_share": 1.0,
+    "copy_share": 0.0,
+    "distinct_clips_copied": 0,
+    "fails": [],
+    "heldout_clips": 0,
+    "nearest_other_letter": "g",
+    "nearest_other_letter_distance": 1.3797,
+    "passes": true,
+    "sample_pair_distance_median": 0.8096,
+    "sample_to_nearest_clip_median": 1.23,
+    "sample_to_nearest_clip_p10_p90": [
+     1.0042,
+     1.3295
+    ],
+    "samples_nearest_own_letter_clip": 0.5625,
+    "train_clips": 2,
+    "within_letter_train_distance": 2.7844
+   },
+   "r": {
+    "class_share": 0.625,
+    "copy_share": 1.0,
+    "distinct_clips_copied": 3,
+    "fails": [
+     "copy"
+    ],
+    "heldout_clips": 0,
+    "nearest_other_letter": "u",
+    "nearest_other_letter_distance": 0.765,
+    "passes": false,
+    "sample_pair_distance_median": 0.6055,
+    "sample_to_nearest_clip_median": 0.4954,
+    "sample_to_nearest_clip_p10_p90": [
+     0.4095,
+     0.5886
+    ],
+    "samples_nearest_own_letter_clip": 0.875,
+    "train_clips": 2,
+    "within_letter_train_distance": 0.9023
+   },
+   "s": {
+    "class_share": 1.0,
+    "copy_share": 0.625,
+    "distinct_clips_copied": 2,
+    "fails": [
+     "copy"
+    ],
+    "heldout_clips": 0,
+    "nearest_other_letter": "a",
+    "nearest_other_letter_distance": 1.3513,
+    "passes": false,
+    "sample_pair_distance_median": 0.4744,
+    "sample_to_nearest_clip_median": 0.6526,
+    "sample_to_nearest_clip_p10_p90": [
+     0.5718,
+     0.7372
+    ],
+    "samples_nearest_own_letter_clip": 1.0,
+    "train_clips": 2,
+    "within_letter_train_distance": 1.2282
+   },
+   "t": {
+    "class_share": 1.0,
+    "copy_share": 0.9375,
+    "distinct_clips_copied": 2,
+    "fails": [
+     "copy"
+    ],
+    "heldout_clips": 0,
+    "nearest_other_letter": "n",
+    "nearest_other_letter_distance": 0.8177,
+    "passes": false,
+    "sample_pair_distance_median": 0.514,
+    "sample_to_nearest_clip_median": 0.539,
+    "sample_to_nearest_clip_p10_p90": [
+     0.4481,
+     0.6025
+    ],
+    "samples_nearest_own_letter_clip": 1.0,
+    "train_clips": 2,
+    "within_letter_train_distance": 0.7336
+   },
+   "u": {
+    "class_share": 0.8125,
+    "copy_share": 1.0,
+    "distinct_clips_copied": 4,
+    "fails": [
+     "copy"
+    ],
+    "heldout_clips": 0,
+    "nearest_other_letter": "v",
+    "nearest_other_letter_distance": 0.4313,
+    "passes": false,
+    "sample_pair_distance_median": 0.5619,
+    "sample_to_nearest_clip_median": 0.4834,
+    "sample_to_nearest_clip_p10_p90": [
+     0.4219,
+     0.5499
+    ],
+    "samples_nearest_own_letter_clip": 0.875,
+    "train_clips": 2,
+    "within_letter_train_distance": 0.9234
+   },
+   "v": {
+    "class_share": 0.8125,
+    "copy_share": 1.0,
+    "distinct_clips_copied": 3,
+    "fails": [
+     "copy"
+    ],
+    "heldout_clips": 0,
+    "nearest_other_letter": "u",
+    "nearest_other_letter_distance": 0.4313,
+    "passes": false,
+    "sample_pair_distance_median": 0.6014,
+    "sample_to_nearest_clip_median": 0.4979,
+    "sample_to_nearest_clip_p10_p90": [
+     0.4265,
+     0.5564
+    ],
+    "samples_nearest_own_letter_clip": 0.9375,
+    "train_clips": 2,
+    "within_letter_train_distance": 0.6504
+   },
+   "w": {
+    "class_share": 1.0,
+    "copy_share": 0.9375,
+    "distinct_clips_copied": 2,
+    "fails": [
+     "copy"
+    ],
+    "heldout_clips": 0,
+    "nearest_other_letter": "u",
+    "nearest_other_letter_distance": 1.0604,
+    "passes": false,
+    "sample_pair_distance_median": 0.4809,
+    "sample_to_nearest_clip_median": 0.5386,
+    "sample_to_nearest_clip_p10_p90": [
+     0.4268,
+     0.6128
+    ],
+    "samples_nearest_own_letter_clip": 1.0,
+    "train_clips": 2,
+    "within_letter_train_distance": 0.6651
+   },
+   "x": {
+    "class_share": 0.9375,
+    "copy_share": 0.5625,
+    "distinct_clips_copied": 3,
+    "fails": [
+     "copy"
+    ],
+    "heldout_clips": 0,
+    "nearest_other_letter": "z",
+    "nearest_other_letter_distance": 0.8475,
+    "passes": false,
+    "sample_pair_distance_median": 0.538,
+    "sample_to_nearest_clip_median": 0.6727,
+    "sample_to_nearest_clip_p10_p90": [
+     0.6076,
+     0.841
+    ],
+    "samples_nearest_own_letter_clip": 0.8125,
+    "train_clips": 2,
+    "within_letter_train_distance": 1.4885
+   },
+   "y": {
+    "class_share": 1.0,
+    "copy_share": 1.0,
+    "distinct_clips_copied": 2,
+    "fails": [
+     "copy"
+    ],
+    "heldout_clips": 0,
+    "nearest_other_letter": "j",
+    "nearest_other_letter_distance": 1.3486,
+    "passes": false,
+    "sample_pair_distance_median": 0.4804,
+    "sample_to_nearest_clip_median": 0.4785,
+    "sample_to_nearest_clip_p10_p90": [
+     0.4498,
+     0.608
+    ],
+    "samples_nearest_own_letter_clip": 1.0,
+    "train_clips": 2,
+    "within_letter_train_distance": 0.8478
+   },
+   "z": {
+    "class_share": 0.8125,
+    "copy_share": 0.5,
+    "distinct_clips_copied": 3,
+    "fails": [
+     "copy"
+    ],
+    "heldout_clips": 0,
+    "nearest_other_letter": "x",
+    "nearest_other_letter_distance": 0.8475,
+    "passes": false,
+    "sample_pair_distance_median": 0.8296,
+    "sample_to_nearest_clip_median": 0.6864,
+    "sample_to_nearest_clip_p10_p90": [
+     0.5779,
+     0.8716
+    ],
+    "samples_nearest_own_letter_clip": 0.8125,
+    "train_clips": 2,
+    "within_letter_train_distance": 1.0574
+   }
+  },
+  "real_instrument": {
+   "declared_ambiguous_pairs": [
+    [
+     "i",
+     "j"
+    ],
+    [
+     "u",
+     "v"
+    ],
+    [
+     "h",
+     "p"
+    ],
+    [
+     "g",
+     "q"
+    ],
+    [
+     "x",
+     "z"
+    ]
+   ],
+   "feature": "right hand, 15 finger-joint rotations (6-D), mean over the core: no wrist orientation, no movement",
+   "heldout_accuracy": 0.6667,
+   "heldout_clips": 9,
+   "heldout_letters": [
+    "d",
+    "e",
+    "f",
+    "g",
+    "h",
+    "i",
+    "k",
+    "l",
+    "m"
+   ],
+   "heldout_predictions": {
+    "d": [
+     "r"
+    ],
+    "e": [
+     "e"
+    ],
+    "f": [
+     "f"
+    ],
+    "g": [
+     "g"
+    ],
+    "h": [
+     "p"
+    ],
+    "i": [
+     "j"
+    ],
+    "k": [
+     "k"
+    ],
+    "l": [
+     "l"
+    ],
+    "m": [
+     "m"
+    ]
+   },
+   "train_leave_one_clip_out_accuracy": 0.6667,
+   "train_loo_clips": 48
+  },
+  "reproduced_stored_verdict": true,
+  "within_letter_distance_quantiles": {
+   "0": 0.4668,
+   "0.1": 0.6857,
+   "0.25": 0.8394,
+   "0.5": 0.9264,
+   "0.75": 1.1293,
+   "1": 2.7844
+  },
+  "within_letter_pairs": 24
+ },
+ "kind": "fingerspelling-letter-audit-v1"
+}
