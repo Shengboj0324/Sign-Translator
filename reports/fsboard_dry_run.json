@@ -1,0 +1,117 @@
+{
+ "canonical_decisions": {
+  "slot=left mirrored=False": 145,
+  "slot=right mirrored=False": 1207,
+  "slot=right mirrored=True": 1
+ },
+ "characters_outside_charset": 0,
+ "disjoint": {
+  "disjoint": true,
+  "overlap": {},
+  "signers": {
+   "dev": 10,
+   "test": 15,
+   "train": 80
+  }
+ },
+ "feature_dim": 97,
+ "seconds": 4.4,
+ "shards": [
+  "daun_v3-test.arrow-00000-of-00020",
+  "daun_v3-train.arrow-00000-of-00100"
+ ],
+ "splits": {
+  "dev": {
+   "characters": {
+    "digits": 351,
+    "letters": 924,
+    "other": 117,
+    "other_symbols": {
+     "+": 7,
+     "-": 60,
+     ".": 29,
+     "/": 17,
+     ":": 1,
+     "_": 2,
+     "~": 1
+    },
+    "spaces": 83
+   },
+   "clips": 84,
+   "fps_median": 30.0,
+   "frames": 18395,
+   "frames_median": 204.0,
+   "left_hand_frame_share": 0.09127480293558032,
+   "letters_per_second_median": 1.6390857603035722,
+   "right_hand_frame_share": 0.740418592008698,
+   "signers": 10,
+   "sizes": [
+    "1080x1920",
+    "1836x3264"
+   ]
+  },
+  "test": {
+   "characters": {
+    "digits": 2598,
+    "letters": 6540,
+    "other": 965,
+    "other_symbols": {
+     "+": 76,
+     "-": 485,
+     ".": 211,
+     "/": 162,
+     ":": 21,
+     "=": 1,
+     "?": 1,
+     "_": 8
+    },
+    "spaces": 535
+   },
+   "clips": 614,
+   "fps_median": 29.91699981689453,
+   "frames": 117993,
+   "frames_median": 175.5,
+   "left_hand_frame_share": 0.048129973812005795,
+   "letters_per_second_median": 1.9856592369845592,
+   "right_hand_frame_share": 0.7957166950581814,
+   "signers": 15,
+   "sizes": [
+    "1836x3264"
+   ]
+  },
+  "train": {
+   "characters": {
+    "digits": 3026,
+    "letters": 6935,
+    "other": 1087,
+    "other_symbols": {
+     "%": 2,
+     "(": 1,
+     ")": 1,
+     "+": 80,
+     "-": 538,
+     ".": 246,
+     "/": 183,
+     ":": 18,
+     "=": 2,
+     "?": 3,
+     "_": 13
+    },
+    "spaces": 591
+   },
+   "clips": 655,
+   "fps_median": 30.0,
+   "frames": 118668,
+   "frames_median": 167.0,
+   "left_hand_frame_share": 0.21732901877506994,
+   "letters_per_second_median": 1.9884726224783862,
+   "right_hand_frame_share": 0.6797620251457849,
+   "signers": 80,
+   "sizes": [
+    "1080x1920",
+    "1512x2688",
+    "1836x3264"
+   ]
+  }
+ }
+}

@@ -1,0 +1,611 @@
+{
+ "detection_floor": 0.95,
+ "extractor": {
+  "mediapipe": "0.10.14",
+  "model_complexity": 1,
+  "models": {
+   "face_detection/face_detection_short_range.tflite": "bbff11cebd1eb27a1e004cae0b0e63ec8c551cbf34a4451148b4908b8db3eca8",
+   "face_landmark/face_landmark_with_attention.tflite": "e06a804e0144f9929eda782122916b35d60c697c3c9344013ca2bbe76a6ce2b4",
+   "hand_landmark/hand_landmark_full.tflite": "11c272b891e1a99ab034208e23937a8008388cf11ed2a9d776ed3d01d0ba00e3",
+   "holistic_landmark/hand_recrop.tflite": "67d996ce96f9d36fe17d2693022c6da93168026ab2f028f9e2365398d8ac7d5d",
+   "palm_detection/palm_detection_full.tflite": "1b14e9422c6ad006cde6581a46c8b90dd573c07ab7f3934b5589e7cea3f89a54",
+   "pose_detection/pose_detection.tflite": "9ba9dd3d42efaaba86b4ff0122b06f29c4122e756b329d89dca1e297fd8f866c",
+   "pose_landmark/pose_landmark_full.tflite": "e9a5c5cb17f736fafd4c2ec1da3b3d331d6edbe8a0d32395855aeb2cdfd64b9f"
+  },
+  "refine_face_landmarks": true
+ },
+ "spec_version": "fingerspelling-authored-v1",
+ "stills": {
+  "A": {
+   "chain": 1,
+   "chirality_3d": null,
+   "feature_dim": 97,
+   "features_finite": true,
+   "frames": 1,
+   "left_slot_share": 1.0,
+   "mirrored": false,
+   "pose_share": 1.0,
+   "right_slot_share": 1.0,
+   "size": [
+    1536,
+    1536
+   ],
+   "slot": "right",
+   "spelling_hand_share": 1.0,
+   "thumb_midline_share": 1.0
+  },
+  "B": {
+   "chain": 1,
+   "chirality_3d": null,
+   "feature_dim": 97,
+   "features_finite": true,
+   "frames": 1,
+   "left_slot_share": 1.0,
+   "mirrored": false,
+   "pose_share": 1.0,
+   "right_slot_share": 1.0,
+   "size": [
+    1536,
+    1536
+   ],
+   "slot": "right",
+   "spelling_hand_share": 1.0,
+   "thumb_midline_share": 1.0
+  },
+  "C": {
+   "chain": 1,
+   "chirality_3d": null,
+   "feature_dim": 97,
+   "features_finite": true,
+   "frames": 1,
+   "left_slot_share": 1.0,
+   "mirrored": false,
+   "pose_share": 1.0,
+   "right_slot_share": 1.0,
+   "size": [
+    1536,
+    1536
+   ],
+   "slot": "right",
+   "spelling_hand_share": 1.0,
+   "thumb_midline_share": 1.0
+  },
+  "D": {
+   "chain": 1,
+   "chirality_3d": null,
+   "feature_dim": 97,
+   "features_finite": true,
+   "frames": 1,
+   "left_slot_share": 1.0,
+   "mirrored": false,
+   "pose_share": 1.0,
+   "right_slot_share": 1.0,
+   "size": [
+    1536,
+    1536
+   ],
+   "slot": "right",
+   "spelling_hand_share": 1.0,
+   "thumb_midline_share": 1.0
+  },
+  "E": {
+   "chain": 1,
+   "chirality_3d": null,
+   "feature_dim": 97,
+   "features_finite": true,
+   "frames": 1,
+   "left_slot_share": 1.0,
+   "mirrored": false,
+   "pose_share": 1.0,
+   "right_slot_share": 1.0,
+   "size": [
+    1536,
+    1536
+   ],
+   "slot": "right",
+   "spelling_hand_share": 1.0,
+   "thumb_midline_share": 1.0
+  },
+  "F": {
+   "chain": 1,
+   "chirality_3d": null,
+   "feature_dim": 97,
+   "features_finite": true,
+   "frames": 1,
+   "left_slot_share": 1.0,
+   "mirrored": false,
+   "pose_share": 1.0,
+   "right_slot_share": 1.0,
+   "size": [
+    1536,
+    1536
+   ],
+   "slot": "right",
+   "spelling_hand_share": 1.0,
+   "thumb_midline_share": 1.0
+  },
+  "G": {
+   "chain": 1,
+   "chirality_3d": null,
+   "feature_dim": 97,
+   "features_finite": true,
+   "frames": 1,
+   "left_slot_share": 1.0,
+   "mirrored": false,
+   "pose_share": 1.0,
+   "right_slot_share": 1.0,
+   "size": [
+    1536,
+    1536
+   ],
+   "slot": "right",
+   "spelling_hand_share": 1.0,
+   "thumb_midline_share": null
+  },
+  "H": {
+   "chain": 1,
+   "chirality_3d": null,
+   "feature_dim": 97,
+   "features_finite": true,
+   "frames": 1,
+   "left_slot_share": 1.0,
+   "mirrored": false,
+   "pose_share": 1.0,
+   "right_slot_share": 1.0,
+   "size": [
+    1536,
+    1536
+   ],
+   "slot": "right",
+   "spelling_hand_share": 1.0,
+   "thumb_midline_share": null
+  },
+  "I": {
+   "chain": 1,
+   "chirality_3d": null,
+   "feature_dim": 97,
+   "features_finite": true,
+   "frames": 1,
+   "left_slot_share": 1.0,
+   "mirrored": false,
+   "pose_share": 1.0,
+   "right_slot_share": 1.0,
+   "size": [
+    1536,
+    1536
+   ],
+   "slot": "right",
+   "spelling_hand_share": 1.0,
+   "thumb_midline_share": 1.0
+  },
+  "J": {
+   "chain": 1,
+   "chirality_3d": null,
+   "feature_dim": 97,
+   "features_finite": true,
+   "frames": 1,
+   "left_slot_share": 1.0,
+   "mirrored": false,
+   "pose_share": 1.0,
+   "right_slot_share": 1.0,
+   "size": [
+    1536,
+    1536
+   ],
+   "slot": "right",
+   "spelling_hand_share": 1.0,
+   "thumb_midline_share": 1.0
+  },
+  "K": {
+   "chain": 1,
+   "chirality_3d": null,
+   "feature_dim": 97,
+   "features_finite": true,
+   "frames": 1,
+   "left_slot_share": 1.0,
+   "mirrored": false,
+   "pose_share": 1.0,
+   "right_slot_share": 1.0,
+   "size": [
+    1536,
+    1536
+   ],
+   "slot": "right",
+   "spelling_hand_share": 1.0,
+   "thumb_midline_share": 1.0
+  },
+  "L": {
+   "chain": 1,
+   "chirality_3d": null,
+   "feature_dim": 97,
+   "features_finite": true,
+   "frames": 1,
+   "left_slot_share": 1.0,
+   "mirrored": false,
+   "pose_share": 1.0,
+   "right_slot_share": 1.0,
+   "size": [
+    1536,
+    1536
+   ],
+   "slot": "right",
+   "spelling_hand_share": 1.0,
+   "thumb_midline_share": 1.0
+  },
+  "M": {
+   "chain": 1,
+   "chirality_3d": null,
+   "feature_dim": 97,
+   "features_finite": true,
+   "frames": 1,
+   "left_slot_share": 1.0,
+   "mirrored": false,
+   "pose_share": 1.0,
+   "right_slot_share": 1.0,
+   "size": [
+    1536,
+    1536
+   ],
+   "slot": "right",
+   "spelling_hand_share": 1.0,
+   "thumb_midline_share": 1.0
+  },
+  "N": {
+   "chain": 1,
+   "chirality_3d": null,
+   "feature_dim": 97,
+   "features_finite": true,
+   "frames": 1,
+   "left_slot_share": 1.0,
+   "mirrored": false,
+   "pose_share": 1.0,
+   "right_slot_share": 1.0,
+   "size": [
+    1536,
+    1536
+   ],
+   "slot": "right",
+   "spelling_hand_share": 1.0,
+   "thumb_midline_share": 1.0
+  },
+  "O": {
+   "chain": 1,
+   "chirality_3d": null,
+   "feature_dim": 97,
+   "features_finite": true,
+   "frames": 1,
+   "left_slot_share": 1.0,
+   "mirrored": false,
+   "pose_share": 1.0,
+   "right_slot_share": 1.0,
+   "size": [
+    1536,
+    1536
+   ],
+   "slot": "right",
+   "spelling_hand_share": 1.0,
+   "thumb_midline_share": 1.0
+  },
+  "P": {
+   "chain": 1,
+   "chirality_3d": null,
+   "feature_dim": 97,
+   "features_finite": true,
+   "frames": 1,
+   "left_slot_share": 1.0,
+   "mirrored": false,
+   "pose_share": 1.0,
+   "right_slot_share": 1.0,
+   "size": [
+    1536,
+    1536
+   ],
+   "slot": "right",
+   "spelling_hand_share": 1.0,
+   "thumb_midline_share": null
+  },
+  "Q": {
+   "chain": 1,
+   "chirality_3d": null,
+   "feature_dim": 97,
+   "features_finite": true,
+   "frames": 1,
+   "left_slot_share": 1.0,
+   "mirrored": false,
+   "pose_share": 1.0,
+   "right_slot_share": 1.0,
+   "size": [
+    1536,
+    1536
+   ],
+   "slot": "right",
+   "spelling_hand_share": 1.0,
+   "thumb_midline_share": null
+  },
+  "R": {
+   "chain": 1,
+   "chirality_3d": null,
+   "feature_dim": 97,
+   "features_finite": true,
+   "frames": 1,
+   "left_slot_share": 1.0,
+   "mirrored": false,
+   "pose_share": 1.0,
+   "right_slot_share": 1.0,
+   "size": [
+    1536,
+    1536
+   ],
+   "slot": "right",
+   "spelling_hand_share": 1.0,
+   "thumb_midline_share": 1.0
+  },
+  "S": {
+   "chain": 1,
+   "chirality_3d": null,
+   "feature_dim": 97,
+   "features_finite": true,
+   "frames": 1,
+   "left_slot_share": 1.0,
+   "mirrored": false,
+   "pose_share": 1.0,
+   "right_slot_share": 1.0,
+   "size": [
+    1536,
+    1536
+   ],
+   "slot": "right",
+   "spelling_hand_share": 1.0,
+   "thumb_midline_share": 1.0
+  },
+  "T": {
+   "chain": 1,
+   "chirality_3d": null,
+   "feature_dim": 97,
+   "features_finite": true,
+   "frames": 1,
+   "left_slot_share": 1.0,
+   "mirrored": false,
+   "pose_share": 1.0,
+   "right_slot_share": 1.0,
+   "size": [
+    1536,
+    1536
+   ],
+   "slot": "right",
+   "spelling_hand_share": 1.0,
+   "thumb_midline_share": 1.0
+  },
+  "U": {
+   "chain": 1,
+   "chirality_3d": null,
+   "feature_dim": 97,
+   "features_finite": true,
+   "frames": 1,
+   "left_slot_share": 1.0,
+   "mirrored": false,
+   "pose_share": 1.0,
+   "right_slot_share": 1.0,
+   "size": [
+    1536,
+    1536
+   ],
+   "slot": "right",
+   "spelling_hand_share": 1.0,
+   "thumb_midline_share": 1.0
+  },
+  "V": {
+   "chain": 1,
+   "chirality_3d": null,
+   "feature_dim": 97,
+   "features_finite": true,
+   "frames": 1,
+   "left_slot_share": 1.0,
+   "mirrored": false,
+   "pose_share": 1.0,
+   "right_slot_share": 1.0,
+   "size": [
+    1536,
+    1536
+   ],
+   "slot": "right",
+   "spelling_hand_share": 1.0,
+   "thumb_midline_share": 1.0
+  },
+  "W": {
+   "chain": 1,
+   "chirality_3d": null,
+   "feature_dim": 97,
+   "features_finite": true,
+   "frames": 1,
+   "left_slot_share": 1.0,
+   "mirrored": false,
+   "pose_share": 1.0,
+   "right_slot_share": 1.0,
+   "size": [
+    1536,
+    1536
+   ],
+   "slot": "right",
+   "spelling_hand_share": 1.0,
+   "thumb_midline_share": 1.0
+  },
+  "X": {
+   "chain": 1,
+   "chirality_3d": null,
+   "feature_dim": 97,
+   "features_finite": true,
+   "frames": 1,
+   "left_slot_share": 1.0,
+   "mirrored": false,
+   "pose_share": 1.0,
+   "right_slot_share": 1.0,
+   "size": [
+    1536,
+    1536
+   ],
+   "slot": "right",
+   "spelling_hand_share": 1.0,
+   "thumb_midline_share": 1.0
+  },
+  "Y": {
+   "chain": 1,
+   "chirality_3d": null,
+   "feature_dim": 97,
+   "features_finite": true,
+   "frames": 1,
+   "left_slot_share": 1.0,
+   "mirrored": false,
+   "pose_share": 1.0,
+   "right_slot_share": 1.0,
+   "size": [
+    1536,
+    1536
+   ],
+   "slot": "right",
+   "spelling_hand_share": 1.0,
+   "thumb_midline_share": 1.0
+  },
+  "Z": {
+   "chain": 1,
+   "chirality_3d": null,
+   "feature_dim": 97,
+   "features_finite": true,
+   "frames": 1,
+   "left_slot_share": 1.0,
+   "mirrored": false,
+   "pose_share": 1.0,
+   "right_slot_share": 1.0,
+   "size": [
+    1536,
+    1536
+   ],
+   "slot": "right",
+   "spelling_hand_share": 1.0,
+   "thumb_midline_share": 1.0
+  }
+ },
+ "stills_bundle_matches_archive": true,
+ "summary": {
+  "stills": 26,
+  "stills_with_spelling_hand": 26,
+  "words": 3,
+  "words_at_floor": 3
+ },
+ "words": {
+  "BOB": {
+   "chain": 1,
+   "chirality_3d": 1.0,
+   "core_spelling_hand_share": 1.0,
+   "feature_dim": 97,
+   "features_finite": true,
+   "frames": 59,
+   "holds": [
+    {
+     "found": 5,
+     "frames": 5,
+     "letter": "B"
+    },
+    {
+     "found": 3,
+     "frames": 3,
+     "letter": "O"
+    },
+    {
+     "found": 7,
+     "frames": 7,
+     "letter": "B"
+    }
+   ],
+   "left_slot_share": 1.0,
+   "mirrored": false,
+   "pose_share": 1.0,
+   "right_slot_share": 1.0,
+   "size": [
+    768,
+    768
+   ],
+   "slot": "right",
+   "spelling_hand_share": 1.0,
+   "thumb_midline_share": 1.0
+  },
+  "JAZZ": {
+   "chain": 1,
+   "chirality_3d": 1.0,
+   "core_spelling_hand_share": 1.0,
+   "feature_dim": 97,
+   "features_finite": true,
+   "frames": 95,
+   "holds": [
+    {
+     "found": 12,
+     "frames": 12,
+     "letter": "J"
+    },
+    {
+     "found": 2,
+     "frames": 2,
+     "letter": "A"
+    },
+    {
+     "found": 12,
+     "frames": 12,
+     "letter": "Z"
+    },
+    {
+     "found": 17,
+     "frames": 17,
+     "letter": "Z"
+    }
+   ],
+   "left_slot_share": 1.0,
+   "mirrored": false,
+   "pose_share": 1.0,
+   "right_slot_share": 0.9894736842105263,
+   "size": [
+    768,
+    768
+   ],
+   "slot": "right",
+   "spelling_hand_share": 0.9894736842105263,
+   "thumb_midline_share": 1.0
+  },
+  "ZOE": {
+   "chain": 1,
+   "chirality_3d": 1.0,
+   "core_spelling_hand_share": 1.0,
+   "feature_dim": 97,
+   "features_finite": true,
+   "frames": 69,
+   "holds": [
+    {
+     "found": 15,
+     "frames": 15,
+     "letter": "Z"
+    },
+    {
+     "found": 2,
+     "frames": 2,
+     "letter": "O"
+    },
+    {
+     "found": 7,
+     "frames": 7,
+     "letter": "E"
+    }
+   ],
+   "left_slot_share": 1.0,
+   "mirrored": false,
+   "pose_share": 1.0,
+   "right_slot_share": 1.0,
+   "size": [
+    768,
+    768
+   ],
+   "slot": "right",
+   "spelling_hand_share": 1.0,
+   "thumb_midline_share": 1.0
+  }
+ },
+ "wrist_radius": 0.12
+}

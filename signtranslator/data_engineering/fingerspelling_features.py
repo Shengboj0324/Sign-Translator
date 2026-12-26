@@ -1,0 +1,257 @@
+"""Landmark features for the fingerspelling instrument (L1), identical for FSboard and for rendered avatar video.
+
+Input, from either source: MediaPipe Holistic landmarks in normalised image coordinates, ``pose`` (T, >=25, 3) and the
+two hand slots ``left`` / ``right`` (T, 21, 3), NaN where not detected, plus the image size and the frame rate. FSboard
+ships these (``fsboard.py``); renders get them from ``scripts/legacy_holistic_arrays.py`` (legacy MediaPipe Holistic)
+through :func:`from_holistic_array`.
+
+**Label-free canonical frame.** The two domains differ in mirroring: in FSboard's landmarks the pose's "right" shoulder
+(12) lies to the image right of its "left" shoulder (11) on every frame checked (a selfie-mirrored convention), while
+an unmirrored render puts it to the left. Hand and pose side labels are therefore not trusted. Instead:
+
+1. **Dominant hand** (the spelling hand), by :func:`dominant_slot`: the slot detected on clearly more frames (share
+   difference > :data:`PRESENCE_MARGIN`); otherwise the slot whose median wrist is higher in the image (the spelling
+   hand is raised; a resting hand hangs lower).
+2. **Dominant arm**: the pose chain (11-13-15 or 12-14-16) whose wrist lies nearer the dominant hand's wrist (median
+   image distance over frames where both exist).
+3. **Mirror**: x is reflected (x -> -x about the shoulder midpoint) when the dominant arm's shoulder lies to the image
+   right of the other shoulder. After this every clip looks like a right-handed signer filmed unmirrored (the spelling
+   hand on the image left), whatever the source's mirroring or the signer's handedness. A reflection keeps z.
+
+**Units.** Coordinates are first made pixel-proportional (x * width, y * height, z * width) so portrait phone video
+and square renders share one metric, then centred on the median shoulder midpoint and divided by the median shoulder
+width (both over the clip).
+
+**2D by default.** Measured on two FSboard shards (1,353 clips) against the avatar renders, in the canonical frame:
+the image-plane layout agrees (fingers up, the thumb lies toward the body midline in every FSboard clip and every
+render: a right hand seen palm-forward), but the hand's intrinsic 3D chirality (palm normal from the index and pinky
+MCPs, dotted with the fingertips' offset from the MCPs on flexed frames) is the opposite in every FSboard clip checked
+(182 of 182) to every render (BOB, ZOE, JAZZ and all 26 stills). An x-mirror cannot give a left-chirality hand on the
+image left of real video, so the two pipelines' hand ``z`` signs differ (FSboard's Holistic build against legacy
+Holistic 0.10.14). The features therefore use x and y only (``use_z=False``). ``use_z=True`` needs the per-source sign
+(:data:`HAND_Z_SIGN`) and is not the declared instrument.
+
+**Per frame** (:func:`feature_dim`: 97 in 2D, 145 with z):
+
+- hand shape, 21 x d: the dominant hand's points minus its wrist, divided by the clip's hand scale (median distance
+  wrist -> middle-finger MCP, points 0 -> 9, in the plane used);
+- wrist, d: the dominant hand's wrist in the body frame;
+- arm, 4 x d: dominant shoulder, elbow, wrist and the other shoulder (pose points) in the body frame;
+- present, 1: 1 when the dominant hand was detected;
+- velocity, 22 x d: first differences of hand shape and wrist (0 where either frame lacks the hand).
+
+Missing values are 0 (with ``present`` = 0). Every clip is resampled to :data:`TARGET_FPS` first
+(:func:`resample_landmarks`), so 24 fps renders and 30 fps phone video share one clock.
+"""
+from __future__ import annotations
+
+import numpy as np
+
+TARGET_FPS = 30.0
+PRESENCE_MARGIN = 0.2
+HAND_Z_SIGN = {"fsboard": -1.0, "legacy-holistic-0.10.14": 1.0}   # measured relative signs (module docstring); 2D ignores z
+POSE_CHAINS = ((11, 13, 15), (12, 14, 16))   # (shoulder, elbow, wrist): MediaPipe's "left" and "right" chains
+HAND_SCALE_POINT = 9
+
+
+def feature_dim(use_z: bool = False) -> int:
+    d = 3 if use_z else 2
+    return 21 * d + d + 4 * d + 1 + 21 * d + d
+
+
+def feature_slices(use_z: bool = False) -> dict:
+    d = 3 if use_z else 2
+    edges = dict(hand=21 * d, wrist=d, arm=4 * d, present=1, hand_velocity=21 * d, wrist_velocity=d)
+    out, start = {}, 0
+    for name, size in edges.items():
+        out[name] = slice(start, start + size)
+        start += size
+    return out
+
+
+FEATURE_DIM = feature_dim(False)
+# legacy Holistic array layout (scripts/legacy_holistic_arrays.py): face 0..477, pose 478..510, left 511..531, right 532..552
+HOLISTIC_POSE = slice(478, 511)
+HOLISTIC_LEFT = slice(511, 532)
+HOLISTIC_RIGHT = slice(532, 553)
+
+
+def present(hand: np.ndarray) -> np.ndarray:
+    """(T,) True where the hand slot holds a detection (every coordinate finite)."""
+    return np.isfinite(hand).all(axis=(1, 2))
+
+
+def resample_landmarks(arr: np.ndarray, src_fps: float, dst_fps: float = TARGET_FPS, stretch: float = 1.0) -> np.ndarray:
+    """(T', P, 3) at ``dst_fps``, covering the same span; ``stretch`` > 1 slows the clip down (more frames).
+
+    Linear interpolation between neighbouring source frames when both are present, else the nearer frame (which may
+    be NaN: a gap stays a gap)."""
+    arr = np.asarray(arr, dtype=np.float32)
+    t = len(arr)
+    if t == 0:
+        return arr.copy()
+    if src_fps <= 0 or dst_fps <= 0 or stretch <= 0:
+        raise ValueError("frame rates and stretch must be positive")
+    duration = (t - 1) / src_fps * stretch
+    n = int(round(duration * dst_fps)) + 1
+    u = np.arange(n) / dst_fps / stretch * src_fps            # source frame positions
+    u = np.clip(u, 0, t - 1)
+    i0 = np.floor(u).astype(int)
+    i1 = np.minimum(i0 + 1, t - 1)
+    w = (u - i0)[:, None, None].astype(np.float32)
+    a, b = arr[i0], arr[i1]
+    both = np.isfinite(a).all(axis=(1, 2)) & np.isfinite(b).all(axis=(1, 2))
+    nearest = np.where((u - i0) < 0.5, i0, i1)
+    out = arr[nearest].copy()
+    out[both] = ((1 - w) * a + w * b)[both]
+    return out
+
+
+def dominant_slot(left: np.ndarray, right: np.ndarray) -> str:
+    """``"left"`` or ``"right"``: the hand slot holding the spelling hand (see the module docstring)."""
+    pl, pr = present(left), present(right)
+    sl, sr = pl.mean() if len(pl) else 0., pr.mean() if len(pr) else 0.
+    if abs(sl - sr) > PRESENCE_MARGIN or not (pl.any() and pr.any()):
+        return "left" if sl > sr else "right"
+    yl, yr = np.median(left[pl, 0, 1]), np.median(right[pr, 0, 1])
+    return "left" if yl < yr else "right"
+
+
+def _pixels(arr: np.ndarray, width: float, height: float) -> np.ndarray:
+    out = np.array(arr, dtype=np.float64)
+    out[..., 0] *= width
+    out[..., 1] *= height
+    out[..., 2] *= width
+    return out
+
+
+def canonical(pose: np.ndarray, left: np.ndarray, right: np.ndarray, width: float, height: float,
+              use_z: bool = False, z_sign: float = 1.0) -> dict:
+    """The canonical (mirrored-if-needed, body-normalised) landmarks: ``hand`` (T, 21, 3), ``arm`` (T, 4, 3),
+    ``present`` (T,), and the decisions taken (``slot``, ``chain``, ``mirrored``, ``shoulder_width``, ``hand_scale``)."""
+    pose = _pixels(pose[:, :25], width, height)
+    slot = dominant_slot(left, right)
+    hand = _pixels(left if slot == "left" else right, width, height)
+    hand[..., 2] *= z_sign
+    has = present(hand)
+    # the dominant arm: the chain whose wrist is nearer the hand's wrist
+    dist = []
+    for chain in POSE_CHAINS:
+        w = pose[:, chain[2], :2]
+        ok = has & np.isfinite(w).all(axis=1)
+        dist.append(np.median(np.linalg.norm(w[ok] - hand[ok, 0, :2], axis=1)) if ok.any() else np.inf)
+    if np.isfinite(dist).any():
+        k = int(np.argmin(dist))
+    else:
+        k = 0 if slot == "left" else 1
+    dom, other = POSE_CHAINS[k], POSE_CHAINS[1 - k]
+    sh_dom, sh_other = pose[:, dom[0]], pose[:, other[0]]
+    ok = np.isfinite(sh_dom).all(axis=1) & np.isfinite(sh_other).all(axis=1)
+    if ok.any():
+        centre = np.median((sh_dom[ok] + sh_other[ok]) / 2, axis=0)
+        width_s = float(np.median(np.linalg.norm(sh_dom[ok, :2] - sh_other[ok, :2], axis=1)))
+        mirrored = bool(np.median(sh_dom[ok, 0] - sh_other[ok, 0]) > 0)
+    else:                                         # no shoulders: centre on the hand, unit scale from the image width
+        centre = np.nanmedian(hand[:, 0], axis=0) if has.any() else np.zeros(3)
+        width_s = 0.25 * width
+        mirrored = False
+    width_s = max(width_s, 1e-6)
+    reflect = np.array([-1. if mirrored else 1., 1., 1.])
+
+    def body(points):
+        return (points - centre) / width_s * reflect
+
+    arm = body(np.stack([pose[:, dom[0]], pose[:, dom[1]], pose[:, dom[2]], pose[:, other[0]]], axis=1))
+    local = (hand - hand[:, :1]) * reflect
+    d = 3 if use_z else 2
+    scale = np.linalg.norm(local[has, HAND_SCALE_POINT, :d], axis=1)
+    hand_scale = float(np.median(scale)) if len(scale) else 1.
+    hand_scale = max(hand_scale, 1e-6)
+    return dict(hand=local / hand_scale, wrist=body(hand[:, 0]), arm=arm, present=has, slot=slot, chain=k,
+                mirrored=mirrored, shoulder_width=width_s, hand_scale=hand_scale)
+
+
+def features(pose, left, right, width: float, height: float, fps: float, stretch: float = 1.0, use_z: bool = False,
+             z_sign: float = 1.0) -> tuple[np.ndarray, dict]:
+    """(T', feature_dim(use_z)) float32 at TARGET_FPS, and the canonicalisation's decisions."""
+    pose = resample_landmarks(pose[:, :25], fps, stretch=stretch)
+    left = resample_landmarks(left, fps, stretch=stretch)
+    right = resample_landmarks(right, fps, stretch=stretch)
+    c = canonical(pose, left, right, width, height, use_z=use_z, z_sign=z_sign)
+    d = 3 if use_z else 2
+    t = len(pose)
+    has = c["present"]
+    hand = np.where(has[:, None, None], c["hand"][..., :d], 0.).reshape(t, 21 * d)
+    wrist = np.where(has[:, None], c["wrist"][:, :d], 0.)
+    arm = np.nan_to_num(c["arm"][..., :d], nan=0.).reshape(t, 4 * d)
+    both = np.zeros(t, dtype=bool)
+    both[1:] = has[1:] & has[:-1]
+    dh = np.zeros_like(hand)
+    dw = np.zeros_like(wrist)
+    dh[1:] = hand[1:] - hand[:-1]
+    dw[1:] = wrist[1:] - wrist[:-1]
+    dh[~both] = 0.
+    dw[~both] = 0.
+    out = np.concatenate([hand, wrist, arm, has[:, None].astype(np.float64), dh, dw], axis=1).astype(np.float32)
+    assert out.shape[1] == feature_dim(use_z)
+    info = {k: c[k] for k in ("slot", "chain", "mirrored", "shoulder_width", "hand_scale")}
+    info["present_share"] = float(has.mean()) if t else 0.
+    return out, info
+
+
+def chirality(hand: np.ndarray, threshold: float = 0.3) -> float | None:
+    """Share of strongly flexed frames whose 3D palmar sign is positive (a right hand in legacy Holistic 0.10.14's
+    convention; the module docstring), from a canonical local hand (T, 21, 3); None with fewer than 5 such frames."""
+    h = np.asarray(hand, dtype=np.float64)
+    h = h[np.isfinite(h).all(axis=(1, 2))]
+    if not len(h):
+        return None
+    n = np.cross(h[:, 5] - h[:, 0], h[:, 17] - h[:, 0])
+    n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9
+    m = np.sum(n * (h[:, [8, 12, 16, 20]].mean(1) - h[:, [5, 9, 13, 17]].mean(1)), axis=1)
+    strong = np.abs(m) > threshold
+    return float(np.mean(m[strong] > 0)) if strong.sum() >= 5 else None
+
+
+def thumb_midline_share(hand: np.ndarray) -> float | None:
+    """Share of fingers-up frames whose thumb tip lies toward the body midline of its pinky MCP (image x larger in the
+    canonical frame): a 2D, z-free side check (1.0 for a right hand seen palm-forward); None without such frames."""
+    h = np.asarray(hand, dtype=np.float64)
+    h = h[np.isfinite(h).all(axis=(1, 2))]
+    up = h[:, HAND_SCALE_POINT, 1] < -0.5
+    return float(np.mean(h[up, 4, 0] - h[up, 17, 0] > 0)) if up.any() else None
+
+
+def from_holistic_array(holistic: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """``(pose (T, 25, 3), left, right)`` from a legacy Holistic array (T, 553, 3); NaN where not detected."""
+    h = np.asarray(holistic, dtype=np.float32)
+    if h.ndim != 3 or h.shape[1:] != (553, 3):
+        raise ValueError(f"expected (T, 553, 3), got {h.shape}")
+    pose = h[:, HOLISTIC_POSE][:, :25]
+    left, right = h[:, HOLISTIC_LEFT], h[:, HOLISTIC_RIGHT]
+    # a part is either wholly detected or wholly NaN in a frame; a partly NaN part is treated as missing
+    for part in (left, right):
+        part[~present(part)] = np.nan
+    return pose.copy(), left.copy(), right.copy()
+
+
+def mirror_inputs(pose: np.ndarray, left: np.ndarray, right: np.ndarray):
+    """The landmarks of the horizontally flipped image (x -> 1 - x; MediaPipe's side labels swapped): a test aid and
+    the mirror control (features must be invariant to it)."""
+    order = np.arange(pose.shape[1])
+    pairs = ((1, 4), (2, 5), (3, 6), (7, 8), (9, 10), (11, 12), (13, 14), (15, 16), (17, 18), (19, 20), (21, 22),
+             (23, 24))
+    for a, b in pairs:
+        if b < len(order):
+            order[a], order[b] = b, a
+    p = pose[:, order].copy()
+    p[..., 0] = 1. - p[..., 0]
+    nl, nr = right.copy(), left.copy()
+    nl[..., 0] = 1. - nl[..., 0]
+    nr[..., 0] = 1. - nr[..., 0]
+    return p, nl, nr
+
+
+__all__ = ["TARGET_FPS", "FEATURE_DIM", "feature_dim", "feature_slices", "HAND_Z_SIGN", "features", "chirality",
+           "thumb_midline_share", "canonical", "dominant_slot", "resample_landmarks",
+           "from_holistic_array", "mirror_inputs", "present"]
