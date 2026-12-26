@@ -430,8 +430,8 @@ word plan:
 - the clock-time mapping and fingerspelled names are **not** part of it.
 
 It switches on only because three declared reads adopted their forms: the timed vocabulary read, the timing floor and cap
-read and the meaning pack read, which found the mapping non-inferior to RC0 without it and better on an automatic reader,
-mostly through the blank reference (model card, section 5). The configuration checks all three stored verdicts, pinned in
+read and the meaning pack read, which found the mapping non-inferior to RC0 without it on an automatic reader (its
+superiority is report only under the rule), mostly through the blank reference (model card, section 5). The configuration checks all three stored verdicts, pinned in
 the code, on every run. If the third check fails, `rc0` runs candidate v3 (RC0 demo v3); if the second fails too,
 candidate v2; if all fail, the official configuration with the meaning guard; each fallback is printed and named on the
 output line.
@@ -492,8 +492,9 @@ intends.
   record and printed output for the same sentence. `pairs/<id>.png` puts RC0 demo v3's contact sheet above v4's.
   `INDEX.json` at the prefix lists the ten items with their words, frames, cores and floors, the mapped rows, guard
   verdicts and hashes, and a paired listing of each sentence against RC0 demo v3's render. `tools/` holds the render and
-  upload scripts and the render log. In all, 942 objects and 676,862,718 bytes (`INDEX.json` sha `f462f78b…`); every
-  object was re-read after writing and checked against its index.
+  upload scripts and the render log. In all, 942 objects of 677,049,936 bytes; the top `INDEX.json` (sha `f462f78b…`)
+  records 676,862,718 bytes in its `bytes` field, the sum over the files its items, pairs and tools list, without the
+  `INDEX.json` files themselves. Every object was re-read after writing and checked against its index.
 - **Not in git:** no video, frame or state. Local copies are in `~/sign-translator-demos/rc0-demo-v4/`.
 
 ## Render commands (as run, 2026-12-26)

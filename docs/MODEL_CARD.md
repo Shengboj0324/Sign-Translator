@@ -20,8 +20,9 @@
 > **The modality mapping (2026-12-26)** signs modals the word plan used to drop: *will*, *gonna* and *going to* as
 > FUTURE, *have to* and *must* as MUST, *may* and *might* as MAYBE, *should* as SHOULD, and *can't* or *couldn't* meaning
 > inability as the single sign CANNOT (never in "It can't be true", "I can't help laughing" or "Can't you see?"). A third
-> declared read, on 800 more fresh sentences, found it **non-inferior and better** on the likelihood margin over blank:
-> **+0.0047** (95% lower bound +0.0021), BLEU −0.0019 (guard passed). **Most of that gain is in the blank reference, not
+> declared read, on 800 more fresh sentences, found it **non-inferior** on the likelihood margin over blank:
+> **+0.0047** (95% lower bound +0.0021, above zero too, but the rule counts superiority as report only), BLEU −0.0019
+> (guard passed). **Most of that gain is in the blank reference, not
 > in the output:** the output's own likelihood moved +0.0010 (lower bound −0.0012: not significant) while the blank's fell
 > by 0.0037. On the 899 sentences the mapping changes, the margin rose by +0.041 (lower bound +0.030), the output's own
 > likelihood by −0.0070 (lower bound −0.0177) and the blank's by −0.048 (section 5). On those sentences the meaning guard
@@ -43,10 +44,10 @@ publicly releasable (section 3).
 | What ships as RC0 | Candidate v4 (`configs/rc0/candidate_v4.json`, the default `--config rc0`): the official configuration, every pin unchanged, plus the finger filter, the vocabulary fixes with each added sign given its own time, that time capped and floored (the timing floor and cap), the modality mapping with its CANNOT fallback, and the meaning guard. No face or head layer, no clock-time mapping, no fingerspelled names. Until 2026-12-26 RC0 was candidate v3, the same without the modality mapping; until 2026-12-25, candidate v2, also without the floor and cap |
 | Timed vocabulary fixes (official + finger filter + timed fixes) | **Adopted.** On 800 fresh OpenASL sentences × 32 word draws: likelihood margin over blank **+0.0126** (95% lower bound +0.0081: non-inferior and better), BLEU +0.077 (lower bound +0.020), sentence-specific margin +0.0089 (lower bound +0.0040), word spotting −0.0002, wrist-speed guard passed (section 5). Automatic readers only |
 | Timing floor and cap (on top of the timed fixes) | **Adopted: non-inferior, not better.** On 800 more fresh OpenASL sentences × 32 word draws, against the timed fixes alone: likelihood margin over blank **−0.0034** (95% lower bound −0.0070; non-inferiority margin −0.015), BLEU −0.005, sentence-specific margin −0.0081 (lower bound −0.0119), word spotting +0.0066 (lower bound +0.0044), raw pooled wrist speed 1.694 → 1.629; sentences over twice the official length 0.5% → 0.13%. The reader scores the slower signs slightly lower (section 5). Automatic readers only |
-| Modality mapping with its CANNOT fallback (on top of the floor and cap) | **Adopted: non-inferior and better, mostly through the blank.** On 800 more fresh OpenASL sentences × 32 word draws, against RC0 of 2026-12-25: likelihood margin over blank **+0.0047** (95% lower bound +0.0021), of which the output's own likelihood +0.0010 (lower bound −0.0012, not significant) and the blank −0.0037; BLEU −0.0019 (lower bound −0.019), sentence-specific margin +0.0026 (lower bound −0.0005), word spotting +0.0008 (lower bound −0.0003), wrist guard passed (raw pooled 1.632 → 1.631). On the 899 sentences it changes: margin **+0.041** (lower bound +0.030), own likelihood −0.0070, blank −0.048; missing modals 314 → 9, critical items not missing 63% → 81% (meaning guard v2, text only). Automatic readers only; no Deaf reviewer |
+| Modality mapping with its CANNOT fallback (on top of the floor and cap) | **Adopted: non-inferior (superiority report only), mostly through the blank.** On 800 more fresh OpenASL sentences × 32 word draws, against RC0 of 2026-12-25: likelihood margin over blank **+0.0047** (95% lower bound +0.0021), of which the output's own likelihood +0.0010 (lower bound −0.0012, not significant) and the blank −0.0037; BLEU −0.0019 (lower bound −0.019), sentence-specific margin +0.0026 (lower bound −0.0005), word spotting +0.0008 (lower bound −0.0003), wrist guard passed (raw pooled 1.632 → 1.631). On the 899 sentences it changes: margin **+0.041** (lower bound +0.030), own likelihood −0.0070, blank −0.048; missing modals 314 → 9, critical items not missing 63% → 81% (meaning guard v2, text only). Automatic readers only; no Deaf reviewer |
 | Untimed vocabulary fixes (the stacked candidate) | **Not shipped.** Better reader scores, but it failed the wrist-speed guard twice: the added signs were squeezed into the same predicted length (section 5) |
 | Negation | The *n't* contractions are now signed with NOT (2 of the 10 demo sentences become complete). The fix has no scope, so a suggestion ("Why don't you sit down?") is signed WHY NOT SIT DOWN; the meaning guard labels that **incomplete**. Whether signers read the result as intended is untested (section 6) |
-| Modality | **Mapped since 2026-12-26** to FUTURE, MUST, MAYBE, SHOULD and CANNOT where the English has a modal the vocabulary can sign; on How2Sign training text, modal uses missing fall from 2,586 to 594 of 6,419 critical ones (the rest uncertain until a signer confirms the mapping). *would*, *had better* and *could* meaning past ability stay unmapped (CAN is not among the gate's recognised targets). Whether signers read the mapped signs as intended is untested (section 6) |
+| Modality | **Mapped since 2026-12-26** to FUTURE, MUST, MAYBE, SHOULD and CANNOT where the English has a modal the vocabulary can sign; on How2Sign training text, critical modal uses missing fall from 2,586 to 594 of 6,419, and 1,838 become uncertain: signed by mapped signs a signer has not confirmed (meaning guard v2). *would*, *had better* and *could* meaning past ability stay unmapped (CAN is not among the gate's recognised targets). Whether signers read the mapped signs as intended is untested (section 6) |
 | Names | Not fingerspelled: a dropped name is flagged only by the meaning guard's opt-in version 2 (section 6) |
 | Deaf evaluation | **None yet.** Comprehension, naturalness and grammar are unmeasured |
 | Weights | Not publicly releasable as trained (licence audit, section 3) |
@@ -366,7 +367,7 @@ automatic reader, and it removes the stretches a sentence could not plausibly ha
 reader: the reader prefers faster signs, and nothing here says whether people do. Whether the floored signs and the
 capped lengths look natural is **unevaluated**, and **no Deaf reader has seen either form**.
 
-**The modality mapping (2026-12-26): adopted, now RC0; non-inferior and better, mostly through the blank.** RC0 of
+**The modality mapping (2026-12-26): adopted, now RC0; non-inferior, mostly through the blank.** RC0 of
 2026-12-25 still dropped most modals: on How2Sign c02/c04 training text it lost 2,586 of 6,419 critical modal uses (meaning
 guard v2; `reports/meaning_pack_derivation.json`). The meaning pack read compared RC0 with the modality mapping and its
 CANNOT fallback (section 1, item 8; the form R+P) against RC0 (R), both timed by the floor and cap. Its rule
@@ -379,7 +380,7 @@ it, report only, and are not in RC0.
 
 | Meaning pack read, instrument v1, floor and cap timing | Value |
 |---|---|
-| Likelihood margin over blank, R+P minus R (primary; non-inferiority margin −0.015) | **+0.0047**, 95% lower bound **+0.0021**: non-inferior and better (superiority on this margin is report only) |
+| Likelihood margin over blank, R+P minus R (primary; non-inferiority margin −0.015) | **+0.0047**, 95% lower bound **+0.0021**: non-inferior; the lower bound is above zero too, but superiority on this margin is report only under the rule and decides nothing |
 | Of which: the output's own likelihood | +0.0010 (lower bound −0.0012): not significant |
 | Of which: the blank reference, at each form's own length | its likelihood −0.0037, which raises the margin by +0.0037 |
 | Changed subset (899 sentences), likelihood margin (guard, margin −0.03) | **+0.041**, lower bound +0.030: passed. Own likelihood −0.0070 (lower bound −0.0177), blank −0.048: the gain there is the blank's |
@@ -387,7 +388,7 @@ it, report only, and are not in RC0.
 | Sentence-specific margin (guard, natural set) | +0.0026, lower bound −0.0005: passed |
 | Word spotting, recogniser v2 (guard) | +0.0008, lower bound −0.0003: passed |
 | BLEU (guard) | −0.0019 (lower bound −0.019): passed |
-| Wrist floor (guard) | Passed. Raw pooled wrist speed 1.632 → 1.631; both forms outside the real signers' span |
+| Wrist floor (guard) | Passed. Raw pooled wrist speed 1.632 → 1.631. The verdict records that the base's six readings are not all inside the pinned real-signer span, and that none of R+P's lies further outside than the base's |
 | Meaning precondition, text only (meaning guard v2) | Changed subset: modals missing 314 → 9, critical items not missing 62.8% → 80.8%, incomplete sentences 453 → 204, none regressed. Natural set: modals missing 35 → 9, 75.3% → 77.4% |
 | Length precondition | Sentences over twice the official length: 0% → 0% of the 800 |
 | Verdict | **Adopted:** P may join the base; a configuration that switches it on must cite this verdict (candidate v4 does) |
@@ -470,11 +471,13 @@ understand it.**
   don't you sit down?" becomes WHY NOT SIT DOWN, and "Why not …?" keeps its NOT, so English that suggests is signed as a
   negation. The meaning guard flags it: version 1 marks the output **incomplete** because a negation was added, and
   version 2 also names the suggestion as missing. It is flagged, not repaired.
-- **Modality: mapped since 2026-12-26, unconfirmed by signers.** On the same training text, 5,871 of 9,685 modal uses
-  (61%) are missing in the official plan and 5,669 (59%) with the fixes: *have to* is all stop words, and *will*, *could*,
-  *may* and *might* are not in the vocabulary. RC0 now maps them to FUTURE, MUST, MAYBE, SHOULD and CANNOT (section 1,
-  item 8); on c02/c04 training text, critical modal uses missing fall from 2,586 to 594 of 6,419 (meaning guard v2), and
-  1,838 become "uncertain": signed by a mapped sign a fluent signer has not confirmed. Still unmapped: *would*, *had
+- **Modality: mapped since 2026-12-26, unconfirmed by signers.** On the same training text, the meaning trace version 1
+  (`reports/meaning_trace_c02_c04.json`, every modal use, critical or not) finds 5,871 of 9,685 modal uses (61%) missing in
+  the official plan and 5,669 (59%) with the fixes: *have to* is all stop words, and *will*, *could*, *may* and *might* are
+  not in the vocabulary. RC0 now maps them to FUTURE, MUST, MAYBE, SHOULD and CANNOT (section 1, item 8). Counted by the
+  meaning guard version 2 on critical modal uses only (`reports/meaning_pack_derivation.json`), missing ones fall from 2,586
+  to 594 of 6,419 against RC0 without the mapping, and 1,838 become "uncertain": signed by a mapped sign a fluent signer has
+  not confirmed. The two counts use different versions and item sets and are not comparable. Still unmapped: *would*, *had
   better*, *could* meaning past ability, an obligation after a negation word ("Nobody has to") and *may not*. *couldn't* as
   CANNOT loses its past sense. ASL often carries time and modality by a time sign or the face instead; the mapping does
   neither.
@@ -640,7 +643,13 @@ copy, with the SHA-256 pinned in the code (`MP_VERDICT_SHA256`, `47a4347e…`), 
 the pinned timing floor and cap verdict, and under the plan pinned in the code, whose base, finger filter, gates and their
 union, the RC0 and words it was read against, R+P's selection, timing constants and "no NMM" are the configuration's; no
 void marker may stand under the read's `void/`. Only those identity, void, adoption, outcome, component and plan fields
-are read, never a score. All three stored verdicts adopt their form, so `rc0` runs candidate v4. **The fallback chain:** if
+are read, never a score. The code that makes R+P's words and frames must also be byte for byte the code the read ran
+(`MP_CODE_SHA256`: `meaning_pack.py`, `vocabulary_expansion.py`, `compositional.py`, `meaning_trace.py`,
+`meaning_pack_read.py`, `timed_vocabulary.py` and `timing_floor_cap.py` at the read's declaring commit `9db0ac7`, whose code
+digest is the verdict's); an edit switches candidate v4 off and `rc0` falls back to candidate v3, visibly. A committed
+golden (`reports/rc0_candidate_v4_golden.json`: per stored sentence, its id and a hash of the words and frames the read
+measured for R+P; no text) was reproduced on all 1,803 sentences through the entry point's own plan path on the pinned
+code (`reports/rc0_candidate_v4_golden_verify.json`), and a test holds that verification to the pinned code. All three stored verdicts adopt their form, so `rc0` runs candidate v4. **The fallback chain:** if
 the meaning pack check fails but candidate v3's holds, `rc0` runs candidate v3; if the timing floor and cap check fails
 too but candidate v2's holds, candidate v2; if all fail, the official configuration with the meaning guard. Each step
 prints why on stderr, names the form that ran on the output line (`form: rc0-candidate-v3 (FALLBACK: <reason>)`,

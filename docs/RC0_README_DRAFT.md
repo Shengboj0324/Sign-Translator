@@ -9,8 +9,8 @@
 > official length and keeps each sign at least about a third of its own length; on 800 more fresh sentences the same
 > reader found it non-inferior, not better (it scores the slower signs slightly lower). The modality mapping then signs
 > modals the plan used to drop (FUTURE, MUST, MAYBE, SHOULD, and CANNOT for *can't* meaning inability); on 800 more fresh
-> sentences the reader found it non-inferior and better (+0.0047, lower bound +0.0021), but most of that gain comes from
-> the blank reference, not from the output. No Deaf reader has evaluated any of them. The meaning guard flags what is
+> sentences the reader found it non-inferior (+0.0047, lower bound +0.0021; the lower bound is also above zero, but the
+> rule counts superiority as report only), and most of that gain comes from the blank reference, not from the output. No Deaf reader has evaluated any of them. The meaning guard flags what is
 > still lost instead of hiding it.
 
 ## Try it: English to an avatar video
@@ -115,7 +115,8 @@ python scripts/rc_translate.py verify --count 260                        # rebui
   NOT COME, which reads "she does not come". The mapping signs them with vocabulary signs the recognition gates passed:
   FUTURE, MUST, MAYBE, SHOULD, and CANNOT for *can't* or *couldn't* meaning inability (never for "It can't be true",
   "can't help" or "Can't you see?"). On 800 more fresh OpenASL sentences × 32 word draws, a declared read compared it with
-  RC0 without it: likelihood margin over blank **+0.0047** (95% lower bound +0.0021: non-inferior and better), BLEU −0.0019,
+  RC0 without it: likelihood margin over blank **+0.0047** (95% lower bound +0.0021: non-inferior; the lower bound is also
+  above zero, but the read's rule counts superiority as report only, deciding nothing), BLEU −0.0019,
   sentence-specific margin +0.0026, word spotting +0.0008, every guard passed. **Most of the gain is the blank
   reference's:** the output's own likelihood moved +0.0010 (not significant) and the blank's fell by 0.0037; on the 899
   sentences the mapping changes, the margin rose by +0.041 (lower bound +0.030) while the output's own likelihood fell
