@@ -50,7 +50,8 @@ import numpy as np
 
 TARGET_FPS = 30.0
 PRESENCE_MARGIN = 0.2
-HAND_Z_SIGN = {"fsboard": -1.0, "legacy-holistic-0.10.14": 1.0}   # measured relative signs (module docstring); 2D ignores z
+# VOID (reports/fingerspelling_instrument_rule_erratum.md): measured on FSboard's defective released layout; never use.
+HAND_Z_SIGN = {"fsboard": -1.0, "legacy-holistic-0.10.14": 1.0}
 POSE_CHAINS = ((11, 13, 15), (12, 14, 16))   # (shoulder, elbow, wrist): MediaPipe's "left" and "right" chains
 HAND_SCALE_POINT = 9
 
@@ -326,11 +327,77 @@ def face_reference(pose_px: np.ndarray) -> tuple[np.ndarray | None, float | None
     return centre, None
 
 
+ARTICULATION_RATIO = 1.5
+
+
+def articulation(hand: np.ndarray, joints: int = 21) -> float:
+    """Median frame-to-frame change of a hand's wrist-relative shape, in its own hand units (wrist -> index MCP):
+    fingerspelling changes handshape every ~0.1-0.2 s, a resting or lexically held hand much less. 0 without two
+    consecutive detected frames."""
+    h = np.asarray(hand, dtype=np.float64)[:, :joints, :2]
+    has = np.isfinite(h).all(axis=(1, 2))
+    if has.sum() < 2:
+        return 0.
+    local = h - h[:, :1]
+    size = np.median(np.linalg.norm(local[has, V2_SCALE_POINT], axis=1)) if joints > V2_SCALE_POINT else 1.
+    run = has[1:] & has[:-1]
+    if not run.any() or size <= 1e-9:
+        return 0.
+    d = np.linalg.norm(local[1:] - local[:-1], axis=-1).mean(-1)[run] / size
+    return float(np.median(d))
+
+
+def dominant_slot_v2(left: np.ndarray, right: np.ndarray, joints: int = 21) -> str:
+    """v2's spelling-hand slot: clearly more detected (as v1); else, when both are present (G5: both hands on 94% of
+    frames), the hand that articulates clearly more (:data:`ARTICULATION_RATIO`); else the higher wrist (as v1)."""
+    left, right = np.asarray(left)[:, :joints], np.asarray(right)[:, :joints]
+    pl, pr = present(left), present(right)
+    sl, sr = pl.mean() if len(pl) else 0., pr.mean() if len(pr) else 0.
+    if abs(sl - sr) > PRESENCE_MARGIN or not (pl.any() and pr.any()):
+        return "left" if sl > sr else "right"
+    al, ar = articulation(left, joints), articulation(right, joints)
+    if max(al, ar) > ARTICULATION_RATIO * max(min(al, ar), 1e-9):
+        return "left" if al > ar else "right"
+    yl, yr = np.median(left[pl, 0, 1]), np.median(right[pr, 0, 1])
+    return "left" if yl < yr else "right"
+
+
+def second_hand_distractor(pose, left, right, rng, drop: float = 0.6) -> tuple[np.ndarray, np.ndarray]:
+    """Augmentation and control (v2): when one slot is (nearly) empty, fill it with a non-spelling hand like G5's
+    (both hands in view on 94% of frames): the spelling hand's median shape, mirrored about the nose, lowered by
+    ``drop`` x the nose-to-wrist height and held almost still (small drift). Returns (left, right); unchanged when both
+    slots are already used or there is no nose."""
+    left, right = np.array(left, dtype=np.float32), np.array(right, dtype=np.float32)
+    pl, pr = present(left), present(right)
+    if pl.mean() > 0.1 and pr.mean() > 0.1:
+        return left, right
+    spell, empty_is_left = (right, True) if pr.sum() >= pl.sum() else (left, False)
+    has = present(spell)
+    nose = np.asarray(pose, dtype=np.float32)[:, 0, :2]
+    okn = np.isfinite(nose).all(axis=1)
+    if not has.any() or not okn.any():
+        return left, right
+    n = np.median(nose[okn], axis=0)
+    shape = np.median(spell[has], axis=0)                       # (21, 3)
+    shape[:, 0] = 2 * n[0] - shape[:, 0]                        # mirror about the nose's x
+    lower = drop * max(float(shape[0, 1] - n[1]), 0.05)
+    shape[:, 1] += lower
+    t = len(spell)
+    drift = np.cumsum(rng.normal(0, 0.0015, size=(t, 1, 2)), axis=0).astype(np.float32)
+    other = np.repeat(shape[None], t, axis=0)
+    other[..., :2] += drift
+    if empty_is_left:
+        left = other
+    else:
+        right = other
+    return left, right
+
+
 def canonical_v2(pose, left, right, width: float, height: float, joints: int = 21) -> dict:
     """Face-referenced canonical frame of the spelling hand (see the block comment): ``hand`` (T, joints, 2) in hand
     units, ``wrist`` (T, 2) in face widths from the nose, ``present`` (T,), and the decisions taken."""
     pose = _pixels(np.asarray(pose)[:, :9], width, height)
-    slot = dominant_slot(left, right)
+    slot = dominant_slot_v2(left, right, joints)
     hand = _pixels(np.asarray(left if slot == "left" else right)[:, :joints], width, height)[..., :2]
     has = np.isfinite(hand).all(axis=(1, 2))
     centre, face = face_reference(pose)
@@ -390,4 +457,5 @@ def hand_noise(hand: np.ndarray, sd_hand_units: float, rng, scale_point: int = V
 __all__ = ["TARGET_FPS", "FEATURE_DIM", "feature_dim", "feature_slices", "HAND_Z_SIGN", "features", "chirality",
            "thumb_midline_share", "canonical", "dominant_slot", "resample_landmarks",
            "from_holistic_array", "mirror_inputs", "present", "feature_dim_v2", "feature_slices_v2",
-           "canonical_v2", "features_v2", "face_reference", "hand_noise"]
+           "canonical_v2", "features_v2", "face_reference", "hand_noise", "articulation", "dominant_slot_v2",
+           "second_hand_distractor"]

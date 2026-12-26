@@ -21,6 +21,9 @@ this before any v2 rule or run.
 FSboard (Georg et al., arXiv 2407.15806) is © 2025 Google, CC BY 4.0. ASLLRP is research use only; no word, gloss or
 clip appears here.
 
+**Erratum** to the declared v1 rule: `reports/fingerspelling_instrument_rule_erratum.md` (every claim the defect voids).
+**Draft v2 rule:** `reports/fingerspelling_instrument_rule_v2.md` (not declared).
+
 ## 0. Verdict
 
 1. **Root cause of G5 = chance: FSboard's released landmarks are laid out wrongly, and L1 v1 learned that layout.**

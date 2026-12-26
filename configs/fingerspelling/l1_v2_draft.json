@@ -34,7 +34,10 @@
     "hand_drop_max_frames": 6,
     "jitter": 0.0,
     "hand_noise": 0.05,
-    "no_hand_negative_p": 0.05
+    "no_hand_negative_p": 0.05,
+    "second_hand_p": 0.1,
+    "crop_p": 0.0,
+    "crop_margin": 5
   },
   "smoke": {"model": {"dim": 64, "layers": 2, "heads": 2, "ff_mult": 2, "conv_kernel": 9, "dropout": 0.0},
             "clips": 32, "steps": 60, "lr": 0.003, "min_loss_drop": 0.3}

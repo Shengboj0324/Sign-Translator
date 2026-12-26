@@ -9,7 +9,8 @@ Input: a JSON list of jobs ``{"video": path, "box": [x0, y0, w, h] or null, "out
 ``"frames": [first, last]`` (decoded frame indices, inclusive: only that window is passed to Holistic) and
 ``"rotation": "auto"`` (apply the stream's display matrix, as a player does: phone video such as FSboard's is stored
 landscape with a 90-degree display rotation; without it Holistic sees the signer lying on their side; the angle
-applied is stored as ``rotation``; jobs without the key are unchanged). Each video is decoded with
+applied is stored as ``rotation``; jobs without the key are unchanged) and ``"stride": k`` (pass every k-th decoded
+frame to Holistic, e.g. 2 for 60 fps video read at 30 fps; ``frame_index`` keeps the decoded numbers; default 1). Each video is decoded with
 PyAV in order (frames with a missing or non-increasing timestamp are skipped, as ``extract_clip`` does), cropped to the
 box in memory, and passed to Holistic in video mode (``static_image_mode=False``, the default smoothing). Output per
 job: ``.npz`` with ``holistic`` (T, 553, 3) float16 (face 0..477, pose 478..510, left hand 511..531, right hand
@@ -66,6 +67,9 @@ def run(job: dict) -> dict:
     box = job.get("box")
     window = job.get("frames")
     turns = 0
+    stride = int(job.get("stride", 1))
+    if stride < 1:
+        raise ValueError("stride must be >= 1")
     decoded = -1
     try:
         with av.open(job["video"]) as container:
@@ -87,6 +91,8 @@ def run(job: dict) -> dict:
                     continue
                 if window is not None and decoded > window[1]:
                     break
+                if (decoded - (window[0] if window is not None else 0)) % stride:
+                    continue
                 rgb = frame.to_ndarray(format="rgb24")
                 if turns:
                     rgb = np.rot90(rgb, turns)

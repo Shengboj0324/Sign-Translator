@@ -198,6 +198,8 @@ class Corpus:
         self.shards = [FSB.CachedShard.from_bytes(p) for p in payloads]
         self.entries: list[Entry] = []
         self.max_frames = data_cfg.get("max_frames", 768)
+        # v2 stage 2: CTC peaks of a stage-1 model per train clip (``align`` command), for word-length crops
+        self.alignments = json.loads(Path(data_cfg["alignments"]).read_text())["peaks"] if data_cfg.get("alignments") else {}
         # v2 (DRAFT): "features": "v2" and the released-layout policy. v1 configs carry neither key and are unchanged.
         self.version = data_cfg.get("features", "v1")
         self.joints = int(data_cfg.get("joints", 21))
@@ -239,7 +241,7 @@ class Corpus:
         return rec, pose, left, right, self.shards[e.shard].times(e.clip)
 
     def features(self, e: Entry, use_z: bool = False, rng=None, aug: dict | None = None, control: str | None = None,
-                 stretch: float = 1.0) -> np.ndarray:
+                 stretch: float = 1.0, want_stretch: bool = False):
         rec, pose, left, right, times = self.landmarks(e)
         if aug is not None and rng is not None and rng.random() < aug.get("p", 1.0):
             pose, left, right, stretch = augment(pose, left, right, rec["width"], rec["height"], aug, rng)
@@ -251,7 +253,11 @@ class Corpus:
         else:
             x, _ = FF.features(pose, left, right, rec["width"], rec["height"], rec["fps"], stretch=stretch, use_z=use_z,
                                times=times)
-        return x[:self.max_frames]
+        return (x[:self.max_frames], stretch) if want_stretch else x[:self.max_frames]
+
+    def alignment_key(self, e: Entry) -> str:
+        rec = self.shards[e.shard].index["clips"][e.clip]
+        return f"{FSB.record_key(rec)}|{rec['video_name']}"
 
     def input_dim(self, use_z: bool = False) -> int:
         return FF.feature_dim_v2(self.joints) if self.version == "v2" else FF.feature_dim(use_z)
@@ -272,13 +278,19 @@ def release_policy(pose, left, right, policy: str):
             FSB.require_true_layout(a, what)
         return pose, left, right
     out = []
-    for a, n in ((pose, FSB.RELEASED_RECOVERABLE["pose"]), (left, 7), (right, 7)):
+    for k, (a, n) in enumerate(((pose, FSB.RELEASED_RECOVERABLE["pose"]), (left, 7), (right, 7))):
         share = FSB.release_layout_share(a)
         if share is not None and share > 0.99:
-            b = np.full_like(a, np.nan)
-            b[:, :n] = FSB.recover_released(a, n)
+            if k == 0:                       # pose keeps its 25 slots (only 0-8 are read by v2), the rest NaN
+                b = np.full_like(a, np.nan)
+                b[:, :n] = FSB.recover_released(a, n)
+            else:                            # hands become (T, 7, 3): "present" then means joints 0-6 detected
+                b = FSB.recover_released(a, n)
             a = b
         out.append(a)
+    if out[1].shape[1] != out[2].shape[1]:   # one slot recovered, the other empty (no frame to test): match widths
+        n = min(out[1].shape[1], out[2].shape[1])
+        out[1], out[2] = out[1][:, :n], out[2][:, :n]
     return tuple(out)
 
 
@@ -312,6 +324,8 @@ def augment(pose, left, right, width, height, aug: dict, rng):
     pose, left, right = move(pose), move(left), move(right)
     for hand in (left, right):
         hand[..., :2] += rng.normal(0, aug["jitter"], size=hand[..., :2].shape).astype(np.float32)
+    if aug.get("second_hand_p") and rng.random() < aug["second_hand_p"]:
+        left, right = FF.second_hand_distractor(pose, left, right, rng)     # v2: a non-spelling hand in view (G5-like)
     if aug.get("hand_noise"):                     # v2: low-resolution extraction noise, in hand units (drawn per clip)
         sd = float(rng.uniform(0, aug["hand_noise"]))
         left, right = FF.hand_noise(left, sd, rng), FF.hand_noise(right, sd, rng)
@@ -392,8 +406,66 @@ class ClipDataset:
         if rng is not None and rng.random() < self.aug.get("no_hand_negative_p", 0.):
             # v2 (G3a): the clip with both hands removed must read as nothing (an empty CTC target: all blank)
             return self.corpus.features(e, use_z=self.use_z, control="no_hand", rng=rng), []
+        peaks = self.corpus.alignments.get(self.corpus.alignment_key(e)) if self.corpus.alignments else None
+        if peaks is not None and rng is not None and rng.random() < self.aug.get("crop_p", 0.):
+            x, s = self.corpus.features(e, use_z=self.use_z, rng=rng, aug=self.aug, want_stretch=True)
+            w = crop_window(e.prompt, [int(round(p * s)) for p in peaks], len(x), rng, self.aug.get("crop_margin", 5))
+            if w is not None:
+                (c_lo, c_hi), (f_lo, f_hi) = w
+                return crop_features(x, f_lo, f_hi, self.corpus), e.ids[c_lo:c_hi + 1]
         x = self.corpus.features(e, use_z=self.use_z, rng=rng, aug=self.aug)
         return x, e.ids
+
+
+def crop_window(prompt: str, peaks, frames: int, rng, margin: int = 5, max_tokens: int = 2):
+    """A G5-like cut: one or two consecutive alphabetic tokens of ``prompt`` (>= 2 letters in all), from a random margin
+    (0..``margin`` frames) before the first chosen letter's CTC peak to one after the last, never reaching a
+    neighbouring character's peak. ``peaks``: one frame per prompt character (a stage-1 model read the clip exactly).
+    Returns ((first char, last char), (first frame, last frame)) or None."""
+    if len(peaks) != len(prompt):
+        return None
+    toks = [m for m in TOKEN.finditer(prompt)]
+    if not toks:
+        return None
+    starts = [k for k in range(len(toks))]
+    rng.shuffle(starts)
+    for k in starts:
+        n = int(rng.integers(1, max_tokens + 1))
+        span = toks[k:k + n]
+        c_lo, c_hi = span[0].start(), span[-1].end() - 1
+        if sum(m.end() - m.start() for m in span) < 2:
+            continue
+        before = peaks[c_lo - 1] + 1 if c_lo > 0 else 0
+        after = peaks[c_hi + 1] - 1 if c_hi + 1 < len(peaks) else frames - 1
+        f_lo = max(before, peaks[c_lo] - int(rng.integers(0, margin + 1)))
+        f_hi = min(after, peaks[c_hi] + int(rng.integers(0, margin + 1)), frames - 1)
+        if f_lo <= peaks[c_lo] <= peaks[c_hi] <= f_hi:
+            return (c_lo, c_hi), (f_lo, f_hi)
+    return None
+
+
+def crop_features(x: np.ndarray, lo: int, hi: int, corpus) -> np.ndarray:
+    """Rows lo..hi; the first row's velocities are zeroed (its previous frame is outside the cut, as in a fresh clip)."""
+    out = np.array(x[lo:hi + 1])
+    sl = FF.feature_slices_v2(corpus.joints) if corpus.version == "v2" else FF.feature_slices(False)
+    out[0, sl["hand_velocity"]] = 0.
+    out[0, sl["wrist_velocity"]] = 0.
+    return out
+
+
+def ctc_peaks(model, x) -> list[int]:
+    """Frame of each emitted token on the greedy path (first frame of each non-blank run)."""
+    import torch
+    from signtranslator.models import fingerspelling_ctc as M
+    t = torch.from_numpy(np.ascontiguousarray(x[:model.config.max_frames]))[None]
+    with torch.no_grad():
+        best = model(t, torch.tensor([t.shape[1]]))[0].argmax(-1).cpu().numpy()
+    out, prev = [], M.BLANK
+    for i, k in enumerate(best):
+        if k != prev and k != M.BLANK:
+            out.append(i)
+        prev = k
+    return out
 
 
 def collate(items):
@@ -891,6 +963,48 @@ def cmd_validate(args) -> int:
 
 # ---- dry run ------------------------------------------------------------------------------------------------------------
 
+def alignments_from_model(model, corpus: Corpus, entries, use_z: bool = False) -> dict:
+    """Per train entry read exactly by ``model`` (unaugmented): the CTC peak frame of each prompt character. Entries
+    read with any error are left out (their peaks would not belong to the right letters)."""
+    import torch
+    from signtranslator.models import fingerspelling_ctc as M
+    model.eval()
+    out, read_exact = {}, 0
+    for e in entries:
+        x = corpus.features(e, use_z=use_z)
+        peaks = ctc_peaks(model, x)
+        t = torch.from_numpy(np.ascontiguousarray(x[:model.config.max_frames]))[None]
+        with torch.no_grad():
+            ids = M.greedy_decode(model(t, torch.tensor([t.shape[1]])), torch.tensor([t.shape[1]]))[0]
+        if ids == list(e.ids) and len(peaks) == len(e.ids):
+            out[corpus.alignment_key(e)] = peaks
+            read_exact += 1
+    return dict(peaks=out, clips=len(entries), read_exact=read_exact)
+
+
+def cmd_align(args) -> int:
+    """v2 stage 2's input: CTC peaks of a stage-1 checkpoint on FSboard **train**-split clips of train signers only
+    (never dev, never test), written to a local JSON that ``data.alignments`` points to."""
+    import torch
+    from signtranslator.models import fingerspelling_ctc as M
+    cfg = load_config(args.config)
+    d = dict(cfg["data"])
+    d.pop("alignments", None)
+    ck = torch.load(args.checkpoint, map_location=args.device, weights_only=False)
+    model = M.FingerspellingCTC(M.CTCConfig(**ck["config"])).to(args.device)
+    model.load_state_dict(ck["model"])
+    files = sorted(Path(args.local_cache).glob("*.npz"))
+    if any(FSB.parse_shard_name(f.name[:-len(".npz")])["split"] != "train" for f in files):
+        raise SystemExit("ALERT align reads train cache files only")
+    corpus = Corpus([f.read_bytes() for f in files], {"train"}, d)
+    result = alignments_from_model(model, corpus, corpus.entries)
+    result.update(checkpoint_sha256=hashlib.sha256(Path(args.checkpoint).read_bytes()).hexdigest(),
+                  data_attribution=FSB.ATTRIBUTION)
+    Path(args.out).write_text(json.dumps(result))
+    log(f"align: {result['read_exact']} of {result['clips']} train clips read exactly; peaks stored")
+    return 0
+
+
 def cmd_dry_run(args) -> int:
     """Decode local *train* shards: counts per split (train/dev), signer disjointness, canonicalisation decisions, the
     2D side check and 3D chirality, prompt repetition, feature shapes. No prompt text is written."""
@@ -1048,6 +1162,13 @@ def main(argv=None) -> int:
     c.add_argument("--device", default="cuda")
     c.add_argument("--out-dir", default="/root/fingerspelling-l1/validate")
     c.set_defaults(func=cmd_validate)
+    c = sub.add_parser("align")
+    c.add_argument("--config", required=True)
+    c.add_argument("--checkpoint", required=True)
+    c.add_argument("--local-cache", required=True, help="a directory of train cache .npz files")
+    c.add_argument("--out", required=True)
+    c.add_argument("--device", default="cpu")
+    c.set_defaults(func=cmd_align)
     c = sub.add_parser("grade")
     c.add_argument("--run", required=True)
     c.set_defaults(func=cmd_grade)

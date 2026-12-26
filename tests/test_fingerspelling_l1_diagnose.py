@@ -222,3 +222,111 @@ def test_no_hand_negatives_have_empty_targets_and_constant_input():
     from signtranslator.models import fingerspelling_ctc as M
     lp = torch.log_softmax(torch.randn(1, 10, M.VOCAB), -1)
     assert torch.isfinite(M.ctc_loss(lp, torch.tensor([10]), [[]]))
+
+
+# ---- v2: second hand, word crops, FLEURS gate helpers ----------------------------------------------------------------
+
+from scripts import fingerspelling_fleurs_gate as FG  # noqa: E402
+
+
+def test_distractor_fills_the_empty_slot_lower_and_still():
+    rng = np.random.default_rng(0)
+    p, l, r = normalise(*face_scene(seed=8), other_present=False)
+    nl, nr = FF.second_hand_distractor(p, l, r, rng)
+    np.testing.assert_array_equal(nr, r)                          # the spelling hand is untouched
+    assert FF.present(nl).all()
+    assert np.median(nl[:, 0, 1]) > np.median(r[:, 0, 1])         # lower in the image
+    assert FF.articulation(nl) < FF.articulation(r) / 3           # almost still
+    # both slots used: unchanged
+    a, b = FF.second_hand_distractor(p, nl, r, rng)
+    np.testing.assert_array_equal(a, nl)
+
+
+def test_v2_slot_choice_survives_a_raised_distractor():
+    """G5 has both hands in view: a still second hand held *higher* than the spelling hand fools v1's height rule but
+    not v2's articulation rule."""
+    rng = np.random.default_rng(1)
+    p, l, r = normalise(*face_scene(seed=9), other_present=False)
+    nl, _ = FF.second_hand_distractor(p, l, r, rng)
+    nl[..., 1] -= 0.4                                             # now well above the spelling hand
+    assert FF.dominant_slot(nl, r) == "left"                      # v1 picks the wrong hand
+    assert FF.dominant_slot_v2(nl, r) == "right"
+    x_ok, info = v2(p, np.full_like(l, np.nan), r)
+    x_two, info2 = v2(p, nl, r)
+    assert info2["slot"] == "right"
+    np.testing.assert_allclose(x_two, x_ok, atol=1e-5)
+
+
+def test_crop_window_takes_whole_tokens_between_neighbour_peaks():
+    prompt = "ab cde 12"
+    peaks = [5, 10, 14, 20, 25, 30, 34, 40, 45]
+    rng = np.random.default_rng(0)
+    seen = set()
+    for _ in range(50):
+        (c0, c1), (f0, f1) = L1.crop_window(prompt, peaks, 60, rng, margin=5)
+        seen.add(prompt[c0:c1 + 1])
+        assert prompt[c0:c1 + 1] in ("ab", "cde", "ab cde")
+        assert peaks[c0] - 5 <= f0 <= peaks[c0] and peaks[c1] <= f1 <= peaks[c1] + 5
+        if c0 > 0:
+            assert f0 > peaks[c0 - 1]
+        assert f1 < peaks[c1 + 1]
+    assert seen == {"ab", "cde", "ab cde"}
+    assert L1.crop_window("ab", [1], 10, rng) is None              # peaks must match the prompt
+    assert L1.crop_window("1 2", [1, 2, 3], 10, rng) is None        # no alphabetic token
+
+
+def test_crop_items_in_the_dataset(tmp_path):
+    corpus = L1.Corpus([released_shard()], {"train", "dev"}, dict(V2_DATA, release_layout="recover", joints=7))
+    e = corpus.entries[0]
+    peaks = list(np.linspace(3, len(corpus.features(e)) - 4, len(e.prompt)).round().astype(int))
+    corpus.alignments = {corpus.alignment_key(e): [int(v) for v in peaks]}
+    data = L1.ClipDataset(corpus, [e], False, dict(p=0., crop_p=1.0, crop_margin=3), 0)
+    x, ids = data[0]
+    full = corpus.features(e)
+    assert 1 <= len(ids) < len(e.ids) or e.prompt.replace(" ", "") in ("ab", "cd")
+    assert len(x) <= len(full) and len(x) >= L1.ctc_min(ids)
+    sl = FF.feature_slices_v2(7)
+    assert not x[0, sl["hand_velocity"]].any()
+
+
+def test_release_policy_recovers_hands_to_seven_joints():
+    p, l, r = normalise(*face_scene(seed=10), other_present=False)
+    rel = (FSB.released_windows(p, 25), np.full_like(l, np.nan), FSB.released_windows(r))
+    q, a, b = L1.release_policy(*rel, "recover")
+    assert a.shape[1] == b.shape[1] == 7 and q.shape[1] == 25
+    np.testing.assert_allclose(b, r[:, :7], atol=1e-6)
+    np.testing.assert_allclose(q[:, :9], p[:, :9], atol=1e-6)
+    assert np.isnan(q[:, 9:]).all()
+
+
+def test_fleurs_terms_roundtrip_and_sentence_cut():
+    terms = ["Kyoto", "New York", "AI"]
+    assert FG.prompt_terms(FG.terms_prompt(terms)) == terms
+    assert FG.prompt_terms(FG.terms_prompt([])) == [] and FG.terms_prompt(None) == ""
+    with pytest.raises(ValueError):
+        FG.terms_prompt(["a\tb"])
+    assert FG.letters("New York-2") == "newyork"
+    h = np.zeros((10, 553, 3), np.float32)
+    t = np.arange(10) / 30
+    hh, tt = FG.cut_sentence(h, t, 0.1, 0.2)
+    assert len(hh) == len(tt) == 4 and tt[0] == pytest.approx(0.1)
+
+
+def test_draft_config_augmentation_and_align_run_end_to_end():
+    import json as _json
+    import torch
+    cfg = _json.loads((L1.ROOT / "configs" / "fingerspelling" / "l1_v2_draft.json").read_text())
+    data_cfg = dict(cfg["data"], release_layout="recover", joints=7)
+    corpus = L1.Corpus([released_shard()], {"train", "dev"}, data_cfg, stretch_max=cfg["augment"]["stretch"][1],
+                       stretch_min=cfg["augment"]["stretch"][0])
+    aug = dict(cfg["augment"], second_hand_p=1.0, crop_p=0.0)
+    data = L1.ClipDataset(corpus, corpus.entries, False, aug, 3)
+    for k in range(len(data)):
+        x, ids = data[k]
+        assert x.shape[1] == corpus.input_dim() and np.isfinite(x).all()
+    torch.manual_seed(0)
+    model = L1.build_model(cfg["smoke"]["model"], False, 768, corpus.input_dim())
+    out = L1.alignments_from_model(model, corpus, corpus.entries)
+    assert out["clips"] == len(corpus.entries) and out["read_exact"] == len(out["peaks"])
+    for key, peaks in out["peaks"].items():
+        assert peaks == sorted(peaks)
