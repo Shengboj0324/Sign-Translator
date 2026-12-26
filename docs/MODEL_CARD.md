@@ -627,7 +627,7 @@ adopt their form, so candidate v3 is switched on. If the timing floor and cap ch
 
 **RC0: candidate v4** (`configs/rc0/candidate_v4.json`; `--config rc0`, the default of `translate`, and
 `--config rc0-candidate-v4`) is candidate v3 with one more component; the code refuses it if any other field differs
-from the pinned candidate v3 file (canonical SHA-256 `26539f4c…`, `CANDIDATE_V4_CONFIG_SHA256`).
+from the pinned candidate v3 file. Its own canonical SHA-256 is pinned too (`CANDIDATE_V4_CONFIG_SHA256`, `26539f4c…`).
 
 | Component | Provenance pinned in the configuration | Checked |
 |---|---|---|
