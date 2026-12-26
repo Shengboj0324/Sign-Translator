@@ -279,6 +279,115 @@ def mirror_inputs(pose: np.ndarray, left: np.ndarray, right: np.ndarray):
     return p, nl, nr
 
 
+# ---- v2 features (DRAFT, not declared; reports/fingerspelling_l1_v2_diagnosis.md section 5) --------------------------
+#
+# v1's features were built on FSboard's released landmarks, whose x/y/z lists are overlapping windows of one
+# interleaved row (fsboard.py, "the released-layout defect"): its "shoulders", "arm" and "hand scale" were mixtures of
+# face and thumb values, and its chirality and mirroring findings are void. v2:
+#
+# - reads only landmarks in the true layout (FSboard releases are refused unless recovered to their surviving joints);
+# - uses the face, not the arm, as the body reference: nose (pose 0) and ear-to-ear width (pose 7-8, eyes 3-6 as a
+#   fallback). These survive in every source (phone close-ups crop the arms; the release keeps pose points 0-8 only);
+# - mirrors so the spelling hand's median wrist is on the image left of the nose (a right-handed signer seen
+#   unmirrored), label-free;
+# - has NO arm features (G3a: a letter must come from the hand) and zeroes every feature on frames without the hand;
+# - scales the hand by wrist -> index MCP (joint 5), available in every source and in the recovered release;
+# - takes a joint subset ``joints`` (21 normally; 7 for the recovered-release fallback, applied to every source alike).
+
+V2_SCALE_POINT = 5
+V2_WRIST_CLIP = 4.0
+
+
+def feature_dim_v2(joints: int = 21) -> int:
+    return 2 * joints + 2 + 1 + 2 * joints + 2
+
+
+def feature_slices_v2(joints: int = 21) -> dict:
+    edges = dict(hand=2 * joints, wrist=2, present=1, hand_velocity=2 * joints, wrist_velocity=2)
+    out, start = {}, 0
+    for name, size in edges.items():
+        out[name] = slice(start, start + size)
+        start += size
+    return out
+
+
+def face_reference(pose_px: np.ndarray) -> tuple[np.ndarray | None, float | None]:
+    """(nose median (3,), face width) in pixels from pose points 0-8: ear-to-ear (7-8), else outer eyes (3-6) x 1.6."""
+    nose = pose_px[:, 0]
+    ok = np.isfinite(nose).all(axis=1)
+    if not ok.any():
+        return None, None
+    centre = np.median(nose[ok], axis=0)
+    for a, b, k in ((7, 8, 1.0), (3, 6, 1.6)):
+        d = np.linalg.norm(pose_px[:, a, :2] - pose_px[:, b, :2], axis=1)
+        d = d[np.isfinite(d)]
+        if len(d) and np.median(d) > 1e-6:
+            return centre, float(np.median(d) * k)
+    return centre, None
+
+
+def canonical_v2(pose, left, right, width: float, height: float, joints: int = 21) -> dict:
+    """Face-referenced canonical frame of the spelling hand (see the block comment): ``hand`` (T, joints, 2) in hand
+    units, ``wrist`` (T, 2) in face widths from the nose, ``present`` (T,), and the decisions taken."""
+    pose = _pixels(np.asarray(pose)[:, :9], width, height)
+    slot = dominant_slot(left, right)
+    hand = _pixels(np.asarray(left if slot == "left" else right)[:, :joints], width, height)[..., :2]
+    has = np.isfinite(hand).all(axis=(1, 2))
+    centre, face = face_reference(pose)
+    wrist_med = np.median(hand[has, 0], axis=0) if has.any() else None
+    if centre is not None and wrist_med is not None:
+        mirrored = bool(wrist_med[0] > centre[0])
+    else:
+        mirrored = False
+    if face is None:                                   # no face: half the image width as the unit, centre on the hand
+        face = 0.5 * width
+        centre = np.array([*(wrist_med if wrist_med is not None else (width / 2, height / 2)), 0.])
+    reflect = np.array([-1. if mirrored else 1., 1.])
+    local = (hand - hand[:, :1]) * reflect
+    scale = np.linalg.norm(local[has, V2_SCALE_POINT], axis=1) if joints > V2_SCALE_POINT else np.zeros(0)
+    hand_scale = max(float(np.median(scale)), 1e-6) if len(scale) else 1.
+    wrist = np.clip((hand[:, 0] - centre[:2]) / face * reflect, -V2_WRIST_CLIP, V2_WRIST_CLIP)
+    return dict(hand=local / hand_scale, wrist=wrist, present=has, slot=slot, mirrored=mirrored, face_width=face,
+                hand_scale=hand_scale)
+
+
+def features_v2(pose, left, right, width: float, height: float, fps: float, stretch: float = 1.0, times=None,
+                joints: int = 21) -> tuple[np.ndarray, dict]:
+    """(T', feature_dim_v2(joints)) float32 at TARGET_FPS: hand shape, face-relative wrist, present, velocities; every
+    feature is 0 on frames without the spelling hand (so a clip with no hand is a constant input)."""
+    pose = resample_landmarks(np.asarray(pose)[:, :25], fps, stretch=stretch, times=times)
+    left = resample_landmarks(left, fps, stretch=stretch, times=times)
+    right = resample_landmarks(right, fps, stretch=stretch, times=times)
+    c = canonical_v2(pose, left, right, width, height, joints)
+    t = len(pose)
+    has = c["present"]
+    hand = np.where(has[:, None, None], np.nan_to_num(c["hand"]), 0.).reshape(t, 2 * joints)
+    wrist = np.where(has[:, None], np.nan_to_num(c["wrist"]), 0.)
+    both = np.zeros(t, dtype=bool)
+    both[1:] = has[1:] & has[:-1]
+    dh, dw = np.zeros_like(hand), np.zeros_like(wrist)
+    dh[1:], dw[1:] = hand[1:] - hand[:-1], wrist[1:] - wrist[:-1]
+    dh[~both], dw[~both] = 0., 0.
+    out = np.concatenate([hand, wrist, has[:, None].astype(np.float64), dh, dw], axis=1).astype(np.float32)
+    assert out.shape[1] == feature_dim_v2(joints)
+    info = {k: c[k] for k in ("slot", "mirrored", "face_width", "hand_scale")}
+    info["present_share"] = float(has.mean()) if t else 0.
+    return out, info
+
+
+def hand_noise(hand: np.ndarray, sd_hand_units: float, rng, scale_point: int = V2_SCALE_POINT) -> np.ndarray:
+    """Gaussian noise on every hand joint's x, y, in units of the clip's hand size (wrist -> index MCP): emulates a
+    lower-resolution extraction (G5's hands are ~80 px against FSboard's ~500 px). NaN frames stay NaN."""
+    h = np.array(hand, dtype=np.float32)
+    has = np.isfinite(h).all(axis=(1, 2))
+    if not has.any() or sd_hand_units <= 0:
+        return h
+    size = float(np.median(np.linalg.norm(h[has, scale_point, :2] - h[has, 0, :2], axis=1)))
+    h[has, :, :2] += rng.normal(0, sd_hand_units * size, size=h[has, :, :2].shape).astype(np.float32)
+    return h
+
+
 __all__ = ["TARGET_FPS", "FEATURE_DIM", "feature_dim", "feature_slices", "HAND_Z_SIGN", "features", "chirality",
            "thumb_midline_share", "canonical", "dominant_slot", "resample_landmarks",
-           "from_holistic_array", "mirror_inputs", "present"]
+           "from_holistic_array", "mirror_inputs", "present", "feature_dim_v2", "feature_slices_v2",
+           "canonical_v2", "features_v2", "face_reference", "hand_noise"]

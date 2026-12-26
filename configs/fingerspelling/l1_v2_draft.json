@@ -1,0 +1,41 @@
+{
+  "name": "fingerspelling-l1-v2-DRAFT",
+  "about": "DRAFT, not declared, not to be trained before the owner reviews reports/fingerspelling_l1_v2_diagnosis.md. Route A: correctly laid-out landmarks (the 2023 Kaggle competition release or re-extracted video), 21 joints, release_layout refuse. Route B (fallback): FSboard's release recovered to hand joints 0-6, joints 7, release_layout recover.",
+  "data": {
+    "studies": ["daun_v3", "dmk_v3"],
+    "dev_fraction": 0.08,
+    "use_z": false,
+    "features": "v2",
+    "joints": 21,
+    "release_layout": "refuse",
+    "max_frames": 768,
+    "min_present_share": 0.25
+  },
+  "model": {"dim": 256, "layers": 8, "heads": 4, "ff_mult": 4, "conv_kernel": 17, "dropout": 0.1},
+  "train": {
+    "seed": 20261227,
+    "epochs": 120,
+    "budget_hours": 5.0,
+    "frames_per_batch": 32768,
+    "lr": 0.001,
+    "weight_decay": 0.05,
+    "warmup_steps": 2000,
+    "grad_clip": 1.0,
+    "workers": 10,
+    "eval_every_epochs": 2
+  },
+  "augment": {
+    "p": 0.8,
+    "scale": [0.85, 1.15],
+    "rotate_degrees": 12.0,
+    "shift": 0.05,
+    "stretch": [0.45, 1.3],
+    "hand_drop_spans": 2,
+    "hand_drop_max_frames": 6,
+    "jitter": 0.0,
+    "hand_noise": 0.12,
+    "no_hand_negative_p": 0.05
+  },
+  "smoke": {"model": {"dim": 64, "layers": 2, "heads": 2, "ff_mult": 2, "conv_kernel": 9, "dropout": 0.0},
+            "clips": 32, "steps": 60, "lr": 0.003, "min_loss_drop": 0.3}
+}

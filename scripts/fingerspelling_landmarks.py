@@ -54,16 +54,20 @@ DETECTION_FLOOR = 0.95  # the bar of the build plan: the spelling hand on >= 95%
 LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
-def extract(inputs, out_dir: Path, names=None, workers: int = 3, python: Path = LEGACY_PYTHON, frames=None) -> list[Path]:
+def extract(inputs, out_dir: Path, names=None, workers: int = 3, python: Path = LEGACY_PYTHON, frames=None,
+            rotation: str | None = None) -> list[Path]:
     """Run legacy Holistic on every input; returns the .npz paths (an existing output is kept, not recomputed).
-    ``frames``: per input, None or [first, last] decoded frame indices."""
+    ``frames``: per input, None or [first, last] decoded frame indices. ``rotation="auto"`` applies each video's
+    display matrix (phone video stored landscape with a 90-degree display rotation, as FSboard's); None keeps the
+    stored frame (every earlier extraction: renders, G5)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     names = names or [Path(p).stem for p in inputs]
     if len(set(names)) != len(names):
         raise ValueError("output names must be unique")
     frames = frames or [None] * len(inputs)
     jobs = [dict(video=str(Path(p).resolve()), box=None, out=str((out_dir / f"{n}.npz").resolve()),
-                 **({} if w is None else dict(frames=[int(w[0]), int(w[1])])))
+                 **({} if w is None else dict(frames=[int(w[0]), int(w[1])])),
+                 **({} if rotation is None else dict(rotation=rotation)))
             for p, n, w in zip(inputs, names, frames)]
     (out_dir / "jobs.json").write_text(json.dumps(jobs, indent=1))
     cmd = [str(python), "-I", str(ROOT / "scripts" / "legacy_holistic_arrays.py"), "--jobs", str(out_dir / "jobs.json"),

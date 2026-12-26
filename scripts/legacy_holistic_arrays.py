@@ -6,7 +6,10 @@ wheel) is allowed: complexity 0 and 2 make mediapipe download a model from Googl
 project does not do. ``refine_face_landmarks=True`` gives the 478-point mesh (468 + 10 iris) of Sem-Lex's layout.
 
 Input: a JSON list of jobs ``{"video": path, "box": [x0, y0, w, h] or null, "out": path}``, optionally with
-``"frames": [first, last]`` (decoded frame indices, inclusive: only that window is passed to Holistic). Each video is decoded with
+``"frames": [first, last]`` (decoded frame indices, inclusive: only that window is passed to Holistic) and
+``"rotation": "auto"`` (apply the stream's display matrix, as a player does: phone video such as FSboard's is stored
+landscape with a 90-degree display rotation; without it Holistic sees the signer lying on their side; the angle
+applied is stored as ``rotation``; jobs without the key are unchanged). Each video is decoded with
 PyAV in order (frames with a missing or non-increasing timestamp are skipped, as ``extract_clip`` does), cropped to the
 box in memory, and passed to Holistic in video mode (``static_image_mode=False``, the default smoothing). Output per
 job: ``.npz`` with ``holistic`` (T, 553, 3) float16 (face 0..477, pose 478..510, left hand 511..531, right hand
@@ -24,6 +27,18 @@ from pathlib import Path
 import numpy as np
 
 COMPLEXITY = 1
+
+
+def display_rotation(stream) -> int:
+    """Counter-clockwise quarter turns (0-3) that the stream's display matrix asks for (PyAV ``side_data``
+    ``DISPLAYMATRIX``, in degrees counter-clockwise); 0 without one. A non-multiple of 90 degrees raises."""
+    angle = (getattr(stream, "side_data", None) or {}).get("DISPLAYMATRIX")
+    if angle is None:
+        return 0
+    k = float(angle) / 90.0
+    if abs(k - round(k)) > 1e-3:
+        raise ValueError(f"display rotation {angle} is not a multiple of 90 degrees")
+    return int(round(k)) % 4
 
 
 def model_hashes() -> dict:
@@ -50,10 +65,15 @@ def run(job: dict) -> dict:
     rows, vis, times, index, size = [], [], [], [], None
     box = job.get("box")
     window = job.get("frames")
+    turns = 0
     decoded = -1
     try:
         with av.open(job["video"]) as container:
             stream = container.streams.video[0]
+            if job.get("rotation") == "auto":
+                turns = display_rotation(stream)
+            elif job.get("rotation") not in (None, 0):
+                raise ValueError(f"rotation must be 'auto' or absent, got {job.get('rotation')!r}")
             last = -float("inf")
             for frame in container.decode(stream):
                 if frame.pts is None:
@@ -68,6 +88,8 @@ def run(job: dict) -> dict:
                 if window is not None and decoded > window[1]:
                     break
                 rgb = frame.to_ndarray(format="rgb24")
+                if turns:
+                    rgb = np.rot90(rgb, turns)
                 if box is not None:
                     x0, y0, w, h = box
                     rgb = rgb[y0:y0 + h, x0:x0 + w]
@@ -93,7 +115,8 @@ def run(job: dict) -> dict:
         return dict(out=str(out), status="no-frames")
     out.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(out, holistic=np.stack(rows).astype(np.float16), pose_visibility=np.stack(vis).astype(np.float16),
-                        times=np.array(times), frame_index=np.array(index, dtype=np.int64), size=np.array(size))
+                        times=np.array(times), frame_index=np.array(index, dtype=np.int64), size=np.array(size),
+                        rotation=np.array(90 * turns))
     return dict(out=str(out), status="written", frames=len(rows))
 
 

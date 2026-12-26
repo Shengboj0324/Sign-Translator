@@ -198,6 +198,14 @@ class Corpus:
         self.shards = [FSB.CachedShard.from_bytes(p) for p in payloads]
         self.entries: list[Entry] = []
         self.max_frames = data_cfg.get("max_frames", 768)
+        # v2 (DRAFT): "features": "v2" and the released-layout policy. v1 configs carry neither key and are unchanged.
+        self.version = data_cfg.get("features", "v1")
+        self.joints = int(data_cfg.get("joints", 21))
+        self.release_layout = data_cfg.get("release_layout", "as_is" if self.version == "v1" else "refuse")
+        if self.release_layout not in ("as_is", "refuse", "recover"):
+            raise ValueError(f"release_layout {self.release_layout!r}")
+        if self.release_layout == "recover" and self.joints > FSB.RELEASED_RECOVERABLE["right_hand"]:
+            raise ValueError("recovering the release keeps hand joints 0-6 only: set joints <= 7")
         self.dropped = dict(split=0, too_long=0, ctc_infeasible=0, hand_scarce=0, empty_prompt=0, chars_dropped=0)
         min_present = data_cfg.get("min_present_share", 0.25)
         for s, shard in enumerate(self.shards):
@@ -226,6 +234,8 @@ class Corpus:
 
     def landmarks(self, e: Entry):
         rec, pose, left, right = self.shards[e.shard].clip(e.clip)
+        if self.release_layout != "as_is":
+            pose, left, right = release_policy(pose, left, right, self.release_layout)
         return rec, pose, left, right, self.shards[e.shard].times(e.clip)
 
     def features(self, e: Entry, use_z: bool = False, rng=None, aug: dict | None = None, control: str | None = None,
@@ -235,14 +245,41 @@ class Corpus:
             pose, left, right, stretch = augment(pose, left, right, rec["width"], rec["height"], aug, rng)
         if control is not None:
             pose, left, right = apply_control(control, pose, left, right, rng or np.random.default_rng(0))
-        x, _ = FF.features(pose, left, right, rec["width"], rec["height"], rec["fps"], stretch=stretch, use_z=use_z,
-                           times=times)
+        if self.version == "v2":
+            x, _ = FF.features_v2(pose, left, right, rec["width"], rec["height"], rec["fps"], stretch=stretch,
+                                  times=times, joints=self.joints)
+        else:
+            x, _ = FF.features(pose, left, right, rec["width"], rec["height"], rec["fps"], stretch=stretch, use_z=use_z,
+                               times=times)
         return x[:self.max_frames]
+
+    def input_dim(self, use_z: bool = False) -> int:
+        return FF.feature_dim_v2(self.joints) if self.version == "v2" else FF.feature_dim(use_z)
 
     def present_frames(self, e: Entry) -> int:
         """Frames (at TARGET_FPS, unstretched) on which the spelling hand is present."""
         x = self.features(e)
-        return int(x[:, FF.feature_slices(False)["present"]].sum())
+        sl = FF.feature_slices_v2(self.joints) if self.version == "v2" else FF.feature_slices(False)
+        return int(x[:, sl["present"]].sum())
+
+
+def release_policy(pose, left, right, policy: str):
+    """FSboard's released layout (fsboard.py, "the released-layout defect"): ``refuse`` raises on it; ``recover``
+    rebuilds the surviving true points (pose 0-8, hand joints 0-6; the rest NaN). Clips already in the true layout
+    (our extractor: renders, G5, re-extracted video) pass unchanged under both."""
+    if policy == "refuse":
+        for a, what in ((pose, "pose"), (left, "left hand"), (right, "right hand")):
+            FSB.require_true_layout(a, what)
+        return pose, left, right
+    out = []
+    for a, n in ((pose, FSB.RELEASED_RECOVERABLE["pose"]), (left, 7), (right, 7)):
+        share = FSB.release_layout_share(a)
+        if share is not None and share > 0.99:
+            b = np.full_like(a, np.nan)
+            b[:, :n] = FSB.recover_released(a, n)
+            a = b
+        out.append(a)
+    return tuple(out)
 
 
 def encode_prompt(text):
@@ -275,6 +312,9 @@ def augment(pose, left, right, width, height, aug: dict, rng):
     pose, left, right = move(pose), move(left), move(right)
     for hand in (left, right):
         hand[..., :2] += rng.normal(0, aug["jitter"], size=hand[..., :2].shape).astype(np.float32)
+    if aug.get("hand_noise"):                     # v2: low-resolution extraction noise, in hand units (drawn per clip)
+        sd = float(rng.uniform(0, aug["hand_noise"]))
+        left, right = FF.hand_noise(left, sd, rng), FF.hand_noise(right, sd, rng)
     t = len(pose)
     for _ in range(int(rng.integers(0, aug["hand_drop_spans"] + 1))):
         n = int(rng.integers(1, aug["hand_drop_max_frames"] + 1))
@@ -349,6 +389,9 @@ class ClipDataset:
     def __getitem__(self, k):
         rng = np.random.default_rng((self.seed, self.epoch, k)) if self.aug is not None else None
         e = self.entries[k]
+        if rng is not None and rng.random() < self.aug.get("no_hand_negative_p", 0.):
+            # v2 (G3a): the clip with both hands removed must read as nothing (an empty CTC target: all blank)
+            return self.corpus.features(e, use_z=self.use_z, control="no_hand", rng=rng), []
         x = self.corpus.features(e, use_z=self.use_z, rng=rng, aug=self.aug)
         return x, e.ids
 
@@ -371,9 +414,9 @@ def loader(dataset, batches, workers: int):
 
 # ---- model use --------------------------------------------------------------------------------------------------------
 
-def build_model(model_cfg: dict, use_z: bool, max_frames: int):
+def build_model(model_cfg: dict, use_z: bool, max_frames: int, input_dim: int | None = None):
     from signtranslator.models import fingerspelling_ctc as M
-    cfg = M.CTCConfig(input_dim=FF.feature_dim(use_z), max_frames=max_frames, **model_cfg)
+    cfg = M.CTCConfig(input_dim=input_dim or FF.feature_dim(use_z), max_frames=max_frames, **model_cfg)
     return M.FingerspellingCTC(cfg)
 
 
@@ -610,7 +653,7 @@ def cmd_train(args) -> int:
 
     torch.manual_seed(tr["seed"])
     device = args.device
-    model = build_model(cfg["model"], use_z, d["max_frames"]).to(device)
+    model = build_model(cfg["model"], use_z, d["max_frames"], corpus.input_dim(use_z)).to(device)
     mean, std = fit_normaliser(corpus, train, use_z, 3000, tr["seed"])
     model.set_normaliser(mean, std)
     log(f"model parameters {M.parameter_count(model)}")
@@ -717,7 +760,7 @@ def cmd_smoke(args) -> int:
     if len(entries) < 4:
         raise SystemExit("ALERT too few usable clips for the smoke")
     torch.manual_seed(0)
-    model = build_model(sm["model"], use_z, d["max_frames"]).to(args.device)
+    model = build_model(sm["model"], use_z, d["max_frames"], corpus.input_dim(use_z)).to(args.device)
     mean, std = fit_normaliser(corpus, entries, use_z, len(entries), 0)
     model.set_normaliser(mean, std)
     opt = torch.optim.AdamW(model.parameters(), lr=sm["lr"])

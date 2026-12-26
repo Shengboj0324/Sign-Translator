@@ -1,0 +1,224 @@
+"""L1 v1 diagnosis helpers (scripts/fingerspelling_l1_diagnose.py) and the extractor's display-rotation option."""
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+from scripts import fingerspelling_l1_diagnose as DX
+from scripts import legacy_holistic_arrays as LH
+
+
+def points(frames=5, p=25, seed=0):
+    return np.random.default_rng(seed).uniform(-1, 1, size=(frames, p, 3)).astype(np.float32)
+
+
+def test_overlapping_windows_reproduces_the_release_defect():
+    a = points()
+    ow = DX.overlapping_windows(a)
+    flat = a.reshape(len(a), -1)
+    assert ow.shape == a.shape
+    np.testing.assert_array_equal(ow[..., 0], flat[:, :25])
+    np.testing.assert_array_equal(ow[..., 1], flat[:, 1:26])
+    np.testing.assert_array_equal(ow[..., 2], flat[:, 2:27])
+    # point 0 survives; every third "point" is a true joint; the rest are mixtures
+    np.testing.assert_array_equal(ow[:, 0], a[:, 0])
+    np.testing.assert_array_equal(ow[:, 3], a[:, 1])
+    assert not np.allclose(ow[:, 1], a[:, 1])
+
+
+def test_layout_check_separates_released_from_correct_layout():
+    a = points()
+    assert DX.layout_check(DX.overlapping_windows(a)) == 1.0
+    assert DX.layout_check(a) == 0.0
+    nan = np.full_like(a, np.nan)
+    assert DX.layout_check(nan) is None
+
+
+def test_pose_window_from_33_points_matches_25_point_cut():
+    a = points(p=33)
+    np.testing.assert_array_equal(DX.overlapping_windows(a, 25), DX.overlapping_windows(a[:, :25], 25)[:, :25])
+
+
+def test_recoverable_joints_inverts_the_defect_for_the_first_joints():
+    hand = points(p=21)
+    rel = DX.overlapping_windows(hand)
+    np.testing.assert_array_equal(DX.recoverable_joints(rel, 7), hand[:, :7])
+    with pytest.raises(ValueError):
+        DX.recoverable_joints(rel, 8)          # joint 7 needs F[21..23]; F[23] is not released
+    pose = points(p=33)
+    np.testing.assert_array_equal(DX.recoverable_joints(DX.overlapping_windows(pose, 25), 9), pose[:, :9])
+
+
+def test_align_frames_pairs_within_tolerance_only():
+    t_rel = np.array([0.0333, 0.0667, 0.1, 0.5])
+    t_ours = np.arange(0, 0.2, 1 / 30)
+    ia, ib = DX.align_frames(t_rel, t_ours)
+    assert list(ia) == [0, 1, 2]
+    np.testing.assert_allclose(t_ours[ib], t_rel[:3], atol=1 / 60)
+
+
+class _Stream:
+    def __init__(self, angle):
+        self.side_data = {} if angle is None else {"DISPLAYMATRIX": angle}
+
+
+@pytest.mark.parametrize("angle,turns", [(None, 0), (0.0, 0), (90.0, 1), (-90.0, 3), (180.0, 2), (270.0, 3)])
+def test_display_rotation_quarter_turns(angle, turns):
+    assert LH.display_rotation(_Stream(angle)) == turns
+
+
+def test_display_rotation_refuses_odd_angles():
+    with pytest.raises(ValueError):
+        LH.display_rotation(_Stream(45.0))
+
+
+def test_quarter_turn_matches_the_measured_fsboard_orientation():
+    """A landscape frame stored with DISPLAYMATRIX 90 becomes portrait after one counter-clockwise turn (checked on a
+    dev-signer video: the nose sits above the shoulders only with k=1)."""
+    frame = np.zeros((1836, 3264, 3), dtype=np.uint8)
+    frame[0, -1] = 255                              # stored top-right corner
+    out = np.rot90(frame, LH.display_rotation(_Stream(90.0)))
+    assert out.shape == (3264, 1836, 3)
+    assert out[0, 0, 0] == 255                      # becomes the displayed top-left
+
+
+# ---- the data-layer guard and v2 features (DRAFT) -------------------------------------------------------------------
+
+from signtranslator.data_engineering import fingerspelling_features as FF  # noqa: E402
+from signtranslator.data_engineering import fsboard as FSB  # noqa: E402
+from tests.test_fingerspelling_l1 import W, H, normalise, scene  # noqa: E402
+
+
+def face_scene(seed=0, frames=12):
+    pose, spell, other = scene(frames=frames, seed=seed)
+    pose[:, 7, :2] = (610, 690)          # ears either side of the nose (540, 700)
+    pose[:, 8, :2] = (470, 690)
+    return pose, spell, other
+
+
+def v2(pose, left, right, width=W, height=H, **kw):
+    return FF.features_v2(pose, left, right, width, height, fps=30., **kw)
+
+
+def test_require_true_layout_refuses_the_release_and_accepts_true_points():
+    a = points(p=21)
+    FSB.require_true_layout(a, "ours")
+    with pytest.raises(ValueError, match="overlapping-window"):
+        FSB.require_true_layout(FSB.released_windows(a), "released")
+
+
+def test_v2_shape_zero_without_hand_and_no_arm_dependence():
+    p, l, r = normalise(*face_scene())
+    x, info = v2(p, l, r)
+    assert x.shape == (12, FF.feature_dim_v2()) == (12, 89) and np.isfinite(x).all()
+    assert info["slot"] == "right" and not info["mirrored"]
+    # moving the arm (pose 11-24) changes nothing: v2 has no arm features
+    q = p.copy()
+    q[:, 11:] += 0.05
+    np.testing.assert_array_equal(v2(q, l, r)[0], x)
+    # no hand at all: every feature is 0 (a constant input)
+    nl, nr = np.full_like(l, np.nan), np.full_like(r, np.nan)
+    assert not v2(p, nl, nr)[0].any()
+
+
+def test_v2_mirror_invariance_and_left_handed_signer():
+    p, l, r = normalise(*face_scene(seed=1))
+    x0, i0 = v2(p, l, r)
+    x1, i1 = v2(*FF.mirror_inputs(p, l, r))
+    assert i1["mirrored"] and not i0["mirrored"]
+    np.testing.assert_allclose(x1, x0, atol=1e-5)
+    q, m, n = p.copy(), l.copy(), r.copy()                      # mirrored image, labels kept
+    for a in (q, m, n):
+        a[..., 0] = 1 - a[..., 0]
+    np.testing.assert_allclose(v2(q, m, n)[0], x0, atol=1e-5)
+
+
+def test_v2_canvas_translation_and_scale_invariance():
+    pose, spell, other = face_scene(seed=3)
+    x0, _ = v2(*normalise(pose, spell, other))
+    shift = np.array([150., -80., 0.])
+    x1, _ = v2(*normalise(pose + shift, spell + shift, other + shift, width=1536, height=1536), width=1536, height=1536)
+    np.testing.assert_allclose(x1, x0, atol=1e-4)
+    x2, _ = v2(*normalise(pose * 0.6, spell * 0.6, other * 0.6))
+    np.testing.assert_allclose(x2, x0, atol=1e-4)
+
+
+def test_v2_recovered_release_equals_true_points_on_the_same_joints():
+    """The fallback route: FSboard's release, recovered to joints 0-6 and pose 0-8, gives the same 7-joint features as
+    correctly laid-out landmarks of the same frames (so a 7-joint model reads both domains alike)."""
+    p, l, r = normalise(*face_scene(seed=6))
+    rel = [FSB.released_windows(a, n) for a, n in ((p, 25), (l, 21), (r, 21))]
+    rp = np.full_like(p, np.nan)
+    rp[:, :9] = FSB.recover_released(rel[0], 9)
+    rl = np.full((len(l), 7, 3), np.nan, dtype=np.float32)
+    rr = FSB.recover_released(rel[2], 7)
+    x_true, _ = v2(p, l[:, :7], r[:, :7], joints=7)
+    x_rec, _ = v2(rp, rl, rr, joints=7)
+    assert x_true.shape[1] == FF.feature_dim_v2(7) == 33
+    np.testing.assert_allclose(x_rec, x_true, atol=1e-5)
+
+
+def test_hand_noise_scales_with_hand_size_and_keeps_gaps():
+    rng = np.random.default_rng(0)
+    p, l, r = normalise(*face_scene(seed=7))
+    r[3] = np.nan
+    noisy = FF.hand_noise(r, 0.1, rng)
+    assert np.isnan(noisy[3]).all() and np.isfinite(noisy[0]).all()
+    d = np.abs(noisy[[0, 1, 2]] - r[[0, 1, 2]])[..., :2]
+    size = np.median(np.linalg.norm(r[:, 5, :2] - r[:, 0, :2], axis=1)[np.isfinite(r[:, 0, 0])])
+    assert 0.02 * size < d.mean() < 0.2 * size
+    np.testing.assert_array_equal(FF.hand_noise(r, 0., rng), r)
+
+
+# ---- trainer integration of the v2 draft --------------------------------------------------------------------------
+
+from scripts import fingerspelling_l1 as L1  # noqa: E402
+from tests.test_fingerspelling_l1 import synthetic_clip  # noqa: E402
+
+V2_DATA = dict(max_frames=768, min_present_share=0.25, features="v2")
+
+
+def released_shard(n=6):
+    clips = []
+    for k in range(n):
+        c = synthetic_clip(k, 40 + k)
+        c.pose[:, 7, :2], c.pose[:, 8, :2] = (610 / W, 690 / H), (470 / W, 690 / H)
+        c.pose = FSB.released_windows(c.pose, 25)
+        c.left, c.right = FSB.released_windows(c.left), FSB.released_windows(c.right)
+        clips.append(c)
+    return FSB.pack_clips(clips, "daun_v3-train.arrow-00000-of-00001", "synthetic")
+
+
+def test_v2_corpus_refuses_the_released_layout_by_default():
+    corpus = L1.Corpus([released_shard()], {"train", "dev"}, V2_DATA)
+    with pytest.raises(ValueError, match="overlapping-window"):
+        corpus.features(corpus.entries[0])
+
+
+def test_v2_corpus_recovers_seven_joints_when_asked():
+    with pytest.raises(ValueError):
+        L1.Corpus([released_shard()], {"train", "dev"}, dict(V2_DATA, release_layout="recover"))
+    corpus = L1.Corpus([released_shard()], {"train", "dev"}, dict(V2_DATA, release_layout="recover", joints=7))
+    x = corpus.features(corpus.entries[0])
+    assert x.shape[1] == corpus.input_dim() == 33 and np.isfinite(x).all() and x[:, 14 + 2].any()
+
+
+def test_v1_config_is_unchanged():
+    corpus = L1.Corpus([released_shard()], {"train", "dev"}, dict(max_frames=768, min_present_share=0.25))
+    assert corpus.version == "v1" and corpus.release_layout == "as_is" and corpus.input_dim() == 97
+    assert corpus.features(corpus.entries[0]).shape[1] == 97
+
+
+def test_no_hand_negatives_have_empty_targets_and_constant_input():
+    corpus = L1.Corpus([released_shard()], {"train", "dev"}, dict(V2_DATA, release_layout="recover", joints=7))
+    aug = dict(p=0., no_hand_negative_p=1.0)
+    data = L1.ClipDataset(corpus, corpus.entries, False, aug, 0)
+    x, ids = data[0]
+    assert ids == [] and not x.any()
+    data = L1.ClipDataset(corpus, corpus.entries, False, dict(p=0., no_hand_negative_p=0.), 0)
+    assert data[0][1] == corpus.entries[0].ids
+    # an empty target is a valid CTC item (all blank): finite loss
+    import torch
+    from signtranslator.models import fingerspelling_ctc as M
+    lp = torch.log_softmax(torch.randn(1, 10, M.VOCAB), -1)
+    assert torch.isfinite(M.ctc_loss(lp, torch.tensor([10]), [[]]))

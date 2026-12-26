@@ -426,6 +426,60 @@ def summarise(records, charset: Mapping[str, int] | None = None) -> dict:
                 if records else 0.)
 
 
+# ---- the released-layout defect (measured 2026-12-26; reports/fingerspelling_l1_v2_diagnosis.md) -------------------
+#
+# In every released FSboard landmark checked (all 180 train shards of both studies: 24.0M pose frames and 21.6M hand
+# frames), the per-frame ``x_<part>``, ``y_<part>`` and ``z_<part>`` lists are three overlapping windows of ONE
+# interleaved row F = [x0, y0, z0, x1, y1, z1, ...]: x = F[0:n], y = F[1:n+1], z = F[2:n+2] (n = 25 pose or 21 hand
+# values). Only F[0 : n+2] survives: pose points 0-8 (nose, eyes, ears; no shoulder, arm or wrist) and hand joints 0-6
+# (wrist, thumb 1-4, index MCP 5 and PIP 6) plus x, y of joint 7. Running legacy Holistic on the dev-signer videos
+# (display rotation applied) and cutting its rows the same way reproduces the released values (median |difference|
+# 0.005 in normalised units); the uncut rows do not. Read as (T, n, 3) points, released "point" j is (F[j], F[j+1],
+# F[j+2]): a true joint only when j is a multiple of 3. A model trained on the release (L1 v1) learns that mixture.
+
+RELEASED_RECOVERABLE = {"pose": 9, "left_hand": 7, "right_hand": 7}
+
+
+def released_windows(points: np.ndarray, n: int | None = None) -> np.ndarray:
+    """The released layout from correctly laid-out (T, P, 3) points (a test aid and a bug-compatible view)."""
+    a = np.asarray(points, dtype=np.float32)
+    n = n or a.shape[1]
+    flat = a.reshape(len(a), -1)
+    if flat.shape[1] < n + 2:
+        raise ValueError("too few points for the window")
+    return np.stack([flat[:, 0:n], flat[:, 1:n + 1], flat[:, 2:n + 2]], axis=-1)
+
+
+def release_layout_share(points: np.ndarray) -> float | None:
+    """Share of present frames of a (T, P, 3) array whose y[j] == x[j+1] and z[j] == x[j+2] for every j: 1.0 for the
+    released layout, about 0 for correct landmarks, None without a present frame."""
+    a = np.asarray(points)
+    a = a[np.isfinite(a).all(axis=(1, 2))]
+    if not len(a):
+        return None
+    return float(((a[:, :-1, 1] == a[:, 1:, 0]).all(1) & (a[:, :-2, 2] == a[:, 2:, 0]).all(1)).mean())
+
+
+def recover_released(points: np.ndarray, joints: int) -> np.ndarray:
+    """True joints 0..joints-1 from a released (T, n, 3) array: F[i] = x[i] (i < n), F[n] = y[n-1], F[n+1] = z[n-1];
+    joint j = F[3j : 3j+3]. Raises when a joint is not in the release (3 * joints > n + 2)."""
+    r = np.asarray(points, dtype=np.float32)
+    n = r.shape[1]
+    if 3 * joints > n + 2:
+        raise ValueError(f"joint {joints - 1} is not in the release (only {(n + 2) // 3} joints survive)")
+    flat = np.concatenate([r[:, :, 0], r[:, -1:, 1], r[:, -1:, 2]], axis=1)
+    return flat[:, :3 * joints].reshape(len(r), joints, 3)
+
+
+def require_true_layout(points: np.ndarray, what: str, limit: float = 0.01) -> None:
+    """Refuse landmarks in the released (defective) layout: training or reading on them needs an explicit recovery."""
+    share = release_layout_share(points)
+    if share is not None and share > limit:
+        raise ValueError(f"{what}: {share:.0%} of present frames are in FSboard's released overlapping-window layout; "
+                         "recover joints with recover_released() or use correctly laid-out landmarks")
+
+
 __all__ = ["FSBOARD_PREFIX", "CACHE_VERSION", "STUDIES", "ATTRIBUTION", "signer_key", "record_key", "read_index", "Clip", "CachedShard", "decode_example", "iter_shard",
            "parse_shard_name", "assign_split", "is_dev_signer", "check_signer_disjoint", "cache_key", "source_key",
-           "pack_clips", "put_once", "summarise", "sequence_example_class", "clip_ident"]
+           "pack_clips", "put_once", "summarise", "sequence_example_class", "clip_ident", "RELEASED_RECOVERABLE",
+           "released_windows", "release_layout_share", "recover_released", "require_true_layout"]
