@@ -644,10 +644,12 @@ the pinned timing floor and cap verdict, and under the plan pinned in the code, 
 union, the RC0 and words it was read against, R+P's selection, timing constants and "no NMM" are the configuration's; no
 void marker may stand under the read's `void/`. Only those identity, void, adoption, outcome, component and plan fields
 are read, never a score. The code that makes R+P's words and frames must also be byte for byte the code the read ran
-(`MP_CODE_SHA256`: `meaning_pack.py`, `vocabulary_expansion.py`, `compositional.py`, `meaning_trace.py`,
-`meaning_pack_read.py`, `timed_vocabulary.py` and `timing_floor_cap.py` at the read's declaring commit `9db0ac7`, whose code
-digest is the verdict's); an edit switches candidate v4 off and `rc0` falls back to candidate v3, visibly. A committed
-golden (`reports/rc0_candidate_v4_golden.json`: per stored sentence, its id and a hash of the words and frames the read
+(`configs/rc0/candidate_v4_code_pins.json`, pinned by SHA-256 in the code: every repo file a fresh process loads while
+the entry point makes R+P's words and frames, 177 files including the mapping, the read's selection and timing, the meaning
+trace, the NMM layer's opener list and the proper-noun detector, each hashed at the read's declaring commit `9db0ac7`, whose
+code digest is the verdict's). The files are read as bytes before any of them is imported, so an edited or broken file
+switches candidate v4 off and `rc0` falls back to candidate v3, visibly, rather than stopping. Tests recompute the import
+closure (it must equal the pinned set) and every hash from the commit. A committed golden (`reports/rc0_candidate_v4_golden.json`: per stored sentence, its id and a hash of the words and frames the read
 measured for R+P; no text) was reproduced on all 1,803 sentences through the entry point's own plan path on the pinned
 code (`reports/rc0_candidate_v4_golden_verify.json`), and a test holds that verification to the pinned code. All three stored verdicts adopt their form, so `rc0` runs candidate v4. **The fallback chain:** if
 the meaning pack check fails but candidate v3's holds, `rc0` runs candidate v3; if the timing floor and cap check fails

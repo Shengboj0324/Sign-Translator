@@ -671,34 +671,117 @@ def test_the_reproduction_check_pins_its_stored_objects_and_passed():
 
 # ---- the mapping code pin and the golden ------------------------------------------------------------------------------
 
-def test_the_mapping_code_is_the_code_the_read_ran(tmp_path):
-    import scripts.meaning_pack_read as MPR
-    assert rc.mpack_code_misses() == [] and rc.MP_CODE_COMMIT == "9db0ac7"
-    assert {"signtranslator/generation/meaning_pack.py", "signtranslator/generation/vocabulary_expansion.py",
-            "scripts/meaning_pack_read.py"} <= set(rc.MP_CODE_SHA256) and all(rc._sha(x) for x in rc.MP_CODE_SHA256.values())
-    assert Path(MPR.__file__).resolve() == ROOT / "scripts" / "meaning_pack_read.py"
-    # an edited or missing file is a miss
-    for rel in rc.MP_CODE_SHA256:
-        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
-        (tmp_path / rel).write_bytes((ROOT / rel).read_bytes())
-    assert rc.mpack_code_misses(tmp_path) == []
-    mp = tmp_path / "signtranslator/generation/meaning_pack.py"
-    mp.write_bytes(mp.read_bytes().replace(b'INTERVENING_ADVERBS = frozenset("""really', b'INTERVENING_ADVERBS = frozenset("""'))
-    (tmp_path / "scripts/meaning_pack_read.py").unlink()
-    assert rc.mpack_code_misses(tmp_path) == ["signtranslator/generation/meaning_pack.py", "scripts/meaning_pack_read.py"]
+#: the files an independent review found the plan path loads (a hand-listed pin missed them): the closure must hold them
+REVIEW_FILES = ("scripts/round15_compose_eval.py", "scripts/modality_read.py", "scripts/round15_stage2.py",
+                "signtranslator/generation/compositional_grammar.py", "signtranslator/generation/composition_v2.py",
+                "scripts/timed_vocab_read.py", "scripts/timing_floor_cap_read.py", "signtranslator/planning/proper_nouns.py",
+                "signtranslator/grammar/nmm_layer.py", "signtranslator/generation/meaning_pack.py",
+                "signtranslator/generation/vocabulary_expansion.py", "signtranslator/planning/meaning_trace.py",
+                "scripts/meaning_pack_read.py", "signtranslator/generation/timed_vocabulary.py",
+                "signtranslator/generation/timing_floor_cap.py", "signtranslator/generation/compositional.py")
 
 
-def test_an_edited_mapping_switches_v4_off_and_rc0_falls_back_to_v3_visibly(t4, monkeypatch, capsys):
-    monkeypatch.setattr(rc, "MP_CODE_SHA256", dict(rc.MP_CODE_SHA256, **{"signtranslator/generation/meaning_pack.py": "0" * 64}))
+def code_copy(root: Path) -> Path:
+    """A copy of every pinned file under ``root``."""
+    for rel in rc.mpack_code_pins():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_bytes((ROOT / rel).read_bytes())
+    return root
+
+
+def drop_so_opener(root: Path) -> None:
+    """The review's demonstration: "so" no longer an NMM-layer opener changes "So may I come in?" from COME IN to
+    MAYBE COME IN."""
+    f = root / "signtranslator/grammar/nmm_layer.py"
+    text = f.read_text()
+    assert 'OPENERS = frozenset({"so", ' in text
+    f.write_text(text.replace('OPENERS = frozenset({"so", ', 'OPENERS = frozenset({', 1))
+
+
+def test_the_plan_paths_code_is_the_code_the_read_ran(tmp_path):
+    pins = rc.mpack_code_pins()
+    assert rc.mpack_code_misses() == [] and rc.MP_CODE_COMMIT == "9db0ac7" and len(pins) == 177
+    assert hashlib.sha256(rc.MP_CODE_PINS.read_bytes()).hexdigest() == rc.MP_CODE_PINS_SHA256
+    assert set(REVIEW_FILES) <= set(pins) and all(rc._sha(x) for x in pins.values()) and "scripts/rc_translate.py" not in pins
+    # a copy is clean; an edited opener list, a broken mapping or a missing file is a miss (bytes only: nothing imported)
+    root = code_copy(tmp_path / "code")
+    assert rc.mpack_code_misses(root) == []
+    drop_so_opener(root)
+    assert rc.mpack_code_misses(root) == ["signtranslator/grammar/nmm_layer.py"]
+    (root / "signtranslator/generation/meaning_pack.py").write_text("def broken(:\n")
+    (root / "scripts/meaning_pack_read.py").unlink()
+    assert sorted(rc.mpack_code_misses(root)) == ["scripts/meaning_pack_read.py", "signtranslator/generation/meaning_pack.py",
+                                                 "signtranslator/grammar/nmm_layer.py"]
+
+
+def test_the_pins_file_is_itself_pinned(tmp_path, monkeypatch):
+    edited = tmp_path / "pins.json"
+    edited.write_bytes(rc.MP_CODE_PINS.read_bytes().replace(b'"commit": "9db0ac7"', b'"commit": "9db0ac8"'))
+    monkeypatch.setattr(rc, "MP_CODE_PINS", edited)
+    with pytest.raises(ValueError, match="MP_CODE_PINS_SHA256"):
+        rc.mpack_code_pins()
+    assert rc.mpack_code_misses() == ["pins.json (not the code pins pinned in code (MP_CODE_PINS_SHA256))"]
+    monkeypatch.setattr(rc, "MP_CODE_PINS", tmp_path / "absent.json")
+    assert rc.mpack_code_misses()[0].startswith("absent.json (")
+
+
+def git_show(rel: str) -> bytes | None:
+    import subprocess
+    try:
+        out = subprocess.run(["git", "-C", str(ROOT), "show", f"{rc.MP_CODE_COMMIT}:{rel}"], capture_output=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return out.stdout if out.returncode == 0 else None
+
+
+def test_every_pinned_hash_is_the_files_hash_at_the_reads_commit():
+    """Recomputed from ``git show 9db0ac7:<file>``: a re-pin (with a hand-edited verification) cannot pass."""
+    import shutil
+    import subprocess
+    if shutil.which("git") is None or subprocess.run(["git", "-C", str(ROOT), "cat-file", "-e", f"{rc.MP_CODE_COMMIT}^{{commit}}"],
+                                                     capture_output=True).returncode != 0:
+        pytest.skip(f"git or commit {rc.MP_CODE_COMMIT} not available here")
+    pins = rc.mpack_code_pins()
+    wrong = [rel for rel, sha in pins.items() if (lambda b: b is None or hashlib.sha256(b).hexdigest() != sha)(git_show(rel))]
+    assert wrong == []
+
+
+def test_the_pinned_files_are_the_plan_paths_import_closure(t4):
+    """The closure computed now (a fresh process running candidate v4's plan path on ``MP_CLOSURE_TEXTS`` with the world's
+    candidate v4 bundle) is exactly the pinned set: a new import cannot escape the pin."""
+    _, rec = run(t4, TEXT, "closure", "--sample-id", SID)
+    got = rc.mpack_code_closure(Path(rec["bundle"]["path"]), t4["v4path"])
+    assert set(got) == set(rc.mpack_code_pins()), (sorted(set(got) - set(rc.mpack_code_pins())), sorted(set(rc.mpack_code_pins()) - set(got)))
+
+
+def test_an_edited_nmm_opener_switches_v4_off_and_rc0_falls_back_to_v3_visibly(t4, tmp_path, monkeypatch, capsys):
+    root = code_copy(tmp_path / "code")
+    drop_so_opener(root)
+    monkeypatch.setattr(rc, "MP_CODE_ROOT", root)
     s = rc.mpack_switch(rc.open_store(spec(t4), t4["tmp"] / "wc"), t4["v4"], spec(t4))
     assert s["on"] is False and s["tstar"]["on"] is True and "the mapping code is not the code the meaning pack read ran" in s["reason"]
-    assert "meaning_pack.py" in s["reason"] and s["sha256"] is None               # refused before the verdict is read
-    _, rec = run(t4, TEXT, "edited-mapping", "--sample-id", SID)
+    assert "nmm_layer.py" in s["reason"] and s["sha256"] is None               # refused before the verdict is read
+    _, rec = run(t4, TEXT, "edited-opener", "--sample-id", SID)
     assert rec["form"].startswith(f"{t4['v3']['name']} (FALLBACK: the mapping code is not the code the meaning pack read ran")
     assert rec["config"]["fallback"]["to"] == t4["v3"]["name"] and "meaning_pack" not in rec
     assert "Falling back to RC0 candidate v3" in capsys.readouterr().err
     with pytest.raises(SystemExit, match="--require-switch: .* the mapping code"):
-        run(t4, TEXT, "edited-mapping-req", "--require-switch")
+        run(t4, TEXT, "edited-opener-req", "--require-switch")
+
+
+def test_a_broken_meaning_pack_falls_back_to_v3_instead_of_crashing(t4, tmp_path, monkeypatch, capsys):
+    """A SyntaxError in meaning_pack.py: the bytes differ, so candidate v4 is off before anything of P's code is imported;
+    rc0 runs candidate v3, which imports none of it (any import of it here raises)."""
+    import sys
+    root = code_copy(tmp_path / "code")
+    (root / "signtranslator/generation/meaning_pack.py").write_text("def broken(:\n")
+    monkeypatch.setattr(rc, "MP_CODE_ROOT", root)
+    for name in ("signtranslator.generation.meaning_pack", "meaning_pack_read", "scripts.meaning_pack_read"):
+        monkeypatch.setitem(sys.modules, name, None)                              # importing it raises ImportError
+    _, rec = run(t4, TEXT, "broken-pack", "--sample-id", SID)
+    assert rec["form"].startswith(f"{t4['v3']['name']} (FALLBACK: the mapping code is not") and "meaning_pack.py" in rec["form"]
+    assert rec["timing_floor_cap"]["checked_against"] == "timing_floor_cap_read.compose_at"
+    assert "Falling back to RC0 candidate v3" in capsys.readouterr().err
 
 
 GOLDEN = ROOT / "reports" / "rc0_candidate_v4_golden.json"
@@ -719,11 +802,11 @@ def test_the_golden_holds_ids_and_hashes_of_every_stored_sentence():
 def test_v4s_plan_path_reproduced_the_golden_of_every_stored_sentence_on_the_pinned_code():
     """``rc0_candidate_v4_check.py golden-verify`` re-planned the read's 1,803 stored sentences through candidate v4's plan
     path (R2 needed; this suite runs without R2 credentials, tests/conftest.py) and found the words and frames the read
-    measured for R+P on every one, running exactly the code pinned now (``MP_CODE_SHA256``). Re-pinning edited mapping code
+    measured for R+P on every one, running exactly the code pinned now (``MP_CODE_PINS``). Re-pinning edited mapping code
     without a new verification fails here; an edit without re-pinning switches v4 off at run time."""
     g = json.loads(GOLDEN.read_text())
     v = json.loads((ROOT / "reports" / "rc0_candidate_v4_golden_verify.json").read_text())
     assert v["passed"] is True and v["same_ids"] is True and v["differ"] == [] and v["sentences"] == v["identical"] == 1803
     assert v["golden_sha256"] == hashlib.sha256(GOLDEN.read_bytes()).hexdigest() and v["golden_rows_sha256"] == g["rows_sha256"]
     assert v["recomputed_rows_sha256"] == g["rows_sha256"]
-    assert v["code_sha256"] == rc.MP_CODE_SHA256 and v["code_pinned"] is True
+    assert v["code_sha256"] == rc.mpack_code_pins() and v["code_pinned"] is True and v["code_pins_sha256"] == rc.MP_CODE_PINS_SHA256

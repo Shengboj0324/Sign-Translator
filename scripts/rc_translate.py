@@ -139,7 +139,8 @@ the declared rule's, not void, ``adopted`` true, decision ``["R+P", "R"]``, comp
 lets R+P join, base timing T* under the pinned T* verdict, under the pinned plan (``MP_PLAN_*``) whose base, finger filter,
 gates, RC0, words, selection, timing constants and "no NMM" are this configuration's; only identity, void, adopted, outcome,
 component and plan fields are read, never a score. The mapping and timing code must be byte for byte the code the read ran
-(``MP_CODE_SHA256``: seven files at the declaring commit 9db0ac7, whose code digest is the verdict's), or the switch is off.
+(``MP_CODE_PINS``: the plan path's computed import closure, 177 files, at the declaring commit 9db0ac7, whose code
+digest is the verdict's), checked before anything of it is imported, or the switch is off.
 The file is pinned by ``CANDIDATE_V4_CONFIG_SHA256``. **Fallback
 chain**, each step printed and named on the output line and in the record: the meaning pack switch off but T*'s on ->
 candidate v3; T*'s off too but the timed one on -> candidate v2; all off -> the official configuration with the meaning
@@ -296,21 +297,17 @@ MP_GATE_V2_SHA256 = "d607ff8d572000b40988e6ac3bd65d4ebd25b771a66e6ec9201f7718d4d
 MP_GATE_V2_KIND = "vocab-gate-v2"
 #: the union's canonical SHA-256, as the read's plan records it (gates.union_fix_targets_sha256)
 MP_UNION_SHA256 = "1c28a9ea66f86b2bee47581884462bf0ceadd65555bee6ca0119ae182dbe26aa"
-#: the code R+P's words and frames come from, as the meaning pack read ran it: each file's SHA-256 at the declaring commit
-#: 9db0ac7, whose code digest is the verdict's (e3d44a64...). The mapping (pack_selection, map_inability, map_modality,
-#: expanded_selection), the tokens and items it reads (meaning_trace), the selection and timing the read wraps around it
-#: (meaning_pack_read) and the timing rules (V_t, T*). Any edit switches candidate v4 off, visibly (``mpack_switch``):
-#: an edited mapping would make plans the read never measured. A deliberate change needs a new declared read and new pins.
-MP_CODE_SHA256 = {
-    "signtranslator/generation/meaning_pack.py": "7a2e0db4b7d0182a2bca4b782b07d0ed33d778f897d8079dfdd007ef3cad1162",
-    "signtranslator/generation/vocabulary_expansion.py": "80151c32b32cb3a67c739e70d9bcde599959870765fc64f269fae8dd0203684d",
-    "signtranslator/generation/compositional.py": "d72bf32423810ceec41893a9de19c2662ce330b70e5aa5be4489b7043613ea7b",
-    "signtranslator/planning/meaning_trace.py": "6ac1a7e187b743740754fde02e02ece1101775932e4cfd36a571e070f54437bd",
-    "scripts/meaning_pack_read.py": "05151e10d6f6a6dd5dfefecbbd4544a71fc2dd70dd30a535c2cd612645e88735",
-    "signtranslator/generation/timed_vocabulary.py": "569ce58eb7f029a74916eb9d54dfc29c34b7b75e81154dbe5fba896329240539",
-    "signtranslator/generation/timing_floor_cap.py": "7aecd774e1c5e2cf59a8897fda51d04ed20ffb4b1a7bf9dbb88768bcca71ae3b",
-}
+#: the code R+P's words and frames come from, as the meaning pack read ran it: every repo file a fresh process loads while
+#: candidate v4's plan path runs (``mpack_code_closure``: the mapping, the read's selection and timing, the T* read's timing,
+#: the meaning trace, the NMM layer's openers, the proper-noun detector, the package's own imports), each file's SHA-256
+#: at the read's declaring commit 9db0ac7, whose code digest is the verdict's (e3d44a64...). The list is
+#: ``MP_CODE_PINS`` (177 files), itself pinned by SHA-256. Any difference switches candidate v4 off, visibly
+#: (``mpack_switch``): an edited file could make plans the read never measured. A change needs a new declared read.
+MP_CODE_PINS = ROOT / "configs" / "rc0" / "candidate_v4_code_pins.json"
+MP_CODE_PINS_SHA256 = "5f0b763a1dae0a563f408a1c40990e578813c90b78134395cf7640d95dc78149"
 MP_CODE_COMMIT = "9db0ac7"
+#: where ``mpack_switch`` reads the pinned files (the repository)
+MP_CODE_ROOT = ROOT
 #: the stores the switch may read the verdict from (``--store``): R2 only, never a local directory or a cached copy
 SWITCH_STORES = ("r2",)
 CONSENSUS_BODY = (0, 1, 2, 3, 4, 5, 6, 27)                     # scripts/phase3/lever23.py: arm chain, each hand's wrist point
@@ -581,13 +578,11 @@ def mpack_component_errors(c: dict) -> list[str]:
 
 
 def mpack_code_errors(c: dict) -> list[str]:
-    """Candidate v4's P pins against the code here: the pack's components exist in ``meaning_pack``, the verdict, the plan
-    and gate v2 are the ones pinned in code (``MP_*``), and the base candidate is candidate v3 as pinned
-    (``CANDIDATE_V3_CONFIG_SHA256``)."""
-    from signtranslator.generation import meaning_pack as MP
+    """Candidate v4's P pins against the code here: the verdict, the plan and gate v2 are the ones pinned in code
+    (``MP_*``), and the base candidate is candidate v3 as pinned (``CANDIDATE_V3_CONFIG_SHA256``). Nothing of the meaning
+    pack is imported here: its code is checked as bytes (``mpack_code_misses``) when the switch is read, so a broken file
+    switches candidate v4 off instead of stopping the run (tests hold ``MP_ON`` and ``MP_OFF`` to the module's components)."""
     m, errors = c["meaning_pack"], []
-    if set(MP_ON) | set(MP_OFF) != set(MP.COMPONENTS):
-        errors.append(f"meaning_pack: the module's components are {list(MP.COMPONENTS)}, not {list(MP_ON + MP_OFF)}")
     v = m["verdict"]
     want = dict(key=MP_VERDICT_KEY, sha256=MP_VERDICT_SHA256, kind=MP_VERDICT_KIND, declared_rule_sha256=MP_RULE_SHA256,
                 decision=list(MP_DECISION))
@@ -1018,8 +1013,8 @@ def mpack_switch(store, config: dict, store_spec: str = "r2") -> dict:
     gates and their union, the base timing, R+P's selection and the timing constants, no NMM, not a smoke); no score is read,
     returned or printed. On only if: the configuration is the pinned candidate v4 (``CANDIDATE_V4_CONFIG_SHA256``) naming
     the verdict pinned in code; the store is R2 (``SWITCH_STORES``), read straight (never a cached copy); candidate v3
-    (``CANDIDATE_V3``) loads and its switch is on; the mapping and timing code is byte for byte the code the read ran
-    (``MP_CODE_SHA256``); no void marker stands under the meaning pack read's ``void/``; the
+    (``CANDIDATE_V3``) loads and its switch is on; the plan path's code is byte for byte the code the read ran
+    (``MP_CODE_PINS``, read as bytes before any of it is imported); no void marker stands under the meaning pack read's ``void/``; the
     verdict's SHA-256 is ``MP_VERDICT_SHA256``; it is the declared read's, not void, adopted, with decision ``MP_DECISION``,
     components ``MP_ON``, an outcome opening with ``MP_OUTCOME``, base timing T* under the pinned T* verdict; and the plan it
     names is the pinned plan, whose form is this configuration's. Returns ``{on, reason, key, sha256, store, decision,
@@ -1035,18 +1030,18 @@ def mpack_switch(store, config: dict, store_spec: str = "r2") -> dict:
         return dict(out, reason="the configuration does not name the meaning pack verdict pinned in code")
     if str(store_spec) not in SWITCH_STORES:
         return dict(out, reason=f"the switch reads the verdicts only from {list(SWITCH_STORES)}, not --store {store_spec}")
+    changed = mpack_code_misses()                   # bytes only, before anything of P's code is imported
     try:
         v3, _ = load_config(CANDIDATE_V3, allow_candidate=True)
     except SystemExit as e:
         return dict(out, reason=f"candidate v3, the form P is built on, does not load: {e}")
     tstar = tstar_switch(store, v3, store_spec)
     out["tstar"] = tstar
+    if changed:
+        return dict(out, reason=f"the mapping code is not the code the meaning pack read ran (MP_CODE_PINS, {MP_CODE_COMMIT}): "
+                                f"{changed[:5]}{' and more' if len(changed) > 5 else ''} differ")
     if not tstar["on"]:
         return dict(out, reason=f"candidate v3's switch is off: {tstar['reason']}")
-    changed = mpack_code_misses()
-    if changed:
-        return dict(out, reason=f"the mapping code is not the code the meaning pack read ran (MP_CODE_SHA256, {MP_CODE_COMMIT}): "
-                                f"{changed} differ")
     store = getattr(store, "inner", store)          # never a cached copy: the stored object itself
     prefix = key.rsplit("/", 1)[0]
     if store.list(f"{prefix}/void/"):
@@ -1115,10 +1110,70 @@ def mpack_switch(store, config: dict, store_spec: str = "r2") -> dict:
                                      "B+F+Vt, B+F+Vt* and R+P (the modality mapping with its CANNOT fallback)")
 
 
-def mpack_code_misses(root: Path = ROOT) -> list[str]:
-    """The files of ``MP_CODE_SHA256`` whose bytes here are not the ones the meaning pack read ran (missing or edited)."""
+#: the sentences ``mpack_code_closure`` plans: each reaches a branch of the plan path (the CANNOT fallback, a mapped
+#: modal, "So may I ..." (the NMM layer's openers), a clock time, a name, a title, a digit, a contraction, a question, an
+#: idiom, a currency amount, an empty plan)
+MP_CLOSURE_TEXTS = ("She can't come to the party tonight.", "We will have to wait for an hour.", "So may I come in?",
+                    "The bus leaves at 7 o'clock.", "My brother lives in Chicago.", "Mr. Brown couldn't help laughing.",
+                    "I need 3 apples.", "Why don't you sit down?", "It costs $5 at 5:30pm.", "Can't you see?", "Hmm.")
+_CLOSURE_SCRIPT = """
+import json, sys
+from pathlib import Path
+root, bundle, config, texts = sys.argv[1], sys.argv[2], sys.argv[3], json.loads(sys.argv[4])
+sys.path[:0] = [root, root + "/scripts"]
+import rc_translate as rc
+b, c = json.loads(Path(bundle).read_text()), json.loads(Path(config).read_text())
+for t in texts:
+    try:
+        rc.mpack_form(b, c, t, rc.plan_text(b, t))
+    except SystemExit:
+        pass
+base = Path(root).resolve()
+files = set()
+for m in list(sys.modules.values()):
+    f = getattr(m, "__file__", None)
+    if f:
+        f = Path(f).resolve()
+        if f.suffix == ".py" and (base / "scripts" in f.parents or base / "signtranslator" in f.parents):
+            files.add(str(f.relative_to(base)))
+print(json.dumps(sorted(files)))
+"""
+
+
+def mpack_code_closure(bundle_path, config_path=CANDIDATE_V4, root: Path = ROOT) -> tuple[str, ...]:
+    """Every repo file (scripts/ and signtranslator/, package ``__init__`` files included) a fresh Python process loads
+    while candidate v4's plan path makes R+P's words and frames (``plan_text`` and ``mpack_form``: the read's
+    ``selection``, ``timing_record`` and ``check_timing``, and ``timing_floor_cap_read``'s ``check_bundle`` and
+    ``timing_record``) for ``MP_CLOSURE_TEXTS`` on the bundle at ``bundle_path``; without this entry point itself, which
+    the configuration and its tests pin. Sorted paths relative to ``root``: what ``MP_CODE_PINS`` must pin."""
+    out = subprocess.run([sys.executable, "-c", _CLOSURE_SCRIPT, str(Path(root).resolve()), str(bundle_path), str(config_path),
+                          json.dumps(list(MP_CLOSURE_TEXTS))], capture_output=True, text=True, check=True,
+                         env=dict(os.environ, OMP_NUM_THREADS="1", PYTHONDONTWRITEBYTECODE="1"))
+    files = json.loads(out.stdout.strip().splitlines()[-1])
+    return tuple(f for f in files if f != "scripts/rc_translate.py")
+
+
+def mpack_code_pins() -> dict:
+    """``{path: SHA-256}`` of ``MP_CODE_PINS``, refused (ValueError) unless the file is the one pinned in code."""
+    raw = Path(MP_CODE_PINS).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != MP_CODE_PINS_SHA256:
+        raise ValueError("not the code pins pinned in code (MP_CODE_PINS_SHA256)")
+    body = json.loads(raw)
+    if body.get("commit") != MP_CODE_COMMIT or not isinstance(body.get("files"), dict) or not body["files"]:
+        raise ValueError(f"not the code pins of commit {MP_CODE_COMMIT}")
+    return dict(body["files"])
+
+
+def mpack_code_misses(root: Path | None = None) -> list[str]:
+    """The files of ``MP_CODE_PINS`` whose bytes here are not the ones the meaning pack read ran (missing or edited).
+    ``root``: default ``MP_CODE_ROOT``. Reads bytes only: nothing is imported, so a broken file is a miss, not a crash."""
+    root = MP_CODE_ROOT if root is None else root
+    try:
+        pins = mpack_code_pins()
+    except (OSError, ValueError) as e:
+        return [f"{MP_CODE_PINS.name} ({e})"]
     out = []
-    for rel, sha in MP_CODE_SHA256.items():
+    for rel, sha in pins.items():
         try:
             if hashlib.sha256((Path(root) / rel).read_bytes()).hexdigest() != sha:
                 out.append(rel)

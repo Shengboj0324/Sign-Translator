@@ -8,7 +8,7 @@
 sentence: its id and the SHA-256 of what the read measured for R+P (words, groups, frames, V_t frames, official frames;
 ``golden_hash``). No text. ``recompute_golden`` gives the same rows through candidate v4's own plan path (``plan_text``,
 ``mpack_form``). ``golden-verify`` recomputes them (R2 needed: the texts and the bundle) and writes, with no text, how many
-match and the SHA-256 of every file of ``rc_translate.MP_CODE_SHA256`` as it ran. The test suite runs without R2 credentials
+match and the SHA-256 of every file of ``rc_translate.MP_CODE_PINS`` as it ran. The test suite runs without R2 credentials
 (tests/conftest.py removes them), so tests/test_rc0_candidate_v4.py checks the committed verification instead: it must
 match the golden on every sentence and have run on exactly the code pinned now. An edit to the mapping switches candidate
 v4 off at run time (``mpack_switch``), and re-pinning the code without a new verification fails that test.
@@ -125,18 +125,19 @@ def run_golden_verify(argv) -> int:
     if args.output.exists():
         raise SystemExit(f"{args.output} exists (write-once)")
     import scripts.rc_translate as rc
-    code = {rel: hashlib.sha256((ROOT / rel).read_bytes()).hexdigest() for rel in rc.MP_CODE_SHA256}
+    pins = rc.mpack_code_pins()
+    code = {rel: hashlib.sha256((ROOT / rel).read_bytes()).hexdigest() for rel in pins}
     raw = args.golden.read_bytes()
     golden = json.loads(raw)
     got = recompute_golden(args.work_dir)
-    if code != {rel: hashlib.sha256((ROOT / rel).read_bytes()).hexdigest() for rel in rc.MP_CODE_SHA256}:
+    if code != {rel: hashlib.sha256((ROOT / rel).read_bytes()).hexdigest() for rel in pins}:
         raise SystemExit("the code changed while the golden was recomputed")
     differ = [a[0] for a, b in zip(got, golden["rows"]) if a != b]
     same_ids = [i for i, _ in got] == [i for i, _ in golden["rows"]]
     report = dict(kind=f"{GOLDEN_KIND}-verify", passed=bool(same_ids and not differ), golden_sha256=hashlib.sha256(raw).hexdigest(),
                   golden_rows_sha256=golden["rows_sha256"], recomputed_rows_sha256=hashlib.sha256(json.dumps(got).encode()).hexdigest(),
                   sentences=len(got), identical=sum(a == b for a, b in zip(got, golden["rows"])), differ=differ, same_ids=same_ids,
-                  code_sha256=code, code_pinned=code == rc.MP_CODE_SHA256, path="rc_translate.plan_text + rc_translate.mpack_form "
+                  code_sha256=code, code_pinned=code == pins, code_pins_sha256=rc.MP_CODE_PINS_SHA256, path="rc_translate.plan_text + rc_translate.mpack_form "
                   "on candidate v4's bundle, the texts from meaning_pack_read.load_records")
     from tok_probes import write_report_once
     write_report_once(args.output, report)
