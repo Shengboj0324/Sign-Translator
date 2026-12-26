@@ -399,3 +399,52 @@ def test_corpus_drops_excluded_signers(tmp_path):
     corpus = L1.Corpus([shard], {"train", "dev"}, dict(V2_DATA, release_layout="recover", joints=7,
                                                        exclude_signers=str(f)))
     assert corpus.dropped["excluded_signer"] == 2 and all(e.signer not in keys[:2] for e in corpus.entries)
+
+
+def test_identity_index_maps_a_re_extracted_recording_and_not_a_stranger(tmp_path):
+    import collections
+    rng = np.random.default_rng(3)
+    clips = []
+    for k in range(4):
+        c = synthetic_clip(k, 40, prompt=f"phrase {k}", signer=f"s{k}", study="dmk_v3")
+        c.right = (c.right + rng.uniform(-0.2, 0.2, size=(1, 1, 3))).astype(np.float32)   # distinct per recording
+        c.left = np.full_like(c.left, np.nan)
+        clips.append(c)
+    released = []
+    for c in clips:
+        r = FSB.Clip(**{**c.__dict__})
+        r.pose, r.left, r.right = FSB.released_windows(c.pose, 25), c.left, FSB.released_windows(c.right)
+        released.append(r)
+    path = tmp_path / "dmk_v3-train.arrow-00000-of-00001.npz"
+    path.write_bytes(FSB.pack_clips(released, path.name[:-4], "x"))
+    index = AF.FsboardIndex([path])
+    same = clips[1].right + rng.normal(0, 0.001, size=clips[1].right.shape).astype(np.float32)   # re-extracted
+    hit = index.best("Phrase  1", clips[1].left, same)
+    assert hit is not None and index.recordings[hit[0]]["signer_id"] == "s1"
+    assert index.best("phrase 2", clips[1].left, same) is None                   # landmarks of 1, phrase of 2
+    assert index.best("phrase 1", clips[1].left, clips[3].right) is None         # phrase of 1, another recording
+    v = AF.identity_verdict(collections.Counter({("s1", "train"): 12, ("s2", "train"): 2}), 30)
+    assert v["status"] == "mapped" and v["signer_id"] == "s1"
+    assert AF.identity_verdict(collections.Counter({("s1", "train"): 12, ("s2", "train"): 3}), 30)["status"] == "unmapped"
+    assert AF.identity_verdict(collections.Counter(), 30)["status"] == "unmapped"
+    with pytest.raises(SystemExit):
+        AF.FsboardIndex([tmp_path / "daun_v3-test.arrow-00000-of-00001.npz"])
+
+
+def test_person_keys_merge_studies_and_participants(tmp_path):
+    a = synthetic_clip(0, 40, signer="0ba8", study="daun_v3")
+    b = synthetic_clip(1, 40, signer="0ba8", study="dmk_v3")
+    c = synthetic_clip(2, 40, signer="241", study=AF.STUDY)
+    shard = FSB.pack_clips([a, b, c], "daun_v3-train.arrow-00000-of-00001", "x")
+    m = tmp_path / "map.json"
+    m.write_text(json.dumps({f"{AF.STUDY}:241": "fsboard:0ba8"}))
+    cfg = dict(max_frames=768, min_present_share=0.25, person_keys="global", signer_map=str(m))
+    corpus = L1.Corpus([shard], {"train", "dev"}, cfg)
+    people = {e.signer for e in corpus.entries}
+    assert people == {"fsboard:0ba8"} and len({e.split for e in corpus.entries}) == 1     # one person, one split
+    ex = tmp_path / "ex.json"
+    ex.write_text(json.dumps(["fsboard:0ba8"]))
+    corpus = L1.Corpus([shard], {"train", "dev"}, dict(cfg, exclude_signers=str(ex)))
+    assert not corpus.entries and corpus.dropped["excluded_signer"] == 3
+    v1 = L1.Corpus([shard], {"train", "dev"}, dict(max_frames=768, min_present_share=0.25))
+    assert {e.signer for e in v1.entries} == {"daun_v3:0ba8", "dmk_v3:0ba8", f"{AF.STUDY}:241"}   # v1 unchanged

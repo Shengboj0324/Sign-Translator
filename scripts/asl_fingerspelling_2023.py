@@ -2,6 +2,7 @@
 
     asl_fingerspelling_2023.py meta    --meta-dir DIR                         raw CSV/JSON metadata -> private R2 (write-once)
     asl_fingerspelling_2023.py convert --files FILES.csv --meta-dir DIR --work-dir DIR [--limit N] [--upload-raw]
+    asl_fingerspelling_2023.py identity --comp-cache-dir DIR --fsboard-cache-dir DIR --out FILE   (landmark identity)
     asl_fingerspelling_2023.py overlap --work-dir DIR --fsboard-metadata daun_v3-*.json dmk_v3-train.json --out FILE
 
 **Source and terms.** Kaggle competition ``asl-fingerspelling`` (Google, 2023): ``train_landmarks/*.parquet`` (68 files,
@@ -295,9 +296,141 @@ def cmd_overlap(args) -> int:
     return 0
 
 
+# ---- identity by landmarks (the method that works) ------------------------------------------------------------------
+#
+# Phrase + span matching from metadata is ambiguous: FSboard reuses phrases across signers (on 29,957 sequences every
+# participant "matched" dozens of signers, the top signer holding only ~4% of matches). Identity therefore comes from the
+# landmarks themselves: a competition sequence and an FSboard *train/dev* recording are the same recording when they share
+# the phrase AND near-identical hand landmarks (wrist, thumb tip and index MCP x/y, which survive FSboard's release defect,
+# quantised at 0.01 on two half-shifted grids; the two releases differ slightly, so exact values never coincide).
+# Validation and test landmarks are never opened: a participant who maps to no FSboard train/dev signer is excluded.
+
+ID_Q = 0.01
+ID_JOINTS = (0, 4, 5)
+MIN_FRAME_HITS = 3
+
+
+def phrase_hash(prompt: str) -> np.uint64:
+    return np.uint64(int(hashlib.md5(norm_phrase(prompt).encode()).hexdigest()[:15], 16))
+
+
+def frame_keys(hand: np.ndarray, ph: np.uint64, shift: float) -> np.ndarray:
+    """Per detected frame, a hash of (phrase, quantised x/y of joints 0, 4, 5)."""
+    h = np.asarray(hand, dtype=np.float32)[:, list(ID_JOINTS), :2].reshape(len(hand), -1)
+    ok = np.isfinite(h).all(1)
+    v = np.floor(h[ok] / ID_Q + shift).astype(np.int64)
+    out = np.full(len(v), ph, dtype=np.uint64)
+    for c in range(v.shape[1]):
+        out = (out * np.uint64(1099511628211)) ^ (v[:, c].astype(np.uint64) + np.uint64(7919 * (c + 1)))
+    return out
+
+
+class FsboardIndex:
+    """Frame keys of every FSboard train-file recording (released layout, joints recovered); train cache files only."""
+
+    def __init__(self, cache_files):
+        keys = {0.: [], .5: []}
+        owners = {0.: [], .5: []}
+        self.recordings = []
+        for p in cache_files:
+            if FSB.parse_shard_name(Path(p).name[:-len(".npz")])["split"] != "train":
+                raise SystemExit("ALERT the identity index reads FSboard train cache files only")
+            shard = FSB.CachedShard.from_bytes(Path(p).read_bytes())
+            for i in range(len(shard)):
+                rec, _, left, right = shard.clip(i)
+                rid = len(self.recordings)
+                self.recordings.append(dict(signer_id=rec["signer_id"], study=rec["study"],
+                                            split=FSB.assign_split("train", FSB.record_key(rec))))
+                ph = phrase_hash(rec["prompt"])
+                for hand in (left, right):
+                    if np.isfinite(hand[:, 0, 0]).any():
+                        rec7 = FSB.recover_released(hand, 7)
+                        for sft in keys:
+                            k = frame_keys(rec7, ph, sft)
+                            keys[sft].append(k)
+                            owners[sft].append(np.full(len(k), rid, dtype=np.int32))
+        self.keys, self.owners = {}, {}
+        for sft in keys:
+            k, o = np.concatenate(keys[sft]), np.concatenate(owners[sft])
+            order = np.argsort(k)
+            self.keys[sft], self.owners[sft] = k[order], o[order]
+
+    def best(self, prompt: str, left: np.ndarray, right: np.ndarray):
+        """(recording id, frame hits) of the FSboard recording sharing most frame keys, or None."""
+        ph = phrase_hash(prompt)
+        got = collections.Counter()
+        for hand in (left, right):
+            for sft in self.keys:
+                k = frame_keys(hand[:, :7], ph, sft)
+                if not len(k):
+                    continue
+                j = np.clip(np.searchsorted(self.keys[sft], k), 0, len(self.keys[sft]) - 1)
+                hit = self.keys[sft][j] == k
+                got.update(self.owners[sft][j[hit]].tolist())
+        if not got:
+            return None
+        rid, n = got.most_common(1)[0]
+        return (rid, n) if n >= MIN_FRAME_HITS else None
+
+
+def identity_verdict(votes: collections.Counter, sequences: int, min_votes: int = 10, min_ratio: float = 5.) -> dict:
+    """A participant is one FSboard signer when that signer holds >= ``min_votes`` matched sequences and at least
+    ``min_ratio`` x the runner-up; otherwise ``unmapped`` (excluded from v2 training, conservatively)."""
+    top = votes.most_common(2)
+    if not top:
+        return dict(status="unmapped", sequences=sequences, matched=0)
+    (sid, split), n = top[0]
+    runner = top[1][1] if len(top) > 1 else 0
+    ok = n >= min_votes and n >= min_ratio * max(runner, 1e-9)
+    return dict(status="mapped" if ok else "unmapped", signer_id=sid, fsboard_split=split, matched=n,
+                runner_up=runner, signers_voted=len(votes), sequences=sequences)
+
+
+def cmd_identity(args) -> int:
+    fsb = FsboardIndex(sorted(Path(args.fsboard_cache_dir).glob("*.npz")))
+    votes = collections.defaultdict(collections.Counter)
+    seqs = collections.Counter()
+    for p in sorted(Path(args.comp_cache_dir).glob("*.npz")):
+        shard = FSB.CachedShard.from_bytes(p.read_bytes())
+        for i in range(len(shard)):
+            rec, _, left, right = shard.clip(i)
+            pid = rec["signer_id"]
+            seqs[pid] += 1
+            hit = fsb.best(rec["prompt"], left, right)
+            if hit is not None:
+                r = fsb.recordings[hit[0]]
+                votes[pid][(r["signer_id"], r["split"])] += 1
+        print(p.name, flush=True)
+    verdict = {pid: identity_verdict(votes.get(pid, collections.Counter()), seqs[pid]) for pid in sorted(seqs, key=int)}
+    mapped = {p: v for p, v in verdict.items() if v["status"] == "mapped"}
+    excluded = sorted((p for p, v in verdict.items() if v["status"] != "mapped"), key=int)
+    by_split = collections.Counter(v["fsboard_split"] for v in mapped.values())
+    report = dict(
+        competition_sequences=int(sum(seqs.values())), competition_participants=len(seqs),
+        fsboard_recordings_indexed=len(fsb.recordings),
+        participants_mapped=len(mapped), participants_unmapped=len(excluded),
+        mapped_participants_by_fsboard_split=dict(by_split),
+        sequences_by_fsboard_split={sp: int(sum(v["sequences"] for v in mapped.values() if v["fsboard_split"] == sp))
+                                    for sp in by_split},
+        distinct_fsboard_signers_mapped=len({v["signer_id"] for v in mapped.values()}),
+        fsboard_signers_with_two_participants=sorted(s for s, n in collections.Counter(
+            v["signer_id"] for v in mapped.values()).items() if n > 1),
+        excluded_participants=excluded, excluded_sequences=int(sum(seqs[p] for p in excluded)),
+        participants=verdict,
+        method=("phrase + hand landmarks (joints 0, 4, 5 x/y quantised at 0.01, two shifted grids) against every FSboard "
+                "train-file recording; a participant is mapped when one FSboard signer holds >= 10 matched sequences and "
+                ">= 5x the runner-up. FSboard validation/test landmarks are never opened: every unmapped participant is "
+                "excluded from v2 training (it may be a validation/test signer or a signer outside FSboard)."),
+        attribution=[ATTRIBUTION, FSB.ATTRIBUTION])
+    Path(args.out).write_text(json.dumps(report, indent=1, sort_keys=True) + "\n")
+    print(json.dumps({k: v for k, v in report.items() if k != "participants"}, indent=1))
+    return 0
+
+
 def exclusion_list(report: dict) -> list[str]:
-    """Signer ids (participant_id strings) that v2 training must drop: mapped to FSboard validation or test."""
-    return list(report["excluded_participants"])
+    """Signer keys (``aslfs2023:<participant_id>``) that v2 training must drop: every participant not mapped to an
+    FSboard train/dev signer (``identity`` report)."""
+    return [FSB.signer_key(STUDY, p) for p in report["excluded_participants"]]
 
 
 def main(argv=None) -> int:
@@ -313,6 +446,11 @@ def main(argv=None) -> int:
     c.add_argument("--limit", type=int)
     c.add_argument("--upload-raw", action="store_true")
     c.set_defaults(func=cmd_convert)
+    c = sub.add_parser("identity")
+    c.add_argument("--comp-cache-dir", required=True)
+    c.add_argument("--fsboard-cache-dir", required=True, help="FSboard TRAIN cache files only")
+    c.add_argument("--out", required=True)
+    c.set_defaults(func=cmd_identity)
     c = sub.add_parser("overlap")
     c.add_argument("--work-dir", required=True)
     c.add_argument("--fsboard-metadata", nargs="+", required=True, help="FSboard metadata/<study>-<split>.json files")

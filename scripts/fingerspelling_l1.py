@@ -213,14 +213,26 @@ class Corpus:
         # Route A: signers that must never train (competition participants who are FSboard validation or test signers,
         # and held-out parity signers), by signer key; a JSON list in ``data.exclude_signers`` (a local file)
         excluded = set(json.loads(Path(data_cfg["exclude_signers"]).read_text())) if data_cfg.get("exclude_signers") else set()
+        # v2: one key per person. FSboard ids are global across its studies (147 ids = 147 signers; the erratum), and a
+        # competition participant maps to an FSboard id (``asl_fingerspelling_2023.py identity``). ``data.person_keys``:
+        # "global" uses ``fsboard:<signer_id>`` for FSboard records; ``data.signer_map`` (a local JSON file) maps any
+        # other key to its person. Dev assignment and exclusion then act on the person.
+        person_map = json.loads(Path(data_cfg["signer_map"]).read_text()) if data_cfg.get("signer_map") else {}
+        global_keys = data_cfg.get("person_keys") == "global"
+
+        def person(rec, key):
+            if key in person_map:
+                return person_map[key]
+            return f"fsboard:{rec['signer_id']}" if global_keys and rec.get("study") in FSB.STUDIES else key
         min_present = data_cfg.get("min_present_share", 0.25)
         for s, shard in enumerate(self.shards):
             for i, rec in enumerate(shard.index["clips"]):
                 key = FSB.record_key(rec)
-                if key in excluded:
+                who = person(rec, key)
+                if key in excluded or who in excluded:
                     self.dropped["excluded_signer"] += 1
                     continue
-                split = fixed_split or FSB.assign_split(rec["split"], key)
+                split = fixed_split or FSB.assign_split(rec["split"], who)
                 if split not in splits:
                     self.dropped["split"] += 1
                     continue
@@ -239,7 +251,7 @@ class Corpus:
                 if max(rec["left_frames"], rec["right_frames"]) < min_present * rec["frames"]:
                     self.dropped["hand_scarce"] += 1
                     continue
-                self.entries.append(Entry(s, i, split, key, rec["prompt"].lower(), ids, frames))
+                self.entries.append(Entry(s, i, split, who, rec["prompt"].lower(), ids, frames))
 
     def landmarks(self, e: Entry):
         rec, pose, left, right = self.shards[e.shard].clip(e.clip)

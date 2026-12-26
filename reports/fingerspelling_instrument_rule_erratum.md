@@ -61,6 +61,17 @@ pinky finger is in the release.
 | `fsboard.py` docstring | "Pose holds 25 points per frame … hands 21" | Values per list, as above. The reader is correct about the file format, which is FSboard's own. |
 | `docs/research/fingerspelling_plan.md` §3 Rank 1 note and Rank 2 | "Per-letter median poses fitted from FSboard hold frames"; "lift FSboard's MediaPipe hands" for a generator | Impossible on the release: there is no middle, ring or pinky. Needs correctly laid-out landmarks (Route A). |
 
+## Added 2026-12-26 23:20 UTC: signer identity across studies
+
+| Where | Claim | Status and correction |
+|---|---|---|
+| Rule §1 and §7; `fsboard.py` `signer_key` | "The two studies are separate collections, so their 4-hex-digit ids are not assumed to name the same people" | **Wrong.** FSboard's metadata JSON files hold **147 distinct signer ids** across `daun_v3` train/validation/test and `dmk_v3` train. That is exactly the paper's 147 signers, so an id names one person in both studies. 49 ids sign in both studies' train splits. |
+| Rule §1, dev ("hashed 8% of train signers") | dev signers are unseen by training | **Violated for 6 of 12 dev keys.** Daun dev ids 0ba8, 711d and e4fa sign in `dmk_v3` train under a train key, and dmk dev ids 1d72, 51f5 and 917d sign in `daun_v3` train. v1's checkpoint choice and the dev probes therefore partly used signers it trained on, so dev CERs are optimistic. |
+| 5(e) extractor check | "dev-signer videos" | The videos' signer, `daun_v3:0ba8`, is also `dmk_v3:0ba8`, a v1 **training** signer. The check remains a valid parity measure (the same clips through two extractors), but it is not an unseen-signer measure. |
+| Test (G1–G4) | Signer-disjoint from training | **Holds.** No FSboard validation or test id occurs in `dmk_v3` train or `daun_v3` train (0 overlap). |
+
+**v2 consequence:** signer keys must be the global id (no study prefix), and v2's dev split must be hashed on the person.
+
 ## What still stands
 
 - **FSboard facts that the layout does not touch:** splits, signer disjointness, prompts and character counts, clip
