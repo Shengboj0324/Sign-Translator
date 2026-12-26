@@ -1,0 +1,2640 @@
+{
+ "base_timing": "tstar",
+ "code_digest": "4149fcd7e8d34f73bbcbca65f36ebb40217039fcfaa23fda9b3b6c3c84f3b068",
+ "config": {
+  "name": "rc0-candidate-v4",
+  "sha256": "26539f4c7313dd884a51cdfa1827fa1a6d3466a38b7894e5cc3f20df31346b6b"
+ },
+ "covered": {
+  "demo_cannot": true,
+  "smoke_p_changes": true,
+  "stored_p_changed": true
+ },
+ "demo_no_modal_lost": true,
+ "demo_sentences": [
+  {
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "guard_v2": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "id": "v1-01",
+   "official_frames": 42,
+   "p_changes": false,
+   "rc_equals_read": true,
+   "read_check_timing": [],
+   "source": "RC0 demo (rc0_demo.V1_PAIRS)",
+   "text": "I don't have any money.",
+   "v3": {
+    "frames": 63,
+    "words": [
+     "not",
+     "any",
+     "money"
+    ]
+   },
+   "v4": {
+    "frames": 63,
+    "mapped": [],
+    "words": [
+     "not",
+     "any",
+     "money"
+    ]
+   }
+  },
+  {
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "guard_v2": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "id": "v1-02",
+   "official_frames": 42,
+   "p_changes": false,
+   "rc_equals_read": true,
+   "read_check_timing": [],
+   "source": "RC0 demo (rc0_demo.V1_PAIRS)",
+   "text": "Please don't touch the stove.",
+   "v3": {
+    "frames": 68,
+    "words": [
+     "please",
+     "not",
+     "touch"
+    ]
+   },
+   "v4": {
+    "frames": 68,
+    "mapped": [],
+    "words": [
+     "please",
+     "not",
+     "touch"
+    ]
+   }
+  },
+  {
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [
+      {
+       "concept": "ability",
+       "modal": "can't",
+       "state": "realized"
+      }
+     ],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [
+      {
+       "hi": 1,
+       "id": "m2",
+       "lo": 1,
+       "state": "missing",
+       "subtype": "ability",
+       "text": "can't",
+       "type": "modality"
+      }
+     ],
+     "critical_uncertain": [
+      {
+       "hi": 1,
+       "id": "m1",
+       "lo": 1,
+       "state": "uncertain",
+       "subtype": "contraction",
+       "text": "can't",
+       "type": "negation"
+      }
+     ],
+     "modality": [
+      {
+       "concept": "ability",
+       "modal": "can't",
+       "state": "missing"
+      }
+     ],
+     "status": "incomplete",
+     "summary": "INCOMPLETE: modality 'can't' missing; negation 'can't' uncertain"
+    }
+   },
+   "guard_v2": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [
+      {
+       "concept": "ability",
+       "modal": "can't",
+       "state": "realized"
+      }
+     ],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [
+      {
+       "hi": 1,
+       "id": "m2",
+       "lo": 1,
+       "state": "missing",
+       "subtype": "ability",
+       "text": "can't",
+       "type": "modality"
+      }
+     ],
+     "critical_uncertain": [
+      {
+       "hi": 1,
+       "id": "m1",
+       "lo": 1,
+       "state": "uncertain",
+       "subtype": "contraction",
+       "text": "can't",
+       "type": "negation"
+      }
+     ],
+     "modality": [
+      {
+       "concept": "ability",
+       "modal": "can't",
+       "state": "missing"
+      }
+     ],
+     "status": "incomplete",
+     "summary": "INCOMPLETE: modality 'can't' missing; negation 'can't' uncertain"
+    }
+   },
+   "id": "v1-03",
+   "official_frames": 60,
+   "p_changes": true,
+   "rc_equals_read": true,
+   "read_check_timing": [],
+   "source": "RC0 demo (rc0_demo.V1_PAIRS)",
+   "text": "She can't come to the party tonight.",
+   "v3": {
+    "frames": 75,
+    "words": [
+     "she",
+     "not",
+     "come",
+     "party",
+     "tonight"
+    ]
+   },
+   "v4": {
+    "frames": 86,
+    "mapped": [
+     {
+      "concept": "ability",
+      "entry": "cannot",
+      "fallback": "inability",
+      "mapped": false,
+      "modal": "can't",
+      "rule": "inability",
+      "tokens": [
+       "can't"
+      ],
+      "via": "modality"
+     }
+    ],
+    "words": [
+     "she",
+     "cannot",
+     "come",
+     "party",
+     "tonight"
+    ]
+   }
+  },
+  {
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [
+      {
+       "concept": "ability",
+       "modal": "can",
+       "state": "realized"
+      }
+     ],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [
+      {
+       "concept": "ability",
+       "modal": "can",
+       "state": "realized"
+      }
+     ],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "guard_v2": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [
+      {
+       "concept": "ability",
+       "modal": "can",
+       "state": "realized"
+      }
+     ],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [
+      {
+       "concept": "ability",
+       "modal": "can",
+       "state": "realized"
+      }
+     ],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "id": "v1-04",
+   "official_frames": 60,
+   "p_changes": false,
+   "rc_equals_read": true,
+   "read_check_timing": [],
+   "source": "RC0 demo (rc0_demo.V1_PAIRS)",
+   "text": "Where can I buy a train ticket?",
+   "v3": {
+    "frames": 73,
+    "words": [
+     "where",
+     "can",
+     "buy",
+     "train",
+     "ticket"
+    ]
+   },
+   "v4": {
+    "frames": 73,
+    "mapped": [],
+    "words": [
+     "where",
+     "can",
+     "buy",
+     "train",
+     "ticket"
+    ]
+   }
+  },
+  {
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "guard_v2": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [
+      {
+       "hi": 5,
+       "id": "m0",
+       "lo": 0,
+       "state": "missing",
+       "subtype": "yes_no",
+       "text": "is the store open on sunday",
+       "type": "question"
+      }
+     ],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "incomplete",
+     "summary": "INCOMPLETE: yes/no question 'is the store open on sunday' missing"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [
+      {
+       "hi": 5,
+       "id": "m0",
+       "lo": 0,
+       "state": "missing",
+       "subtype": "yes_no",
+       "text": "is the store open on sunday",
+       "type": "question"
+      }
+     ],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "incomplete",
+     "summary": "INCOMPLETE: yes/no question 'is the store open on sunday' missing"
+    }
+   },
+   "id": "v1-05",
+   "official_frames": 51,
+   "p_changes": false,
+   "rc_equals_read": true,
+   "read_check_timing": [],
+   "source": "RC0 demo (rc0_demo.V1_PAIRS)",
+   "text": "Is the store open on Sunday?",
+   "v3": {
+    "frames": 51,
+    "words": [
+     "store",
+     "open",
+     "on",
+     "sunday"
+    ]
+   },
+   "v4": {
+    "frames": 51,
+    "mapped": [],
+    "words": [
+     "store",
+     "open",
+     "on",
+     "sunday"
+    ]
+   }
+  },
+  {
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "guard_v2": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "id": "v1-06",
+   "official_frames": 33,
+   "p_changes": false,
+   "rc_equals_read": true,
+   "read_check_timing": [],
+   "source": "RC0 demo (rc0_demo.V1_PAIRS)",
+   "text": "I need 3 apples.",
+   "v3": {
+    "frames": 58,
+    "words": [
+     "three",
+     "apple"
+    ]
+   },
+   "v4": {
+    "frames": 58,
+    "mapped": [],
+    "words": [
+     "three",
+     "apple"
+    ]
+   }
+  },
+  {
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [
+      {
+       "hi": 5,
+       "id": "m1",
+       "lo": 5,
+       "state": "missing",
+       "subtype": "unit",
+       "text": "o'clock",
+       "type": "number"
+      }
+     ],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "incomplete",
+     "summary": "INCOMPLETE: unit 'o'clock' missing"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [
+      {
+       "hi": 5,
+       "id": "m1",
+       "lo": 5,
+       "state": "missing",
+       "subtype": "unit",
+       "text": "o'clock",
+       "type": "number"
+      }
+     ],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "incomplete",
+     "summary": "INCOMPLETE: unit 'o'clock' missing"
+    }
+   },
+   "guard_v2": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [
+      {
+       "hi": 5,
+       "id": "m1",
+       "lo": 5,
+       "state": "missing",
+       "subtype": "unit",
+       "text": "o'clock",
+       "type": "number"
+      }
+     ],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "incomplete",
+     "summary": "INCOMPLETE: unit 'o'clock' missing"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [
+      {
+       "hi": 5,
+       "id": "m1",
+       "lo": 5,
+       "state": "missing",
+       "subtype": "unit",
+       "text": "o'clock",
+       "type": "number"
+      }
+     ],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "incomplete",
+     "summary": "INCOMPLETE: unit 'o'clock' missing"
+    }
+   },
+   "id": "v1-07",
+   "official_frames": 51,
+   "p_changes": false,
+   "rc_equals_read": true,
+   "read_check_timing": [],
+   "source": "RC0 demo (rc0_demo.V1_PAIRS)",
+   "text": "The bus leaves at 7 o'clock.",
+   "v3": {
+    "frames": 77,
+    "words": [
+     "bus",
+     "leave",
+     "seven"
+    ]
+   },
+   "v4": {
+    "frames": 77,
+    "mapped": [],
+    "words": [
+     "bus",
+     "leave",
+     "seven"
+    ]
+   }
+  },
+  {
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [
+      {
+       "hi": 3,
+       "id": "m2",
+       "lo": 2,
+       "state": "uncertain",
+       "subtype": "obligation",
+       "text": "have to",
+       "type": "modality"
+      }
+     ],
+     "modality": [
+      {
+       "concept": "obligation",
+       "modal": "have to",
+       "state": "uncertain"
+      }
+     ],
+     "status": "uncertain",
+     "summary": "UNCERTAIN: modality 'have to' uncertain"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [
+      {
+       "hi": 3,
+       "id": "m2",
+       "lo": 2,
+       "state": "missing",
+       "subtype": "obligation",
+       "text": "have to",
+       "type": "modality"
+      }
+     ],
+     "critical_uncertain": [],
+     "modality": [
+      {
+       "concept": "obligation",
+       "modal": "have to",
+       "state": "missing"
+      }
+     ],
+     "status": "incomplete",
+     "summary": "INCOMPLETE: modality 'have to' missing"
+    }
+   },
+   "guard_v2": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [
+      {
+       "hi": 3,
+       "id": "m2",
+       "lo": 2,
+       "state": "uncertain",
+       "subtype": "obligation",
+       "text": "have to",
+       "type": "modality"
+      }
+     ],
+     "modality": [
+      {
+       "concept": "obligation",
+       "modal": "have to",
+       "state": "uncertain"
+      }
+     ],
+     "status": "uncertain",
+     "summary": "UNCERTAIN: modality 'have to' uncertain"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [
+      {
+       "hi": 3,
+       "id": "m2",
+       "lo": 2,
+       "state": "missing",
+       "subtype": "obligation",
+       "text": "have to",
+       "type": "modality"
+      }
+     ],
+     "critical_uncertain": [],
+     "modality": [
+      {
+       "concept": "obligation",
+       "modal": "have to",
+       "state": "missing"
+      }
+     ],
+     "status": "incomplete",
+     "summary": "INCOMPLETE: modality 'have to' missing"
+    }
+   },
+   "id": "v1-08",
+   "official_frames": 69,
+   "p_changes": true,
+   "rc_equals_read": true,
+   "read_check_timing": [],
+   "source": "RC0 demo (rc0_demo.V1_PAIRS)",
+   "text": "We will have to wait for an hour.",
+   "v3": {
+    "frames": 69,
+    "words": [
+     "we",
+     "wait",
+     "for",
+     "hour"
+    ]
+   },
+   "v4": {
+    "frames": 104,
+    "mapped": [
+     {
+      "concept": "future",
+      "entry": "future",
+      "mapped": true,
+      "modal": "will",
+      "rule": "future",
+      "tokens": [
+       "will"
+      ],
+      "via": "modality"
+     },
+     {
+      "concept": "obligation",
+      "entry": "must",
+      "mapped": true,
+      "modal": "have to",
+      "rule": "obligation",
+      "tokens": [
+       "have",
+       "to"
+      ],
+      "via": "modality"
+     }
+    ],
+    "words": [
+     "we",
+     "future",
+     "must",
+     "wait",
+     "for",
+     "hour"
+    ]
+   }
+  },
+  {
+   "guard_v1": {
+    "after": {
+     "conflicts": 1,
+     "critical_missing": [
+      {
+       "hi": 2,
+       "id": "m0",
+       "lo": 0,
+       "state": "missing",
+       "subtype": "suggestion",
+       "text": "why don't you",
+       "type": "question"
+      }
+     ],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "incomplete",
+     "summary": "INCOMPLETE: question 'why don't you' missing; negation added from 'don't' (suggestion)"
+    },
+    "before": {
+     "conflicts": 1,
+     "critical_missing": [
+      {
+       "hi": 2,
+       "id": "m0",
+       "lo": 0,
+       "state": "missing",
+       "subtype": "suggestion",
+       "text": "why don't you",
+       "type": "question"
+      }
+     ],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "incomplete",
+     "summary": "INCOMPLETE: question 'why don't you' missing; negation added from 'don't' (suggestion)"
+    }
+   },
+   "guard_v2": {
+    "after": {
+     "conflicts": 1,
+     "critical_missing": [
+      {
+       "hi": 2,
+       "id": "m0",
+       "lo": 0,
+       "state": "missing",
+       "subtype": "why_dont",
+       "text": "why don't you",
+       "type": "suggestion"
+      }
+     ],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "incomplete",
+     "summary": "INCOMPLETE: suggestion 'why don't you' missing; negation added from 'don't' (suggestion)"
+    },
+    "before": {
+     "conflicts": 1,
+     "critical_missing": [
+      {
+       "hi": 2,
+       "id": "m0",
+       "lo": 0,
+       "state": "missing",
+       "subtype": "why_dont",
+       "text": "why don't you",
+       "type": "suggestion"
+      }
+     ],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "incomplete",
+     "summary": "INCOMPLETE: suggestion 'why don't you' missing; negation added from 'don't' (suggestion)"
+    }
+   },
+   "id": "v1-09",
+   "official_frames": 42,
+   "p_changes": false,
+   "rc_equals_read": true,
+   "read_check_timing": [],
+   "source": "RC0 demo (rc0_demo.V1_PAIRS)",
+   "text": "Why don't you sit down?",
+   "v3": {
+    "frames": 58,
+    "words": [
+     "why",
+     "not",
+     "sit",
+     "down"
+    ]
+   },
+   "v4": {
+    "frames": 58,
+    "mapped": [],
+    "words": [
+     "why",
+     "not",
+     "sit",
+     "down"
+    ]
+   }
+  },
+  {
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "guard_v2": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [
+      {
+       "hi": 4,
+       "id": "m1",
+       "lo": 4,
+       "state": "missing",
+       "subtype": "gazetteer",
+       "text": "chicago",
+       "type": "named_entity"
+      }
+     ],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "incomplete",
+     "summary": "INCOMPLETE: name 'chicago' missing"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [
+      {
+       "hi": 4,
+       "id": "m1",
+       "lo": 4,
+       "state": "missing",
+       "subtype": "gazetteer",
+       "text": "chicago",
+       "type": "named_entity"
+      }
+     ],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "incomplete",
+     "summary": "INCOMPLETE: name 'chicago' missing"
+    }
+   },
+   "id": "v1-10",
+   "official_frames": 42,
+   "p_changes": false,
+   "rc_equals_read": true,
+   "read_check_timing": [],
+   "source": "RC0 demo (rc0_demo.V1_PAIRS)",
+   "text": "My brother lives in Chicago.",
+   "v3": {
+    "frames": 58,
+    "words": [
+     "my",
+     "brother",
+     "live",
+     "in"
+    ]
+   },
+   "v4": {
+    "frames": 58,
+    "mapped": [],
+    "words": [
+     "my",
+     "brother",
+     "live",
+     "in"
+    ]
+   }
+  },
+  {
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "guard_v2": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "id": "d20-1",
+   "official_frames": 51,
+   "p_changes": false,
+   "rc_equals_read": true,
+   "read_check_timing": [],
+   "source": "configs/rc0/demo_set.json (How2Sign val (D20))",
+   "text": "I recommend maybe use a clip.",
+   "v3": {
+    "frames": 51,
+    "words": [
+     "recommend",
+     "maybe",
+     "use"
+    ]
+   },
+   "v4": {
+    "frames": 51,
+    "mapped": [],
+    "words": [
+     "recommend",
+     "maybe",
+     "use"
+    ]
+   }
+  },
+  {
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "guard_v2": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "id": "d20-2",
+   "official_frames": 51,
+   "p_changes": false,
+   "rc_equals_read": true,
+   "read_check_timing": [],
+   "source": "configs/rc0/demo_set.json (How2Sign val (D20))",
+   "text": "It grows in nice close bunches.",
+   "v3": {
+    "frames": 61,
+    "words": [
+     "grow",
+     "in",
+     "nice",
+     "close"
+    ]
+   },
+   "v4": {
+    "frames": 61,
+    "mapped": [],
+    "words": [
+     "grow",
+     "in",
+     "nice",
+     "close"
+    ]
+   }
+  },
+  {
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "guard_v2": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "id": "d20-3",
+   "official_frames": 60,
+   "p_changes": false,
+   "rc_equals_read": true,
+   "read_check_timing": [],
+   "source": "configs/rc0/demo_set.json (How2Sign val (D20))",
+   "text": "Make believe you have a jump rope.\"",
+   "v3": {
+    "frames": 60,
+    "words": [
+     "make",
+     "jump",
+     "rope"
+    ]
+   },
+   "v4": {
+    "frames": 60,
+    "mapped": [],
+    "words": [
+     "make",
+     "jump",
+     "rope"
+    ]
+   }
+  },
+  {
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "guard_v2": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "id": "d20-4",
+   "official_frames": 51,
+   "p_changes": false,
+   "rc_equals_read": true,
+   "read_check_timing": [],
+   "source": "configs/rc0/demo_set.json (How2Sign val (D20))",
+   "text": "So, you get that look there.",
+   "v3": {
+    "frames": 52,
+    "words": [
+     "get",
+     "that",
+     "look",
+     "there"
+    ]
+   },
+   "v4": {
+    "frames": 52,
+    "mapped": [],
+    "words": [
+     "get",
+     "that",
+     "look",
+     "there"
+    ]
+   }
+  },
+  {
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [
+      {
+       "concept": "ability",
+       "modal": "can",
+       "state": "realized"
+      }
+     ],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [
+      {
+       "concept": "ability",
+       "modal": "can",
+       "state": "realized"
+      }
+     ],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "guard_v2": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [
+      {
+       "concept": "ability",
+       "modal": "can",
+       "state": "realized"
+      }
+     ],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [
+      {
+       "concept": "ability",
+       "modal": "can",
+       "state": "realized"
+      }
+     ],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "id": "d20-5",
+   "official_frames": 51,
+   "p_changes": false,
+   "rc_equals_read": true,
+   "read_check_timing": [],
+   "source": "configs/rc0/demo_set.json (How2Sign val (D20))",
+   "text": "You can find it almost anywhere.",
+   "v3": {
+    "frames": 51,
+    "words": [
+     "can",
+     "find"
+    ]
+   },
+   "v4": {
+    "frames": 51,
+    "mapped": [],
+    "words": [
+     "can",
+     "find"
+    ]
+   }
+  },
+  {
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "guard_v2": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "id": "d20-6",
+   "official_frames": 78,
+   "p_changes": false,
+   "rc_equals_read": true,
+   "read_check_timing": [],
+   "source": "configs/rc0/demo_set.json (How2Sign val (D20))",
+   "text": "So what are the things that plants really needs?",
+   "v3": {
+    "frames": 78,
+    "words": [
+     "what",
+     "thing",
+     "that",
+     "really"
+    ]
+   },
+   "v4": {
+    "frames": 78,
+    "mapped": [],
+    "words": [
+     "what",
+     "thing",
+     "that",
+     "really"
+    ]
+   }
+  },
+  {
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "guard_v2": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "id": "new-1",
+   "official_frames": 51,
+   "p_changes": false,
+   "rc_equals_read": true,
+   "read_check_timing": [],
+   "source": "configs/rc0/demo_set.json (new everyday sentence)",
+   "text": "Thank you for helping me today.",
+   "v3": {
+    "frames": 55,
+    "words": [
+     "thank you",
+     "for",
+     "help",
+     "today"
+    ]
+   },
+   "v4": {
+    "frames": 55,
+    "mapped": [],
+    "words": [
+     "thank you",
+     "for",
+     "help",
+     "today"
+    ]
+   }
+  },
+  {
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [
+      {
+       "concept": "ability",
+       "modal": "can",
+       "state": "realized"
+      }
+     ],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [
+      {
+       "concept": "ability",
+       "modal": "can",
+       "state": "realized"
+      }
+     ],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "guard_v2": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [
+      {
+       "concept": "ability",
+       "modal": "can",
+       "state": "realized"
+      }
+     ],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [
+      {
+       "concept": "ability",
+       "modal": "can",
+       "state": "realized"
+      }
+     ],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "id": "new-2",
+   "official_frames": 60,
+   "p_changes": false,
+   "rc_equals_read": true,
+   "read_check_timing": [],
+   "source": "configs/rc0/demo_set.json (new everyday sentence)",
+   "text": "Where can I buy a train ticket?",
+   "v3": {
+    "frames": 73,
+    "words": [
+     "where",
+     "can",
+     "buy",
+     "train",
+     "ticket"
+    ]
+   },
+   "v4": {
+    "frames": 73,
+    "mapped": [],
+    "words": [
+     "where",
+     "can",
+     "buy",
+     "train",
+     "ticket"
+    ]
+   }
+  }
+ ],
+ "kind": "rc0-candidate-v4-reproduction",
+ "passed": true,
+ "read_plan": {
+  "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/meaning-pack-read/inputs/plan.json",
+  "sha256": "e02173b3371efe02779804516ebb5f4d1530cf568bfc7f289993b9bbef8bf6ee"
+ },
+ "smoke_draw": {
+  "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/meaning-pack-read/smoke/20261225T230335Zp4/draw201/run-draw201.json",
+  "sha256": "84349d4dd00871e1bd2dbaa607f6c244cdba7ef3427e25f1df59ff1e4f36bb72"
+ },
+ "smoke_entries": {
+  "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/meaning-pack-read/smoke/20261225T230335Zp4/entries.json",
+  "sha256": "1a8b057a829eabf290fe8528799ca69f93b5435d5619248c406abd5c4cd65d18"
+ },
+ "smoke_sentences": [
+  {
+   "compose": {
+    "R": {
+     "config": "rc0-candidate-v3",
+     "form_line": "rc0-candidate-v3",
+     "frames": 104,
+     "identical": true,
+     "meaning_guard": "COMPLETE",
+     "plan_cores": [
+      19,
+      21,
+      8,
+      22
+     ],
+     "pod_cores": [
+      19,
+      21,
+      8,
+      22
+     ],
+     "read_frames": 104,
+     "read_plan_cores": [
+      19,
+      21,
+      8,
+      22
+     ],
+     "read_state_sha256": "7f84b3916ea61ab5674b839596dba4dc995b4daf367fa50b26b64391ab77d07c",
+     "state_sha256": "7f84b3916ea61ab5674b839596dba4dc995b4daf367fa50b26b64391ab77d07c",
+     "words": [
+      "and",
+      "no",
+      "one",
+      "like"
+     ]
+    },
+    "R+P": {
+     "config": "rc0-candidate-v4",
+     "form_line": "rc0-candidate-v4",
+     "frames": 140,
+     "identical": true,
+     "meaning_guard": "COMPLETE",
+     "plan_cores": [
+      19,
+      21,
+      8,
+      21,
+      22
+     ],
+     "pod_cores": [
+      19,
+      21,
+      8,
+      21,
+      22
+     ],
+     "read_frames": 140,
+     "read_plan_cores": [
+      19,
+      21,
+      8,
+      21,
+      22
+     ],
+     "read_state_sha256": "901ec31cec8faa6701d6439106593cb8f4d346f4d45b36b11279f158efd43332",
+     "state_sha256": "901ec31cec8faa6701d6439106593cb8f4d346f4d45b36b11279f158efd43332",
+     "words": [
+      "and",
+      "no",
+      "one",
+      "future",
+      "like"
+     ]
+    }
+   },
+   "frames": {
+    "R": 104,
+    "RP": 140,
+    "official": 104
+   },
+   "generated_here": [],
+   "id": "smoke---8pSDeC-fg_13-5-rgb_front",
+   "mapped": [
+    "future"
+   ],
+   "p_changes": true,
+   "rc_equals_read": true,
+   "read_check_timing": [],
+   "read_code_equals_stored_record": true,
+   "source": "read smoke (How2Sign c02 train)"
+  },
+  {
+   "compose": {
+    "R": {
+     "config": "rc0-candidate-v3",
+     "form_line": "rc0-candidate-v3",
+     "frames": 149,
+     "identical": true,
+     "meaning_guard": "COMPLETE",
+     "plan_cores": [
+      11,
+      8,
+      9,
+      15,
+      9,
+      6,
+      12,
+      13,
+      8
+     ],
+     "pod_cores": [
+      11,
+      8,
+      9,
+      15,
+      9,
+      6,
+      12,
+      13,
+      8
+     ],
+     "read_frames": 149,
+     "read_plan_cores": [
+      11,
+      8,
+      9,
+      15,
+      9,
+      6,
+      12,
+      13,
+      8
+     ],
+     "read_state_sha256": "ad33476b256d4e1cc1bf4df6b9a1931b0154a4490eecf950290e6cff9b4b3fb9",
+     "state_sha256": "ad33476b256d4e1cc1bf4df6b9a1931b0154a4490eecf950290e6cff9b4b3fb9",
+     "words": [
+      "in",
+      "go",
+      "talk",
+      "about",
+      "how",
+      "tell",
+      "if",
+      "low",
+      "self"
+     ]
+    },
+    "R+P": {
+     "config": "rc0-candidate-v4",
+     "form_line": "rc0-candidate-v4",
+     "frames": 151,
+     "identical": true,
+     "meaning_guard": "COMPLETE",
+     "plan_cores": [
+      11,
+      9,
+      9,
+      15,
+      9,
+      6,
+      12,
+      13,
+      8
+     ],
+     "pod_cores": [
+      11,
+      9,
+      9,
+      15,
+      9,
+      6,
+      12,
+      13,
+      8
+     ],
+     "read_frames": 151,
+     "read_plan_cores": [
+      11,
+      9,
+      9,
+      15,
+      9,
+      6,
+      12,
+      13,
+      8
+     ],
+     "read_state_sha256": "b27d199967b8146ee99737bc74da9e3e9b3dd58eb086ab76ede050f19ba8d846",
+     "state_sha256": "b27d199967b8146ee99737bc74da9e3e9b3dd58eb086ab76ede050f19ba8d846",
+     "words": [
+      "in",
+      "future",
+      "talk",
+      "about",
+      "how",
+      "tell",
+      "if",
+      "low",
+      "self"
+     ]
+    }
+   },
+   "frames": {
+    "R": 149,
+    "RP": 151,
+    "official": 149
+   },
+   "generated_here": [],
+   "id": "smoke---8pSDeC-fg_3-5-rgb_front",
+   "mapped": [
+    "future"
+   ],
+   "p_changes": true,
+   "rc_equals_read": true,
+   "read_check_timing": [],
+   "read_code_equals_stored_record": true,
+   "source": "read smoke (How2Sign c02 train)"
+  },
+  {
+   "compose": {
+    "R": {
+     "config": "rc0-candidate-v3",
+     "form_line": "rc0-candidate-v3",
+     "frames": 211,
+     "identical": true,
+     "meaning_guard": "COMPLETE",
+     "plan_cores": [
+      13,
+      10,
+      10,
+      17,
+      12,
+      15,
+      7,
+      7,
+      9,
+      13,
+      16
+     ],
+     "pod_cores": [
+      13,
+      10,
+      10,
+      17,
+      12,
+      15,
+      7,
+      7,
+      9,
+      13,
+      16
+     ],
+     "read_frames": 211,
+     "read_plan_cores": [
+      13,
+      10,
+      10,
+      17,
+      12,
+      15,
+      7,
+      7,
+      9,
+      13,
+      16
+     ],
+     "read_state_sha256": "a616c4a014b67b98cbc5ac79adcb6a17e0ee19d3275d5de5918e6082e91cd47c",
+     "state_sha256": "a616c4a014b67b98cbc5ac79adcb6a17e0ee19d3275d5de5918e6082e91cd47c",
+     "words": [
+      "in",
+      "go",
+      "talk",
+      "about",
+      "great",
+      "drill",
+      "that",
+      "really",
+      "go",
+      "help",
+      "weight"
+     ]
+    },
+    "R+P": {
+     "config": "rc0-candidate-v4",
+     "form_line": "rc0-candidate-v4",
+     "frames": 214,
+     "identical": true,
+     "meaning_guard": "COMPLETE",
+     "plan_cores": [
+      13,
+      10,
+      10,
+      17,
+      12,
+      15,
+      7,
+      7,
+      10,
+      13,
+      16
+     ],
+     "pod_cores": [
+      13,
+      10,
+      10,
+      17,
+      12,
+      15,
+      7,
+      7,
+      10,
+      13,
+      16
+     ],
+     "read_frames": 214,
+     "read_plan_cores": [
+      13,
+      10,
+      10,
+      17,
+      12,
+      15,
+      7,
+      7,
+      10,
+      13,
+      16
+     ],
+     "read_state_sha256": "bc5d24605f7a72598367daa0c2279b0fe07941b3f7c63631437364b587a28839",
+     "state_sha256": "bc5d24605f7a72598367daa0c2279b0fe07941b3f7c63631437364b587a28839",
+     "words": [
+      "in",
+      "future",
+      "talk",
+      "about",
+      "great",
+      "drill",
+      "that",
+      "really",
+      "future",
+      "help",
+      "weight"
+     ]
+    }
+   },
+   "frames": {
+    "R": 211,
+    "RP": 214,
+    "official": 211
+   },
+   "generated_here": [],
+   "id": "smoke--08ZGCviCm4_1-5-rgb_front",
+   "mapped": [
+    "future",
+    "future"
+   ],
+   "p_changes": true,
+   "rc_equals_read": true,
+   "read_check_timing": [],
+   "read_code_equals_stored_record": true,
+   "source": "read smoke (How2Sign c02 train)"
+  },
+  {
+   "compose": {
+    "R": {
+     "config": "rc0-candidate-v3",
+     "form_line": "rc0-candidate-v3",
+     "frames": 228,
+     "identical": true,
+     "meaning_guard": "INCOMPLETE: modality 'got to' missing",
+     "plan_cores": [
+      11,
+      12,
+      9,
+      15,
+      11,
+      11,
+      7,
+      8,
+      9,
+      10,
+      15,
+      11,
+      10
+     ],
+     "pod_cores": [
+      11,
+      12,
+      9,
+      15,
+      11,
+      11,
+      7,
+      8,
+      9,
+      10,
+      15,
+      11,
+      10
+     ],
+     "read_frames": 228,
+     "read_plan_cores": [
+      11,
+      12,
+      9,
+      15,
+      11,
+      11,
+      7,
+      8,
+      9,
+      10,
+      15,
+      11,
+      10
+     ],
+     "read_state_sha256": "d646031d8a4ac382310f7944deed8eb1f32bf97fb80535316dfcdefd61f94886",
+     "state_sha256": "d646031d8a4ac382310f7944deed8eb1f32bf97fb80535316dfcdefd61f94886",
+     "words": [
+      "in",
+      "golf",
+      "learn",
+      "weight",
+      "in",
+      "order",
+      "hit",
+      "ball",
+      "and",
+      "transfer",
+      "weight",
+      "left",
+      "side"
+     ]
+    },
+    "R+P": {
+     "config": "rc0-candidate-v4",
+     "form_line": "rc0-candidate-v4",
+     "frames": 246,
+     "identical": true,
+     "meaning_guard": "UNCERTAIN: modality 'got to' uncertain",
+     "plan_cores": [
+      12,
+      12,
+      8,
+      9,
+      15,
+      12,
+      11,
+      7,
+      8,
+      9,
+      10,
+      15,
+      11,
+      10
+     ],
+     "pod_cores": [
+      12,
+      12,
+      8,
+      9,
+      15,
+      12,
+      11,
+      7,
+      8,
+      9,
+      10,
+      15,
+      11,
+      10
+     ],
+     "read_frames": 246,
+     "read_plan_cores": [
+      12,
+      12,
+      8,
+      9,
+      15,
+      12,
+      11,
+      7,
+      8,
+      9,
+      10,
+      15,
+      11,
+      10
+     ],
+     "read_state_sha256": "e47d555bf94edcf492675470c8f0cb14bd209ce7142cfdd7ad46e3c9576a29fb",
+     "state_sha256": "e47d555bf94edcf492675470c8f0cb14bd209ce7142cfdd7ad46e3c9576a29fb",
+     "words": [
+      "in",
+      "golf",
+      "must",
+      "learn",
+      "weight",
+      "in",
+      "order",
+      "hit",
+      "ball",
+      "and",
+      "transfer",
+      "weight",
+      "left",
+      "side"
+     ]
+    }
+   },
+   "frames": {
+    "R": 228,
+    "RP": 246,
+    "official": 228
+   },
+   "generated_here": [],
+   "id": "smoke--08ZGCviCm4_2-5-rgb_front",
+   "mapped": [
+    "must"
+   ],
+   "p_changes": true,
+   "rc_equals_read": true,
+   "read_check_timing": [],
+   "read_code_equals_stored_record": true,
+   "source": "read smoke (How2Sign c02 train)"
+  },
+  {
+   "compose": {
+    "R": {
+     "config": "rc0-candidate-v3",
+     "form_line": "rc0-candidate-v3",
+     "frames": 361,
+     "identical": true,
+     "meaning_guard": "COMPLETE",
+     "plan_cores": [
+      8,
+      15,
+      9,
+      12,
+      20,
+      8,
+      23,
+      8,
+      8,
+      11,
+      7,
+      8,
+      6,
+      6,
+      8,
+      12,
+      7,
+      8,
+      7,
+      9,
+      14
+     ],
+     "pod_cores": [
+      8,
+      15,
+      9,
+      12,
+      20,
+      8,
+      23,
+      8,
+      8,
+      11,
+      7,
+      8,
+      6,
+      6,
+      8,
+      12,
+      7,
+      8,
+      7,
+      9,
+      14
+     ],
+     "read_frames": 361,
+     "read_plan_cores": [
+      8,
+      15,
+      9,
+      12,
+      20,
+      8,
+      23,
+      8,
+      8,
+      11,
+      7,
+      8,
+      6,
+      6,
+      8,
+      12,
+      7,
+      8,
+      7,
+      9,
+      14
+     ],
+     "read_state_sha256": "05ae983a1bb4634cc757af2ea375d10357e43a5eace97c1d11fcf2cb7a5899a7",
+     "state_sha256": "05ae983a1bb4634cc757af2ea375d10357e43a5eace97c1d11fcf2cb7a5899a7",
+     "words": [
+      "go",
+      "get in",
+      "my",
+      "golf",
+      "position",
+      "and",
+      "swing",
+      "go",
+      "go",
+      "hard",
+      "can",
+      "and",
+      "that",
+      "really",
+      "go",
+      "help",
+      "develop",
+      "habit",
+      "throw",
+      "my",
+      "weight"
+     ]
+    },
+    "R+P": {
+     "config": "rc0-candidate-v4",
+     "form_line": "rc0-candidate-v4",
+     "frames": 365,
+     "identical": true,
+     "meaning_guard": "COMPLETE",
+     "plan_cores": [
+      9,
+      15,
+      9,
+      12,
+      20,
+      8,
+      23,
+      9,
+      8,
+      11,
+      7,
+      8,
+      6,
+      6,
+      9,
+      12,
+      7,
+      8,
+      7,
+      9,
+      14
+     ],
+     "pod_cores": [
+      9,
+      15,
+      9,
+      12,
+      20,
+      8,
+      23,
+      9,
+      8,
+      11,
+      7,
+      8,
+      6,
+      6,
+      9,
+      12,
+      7,
+      8,
+      7,
+      9,
+      14
+     ],
+     "read_frames": 365,
+     "read_plan_cores": [
+      9,
+      15,
+      9,
+      12,
+      20,
+      8,
+      23,
+      9,
+      8,
+      11,
+      7,
+      8,
+      6,
+      6,
+      9,
+      12,
+      7,
+      8,
+      7,
+      9,
+      14
+     ],
+     "read_state_sha256": "3556942bf42621e20e1547d56726a09ad5e1777c659bc4ba7d03619f00bf989e",
+     "state_sha256": "3556942bf42621e20e1547d56726a09ad5e1777c659bc4ba7d03619f00bf989e",
+     "words": [
+      "future",
+      "get in",
+      "my",
+      "golf",
+      "position",
+      "and",
+      "swing",
+      "future",
+      "go",
+      "hard",
+      "can",
+      "and",
+      "that",
+      "really",
+      "future",
+      "help",
+      "develop",
+      "habit",
+      "throw",
+      "my",
+      "weight"
+     ]
+    }
+   },
+   "frames": {
+    "R": 361,
+    "RP": 365,
+    "official": 361
+   },
+   "generated_here": [
+    "habit"
+   ],
+   "id": "smoke--08ZGCviCm4_6-5-rgb_front",
+   "mapped": [
+    "future",
+    "future",
+    "future"
+   ],
+   "p_changes": true,
+   "rc_equals_read": true,
+   "read_check_timing": [],
+   "read_code_equals_stored_record": true,
+   "source": "read smoke (How2Sign c02 train)"
+  },
+  {
+   "compose": {
+    "R": {
+     "config": "rc0-candidate-v3",
+     "form_line": "rc0-candidate-v3",
+     "frames": 211,
+     "identical": true,
+     "meaning_guard": "COMPLETE",
+     "plan_cores": [
+      18,
+      14,
+      24,
+      17,
+      12,
+      13,
+      14,
+      19
+     ],
+     "pod_cores": [
+      18,
+      14,
+      24,
+      17,
+      12,
+      13,
+      14,
+      19
+     ],
+     "read_frames": 211,
+     "read_plan_cores": [
+      18,
+      14,
+      24,
+      17,
+      12,
+      13,
+      14,
+      19
+     ],
+     "read_state_sha256": "4fb68560b779d31345c2412c0fb1413921010472b505ff5948bcc98aa84774b3",
+     "state_sha256": "4fb68560b779d31345c2412c0fb1413921010472b505ff5948bcc98aa84774b3",
+     "words": [
+      "now",
+      "very",
+      "kind",
+      "envelope",
+      "for",
+      "and",
+      "very",
+      "design"
+     ]
+    },
+    "R+P": {
+     "config": "rc0-candidate-v4",
+     "form_line": "rc0-candidate-v4",
+     "frames": 211,
+     "identical": true,
+     "meaning_guard": "COMPLETE",
+     "plan_cores": [
+      18,
+      14,
+      24,
+      17,
+      12,
+      13,
+      14,
+      19
+     ],
+     "pod_cores": [
+      18,
+      14,
+      24,
+      17,
+      12,
+      13,
+      14,
+      19
+     ],
+     "read_frames": 211,
+     "read_plan_cores": [
+      18,
+      14,
+      24,
+      17,
+      12,
+      13,
+      14,
+      19
+     ],
+     "read_state_sha256": "4fb68560b779d31345c2412c0fb1413921010472b505ff5948bcc98aa84774b3",
+     "state_sha256": "4fb68560b779d31345c2412c0fb1413921010472b505ff5948bcc98aa84774b3",
+     "words": [
+      "now",
+      "very",
+      "kind",
+      "envelope",
+      "for",
+      "and",
+      "very",
+      "design"
+     ]
+    }
+   },
+   "frames": {
+    "R": 211,
+    "RP": 211,
+    "official": 211
+   },
+   "generated_here": [
+    "envelope"
+   ],
+   "id": "smoke---7E2sU6zP4_12-5-rgb_front",
+   "mapped": [],
+   "p_changes": false,
+   "rc_equals_read": true,
+   "read_check_timing": [],
+   "read_code_equals_stored_record": true,
+   "source": "read smoke (How2Sign c02 train)"
+  },
+  {
+   "compose": {
+    "R": {
+     "config": "rc0-candidate-v3",
+     "form_line": "rc0-candidate-v3",
+     "frames": 272,
+     "identical": true,
+     "meaning_guard": "INCOMPLETE: number '3:00' missing",
+     "plan_cores": [
+      12,
+      14,
+      13,
+      12,
+      10,
+      16,
+      15,
+      9,
+      13,
+      16,
+      17,
+      18
+     ],
+     "pod_cores": [
+      12,
+      14,
+      13,
+      12,
+      10,
+      16,
+      15,
+      9,
+      13,
+      16,
+      17,
+      18
+     ],
+     "read_frames": 272,
+     "read_plan_cores": [
+      12,
+      14,
+      13,
+      12,
+      10,
+      16,
+      15,
+      9,
+      13,
+      16,
+      17,
+      18
+     ],
+     "read_state_sha256": "793ed06e89ab38714a6b617d1d7da57ab61295bb4c340b1ff43f1f45870b5f5c",
+     "state_sha256": "793ed06e89ab38714a6b617d1d7da57ab61295bb4c340b1ff43f1f45870b5f5c",
+     "words": [
+      "summer",
+      "vacation",
+      "and",
+      "day",
+      "but",
+      "what",
+      "not",
+      "tell",
+      "most",
+      "bring",
+      "work",
+      "back"
+     ]
+    },
+    "R+P": {
+     "config": "rc0-candidate-v4",
+     "form_line": "rc0-candidate-v4",
+     "frames": 296,
+     "identical": true,
+     "meaning_guard": "INCOMPLETE: number '3:00' missing",
+     "plan_cores": [
+      12,
+      14,
+      13,
+      12,
+      10,
+      16,
+      15,
+      9,
+      14,
+      13,
+      16,
+      17,
+      18
+     ],
+     "pod_cores": [
+      12,
+      14,
+      13,
+      12,
+      10,
+      16,
+      15,
+      9,
+      14,
+      13,
+      16,
+      17,
+      18
+     ],
+     "read_frames": 296,
+     "read_plan_cores": [
+      12,
+      14,
+      13,
+      12,
+      10,
+      16,
+      15,
+      9,
+      14,
+      13,
+      16,
+      17,
+      18
+     ],
+     "read_state_sha256": "c14c8371a121d111636e4d6ef45c10087e22e29f836a5d783879c52df19be116",
+     "state_sha256": "c14c8371a121d111636e4d6ef45c10087e22e29f836a5d783879c52df19be116",
+     "words": [
+      "summer",
+      "vacation",
+      "and",
+      "day",
+      "but",
+      "what",
+      "not",
+      "tell",
+      "future",
+      "most",
+      "bring",
+      "work",
+      "back"
+     ]
+    }
+   },
+   "frames": {
+    "R": 272,
+    "RP": 296,
+    "official": 246
+   },
+   "generated_here": [
+    "vacation"
+   ],
+   "id": "smoke--b4_y6LOSx0_10-8-rgb_front",
+   "mapped": [
+    "future"
+   ],
+   "p_changes": true,
+   "rc_equals_read": true,
+   "read_check_timing": [],
+   "read_code_equals_stored_record": true,
+   "source": "read smoke (How2Sign c02 train)"
+  }
+ ],
+ "stored_sentences": {
+  "differ": [],
+  "entries": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/meaning-pack-read/inputs/entries.json",
+   "sha256": "58430544c4a418116ec8380450b0b14f8904330629ffe469db45bf55c2e65f53"
+  },
+  "identical": 1803,
+  "p_changed": 900,
+  "per_stratum": {
+   "changed": {
+    "identical": 831,
+    "p_changed": 831,
+    "sentences": 831
+   },
+   "clock": {
+    "identical": 22,
+    "p_changed": 1,
+    "sentences": 22
+   },
+   "names": {
+    "identical": 150,
+    "p_changed": 0,
+    "sentences": 150
+   },
+   "natural": {
+    "identical": 800,
+    "p_changed": 68,
+    "sentences": 800
+   }
+  },
+  "refused": [],
+  "sentences": 1803
+ },
+ "switch": {
+  "decision": [
+   "R+P",
+   "R"
+  ],
+  "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/meaning-pack-read/verdict.json",
+  "on": true,
+  "plan_sha256": "e02173b3371efe02779804516ebb5f4d1530cf568bfc7f289993b9bbef8bf6ee",
+  "reason": "the timed vocabulary, timing floor and cap and meaning pack verdicts adopted B+F+Vt, B+F+Vt* and R+P (the modality mapping with its CANNOT fallback)",
+  "sha256": "47a4347e0e225da94cdea6094e7b0da397f82574b9f4034ca6d532b0b8b6c1bf",
+  "store": "r2",
+  "tstar": {
+   "decision": [
+    "B+F+Vt*",
+    "B+F+Vt"
+   ],
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/timing-floor-cap-read/verdict.json",
+   "on": true,
+   "plan_sha256": "e7ee4358a3b02f134b9515808280158c327e82b11008614b85ad26f13edf71eb",
+   "reason": "the timed vocabulary verdict adopted B+F+Vt and the timing floor and cap verdict adopted B+F+Vt* (non-inferior) against it",
+   "sha256": "2a86ab5669fe62e800573e7e5f936937a478f7bc496bfe5403c338b05a80ecfe",
+   "store": "r2",
+   "timed": {
+    "decision": [
+     "B+F+Vt",
+     "B"
+    ],
+    "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/timed-vocab-read/verdict.json",
+    "on": true,
+    "plan_sha256": "8073cf22f8749eeb5363ad11de4efa3efc13b220ad49c4e85752767c31c64668",
+    "reason": "the timed vocabulary verdict adopted B+F+Vt (non-inferior) against the official form",
+    "sha256": "09c0d858f26a6bd4b19ae29f4818468ad966333d3baf93d88f8f672ee790f1d8",
+    "store": "r2"
+   }
+  }
+ },
+ "views_equal": {
+  "duration": true,
+  "fractions_all": true,
+  "fractions_entries": true,
+  "model_sha256": true,
+  "options_A": true,
+  "pack_options": true,
+  "plan_model": true,
+  "r10": true,
+  "union": true,
+  "vocab": true
+ }
+}
