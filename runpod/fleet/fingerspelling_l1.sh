@@ -74,7 +74,7 @@ gpu=$(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | head -1)
 [ "$gpu" = "$EXPECT_GPU" ] || { alert "GPU is '$gpu', expected '$EXPECT_GPU'"; done_ 1; }
 free_gb=$(df -Pk "$W" | awk 'NR==2 {print int($4 / 1048576)}')
 [ "${free_gb:-0}" -ge "$MIN_FREE_GB" ] || { alert "$free_gb GB free on $W, under $MIN_FREE_GB"; done_ 1; }
-step timeout -k 60 "$STEP_TIMEOUT" uv pip install -q 'pyarrow==27.0.0' || { alert "pyarrow install failed"; done_ 1; }
+step timeout -k 60 "$STEP_TIMEOUT" uv pip install -q 'pyarrow==27.0.0' 'protobuf==7.37.1' || { alert "pyarrow/protobuf install failed"; done_ 1; }
 step python -c "import google.protobuf, pyarrow; print('protobuf', google.protobuf.__version__, 'pyarrow', pyarrow.__version__)" \
   || { alert "protobuf/pyarrow import failed"; done_ 1; }
 
