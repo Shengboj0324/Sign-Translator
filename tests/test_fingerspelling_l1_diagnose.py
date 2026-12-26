@@ -1,6 +1,8 @@
 """L1 v1 diagnosis helpers (scripts/fingerspelling_l1_diagnose.py) and the extractor's display-rotation option."""
 from __future__ import annotations
 
+import json
+
 import numpy as np
 import pytest
 
@@ -330,3 +332,70 @@ def test_draft_config_augmentation_and_align_run_end_to_end():
     assert out["clips"] == len(corpus.entries) and out["read_exact"] == len(out["peaks"])
     for key, peaks in out["peaks"].items():
         assert peaks == sorted(peaks)
+
+
+# ---- Route A: the 2023 competition landmarks -------------------------------------------------------------------------
+
+from scripts import asl_fingerspelling_2023 as AF  # noqa: E402
+
+
+def competition_table(seqs, frames=6, shifted=False, seed=0):
+    import pyarrow as pa
+    rng = np.random.default_rng(seed)
+    cols = {"sequence_id": [], "frame": []}
+    parts = {}
+    for part, n in (("pose", 33), ("left_hand", 21), ("right_hand", 21)):
+        a = rng.uniform(0, 1, size=(len(seqs) * frames, n, 3)).astype(np.float32)
+        if part == "left_hand":
+            a[::2] = np.nan                              # missing on every other frame
+        if shifted:
+            a = FSB.released_windows(a)
+        parts[part] = a
+    for sid in seqs:
+        cols["sequence_id"] += [sid] * frames
+        cols["frame"] += list(range(frames))[::-1]       # out of order on purpose
+    for part, a in parts.items():
+        for i in range(a.shape[1]):
+            for k, ax in enumerate("xyz"):
+                cols[f"{ax}_{part}_{i}"] = a[:, i, k]
+    return pa.table(cols), parts
+
+
+def test_competition_table_to_clips_layout_order_and_metadata():
+    table, parts = competition_table([11, 12])
+    meta = {11: dict(participant_id=5, phrase="ab c"), 12: dict(participant_id=7, phrase="xy")}
+    clips = AF.table_to_clips(table, meta, "t.parquet")
+    assert [c.signer_id for c in clips] == ["5", "7"] and [c.prompt for c in clips] == ["ab c", "xy"]
+    c = clips[0]
+    assert c.pose.shape == (6, 25, 3) and c.right.shape == (6, 21, 3)
+    # frames sorted by frame number: frame 0 is the table's last row of the sequence
+    np.testing.assert_allclose(c.right[0], parts["right_hand"][5])
+    assert list(c.timestamps) == [k * 1_000_000 // 30 for k in range(6)]
+    assert np.isnan(c.left).all(axis=(1, 2)).sum() == 3
+    shifted, _ = competition_table([11], shifted=True)
+    with pytest.raises(ValueError, match="overlapping-window"):
+        AF.table_to_clips(shifted, meta, "t.parquet")
+
+
+def test_overlap_matching_by_phrase_and_span():
+    fsb = [dict(prompt="Hello  World", seconds=2.0, signer_key="daun_v3:aaaa", split_used="validation"),
+           dict(prompt="hello world", seconds=5.0, signer_key="daun_v3:bbbb", split_used="train"),
+           dict(prompt="other", seconds=1.0, signer_key="daun_v3:cccc", split_used="test")]
+    comp = [dict(prompt="hello world", frames=61, signer_id="1"),       # 2.0 s x 30 + 1
+            dict(prompt="hello world", frames=151, signer_id="2"),      # 5.0 s
+            dict(prompt="other", frames=200, signer_id="3")]            # span disagrees: no pair
+    pairs = AF.match_recordings(comp, fsb)
+    assert pairs == [(0, 0), (1, 1)]
+    assert AF.frames_agree(49, 2.0) and not AF.frames_agree(90, 2.0)    # 23.976 fps: 48.95 frames
+    hits = AF.phrase_only_hits(comp, fsb)
+    assert hits["test"] == 1 and hits["validation"] == 2
+
+
+def test_corpus_drops_excluded_signers(tmp_path):
+    f = tmp_path / "ex.json"
+    shard = released_shard()
+    keys = sorted({FSB.record_key(r) for r in FSB.read_index(shard)["clips"]})
+    f.write_text(json.dumps(keys[:2]))
+    corpus = L1.Corpus([shard], {"train", "dev"}, dict(V2_DATA, release_layout="recover", joints=7,
+                                                       exclude_signers=str(f)))
+    assert corpus.dropped["excluded_signer"] == 2 and all(e.signer not in keys[:2] for e in corpus.entries)

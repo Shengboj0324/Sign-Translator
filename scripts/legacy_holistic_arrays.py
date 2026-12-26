@@ -10,7 +10,9 @@ Input: a JSON list of jobs ``{"video": path, "box": [x0, y0, w, h] or null, "out
 ``"rotation": "auto"`` (apply the stream's display matrix, as a player does: phone video such as FSboard's is stored
 landscape with a 90-degree display rotation; without it Holistic sees the signer lying on their side; the angle
 applied is stored as ``rotation``; jobs without the key are unchanged) and ``"stride": k`` (pass every k-th decoded
-frame to Holistic, e.g. 2 for 60 fps video read at 30 fps; ``frame_index`` keeps the decoded numbers; default 1). Each video is decoded with
+frame to Holistic, e.g. 2 for 60 fps video read at 30 fps; ``frame_index`` keeps the decoded numbers; default 1) or
+``"target_fps": f`` (stride = max(1, round(stream rate / f)), so 60 fps is read at 30 and 24 or 30 fps at full rate;
+the stride used is stored as ``stride``). Each video is decoded with
 PyAV in order (frames with a missing or non-increasing timestamp are skipped, as ``extract_clip`` does), cropped to the
 box in memory, and passed to Holistic in video mode (``static_image_mode=False``, the default smoothing). Output per
 job: ``.npz`` with ``holistic`` (T, 553, 3) float16 (face 0..477, pose 478..510, left hand 511..531, right hand
@@ -74,6 +76,9 @@ def run(job: dict) -> dict:
     try:
         with av.open(job["video"]) as container:
             stream = container.streams.video[0]
+            if job.get("target_fps"):
+                rate = float(stream.average_rate or stream.guessed_rate or 0)
+                stride = max(1, int(round(rate / float(job["target_fps"])))) if rate > 0 else 1
             if job.get("rotation") == "auto":
                 turns = display_rotation(stream)
             elif job.get("rotation") not in (None, 0):
@@ -122,7 +127,7 @@ def run(job: dict) -> dict:
     out.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(out, holistic=np.stack(rows).astype(np.float16), pose_visibility=np.stack(vis).astype(np.float16),
                         times=np.array(times), frame_index=np.array(index, dtype=np.int64), size=np.array(size),
-                        rotation=np.array(90 * turns))
+                        rotation=np.array(90 * turns), stride=np.array(stride))
     return dict(out=str(out), status="written", frames=len(rows))
 
 

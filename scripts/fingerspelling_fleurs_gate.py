@@ -7,15 +7,16 @@
 
 **Source.** Kaggle ``googleai/fleurs-asl`` (Tanzer 2024, arXiv 2408.13585; fingerspelling annotations arXiv
 2408.07065): 1,749 FLORES sentences signed by 5 Certified Deaf Interpreters, one video per document and interpreter
-(1920x1080, 60 fps, no display rotation), sentence start/end times, and per sentence ``fs_terms``: the ordered terms
+(1920x1080; 60, 30 or 24 fps; no display rotation), sentence start/end times, and per sentence ``fs_terms``: the ordered terms
 fingerspelled in it (no times). **Licence CC BY-SA 4.0**, with the dataset's responsible-use requests (blur faces when
 publicising, no re-identification, no likeness generation). Videos and landmarks stay in the private R2 prefix
 :data:`PREFIX`; the repository holds counts only (no sentence, term or clip name).
 
 **Gate set.** Every sentence, with fs terms or without (the latter for the false-alarm rate). Holistic runs on the whole
-document video once (tracking continuous across sentences), every second frame (30 fps, the rate of FSboard and G5),
+document video once (tracking continuous across sentences), at about 30 fps (the rate of FSboard and G5),
 through the same extractor as renders and G5 (``fingerspelling_landmarks.extract``, legacy Holistic 0.10.14; rotation
-``auto``, a no-op here). Each sentence is then cut from its start to its end time (no margin) and packed in the cache
+``auto``, a no-op here). Documents come at 60, 30 or 24 fps: ``target_fps`` 30 reads 60 fps every second frame and the
+others at full rate. Each sentence is then cut from its start to its end time (no margin) and packed in the cache
 layout (``fsboard.pack_clips``; study ``fleurs``, split ``gate``). ``prompt`` holds the sentence's fs terms joined by
 :data:`TERM_SEP` (empty for sentences without fingerspelling); ``signer_id`` is the interpreter number. No model is run
 here.
@@ -49,7 +50,7 @@ GATE_KEY = f"{PREFIX}/derived/fingerspelling-gate-v1/sentences.npz"
 DATASET = "googleai/fleurs-asl"
 KAGGLE = Path.home() / ".venvs" / "sign-translator" / "bin" / "kaggle"
 TERM_SEP = "\t"
-STRIDE = 2
+TARGET_FPS = 30.0       # 60 fps documents are read every 2nd frame; 24 and 30 fps documents at full rate
 ATTRIBUTION = ("FLEURS-ASL (Tanzer, arXiv 2408.13585; fingerspelling annotations arXiv 2408.07065), Google, licensed "
                "under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); evaluation only; landmarks "
                "extracted by this project, private.")
@@ -154,7 +155,7 @@ def cmd_extract(args) -> int:
                 v.unlink()
         if todo:
             batch = todo[: args.workers * 2]
-            extract(batch, out, workers=args.workers, rotation="auto", stride=args.stride)
+            extract(batch, out, workers=args.workers, rotation="auto", target_fps=args.target_fps)
             for v in batch:
                 v.unlink()
             print(json.dumps(dict(extracted=len(list(out.glob("*.npz"))))), flush=True)
@@ -222,7 +223,7 @@ def summarise(clips, skipped, planned: int) -> dict:
                 frames_total=int(sum(c.frames for c in clips)),
                 fps_median=float(np.median([c.fps for c in clips])) if clips else None,
                 any_hand_present_share_median=float(np.median(present)) if present else None,
-                stride=STRIDE, extractor="legacy MediaPipe Holistic 0.10.14, model_complexity 1 (rotation auto)",
+                target_fps=TARGET_FPS, extractor="legacy MediaPipe Holistic 0.10.14, model_complexity 1 (rotation auto)",
                 attribution=ATTRIBUTION, use="evaluation only; never training or checkpoint choice")
 
 
@@ -253,7 +254,7 @@ def main(argv=None) -> int:
     c = sub.add_parser("extract")
     c.add_argument("--work-dir", required=True)
     c.add_argument("--workers", type=int, default=4)
-    c.add_argument("--stride", type=int, default=STRIDE)
+    c.add_argument("--target-fps", type=float, default=TARGET_FPS)
     c.set_defaults(func=cmd_extract)
     c = sub.add_parser("build")
     c.add_argument("--metadata", required=True)

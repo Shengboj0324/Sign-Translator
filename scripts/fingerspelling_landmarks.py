@@ -55,7 +55,7 @@ LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
 def extract(inputs, out_dir: Path, names=None, workers: int = 3, python: Path = LEGACY_PYTHON, frames=None,
-            rotation: str | None = None, stride: int = 1) -> list[Path]:
+            rotation: str | None = None, stride: int = 1, target_fps: float | None = None) -> list[Path]:
     """Run legacy Holistic on every input; returns the .npz paths (an existing output is kept, not recomputed).
     ``frames``: per input, None or [first, last] decoded frame indices. ``rotation="auto"`` applies each video's
     display matrix (phone video stored landscape with a 90-degree display rotation, as FSboard's); None keeps the
@@ -68,7 +68,8 @@ def extract(inputs, out_dir: Path, names=None, workers: int = 3, python: Path = 
     jobs = [dict(video=str(Path(p).resolve()), box=None, out=str((out_dir / f"{n}.npz").resolve()),
                  **({} if w is None else dict(frames=[int(w[0]), int(w[1])])),
                  **({} if rotation is None else dict(rotation=rotation)),
-                 **({} if stride == 1 else dict(stride=int(stride))))
+                 **({} if stride == 1 else dict(stride=int(stride))),
+                 **({} if target_fps is None else dict(target_fps=float(target_fps))))
             for p, n, w in zip(inputs, names, frames)]
     (out_dir / "jobs.json").write_text(json.dumps(jobs, indent=1))
     cmd = [str(python), "-I", str(ROOT / "scripts" / "legacy_holistic_arrays.py"), "--jobs", str(out_dir / "jobs.json"),

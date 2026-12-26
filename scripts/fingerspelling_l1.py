@@ -208,11 +208,18 @@ class Corpus:
             raise ValueError(f"release_layout {self.release_layout!r}")
         if self.release_layout == "recover" and self.joints > FSB.RELEASED_RECOVERABLE["right_hand"]:
             raise ValueError("recovering the release keeps hand joints 0-6 only: set joints <= 7")
-        self.dropped = dict(split=0, too_long=0, ctc_infeasible=0, hand_scarce=0, empty_prompt=0, chars_dropped=0)
+        self.dropped = dict(split=0, too_long=0, ctc_infeasible=0, hand_scarce=0, empty_prompt=0, chars_dropped=0,
+                            excluded_signer=0)
+        # Route A: signers that must never train (competition participants who are FSboard validation or test signers,
+        # and held-out parity signers), by signer key; a JSON list in ``data.exclude_signers`` (a local file)
+        excluded = set(json.loads(Path(data_cfg["exclude_signers"]).read_text())) if data_cfg.get("exclude_signers") else set()
         min_present = data_cfg.get("min_present_share", 0.25)
         for s, shard in enumerate(self.shards):
             for i, rec in enumerate(shard.index["clips"]):
                 key = FSB.record_key(rec)
+                if key in excluded:
+                    self.dropped["excluded_signer"] += 1
+                    continue
                 split = fixed_split or FSB.assign_split(rec["split"], key)
                 if split not in splits:
                     self.dropped["split"] += 1
