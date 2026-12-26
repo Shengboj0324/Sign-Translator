@@ -82,6 +82,45 @@ def test_letter_within_joint_limits(letter):
     assert fs.wrist_bend_degrees(key) <= fs.WRIST_BEND_LIMIT_DEG
 
 
+def test_interpolated_frames_stay_within_limits():
+    """Every sampled frame of a word holding every letter and every kind of join: fingers, thumb, wrist bend and
+    forearm roll inside the declared limits (transitions, via-points and J/Z movements included)."""
+    for word in ("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "JAZZ", "QUIZ", "SMITH", "MNTEAS"):
+        tl = fs.timeline(word)
+        for k, key in enumerate(tl["keys"]):
+            for finger in fs.FINGERS:
+                for joint, (lo, hi) in fs.FINGER_LIMITS.items():
+                    assert lo - 1e-9 <= key.pose["fingers"][finger][joint] <= hi + 1e-9, (word, k, finger, joint)
+            for joint, (lo, hi) in fs.THUMB_LIMITS.items():
+                assert lo - 1e-9 <= key.pose["thumb"][joint] <= hi + 1e-9, (word, k, joint)
+            assert fs.wrist_bend_degrees(key) <= fs.WRIST_BEND_LIMIT_DEG, (word, k)
+            assert abs(fs.forearm_roll_degrees(key)) <= fs.FOREARM_ROLL_LIMIT_DEG, (word, k)
+
+
+def test_j_roll_is_inside_the_forearm_limit_with_margin():
+    roll = fs.spell("J").record["max_forearm_roll_deg"]
+    assert 100. < roll <= fs.FOREARM_ROLL_LIMIT_DEG - 20.
+
+
+def test_handshape_returns_a_copy():
+    pose = fs.handshape("A")
+    pose["fingers"]["index"]["mcp"] = 0.
+    pose["thumb"]["az"] = -99.
+    assert fs.handshape("A")["fingers"]["index"]["mcp"] == fs.FIST_BY_FINGER["index"][0]
+    assert fs.handshape("A")["thumb"]["az"] != -99.
+
+
+def test_template_must_use_a_swing_ik_convention():
+    from dataclasses import replace
+    template = fs.spell("AB").state
+    body = template.channels["body"]
+    fs.spell("C", template=replace(template, channels=dict(
+        template.channels, body=replace(body, convention="mediapipe-tasks-swing-ik-y-up-v1"))))
+    bad = replace(template, channels=dict(template.channels, body=replace(body, convention="smplx-axis-angle-v1")))
+    with pytest.raises(ValueError, match="swing-IK"):
+        fs.spell("C", template=bad)
+
+
 @pytest.mark.parametrize("letter", list(LETTERS))
 def test_letter_has_no_self_intersection(letter):
     points = fs.hand_points(fs.handshape(letter))
@@ -106,13 +145,20 @@ def test_open_fingertips_stay_apart(letter):
         for other, point in t.items():
             if other == finger or (other == "thumb" and finger in touching):
                 continue
+            if letter == "R" and {finger, other} == {"index", "middle"}:   # R's declared wrap: tips together
+                continue
             assert np.linalg.norm(t[finger] - point) > .015, (letter, finger, other)
 
 
 def test_letters_differ_pairwise():
+    """Every pair differs by at least 25 mm in the feature space (closest pair M-N, 27 mm); the confusable pairs the
+    review named keep explicit margins."""
     features = {L: fs.letter_features(L) for L in LETTERS}
+    gap = lambda a, b: float(np.linalg.norm(features[a] - features[b]))
     for a, b in itertools.combinations(LETTERS, 2):
-        assert np.linalg.norm(features[a] - features[b]) > .01, (a, b)
+        assert gap(a, b) > .025, (a, b)
+    assert gap("A", "T") > .03 and gap("U", "V") > .028 and gap("M", "N") > .026
+    assert gap("K", "R") > .05 and gap("K", "U") > .05 and gap("R", "U") > .03
 
 
 def test_contrasts_by_movement_and_orientation():
@@ -158,9 +204,33 @@ def test_palm_facing():
         assert o[L][2, 2] > .5 and o[L][1, 1] > .9                  # palm toward the viewer, fingers up
 
 
+def test_together_fingers_touch_and_u_differs_from_v():
+    for finger in ("index", "ring", "pinky"):                      # turned toward the middle finger
+        assert np.sign(fs.TOGETHER[finger]) == (-1. if finger == "index" else 1.)
+        assert abs(fs.TOGETHER[finger]) < 15.
+    u, _ = tips("U")
+    v, _ = tips("V")
+    middle = fs.finger_points("middle", **fs.handshape("U")["fingers"]["middle"])
+    a, b = middle[0], middle[3]
+    t = np.clip((u["index"] - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)
+    assert np.linalg.norm(u["index"] - (a + t * (b - a))) == pytest.approx(2 * fs.FINGER_RADIUS, abs=1e-4)
+    assert np.linalg.norm(v["index"] - v["middle"]) > 2.2 * np.linalg.norm(u["index"] - u["middle"])
+
+
+def test_thumbs_show_in_k_and_t_and_g_is_parallel():
+    t, p = tips("T")                                               # T: tip in front of the knuckles, between index and middle
+    assert p[9][0] < t["thumb"][0] < p[5][0] and t["thumb"][2] > max(p[6][2], p[10][2]) + .005
+    t, p = tips("K")                                               # K: between index and middle, in front of the palm
+    assert p[9][0] < t["thumb"][0] < p[5][0] + .006 and t["thumb"][2] > .02
+    _, p = tips("G")                                               # G: the thumb's last bone parallel to the index
+    thumb, index = fs._unit(p[4] - p[3]), fs._unit(p[8] - p[5])
+    assert np.degrees(np.arccos(thumb @ index)) < 8. and .012 < p[4][0] - p[8][0] < .03
+
+
 def test_crossed_r_and_hooked_x():
     t, p = tips("R")
     assert t["middle"][0] > t["index"][0]                           # the middle has crossed to the thumb side
+    assert np.linalg.norm(t["middle"] - t["index"]) <= .015         # wrapped, not an open X
     assert p[12][2] < p[8][2]                                       # and lies behind (dorsal to) the index
     from signtranslator.generation.fingerspelling import _segment_samples
     d = np.linalg.norm(_segment_samples(p[9:13])[:, None] - _segment_samples(p[5:9])[None], axis=-1)

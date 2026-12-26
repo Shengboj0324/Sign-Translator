@@ -52,12 +52,12 @@ holds). The first and last letters are held longer (:data:`FIRST_EXTRA_SECONDS`,
 Wheatland et al. report longer first and last holds without numbers, so these two are declared choices). J and Z add
 their movement (:data:`MOVEMENT_SECONDS`). Transitions are minimum-jerk in joint space (finger and thumb angles,
 wrist position; the palm orientation by slerp on the same profile), with per-finger phase offsets
-(:data:`PHASE_WINDOWS`). Interpolating angles directly passes the thumb through a finger in about 400 of the 650
+(:data:`PHASE_WINDOWS`). Interpolating angles directly passes the thumb through a finger in about 430 of the 650
 letter pairs, so each transition (:func:`_transition_plan`) generalises Baowidan's (2021) thumb-delay and finger-flip
 fixes: a thumb going under the fingers moves late and one coming out moves early, and a fixed list of candidates is
 tried in order (direct; fingers lifted halfway; thumb swung out of the palm halfway, :data:`THUMB_VIAS`; both; then
 thumb-leads and fingers-lead timings, :data:`SEQUENTIAL_WINDOWS`), keeping the first whose sampled poses clear the
-self-intersection proxy, else the least overlap. About 190 pairs still graze it (median 4 mm into a 5.5 mm core); the
+self-intersection proxy, else the least overlap. About 190 pairs still graze it (median 2.4 mm into a 5.5 mm core); the
 word's record lists every transition's choice and overlap.
 
 **Composition.** :func:`spell` returns one state for a spelled word: a rest approach, the letters, a return to rest,
@@ -71,6 +71,7 @@ composer's ``concatenate`` accepts it. :func:`spelled_material` is the planner h
 """
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass, field
 import hashlib
 import json
@@ -108,6 +109,11 @@ PALM_SPHERE_RADIUS = PALM_SURFACE - CORE_RADIUS + .0045      # a finger core may
 FINGER_LIMITS = dict(mcp=(-25., 90.), pip=(-5., 110.), dip=(-10., 90.), abd=(-25., 25.))
 THUMB_LIMITS = dict(az=(-30., 95.), el=(-20., 80.), mcp=(-15., 70.), ip=(-20., 90.), bend=(0., 90.))
 WRIST_BEND_LIMIT_DEG = 85.          # angle between forearm and hand's distal axis (flexion/extension/deviation combined)
+#: Hand roll about the forearm (pronation/supination) away from the neutral spelling posture ("forward"), carried to
+#: the current forearm by the minimal rotation (:func:`forearm_roll_degrees`). Forearms turn about 160-180 degrees in
+#: all and palm-forward spelling sits near the middle of that range; J's palm turn (MOVEMENTS, 120 degrees) needs the
+#: most, so the declared limit allows it with margin.
+FOREARM_ROLL_LIMIT_DEG = 150.
 
 # ---- timing ---------------------------------------------------------------------------------------------------------
 HOLD_SECONDS = .09
@@ -165,7 +171,34 @@ FIST = (88., 92., 18., 0.)          # folded into the palm; fingertips on the pa
 FIST_BY_FINGER = dict(index=(88., 92., 15., 0.), middle=(88., 92., 22., 0.), ring=(88., 92., 18., 0.),
                       pinky=(78., 80., 0., 0.))
 CURL_C = (32., 42., 22., 0.)
-TOGETHER = dict(index=-3., middle=0., ring=2., pinky=4.)      # extended fingers touching side by side
+def _together_abductions() -> dict:
+    """Abductions (degrees) that make straight fingers touch: the middle finger stays at 0 and each neighbour turns
+    toward it until its fingertip is two finger radii from the neighbour's straight finger (point to segment; the
+    fingers differ in length, so tips are not level). Bisection on the rig's knuckle spacing and finger lengths: the
+    knuckles are 20-24 mm apart, wider than a finger, so touching fingers converge slightly."""
+    def segment(finger, abd):
+        a = math.radians(abd)
+        base = np.asarray(MCP[finger], dtype=np.float64)
+        return base, base + sum(LENGTHS[finger]) * np.array([math.sin(a), math.cos(a), 0.])
+
+    def gap(point, a, b):
+        t = float(np.clip((point - a) @ (b - a) / ((b - a) @ (b - a)), 0., 1.))
+        return float(np.linalg.norm(point - (a + t * (b - a))))
+
+    out = dict(middle=0.)
+    for finger, neighbour, sign in (("index", "middle", -1.), ("ring", "middle", 1.), ("pinky", "ring", 1.)):
+        lo, hi = 0., 25.
+        for _ in range(60):
+            mid = .5 * (lo + hi)
+            if gap(segment(finger, sign * mid)[1], *segment(neighbour, out[neighbour])) > 2 * FINGER_RADIUS:
+                lo = mid
+            else:
+                hi = mid
+        out[finger] = round(sign * lo, 3)
+    return out
+
+
+TOGETHER = _together_abductions()       # extended fingers touching side by side (U, H, B; C and the rest hand too)
 
 
 def _f(base, abd=None, **over):
@@ -218,9 +251,9 @@ LETTERS = {
               describes="index and thumb tips touch in a circle, the other three fingers straight and spread",
               doubt="spread of the three fingers"),
     "G": dict(fingers=dict(index=_f(EXT), middle=_fold("middle"), ring=_fold("ring"), pinky=_fold("pinky")),
-              thumb=dict(az=32., el=4., mcp=0., ip=-5., bend=30.), orientation="point_medial",
+              thumb=dict(az=55., el=0., mcp=30., ip=20., bend=90.), orientation="point_medial",
               describes="index and thumb straight and parallel, pointing sideways, palm toward the signer",
-              doubt="gap between thumb and index (~1.5 cm here); palm in vs. down varies"),
+              doubt="thumb's last bone within 5 degrees of parallel to the index, 2 cm gap; palm in vs. down varies"),
     "H": dict(fingers=dict(index=_f(EXT, abd=TOGETHER["index"]), middle=_f(EXT, abd=TOGETHER["middle"]),
                            ring=_fold("ring"), pinky=_fold("pinky")),
               thumb=dict(az=-5., el=45., mcp=25., ip=20., bend=55., target="on_ring"),
@@ -240,9 +273,10 @@ LETTERS = {
               doubt="size and depth of the hook; how far the palm turns"),
     "K": dict(fingers=dict(index=_f(EXT, abd=6.), middle=_f((45., 5., 0., -14.)), ring=_fold("ring"), pinky=_fold("pinky")),
               thumb=dict(az=5., el=50., mcp=15., ip=5., bend=40., target="middle_base"),
-              orientation="three_quarter",
+              orientation="forward",
               describes="index straight up, middle angled forward, thumb tip touching the middle finger between them",
-              doubt="angle of the middle finger; thumb contact point"),
+              doubt="angle of the middle finger; thumb contact point; K, R and U share the raised index and middle, so "
+                    "K depends on the forward middle finger and the visible thumb between them"),
     "L": dict(fingers=dict(index=_f(EXT), middle=_fold("middle"), ring=_fold("ring"), pinky=_fold("pinky")),
               thumb=dict(az=80., el=5., mcp=0., ip=0., bend=30.), orientation="forward",
               describes="index straight up, thumb straight out to the side: an L",
@@ -271,10 +305,10 @@ LETTERS = {
               describes="K handshape turned down: index points forward, middle points down, palm down",
               doubt="how far the hand points down; wrist flexion"),
     "Q": dict(fingers=dict(index=_f(EXT), middle=_fold("middle"), ring=_fold("ring"), pinky=_fold("pinky")),
-              thumb=dict(az=32., el=4., mcp=0., ip=-5., bend=30.), orientation="point_down",
+              thumb=dict(az=55., el=0., mcp=30., ip=20., bend=90.), orientation="point_down",
               describes="G handshape turned down: index and thumb point down",
               doubt="palm toward the signer vs. down; the thumb-index gap"),
-    "R": dict(fingers=dict(index=_f((12., 5., 0., -9.)), middle=_f((-6., 0., 0., 13.)), ring=_fold("ring"),
+    "R": dict(fingers=dict(index=_f((8., 10., 0., -4.)), middle=_f((-8., 20., 10., 20.)), ring=_fold("ring"),
                            pinky=_fold("pinky")),
               thumb=dict(az=-5., el=45., mcp=25., ip=20., bend=55., target="on_ring"),
               orientation="forward",
@@ -284,18 +318,20 @@ LETTERS = {
               orientation="forward",
               describes="closed fist, thumb across the front of the index and middle fingers",
               doubt="none known; must differ from A (thumb beside) and T/M/N (thumb under)"),
-    "T": dict(fingers=dict(index=_f((70., 95., 35., -2.)), middle=_fold("middle"), ring=_fold("ring"), pinky=_fold("pinky")),
-              thumb=dict(az=0., el=40., mcp=20., ip=5., bend=50., target="between_index_middle"),
+    "T": dict(fingers=dict(index=_f((62., 100., 40., -4.)), middle=_fold("middle"), ring=_fold("ring"),
+                           pinky=_fold("pinky")),
+              thumb=dict(az=10., el=45., mcp=20., ip=5., bend=50., target="between_index_middle"),
               orientation="forward",
               describes="thumb tip poking up between the index and middle fingers, the index folded over it",
-              doubt="how much thumb tip shows; rig proportions"),
+              doubt="how much thumb tip shows; from the front T is closest to A and S (thumb in front of the "
+                    "knuckles here, so it shows between index and middle)"),
     "U": dict(fingers=dict(index=_f(EXT, abd=TOGETHER["index"]), middle=_f(EXT, abd=TOGETHER["middle"]),
                            ring=_fold("ring"), pinky=_fold("pinky")),
               thumb=dict(az=-5., el=45., mcp=25., ip=20., bend=55., target="on_ring"),
               orientation="forward",
               describes="index and middle straight up together, thumb holds ring and little fingers",
               doubt="none known; must differ from V (spread) and H (sideways)"),
-    "V": dict(fingers=dict(index=_f(EXT, abd=12.), middle=_f(EXT, abd=-10.), ring=_fold("ring"), pinky=_fold("pinky")),
+    "V": dict(fingers=dict(index=_f(EXT, abd=14.), middle=_f(EXT, abd=-12.), ring=_fold("ring"), pinky=_fold("pinky")),
               thumb=dict(az=-5., el=45., mcp=25., ip=20., bend=55., target="on_ring"),
               orientation="forward",
               describes="index and middle straight up and spread in a V, thumb holds ring and little fingers",
@@ -473,17 +509,19 @@ def thumb_target(kind: str, fingers: dict) -> tuple[np.ndarray, np.ndarray]:
     if kind == "under_tips":                     # under the fingertips of the bent fingers
         tips = np.mean([P[n][3] for n in ("index", "middle", "ring")], axis=0)
         return tips + np.array([-.004, .0, -(cd - .002)]), np.array([.4, 1., 1.])
-    if kind == "between_index_middle":           # tip poking out between index and middle, under the index
-        mid = .5 * (P["index"][0] + P["middle"][0])
-        return np.array([mid[0], mid[1] - .004, .021]), np.array([1., .3, 1.])
+    if kind == "between_index_middle":           # tip showing in front, between the index's and middle's knuckles
+        x = .5 * (P["index"][0][0] + P["middle"][0][0])
+        y = .5 * (P["index"][1][1] + P["middle"][1][1]) + .004
+        z = max(P["index"][1][2], P["middle"][1][2]) + .009      # in front of the knuckles, so it shows
+        return np.array([x, y, z]), full
     if kind in ("under_ring_pinky", "under_middle_ring"):
         a, b = ("ring", "pinky") if kind == "under_ring_pinky" else ("middle", "ring")
         mid = .5 * (np.asarray(MCP[a]) + np.asarray(MCP[b]))
         return np.array([mid[0], .075, .019]), np.array([1., .5, 1.])
     if kind == "middle_base":                    # under the forward-angled middle finger, between it and the index
         f = fingers["middle"]
-        on = P["middle"][0] + .8 * (P["middle"][1] - P["middle"][0])
-        return on + cd * _palmar_normal(f) + np.array([.006, 0., 0.]), np.array([1., .4, 1.])
+        on = P["middle"][0] + .7 * (P["middle"][1] - P["middle"][0])
+        return on + cd * _palmar_normal(f) + np.array([.011, 0., .004]), np.array([1., .4, 1.])
     raise ValueError(f"unknown thumb target {kind!r}")
 
 
@@ -542,14 +580,15 @@ _RESOLVED: dict = {}
 
 
 def handshape(letter: str) -> dict:
-    """The letter's resolved hand pose: finger angles and solved thumb angles (cached; pure)."""
+    """The letter's resolved hand pose: finger angles and solved thumb angles (solved once and cached; every call
+    returns a fresh deep copy, so a caller cannot change the cache)."""
     letter = letter.upper()
     if letter not in _RESOLVED:
         spec = LETTERS[letter]
         fingers = {f: dict(spec["fingers"][f]) for f in FINGERS}
         thumb = solve_thumb(spec["thumb"], fingers)
         _RESOLVED[letter] = dict(fingers=fingers, thumb=thumb)
-    return _RESOLVED[letter]
+    return copy.deepcopy(_RESOLVED[letter])
 
 
 def rest_handshape() -> dict:
@@ -892,6 +931,31 @@ def body_points(right: Key, left: Key) -> tuple[np.ndarray, np.ndarray]:
     return pts, vis
 
 
+def forearm_roll_degrees(key: Key) -> float:
+    """Signed roll (degrees) of the right hand about its forearm, relative to the neutral spelling posture
+    (``ORIENTATIONS["forward"]`` at the spelling wrist), carried to the current forearm by the minimal rotation between
+    the two forearm directions; positive turns the palm toward the signer's midline (supination, as in J)."""
+    shoulder = np.array([-SHOULDER_HALF, SHOULDER_HEIGHT, 0.])
+    neutral = _letter_key("L", 0, None, 0.) if LETTERS["L"]["orientation"] == "forward" else None
+    if neutral is None:
+        raise AssertionError("the neutral posture letter must use the forward orientation")
+    f0 = _unit(neutral.wrist - two_link_elbow(shoulder, neutral.wrist, neutral.pole))
+    f1 = _unit(key.wrist - two_link_elbow(shoulder, key.wrist, key.pole))
+    axis = np.cross(f0, f1)
+    sine, cosine = float(np.linalg.norm(axis)), float(f0 @ f1)
+    if sine < 1e-9:
+        carry = np.eye(3)
+    else:
+        from scipy.spatial.transform import Rotation
+        carry = Rotation.from_rotvec(axis / sine * math.atan2(sine, cosine)).as_matrix()
+    ref = carry @ neutral.rot[:, 2]
+    ref, palm = ref - (ref @ f1) * f1, key.rot[:, 2] - (key.rot[:, 2] @ f1) * f1
+    if np.linalg.norm(ref) < 1e-6 or np.linalg.norm(palm) < 1e-6:
+        return 0.
+    ref, palm = _unit(ref), _unit(palm)
+    return float(np.degrees(np.arctan2(np.cross(ref, palm) @ f1, ref @ palm)))
+
+
 def wrist_bend_degrees(key: Key, side: str = "Right") -> float:
     """Angle between the forearm (elbow to wrist) and the hand's distal axis."""
     shoulder = np.array([(-1. if side == "Right" else 1.) * SHOULDER_HALF, SHOULDER_HEIGHT, 0.])
@@ -914,6 +978,9 @@ NEUTRAL = dict(
            ((.05,), (.05,))),
 )
 ROTATION_FRAME, ROTATION_CONVENTION = "two-view-triangulated-camera1-y-up", "sapiens-two-view-swing-ik-y-up-v1"
+#: The conventions whose body and hand rotations are the same swing IK (``pose.mirror.CONVENTIONS``): a template may
+#: lend its frame and convention names only if it is one of them.
+SWING_IK_CONVENTIONS = ("mediapipe-tasks-swing-ik-y-up-v1", "sapiens-two-view-swing-ik-y-up-v1")
 INFERENCE_METHOD = f"{SPEC_VERSION}: authored keyframes, not observed"
 
 
@@ -921,7 +988,7 @@ def spec_sha256() -> str:
     """SHA-256 of everything that shapes a spelled word: the letter table, geometry, limits, timing and placement."""
     payload = dict(version=SPEC_VERSION, letters=LETTERS, cmc=CMC, mcp=MCP, lengths=LENGTHS, radii=(FINGER_RADIUS,
                    THUMB_RADIUS, CORE_RADIUS, PALM_SURFACE, PALM_SPHERE_RADIUS), palm=PALM_SPHERES,
-                   limits=(FINGER_LIMITS, THUMB_LIMITS, WRIST_BEND_LIMIT_DEG),
+                   limits=(FINGER_LIMITS, THUMB_LIMITS, WRIST_BEND_LIMIT_DEG, FOREARM_ROLL_LIMIT_DEG),
                    timing=(HOLD_SECONDS, FIRST_EXTRA_SECONDS, LAST_EXTRA_SECONDS, MOVEMENT_SECONDS, LEAD_SECONDS,
                            TRAIL_SECONDS, REST_HOLD_FRAMES, PHASE_WINDOWS, THUMB_DELAY_WINDOW, THUMB_EARLY_WINDOW,
                            LIFT_DEG, THUMB_VIAS, TRANSITION_SAMPLES, SEQUENTIAL_WINDOWS),
@@ -997,6 +1064,9 @@ def build_state(right_keys, left_keys, times, *, sample_id: str, template=None, 
             tc = template.channels[name]
             if tc.labels != channels[name].labels:
                 raise ValueError(f"{name}: the template's labels differ from the swing-IK labels")
+            if tc.convention not in SWING_IK_CONVENTIONS:
+                raise ValueError(f"{name}: the template's convention {tc.convention!r} is not one of the two equivalent "
+                                 f"swing-IK conventions {SWING_IK_CONVENTIONS}")
             from dataclasses import replace
             channels[name] = replace(channels[name], coordinate_frame=tc.coordinate_frame, convention=tc.convention)
         held = _template_hold(template, "body", T, sha)
@@ -1080,6 +1150,7 @@ def spell(word: str, *, timing: dict | None = None, template=None, sample_id: st
                            lead=LEAD_SECONDS, trail=TRAIL_SECONDS),
         holds=holds, template=None if template is None else template.sample_id,
         max_wrist_bend_deg=round(max(bends), 2),
+        max_forearm_roll_deg=round(max(abs(forearm_roll_degrees(k)) for k in tl["keys"][lo:hi + 1]), 2),
         collision_rate=dict(all=round(collision_rate_of(points), 4), core=round(collision_rate_of(points[lo:hi + 1]), 4)),
         dominant="Right", non_dominant="held at rest (LEFT_REST)",
         transitions=[dict(into=plan["letters"][g.letter_index] if g.letter_index is not None else "rest",
@@ -1127,7 +1198,7 @@ def cores_with_spelling(cores, material: dict):
 
 
 __all__ = ["SPEC_VERSION", "REVIEW_STATUS", "LETTERS", "LETTERS_AZ", "FINGER_LIMITS", "THUMB_LIMITS",
-           "WRIST_BEND_LIMIT_DEG", "AUTHORED_SPELLING_DEFAULT", "finger_points", "thumb_points", "hand_points",
+           "WRIST_BEND_LIMIT_DEG", "FOREARM_ROLL_LIMIT_DEG", "forearm_roll_degrees", "AUTHORED_SPELLING_DEFAULT", "finger_points", "thumb_points", "hand_points",
            "handshape", "collision_report", "collision_rate_of", "solve_thumb", "thumb_target", "orientation",
            "letter_features", "schedule", "timeline", "spell", "SpelledWord", "alphabet_state", "spelled_material",
            "cores_with_spelling", "spec_sha256", "build_state", "wrist_bend_degrees", "letter_timing"]

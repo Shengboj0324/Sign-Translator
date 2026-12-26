@@ -28,9 +28,14 @@ two ASLLVD training clips.
 - **Joint limits are declared.** The rig declares none, so the limits are close to normal anatomical ranges:
   - fingers: MCP −25 to 90, PIP −5 to 110, DIP −10 to 90, abduction ±25;
   - thumb: as declared in `THUMB_LIMITS`;
-  - wrist: at most 85° between forearm and hand.
+  - wrist: at most 85° between forearm and hand;
+  - forearm roll: at most 150° from the palm-forward spelling posture. The largest are J's palm turn (118°) and G
+    (115°).
 
-  Every letter, and so every interpolated frame, is inside them.
+  Every letter is inside them, and a test checks every sampled frame of words covering every letter and kind of join.
+- **Fingers "together"** (U, H, B) turn toward the middle finger until each fingertip is two finger radii from its
+  neighbour. The angles are computed from the rig's knuckle spacing (`TOGETHER`: index −6.8°, ring +3.2°, little
+  +6.8°).
 - **Contacts and self-intersection.**
   - A thumb that touches a finger is placed by a small deterministic IK at pad-to-pad distance.
   - Self-intersection is checked with the hand graph's sphere proxy (`collision_rate`): 5.5 mm core spheres on every
@@ -43,12 +48,12 @@ two ASLLVD training clips.
   - J takes 0.30 s of movement and Z 0.42 s.
   - Measured core rates: BOB 2.06 letters/s, BOOK 2.18, SMITH 2.45, a 7-letter word 2.44, JAZZ 1.35 (two Zs).
 - **Transitions** are minimum-jerk in joint space, with per-finger phase offsets.
-  - Interpolating angles directly puts the thumb through a finger in about 400 of the 650 letter pairs.
+  - Interpolating angles directly puts the thumb through a finger in about 430 of the 650 letter pairs.
   - So each join tries a fixed list in order: direct; fingers lifted halfway; thumb swung out of the palm halfway;
     both; then thumb-first and fingers-first timings. It keeps the first that clears the proxy. This is Baowidan's
     (2021) thumb-delay and finger-flip fix, generalised.
-  - 190 pairs still graze the proxy (median 4 mm into a 5.5 mm core).
-  - BOB, ZOE and BOOK are clear. SMITH's core has 12% of frames grazing.
+  - 189 pairs still graze the proxy (median 2.4 mm into a 5.5 mm core).
+  - BOB, ZOE and BOOK are clear. SMITH's core has 10% of frames grazing.
   - Every word's record lists each join's choice and overlap.
 - **The spelled word is one entry.**
   - `spell(word)` returns:
@@ -69,8 +74,12 @@ two ASLLVD training clips.
 
 ## Renders
 
-`scripts/fingerspelling_render.py`, stored write-once in R2 under `renders/fingerspelling-authored-v1/` with an
-`INDEX.json` (every object re-read):
+`scripts/fingerspelling_render.py`, stored write-once in R2 with an `INDEX.json`, every object re-read:
+
+- `renders/fingerspelling-authored-v2/` holds the current spec, after the independent review's fixes.
+- `renders/fingerspelling-authored-v1/` holds the first spec and is kept unchanged.
+
+Each prefix holds:
 
 - `stills/`:
   - the 26 letters as static poses, rendered with `render_avatar.py`'s retarget, collision correction, skinning, EEVEE
@@ -101,26 +110,27 @@ The same notes are in each letter's `doubt` field.
 
 | Letter | Doubt |
 |---|---|
-| A | Thumb tip at the index's middle knuckle; some signers rest it lower. Barely visible from the front. |
+| A | Thumb tip at the index's middle knuckle; some signers rest it lower. Barely visible from the front. **A/T confusion:** from the front the two differ only by where the thumb shows: outside the index for A, between index and middle for T. |
 | B | Where the thumb tip lies on the palm (toward the ring finger's base here). |
 | C | How open the C is (thumb-to-index gap about 4–5 cm). |
 | D | Whether the ring and little fingers touch the thumb or only rest beside the middle finger. |
 | E | Closed E (fingertips on the thumb) was chosen. The open E is also common. |
 | F | How far the three straight fingers spread. |
-| G | Gap between thumb and index (about 1.5–2.5 cm); palm toward the signer or down. |
+| G | The thumb's last bone is within 5° of parallel to the index, about 2 cm above it; palm toward the signer or down. |
 | H | Palm toward the signer or down: both are described. Toward the signer and a little down here. |
 | I | Thumb across the fingers (as in S) was chosen. Some draw it beside the index. |
 | J | Size and depth of the hook, and how far the palm turns (120° here). |
-| K | Angle of the middle finger and where the thumb touches it. |
+| K | Angle of the middle finger and where the thumb touches it. **K/R/U confusion:** all three raise the index and middle. K is told apart by the middle finger angled forward and the thumb visible between the two; R by the wrap; U by the straight fingers side by side. From the front, K's forward middle finger is foreshortened. |
 | L | None known. |
 | M, N | The rig's short fingers and long thumb hide the tucked thumb more than a real hand does. M and N look close to S from the front. |
 | O | Roundness; palm to the side or forward. |
 | P | How far the hand points down; the wrist is flexed about 42°. |
 | Q | Palm toward the signer or down; the wrist is flexed about 75°, close to the declared limit. |
-| R | How deep the crossing is. The state has no finger roll, so the fingers cross without twisting. |
+| R | The middle finger wraps over the back of the index, fingertips about 14 mm apart. The state has no finger roll, so the fingers cross without twisting. |
 | S | None known, but it must stay distinct from A (thumb beside) and from T, M and N (thumb under). |
-| T | How much of the thumb tip shows between the index and middle fingers. Its contact IK misses by about 6 mm. |
-| U, V, W, Y | None known. |
+| T | The thumb tip shows in front of the knuckles, between the index and middle fingers. It is a narrow pale strip from the front, and a reader may still take T for A or S (see A). |
+| U, V | U's fingers touch side by side; V spreads them (index +14°, middle −12°), so the fingertips are 2.7 times further apart than in U. |
+| W, Y | None known. |
 | X | Palm forward or to the side; thumb across or beside. |
 | Z | Drawn as the signer would write it, so the viewer sees a mirror image. Some sources say the opposite. |
 
