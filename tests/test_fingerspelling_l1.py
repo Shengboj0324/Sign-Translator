@@ -488,6 +488,18 @@ def test_source_completeness():
     assert not L1.sets_complete(L1.complete_sets(names[1:]), ["daun_v3"], ("train",))
 
 
+def test_a_study_without_a_test_split_is_complete_when_its_train_is():
+    names = [f"daun_v3-train.arrow-{i:05d}-of-00002" for i in range(2)] + [f"daun_v3-test.arrow-{i:05d}-of-00002" for i in range(2)]
+    names += [f"dmk_v3-train.arrow-{i:05d}-of-00003" for i in range(3)]
+    sets = L1.complete_sets(names)
+    assert L1.sets_complete(sets, ["daun_v3", "dmk_v3"], ("train", "test"))      # dmk_v3 has no test split by design
+    assert L1.sets_complete(sets, ["daun_v3", "dmk_v3"], ("test",))
+    assert not L1.sets_complete(L1.complete_sets(names[:-1]), ["daun_v3", "dmk_v3"], ("train", "test"))   # dmk train incomplete
+    assert not L1.sets_complete(L1.complete_sets(names[:3] + names[4:]), ["daun_v3", "dmk_v3"], ("train", "test"))  # daun test incomplete
+    no_test = [n for n in names if "-test." not in n]
+    assert not L1.sets_complete(L1.complete_sets(no_test), ["daun_v3", "dmk_v3"], ("train", "test"))      # no test split anywhere
+
+
 def test_schedule_ends_low_when_time_runs_out():
     peak = 1e-3
     assert M.lr_at(10_000, progress=1.0, warmup=100, peak=peak) == pytest.approx(0.02 * peak)

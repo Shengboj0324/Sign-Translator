@@ -116,8 +116,18 @@ def complete_sets(names) -> dict:
 
 
 def sets_complete(sets: dict, studies, splits) -> bool:
-    """Every (study, split) is present and complete."""
-    return all(sets.get(f"{st}-{sp}", {}).get("complete", False) for st in studies for sp in splits)
+    """Every (study, split) source set that exists is complete (rule section 2.2). ``train`` must exist for every study;
+    any other split (``test``) must exist for at least one study, and only studies that have it are checked (FSboard's
+    dmk_v3 collection has no test split by design)."""
+    for sp in splits:
+        if sp == "train":
+            if not all(sets.get(f"{st}-train", {}).get("complete", False) for st in studies):
+                return False
+        else:
+            present = [sets[f"{st}-{sp}"] for st in studies if f"{st}-{sp}" in sets]
+            if not present or not all(g.get("complete", False) for g in present):
+                return False
+    return True
 
 
 def cmd_sources(args) -> int:
