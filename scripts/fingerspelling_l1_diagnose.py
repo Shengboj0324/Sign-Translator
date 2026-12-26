@@ -496,6 +496,99 @@ import re  # noqa: E402
 TOKEN_RE = re.compile(r"[a-z]+")
 
 
+# ---- low-resolution noise calibration (dev-signer videos) ------------------------------------------------------------
+
+def downscale_upright(src: Path, dst: Path, turns: int, scale: float, crf: int = 23) -> dict:
+    """Decode, apply the display rotation (``turns`` counter-clockwise quarter turns), scale, encode H.264 (no display
+    matrix in the output, so the extractor reads it as stored). Streams frame by frame (full frames are ~18 MB)."""
+    import av
+    from PIL import Image
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    n, vs = 0, None
+    with av.open(str(src)) as inp, av.open(str(dst), "w") as out:
+        stream = inp.streams.video[0]
+        for f in inp.decode(stream):
+            rgb = np.ascontiguousarray(np.rot90(f.to_ndarray(format="rgb24"), turns))
+            if vs is None:
+                h, w = rgb.shape[:2]
+                nw, nh = max(2, int(round(w * scale / 2)) * 2), max(2, int(round(h * scale / 2)) * 2)
+                vs = out.add_stream("libx264", rate=stream.average_rate)
+                vs.width, vs.height, vs.pix_fmt = nw, nh, "yuv420p"
+                vs.options = {"crf": str(int(crf)), "preset": "medium"}
+            img = Image.fromarray(rgb).resize((vs.width, vs.height), Image.LANCZOS)
+            for packet in vs.encode(av.VideoFrame.from_ndarray(np.asarray(img), format="rgb24")):
+                out.mux(packet)
+            n += 1
+        for packet in vs.encode():
+            out.mux(packet)
+    return dict(frames=n, size=[vs.width, vs.height])
+
+
+def hand_units(hand: np.ndarray, width: float, height: float, scale_point: int = 5) -> tuple[np.ndarray, float]:
+    """(T, 21, 2) wrist-relative pixels over the clip's median wrist -> index MCP length, and that length."""
+    px = hand[..., :2] * np.array([width, height])
+    has = np.isfinite(px).all(axis=(1, 2))
+    size = float(np.median(np.linalg.norm(px[has, scale_point] - px[has, 0], axis=1))) if has.any() else np.nan
+    return (px - px[:, :1]) / size, size
+
+
+def cmd_noise_calibrate(args) -> int:
+    """Our extractor on dev-signer videos at full resolution against the same videos scaled so the hand is about
+    ``--hand-px`` pixels (G5's median is ~81 px wrist -> middle MCP): detection and per-joint hand-shape difference in
+    hand units, frame by frame. Calibrates v2's ``hand_noise`` augmentation. Dev signer only."""
+    from fingerspelling_landmarks import extract
+    names = sorted(p.stem for p in Path(args.holistic_dir).glob("*.npz"))[: args.limit]
+    work = Path(args.work_dir)
+    low_inputs, low_names, rows = [], [], []
+    for n in names:
+        if not n.startswith("0ba8_"):
+            raise SystemExit("ALERT dev signer 0ba8 only")
+        z = np.load(Path(args.holistic_dir) / f"{n}.npz")
+        width, height = (int(v) for v in z["size"])
+        _, _, right = FF.from_holistic_array(z["holistic"])
+        _, size = hand_units(right, width, height, 9)
+        if not np.isfinite(size):
+            continue
+        scale = args.hand_px / size
+        dst = work / "low" / f"{n}.mp4"
+        if not dst.exists():
+            downscale_upright(Path(args.videos) / f"{n}.mp4", dst, int(z["rotation"]) // 90, scale, args.crf)
+        low_inputs.append(dst)
+        low_names.append(n)
+    paths = extract(low_inputs, work / "low-holistic", low_names, args.workers)
+    for n, lp in zip(low_names, paths):
+        a = np.load(Path(args.holistic_dir) / f"{n}.npz")
+        b = np.load(lp)
+        wa, ha = (int(v) for v in a["size"])
+        wb, hb = (int(v) for v in b["size"])
+        ra = FF.from_holistic_array(a["holistic"])[2]
+        rb = FF.from_holistic_array(b["holistic"])[2]
+        k = min(len(ra), len(rb))
+        ua, sa = hand_units(ra[:k], wa, ha)
+        ub, sb = hand_units(rb[:k], wb, hb)
+        both = np.isfinite(ua).all(axis=(1, 2)) & np.isfinite(ub).all(axis=(1, 2))
+        row = dict(frames=k, full_present=float(np.isfinite(ra[:k, 0, 0]).mean()),
+                   low_present=float(np.isfinite(rb[:k, 0, 0]).mean()), low_hand_px_mcp5=sb)
+        if both.sum() >= 5:
+            err = np.linalg.norm(ua[both] - ub[both], axis=-1)            # (F, 21) hand units
+            row["joint_error_median"] = float(np.median(err))
+            row["joint_error_per_axis_sd"] = float(np.std((ua[both] - ub[both])[:, 1:]))
+            row["tip_error_median"] = float(np.median(err[:, [4, 8, 12, 16, 20]]))
+            for key, u in (("accel_full", ua), ("accel_low", ub)):
+                ok = np.isfinite(u).all(axis=(1, 2))
+                run = ok[2:] & ok[1:-1] & ok[:-2]
+                d2 = np.linalg.norm(u[2:] - 2 * u[1:-1] + u[:-2], axis=-1).mean(-1)
+                row[key] = float(np.median(d2[run])) if run.any() else None
+        rows.append(row)
+    keys = sorted({k for r in rows for k in r if k != "frames"})
+    report = dict(clips=len(rows), target_hand_px_wrist_to_middle_mcp=args.hand_px, crf=args.crf,
+                  signer="daun_v3:0ba8 (dev)", fsboard_attribution=FSB.ATTRIBUTION,
+                  medians={k: _q([r.get(k) for r in rows if r.get(k) is not None]) for k in keys})
+    Path(args.out).write_text(json.dumps(report, indent=1, sort_keys=True) + "\n")
+    print(json.dumps(report, indent=1, sort_keys=True))
+    return 0
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="command", required=True)
@@ -527,6 +620,16 @@ def main(argv=None) -> int:
     c.add_argument("--word-extra", type=int, default=0)
     c.add_argument("--seed", type=int, default=0)
     c.set_defaults(func=cmd_probes)
+    c = sub.add_parser("noise-calibrate")
+    c.add_argument("--videos", required=True)
+    c.add_argument("--holistic-dir", required=True)
+    c.add_argument("--work-dir", required=True)
+    c.add_argument("--out", required=True)
+    c.add_argument("--hand-px", type=float, default=81.)
+    c.add_argument("--crf", type=int, default=23)
+    c.add_argument("--limit", type=int, default=30)
+    c.add_argument("--workers", type=int, default=2)
+    c.set_defaults(func=cmd_noise_calibrate)
     args = p.parse_args(argv)
     return args.func(args)
 

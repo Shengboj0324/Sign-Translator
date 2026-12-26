@@ -1,0 +1,49 @@
+{
+ "clips": 30,
+ "crf": 23,
+ "fsboard_attribution": "FSboard (Georg et al., arXiv 2407.15806), Copyright 2025 Google, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); landmarks used as released, re-packed into a cache.",
+ "medians": {
+  "accel_full": [
+   0.025812937874599238,
+   0.03489968735773011,
+   0.04794613307125619
+  ],
+  "accel_low": [
+   0.02622429812071922,
+   0.03459327548375614,
+   0.05076671811409765
+  ],
+  "full_present": [
+   0.7200863845820588,
+   0.7884949048165978,
+   0.8736234824583895
+  ],
+  "joint_error_median": [
+   0.01824175260241787,
+   0.02029693087161568,
+   0.023909328870135665
+  ],
+  "joint_error_per_axis_sd": [
+   0.02322358908562098,
+   0.0423408485037368,
+   0.05619079364270676
+  ],
+  "low_hand_px_mcp5": [
+   80.72486539695298,
+   82.93278842613756,
+   85.49352037650301
+  ],
+  "low_present": [
+   0.7347856824906391,
+   0.8028586302460535,
+   0.8885196374622357
+  ],
+  "tip_error_median": [
+   0.02136936844241305,
+   0.02353988988040641,
+   0.027325505364411615
+  ]
+ },
+ "signer": "daun_v3:0ba8 (dev)",
+ "target_hand_px_wrist_to_middle_mcp": 81.0
+}

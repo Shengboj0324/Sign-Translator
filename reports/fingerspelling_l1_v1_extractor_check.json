@@ -1,0 +1,46 @@
+{
+ "aligned_frames_median": 185.0,
+ "cer": {
+  "clips": 281,
+  "gap": 0.8081171950048031,
+  "gap_with_release_layout": -0.07420749279538905,
+  "letters_per_clip": {
+   "ours": 9.921708185053381,
+   "ours_overlapping": 14.768683274021353,
+   "released": 14.405693950177936
+  },
+  "ours": 0.925312199807877,
+  "ours_with_release_layout": 0.04298751200768492,
+  "reference_letters_per_clip": 14.818505338078293,
+  "released": 0.11719500480307397,
+  "within_0_05": false
+ },
+ "clips": 281,
+ "fsboard_attribution": "FSboard (Georg et al., arXiv 2407.15806), Copyright 2025 Google, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); landmarks used as released, re-packed into a cache.",
+ "layout_ours_share": {
+  "left": 0.0,
+  "pose": 0.0,
+  "right": 0.0
+ },
+ "layout_released_share": {
+  "left": 1.0,
+  "pose": 1.0,
+  "right": 1.0
+ },
+ "released_frames_median": 185.0,
+ "right_hand_px_median": 683.886370405898,
+ "right_joint_error_hand_units_median": [
+  0.0,
+  0.02050324466533012,
+  0.025950552553624415,
+  0.031860302613895115,
+  0.038964845640479834,
+  0.029214163053975773,
+  0.035929004237626974
+ ],
+ "right_overlapping_abs_diff_median": 0.0029296875,
+ "right_present_ours": 0.8971428571428571,
+ "right_present_released": 0.8258064516129032,
+ "right_wrist_error_px_median": 19.97068605305658,
+ "signer": "daun_v3:0ba8 (the only dev signer with released videos)"
+}

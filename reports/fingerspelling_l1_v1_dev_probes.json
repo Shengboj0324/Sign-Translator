@@ -1,0 +1,93 @@
+{
+ "baseline": {
+  "cer": 0.03179391970294732,
+  "chars_per_clip": 23.1612685560054,
+  "letters_per_clip": 17.690958164642375
+ },
+ "clips": 1482,
+ "fsboard_attribution": "FSboard (Georg et al., arXiv 2407.15806), Copyright 2025 Google, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); landmarks used as released, re-packed into a cache.",
+ "g5_like_word_cut": {
+  "cer": 0.19046328908154972,
+  "extra_margin": 0,
+  "frames": [
+   14.0,
+   29.0,
+   61.0
+  ],
+  "word_accuracy": 0.444,
+  "words": 1500
+ },
+ "hand_gap_share_inside_span": [
+  0.0,
+  0.006006060168818994,
+  0.1587258596325957
+ ],
+ "hand_span_only": {
+  "cer": 0.03217103736365746,
+  "chars_per_clip": 23.115384615384617,
+  "letters_per_clip": 17.662618083670715
+ },
+ "lead_in_out_frames": {
+  "lead_in": [
+   0.0,
+   1.0,
+   10.0
+  ],
+  "lead_out": [
+   0.0,
+   6.0,
+   19.0
+  ]
+ },
+ "no_hand": {
+  "cer": 0.9067649106521235,
+  "chars_per_clip": 3.5155195681511473,
+  "letters_per_clip": 2.4183535762483133
+ },
+ "no_hand_emitted_characters_top": {
+  " ": 1626,
+  "a": 183,
+  "e": 1224,
+  "g": 5,
+  "h": 204,
+  "i": 32,
+  "l": 16,
+  "m": 21,
+  "o": 665,
+  "p": 49,
+  "s": 524,
+  "t": 654
+ },
+ "no_hand_pose_frozen": {
+  "cer": 0.9405024367602692,
+  "chars_per_clip": 2.091093117408907,
+  "letters_per_clip": 1.6848852901484481
+ },
+ "no_hand_pose_removed": {
+  "cer": 0.9557031793919702,
+  "chars_per_clip": 1.8562753036437247,
+  "letters_per_clip": 1.8468286099865048
+ },
+ "no_hand_pose_shuffled": {
+  "cer": 0.9226328614527732,
+  "chars_per_clip": 2.907557354925776,
+  "letters_per_clip": 2.0742240215924426
+ },
+ "reference_letters_per_clip": 17.756410256410255,
+ "signers": "FSboard dev signers (hashed 8% of train signers); never G5, never test",
+ "stretch_0.5": {
+  "cer": 0.06355883035507079,
+  "chars_per_clip": 22.780026990553306,
+  "letters_per_clip": 17.47031039136302
+ },
+ "stretch_0.65": {
+  "cer": 0.04032258064516129,
+  "chars_per_clip": 23.06545209176788,
+  "letters_per_clip": 17.65047233468286
+ },
+ "stretch_0.8": {
+  "cer": 0.03475284288698074,
+  "chars_per_clip": 23.12415654520918,
+  "letters_per_clip": 17.672739541160595
+ }
+}
