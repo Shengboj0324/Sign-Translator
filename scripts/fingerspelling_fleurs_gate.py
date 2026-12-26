@@ -75,6 +75,25 @@ def needed_videos(metadata: list) -> list[str]:
     return sorted({e["video_name"] for e in metadata})
 
 
+def put_once_etag(store, key: str, payload: bytes) -> str:
+    """Write-once upload verified by the object's ETag (the MD5 of a single-part PUT) instead of a full re-read: the
+    home uplink is ~1-2 MB/s, and re-reading 26.6 GB of video would add a third of the traffic."""
+    from botocore.exceptions import ClientError
+    md5 = hashlib.md5(payload).hexdigest()
+    try:
+        store._call(lambda: store.s3.put_object(Bucket=store.bucket, Key=key, Body=payload, IfNoneMatch="*",
+                                                Metadata={"sha256": hashlib.sha256(payload).hexdigest()}))
+        status = "written"
+    except ClientError as error:
+        if error.response.get("Error", {}).get("Code") not in ("PreconditionFailed", "412"):
+            raise
+        status = "already_present"
+    head = store._call(lambda: store.s3.head_object(Bucket=store.bucket, Key=key))
+    if head["ETag"].strip('"') != md5 or head["ContentLength"] != len(payload):
+        return "exists_different" if status == "already_present" else "verify_failed"
+    return status
+
+
 def store():
     from signtranslator.data.text_motion_dataset import R2Store
     return R2Store(os.environ)
@@ -108,8 +127,8 @@ def cmd_fetch(args) -> int:
             print(json.dumps(dict(name=name, status="download_failed")), flush=True)
             continue
         payload = got.read_bytes()
-        status = FSB.put_once(s, f"{PREFIX}/videos/{name}", payload)
-        if status == "exists_different":
+        status = put_once_etag(s, f"{PREFIX}/videos/{name}", payload)
+        if status in ("exists_different", "verify_failed"):
             raise SystemExit(f"ALERT {name} differs from the stored copy")
         got.rename(work / "videos" / name)
         row = dict(name=name, bytes=len(payload), sha256=hashlib.sha256(payload).hexdigest(), r2=status)

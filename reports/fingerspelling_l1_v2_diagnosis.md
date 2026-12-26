@@ -431,3 +431,17 @@ G5's content. But this diagnosis used G5's distribution: speed, cut, two hands. 
   - `dev-probes.json`
   - `distribution-stats.json`
   - `noise-calibration.json`
+
+## 10. Coordinator decisions (2026-12-26) and follow-up
+
+The coordinator confirmed the defect independently on `cache-v1/daun_v3/train` shard 00000 (maximum difference 0.0).
+
+| # | Decision | What was done |
+|---|---|---|
+| 6 | **Yes**: store the failed extractor check | Written once to `training-runs/fingerspelling-l1-v1/runs/l1-v1/prerequisites/extractor-check.json`: `passed` false, `cer.within_0_05` false, pointers to this report. `grade` now lists it as `failed`. Its `written_utc` field says 20:40Z; the actual write was 20:24 UTC (the value was typed before the clock was read). |
+| 7 | **Yes**, as a separate erratum | `reports/fingerspelling_instrument_rule_erratum.md`. The declared rule file is unchanged. `HAND_Z_SIGN` is marked void in the code (no behaviour change). |
+| 3 | **Yes**: FLEURS-ASL-FS is the primary gate, evaluation only | Built by `scripts/fingerspelling_fleurs_gate.py`. No model is run on it. |
+| 5 | **Yes**: the FSboard validation split becomes v2's in-domain test | Kept unopened. Route A cannot read it, because it exists only in the released layout (see the v2 rule §1). |
+| — | G5 stays a secondary gate, with the disclosure | — |
+| — | Draft v2 rule written | `reports/fingerspelling_instrument_rule_v2.md` (not declared). It includes Route B's restricted letter list: A C G H K L P Q X Z, plus D conditionally. |
+| — | v2 code finished | `dominant_slot_v2` (articulation), `second_hand_distractor`, word-crop stage (`crop_window`, `crop_features`, the `align` command), no-hand empty-target clips |
