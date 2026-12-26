@@ -44,7 +44,7 @@ def test_the_committed_v2_is_official_plus_f_vt_and_the_guard_with_the_reads_pin
     # F, V's words and the guard are candidate v1's, as the read used them (its plan names candidate v1's words); no NMM
     assert all(c[k] == v1[k] for k in ("finger_filter", "vocabulary_gate", "meaning_guard")) and "nmm" not in c
     assert rc.canonical_sha256(c) == rc.CANDIDATE_V2_CONFIG_SHA256
-    assert rc.CONFIG_ALIASES["rc0-candidate-v2"] == rc.CONFIG_ALIASES["rc0"] == CANDIDATE_V2 == rc.CANDIDATE_V2
+    assert rc.CONFIG_ALIASES["rc0-candidate-v2"] == CANDIDATE_V2 == rc.CANDIDATE_V2   # rc0 is candidate v3 since 2026-12-25
     assert rc.CONFIG_ALIASES["rc0-candidate"] == rc.CANDIDATE_V1 and rc.CONFIG_ALIASES["rc0-official"] == rc.DEFAULT_CONFIG
     with pytest.raises(SystemExit, match="--allow-candidate"):
         rc.load_config(CANDIDATE_V2)

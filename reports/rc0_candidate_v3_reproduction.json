@@ -1,0 +1,1545 @@
+{
+ "code_digest": "c95f3cd5fe3db4f3841f092271734d9ea5e1382404a3da5062e6766b45807a7f",
+ "config": {
+  "name": "rc0-candidate-v3",
+  "sha256": "63d65aed95212cd40a7a31328cd4f51d518fe2236a3056fb2c2afc9c9ed3caf8"
+ },
+ "covered": {
+  "cap_binds": true,
+  "single_sign": true,
+  "tree_25": true
+ },
+ "kind": "rc0-candidate-v3-reproduction",
+ "passed": true,
+ "read_plan": {
+  "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/timing-floor-cap-read/inputs/plan.json",
+  "sha256": "e7ee4358a3b02f134b9515808280158c327e82b11008614b85ad26f13edf71eb"
+ },
+ "sentences": [
+  {
+   "cap_binds": false,
+   "compose": {
+    "B+F+Vt": {
+     "config": "rc0-candidate-v2",
+     "finger_filter": true,
+     "form_line": "rc0-candidate-v2",
+     "frames": 246,
+     "identical": true,
+     "plan_cores": [
+      9,
+      12,
+      8,
+      13,
+      8,
+      16,
+      9,
+      8,
+      11,
+      10,
+      10,
+      4,
+      9,
+      11,
+      10
+     ],
+     "read_frames": 246,
+     "read_plan_cores": [
+      9,
+      12,
+      8,
+      13,
+      8,
+      16,
+      9,
+      8,
+      11,
+      10,
+      10,
+      4,
+      9,
+      11,
+      10
+     ],
+     "read_state_sha256": "a48da1c0babd2b463e752aa19f641e2866c115c6e4eb1da6d8ed648901c99cff",
+     "state_sha256": "a48da1c0babd2b463e752aa19f641e2866c115c6e4eb1da6d8ed648901c99cff",
+     "tstar": null,
+     "words": [
+      "and",
+      "color",
+      "can",
+      "look",
+      "some",
+      "leaf",
+      "and",
+      "can",
+      "start",
+      "with",
+      "idea",
+      "black",
+      "and",
+      "white",
+      "draw"
+     ]
+    },
+    "B+F+Vt*": {
+     "config": "rc0-candidate-v3",
+     "finger_filter": true,
+     "form_line": "rc0-candidate-v3",
+     "frames": 271,
+     "identical": true,
+     "plan_cores": [
+      10,
+      13,
+      9,
+      14,
+      9,
+      17,
+      10,
+      9,
+      12,
+      11,
+      11,
+      5,
+      10,
+      12,
+      11
+     ],
+     "read_frames": 271,
+     "read_plan_cores": [
+      10,
+      13,
+      9,
+      14,
+      9,
+      17,
+      10,
+      9,
+      12,
+      11,
+      11,
+      5,
+      10,
+      12,
+      11
+     ],
+     "read_state_sha256": "30128c80bd7b22fbc58faf0ba75f122a3f0bdb0a09cc660b15d1149c15c6526f",
+     "state_sha256": "30128c80bd7b22fbc58faf0ba75f122a3f0bdb0a09cc660b15d1149c15c6526f",
+     "tstar": {
+      "cap_binds": false,
+      "cap_frames": 246,
+      "changed": true,
+      "checked_against": "timing_floor_cap_read.compose_at",
+      "constants": {
+       "cap_ratio": 1.75,
+       "core_margin": 0.1,
+       "empty_density": 1.2824,
+       "floor_fraction": 0.365,
+       "single_fraction": 1.0
+      },
+      "floor_binds": true,
+      "floor_needs": [
+       6,
+       8,
+       7,
+       9,
+       7,
+       11,
+       6,
+       7,
+       8,
+       8,
+       7,
+       5,
+       6,
+       9,
+       7
+      ],
+      "floor_only_frames": 271,
+      "frames": 271,
+      "official_frames": 246,
+      "plan_cores": [
+       10,
+       13,
+       9,
+       14,
+       9,
+       17,
+       10,
+       9,
+       12,
+       11,
+       11,
+       5,
+       10,
+       12,
+       11
+      ],
+      "rule": "timing_floor_cap.star_frames",
+      "sign_cores": [
+       16,
+       21,
+       18,
+       24,
+       17,
+       28,
+       16,
+       18,
+       21,
+       20,
+       17,
+       12,
+       16,
+       22,
+       19
+      ],
+      "single_sign": false,
+      "vt_frames": 246,
+      "words": [
+       "and",
+       "color",
+       "can",
+       "look",
+       "some",
+       "leaf",
+       "and",
+       "can",
+       "start",
+       "with",
+       "idea",
+       "black",
+       "and",
+       "white",
+       "draw"
+      ]
+     },
+     "words": [
+      "and",
+      "color",
+      "can",
+      "look",
+      "some",
+      "leaf",
+      "and",
+      "can",
+      "start",
+      "with",
+      "idea",
+      "black",
+      "and",
+      "white",
+      "draw"
+     ]
+    }
+   },
+   "frames": {
+    "B+F+Vt": 246,
+    "B+F+Vt*": 271,
+    "B+F+Vt+cap": 246,
+    "B+F+Vt+floor": 271
+   },
+   "frames_official": 246,
+   "generated_here": [],
+   "id": "smoke---7E2sU6zP4_8-5-rgb_front",
+   "plan_cores_equal_pod": true,
+   "rc_plan_official_equals_read": true,
+   "rc_star_equals_read": true,
+   "read_check_timing": [],
+   "read_code_equals_stored_record": true,
+   "single_sign": false,
+   "source": "read smoke",
+   "star_changes": true,
+   "text": null,
+   "words": 15
+  },
+  {
+   "cap_binds": false,
+   "compose": {
+    "B+F+Vt": {
+     "config": "rc0-candidate-v2",
+     "finger_filter": true,
+     "form_line": "rc0-candidate-v2",
+     "frames": 166,
+     "identical": true,
+     "plan_cores": [
+      6,
+      10,
+      12,
+      11,
+      12,
+      7,
+      4,
+      7,
+      7,
+      11,
+      14
+     ],
+     "read_frames": 166,
+     "read_plan_cores": [
+      6,
+      10,
+      12,
+      11,
+      12,
+      7,
+      4,
+      7,
+      7,
+      11,
+      14
+     ],
+     "read_state_sha256": "43c9a458ade9f87dc42a24dc2d6c60d4dd50eb2f862757e202d9b3147b9a4117",
+     "state_sha256": "43c9a458ade9f87dc42a24dc2d6c60d4dd50eb2f862757e202d9b3147b9a4117",
+     "tstar": null,
+     "words": [
+      "really",
+      "important",
+      "notice",
+      "if",
+      "low",
+      "self",
+      "because",
+      "then",
+      "can",
+      "something",
+      "about"
+     ]
+    },
+    "B+F+Vt*": {
+     "config": "rc0-candidate-v3",
+     "finger_filter": true,
+     "form_line": "rc0-candidate-v3",
+     "frames": 183,
+     "identical": true,
+     "plan_cores": [
+      6,
+      11,
+      13,
+      12,
+      14,
+      8,
+      5,
+      8,
+      7,
+      12,
+      15
+     ],
+     "read_frames": 183,
+     "read_plan_cores": [
+      6,
+      11,
+      13,
+      12,
+      14,
+      8,
+      5,
+      8,
+      7,
+      12,
+      15
+     ],
+     "read_state_sha256": "c36435c0013acc624ca4e66a0204305e58cabacd879b0e21c6c571087b164917",
+     "state_sha256": "c36435c0013acc624ca4e66a0204305e58cabacd879b0e21c6c571087b164917",
+     "tstar": {
+      "cap_binds": false,
+      "cap_frames": 166,
+      "changed": true,
+      "checked_against": "timing_floor_cap_read.compose_at",
+      "constants": {
+       "cap_ratio": 1.75,
+       "core_margin": 0.1,
+       "empty_density": 1.2824,
+       "floor_fraction": 0.365,
+       "single_fraction": 1.0
+      },
+      "floor_binds": true,
+      "floor_needs": [
+       6,
+       9,
+       9,
+       9,
+       9,
+       7,
+       5,
+       7,
+       7,
+       9,
+       10
+      ],
+      "floor_only_frames": 183,
+      "frames": 183,
+      "official_frames": 166,
+      "plan_cores": [
+       6,
+       11,
+       13,
+       12,
+       14,
+       8,
+       5,
+       8,
+       7,
+       12,
+       15
+      ],
+      "rule": "timing_floor_cap.star_frames",
+      "sign_cores": [
+       15,
+       24,
+       22,
+       23,
+       23,
+       17,
+       12,
+       17,
+       18,
+       22,
+       26
+      ],
+      "single_sign": false,
+      "vt_frames": 166,
+      "words": [
+       "really",
+       "important",
+       "notice",
+       "if",
+       "low",
+       "self",
+       "because",
+       "then",
+       "can",
+       "something",
+       "about"
+      ]
+     },
+     "words": [
+      "really",
+      "important",
+      "notice",
+      "if",
+      "low",
+      "self",
+      "because",
+      "then",
+      "can",
+      "something",
+      "about"
+     ]
+    }
+   },
+   "frames": {
+    "B+F+Vt": 166,
+    "B+F+Vt*": 183,
+    "B+F+Vt+cap": 166,
+    "B+F+Vt+floor": 183
+   },
+   "frames_official": 166,
+   "generated_here": [],
+   "id": "smoke---8pSDeC-fg_15-5-rgb_front",
+   "plan_cores_equal_pod": true,
+   "rc_plan_official_equals_read": true,
+   "rc_star_equals_read": true,
+   "read_check_timing": [],
+   "read_code_equals_stored_record": true,
+   "single_sign": false,
+   "source": "read smoke",
+   "star_changes": true,
+   "text": null,
+   "words": 11
+  },
+  {
+   "cap_binds": false,
+   "compose": {
+    "B+F+Vt": {
+     "config": "rc0-candidate-v2",
+     "finger_filter": true,
+     "form_line": "rc0-candidate-v2",
+     "frames": 140,
+     "identical": true,
+     "plan_cores": [
+      13,
+      3,
+      14,
+      8,
+      7,
+      6,
+      12,
+      11,
+      12
+     ],
+     "read_frames": 140,
+     "read_plan_cores": [
+      13,
+      3,
+      14,
+      8,
+      7,
+      6,
+      12,
+      11,
+      12
+     ],
+     "read_state_sha256": "5a136ac579c91a4c54c6ce35266ebc4170cf4ca48957e3cf85d11cb41441002c",
+     "state_sha256": "5a136ac579c91a4c54c6ce35266ebc4170cf4ca48957e3cf85d11cb41441002c",
+     "tstar": null,
+     "words": [
+      "when",
+      "one",
+      "low",
+      "self",
+      "can",
+      "tell",
+      "look",
+      "in",
+      "mirror"
+     ]
+    },
+    "B+F+Vt*": {
+     "config": "rc0-candidate-v3",
+     "finger_filter": true,
+     "form_line": "rc0-candidate-v3",
+     "frames": 185,
+     "identical": true,
+     "plan_cores": [
+      17,
+      5,
+      18,
+      11,
+      10,
+      8,
+      16,
+      15,
+      15
+     ],
+     "read_frames": 185,
+     "read_plan_cores": [
+      17,
+      5,
+      18,
+      11,
+      10,
+      8,
+      16,
+      15,
+      15
+     ],
+     "read_state_sha256": "8e24e4f1a0edc484df01c24a52173819e7a1c887c0608615ebba070e9c6a9920",
+     "state_sha256": "8e24e4f1a0edc484df01c24a52173819e7a1c887c0608615ebba070e9c6a9920",
+     "tstar": {
+      "cap_binds": false,
+      "cap_frames": 140,
+      "changed": true,
+      "checked_against": "timing_floor_cap_read.compose_at",
+      "constants": {
+       "cap_ratio": 1.75,
+       "core_margin": 0.1,
+       "empty_density": 1.2824,
+       "floor_fraction": 0.365,
+       "single_fraction": 1.0
+      },
+      "floor_binds": true,
+      "floor_needs": [
+       10,
+       5,
+       9,
+       7,
+       7,
+       6,
+       9,
+       9,
+       7
+      ],
+      "floor_only_frames": 185,
+      "frames": 185,
+      "official_frames": 140,
+      "plan_cores": [
+       17,
+       5,
+       18,
+       11,
+       10,
+       8,
+       16,
+       15,
+       15
+      ],
+      "rule": "timing_floor_cap.star_frames",
+      "sign_cores": [
+       25,
+       13,
+       23,
+       17,
+       18,
+       16,
+       24,
+       22,
+       19
+      ],
+      "single_sign": false,
+      "vt_frames": 140,
+      "words": [
+       "when",
+       "one",
+       "low",
+       "self",
+       "can",
+       "tell",
+       "look",
+       "in",
+       "mirror"
+      ]
+     },
+     "words": [
+      "when",
+      "one",
+      "low",
+      "self",
+      "can",
+      "tell",
+      "look",
+      "in",
+      "mirror"
+     ]
+    }
+   },
+   "frames": {
+    "B+F+Vt": 140,
+    "B+F+Vt*": 185,
+    "B+F+Vt+cap": 140,
+    "B+F+Vt+floor": 185
+   },
+   "frames_official": 140,
+   "generated_here": [],
+   "id": "smoke---8pSDeC-fg_6-5-rgb_front",
+   "plan_cores_equal_pod": true,
+   "rc_plan_official_equals_read": true,
+   "rc_star_equals_read": true,
+   "read_check_timing": [],
+   "read_code_equals_stored_record": true,
+   "single_sign": false,
+   "source": "read smoke",
+   "star_changes": true,
+   "text": null,
+   "words": 9
+  },
+  {
+   "cap_binds": false,
+   "compose": {
+    "B+F+Vt": {
+     "config": "rc0-candidate-v2",
+     "finger_filter": true,
+     "form_line": "rc0-candidate-v2",
+     "frames": 286,
+     "identical": true,
+     "plan_cores": [
+      13,
+      9,
+      12,
+      12,
+      9,
+      8,
+      9,
+      6,
+      3,
+      10,
+      12,
+      10,
+      10,
+      12,
+      9,
+      8,
+      6,
+      14
+     ],
+     "read_frames": 286,
+     "read_plan_cores": [
+      13,
+      9,
+      12,
+      12,
+      9,
+      8,
+      9,
+      6,
+      3,
+      10,
+      12,
+      10,
+      10,
+      12,
+      9,
+      8,
+      6,
+      14
+     ],
+     "read_state_sha256": "e320e29f27082996374dd9d8cbc6218b83bb5037009fa79d110605a0b9b3bb6e",
+     "state_sha256": "e320e29f27082996374dd9d8cbc6218b83bb5037009fa79d110605a0b9b3bb6e",
+     "tstar": null,
+     "words": [
+      "today",
+      "go",
+      "take",
+      "back",
+      "time",
+      "and",
+      "go",
+      "show",
+      "one",
+      "my",
+      "grandmother",
+      "favorite",
+      "thing",
+      "make",
+      "kid",
+      "and",
+      "that",
+      "sweet"
+     ]
+    },
+    "B+F+Vt*": {
+     "config": "rc0-candidate-v3",
+     "finger_filter": true,
+     "form_line": "rc0-candidate-v3",
+     "frames": 369,
+     "identical": true,
+     "plan_cores": [
+      16,
+      11,
+      15,
+      16,
+      12,
+      11,
+      11,
+      8,
+      5,
+      12,
+      16,
+      13,
+      13,
+      15,
+      11,
+      11,
+      8,
+      18
+     ],
+     "read_frames": 369,
+     "read_plan_cores": [
+      16,
+      11,
+      15,
+      16,
+      12,
+      11,
+      11,
+      8,
+      5,
+      12,
+      16,
+      13,
+      13,
+      15,
+      11,
+      11,
+      8,
+      18
+     ],
+     "read_state_sha256": "19b7f0a1cebeeb2378047827060eae169907c3775b01c00d3a9861906311ac10",
+     "state_sha256": "19b7f0a1cebeeb2378047827060eae169907c3775b01c00d3a9861906311ac10",
+     "tstar": {
+      "cap_binds": false,
+      "cap_frames": 286,
+      "changed": true,
+      "checked_against": "timing_floor_cap_read.compose_at",
+      "constants": {
+       "cap_ratio": 1.75,
+       "core_margin": 0.1,
+       "empty_density": 1.2824,
+       "floor_fraction": 0.365,
+       "single_fraction": 1.0
+      },
+      "floor_binds": true,
+      "floor_needs": [
+       10,
+       8,
+       9,
+       9,
+       7,
+       6,
+       8,
+       7,
+       5,
+       7,
+       8,
+       7,
+       8,
+       8,
+       7,
+       6,
+       6,
+       10
+      ],
+      "floor_only_frames": 369,
+      "frames": 369,
+      "official_frames": 264,
+      "plan_cores": [
+       16,
+       11,
+       15,
+       16,
+       12,
+       11,
+       11,
+       8,
+       5,
+       12,
+       16,
+       13,
+       13,
+       15,
+       11,
+       11,
+       8,
+       18
+      ],
+      "rule": "timing_floor_cap.star_frames",
+      "sign_cores": [
+       25,
+       21,
+       22,
+       23,
+       19,
+       16,
+       21,
+       19,
+       13,
+       19,
+       21,
+       19,
+       21,
+       21,
+       18,
+       16,
+       14,
+       26
+      ],
+      "single_sign": false,
+      "vt_frames": 286,
+      "words": [
+       "today",
+       "go",
+       "take",
+       "back",
+       "time",
+       "and",
+       "go",
+       "show",
+       "one",
+       "my",
+       "grandmother",
+       "favorite",
+       "thing",
+       "make",
+       "kid",
+       "and",
+       "that",
+       "sweet"
+      ]
+     },
+     "words": [
+      "today",
+      "go",
+      "take",
+      "back",
+      "time",
+      "and",
+      "go",
+      "show",
+      "one",
+      "my",
+      "grandmother",
+      "favorite",
+      "thing",
+      "make",
+      "kid",
+      "and",
+      "that",
+      "sweet"
+     ]
+    }
+   },
+   "frames": {
+    "B+F+Vt": 286,
+    "B+F+Vt*": 369,
+    "B+F+Vt+cap": 286,
+    "B+F+Vt+floor": 369
+   },
+   "frames_official": 264,
+   "generated_here": [],
+   "id": "smoke--0BynF9TSNI_1-5-rgb_front",
+   "plan_cores_equal_pod": true,
+   "rc_plan_official_equals_read": true,
+   "rc_star_equals_read": true,
+   "read_check_timing": [],
+   "read_code_equals_stored_record": true,
+   "single_sign": false,
+   "source": "read smoke",
+   "star_changes": true,
+   "text": null,
+   "words": 18
+  },
+  {
+   "cap_binds": false,
+   "compose": {
+    "B+F+Vt": {
+     "config": "rc0-candidate-v2",
+     "finger_filter": true,
+     "form_line": "rc0-candidate-v2",
+     "frames": 219,
+     "identical": true,
+     "plan_cores": [
+      11,
+      10,
+      13,
+      12,
+      9,
+      8,
+      18,
+      8,
+      13,
+      7,
+      9,
+      9,
+      4
+     ],
+     "read_frames": 219,
+     "read_plan_cores": [
+      11,
+      10,
+      13,
+      12,
+      9,
+      8,
+      18,
+      8,
+      13,
+      7,
+      9,
+      9,
+      4
+     ],
+     "read_state_sha256": "da6808d90753959da83e844ad0254108e218f8c38aba3ca5c39d3d0915c98e2d",
+     "state_sha256": "da6808d90753959da83e844ad0254108e218f8c38aba3ca5c39d3d0915c98e2d",
+     "tstar": null,
+     "words": [
+      "what",
+      "my",
+      "grandmother",
+      "use",
+      "and",
+      "hope",
+      "enjoy",
+      "hope",
+      "make",
+      "really",
+      "fun",
+      "and",
+      "fast"
+     ]
+    },
+    "B+F+Vt*": {
+     "config": "rc0-candidate-v3",
+     "finger_filter": true,
+     "form_line": "rc0-candidate-v3",
+     "frames": 230,
+     "identical": true,
+     "plan_cores": [
+      12,
+      11,
+      14,
+      12,
+      9,
+      8,
+      19,
+      8,
+      13,
+      7,
+      10,
+      9,
+      5
+     ],
+     "read_frames": 230,
+     "read_plan_cores": [
+      12,
+      11,
+      14,
+      12,
+      9,
+      8,
+      19,
+      8,
+      13,
+      7,
+      10,
+      9,
+      5
+     ],
+     "read_state_sha256": "e9e5f338f66073cfec8b274af6722e7e0be5ed51c9881d41bde487e4f0a2c54a",
+     "state_sha256": "e9e5f338f66073cfec8b274af6722e7e0be5ed51c9881d41bde487e4f0a2c54a",
+     "tstar": {
+      "cap_binds": false,
+      "cap_frames": 219,
+      "changed": true,
+      "checked_against": "timing_floor_cap_read.compose_at",
+      "constants": {
+       "cap_ratio": 1.75,
+       "core_margin": 0.1,
+       "empty_density": 1.2824,
+       "floor_fraction": 0.365,
+       "single_fraction": 1.0
+      },
+      "floor_binds": true,
+      "floor_needs": [
+       7,
+       7,
+       8,
+       8,
+       6,
+       7,
+       11,
+       7,
+       8,
+       6,
+       7,
+       6,
+       5
+      ],
+      "floor_only_frames": 230,
+      "frames": 230,
+      "official_frames": 219,
+      "plan_cores": [
+       12,
+       11,
+       14,
+       12,
+       9,
+       8,
+       19,
+       8,
+       13,
+       7,
+       10,
+       9,
+       5
+      ],
+      "rule": "timing_floor_cap.star_frames",
+      "sign_cores": [
+       19,
+       19,
+       21,
+       21,
+       16,
+       17,
+       30,
+       17,
+       21,
+       15,
+       18,
+       16,
+       11
+      ],
+      "single_sign": false,
+      "vt_frames": 219,
+      "words": [
+       "what",
+       "my",
+       "grandmother",
+       "use",
+       "and",
+       "hope",
+       "enjoy",
+       "hope",
+       "make",
+       "really",
+       "fun",
+       "and",
+       "fast"
+      ]
+     },
+     "words": [
+      "what",
+      "my",
+      "grandmother",
+      "use",
+      "and",
+      "hope",
+      "enjoy",
+      "hope",
+      "make",
+      "really",
+      "fun",
+      "and",
+      "fast"
+     ]
+    }
+   },
+   "frames": {
+    "B+F+Vt": 219,
+    "B+F+Vt*": 230,
+    "B+F+Vt+cap": 219,
+    "B+F+Vt+floor": 230
+   },
+   "frames_official": 219,
+   "generated_here": [],
+   "id": "smoke--0BynF9TSNI_10-5-rgb_front",
+   "plan_cores_equal_pod": true,
+   "rc_plan_official_equals_read": true,
+   "rc_star_equals_read": true,
+   "read_check_timing": [],
+   "read_code_equals_stored_record": true,
+   "single_sign": false,
+   "source": "read smoke",
+   "star_changes": true,
+   "text": null,
+   "words": 13
+  },
+  {
+   "cap_binds": true,
+   "compose": {
+    "B+F+Vt": {
+     "config": "rc0-candidate-v2",
+     "finger_filter": true,
+     "form_line": "rc0-candidate-v2",
+     "frames": 98,
+     "identical": true,
+     "plan_cores": [
+      30,
+      42
+     ],
+     "read_frames": 98,
+     "read_plan_cores": [
+      30,
+      42
+     ],
+     "read_state_sha256": "4e0d71c820ac4db04e690358aca52b793821ad490bd0a5522775b9ba3c41178b",
+     "state_sha256": "4e0d71c820ac4db04e690358aca52b793821ad490bd0a5522775b9ba3c41178b",
+     "tstar": null,
+     "words": [
+      "that",
+      "edge"
+     ]
+    },
+    "B+F+Vt*": {
+     "config": "rc0-candidate-v3",
+     "finger_filter": true,
+     "form_line": "rc0-candidate-v3",
+     "frames": 74,
+     "identical": true,
+     "plan_cores": [
+      23,
+      32
+     ],
+     "read_frames": 74,
+     "read_plan_cores": [
+      23,
+      32
+     ],
+     "read_state_sha256": "942be9500c98797cb34880249c8f8f9ebc371c431b05310a8ac55d3b36eb8382",
+     "state_sha256": "942be9500c98797cb34880249c8f8f9ebc371c431b05310a8ac55d3b36eb8382",
+     "tstar": {
+      "cap_binds": true,
+      "cap_frames": 74,
+      "changed": true,
+      "checked_against": "timing_floor_cap_read.compose_at",
+      "constants": {
+       "cap_ratio": 1.75,
+       "core_margin": 0.1,
+       "empty_density": 1.2824,
+       "floor_fraction": 0.365,
+       "single_fraction": 1.0
+      },
+      "floor_binds": false,
+      "floor_needs": [
+       6,
+       8
+      ],
+      "floor_only_frames": 98,
+      "frames": 74,
+      "official_frames": 42,
+      "plan_cores": [
+       23,
+       32
+      ],
+      "rule": "timing_floor_cap.star_frames",
+      "sign_cores": [
+       14,
+       20
+      ],
+      "single_sign": false,
+      "vt_frames": 98,
+      "words": [
+       "that",
+       "edge"
+      ]
+     },
+     "words": [
+      "that",
+      "edge"
+     ]
+    }
+   },
+   "frames": {
+    "B+F+Vt": 98,
+    "B+F+Vt*": 74,
+    "B+F+Vt+cap": 74,
+    "B+F+Vt+floor": 98
+   },
+   "frames_official": 42,
+   "generated_here": [],
+   "id": "smoke--1fUFbij2s0_33-5-rgb_front",
+   "plan_cores_equal_pod": true,
+   "rc_plan_official_equals_read": true,
+   "rc_star_equals_read": true,
+   "read_check_timing": [],
+   "read_code_equals_stored_record": true,
+   "single_sign": false,
+   "source": "read smoke",
+   "star_changes": true,
+   "text": null,
+   "words": 2
+  },
+  {
+   "cap_binds": false,
+   "compose": {
+    "B+F+Vt": {
+     "config": "rc0-candidate-v2",
+     "finger_filter": true,
+     "form_line": "rc0-candidate-v2",
+     "frames": 12,
+     "identical": true,
+     "plan_cores": [
+      12
+     ],
+     "read_frames": 12,
+     "read_plan_cores": [
+      12
+     ],
+     "read_state_sha256": "b5ee54fe88b9dfd093a6019f6a7a88fad677a84c7f37423ff1e34d5c88916653",
+     "state_sha256": "b5ee54fe88b9dfd093a6019f6a7a88fad677a84c7f37423ff1e34d5c88916653",
+     "tstar": null,
+     "words": [
+      "hello"
+     ]
+    },
+    "B+F+Vt*": {
+     "config": "rc0-candidate-v3",
+     "finger_filter": true,
+     "form_line": "rc0-candidate-v3",
+     "frames": 15,
+     "identical": true,
+     "plan_cores": [
+      15
+     ],
+     "read_frames": 15,
+     "read_plan_cores": [
+      15
+     ],
+     "read_state_sha256": "68855c8ac5ee224299e7253f60a29fe92b1d8a48266018aa713f534f45e9ce32",
+     "state_sha256": "68855c8ac5ee224299e7253f60a29fe92b1d8a48266018aa713f534f45e9ce32",
+     "tstar": {
+      "cap_binds": false,
+      "cap_frames": 12,
+      "changed": true,
+      "checked_against": "timing_floor_cap_read.compose_at",
+      "constants": {
+       "cap_ratio": 1.75,
+       "core_margin": 0.1,
+       "empty_density": 1.2824,
+       "floor_fraction": 0.365,
+       "single_fraction": 1.0
+      },
+      "floor_binds": true,
+      "floor_needs": [
+       15
+      ],
+      "floor_only_frames": 15,
+      "frames": 15,
+      "official_frames": 12,
+      "plan_cores": [
+       15
+      ],
+      "rule": "timing_floor_cap.star_frames",
+      "sign_cores": [
+       15
+      ],
+      "single_sign": true,
+      "vt_frames": 12,
+      "words": [
+       "hello"
+      ]
+     },
+     "words": [
+      "hello"
+     ]
+    }
+   },
+   "frames": {
+    "B+F+Vt": 12,
+    "B+F+Vt*": 15,
+    "B+F+Vt+cap": 12,
+    "B+F+Vt+floor": 15
+   },
+   "frames_official": 12,
+   "generated_here": [
+    "hello"
+   ],
+   "id": "smoke--0daC3SWCPQ_0-5-rgb_front",
+   "plan_cores_equal_pod": true,
+   "rc_plan_official_equals_read": true,
+   "rc_star_equals_read": true,
+   "read_check_timing": [],
+   "read_code_equals_stored_record": true,
+   "single_sign": true,
+   "source": "read smoke",
+   "star_changes": true,
+   "text": null,
+   "words": 1
+  },
+  {
+   "cap_binds": false,
+   "compose": {
+    "B+F+Vt": {
+     "config": "rc0-candidate-v2",
+     "finger_filter": true,
+     "form_line": "rc0-candidate-v2",
+     "frames": 12,
+     "identical": true,
+     "plan_cores": [
+      12
+     ],
+     "read_frames": 12,
+     "read_plan_cores": [
+      12
+     ],
+     "read_state_sha256": "8801619b13fbbd16336367721655208297f8f7728a3ec1e1421625c1a049c6fe",
+     "state_sha256": "8801619b13fbbd16336367721655208297f8f7728a3ec1e1421625c1a049c6fe",
+     "tstar": null,
+     "words": [
+      "tree"
+     ]
+    },
+    "B+F+Vt*": {
+     "config": "rc0-candidate-v3",
+     "finger_filter": true,
+     "form_line": "rc0-candidate-v3",
+     "frames": 25,
+     "identical": true,
+     "plan_cores": [
+      25
+     ],
+     "read_frames": 25,
+     "read_plan_cores": [
+      25
+     ],
+     "read_state_sha256": "ff5fc35da30eca5648327b82435a92b2d0d3bfdfb1df7c49666bf6971223a1e6",
+     "state_sha256": "ff5fc35da30eca5648327b82435a92b2d0d3bfdfb1df7c49666bf6971223a1e6",
+     "tstar": {
+      "cap_binds": false,
+      "cap_frames": 12,
+      "changed": true,
+      "checked_against": "timing_floor_cap_read.compose_at",
+      "constants": {
+       "cap_ratio": 1.75,
+       "core_margin": 0.1,
+       "empty_density": 1.2824,
+       "floor_fraction": 0.365,
+       "single_fraction": 1.0
+      },
+      "floor_binds": true,
+      "floor_needs": [
+       25
+      ],
+      "floor_only_frames": 25,
+      "frames": 25,
+      "official_frames": 12,
+      "plan_cores": [
+       25
+      ],
+      "rule": "timing_floor_cap.star_frames",
+      "sign_cores": [
+       25
+      ],
+      "single_sign": true,
+      "vt_frames": 12,
+      "words": [
+       "tree"
+      ]
+     },
+     "words": [
+      "tree"
+     ]
+    }
+   },
+   "frames": {
+    "B+F+Vt": 12,
+    "B+F+Vt*": 25,
+    "B+F+Vt+cap": 12,
+    "B+F+Vt+floor": 25
+   },
+   "frames_official": 12,
+   "generated_here": [],
+   "id": "demo-tree",
+   "rc_plan_official_equals_read": true,
+   "rc_star_equals_read": true,
+   "read_check_timing": [],
+   "single_sign": true,
+   "source": "RC0 demo",
+   "star_changes": true,
+   "text": "tree",
+   "words": 1
+  },
+  {
+   "cap_binds": true,
+   "compose": {
+    "B+F+Vt": {
+     "config": "rc0-candidate-v2",
+     "finger_filter": true,
+     "form_line": "rc0-candidate-v2",
+     "frames": 129,
+     "identical": true,
+     "plan_cores": [
+      70,
+      25
+     ],
+     "read_frames": 129,
+     "read_plan_cores": [
+      70,
+      25
+     ],
+     "read_state_sha256": "5288165ac19951cef809975b45477a779a85c185d6e786d0d77f1944e0709603",
+     "state_sha256": "5288165ac19951cef809975b45477a779a85c185d6e786d0d77f1944e0709603",
+     "tstar": null,
+     "words": [
+      "here",
+      "one"
+     ]
+    },
+    "B+F+Vt*": {
+     "config": "rc0-candidate-v3",
+     "finger_filter": true,
+     "form_line": "rc0-candidate-v3",
+     "frames": 44,
+     "identical": true,
+     "plan_cores": [
+      24,
+      8
+     ],
+     "read_frames": 44,
+     "read_plan_cores": [
+      24,
+      8
+     ],
+     "read_state_sha256": "9435bafb295ac3526ea8a935f8f461f5015cdefd8f6de7585c0c6ecc17fb9370",
+     "state_sha256": "9435bafb295ac3526ea8a935f8f461f5015cdefd8f6de7585c0c6ecc17fb9370",
+     "tstar": {
+      "cap_binds": true,
+      "cap_frames": 44,
+      "changed": true,
+      "checked_against": "timing_floor_cap_read.compose_at",
+      "constants": {
+       "cap_ratio": 1.75,
+       "core_margin": 0.1,
+       "empty_density": 1.2824,
+       "floor_fraction": 0.365,
+       "single_fraction": 1.0
+      },
+      "floor_binds": false,
+      "floor_needs": [
+       8,
+       5
+      ],
+      "floor_only_frames": 129,
+      "frames": 44,
+      "official_frames": 25,
+      "plan_cores": [
+       24,
+       8
+      ],
+      "rule": "timing_floor_cap.star_frames",
+      "sign_cores": [
+       20,
+       13
+      ],
+      "single_sign": false,
+      "vt_frames": 129,
+      "words": [
+       "here",
+       "one"
+      ]
+     },
+     "words": [
+      "here",
+      "one"
+     ]
+    }
+   },
+   "frames": {
+    "B+F+Vt": 129,
+    "B+F+Vt*": 44,
+    "B+F+Vt+cap": 44,
+    "B+F+Vt+floor": 129
+   },
+   "frames_official": 25,
+   "generated_here": [],
+   "id": "demo-another",
+   "rc_plan_official_equals_read": true,
+   "rc_star_equals_read": true,
+   "read_check_timing": [],
+   "single_sign": false,
+   "source": "RC0 demo",
+   "star_changes": true,
+   "text": "Here's another one.",
+   "words": 2
+  }
+ ],
+ "smoke_draw": {
+  "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/timing-floor-cap-read/smoke/20261225T110830Zp2/draw201/run-draw201.json",
+  "sha256": "4aeb53de52b28752959918f1b2589ec9a9fdfd175b220cedafaa9a595837cf00"
+ },
+ "smoke_entries": {
+  "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/timing-floor-cap-read/smoke/20261225T110830Zp2/entries.json",
+  "sha256": "cec0bf75bb876cbf50ab1f97742d0d25c52490cec1682b92f219c9e2fd4067ec"
+ },
+ "switch": {
+  "decision": [
+   "B+F+Vt*",
+   "B+F+Vt"
+  ],
+  "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/timing-floor-cap-read/verdict.json",
+  "on": true,
+  "plan_sha256": "e7ee4358a3b02f134b9515808280158c327e82b11008614b85ad26f13edf71eb",
+  "reason": "the timed vocabulary verdict adopted B+F+Vt and the timing floor and cap verdict adopted B+F+Vt* (non-inferior) against it",
+  "sha256": "2a86ab5669fe62e800573e7e5f936937a478f7bc496bfe5403c338b05a80ecfe",
+  "store": "r2",
+  "timed": {
+   "decision": [
+    "B+F+Vt",
+    "B"
+   ],
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/timed-vocab-read/verdict.json",
+   "on": true,
+   "plan_sha256": "8073cf22f8749eeb5363ad11de4efa3efc13b220ad49c4e85752767c31c64668",
+   "reason": "the timed vocabulary verdict adopted B+F+Vt (non-inferior) against the official form",
+   "sha256": "09c0d858f26a6bd4b19ae29f4818468ad966333d3baf93d88f8f672ee790f1d8",
+   "store": "r2"
+  }
+ },
+ "views_equal": {
+  "duration": true,
+  "fractions_all": true,
+  "fractions_entries": true,
+  "model_sha256": true,
+  "options_A": true,
+  "plan_model": true,
+  "r10": true,
+  "vocab": true
+ }
+}

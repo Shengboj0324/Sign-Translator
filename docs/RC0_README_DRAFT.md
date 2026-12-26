@@ -2,10 +2,13 @@
 
 *This is a draft of a section for the README. It is not yet part of the README.*
 
-> **RC0 (2026-12-24) is the official configuration + finger filter + timed vocabulary fixes + meaning guard.** The
-> vocabulary fixes sign *n't* as NOT, digits as number signs and 17 gate-admitted words, and each added sign gets its own
-> time. On 800 fresh sentences an automatic reader found this form non-inferior to the official one, and better, with
-> wrists no faster. No Deaf reader has evaluated it. The meaning guard flags what is still lost instead of hiding it.
+> **RC0 (2026-12-25) is the official configuration + finger filter + timed vocabulary fixes + timing floor and cap +
+> meaning guard.** The vocabulary fixes sign *n't* as NOT, digits as number signs and 17 gate-admitted words, and each
+> added sign gets its own time. On 800 fresh sentences an automatic reader found the timed fixes non-inferior to the
+> official form, and better, with wrists no faster. The timing floor and cap then limits that added time to 1.75 times the
+> official length and keeps each sign at least about a third of its own length; on 800 more fresh sentences the same
+> reader found it non-inferior, not better (it scores the slower signs slightly lower). No Deaf reader has evaluated
+> either. The meaning guard flags what is still lost instead of hiding it.
 
 ## Try it: English to an avatar video
 
@@ -22,19 +25,21 @@ nice python scripts/rc_translate.py "I don't have any money." --out money.mp4   
 nice python scripts/rc_translate.py "I don't have any money." --config rc0-official --meaning-guard --out official.mp4
 ```
 
-RC0 runs only because the declared read that adopted it left a stored verdict, which the code checks (by its pinned
-SHA-256) on every run. If that check failed, `--config rc0` would print why and fall back to the official form with the
-meaning guard; `--require-switch` makes it exit instead. `--config rc0-official` always runs the official form.
+RC0 runs only because the two declared reads that adopted it left stored verdicts, which the code checks (by their
+pinned SHA-256) on every run. If the timing floor and cap's check failed, `--config rc0` would print why and fall back to
+the timed fixes without it (`rc0-candidate-v2`); if the timed fixes' check failed too, to the official form with the
+meaning guard. `--require-switch` makes it exit instead. `--config rc0-official` always runs the official form.
 
 After the record's path, each run prints the output and its meaning summary on one line:
 
 ```
 money.json
-money.mp4	meaning: COMPLETE	form: rc0-candidate-v2
+money.mp4	meaning: COMPLETE	form: rc0-candidate-v3
 ```
 
-The last field names the form that ran: `rc0-candidate-v2` (RC0), `rc0-official`, or `official (FALLBACK: <reason>)`
-when RC0's check failed; the record holds the same in `form`. `--from-state` re-renders a stored state without reading
+The last field names the form that ran: `rc0-candidate-v3` (RC0), `rc0-official`, `rc0-candidate-v2 (FALLBACK: <reason>)`
+when the timing floor and cap's check failed, or `official (FALLBACK: <reason>)` when the timed fixes' check failed too;
+the record holds the same in `form`. `--from-state` re-renders a stored state without reading
 the store or the check (`form: stored state re-rendered (official avatar settings)`).
 
 RC0 signs NOT ANY MONEY here; the official form signs ANY MONEY and prints `INCOMPLETE: negation 'don't' missing`. A
@@ -47,7 +52,7 @@ The command writes:
 - `money.json`: the record, with:
   - the sentence and which words were signed or dropped;
   - the meaning guard's verdict and the missing items, with the full trace in `money.meaning_trace.json`;
-  - for an added sign, the official and the timed frame counts;
+  - the official, the timed and the floored-and-capped frame counts, each sign's core and its floor;
   - each word's source;
   - the frame plan and the predicted length;
   - the configuration and its SHA-256;
@@ -86,6 +91,19 @@ python scripts/rc_translate.py verify --count 260                        # rebui
   sentences the fixes change, the margin rose by +0.111 (lower bound +0.093). The fixes change about one sentence in ten,
   and those sentences carry most of the gain. A modality mapping read on top (+0.0011, lower bound −0.0015) was not
   decided, so it is not included. These are automatic reader scores, not comprehension.
+- **Why RC0 adds the timing floor and cap (2026-12-25).** The timed fixes could stretch a sentence whose official plan
+  is one light sign far beyond any real length ("Here's another one.": 25 to 129 frames), and nothing kept a sign from
+  being squeezed by the predicted length. The floor and cap caps the lengthening at 1.75 times the official length,
+  then lengthens the sentence until no sign is resampled below 0.365 of its own core. Both constants come from
+  training-data statistics; keeping a lone sign's whole core is a design choice, not a fitted constant. On 800 more
+  fresh OpenASL sentences × 32 word draws, a declared read compared it with the timed fixes alone: likelihood margin
+  over blank **−0.0034** (95% lower bound −0.0070, against a non-inferiority margin of −0.015: non-inferior; its upper
+  bound is also below zero, so it is slightly lower, **not better**), BLEU −0.005, sentence-specific margin −0.0081
+  (lower bound −0.0119), word spotting +0.0066 (lower bound +0.0044), raw pooled wrist speed 1.694 → 1.629. Sentences
+  over twice the official length fell from 0.5% to 0.13%; where the cap binds, from 74% to none (largest ratio 7.2 →
+  1.9), with the cap alone neutral (+0.0005). The cost comes from the floor: the reader scores slower signs lower (the
+  floor alone −0.017 on the 459 sentences the rule changes). These are automatic reader scores, not comprehension or
+  naturalness.
 - **Why the untimed fixes were not shipped (2026-12-23).** On 359 fresh FLORES-200 dev sentences × 32 word draws, the stacked
   form (official + finger filter + vocabulary fixes) raised the likelihood margin over blank by **+0.0068** (95% lower
   bound +0.0024, above 0; official +0.047 [0.022, 0.072], stacked +0.054 [0.029, 0.079]) and BLEU by +0.063 (lower
@@ -102,8 +120,11 @@ python scripts/rc_translate.py verify --count 260                        # rebui
   signing. See [`docs/MODEL_CARD.md`](MODEL_CARD.md), section 5.
 - **Demos.** Eight official-form demo sentences with their contact sheets, ten sentences rendered with the official
   form and the meaning guard (with a labelled, unevaluated face-and-head illustration), and the same ten rendered with
-  RC0, paired with the official renders, are in [`docs/RC0_DEMO.md`](RC0_DEMO.md). On those ten, the meaning guard
-  marks 4 of RC0's outputs incomplete (6 with its version 2), against 6 for the official form.
+  RC0, paired with the official renders, are in [`docs/RC0_DEMO.md`](RC0_DEMO.md), with a re-render of the same ten
+  (plus "tree" and "Here's another one.", a How2Sign training caption used only to illustrate length) after the timing
+  floor and cap. On those ten, the meaning guard marks 4 of RC0's
+  outputs incomplete (6 with its version 2), against 6 for the official form; the floor and cap changes lengths, not
+  words, so these verdicts are unchanged.
 
 ### Limits
 
@@ -119,22 +140,25 @@ python scripts/rc_translate.py verify --count 260                        # rebui
   yes/no question left unmarked and a dropped city name COMPLETE; `--meaning-guard v2` (opt-in until reviewed) flags
   both. These are verdicts on ten demo sentences, not a measurement.
 - **Speed, length and joins.** Wrists move about 2× real signers' speed, and joins between words are short crossfades.
-  Added signs lengthen the sentence so that it doesn't get faster, sometimes a lot: on How2Sign training text (18,289
-  sentences, 2,839 changed by the fixes), the changed sentences' length ratio to the official form has a median of 1.13,
-  a 95th percentile of 1.78, a 99th of 2.94 and a maximum of 8.0; 102 of them (3.6%) more than double and 27 more than
-  triple. The extremes are sentences whose official plan is one light sign: "Here's another one." goes from 25 to 129
-  frames (5.4 s), "I don't know." from 25 to 71. Whether the added length looks natural is unevaluated; a length cap is a
-  planned follow-up that needs its own declared test.
+  Added signs lengthen the sentence so that it doesn't get faster. Before the timing floor and cap this could be a lot (on
+  How2Sign training text, a maximum of 8.0 times the official length, and 3.6% of the changed sentences more than
+  doubled; "Here's another one." went from 25 to 129 frames). The cap now limits the lengthening to 1.75 times the
+  official length ("Here's another one.": 44 frames), and only the floor goes further. The floor makes squeezed signs
+  slower, and a lone sign keeps its whole length ("tree": 12 to 25 frames; that render fails the renderer's forearm
+  acceptance check, as the earlier 12-frame official render also did); the automatic reader scores these slower signs
+  slightly lower. Whether any of these lengths looks natural is unevaluated.
 - **The avatar.** It is a preview rig: contacts aren't preserved, there are no lips, and hair doesn't move.
 - **No Deaf evaluation result exists yet.** The release bar, read only by Deaf raters, hasn't been measured. Nothing
   here shows that a person understands the output.
 
 ### Configuration
 
-The default is RC0, `configs/rc0/candidate_v2.json` (`--config rc0`, also `--config rc0-candidate-v2`): the official
-form, every pin unchanged, plus the finger filter, the timed vocabulary fixes and the meaning guard. It switches on only
-with the timed vocabulary read's verdict pinned in the code, read from the project's store on every run; otherwise it
-falls back to the official form with the meaning guard. The official configuration is `configs/rc0/official.json`
+The default is RC0, `configs/rc0/candidate_v3.json` (`--config rc0`, also `--config rc0-candidate-v3`): the official
+form, every pin unchanged, plus the finger filter, the timed vocabulary fixes, the timing floor and cap and the meaning
+guard. It switches on only with both verdicts pinned in the code, the timed vocabulary read's and the timing floor and cap
+read's, read from the project's store on every run; otherwise it falls back, visibly, to `configs/rc0/candidate_v2.json`
+(`--config rc0-candidate-v2`: the same without the floor and cap, RC0 until 2026-12-25) or to the official form with the
+meaning guard. The official configuration is `configs/rc0/official.json`
 (`--config rc0-official`). The earlier stacked candidate, `configs/rc0/candidate_v1.json` (`--config rc0-candidate`:
 untimed fixes and the NMM layer), was not adopted and falls back to the official form. Slower-wrist forms, which their
 declared read did not adopt, are in `configs/rc0/candidates/`. They run only with `--allow-candidate`, and the record

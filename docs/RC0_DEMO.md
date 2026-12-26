@@ -1,9 +1,10 @@
 # RC0 demo set
 
-*Three parts: the eight official-form demos rendered on 2026-12-21; the RC0 demo v1, ten sentences rendered on
-2026-12-23 with the official configuration and the meaning guard; and the RC0 demo v2, the same ten sentences rendered on
-2026-12-24 as RC0 now ships: the official configuration with the finger filter, the timed vocabulary fixes and the
-meaning guard (`--config rc0`, the default).*
+*Four parts: the eight official-form demos rendered on 2026-12-21; the RC0 demo v1, ten sentences rendered on
+2026-12-23 with the official configuration and the meaning guard; the RC0 demo v2, the same ten sentences rendered on
+2026-12-24 with the official configuration, the finger filter, the timed vocabulary fixes and the meaning guard; and the
+RC0 demo v3, the same ten plus two, rendered on 2026-12-25 as RC0 now ships, with the timing floor and cap added
+(`--config rc0`, the default).*
 
 There are eight sentences, rendered with the official configuration (`configs/rc0/official.json`, its earlier file `a2542a1a…`, before the pins were added) at commit 4ec2730.
 The machine-readable set is `configs/rc0/demo_set.json`, and the tool is `scripts/rc0_demo.py`.
@@ -211,9 +212,12 @@ byte-identical: on v1-06 every one of the 33 PNG frames differs, by at most 34 o
 Each render's own re-render check (same process) passed, so the difference is between separate Blender runs of the same
 state and settings. A video's SHA-256 identifies that render, not the motion; compare states by their SHA-256.
 
-# RC0 demo v2: RC0 as it now ships (rendered 2026-12-24)
+# RC0 demo v2: RC0 as it shipped on 2026-12-24
 
-**What RC0 is now.** RC0 is candidate v2 (`configs/rc0/candidate_v2.json`), the default of `rc_translate.py`
+*Kept as rendered. Since 2026-12-25 RC0 is candidate v3 (RC0 demo v3, at the end of this page), which changes only the
+lengths; this section describes RC0 as it was on 2026-12-24, and its renders are the "v2" side of demo v3's pairs.*
+
+**What RC0 was.** RC0 was candidate v2 (`configs/rc0/candidate_v2.json`), the default of `rc_translate.py`
 (`--config rc0`): the official configuration, every pin unchanged, plus
 - the **finger filter** (5 Hz, 4th-order low-pass on the finger channels only);
 - the **vocabulary fixes**: contractions (*don't* is signed with NOT), digits (*3* is signed THREE) on the recognition
@@ -312,3 +316,104 @@ render_v2 v1-01 "I don't have any money."
 A render took 17–24 s of Blender time; each run took 22–67 s end to end, the longer ones generating an uncached word on
 the CPU first (the v2 configuration keeps its own local word cache, so *ticket*, *Sunday*, *apple*, *bus* and *brother*
 were generated again).
+
+# RC0 demo v3: RC0 as it now ships (rendered 2026-12-25)
+
+**What RC0 is now.** RC0 is candidate v3 (`configs/rc0/candidate_v3.json`), the default of `rc_translate.py`
+(`--config rc0`): candidate v2 (RC0 demo v2 above), every other setting unchanged, with the **timing floor and cap** in
+place of the timed fixes' timing:
+- **the cap:** the added signs may lengthen a sentence to at most 1.75 times the official length;
+- **the floor:** the sentence is then lengthened until no sign is resampled below 0.365 of its own sign core; a lone sign
+  keeps its whole core. The floor overrides the cap.
+
+It switches on only because two declared reads adopted it: the timed vocabulary read (candidate v2's form) and the timing
+floor and cap read, which found it non-inferior to candidate v2, not better, on an automatic reader (model card, section
+5). The configuration checks both stored verdicts, pinned in the code, on every run. If the second check fails, `rc0` runs
+candidate v2 (RC0 demo v2); if the first fails too, the official configuration with the meaning guard; each fallback is
+printed and named on the output line.
+
+**Same sentences, same checks, plus two.** The ten sentences are RC0 demo v1's and v2's, rendered with the same avatar
+settings (768 px, EEVEE); `rc0_demo.py check-texts` printed "no match" for all ten again on 2026-12-25. Two sentences were
+added to show what the rule changes: *tree*, a single sign, and *Here's another one.*, the sentence that the timed fixes
+stretched most in the training-text measurement. *Here's another one.* is a How2Sign **training** caption (no evaluation
+set), so `check-texts` does not cover it or *tree*. A preflight run with `--require-switch` confirmed both switches were
+on before any render. Every render was made from a clean tree (commit `215a2fd`) and records both stored verdicts it was
+switched on by. For each sentence, candidate v2's state was also made (`--config rc0-candidate-v2 --no-render`): for the
+ten demo sentences it has the same SHA-256 as RC0 demo v2's stored state, and where the floor and cap leaves the length
+unchanged, RC0 v3's motion equals it in every channel (only the state's sample id, a label, differs).
+
+## The twelve sentences, RC0 demo v2 against RC0 demo v3
+
+Frames are at 24 fps. The words and the meaning guard's verdicts are RC0 demo v2's for every sentence: the floor and cap
+changes lengths only, and the guard reads the word plan.
+
+| id | Sentence | Words signed | Frames: official → v2 → v3 | What the floor and cap did |
+|---|---|---|---|---|
+| v1-01 | I don't have any money. | NOT ANY MONEY | 42 → 63 → 63 | nothing |
+| v1-02 | Please don't touch the stove. | PLEASE NOT TOUCH | 42 → 68 → 68 | nothing |
+| v1-03 | She can't come to the party tonight. | SHE NOT COME PARTY TONIGHT | 60 → 75 → 75 | nothing |
+| v1-04 | Where can I buy a train ticket? | WHERE CAN BUY TRAIN TICKET | 60 → 60 → **73** | the floor: at the predicted length some signs were resampled below 0.365 of their cores |
+| v1-05 | Is the store open on Sunday? | STORE OPEN ON SUNDAY | 51 → 51 → 51 | nothing |
+| v1-06 | I need 3 apples. | THREE APPLE | 33 → 76 → **58** | the cap: 1.75 × 33 |
+| v1-07 | The bus leaves at 7 o'clock. | BUS LEAVE SEVEN | 51 → 77 → 77 | nothing |
+| v1-08 | We will have to wait for an hour. | WE WAIT FOR HOUR | 69 → 69 → 69 | nothing |
+| v1-09 | Why don't you sit down? | WHY NOT SIT DOWN | 42 → 58 → 58 | nothing |
+| v1-10 | My brother lives in Chicago. | MY BROTHER LIVE IN | 42 → 42 → **58** | the floor, on the official words |
+| tree | tree | TREE | 12 → 12 → **25** | the floor: a lone sign keeps its whole core (25 frames) |
+| another | Here's another one. | HERE ONE | 25 → 129 → **44** | the cap: 1.75 × 25 (the official plan is ONE alone; the timed fixes had stretched both signs) |
+
+**What changed against RC0 demo v2.**
+- **Two stretched sentences are shorter.** "I need 3 apples." loses 18 frames (0.75 s) and "Here's another one." 85
+  (3.5 s): the cap. Neither is shorter than 1.75 times its official length.
+- **Three sentences are longer.** The floor lengthens "Where can I buy a train ticket?" and "My brother lives in Chicago."
+  (whose words the fixes did not change: the floor applies to the official signs too) and the single sign *tree*, from
+  half a second to just over one. The automatic reader scores such slower signs slightly lower (model card, section 5);
+  no one has judged whether they look better or worse.
+- **Seven sentences are unchanged**, in length and in motion.
+- **Meaning:** unchanged. Guard v1 marks the same 4 of the 10 demo sentences incomplete (v1-03, -07, -08, -09); guard
+  v2's verdicts are RC0 demo v2's.
+- **The render checks.** Every render passed the mirror check. Eleven of twelve passed the renderer's acceptance; *tree*
+  did not (its forearm group), and neither did the official configuration's earlier 12-frame render of *tree* (stored
+  write-once with its record, state, render folder and `verification.json` under `renders/tree-official-v1/`, `INDEX.json`
+  sha `8ed6ff6f…`), so this comes from the sign's own motion, not from the new length.
+
+These are twelve sentences, a demonstration rather than a measurement. **No Deaf reader has seen these videos**, no
+automatic instrument has read these sentences, and whether the new lengths look natural is unevaluated.
+
+## Where the outputs are
+
+- **R2, write-once:** `renders/rc0-demo-v3/`. Each `<id>/candidate-v3/` holds the video (`avatar.mp4`), the record
+  (`avatar.json`, with the official, timed and floored-and-capped frames, each sign's core and floor), the meaning trace,
+  the composed state, the render folder (PNG frames, bundle, verification, mirror probe, re-render, Blender logs), a
+  four-frame contact sheet (`preview.png`) and the run's printed output, with an `INDEX.json` of bytes and SHA-256. Each
+  `<id>/v2-state/` holds candidate v2's state, record and printed output for the same sentence. `pairs/<id>.png` puts
+  RC0 demo v2's contact sheet above v3's for the ten sentences RC0 demo v2 rendered. `INDEX.json` at the prefix lists the
+  twelve items with their frames, cores and floors, guard verdicts and hashes, and a paired listing of each sentence's
+  frames (official, v2, v3) with RC0 demo v2's render where one exists. `tools/` holds the render and upload scripts and
+  the render log. In all, 1,011 objects and 708,628,644 bytes (`INDEX.json` sha `ab0b01d5…`); every object was re-read
+  after writing and checked against its index.
+- **Not in git:** no video, frame or state. Local copies are in `~/sign-translator-demos/rc0-demo-v3/`.
+
+## Render commands (as run, 2026-12-25)
+
+```bash
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+DEMO=~/sign-translator-demos/rc0-demo-v3
+RC="nice -n 10 python scripts/rc_translate.py translate"
+
+python scripts/rc0_demo.py check-texts        # must print "no match" for all ten
+$RC "I don't have any money." --config rc0 --require-switch --no-render --state-out "$DEMO/preflight/s.state.npz"
+
+render_v3() {   # render_v3 ID "SENTENCE": RC0 (candidate v3), then candidate v2's state for the paired frames
+  $RC "$2" --config rc0 --require-switch --out "$DEMO/$1/candidate-v3/avatar.mp4" --keep-frames
+  $RC "$2" --config rc0-candidate-v2 --require-switch --no-render --state-out "$DEMO/$1/v2-state/s.state.npz"
+}
+render_v3 v1-01 "I don't have any money."
+# ... and so on for v1-02 to v1-10, then:
+render_v3 tree "tree"
+render_v3 another "Here's another one."
+```
+
+A render took 6–14 s of Blender time; each run took 18–65 s end to end, the longer ones generating an uncached word on the
+CPU first (candidate v3 keeps its own local word cache, so *ticket*, *Sunday*, *apple*, *bus* and *brother* were
+generated again; every word clip has the same SHA-256 as in candidate v2's state for the same sentence).
