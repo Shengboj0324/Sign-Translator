@@ -101,8 +101,8 @@ non-zero instead, and the path is refused unless ``--allow-candidate``. The offi
 ``--config rc0-official``; ``build-bundle`` and ``verify`` default to it. Candidate v1 is unchanged.
 ``scripts/rc0_candidate_v2_check.py`` re-composes the read's train smoke sentences both ways and compares them.
 
-**RC0 candidate v3** (``--config rc0-candidate-v3``, ``configs/rc0/candidate_v3.json``; ``--config rc0``, translate's
-default, names the same file since 2026-12-25): candidate v2, every field unchanged (``tstar_base_errors``), with T*, the
+**RC0 candidate v3** (``--config rc0-candidate-v3``, ``configs/rc0/candidate_v3.json``; from 2026-12-25 until candidate
+v4, ``--config rc0`` named the same file): candidate v2, every field unchanged (``tstar_base_errors``), with T*, the
 timing floor and cap read's form B+F+Vt* (reports/timing_floor_cap_rule.md), in place of V_t's timing:
 ``timing_floor_cap`` caps V_t's frames at max(F0, ceil(1.75 x F0)) and then lengthens the sentence until every sign keeps
 ceil(0.365 x its sign-fitted core) core frames, or its whole core when a single sign is selected (the floor overrides the
@@ -120,6 +120,29 @@ adopt their form, so ``rc0`` runs candidate v3. **Fallback chain**, each step pr
 (``form``, ``config.fallback.to``): the T* switch off but the timed one on -> candidate v2; the timed one off -> the
 official configuration with the meaning guard. ``--require-switch`` exits non-zero instead; the path is refused unless
 ``--allow-candidate``. ``scripts/rc0_candidate_v3_check.py`` re-composes the T* read's train smoke sentences both ways.
+
+**RC0 candidate v4** (``--config rc0-candidate-v4``, ``configs/rc0/candidate_v4.json``; ``--config rc0``, translate's
+default, names the same file since 2026-12-26): candidate v3, every field unchanged (``mpack_base_errors``), with P, the
+meaning pack's modality mapping with its inability (CANNOT) fallback (reports/meaning_pack_rule.md), in the word plan. The
+plan is the meaning pack read's own decision arm R+P: ``plan_text`` calls ``meaning_pack_read.selection(text, res, "R+P")``,
+i.e. ``meaning_pack.pack_selection`` on the r10 vocabulary with the free fixes' options on the union of gate v1's and gate
+v2's fix targets (``mpack_union``: gate v2 pinned, the union pinned by the read plan's SHA-256), ``modality=True``, the clock
+mapping C and fingerspelled names S off. ``mpack_form`` times it with the read's own ``timing_record`` at the read's base
+timing (T*) and ``check_timing``; the composition fills its frames, and ``mpack_compose_check`` refuses unless the state is
+the read's ``compose_at``'s bit for bit and the plan's cores are the read's, each at least its floor. The record's
+``meaning_pack`` holds P's words and frames beside the base form R's (candidate v3's words and frames, checked against the
+timing floor and cap read's ``timing_record``) and the rows P mapped. The meaning guard stays v1; it reads P's rows, so a
+modal P signs is traced as signed (or, for a mapped modal, uncertain), not missing. It switches on only by
+``mpack_switch``: candidate v3's ``tstar_switch`` (both earlier verdicts) AND the meaning pack verdict
+(``round20/meaning-pack-read/verdict.json``) read uncached from R2 only, its SHA-256 ``MP_VERDICT_SHA256``, no void marker,
+the declared rule's, not void, ``adopted`` true, decision ``["R+P", "R"]``, components ``["modality"]``, an outcome that
+lets R+P join, base timing T* under the pinned T* verdict, under the pinned plan (``MP_PLAN_*``) whose base, finger filter,
+gates, RC0, words, selection, timing constants and "no NMM" are this configuration's; only identity, void, adopted, outcome,
+component and plan fields are read, never a score. The file is pinned by ``CANDIDATE_V4_CONFIG_SHA256``. **Fallback
+chain**, each step printed and named on the output line and in the record: the meaning pack switch off but T*'s on ->
+candidate v3; T*'s off too but the timed one on -> candidate v2; all off -> the official configuration with the meaning
+guard. ``scripts/rc0_candidate_v4_check.py`` re-plans the read's stored sentences and re-composes its smoke sentences both
+ways.
 
 **Every request prints** the record's path, then the output (the video, else the state) and the meaning trace's summary
 beside it (``output_line``: ``COMPLETE``, ``UNCERTAIN`` or ``INCOMPLETE`` and the items missing; ``not traced`` when the
@@ -171,17 +194,24 @@ CANDIDATE_V2 = ROOT / "configs" / "rc0" / "candidate_v2.json"
 #: timed vocabulary read's verdict and the timing floor and cap read's verdict switch it on (``tstar_switch``), else falls
 #: back to candidate v2 (timed verdict only) or to the official configuration with the meaning guard
 CANDIDATE_V3 = ROOT / "configs" / "rc0" / "candidate_v3.json"
-#: ``rc0`` (translate's default): RC0 as it ships, i.e. candidate v3 when both its switches are on, else its fallback
+#: RC0 candidate v4 (candidate v3 with P, the meaning pack's modality mapping and its CANNOT fallback, in the word plan): runs
+#: only when the meaning pack read's verdict and candidate v3's two verdicts switch it on (``mpack_switch``), else falls back
+#: to candidate v3, candidate v2 or the official configuration with the meaning guard
+CANDIDATE_V4 = ROOT / "configs" / "rc0" / "candidate_v4.json"
+#: ``rc0`` (translate's default): RC0 as it ships, i.e. candidate v4 when its three switches are on, else its fallback
 RC0_ALIAS = "rc0"
 CONFIG_ALIASES = {"rc0-official": DEFAULT_CONFIG, "rc0-candidate": CANDIDATE_V1, "rc0-candidate-v2": CANDIDATE_V2,
-                  "rc0-candidate-v3": CANDIDATE_V3, RC0_ALIAS: CANDIDATE_V3}
+                  "rc0-candidate-v3": CANDIDATE_V3, "rc0-candidate-v4": CANDIDATE_V4, RC0_ALIAS: CANDIDATE_V4}
 #: the configuration's optional components (absent from official.json, so its canonical hash is unchanged)
 COMPONENTS = ("finger_filter", "vocabulary_gate", "meaning_guard", "nmm", "switch")
 #: candidate v2's further component (V_t's timing)
 TIMED_COMPONENTS = ("timed_vocabulary",)
-#: candidate v3's further component (T*: V_t capped, then floored); with the above, every optional key a configuration may hold
+#: candidate v3's further component (T*: V_t capped, then floored)
 TSTAR_COMPONENTS = ("timing_floor_cap",)
-ALL_COMPONENTS = COMPONENTS + TIMED_COMPONENTS + TSTAR_COMPONENTS
+#: candidate v4's further component (P: the meaning pack's modality mapping); with the above, every optional key a
+#: configuration may hold
+MPACK_COMPONENTS = ("meaning_pack",)
+ALL_COMPONENTS = COMPONENTS + TIMED_COMPONENTS + TSTAR_COMPONENTS + MPACK_COMPONENTS
 #: W2(b)'s filters (``w2b_finger_read.FILTERS``; a test holds them equal): name -> (cutoff Hz, Butterworth order)
 FINGER_FILTERS = {"E": (5.0, 4), "W": (1.9, 1)}
 LEVER_COMPONENT = {"F": "finger_filter", "V": "vocabulary_gate"}   # the stacked read's composed levers -> component
@@ -231,6 +261,37 @@ TSTAR_PLAN_SHA256 = "e7ee4358a3b02f134b9515808280158c327e82b11008614b85ad26f13ed
 TSTAR_RULE_NAME = "timing_floor_cap.star_frames"
 TSTAR_MODULE = "signtranslator/generation/timing_floor_cap.py"
 TSTAR_CONSTANTS = ("cap_ratio", "floor_fraction", "single_fraction", "core_margin")
+#: candidate v3's name: the base candidate v4 names (with its canonical SHA-256) and the form it falls back to first
+CANDIDATE_V3_NAME = "rc0-candidate-v3"
+#: the canonical SHA-256 of configs/rc0/candidate_v4.json: an edited v4 file is never switched on
+CANDIDATE_V4_CONFIG_SHA256 = "26539f4c7313dd884a51cdfa1827fa1a6d3466a38b7894e5cc3f20df31346b6b"
+#: the meaning pack read's verdict, pinned in code (meaning_pack_read.PREFIX, reports/meaning_pack_rule.md)
+MP_VERDICT_KEY = "acquisition/2026-10-17-v1/youtube-asl-v1/round20/meaning-pack-read/verdict.json"
+MP_VERDICT_KIND = "meaning-pack-read-verdict"
+MP_RULE_SHA256 = "2d75c63009ca7e2050cb8cffe70e0e8dee8d4af023face6f51b2b380dc759c0e"
+#: the stored verdict's SHA-256 (2026-12-26 17:31 UTC: void false, adopted true, decision ["R+P", "R"], components
+#: ["modality"], base timing T*), so candidate v4 switches on (with candidate v3's two verdicts). A new verdict needs a new
+#: declared read and a new pin here.
+MP_VERDICT_SHA256 = "47a4347e0e225da94cdea6094e7b0da397f82574b9f4034ca6d532b0b8b6c1bf"
+MP_DECISION = ("R+P", "R")
+#: P's components (meaning_pack_read.P_COMPONENTS): the modality mapping only; the clock mapping and names stay off
+MP_ON = ("modality",)
+MP_OFF = ("clock", "names")
+#: the outcome the verdict's ``outcome`` field must open with for P to join (the read's adoption sentence)
+MP_OUTCOME = "R+P passes"
+#: the read's plan (the verdict's ``plan_sha256``): RC0 candidate v2 at T*, F, gates v1 and v2, R+P = union targets + modality
+MP_PLAN_KEY = "acquisition/2026-10-17-v1/youtube-asl-v1/round20/meaning-pack-read/inputs/plan.json"
+MP_PLAN_SHA256 = "e02173b3371efe02779804516ebb5f4d1530cf568bfc7f289993b9bbef8bf6ee"
+MP_RULE_NAME = "meaning_pack.pack_selection"
+MP_MODULE = "signtranslator/generation/meaning_pack.py"
+MP_FORM = "R+P"
+MP_BASE_TIMING = "tstar"
+#: gate v2 (vocab_gate_v2.GATE_KEY): extends gate v1 with the fix target MUST; the union of both gates' targets is P's
+MP_GATE_V2_KEY = "acquisition/2026-10-17-v1/youtube-asl-v1/round20/vocab-gate-v2/gate.json"
+MP_GATE_V2_SHA256 = "d607ff8d572000b40988e6ac3bd65d4ebd25b771a66e6ec9201f7718d4d3f35b"
+MP_GATE_V2_KIND = "vocab-gate-v2"
+#: the union's canonical SHA-256, as the read's plan records it (gates.union_fix_targets_sha256)
+MP_UNION_SHA256 = "1c28a9ea66f86b2bee47581884462bf0ceadd65555bee6ca0119ae182dbe26aa"
 #: the stores the switch may read the verdict from (``--store``): R2 only, never a local directory or a cached copy
 SWITCH_STORES = ("r2",)
 CONSENSUS_BODY = (0, 1, 2, 3, 4, 5, 6, 27)                     # scripts/phase3/lever23.py: arm chain, each hand's wrist point
@@ -306,6 +367,12 @@ def component_errors(c: dict) -> list[str]:
         else:
             errors.append("timing_floor_cap replaces V_t's timing: it needs the timed vocabulary read's form and switch "
                           f"(switch.kind {TIMED_VERDICT_KIND})")
+    if "meaning_pack" in c:
+        if is_tstar(c):
+            errors += mpack_component_errors(c)
+        else:
+            errors.append("meaning_pack joins candidate v3's form: it needs the timing floor and cap (timing_floor_cap) and "
+                          f"the timed vocabulary read's switch (switch.kind {TIMED_VERDICT_KIND})")
     if is_timed(c):
         return errors + timed_component_errors(c)
     if "timed_vocabulary" in c:
@@ -439,14 +506,99 @@ TSTAR_OWN_FIELDS = ("name", "description", "sources", "timing_floor_cap")
 
 def tstar_base_errors(c: dict) -> list[str]:
     """Candidate v3 is candidate v2 plus T*: every other field must equal the pinned candidate v2's (``CANDIDATE_V2``,
-    itself checked against ``CANDIDATE_V2_CONFIG_SHA256``)."""
-    if "timing_floor_cap" not in c:
+    itself checked against ``CANDIDATE_V2_CONFIG_SHA256``). Candidate v4 is checked against candidate v3 instead
+    (``mpack_base_errors``), which is itself checked here when it loads."""
+    if "timing_floor_cap" not in c or "meaning_pack" in c:
         return []
     v2 = json.loads(Path(CANDIDATE_V2).read_text())
     if canonical_sha256(v2) != CANDIDATE_V2_CONFIG_SHA256 or v2.get("name") != CANDIDATE_V2_NAME:
         return [f"{CANDIDATE_V2} is not the pinned candidate v2 (CANDIDATE_V2_CONFIG_SHA256): candidate v3 has no base"]
     differ = sorted(k for k in set(c) | set(v2) if k not in TSTAR_OWN_FIELDS and c.get(k) != v2.get(k))
     return [f"candidate v3 must be candidate v2 plus T* only: {differ} differ from {CANDIDATE_V2}"] if differ else []
+
+
+# ---- candidate v4: P, the meaning pack's modality mapping, on candidate v3 -----------------------------------------------
+
+def is_mpack(c) -> bool:
+    """Candidate v4: candidate v3's form (``is_tstar``) with P (``meaning_pack``), switched by three verdicts."""
+    return is_tstar(c) and "meaning_pack" in c
+
+
+MPACK_KEYS = {"rule", "module", "form", "components", "off", "base_timing", "fix_targets", "base_candidate", "read_plan",
+              "verdict"}
+
+
+def mpack_component_errors(c: dict) -> list[str]:
+    """Candidate v4's P component: the function and module, the read's form, the components on (``MP_ON``) and off
+    (``MP_OFF``), the base timing, gate v2 and the union of both gates' fix targets, the candidate it is built on (candidate
+    v3, by name and canonical SHA-256), the meaning pack read's plan and its verdict (key, SHA-256, kind, declared rule,
+    decision ``MP_DECISION``)."""
+    m = c["meaning_pack"]
+    if not isinstance(m, dict) or set(m) != MPACK_KEYS:
+        return [f"meaning_pack: exactly {sorted(MPACK_KEYS)}"]
+    errors = []
+    if m["rule"] != MP_RULE_NAME or m["module"] != MP_MODULE:
+        errors.append(f"meaning_pack: rule {MP_RULE_NAME} in {MP_MODULE}")
+    if m["form"] != MP_FORM:
+        errors.append(f"meaning_pack.form: {MP_FORM} (the read's decision arm)")
+    if m["components"] != list(MP_ON) or m["off"] != list(MP_OFF):
+        errors.append(f"meaning_pack: components {list(MP_ON)} on, {list(MP_OFF)} off (C and S were report only)")
+    if m["base_timing"] != MP_BASE_TIMING:
+        errors.append(f"meaning_pack.base_timing: {MP_BASE_TIMING} (the read's base timing, candidate v3's T*)")
+    f = m["fix_targets"]
+    if not isinstance(f, dict) or set(f) != {"gate_v2", "union_sha256"}:
+        errors.append("meaning_pack.fix_targets: exactly gate_v2 and union_sha256")
+    else:
+        errors += _pin("meaning_pack.fix_targets.gate_v2", f["gate_v2"], dict(key="key", sha256="sha", kind="text"))
+        if not _sha(f["union_sha256"]):
+            errors.append("meaning_pack.fix_targets.union_sha256: 64 hex")
+    errors += _pin("meaning_pack.base_candidate", m["base_candidate"], dict(name="text", sha256="sha"))
+    errors += _pin("meaning_pack.read_plan", m["read_plan"], dict(key="key", sha256="sha"))
+    errors += _pin("meaning_pack.verdict", m["verdict"], dict(key="key", sha256="sha", kind="text",
+                                                              declared_rule_sha256="sha", decision="decision"))
+    if isinstance(m["verdict"], dict) and m["verdict"].get("decision") != list(MP_DECISION):
+        errors.append(f"meaning_pack.verdict.decision: {list(MP_DECISION)} (R+P against the base R)")
+    return errors
+
+
+def mpack_code_errors(c: dict) -> list[str]:
+    """Candidate v4's P pins against the code here: the pack's components exist in ``meaning_pack``, the verdict, the plan
+    and gate v2 are the ones pinned in code (``MP_*``), and the base candidate is candidate v3 as pinned
+    (``CANDIDATE_V3_CONFIG_SHA256``)."""
+    from signtranslator.generation import meaning_pack as MP
+    m, errors = c["meaning_pack"], []
+    if set(MP_ON) | set(MP_OFF) != set(MP.COMPONENTS):
+        errors.append(f"meaning_pack: the module's components are {list(MP.COMPONENTS)}, not {list(MP_ON + MP_OFF)}")
+    v = m["verdict"]
+    want = dict(key=MP_VERDICT_KEY, sha256=MP_VERDICT_SHA256, kind=MP_VERDICT_KIND, declared_rule_sha256=MP_RULE_SHA256,
+                decision=list(MP_DECISION))
+    wrong = sorted(k for k, x in want.items() if v.get(k) != x)
+    if wrong:
+        errors.append(f"meaning_pack.verdict: {wrong} differ from the meaning pack verdict pinned in code (MP_VERDICT_*)")
+    if m["read_plan"] != dict(key=MP_PLAN_KEY, sha256=MP_PLAN_SHA256):
+        errors.append("meaning_pack.read_plan: not the meaning pack read's plan pinned in code (MP_PLAN_*)")
+    if m["fix_targets"] != dict(gate_v2=dict(key=MP_GATE_V2_KEY, sha256=MP_GATE_V2_SHA256, kind=MP_GATE_V2_KIND),
+                                union_sha256=MP_UNION_SHA256):
+        errors.append("meaning_pack.fix_targets: not gate v2 and the union pinned in code (MP_GATE_V2_*, MP_UNION_SHA256)")
+    if m["base_candidate"] != dict(name=CANDIDATE_V3_NAME, sha256=CANDIDATE_V3_CONFIG_SHA256):
+        errors.append("meaning_pack.base_candidate: not candidate v3 as pinned in code (CANDIDATE_V3_CONFIG_SHA256)")
+    return errors
+
+
+#: the fields a candidate v4 may differ from candidate v3 in
+MPACK_OWN_FIELDS = ("name", "description", "sources", "meaning_pack")
+
+
+def mpack_base_errors(c: dict) -> list[str]:
+    """Candidate v4 is candidate v3 plus P: every other field must equal the pinned candidate v3's (``CANDIDATE_V3``, itself
+    checked against ``CANDIDATE_V3_CONFIG_SHA256``, and v3 against candidate v2 by ``tstar_base_errors``)."""
+    if "meaning_pack" not in c:
+        return []
+    v3 = json.loads(Path(CANDIDATE_V3).read_text())
+    if canonical_sha256(v3) != CANDIDATE_V3_CONFIG_SHA256 or v3.get("name") != CANDIDATE_V3_NAME:
+        return [f"{CANDIDATE_V3} is not the pinned candidate v3 (CANDIDATE_V3_CONFIG_SHA256): candidate v4 has no base"]
+    differ = sorted(k for k in set(c) | set(v3) if k not in MPACK_OWN_FIELDS and c.get(k) != v3.get(k))
+    return [f"candidate v4 must be candidate v3 plus P only: {differ} differ from {CANDIDATE_V3}"] if differ else []
 
 
 def component_code_errors(c: dict) -> list[str]:
@@ -469,6 +621,8 @@ def component_code_errors(c: dict) -> list[str]:
             errors.append("timed_vocabulary.read_plan: not the timed read's plan pinned in code (TIMED_PLAN_*)")
         if is_tstar(c):
             errors += tstar_code_errors(c)
+        if is_mpack(c):
+            errors += mpack_code_errors(c)
     elif "switch" in c:
         s = c["switch"]
         want = dict(verdict_key=STACKED_VERDICT_KEY, kind=STACKED_VERDICT_KIND, declared_rule_sha256=STACKED_RULE_SHA256)
@@ -586,7 +740,7 @@ def load_config(path, *, allow_candidate: bool = False) -> tuple[dict, str]:
         raise SystemExit(f"{path}: not JSON ({e})")
     errors = config_errors(c)
     if not errors:
-        errors = component_code_errors(c) + base_errors(c) + tstar_base_errors(c)
+        errors = component_code_errors(c) + base_errors(c) + tstar_base_errors(c) + mpack_base_errors(c)
     if errors:
         raise SystemExit(f"{path}: " + "; ".join(errors))
     if not is_official(c) and not allow_candidate:
@@ -835,9 +989,113 @@ def tstar_switch(store, config: dict, store_spec: str = "r2") -> dict:
                                      "adopted B+F+Vt* (non-inferior) against it")
 
 
+def mpack_switch(store, config: dict, store_spec: str = "r2") -> dict:
+    """Whether candidate v4 is switched on: candidate v3's switch (``tstar_switch`` on the pinned candidate v3: the timed
+    vocabulary and the timing floor and cap verdicts) AND the meaning pack read's verdict (reports/meaning_pack_rule.md).
+
+    Reads the meaning pack verdict only for its identity (``kind``, ``declared_rule_sha256``), ``void``, ``adopted``,
+    ``decision``, ``components``, ``outcome``, ``base_timing`` and ``plan_sha256``, and the read's plan (pinned: ``MP_PLAN_*``)
+    only for what the form is (base, decision, finger filter, RC0 and its switch, the candidate whose words it read, both
+    gates and their union, the base timing, R+P's selection and the timing constants, no NMM, not a smoke); no score is read,
+    returned or printed. On only if: the configuration is the pinned candidate v4 (``CANDIDATE_V4_CONFIG_SHA256``) naming
+    the verdict pinned in code; the store is R2 (``SWITCH_STORES``), read straight (never a cached copy); candidate v3
+    (``CANDIDATE_V3``) loads and its switch is on; no void marker stands under the meaning pack read's ``void/``; the
+    verdict's SHA-256 is ``MP_VERDICT_SHA256``; it is the declared read's, not void, adopted, with decision ``MP_DECISION``,
+    components ``MP_ON``, an outcome opening with ``MP_OUTCOME``, base timing T* under the pinned T* verdict; and the plan it
+    names is the pinned plan, whose form is this configuration's. Returns ``{on, reason, key, sha256, store, decision,
+    plan_sha256, tstar}`` (``tstar``: candidate v3's switch, or None when it was not reached)."""
+    m = config["meaning_pack"]
+    v = m["verdict"]
+    key = v["key"]
+    out = dict(on=False, key=key, sha256=None, store=str(store_spec), decision=list(v["decision"]), plan_sha256=None, tstar=None)
+    if canonical_sha256(config) != CANDIDATE_V4_CONFIG_SHA256:
+        return dict(out, reason="the configuration is not the pinned candidate v4 (CANDIDATE_V4_CONFIG_SHA256)")
+    if (key, v["kind"], v["declared_rule_sha256"], v["sha256"]) != (MP_VERDICT_KEY, MP_VERDICT_KIND, MP_RULE_SHA256,
+                                                                    MP_VERDICT_SHA256):
+        return dict(out, reason="the configuration does not name the meaning pack verdict pinned in code")
+    if str(store_spec) not in SWITCH_STORES:
+        return dict(out, reason=f"the switch reads the verdicts only from {list(SWITCH_STORES)}, not --store {store_spec}")
+    try:
+        v3, _ = load_config(CANDIDATE_V3, allow_candidate=True)
+    except SystemExit as e:
+        return dict(out, reason=f"candidate v3, the form P is built on, does not load: {e}")
+    tstar = tstar_switch(store, v3, store_spec)
+    out["tstar"] = tstar
+    if not tstar["on"]:
+        return dict(out, reason=f"candidate v3's switch is off: {tstar['reason']}")
+    store = getattr(store, "inner", store)          # never a cached copy: the stored object itself
+    prefix = key.rsplit("/", 1)[0]
+    if store.list(f"{prefix}/void/"):
+        return dict(out, reason=f"a void marker stands under {prefix}/void/: the meaning pack read is void")
+    if not store.exists(key):
+        return dict(out, reason="no meaning pack verdict is stored")
+    raw = store.get(key)
+    out["sha256"] = hashlib.sha256(raw).hexdigest()
+    if out["sha256"] != MP_VERDICT_SHA256:
+        return dict(out, reason="the stored meaning pack verdict is not the one pinned in code (MP_VERDICT_SHA256)")
+    try:
+        verdict = json.loads(raw)
+    except json.JSONDecodeError:
+        return dict(out, reason="the stored meaning pack verdict is not JSON")
+    if not isinstance(verdict, dict) or verdict.get("kind") != v["kind"] or verdict.get("declared_rule_sha256") != v["declared_rule_sha256"]:
+        return dict(out, reason="the stored object is not the declared meaning pack read's verdict")
+    if verdict.get("void") is not False:
+        return dict(out, reason="the meaning pack verdict is void: nothing is adopted, RC0 keeps its words")
+    if verdict.get("adopted") is not True:
+        return dict(out, reason="the meaning pack verdict did not adopt R+P: RC0 keeps its words")
+    if verdict.get("decision") != list(MP_DECISION) or v["decision"] != list(MP_DECISION):
+        return dict(out, reason=f"the meaning pack verdict's decision is not {list(MP_DECISION)}")
+    if verdict.get("components") != list(MP_ON) or m["components"] != list(MP_ON):
+        return dict(out, reason=f"the meaning pack verdict's components are not {list(MP_ON)}")
+    outcome = verdict.get("outcome")
+    if not (isinstance(outcome, str) and outcome.startswith(MP_OUTCOME)):
+        return dict(out, reason=f"the meaning pack verdict's outcome does not open with {MP_OUTCOME!r}: P may not join")
+    base = verdict.get("base_timing") if isinstance(verdict.get("base_timing"), dict) else {}
+    if (base.get("timing"), base.get("adopted"), base.get("void"), base.get("verdict_key"), base.get("verdict_sha256"),
+            base.get("declared_rule_sha256")) != (m["base_timing"], True, False, TSTAR_VERDICT_KEY, TSTAR_VERDICT_SHA256,
+                                                  TSTAR_RULE_SHA256):
+        return dict(out, reason="the meaning pack verdict was not read at T* under the pinned timing floor and cap verdict")
+    out["plan_sha256"] = verdict.get("plan_sha256")
+    pin = m["read_plan"]
+    if verdict.get("plan_sha256") != pin["sha256"] or pin != dict(key=MP_PLAN_KEY, sha256=MP_PLAN_SHA256):
+        return dict(out, reason="the verdict was read under another plan than the one pinned in code (MP_PLAN_SHA256)")
+    if not store.exists(pin["key"]):
+        return dict(out, reason="the meaning pack read's plan is not stored")
+    raw = store.get(pin["key"])
+    if hashlib.sha256(raw).hexdigest() != pin["sha256"]:
+        return dict(out, reason="the stored plan is not the one pinned in code (MP_PLAN_SHA256)")
+    p = json.loads(raw)
+    f, g, t, k = config["finger_filter"], config["vocabulary_gate"], m["fix_targets"], config["timing_floor_cap"]["constants"]
+    want = dict(kind="meaning-pack-read-plan", smoke=False, base=config["switch"]["base"], decision=list(MP_DECISION),
+                finger=[float(f["hz"]), int(f["order"])], rc0_sha256=CANDIDATE_V2_CONFIG_SHA256,
+                rc0_switch=[TIMED_VERDICT_KEY, TIMED_VERDICT_SHA256], candidate_sha256=CANDIDATE_CONFIG_SHA256, nmm=False,
+                core_margin=float(config["composition"]["core_margin"]),
+                gates=dict(v1=dict(key=g["key"], sha256=g["sha256"]),
+                           v2=dict(key=t["gate_v2"]["key"], sha256=t["gate_v2"]["sha256"]),
+                           union_fix_targets_sha256=t["union_sha256"]),
+                base_timing=base,
+                rule=dict(components=list(m["components"]), arm=["union", list(m["components"])],
+                          empty_density=config["timed_vocabulary"]["empty_density"], **k))
+    options = p.get("base_options") if isinstance(p.get("base_options"), list) else []
+    rule = p.get("rule_constants") if isinstance(p.get("rule_constants"), dict) else {}
+    got = dict({x: p.get(x) for x in ("kind", "smoke", "base", "decision", "finger", "rc0_sha256", "rc0_switch",
+                                      "candidate_sha256", "nmm", "gates", "base_timing")},
+               core_margin=(float(options[options.index("--core-margin") + 1])
+                            if "--core-margin" in options[:-1] else None),
+               rule=dict({x: rule.get(x) for x in want["rule"] if x != "arm"},
+                         arm=(rule.get("selection") or {}).get(m["form"])))
+    differ = sorted(x for x in want if got[x] != want[x])
+    if differ:
+        return dict(out, reason=f"the meaning pack read's form is not this configuration's: {differ} differ")
+    return dict(out, on=True, reason="the timed vocabulary, timing floor and cap and meaning pack verdicts adopted "
+                                     "B+F+Vt, B+F+Vt* and R+P (the modality mapping with its CANNOT fallback)")
+
+
 def config_switch(store, config: dict, store_spec: str = "r2") -> dict:
-    """The switch of a switched configuration: both reads' for candidate v3, the timed read's for candidate v2, the stacked
-    read's otherwise."""
+    """The switch of a switched configuration: three reads' for candidate v4, two for candidate v3, the timed read's for
+    candidate v2, the stacked read's otherwise."""
+    if is_mpack(config):
+        return mpack_switch(store, config, store_spec)
     if is_tstar(config):
         return tstar_switch(store, config, store_spec)
     return timed_switch(store, config, store_spec) if is_timed(config) else stacked_switch(store, config, store_spec)
@@ -845,21 +1103,36 @@ def config_switch(store, config: dict, store_spec: str = "r2") -> dict:
 
 def pinned_candidate_sha256(config: dict) -> str:
     """The canonical SHA-256 a switched configuration named by an alias must have."""
+    if is_mpack(config):
+        return CANDIDATE_V4_CONFIG_SHA256
     if is_tstar(config):
         return CANDIDATE_V3_CONFIG_SHA256
     return CANDIDATE_V2_CONFIG_SHA256 if is_timed(config) else CANDIDATE_CONFIG_SHA256
 
 
 def pin_name(config: dict) -> str:
-    return ("CANDIDATE_V3_CONFIG_SHA256" if is_tstar(config) else "CANDIDATE_V2_CONFIG_SHA256" if is_timed(config)
-            else "CANDIDATE_CONFIG_SHA256")
+    return ("CANDIDATE_V4_CONFIG_SHA256" if is_mpack(config) else "CANDIDATE_V3_CONFIG_SHA256" if is_tstar(config)
+            else "CANDIDATE_V2_CONFIG_SHA256" if is_timed(config) else "CANDIDATE_CONFIG_SHA256")
 
 
 def switch_source(config: dict) -> str:
     """The verdict(s) a switched configuration is switched on by, as the messages name them."""
+    if is_mpack(config):
+        return "meaning pack read, timing floor and cap read and timed vocabulary read verdicts"
     if is_tstar(config):
         return "timing floor and cap read and timed vocabulary read verdicts"
     return "timed vocabulary read verdict" if is_timed(config) else "stacked verdict"
+
+
+def switch_chain(switch: dict) -> list[dict]:
+    """The verdicts a switch read, outermost first: candidate v4's own, then candidate v3's (``tstar``), then candidate v2's
+    (``timed``)."""
+    out, s = [switch], switch
+    for k in ("tstar", "timed"):
+        if s.get(k):
+            out.append(s[k])
+            s = s[k]
+    return out
 
 
 def load_switched(spec, *, allow_candidate: bool, store_factory, store_spec: str = "r2",
@@ -868,13 +1141,15 @@ def load_switched(spec, *, allow_candidate: bool, store_factory, store_spec: str
 
     A configuration without ``switch`` loads as ``load_config`` does. One with a switch runs as RC0's candidate only
     when its switch says on (``config_switch``: ``stacked_switch`` for candidate v1, ``timed_switch`` for candidate v2,
-    ``tstar_switch`` for candidate v3, i.e. both the timed and the T* verdicts; no ``--allow-candidate`` needed).
-    Otherwise, named by its alias (``--config rc0-candidate``, ``rc0-candidate-v2``, ``rc0-candidate-v3`` or ``rc0``) it
-    falls back, with a message on stderr and ``fallback`` in the record: candidate v3 to candidate v2 when the timed
-    verdict still switches v2 on (``fallback.to`` ``rc0-candidate-v2``), else, like every other candidate, to the official
-    configuration (``fallback.to`` ``official``; the meaning guard stays on). Named by its path it is refused, unless
-    ``--allow-candidate`` runs it as an unswitched candidate. A file whose canonical hash is not its pin
-    (``CANDIDATE_CONFIG_SHA256``, ``CANDIDATE_V2_CONFIG_SHA256``, ``CANDIDATE_V3_CONFIG_SHA256``: an edited candidate) is
+    ``tstar_switch`` for candidate v3, i.e. both the timed and the T* verdicts, ``mpack_switch`` for candidate v4, i.e. those
+    two and the meaning pack verdict; no ``--allow-candidate`` needed). Otherwise, named by its alias (``--config
+    rc0-candidate``, ``rc0-candidate-v2``, ``rc0-candidate-v3``, ``rc0-candidate-v4`` or ``rc0``) it falls back, with a
+    message on stderr and ``fallback`` in the record: candidate v4 to candidate v3 when candidate v3's switch is on
+    (``fallback.to`` ``rc0-candidate-v3``); candidate v4 or v3 to candidate v2 when the timed verdict still switches v2 on
+    (``fallback.to`` ``rc0-candidate-v2``); else, like every other candidate, to the official configuration (``fallback.to``
+    ``official``; the meaning guard stays on). Named by its path it is refused, unless ``--allow-candidate`` runs it as an
+    unswitched candidate. A file whose canonical hash is not its pin (``CANDIDATE_CONFIG_SHA256``,
+    ``CANDIDATE_V2_CONFIG_SHA256``, ``CANDIDATE_V3_CONFIG_SHA256``, ``CANDIDATE_V4_CONFIG_SHA256``: an edited candidate) is
     refused by its alias.
     ``require_switch`` (``--require-switch``): stop with a non-zero exit instead of falling back or running unswitched."""
     path = config_path(spec)
@@ -894,18 +1169,35 @@ def load_switched(spec, *, allow_candidate: bool, store_factory, store_spec: str
     if switch["on"] or allow_candidate:
         return c, sha, switch, None
     if str(spec) in CONFIG_ALIASES:
-        timed = switch.get("timed") if is_tstar(c) else None
-        if timed and timed["on"]:              # candidate v3 without T*'s verdict: candidate v2, switched on by its own
+        tstar = switch.get("tstar") if is_mpack(c) else None
+        if tstar and tstar["on"]:              # candidate v4 without the meaning pack verdict: candidate v3, on by its own
             message = (f"{spec} ({c['name']}) is not switched on: {switch['reason']} ({switch['key']}). Falling back to RC0 "
-                       f"candidate v2 ({CANDIDATE_V2}): V_t's timing without the floor and cap; the finger filter, the "
-                       "timed vocabulary fixes and the meaning guard stay on (candidate v2 is switched on by the timed "
-                       "vocabulary read's verdict).")
+                       f"candidate v3 ({CANDIDATE_V3}): the meaning pack P (the modality mapping with its CANNOT fallback) "
+                       "is off; the finger filter, the timed vocabulary fixes, the timing floor and cap and the meaning guard "
+                       "stay on (candidate v3 is switched on by the timing floor and cap read's and the timed vocabulary "
+                       "read's verdicts).")
+            print(message, file=sys.stderr, flush=True)
+            v3, v3_sha = load_config(CANDIDATE_V3, allow_candidate=True)
+            return v3, v3_sha, tstar, dict(requested=str(spec), requested_name=c["name"], requested_path=str(path),
+                                           requested_file_sha256=sha, switch=switch, message=message,
+                                           to=v3["name"], path=str(CANDIDATE_V3))
+        timed = (tstar or {}).get("timed") if is_mpack(c) else switch.get("timed") if is_tstar(c) else None
+        if timed and timed["on"]:              # candidate v3 (or v4) without T*'s verdict: candidate v2, on by its own
+            if is_mpack(c):
+                note = "the meaning pack and the timing floor and cap are off: V_t's timing on candidate v2's words"
+            else:
+                note = "V_t's timing without the floor and cap"
+            message = (f"{spec} ({c['name']}) is not switched on: {switch['reason']} ({switch['key']}). Falling back to RC0 "
+                       f"candidate v2 ({CANDIDATE_V2}): {note}; the finger filter, the timed vocabulary fixes and the "
+                       "meaning guard stay on (candidate v2 is switched on by the timed vocabulary read's verdict).")
             print(message, file=sys.stderr, flush=True)
             v2, v2_sha = load_config(CANDIDATE_V2, allow_candidate=True)
             return v2, v2_sha, timed, dict(requested=str(spec), requested_name=c["name"], requested_path=str(path),
                                            requested_file_sha256=sha, switch=switch, message=message,
                                            to=v2["name"], path=str(CANDIDATE_V2))
-        off = ("the finger filter, the timed vocabulary fixes and the timing floor and cap are off" if is_tstar(c) else
+        off = ("the finger filter, the timed vocabulary fixes, the timing floor and cap and the meaning pack are off"
+               if is_mpack(c) else
+               "the finger filter, the timed vocabulary fixes and the timing floor and cap are off" if is_tstar(c) else
                "the finger filter and the timed vocabulary fixes are off" if is_timed(c) else
                "the finger filter, the vocabulary fixes and the NMM layer are off")
         message = (f"{spec} ({c['name']}) is not switched on: {switch['reason']} ({switch['key']}). Falling back to the "
@@ -916,10 +1208,16 @@ def load_switched(spec, *, allow_candidate: bool, store_factory, store_spec: str
         return official, official_sha, None, dict(requested=str(spec), requested_name=c["name"], requested_path=str(path),
                                                   requested_file_sha256=sha, switch=switch, message=message,
                                                   to="official", path=str(DEFAULT_CONFIG))
+    if is_mpack(c):
+        raise SystemExit(f"{path} ({c['name']}) is a candidate switched on only by the meaning pack read's, the timing floor "
+                         f"and cap read's and the timed vocabulary read's verdicts together, which do not switch it on: "
+                         f"{switch['reason']}; --config rc0 (or rc0-candidate-v4) falls back to candidate v3, candidate v2 "
+                         "or the official configuration, or give --allow-candidate to run it as an unswitched candidate "
+                         "(the record says so)")
     if is_tstar(c):
         raise SystemExit(f"{path} ({c['name']}) is a candidate switched on only by both the timed vocabulary read's and the "
-                         f"timing floor and cap read's verdicts, which do not switch it on: {switch['reason']}; --config rc0 "
-                         "(or rc0-candidate-v3) falls back to candidate v2 or the official configuration, or give "
+                         f"timing floor and cap read's verdicts, which do not switch it on: {switch['reason']}; --config "
+                         "rc0-candidate-v3 falls back to candidate v2 or the official configuration, or give "
                          "--allow-candidate to run it as an unswitched candidate (the record says so)")
     if is_timed(c):
         raise SystemExit(f"{path} ({c['name']}) is a candidate switched on only by the timed vocabulary read's verdict, "
@@ -1075,6 +1373,8 @@ def build_bundle(store, config: dict, config_sha: str, *, fit_store=None) -> dic
                   duration_model=duration, words=words, draws=draws)
     if expansion:                       # only a V configuration's bundle has the key: the official bundle is unchanged
         bundle["expansion"] = expansion
+    if "meaning_pack" in config:        # only candidate v4's bundle has the key: P's fix targets (both gates' union)
+        bundle["meaning_pack"] = mpack_union(store, config, expansion)
     bundle["sha256"] = bundle_body_sha256(bundle)
     return bundle
 
@@ -1110,6 +1410,33 @@ def gate_expansion(store, g: dict, vocab: dict) -> dict:
         raise SystemExit(f"{g['key']}: admitted entries already in the vocabulary: {sorted(set(admitted) & set(vocab))[:5]}")
     return dict(gate_key=g["key"], gate_sha256=g["sha256"], contractions=True, digits=True,
                 fix_targets=sorted(gate["fix_targets"]), extra_vocab={k: float(s) for k, s in sorted(admitted.items())})
+
+
+def mpack_union(store, config: dict, expansion: dict) -> dict:
+    """P's fix targets: gate v1's (``expansion``, from the pinned gate) united with gate v2's, as
+    ``vocab_gate_v2.union_gates`` unites them for the meaning pack read (``modality_read.gates``). Gate v2 is pinned by
+    SHA-256 and refused if void (or a void marker stands under its prefix), a smoke, of another kind, extending another gate
+    than the configuration's gate v1, admitting an entry, deciding spelling, or holding fix targets that are not their own
+    hash. The union must have the read plan's SHA-256 (``meaning_pack.fix_targets.union_sha256``)."""
+    m = config["meaning_pack"]
+    g2, g1 = m["fix_targets"]["gate_v2"], config["vocabulary_gate"]
+    gate = pinned_json(store, g2["key"], g2["sha256"])
+    if gate.get("kind") != g2["kind"] or gate.get("smoke") is not False or gate.get("void") is not False:
+        raise SystemExit(f"{g2['key']} is not a stored, non-void gate v2")
+    prefix = g2["key"].rsplit("/", 1)[0]
+    if store.list(f"{prefix}/void/"):
+        raise SystemExit(f"{g2['key']}: a void marker stands under {prefix}/void/: gate v2 is void")
+    if gate.get("extends") != dict(key=g1["key"], sha256=g1["sha256"]):
+        raise SystemExit(f"{g2['key']} extends another gate than this configuration's gate v1")
+    if gate.get("admitted") or gate.get("spelling_allowed") is not False:
+        raise SystemExit(f"{g2['key']}: gate v2 admits no entry and decides no spelling")
+    if not isinstance(gate.get("fix_targets"), list) or canonical_sha256(gate["fix_targets"]) != gate.get("fix_targets_sha256"):
+        raise SystemExit(f"{g2['key']}: its fix targets are not their own hash")
+    union = sorted(set(expansion["fix_targets"]) | set(gate["fix_targets"]))
+    if canonical_sha256(union) != m["fix_targets"]["union_sha256"]:
+        raise SystemExit("the union of gate v1's and gate v2's fix targets is not the meaning pack read's (union_sha256)")
+    return dict(components=list(m["components"]), form=m["form"], gate_v2_key=g2["key"], gate_v2_sha256=g2["sha256"],
+                gate_v2_fix_targets=sorted(gate["fix_targets"]), fix_targets=union, fix_targets_sha256=canonical_sha256(union))
 
 
 def expansion_options(bundle: dict) -> dict | None:
@@ -1179,10 +1506,20 @@ def ensure_bundle(args, config, config_sha, store) -> tuple[dict, Path]:
 # ---- plan, words, composition ----------------------------------------------------------------------------------------
 
 def plan_text(bundle: dict, text: str) -> dict:
-    """The stage-1 selection of one sentence (the composition's own code path) and its coverage."""
+    """The stage-1 selection of one sentence (the composition's own code path) and its coverage. With P (candidate v4's
+    bundle holds ``meaning_pack``): the meaning pack read's own selection of its decision arm,
+    ``meaning_pack_read.selection(text, res, "R+P")`` (``meaning_pack.pack_selection`` with the union's fix targets and
+    ``modality=True``; C and S off), on the read's views of this bundle (``read_views``); a spelled word is refused."""
     from round15_compose_eval import stage1_selection
     from signtranslator.generation.compositional import KEPT, normalise
-    details, words = stage1_selection([text], bundle["vocabulary"], expansion_options(bundle))
+    if bundle.get("meaning_pack"):
+        import meaning_pack_read as MPR
+        rows, entries, groups = MPR.selection(text, selection_views(bundle), MPR.ARM)
+        if any(g is not None for g in groups):
+            raise SystemExit("P spelled a word: fingerspelling (S) is off in candidate v4")
+        details, words = [rows], [list(entries)]
+    else:
+        details, words = stage1_selection([text], bundle["vocabulary"], expansion_options(bundle))
     rows = details[0]
     kinds = {}
     for r in rows:
@@ -1356,13 +1693,24 @@ def read_views(bundle: dict) -> tuple[dict, dict]:
     timing, the duration fit, the core fractions (the admitted entries' own excluded); the r10 vocabulary, the vocabulary
     with the admitted entries, and the selections' options (O: official; A: candidate v1's, i.e. gate v1's fixes and
     admitted entries, no spelling; A+M, the read's report-only modality arm, is not part of B+F+Vt: given the official
-    options, it is computed on the official words and never used)."""
+    options, it is computed on the official words and never used). With P (candidate v4's bundle): ``pack_options`` as
+    ``meaning_pack_read.resources`` gives them (v1: candidate v1's options; union: the same on the union of both gates'
+    fix targets)."""
     f = bundle["fractions"]
     b = dict(model=bundle["stage2_model"], plan_model=plan_model(bundle), duration=bundle["duration_model"],
              fractions=dict(entries={k: tuple(v) for k, v in f["entries"].items()}, all=tuple(f["all"]), clips=f["clips"]))
+    return b, selection_views(bundle)
+
+
+def selection_views(bundle: dict) -> dict:
+    """``read_views``' ``res``: what the reads' selections read (the vocabularies and the options), nothing else."""
     res = dict(r10=bundle["vocabulary"], vocab=vocabulary_of(bundle),
                options={"O": None, "A": expansion_options(bundle), "A+M": None})
-    return b, res
+    mp = bundle.get("meaning_pack")
+    if mp:                              # candidate v4: the meaning pack read's selections (meaning_pack_read.resources)
+        a = expansion_options(bundle)
+        res["pack_options"] = {"v1": dict(a), "union": dict(a, fix_targets=frozenset(mp["fix_targets"]))}
+    return res
 
 
 def timed_form(bundle: dict, text: str, plan: dict) -> dict:
@@ -1450,6 +1798,64 @@ def star_compose_check(bundle: dict, config: dict, states: dict, star: dict, sta
     cores = [int(x) for x in frame_plan["cores"]]
     if cores != fp["cores"] or cores != star["plan_cores"] or any(c < n for c, n in zip(cores, star["floor_needs"])):
         raise SystemExit("the T* composition's cores are not the read's, or one is below its floor: refused")
+
+
+# ---- candidate v4: P, the meaning pack read's decision arm R+P (imported from the read, not copied) ------------------------
+
+def mpack_form(bundle: dict, config: dict, text: str, plan: dict) -> dict:
+    """Candidate v4's words and frames for one sentence: ``meaning_pack_read.timing_record``'s ``R+P`` at the read's base
+    timing (T*: ``form_frames``, V_t capped and floored), checked by the read's own ``check_timing`` and
+    ``timing_floor_cap_read.check_bundle``; its words must be the plan's (``plan_text``: the read's ``selection``), with no
+    spelled word. The base form R (candidate v3's words and frames) must be the timing floor and cap read's ``B+F+Vt*``
+    (``timing_floor_cap_read.timing_record``). Text only: the same in every draw."""
+    import meaning_pack_read as MPR
+    import timing_floor_cap_read as TFC
+    m = config["meaning_pack"]
+    if not bundle.get("meaning_pack"):
+        raise SystemExit("P needs candidate v4's bundle (meaning_pack: both gates' fix targets)")
+    TFC.check_bundle(dict(fractions=bundle["fractions"]))
+    b, res = read_views(bundle)
+    rec = MPR.timing_record(text, res, b, m["base_timing"])
+    misses = MPR.check_timing(rec)
+    if misses:
+        raise SystemExit(f"the meaning pack read's timing check fails on this sentence: {misses[0]}")
+    arm, base = rec["forms"][MPR.ARM], rec["forms"][MPR.BASE]
+    if list(arm["words"]) != list(plan["entries"]) or any(g is not None for g in arm["groups"]):
+        raise SystemExit(f"the meaning pack read's R+P words {arm['words']} are not the plan's {plan['entries']}")
+    star = TFC.timing_record(text, res, b)
+    if list(star["words"]) != list(base["words"]) or star["frames"][TFC.ARM] != base["frames"] \
+            or star["official"]["frames"] != rec["official"]["frames"]:
+        raise SystemExit(f"the meaning pack read's base R ({base['words']}, {base['frames']} frames) is not candidate v3's "
+                         f"form ({star['words']}, {star['frames'][TFC.ARM]} frames)")
+    rows = plan["selection"]
+    return dict(rule=MP_RULE_NAME, form=MPR.ARM, components=list(m["components"]), base_timing=rec["timing"],
+                words=list(arm["words"]), frames=arm["frames"], vt_frames=arm["vt_frames"], n=arm["n"], w=arm["w"],
+                official_frames=rec["official"]["frames"], base_words=list(base["words"]), base_frames=base["frames"],
+                changed=list(arm["words"]) != list(base["words"]), added_frames=arm["frames"] - base["frames"],
+                sign_cores=list(arm["cores"]), floor_needs=MPR.floor_list(arm["cores"], arm["groups"]),
+                plan_cores=MPR.plan_cores(arm["weights"], arm["groups"], rec["gap_ratio"], arm["frames"]) if arm["words"] else [],
+                mapped_rows=[{k: r[k] for k in ("tokens", "entry", "via", "rule", "mapped", "modal", "concept", "fallback")
+                              if k in r} for r in rows if r.get("via") == "modality"],
+                read_meaning_v2=dict(R=base["meaning"], **{MPR.ARM: arm["meaning"]}))
+
+
+def mpack_compose_check(bundle: dict, config: dict, states: dict, mp: dict, state, frame_plan: dict, *, sample_id: str) -> None:
+    """The composed state must be ``meaning_pack_read.compose_at``'s (the read's composition of R+P at its frames, before
+    the finger filter) bit for bit, timestamps and every channel's values and validity, and the rendered plan's cores the
+    read's and every one at least its floor. Refuses otherwise."""
+    import numpy as np
+    import meaning_pack_read as MPR
+    b, res = read_views(bundle)
+    theirs, fp = MPR.compose_at(b, res, states, mp["words"], [None] * len(mp["words"]), mp["frames"],
+                                margin=float(config["composition"]["core_margin"]), sample_id=sample_id)
+    same = (np.array_equal(np.asarray(state.timestamps), np.asarray(theirs.timestamps)) and set(state.channels) == set(theirs.channels)
+            and all(np.array_equal(state.channels[k].values, c.values) and np.array_equal(state.channels[k].valid, c.valid)
+                    for k, c in theirs.channels.items()))
+    if not same:
+        raise SystemExit("the R+P composition differs from the meaning pack read's (meaning_pack_read.compose_at): refused")
+    cores = [int(x) for x in frame_plan["cores"]]
+    if cores != fp["cores"] or cores != mp["plan_cores"] or any(c < n for c, n in zip(cores, mp["floor_needs"])):
+        raise SystemExit("the R+P composition's cores are not the read's, or one is below its floor: refused")
 
 
 def consensus_choice(states, scale=None) -> dict:
@@ -1762,7 +2168,10 @@ def trace_path(args) -> Path:
 
 
 def selector_name(bundle: dict) -> str:
-    """The word plan's selector as the meaning trace names it: ``official``, or V's expanded selection."""
+    """The word plan's selector as the meaning trace names it: ``official``, V's expanded selection, or with P the
+    modality mapping too."""
+    if bundle.get("meaning_pack"):
+        return "official+contractions+digits+gated+modality"
     return "official+contractions+digits+gated" if bundle.get("expansion") else "official"
 
 
@@ -1809,8 +2218,8 @@ def rerender_config(spec) -> tuple[dict, str, dict | None]:
 
 def form_label(rec: dict) -> str:
     """The form that ran, as the printed line and the record's ``form`` give it: the configuration's name, the configuration
-    fallen back to (``official``, or ``rc0-candidate-v2`` for candidate v3 without the T* verdict) with the fallback's
-    reason, or a re-render of a stored state."""
+    fallen back to (``official``, ``rc0-candidate-v2`` for candidate v3 without the T* verdict, ``rc0-candidate-v3`` for
+    candidate v4 without the meaning pack verdict) with the fallback's reason, or a re-render of a stored state."""
     if rec.get("mode") == "from_state" or rec["config"].get("rerender"):
         return "stored state re-rendered (official avatar settings)"
     fb = rec["config"].get("fallback")
@@ -1850,9 +2259,8 @@ def translate(args) -> dict:
         rec["warnings"] = [f"fallback: {fallback['message']}"]
     if not is_official(config):                   # after a fallback's warning (candidate v3 to v2), not in its place
         rec.setdefault("warnings", []).append(
-            f"candidate configuration {config['name']}: switched on by the {switch_source(config)} "
-            f"({switch['key']}, sha256 {switch['sha256']}"
-            + (f"; {switch['timed']['key']}, sha256 {switch['timed']['sha256']}" if switch.get("timed") else "") + ")"
+            f"candidate configuration {config['name']}: switched on by the {switch_source(config)} ("
+            + "; ".join(f"{s['key']}, sha256 {s['sha256']}" for s in switch_chain(switch)) + ")"
             if switch and switch["on"] else
             f"candidate configuration {config['name']}: not adopted by a declared read"
             + (" (it says official, but is not the pinned official configuration)" if config["status"] == "official" else "")
@@ -1939,15 +2347,19 @@ def translate(args) -> dict:
             rec["draw_consensus"] = choice
             seconds["words"] = round(time.time() - t, 2)
         else:
-            timed = timed_form(bundle, args.text, plan) if "timed_vocabulary" in config else None
-            star = star_form(bundle, args.text, plan, timed) if "timing_floor_cap" in config else None
+            mp = mpack_form(bundle, config, args.text, plan) if "meaning_pack" in config else None
+            timed = timed_form(bundle, args.text, plan) if "timed_vocabulary" in config and not mp else None
+            star = star_form(bundle, args.text, plan, timed) if "timing_floor_cap" in config and not mp else None
             states, word_rows = resolve_words(plan["entries"], bundle, config, store, work_dir, missing=args.missing,
                                               device=args.device, log=lambda m: print(m, file=sys.stderr, flush=True))
             seconds["words"] = round(time.time() - t, 2)
             t = time.time()
-            state, frame_plan, segments = compose(bundle, config, plan, states, args.text, sample_id=sid,
-                                                  frames=star["frames"] if star else timed["frames"] if timed else None)
-            if star:                                  # T*: the T* read's own composition, bit for bit, or refused
+            frames = mp["frames"] if mp else star["frames"] if star else timed["frames"] if timed else None
+            state, frame_plan, segments = compose(bundle, config, plan, states, args.text, sample_id=sid, frames=frames)
+            if mp:                                    # P: the meaning pack read's own composition of R+P, bit for bit
+                mpack_compose_check(bundle, config, states, mp, state, frame_plan, sample_id=sid)
+                rec["meaning_pack"] = dict(mp, checked_against="meaning_pack_read.compose_at")
+            elif star:                                # T*: the T* read's own composition, bit for bit, or refused
                 star_compose_check(bundle, config, states, star, state, frame_plan, sample_id=sid)
                 rec["timed_vocabulary"] = dict(timed, empty_density=config["timed_vocabulary"]["empty_density"],
                                                replaced_by="timing_floor_cap (the state has T*'s frames, not these)")
@@ -2028,8 +2440,8 @@ def translate(args) -> dict:
 def output_line(rec: dict) -> str:
     """The line printed for each request after the record's path: the output (video, else state), the meaning trace's
     summary beside it (COMPLETE, UNCERTAIN or INCOMPLETE and the items missing: ``meaning_trace.describe``), and the form
-    that ran (``form_label``: e.g. ``rc0-candidate-v3``, ``rc0-candidate-v2 (FALLBACK: <reason>)`` or
-    ``official (FALLBACK: <reason>)``)."""
+    that ran (``form_label``: e.g. ``rc0-candidate-v4``, ``rc0-candidate-v3 (FALLBACK: <reason>)``,
+    ``rc0-candidate-v2 (FALLBACK: <reason>)`` or ``official (FALLBACK: <reason>)``)."""
     out = (rec.get("video") or {}).get("path") or (rec.get("state") or {}).get("path") or "(no output: nothing to sign)"
     g = rec.get("meaning_guard")
     if g is None:
@@ -2124,9 +2536,9 @@ def parse_args(argv=None):
     t.add_argument("--device", default="cpu", choices=("cpu",), help="where missing words are generated (MPS: the prior "
                    "loads float64 buffers MPS refuses)")
     t.add_argument("--allow-candidate", action="store_true", help="run a configuration not adopted by a declared read")
-    t.add_argument("--require-switch", action="store_true", help="a switched candidate (rc0, rc0-candidate-v3, "
-                   "rc0-candidate-v2, rc0-candidate) must be switched on by its stored verdict(s): exit non-zero instead of "
-                   "falling back")
+    t.add_argument("--require-switch", action="store_true", help="a switched candidate (rc0, rc0-candidate-v4, "
+                   "rc0-candidate-v3, rc0-candidate-v2, rc0-candidate) must be switched on by its stored verdict(s): exit "
+                   "non-zero instead of falling back")
     t.add_argument("--sample-id", help=argparse.SUPPRESS)
     t.add_argument("--blender", default=str(DEFAULT_BLENDER))
     t.add_argument("--nice", type=int, default=10, help="niceness of the render process (0: none)")
@@ -2148,12 +2560,14 @@ def parse_args(argv=None):
     for q in (t, b, v):
         q.add_argument("--config", default=RC0_ALIAS if q is t else str(DEFAULT_CONFIG),
                        help="a configuration file, or a name: rc0 (translate's default: RC0 as it ships, i.e. candidate "
-                       "v3, configs/rc0/candidate_v3.json, when both stored verdicts pinned in the code, the timed "
-                       "vocabulary read's and the timing floor and cap read's, switch it on; else candidate v2 when the "
-                       "timed verdict alone does; else the official configuration with the meaning guard; each fallback "
-                       "with a message), rc0-candidate-v3 (the same as rc0), rc0-official (the official configuration; "
-                       "build-bundle's and verify's default), rc0-candidate-v2 (configs/rc0/candidate_v2.json, switched on "
-                       "by the timed verdict, else the official configuration), or rc0-candidate "
+                       "v4, configs/rc0/candidate_v4.json, when the three stored verdicts pinned in the code, the timed "
+                       "vocabulary read's, the timing floor and cap read's and the meaning pack read's, switch it on; else "
+                       "candidate v3 when the first two do; else candidate v2 when the timed verdict alone does; else the "
+                       "official configuration with the meaning guard; each fallback with a message), rc0-candidate-v4 "
+                       "(the same as rc0), rc0-candidate-v3 (configs/rc0/candidate_v3.json, switched on by the timed and "
+                       "T* verdicts, else candidate v2 or the official configuration), rc0-official (the official "
+                       "configuration; build-bundle's and verify's default), rc0-candidate-v2 (configs/rc0/candidate_v2.json, "
+                       "switched on by the timed verdict, else the official configuration), or rc0-candidate "
                        "(configs/rc0/candidate_v1.json, run only when the stored stacked verdict switches it on; otherwise "
                        "translate falls back to the official configuration with a message)")
         q.add_argument("--work-dir", type=Path, default=DEFAULT_WORK_DIR)
