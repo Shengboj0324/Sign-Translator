@@ -105,6 +105,48 @@ def variant_state(variant: str):
     raise ValueError(f"unknown variant {variant!r}")
 
 
+TURN_FLOOR_DEG = 170.     # the forearm-180 render must keep at least this turn after retargeting and collision correction
+
+
+def corrected_motion(state, rig=None):
+    """``state`` retargeted and collision-corrected exactly as :func:`stills` renders it: (motion, correction record)."""
+    from render_avatar import INTAKE
+    from signtranslator.avatar_render.collision import apply_correction, build_field
+    from signtranslator.avatar_render.makehuman_face import load_makehuman_face_units
+    from signtranslator.avatar_render.makehuman_wardrobe import load_wardrobe
+    from signtranslator.avatar_render.retarget import build_retarget_binding, retarget_state
+    if rig is None:
+        rig, _ = _rig_bits()
+    face_units = load_makehuman_face_units(INTAKE / "makehuman-face", rig)
+    wardrobe = load_wardrobe(INTAKE / "makehuman-system-assets", rig)
+    retargeted = retarget_state(rig, build_retarget_binding(rig), state, allow_inferred=True, face_units=face_units)
+    return apply_correction(rig, build_field(rig, drawn=wardrobe.attachments), retargeted)
+
+
+def forearm_turn_degrees(authored, rolled, rig) -> "np.ndarray":
+    """Per frame: the angle (degrees) between the right hand's world rotation (bone ``wrist.R``) in two corrected
+    motions, i.e. how far the rendered hand of ``rolled`` is turned from ``authored``."""
+    import numpy as np
+    k = rig.bone_names.index("wrist.R")
+    rel = np.einsum("tij,tkj->tik", rolled.target_globals[:, k], authored.target_globals[:, k])
+    cos = np.clip((np.trace(rel, axis1=1, axis2=2) - 1) / 2, -1., 1.)
+    return np.degrees(np.arccos(cos))
+
+
+def forearm_turn_check(rig=None) -> dict:
+    """The forearm-180 control's turn, measured on the motions the stills are rendered from (after retargeting and
+    collision correction): every letter must keep >= TURN_FLOOR_DEG, or the render is refused."""
+    import numpy as np
+    from signtranslator.generation import fingerspelling as fs
+    if rig is None:
+        rig, _ = _rig_bits()
+    authored, _ = corrected_motion(variant_state("authored"), rig)
+    rolled, _ = corrected_motion(variant_state("forearm180"), rig)
+    turn = forearm_turn_degrees(authored, rolled, rig)
+    return dict(per_letter={c: float(t) for c, t in zip(fs.LETTERS_AZ, turn)}, minimum=float(np.min(turn)),
+                floor=TURN_FLOOR_DEG, holds=bool(np.min(turn) >= TURN_FLOOR_DEG))
+
+
 def stills(out_dir: Path, resolution: int, blender: Path, variant: str = "authored") -> dict:
     import numpy as np
     from render_avatar import INTAKE, pose_and_bundle, read_png, run_blender, settings_sha256
@@ -115,6 +157,11 @@ def stills(out_dir: Path, resolution: int, blender: Path, variant: str = "author
     from signtranslator.avatar_render.makehuman_wardrobe import body_corner_uvs, load_wardrobe
     from signtranslator.avatar_render.retarget import build_retarget_binding, retarget_state
     from signtranslator.generation import fingerspelling as fs
+    turn = None
+    if variant == "forearm180":
+        turn = forearm_turn_check()
+        if not turn["holds"]:
+            raise SystemExit(f"ALERT the forearm-180 turn falls to {turn['minimum']:.1f} deg after correction: not rendered")
     out_dir.mkdir(parents=False, exist_ok=False)
     state = variant_state(variant)
     state_sha = state.save(out_dir / "alphabet_state.npz")
@@ -140,7 +187,7 @@ def stills(out_dir: Path, resolution: int, blender: Path, variant: str = "author
         tile.save(crops_dir / f"{letter}.png")
         tiles.append(tile)
     _sheet(tiles, list(fs.LETTERS_AZ), 7, out_dir / "alphabet_sheet.png")
-    record = dict(kind="fingerspelling stills", variant=variant, spec_version=fs.SPEC_VERSION, spec_sha256=fs.spec_sha256(),
+    record = dict(kind="fingerspelling stills", variant=variant, forearm_turn=turn, spec_version=fs.SPEC_VERSION, spec_sha256=fs.spec_sha256(),
                   review_status=fs.REVIEW_STATUS, state_sha256=state_sha, bundle_sha256=bundle_sha,
                   resolution=resolution, frames={L: k for k, L in enumerate(fs.LETTERS_AZ)},
                   render_settings_sha256=settings_sha256(resolution, blender=blender),

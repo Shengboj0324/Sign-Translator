@@ -6,6 +6,7 @@
     fingerspelling_l1.py smoke    --config C (--cache-keys K... | --local-shards P...) [--device cpu]
     fingerspelling_l1.py train    --config C --run RUN [--device cuda] [--allow-partial]
     fingerspelling_l1.py validate --config C --run RUN --declared-sha SHA [--device cuda]
+    fingerspelling_l1.py grade    --run RUN                                                refuses unless every stored prerequisite holds
     fingerspelling_l1.py start    --config C --run RUN                                     the run's start marker (write-once)
     fingerspelling_l1.py upload-log --file F --key K
 
@@ -611,7 +612,7 @@ def cmd_train(args) -> int:
     total = per_epoch * tr["epochs"]
     budget = tr["budget_hours"] * 3600
     started = time.time()
-    step, best, history, infeasible = 0, None, [], 0
+    step, best, history, infeasible, last_lr = 0, None, [], 0, None
     amp = device.startswith("cuda")
     for epoch in range(tr["epochs"]):
         data.epoch = epoch
@@ -620,8 +621,9 @@ def cmd_train(args) -> int:
         frames = 0
         for x, lens, ids in loader(data, batches, tr["workers"]):
             progress = max(step / max(1, total), (time.time() - started) / budget)
+            last_lr = M.lr_at(step, progress, tr["warmup_steps"], tr["lr"])
             for g in opt.param_groups:
-                g["lr"] = M.lr_at(step, progress, tr["warmup_steps"], tr["lr"])
+                g["lr"] = last_lr
             infeasible += M.ctc_infeasible(lens.tolist(), ids)
             x, lens = x.to(device, non_blocking=True), lens.to(device)
             with torch.autocast("cuda", dtype=torch.bfloat16, enabled=amp):
@@ -661,7 +663,7 @@ def cmd_train(args) -> int:
             break
     (out / "metrics.jsonl").write_text("".join(json.dumps(h) + "\n" for h in history))
     summary = dict(run=args.run, best_epoch=best[1] if best else None, steps=step, elapsed=time.time() - started,
-                   ctc_impossible_items=infeasible, data_attribution=FSB.ATTRIBUTION)
+                   ctc_impossible_items=infeasible, final_lr=last_lr, peak_lr=tr["lr"], data_attribution=FSB.ATTRIBUTION)
     (out / "best.json").write_text(json.dumps(summary, indent=1))
     if store is not None:
         put_or_fail(store, f"{run_prefix}/metrics.jsonl", (out / "metrics.jsonl").read_bytes())
@@ -893,6 +895,47 @@ def cmd_dry_run(args) -> int:
     return 0
 
 
+# ---- grading prerequisites (rule section 6, "Required before grading") ---------------------------------------------------
+
+#: Each prerequisite is a stored result file under the run's folder and the condition it must meet. There is no waiver:
+#: a missing file (for example the extractor check, which needs FSboard dev-signer videos) means L1 does not grade.
+GRADE_REQUIREMENTS = {
+    "g1_to_g5": ("validation/validation.json", lambda d: d.get("gates", {}).get("g1_to_g5_passed") is True),
+    "g6_extractor_parity": ("prerequisites/g6.json", lambda d: d.get("passed") is True),
+    "forearm180_read": ("prerequisites/forearm180-read.json",
+                        lambda d: set(d.get("letters", {})) == set("abcdefghijklmnopqrstuvwxyz")),
+    "degraded_read": ("prerequisites/degraded-read.json", lambda d: d.get("clips", 0) > 0),
+    "extractor_check": ("prerequisites/extractor-check.json",
+                        lambda d: d.get("clips", 0) >= 200 and (d.get("cer") or {}).get("within_0_05") is True),
+    "asllvd_isolated_letters": ("prerequisites/asllvd-isolated.json", lambda d: d.get("clips", 0) > 0),
+}
+
+
+def grade_requirements(store, run: str) -> dict:
+    """Per prerequisite: ``ok``, ``missing`` or ``failed``, with its key."""
+    out = {}
+    for name, (rel, check) in GRADE_REQUIREMENTS.items():
+        key = f"{RUN_PREFIX}/runs/{run}/{rel}"
+        if not store.exists(key):
+            out[name] = dict(key=key, status="missing")
+            continue
+        try:
+            ok = bool(check(json.loads(store.get(key))))
+        except (ValueError, TypeError, AttributeError):
+            ok = False
+        out[name] = dict(key=key, status="ok" if ok else "failed")
+    return out
+
+
+def cmd_grade(args) -> int:
+    """A stub: grading refuses unless every stored prerequisite holds; the declared read itself is not built yet."""
+    req = grade_requirements(r2_store(), args.run)
+    bad = {k: v["status"] for k, v in req.items() if v["status"] != "ok"}
+    if bad:
+        raise SystemExit(f"ALERT L1 may not grade: {json.dumps(bad, sort_keys=True)}")
+    raise SystemExit("ALERT every prerequisite holds, but the declared read is not built yet: nothing graded")
+
+
 def cmd_start(args) -> int:
     """The run's start marker, write-once, before any training step: commit, config SHA-256, time, smoke status."""
     store = r2_store()
@@ -952,6 +995,9 @@ def main(argv=None) -> int:
     c.add_argument("--device", default="cuda")
     c.add_argument("--out-dir", default="/root/fingerspelling-l1/validate")
     c.set_defaults(func=cmd_validate)
+    c = sub.add_parser("grade")
+    c.add_argument("--run", required=True)
+    c.set_defaults(func=cmd_grade)
     c = sub.add_parser("start")
     c.add_argument("--config", required=True)
     c.add_argument("--run", required=True)

@@ -7,8 +7,8 @@ declared form with the time and reviewers, and the job's `FSL1_DECLARED` is set 
 SHA-256 differs.
 
 **Order of work.** Training may start once fixes 1–3 hold and the FSboard source set is complete in R2 (section 2.2).
-Grading the authored alphabet may start only after G1–G7 pass and the anti-favourability controls of section 5 are
-built and declared.
+Grading the authored alphabet may start only when every stored result of section 6.1, "Required before grading", exists
+and holds. `fingerspelling_l1.py grade` checks them and refuses otherwise. There is no waiver.
 
 Code:
 - `signtranslator/data_engineering/fsboard.py`: reader, splits, cache.
@@ -44,6 +44,8 @@ Config: `configs/fingerspelling/l1_v1.json`. Tests: `tests/test_fsboard_loader.p
 - L1 never sees renders, synthetic poses, ASLLRP, ASLLVD or 2M-Flores.
 
 **Data access by command.**
+- `cache` decodes every source shard, test included, for **format conversion only**: it writes cache files and logs
+  counts, and computes no statistic or reading.
 - `train`, `smoke` and `dry-run` read train shards only.
 - `train` checks that train and dev signers are disjoint from test signers using the test cache files' JSON index
   alone; no test landmark is decompressed (tested with deliberately broken test arrays).
@@ -257,8 +259,32 @@ against words never seen there (`seen_unseen`). The read compares names with len
 - It reports detection, hand-shape distance and chirality.
 - With the checkpoint, it reports L1's CER on both versions. **The required gap is ≤ 0.05.**
 - Not run yet: FSboard's videos are not in R2 (landmarks only). A small dev-signer subset must be fetched from Kaggle.
+- **If those videos cannot be fetched, L1 does not grade.** There is no waiver (section 6.1).
 
 ## 6. Read sketch: grading the authored alphabet (DRAFT; declared separately, after section 3 and 5 pass)
+
+### 6.1 Required before grading
+
+Each item is a stored result file under `training-runs/fingerspelling-l1-v1/runs/<run>/`. Each file must exist and
+meet its condition. `fingerspelling_l1.GRADE_REQUIREMENTS` encodes them; `fingerspelling_l1.py grade` refuses unless
+all hold. A missing file is a refusal, not a waiver.
+
+| Prerequisite | Stored file | Condition |
+|---|---|---|
+| G1–G5 passed | `validation/validation.json` | `gates.g1_to_g5_passed` is true |
+| G6 extractor parity on renders | `prerequisites/g6.json` | `passed` is true |
+| Forearm-180 renders read (5(a)) | `prerequisites/forearm180-read.json` | readings for all 26 letters |
+| Degraded renders read (5(d)) | `prerequisites/degraded-read.json` | at least one clip read |
+| Extractor check on FSboard dev-signer videos (5(e)) | `prerequisites/extractor-check.json` | at least 200 clips and an L1 CER gap of at most 0.05 (`cer.within_0_05`) |
+| ASLLVD isolated-letter report | `prerequisites/asllvd-isolated.json` | at least one clip read |
+
+The `grade` command is a stub today. Even with every prerequisite met, it refuses, because the declared read is not
+built yet.
+
+The forearm-180 render checks its own turn on the motion Blender receives (after retargeting and collision
+correction): every letter must stay turned by at least 170°. The measured turn is 180.0° for all 26 letters.
+
+### 6.2 The read
 
 **Forms.** All rendered avatar forms use the same Blender settings, the same extractor, and the clean plus degraded
 versions (5(d)).

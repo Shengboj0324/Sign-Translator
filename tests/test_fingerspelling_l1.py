@@ -666,6 +666,7 @@ def test_validate_end_to_end(tmp_path, monkeypatch):
     stretched = [k["stretch"] for k in calls if isinstance(k.get("stretch"), list)]
     assert stretched and all(s >= 1.25 for s in stretched[0])
     assert result["cross_domain"]["letters_only"]["characters"] == 9 and result["cross_domain"]["by_signer"]["clusters"] == 1
+    assert result["cross_domain"]["letters_only"]["clusters"] == 3      # G5 resamples the 3 spans, not the 1 signer
     assert set(result["controls"]) == set(L1.CONTROLS) and "seen_unseen" in result and "near_miss" in result
     assert result["gates"]["passed"]["G5"] is False                                    # 9 letters < 300
     assert "CC BY 4.0" in result["data_attribution"]
@@ -758,3 +759,141 @@ def test_legacy_holistic_frame_window(tmp_path):
     [npz] = BR.extract([tmp_path / "v.mp4"], tmp_path / "h", ["v"], workers=1, frames=[[3, 6]])
     z = np.load(npz)
     assert z["frame_index"].tolist() == [3, 4, 5, 6] and z["holistic"].shape == (4, 553, 3)
+
+
+# ---- re-review: grading prerequisites, LR wiring, train-only paths, rule table, forearm turn ----------------------------------
+
+GOOD_PREREQUISITES = {
+    "validation/validation.json": {"gates": {"g1_to_g5_passed": True}},
+    "prerequisites/g6.json": {"passed": True},
+    "prerequisites/forearm180-read.json": {"letters": {c: "x" for c in "abcdefghijklmnopqrstuvwxyz"}},
+    "prerequisites/degraded-read.json": {"clips": 3},
+    "prerequisites/extractor-check.json": {"clips": 250, "cer": {"within_0_05": True}},
+    "prerequisites/asllvd-isolated.json": {"clips": 72},
+}
+
+
+def test_grade_refuses_without_every_stored_prerequisite(tmp_path, monkeypatch):
+    store = DirectoryStore(tmp_path / "r2")
+    monkeypatch.setattr(L1, "r2_store", lambda: store)
+    req = L1.grade_requirements(store, "g")
+    assert {v["status"] for v in req.values()} == {"missing"} and len(req) == 6
+    with pytest.raises(SystemExit, match="may not grade"):
+        L1.main(["grade", "--run", "g"])
+    prefix = f"{L1.RUN_PREFIX}/runs/g/"
+    for rel, payload in GOOD_PREREQUISITES.items():
+        store.put(prefix + rel, json.dumps(payload).encode())
+    assert {v["status"] for v in L1.grade_requirements(store, "g").values()} == {"ok"}
+    with pytest.raises(SystemExit, match="not built"):          # a stub: even then nothing is graded
+        L1.main(["grade", "--run", "g"])
+
+
+@pytest.mark.parametrize("rel, payload, name", [
+    ("prerequisites/extractor-check.json", {"clips": 250, "cer": {"within_0_05": False}}, "extractor_check"),
+    ("prerequisites/extractor-check.json", {"clips": 150, "cer": {"within_0_05": True}}, "extractor_check"),
+    ("validation/validation.json", {"gates": {"g1_to_g5_passed": False}}, "g1_to_g5"),
+    ("prerequisites/g6.json", {"passed": False}, "g6_extractor_parity"),
+    ("prerequisites/forearm180-read.json", {"letters": {"a": "a"}}, "forearm180_read"),
+    ("prerequisites/degraded-read.json", {"clips": 0}, "degraded_read"),
+    ("prerequisites/asllvd-isolated.json", {}, "asllvd_isolated_letters"),
+])
+def test_grade_fails_each_unmet_condition(tmp_path, rel, payload, name):
+    store = DirectoryStore(tmp_path / "r2")
+    prefix = f"{L1.RUN_PREFIX}/runs/g/"
+    for r, p in GOOD_PREREQUISITES.items():
+        store.put(prefix + r, json.dumps(payload if r == rel else p).encode())
+    req = L1.grade_requirements(store, "g")
+    assert req[name]["status"] == "failed" and sum(v["status"] != "ok" for v in req.values()) == 1
+
+
+def test_time_budget_ends_training_at_the_low_rate(tmp_path):
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    (cache / "daun_v3-train.arrow-00000-of-00001.npz").write_bytes(synthetic_shard(16))
+    cfg = json.loads(tiny_config(tmp_path).read_text())
+    cfg["train"].update(epochs=50, budget_hours=1e-9, warmup_steps=1)     # the budget is spent before the first step
+    (tmp_path / "budget.json").write_text(json.dumps(cfg))
+    out = tmp_path / "out"
+    assert L1.main(["train", "--config", str(tmp_path / "budget.json"), "--run", "b", "--device", "cpu", "--out-dir", str(out),
+                    "--local-cache", str(cache)]) == 0
+    best = json.loads((out / "best.json").read_text())
+    assert best["final_lr"] == pytest.approx(0.02 * cfg["train"]["lr"]) and best["steps"] == 1
+
+
+def test_smoke_reads_train_shards_only(tmp_path, monkeypatch):
+    cfg = str(tiny_config(tmp_path))
+    with pytest.raises(SystemExit, match="train shards only"):
+        L1.main(["smoke", "--config", cfg, "--local-shards", str(tmp_path / "daun_v3-test.arrow-00000-of-00001")])
+    store = DirectoryStore(tmp_path / "r2")
+    monkeypatch.setattr(L1, "r2_store", lambda: store)
+    with pytest.raises(SystemExit, match="train shards only"):
+        L1.main(["smoke", "--config", cfg, "--cache-keys", L1.cache_prefix("daun_v3", "test") + "x.npz"])
+
+
+def test_dry_run_reads_train_shards_only(tmp_path):
+    with pytest.raises(SystemExit, match="train shards only"):
+        L1.main(["dry-run", "--shards", str(tmp_path / "daun_v3-test.arrow-00000-of-00001")])
+
+
+class Reached(Exception):
+    pass
+
+
+def test_extractor_check_reads_dev_signer_videos_only(tmp_path, monkeypatch):
+    dev_id = next(f"{k:04x}" for k in range(5000) if F.is_dev_signer(F.signer_key("daun_v3", f"{k:04x}")))
+    train_id = next(f"{k:04x}" for k in range(5000) if not F.is_dev_signer(F.signer_key("daun_v3", f"{k:04x}")))
+    videos = tmp_path / "videos"
+    videos.mkdir()
+
+    def fake_extract(*a, **k):
+        raise Reached
+
+    monkeypatch.setattr(BR, "extract", fake_extract)
+    for signer, expect in ((train_id, SystemExit), (dev_id, Reached)):
+        clip = synthetic_clip(0, 30, "train", signer=signer)
+        (videos / clip.video_name).write_bytes(b"")
+        cache = tmp_path / f"{signer}.npz"
+        cache.write_bytes(synthetic_shard(clips=[clip]))
+        with pytest.raises(expect):
+            BR.main(["extractor-check", "--videos", str(videos), "--cache", str(cache), "--out-dir", str(tmp_path / "x")])
+        (videos / clip.video_name).unlink()
+
+
+def rule_rows() -> dict:
+    """Gate rows of the rule's section 3 table: (measure cell numbers, threshold cell numbers)."""
+    import re
+    rows = {}
+    for line in L1.RULE_FILE.read_text().splitlines():
+        m = re.match(r"\| (G\d[a-z]?) ", line)
+        if not m:
+            continue
+        cells = line.split("|")
+        nums = [[float(x) for x in re.findall(r"(?<![\w.])\d+(?:\.\d+)?", c)] for c in (cells[2], cells[3])]
+        rows[m.group(1)] = nums
+    return rows
+
+
+def test_gates_equal_the_rule_table():
+    g, rows = L1.GATES, rule_rows()
+    assert rows["G1"][1] == [g["g1_letters_hi"]]
+    assert rows["G2"][1] == [g["g2_min_count"], g["g2_min_recall"], g["g2_min_precision"], g["g2_min_graded"], 26]
+    assert rows["G3a"][1] == [g["g3a_max_letters"], g["g3a_min_cer"]]
+    assert rows["G3b"][1] == [g["g3b_min_cer"]]
+    assert rows["G3c"][1] == [g["g3c_min_cer"], g["g3c_chance_margin"]]
+    assert rows["G4"][1] == [g["g4_max_rise"]]
+    assert {L1.MIN_SLOW_STRETCH, L1.TARGET_RATE, g["g4_min_clips"]} <= set(rows["G4"][0])
+    assert rows["G5"][1] == [g["g5_margin"]] and g["g5_min_letters"] in rows["G5"][0]
+
+
+def test_forearm_turn_holds_after_retargeting_and_correction():
+    from scripts import fingerspelling_render as R
+    out = R.forearm_turn_check()
+    assert out["holds"] and len(out["per_letter"]) == 26 and out["minimum"] >= 179.
+
+
+def test_forearm_render_refuses_a_lost_turn(tmp_path, monkeypatch):
+    from scripts import fingerspelling_render as R
+    monkeypatch.setattr(R, "forearm_turn_check", lambda rig=None: dict(holds=False, minimum=120.))
+    with pytest.raises(SystemExit, match="forearm-180"):
+        R.stills(tmp_path / "out", 64, Path("/nonexistent/blender"), variant="forearm180")
+    assert not (tmp_path / "out").exists()
