@@ -17,14 +17,25 @@ Holistic's normalised image coordinates (x by width, y by height, z relative dep
 Only pose and hands are kept (face is skipped: the recogniser does not read it). A clip becomes a :class:`Clip`:
 float32 arrays with NaN on frames where the part was not detected.
 
+**Signers.** A signer is identified by :func:`signer_key`, ``"<study>:<signer_id>"``: the two studies (``daun_v3``,
+``dmk_v3``) are separate collections, and nothing seen so far shows that their 4-hex-digit ``signer_id`` values name the
+same people (the metadata files had not arrived in R2 when this was written; the id scheme is to be confirmed there).
+
 **Splits.** The dataset's own split comes from the shard name (``train`` / ``test``; FSboard's splits are disjoint by
 signer). ``dev`` is a declared held-out subset of *train signers*: a signer is in dev when the first 8 hex digits of
-SHA-256(``"fsboard-dev-v1:" + signer_id``) fall under :data:`DEV_FRACTION`. Test signers are never used for training or
+SHA-256(``"fsboard-dev-v1:" + signer_key``) fall under :data:`DEV_FRACTION`. Test signers are never used for training or
 model selection. :func:`check_signer_disjoint` verifies that no signer appears in two splits.
+
+**Timestamps** are microseconds (``timestamp`` per frame; 33,333 or 41,812 steps at 30 or 23.9 fps). A few clips step
+irregularly (10 of the first 300 checked), so features are resampled by these times, not by the nominal rate.
 
 **Cache** (``cache-v1``): one ``.npz`` per shard: ``pose`` (N, 25, 3), ``left`` (N, 21, 3), ``right`` (N, 21, 3) float16
 (NaN kept), ``offsets`` (clips + 1,) int64, ``timestamps`` (N,) int64, plus ``index`` (JSON: one record per clip, without
-landmarks). About 0.4 kB per frame, against ~1.9 MB per clip-second in the source shards (face dominates them).
+landmarks). Compressed, about 0.1 kB per frame (5.6 MB for 54,350 frames), against about 4.7 kB per frame in the source
+shards (550 MB for 117,993 frames; the face dominates them).
+
+**Attribution.** FSboard is (c) 2025 Google, CC BY 4.0 (:data:`ATTRIBUTION`); it travels in every training manifest and
+checkpoint built from it.
 """
 from __future__ import annotations
 
@@ -48,6 +59,13 @@ HAND_POINTS = 21
 PARTS = ("pose", "left_hand", "right_hand")
 DEV_SALT = "fsboard-dev-v1:"
 DEV_FRACTION = 0.08
+ATTRIBUTION = ("FSboard (Georg et al., arXiv 2407.15806), Copyright 2025 Google, licensed under CC BY 4.0 "
+               "(https://creativecommons.org/licenses/by/4.0/); landmarks used as released, re-packed into a cache.")
+
+
+def signer_key(study: str, signer_id: str) -> str:
+    """The signer's identity across studies: ``"<study>:<signer_id>"``."""
+    return f"{study}:{signer_id}"
 
 
 # ---- tf.train.SequenceExample without TensorFlow -------------------------------------------------------------------
@@ -140,7 +158,8 @@ class Clip:
 
     def record(self) -> dict:
         """The clip's context as a JSON-able dict (no landmarks)."""
-        return dict(video_name=self.video_name, clip_id=self.clip_id, signer_id=self.signer_id, prompt=self.prompt,
+        return dict(video_name=self.video_name, clip_id=self.clip_id, signer_id=self.signer_id,
+                    signer_key=signer_key(self.study, self.signer_id), prompt=self.prompt,
                     fps=float(self.fps), width=int(self.width), height=int(self.height), study=self.study,
                     split=self.split, frames=int(self.frames),
                     left_frames=int(np.isfinite(self.left[:, 0, 0]).sum()),
@@ -249,27 +268,32 @@ def iter_shard(source, name: str | None = None, limit: int | None = None) -> Ite
 
 # ---- splits ---------------------------------------------------------------------------------------------------------
 
-def is_dev_signer(signer_id: str, fraction: float = DEV_FRACTION) -> bool:
-    """True for the declared dev subset of train signers (hash of the signer id, independent of order)."""
-    h = int(hashlib.sha256((DEV_SALT + signer_id).encode("utf-8")).hexdigest()[:8], 16)
+def is_dev_signer(key: str, fraction: float = DEV_FRACTION) -> bool:
+    """True for the declared dev subset of train signers (hash of the :func:`signer_key`, independent of order)."""
+    h = int(hashlib.sha256((DEV_SALT + key).encode("utf-8")).hexdigest()[:8], 16)
     return h < fraction * 0x100000000
 
 
-def assign_split(dataset_split: str, signer_id: str) -> str:
-    """``train`` / ``dev`` / ``test``: the dataset's test stays test; train signers in the dev subset become dev."""
+def assign_split(dataset_split: str, key: str) -> str:
+    """``train`` / ``dev`` / ``test`` from the dataset split and the :func:`signer_key`: the dataset's test stays test;
+    train signers in the dev subset become dev."""
     if dataset_split == "test":
         return "test"
     if dataset_split != "train":
         raise ValueError(f"unknown FSboard split {dataset_split!r}")
-    return "dev" if is_dev_signer(signer_id) else "train"
+    return "dev" if is_dev_signer(key) else "train"
+
+
+def record_key(r: Mapping) -> str:
+    return r.get("signer_key") or signer_key(r["study"], r["signer_id"])
 
 
 def check_signer_disjoint(records) -> dict:
-    """Signers per split and any signer found in more than one split (must be none)."""
+    """Signers (study-prefixed keys) per split and any signer found in more than one split (must be none)."""
     by = {}
     for r in records:
-        by.setdefault(r["split_used"] if "split_used" in r else assign_split(r["split"], r["signer_id"]),
-                      set()).add(r["signer_id"])
+        key = record_key(r)
+        by.setdefault(r["split_used"] if "split_used" in r else assign_split(r["split"], key), set()).add(key)
     names = sorted(by)
     overlap = {f"{a}&{b}": sorted(by[a] & by[b]) for i, a in enumerate(names) for b in names[i + 1:] if by[a] & by[b]}
     return dict(signers={k: len(v) for k, v in sorted(by.items())}, overlap=overlap, disjoint=not overlap)
@@ -317,18 +341,26 @@ class CachedShard:
     right: np.ndarray
     offsets: np.ndarray
     index: dict
+    timestamps: np.ndarray | None = None
 
     @classmethod
     def from_bytes(cls, payload: bytes) -> "CachedShard":
         with np.load(io.BytesIO(payload), allow_pickle=False) as z:
             shard = cls(pose=z["pose"], left=z["left"], right=z["right"], offsets=z["offsets"],
-                        index=json.loads(str(z["index"])))
+                        index=json.loads(str(z["index"])), timestamps=z["timestamps"])
         if len(shard.offsets) != len(shard.index["clips"]) + 1 or shard.offsets[-1] != len(shard.pose):
             raise ValueError("cache offsets do not match its index")
         return shard
 
     def __len__(self) -> int:
         return len(self.index["clips"])
+
+    def times(self, i: int) -> np.ndarray | None:
+        """The clip's frame times in seconds (from microsecond timestamps), or None when the cache holds none."""
+        if self.timestamps is None or not len(self.timestamps):
+            return None
+        a, b = int(self.offsets[i]), int(self.offsets[i + 1])
+        return self.timestamps[a:b].astype(np.float64) / 1e6
 
     def clip(self, i: int) -> tuple[dict, np.ndarray, np.ndarray, np.ndarray]:
         a, b = int(self.offsets[i]), int(self.offsets[i + 1])
@@ -362,6 +394,12 @@ def put_once(store, key: str, payload: bytes) -> str:
     return "written"
 
 
+def read_index(payload: bytes) -> dict:
+    """Only the JSON index of a cache file (no landmark array is decompressed)."""
+    with np.load(io.BytesIO(payload), allow_pickle=False) as z:
+        return json.loads(str(z["index"]))
+
+
 def summarise(records, charset: Mapping[str, int] | None = None) -> dict:
     """Counts only (no prompt text): clips, signers, frames, rates, hand presence, characters by class."""
     records = list(records)
@@ -377,7 +415,7 @@ def summarise(records, charset: Mapping[str, int] | None = None) -> dict:
     digits = sum(v for k, v in chars.items() if "0" <= k <= "9")
     spaces = chars.get(" ", 0)
     other = {k: v for k, v in chars.items() if not ("a" <= k <= "z" or "0" <= k <= "9" or k == " ")}
-    return dict(clips=len(records), signers=len({r["signer_id"] for r in records}), frames=int(frames.sum()),
+    return dict(clips=len(records), signers=len({record_key(r) for r in records}), frames=int(frames.sum()),
                 frames_median=float(np.median(frames)) if len(frames) else 0., fps_median=float(np.median(fps)) if len(fps) else 0.,
                 sizes=sorted({f"{r['width']}x{r['height']}" for r in records}),
                 right_hand_frame_share=right / max(1, int(frames.sum())), left_hand_frame_share=left / max(1, int(frames.sum())),
@@ -388,6 +426,6 @@ def summarise(records, charset: Mapping[str, int] | None = None) -> dict:
                 if records else 0.)
 
 
-__all__ = ["FSBOARD_PREFIX", "CACHE_VERSION", "STUDIES", "Clip", "CachedShard", "decode_example", "iter_shard",
+__all__ = ["FSBOARD_PREFIX", "CACHE_VERSION", "STUDIES", "ATTRIBUTION", "signer_key", "record_key", "read_index", "Clip", "CachedShard", "decode_example", "iter_shard",
            "parse_shard_name", "assign_split", "is_dev_signer", "check_signer_disjoint", "cache_key", "source_key",
            "pack_clips", "put_once", "summarise", "sequence_example_class", "clip_ident"]

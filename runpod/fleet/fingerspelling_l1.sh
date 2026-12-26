@@ -1,7 +1,9 @@
 #!/bin/bash
 # fingerspelling_l1.sh — instrument L1: the CTC fingerspelling recogniser on FSboard landmarks (scripts/fingerspelling_l1.py; config
 # configs/fingerspelling/l1_v1.json; rule reports/fingerspelling_instrument_rule.md, a DRAFT until declared). Trains on FSboard train signers only;
-# dev is a hashed subset of train signers; FSboard test signers are read only by the validate phase, after the rule is declared.
+# dev is a hashed subset of train signers; training loads train cache files only (test signers are checked disjoint from the test files'
+# JSON index alone); FSboard test landmarks are read only by the validate phase, after the rule is declared. Training ends at a low learning
+# rate whether it stops on epochs or on its time budget (the schedule runs on max(step share, time share)).
 #
 #   FSL1_PHASE=train FSL1_RUN=<name> SMOKE=1 bash runpod/fleet/fingerspelling_l1.sh      cache (write-once, skips stored shards), then the smoke only
 #   FSL1_PHASE=train FSL1_RUN=<name> bash runpod/fleet/fingerspelling_l1.sh              cache, smoke, start marker, train (<= budget_hours), upload
@@ -83,8 +85,14 @@ if [ "$PHASE" = validate ]; then
   done_ 0
 fi
 
+# ---- completeness: every (study, split) source set complete before anything is cached (FSL1_ALLOW_PARTIAL=1 skips it) ------------------
+allow=(); [ "${FSL1_ALLOW_PARTIAL:-0}" = 1 ] && allow=(--allow-partial)
+if [ "${FSL1_ALLOW_PARTIAL:-0}" != 1 ]; then
+  run_in "$STEP_TIMEOUT" sources --require-complete || { alert "the FSboard source set is incomplete: nothing cached or trained"; done_ 1; }
+fi
+
 # ---- cache: every source shard listed now -> cache-v1 (write-once; stored shards skipped). Counts only in the log. ----------------------
-run_in "$CACHE_TIMEOUT" cache --workers "$CACHE_WORKERS" || { alert "cache failed (stored cache files are kept)"; done_ 1; }
+run_in "$CACHE_TIMEOUT" cache --workers "$CACHE_WORKERS" ${allow[@]+"${allow[@]}"} || { alert "cache failed (stored cache files are kept)"; done_ 1; }
 
 # ---- smoke: a tiny model on two train cache shards, CPU then GPU: the loss falls, decoding and every control run ----------------------
 SMOKE_KEYS=$(python -c "
@@ -92,7 +100,7 @@ import os, sys
 sys.path.insert(0, '.')
 from signtranslator.data.text_motion_dataset import R2Store
 from signtranslator.data_engineering import fsboard as F
-keys = [k for k in R2Store(os.environ).list(f'{F.FSBOARD_PREFIX}/{F.CACHE_VERSION}/') if '/train/' in k][:2]
+keys = [k for k in R2Store(os.environ).list(f'{F.FSBOARD_PREFIX}/{F.CACHE_VERSION}/daun_v3/train/') if k.endswith('.npz')][:2]
 print(' '.join(keys))") || { alert "no train cache keys"; done_ 2; }
 [ -n "$SMOKE_KEYS" ] || { alert "no train cache keys"; done_ 2; }
 run_in "$STEP_TIMEOUT" smoke --config "$C" --cache-keys $SMOKE_KEYS --device cpu || { alert "smoke (cpu) failed"; done_ 2; }
@@ -104,7 +112,6 @@ fi
 
 # ---- train ------------------------------------------------------------------------------------------------------------------------------
 run_in "$STEP_TIMEOUT" start --config "$C" --run "$RUN" || { alert "the start marker refused"; done_ 1; }
-allow=(); [ "${FSL1_ALLOW_PARTIAL:-0}" = 1 ] && allow=(--allow-partial)
 run_in "$TRAIN_TIMEOUT" train --config "$C" --run "$RUN" --device "$DEV" --out-dir "$W/out-$RUN" ${allow[@]+"${allow[@]}"} \
   || { alert "train failed (stored checkpoints are kept)"; done_ 1; }
 step echo "run $RUN trained"

@@ -2,16 +2,18 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import struct
 
 import numpy as np
 import pytest
 
-pytest.importorskip("google.protobuf")
-pa = pytest.importorskip("pyarrow")
+from signtranslator.data.text_motion_dataset import DirectoryStore
+from signtranslator.data_engineering import fsboard as F
 
-from signtranslator.data.text_motion_dataset import DirectoryStore  # noqa: E402
-from signtranslator.data_engineering import fsboard as F  # noqa: E402
+# per-test markers (a missing optional package skips only the tests that need it, never the whole module)
+needs_protobuf = pytest.mark.skipif(importlib.util.find_spec("google.protobuf") is None, reason="protobuf not installed")
+needs_pyarrow = pytest.mark.skipif(importlib.util.find_spec("pyarrow") is None, reason="pyarrow not installed")
 
 
 # ---- hand-written protobuf wire format (independent of the reader's run-time descriptor) -------------------------------
@@ -75,6 +77,7 @@ def make_example(frames=4, name="abcd_1_x.mp4", signer="abcd", prompt="Bob 12", 
     return sequence_example(context, lists), dict(pose=pose, right=right, left=left)
 
 
+@needs_protobuf
 def test_decode_matches_hand_written_wire_bytes():
     raw, truth = make_example(frames=5, right_missing=(1, 3))
     clip = F.decode_example(raw, "daun_v3", "train")
@@ -91,6 +94,7 @@ def test_decode_matches_hand_written_wire_bytes():
     assert clip.record()["right_frames"] == 3 and clip.record()["left_frames"] == 0
 
 
+@needs_protobuf
 def test_pose_33_keeps_first_25_and_bad_lengths_raise():
     raw, truth = make_example(pose_points=33)
     clip = F.decode_example(raw, "daun_v3", "test")
@@ -100,6 +104,7 @@ def test_pose_33_keeps_first_25_and_bad_lengths_raise():
         F.decode_example(bad, "daun_v3", "test")
 
 
+@needs_protobuf
 def test_frame_count_mismatch_raises():
     raw, _ = make_example(frames=3)
     # rebuild with a num_frames that disagrees with the lists
@@ -121,11 +126,14 @@ def test_clip_ident_is_the_converters_formula():
 
 
 def write_shard(path, examples):
+    import pyarrow as pa
     table = pa.table({"serialized": pa.array(examples, type=pa.binary())})
     import pyarrow.feather as feather
     feather.write_feather(table, str(path))
 
 
+@needs_protobuf
+@needs_pyarrow
 def test_iter_shard_from_path_and_bytes(tmp_path):
     exs = [make_example(seed=k, name=f"s{k}_v.mp4", signer=f"s{k}")[0] for k in range(3)]
     path = tmp_path / "daun_v3-test.arrow-00002-of-00020"
@@ -152,7 +160,7 @@ def test_shard_names():
 
 
 def test_splits_and_dev_fraction():
-    ids = [f"{k:04x}" for k in range(4000)]
+    ids = [F.signer_key("daun_v3", f"{k:04x}") for k in range(4000)]
     dev = [i for i in ids if F.is_dev_signer(i)]
     assert 0.06 < len(dev) / len(ids) < 0.10
     assert all(F.assign_split("test", i) == "test" for i in dev[:50])        # test is never moved
@@ -166,13 +174,22 @@ def test_splits_and_dev_fraction():
 
 
 def test_signer_disjointness_check():
-    recs = [dict(signer_id="a", split="train"), dict(signer_id="b", split="test")]
+    recs = [dict(signer_id="a", study="daun_v3", split="train"), dict(signer_id="b", study="daun_v3", split="test")]
     assert F.check_signer_disjoint(recs)["disjoint"]
-    recs.append(dict(signer_id="a", split="test"))
+    recs.append(dict(signer_id="a", study="daun_v3", split="test"))
     out = F.check_signer_disjoint(recs)
-    assert not out["disjoint"] and any("a" in v for v in out["overlap"].values())
+    assert not out["disjoint"] and any("daun_v3:a" in v for v in out["overlap"].values())
 
 
+def test_signer_keys_are_study_prefixed():
+    # the same 4-hex id in two studies is two signers until the metadata says otherwise
+    recs = [dict(signer_id="a", study="daun_v3", split="train"), dict(signer_id="a", study="dmk_v3", split="test")]
+    assert F.check_signer_disjoint(recs)["disjoint"]
+    assert F.signer_key("dmk_v3", "08db") == "dmk_v3:08db"
+    assert F.record_key(dict(signer_key="x:y", study="s", signer_id="z")) == "x:y"
+
+
+@needs_protobuf
 def test_cache_round_trip_keeps_nan_and_index():
     clips = [F.decode_example(make_example(seed=k, frames=3 + k, right_missing=(0,))[0], "daun_v3", "train") for k in range(3)]
     payload = F.pack_clips(clips, "daun_v3-train.arrow-00000-of-00100", "abc")
@@ -180,11 +197,13 @@ def test_cache_round_trip_keeps_nan_and_index():
     assert len(shard) == 3 and shard.index["source_sha256"] == "abc"
     for k, c in enumerate(clips):
         rec, pose, left, right = shard.clip(k)
-        assert rec["frames"] == c.frames and rec["prompt"] == c.prompt
+        assert rec["frames"] == c.frames and rec["prompt"] == c.prompt and rec["signer_key"] == "daun_v3:abcd"
+        np.testing.assert_allclose(shard.times(k), np.arange(c.frames) * 1e-3)       # microseconds -> seconds
         np.testing.assert_allclose(pose, c.pose, atol=1e-3)
         assert np.isnan(right[0]).all() and np.isfinite(right[1:]).all() and np.isnan(left).all()
 
 
+@needs_protobuf
 def test_cache_with_wrong_offsets_is_refused():
     import io
     import json
@@ -208,7 +227,25 @@ def test_put_once_never_overwrites(tmp_path):
 
 
 def test_summary_counts_characters_without_text():
-    recs = [dict(prompt="ab 1-", signer_id="x", frames=30, fps=30., width=1, height=1, right_frames=30, left_frames=0)]
+    recs = [dict(prompt="ab 1-", signer_id="x", study="daun_v3", frames=30, fps=30., width=1, height=1, right_frames=30, left_frames=0)]
     s = F.summarise(recs)
     assert s["characters"] == dict(letters=2, digits=1, spaces=1, other=1, other_symbols={"-": 1})
     assert s["letters_per_second_median"] == pytest.approx(2 / 1.0)
+
+
+@needs_protobuf
+def test_read_index_does_not_need_the_landmarks():
+    import io
+    clips = [F.decode_example(make_example(seed=1)[0], "daun_v3", "test")]
+    with np.load(io.BytesIO(F.pack_clips(clips, "n", "s"))) as z:
+        parts = {k: z[k] for k in z.files}
+    parts["pose"] = np.zeros(1)                       # broken landmarks: only the index is read
+    buf = io.BytesIO()
+    np.savez(buf, **parts)
+    assert F.read_index(buf.getvalue())["clips"][0]["signer_key"] == "daun_v3:abcd"
+    with pytest.raises(ValueError):
+        F.CachedShard.from_bytes(buf.getvalue())
+
+
+def test_attribution_names_the_licence():
+    assert "CC BY 4.0" in F.ATTRIBUTION and "Google" in F.ATTRIBUTION and "2407.15806" in F.ATTRIBUTION

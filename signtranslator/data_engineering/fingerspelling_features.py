@@ -41,7 +41,8 @@ Holistic 0.10.14). The features therefore use x and y only (``use_z=False``). ``
 - velocity, 22 x d: first differences of hand shape and wrist (0 where either frame lacks the hand).
 
 Missing values are 0 (with ``present`` = 0). Every clip is resampled to :data:`TARGET_FPS` first
-(:func:`resample_landmarks`), so 24 fps renders and 30 fps phone video share one clock.
+(:func:`resample_landmarks`, on the clip's own timestamps when they strictly increase), so 24 fps renders and 30 fps
+phone video share one clock.
 """
 from __future__ import annotations
 
@@ -81,20 +82,45 @@ def present(hand: np.ndarray) -> np.ndarray:
     return np.isfinite(hand).all(axis=(1, 2))
 
 
-def resample_landmarks(arr: np.ndarray, src_fps: float, dst_fps: float = TARGET_FPS, stretch: float = 1.0) -> np.ndarray:
+TIME_SPAN_TOLERANCE = 0.25
+
+
+def usable_times(times, frames: int, fps: float | None = None) -> np.ndarray | None:
+    """``times`` (seconds) as float64 when it has one entry per frame, strictly increases and (with ``fps``) spans
+    within 25% of ``(frames - 1) / fps``; else None (the nominal rate is used instead)."""
+    if times is None:
+        return None
+    times = np.asarray(times, dtype=np.float64)
+    if len(times) != frames or frames < 2 or not np.all(np.diff(times) > 0):
+        return None
+    if fps:
+        nominal = (frames - 1) / fps
+        if abs((times[-1] - times[0]) - nominal) > TIME_SPAN_TOLERANCE * nominal:
+            return None
+    return times
+
+
+def resample_landmarks(arr: np.ndarray, src_fps: float, dst_fps: float = TARGET_FPS, stretch: float = 1.0,
+                       times=None) -> np.ndarray:
     """(T', P, 3) at ``dst_fps``, covering the same span; ``stretch`` > 1 slows the clip down (more frames).
 
-    Linear interpolation between neighbouring source frames when both are present, else the nearer frame (which may
-    be NaN: a gap stays a gap)."""
+    With ``times`` (seconds per source frame, strictly increasing) the output samples the clip's own clock, so a
+    variable-frame-rate clip is resampled correctly; otherwise frames are taken as ``1 / src_fps`` apart. Linear
+    interpolation between neighbouring source frames when both are present, else the nearer frame (which may be NaN:
+    a gap stays a gap)."""
     arr = np.asarray(arr, dtype=np.float32)
     t = len(arr)
     if t == 0:
         return arr.copy()
     if src_fps <= 0 or dst_fps <= 0 or stretch <= 0:
         raise ValueError("frame rates and stretch must be positive")
-    duration = (t - 1) / src_fps * stretch
+    clock = usable_times(times, t, src_fps)
+    if clock is None:
+        clock = np.arange(t) / src_fps
+    duration = (clock[-1] - clock[0]) * stretch
     n = int(round(duration * dst_fps)) + 1
-    u = np.arange(n) / dst_fps / stretch * src_fps            # source frame positions
+    target = clock[0] + np.arange(n) / dst_fps / stretch       # source-clock times of the output frames
+    u = np.interp(target, clock, np.arange(t, dtype=np.float64)) if t > 1 else np.zeros(n)
     u = np.clip(u, 0, t - 1)
     i0 = np.floor(u).astype(int)
     i1 = np.minimum(i0 + 1, t - 1)
@@ -172,11 +198,12 @@ def canonical(pose: np.ndarray, left: np.ndarray, right: np.ndarray, width: floa
 
 
 def features(pose, left, right, width: float, height: float, fps: float, stretch: float = 1.0, use_z: bool = False,
-             z_sign: float = 1.0) -> tuple[np.ndarray, dict]:
-    """(T', feature_dim(use_z)) float32 at TARGET_FPS, and the canonicalisation's decisions."""
-    pose = resample_landmarks(pose[:, :25], fps, stretch=stretch)
-    left = resample_landmarks(left, fps, stretch=stretch)
-    right = resample_landmarks(right, fps, stretch=stretch)
+             z_sign: float = 1.0, times=None) -> tuple[np.ndarray, dict]:
+    """(T', feature_dim(use_z)) float32 at TARGET_FPS, and the canonicalisation's decisions. ``times``: the source
+    frames' times in seconds (used when strictly increasing)."""
+    pose = resample_landmarks(pose[:, :25], fps, stretch=stretch, times=times)
+    left = resample_landmarks(left, fps, stretch=stretch, times=times)
+    right = resample_landmarks(right, fps, stretch=stretch, times=times)
     c = canonical(pose, left, right, width, height, use_z=use_z, z_sign=z_sign)
     d = 3 if use_z else 2
     t = len(pose)

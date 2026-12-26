@@ -5,12 +5,13 @@ imports neither this repository nor torch. Only ``model_complexity=1`` (``pose_l
 wheel) is allowed: complexity 0 and 2 make mediapipe download a model from Google storage at first use, which this
 project does not do. ``refine_face_landmarks=True`` gives the 478-point mesh (468 + 10 iris) of Sem-Lex's layout.
 
-Input: a JSON list of jobs ``{"video": path, "box": [x0, y0, w, h] or null, "out": path}``. Each video is decoded with
+Input: a JSON list of jobs ``{"video": path, "box": [x0, y0, w, h] or null, "out": path}``, optionally with
+``"frames": [first, last]`` (decoded frame indices, inclusive: only that window is passed to Holistic). Each video is decoded with
 PyAV in order (frames with a missing or non-increasing timestamp are skipped, as ``extract_clip`` does), cropped to the
 box in memory, and passed to Holistic in video mode (``static_image_mode=False``, the default smoothing). Output per
 job: ``.npz`` with ``holistic`` (T, 553, 3) float16 (face 0..477, pose 478..510, left hand 511..531, right hand
 532..552; NaN where not detected), ``pose_visibility`` (T, 33) float16 (diagnostic: Sem-Lex stored none), ``times``
-(T,) float64 and ``size`` (w, h).
+(T,) float64, ``frame_index`` (T,) int64 (the decoded frame number of each row) and ``size`` (w, h).
 """
 from __future__ import annotations
 
@@ -46,8 +47,10 @@ def run(job: dict) -> dict:
         raise RuntimeError("pose_landmark_full.tflite is missing from the wheel")
     holistic = mp.solutions.holistic.Holistic(static_image_mode=False, model_complexity=COMPLEXITY,
                                               refine_face_landmarks=True)
-    rows, vis, times, size = [], [], [], None
+    rows, vis, times, index, size = [], [], [], [], None
     box = job.get("box")
+    window = job.get("frames")
+    decoded = -1
     try:
         with av.open(job["video"]) as container:
             stream = container.streams.video[0]
@@ -59,6 +62,11 @@ def run(job: dict) -> dict:
                 if t <= last:
                     continue
                 last = t
+                decoded += 1
+                if window is not None and decoded < window[0]:
+                    continue
+                if window is not None and decoded > window[1]:
+                    break
                 rgb = frame.to_ndarray(format="rgb24")
                 if box is not None:
                     x0, y0, w, h = box
@@ -78,13 +86,14 @@ def run(job: dict) -> dict:
                 rows.append(row)
                 vis.append(v)
                 times.append(t)
+                index.append(decoded)
     finally:
         holistic.close()
     if not rows:
         return dict(out=str(out), status="no-frames")
     out.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(out, holistic=np.stack(rows).astype(np.float16), pose_visibility=np.stack(vis).astype(np.float16),
-                        times=np.array(times), size=np.array(size))
+                        times=np.array(times), frame_index=np.array(index, dtype=np.int64), size=np.array(size))
     return dict(out=str(out), status="written", frames=len(rows))
 
 

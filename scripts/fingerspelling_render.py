@@ -1,6 +1,6 @@
 """Render the authored manual alphabet (``signtranslator/generation/fingerspelling.py``) for review, and archive it.
 
-    fingerspelling_render.py stills --out-dir NEW_DIR [--resolution 1536]
+    fingerspelling_render.py stills --out-dir NEW_DIR [--resolution 1536] [--variant forearm180]
     fingerspelling_render.py words --out-dir NEW_DIR [--words BOB ZOE JAZZ]
     fingerspelling_render.py upload --out-dir DIR --prefix renders/fingerspelling-authored-v1   (R2_* environment)
 
@@ -10,6 +10,12 @@ corrected and skinned exactly as ``render_avatar.py`` does (``retarget_state``, 
 not run: it acts between frames, and these frames are 26 unrelated static poses (a long hold of each would converge to
 the same picture). A hand close-up is cut from every frame around the drawn right hand (the rig's own hand vertices,
 projected by the fixed orthographic camera), and the 26 close-ups are tiled into ``alphabet_sheet.png``.
+
+**stills --variant forearm180** (instrument L1's palm-orientation control, ``reports/fingerspelling_instrument_rule.md``
+section 5): the same 26 letters with every hand turned 180 degrees about its own distal (forearm) axis, palm and
+back swapped, handshape and wrist position unchanged (:func:`rolled_keys`). This pose is past the declared forearm roll
+limit on purpose: a letter L1 reads the same way here as in the authored still is "orientation-blind" and is not graded
+on orientation.
 
 **words**: each word is spelled by ``fingerspelling.spell`` and rendered by ``render_avatar.py`` itself, unchanged (its
 filter, correction, verification and video), from the state saved beside it. A strip of hand close-ups at the middle
@@ -75,7 +81,31 @@ def _sheet(tiles, labels, columns: int, path: Path):
     sheet.save(path)
 
 
-def stills(out_dir: Path, resolution: int, blender: Path) -> dict:
+def rolled_keys(degrees: float = 180.):
+    """The alphabet's right-hand keys with each hand rotated ``degrees`` about its own distal axis (columns of ``rot``:
+    radial, distal, palmar)."""
+    from dataclasses import replace
+    from signtranslator.generation import fingerspelling as fs
+    keys = []
+    for c in fs.LETTERS_AZ:
+        k = fs._letter_key(c, 0, None, 0.)
+        keys.append(replace(k, rot=fs._rotate_about(k.rot, k.rot[:, 1], degrees)))
+    return keys
+
+
+def variant_state(variant: str):
+    import numpy as np
+    from signtranslator.generation import fingerspelling as fs
+    if variant == "authored":
+        return fs.alphabet_state()
+    if variant == "forearm180":
+        keys = rolled_keys(180.)
+        return fs.build_state(keys, [fs._rest_key("Left")] * len(keys), np.arange(len(keys)) / fs.FPS,
+                              sample_id="fingerspelling-alphabet-forearm180")
+    raise ValueError(f"unknown variant {variant!r}")
+
+
+def stills(out_dir: Path, resolution: int, blender: Path, variant: str = "authored") -> dict:
     import numpy as np
     from render_avatar import INTAKE, pose_and_bundle, read_png, run_blender, settings_sha256
     from signtranslator.avatar_render.collision import apply_correction, build_field
@@ -86,7 +116,7 @@ def stills(out_dir: Path, resolution: int, blender: Path) -> dict:
     from signtranslator.avatar_render.retarget import build_retarget_binding, retarget_state
     from signtranslator.generation import fingerspelling as fs
     out_dir.mkdir(parents=False, exist_ok=False)
-    state = fs.alphabet_state()
+    state = variant_state(variant)
     state_sha = state.save(out_dir / "alphabet_state.npz")
     rig, hand_vertices = _rig_bits()
     face_units = load_makehuman_face_units(INTAKE / "makehuman-face", rig)
@@ -110,7 +140,7 @@ def stills(out_dir: Path, resolution: int, blender: Path) -> dict:
         tile.save(crops_dir / f"{letter}.png")
         tiles.append(tile)
     _sheet(tiles, list(fs.LETTERS_AZ), 7, out_dir / "alphabet_sheet.png")
-    record = dict(kind="fingerspelling stills", spec_version=fs.SPEC_VERSION, spec_sha256=fs.spec_sha256(),
+    record = dict(kind="fingerspelling stills", variant=variant, spec_version=fs.SPEC_VERSION, spec_sha256=fs.spec_sha256(),
                   review_status=fs.REVIEW_STATUS, state_sha256=state_sha, bundle_sha256=bundle_sha,
                   resolution=resolution, frames={L: k for k, L in enumerate(fs.LETTERS_AZ)},
                   render_settings_sha256=settings_sha256(resolution, blender=blender),
@@ -188,10 +218,11 @@ def main(argv=None) -> int:
     parser.add_argument("--resolution", type=int)
     parser.add_argument("--words", nargs="+", default=["BOB", "ZOE", "JAZZ"])
     parser.add_argument("--prefix", default="renders/fingerspelling-authored-v1")
+    parser.add_argument("--variant", choices=("authored", "forearm180"), default="authored")
     parser.add_argument("--blender", type=Path, default=Path("/Applications/Blender.app/Contents/MacOS/Blender"))
     args = parser.parse_args(argv)
     if args.command == "stills":
-        out = stills(args.out_dir, args.resolution or 1536, args.blender)
+        out = stills(args.out_dir, args.resolution or 1536, args.blender, args.variant)
     elif args.command == "words":
         out = words(args.out_dir, args.words, args.resolution or 768, args.blender)
     else:

@@ -254,6 +254,12 @@ def parameter_count(model: nn.Module) -> int:
     return sum(p.numel() for p in model.parameters())
 
 
+def ctc_infeasible(lengths, targets) -> int:
+    """How many items cannot be aligned by CTC (fewer frames than :func:`ctc_min_frames`): ``ctc_loss`` scores them 0
+    (``zero_infinity``), so the trainer counts them instead of letting them vanish."""
+    return sum(int(n) < ctc_min_frames(t) for n, t in zip(list(lengths), targets))
+
+
 def ctc_loss(log_probs: torch.Tensor, lengths: torch.Tensor, targets: list[list[int]]) -> torch.Tensor:
     """Mean CTC loss per target token (``zero_infinity``: an impossible alignment contributes 0, never NaN)."""
     flat = torch.tensor([i for t in targets for i in t], dtype=torch.long, device=log_probs.device)
@@ -261,6 +267,14 @@ def ctc_loss(log_probs: torch.Tensor, lengths: torch.Tensor, targets: list[list[
     loss = Fn.ctc_loss(log_probs.transpose(0, 1), flat, lengths, target_lengths, blank=BLANK, reduction="sum",
                        zero_infinity=True)
     return loss / max(1, int(target_lengths.sum()))
+
+
+def lr_at(step: int, progress: float, warmup: int, peak: float, floor: float = 0.02) -> float:
+    """Linear warm-up over ``warmup`` steps times a cosine over ``progress`` in [0, 1], ending at ``floor`` x peak.
+    The trainer passes progress = max(steps done / planned steps, elapsed / time budget), so a run stopped by its time
+    budget still ends at the low learning rate."""
+    p = min(1., max(0., progress))
+    return peak * min(1., (step + 1) / max(1, warmup)) * (floor + (1 - floor) * 0.5 * (1 + math.cos(math.pi * p)))
 
 
 def cosine_lr(step: int, total: int, warmup: int, peak: float, floor: float = 0.02) -> float:
@@ -272,4 +286,4 @@ def cosine_lr(step: int, total: int, warmup: int, peak: float, floor: float = 0.
 
 __all__ = ["CHARSET", "LETTERS", "VOCAB", "BLANK", "encode", "decode", "ctc_min_frames", "greedy_decode", "align",
            "edit_distance", "cer", "per_char", "CTCConfig", "FingerspellingCTC", "parameter_count", "ctc_loss",
-           "cosine_lr"]
+           "cosine_lr", "lr_at", "ctc_infeasible"]

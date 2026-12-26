@@ -9,7 +9,12 @@ import numpy as np
 import pytest
 import torch
 
+from scripts import fingerspelling_g5 as G5
+from scripts import fingerspelling_l1 as L1
+from scripts import fingerspelling_landmarks as BR
+from signtranslator.data.text_motion_dataset import DirectoryStore
 from signtranslator.data_engineering import fingerspelling_features as FF
+from signtranslator.data_engineering import fsboard as F
 from signtranslator.models import fingerspelling_ctc as M
 
 W, H = 1080, 1920
@@ -251,9 +256,6 @@ def test_cosine_lr():
 
 # ---- the job script ------------------------------------------------------------------------------------------------------
 
-L1 = pytest.importorskip("scripts.fingerspelling_l1")
-
-
 def test_batches_cover_once_within_budget():
     rng = np.random.default_rng(0)
     lengths = rng.integers(20, 300, size=500)
@@ -312,12 +314,18 @@ def test_validate_refuses_a_draft_rule(tmp_path):
     assert len(L1.declared_rule_sha(ok)) == 64
 
 
+def good_result(letters=None):
+    letters = letters or {c: dict(count=100, recall=0.9, precision=0.9) for c in M.LETTERS}
+    return dict(letters_only=dict(hi=0.2), per_letter=letters, chance_cer=0.9,
+                controls=dict(no_hand=dict(letters_per_clip=0.1, cer=0.99), still=dict(cer=0.9), shuffled=dict(cer=0.85)),
+                slow_rate=dict(clips=200, cer=0.25, cer_unstretched_same_clips=0.2),
+                cross_domain=dict(letters_only=dict(hi=0.3, characters=400)))
+
+
 def test_gates_follow_thresholds():
     letters = {c: dict(count=100, recall=0.9, precision=0.9) for c in M.LETTERS}
-    result = dict(letters_only=dict(hi=0.2), per_letter=letters, chance_cer=0.9,
-                  controls=dict(no_hand=dict(letters_per_clip=0.1, cer=0.99), still=dict(cer=0.9), shuffled=dict(cer=0.85)),
-                  slow_2_4=dict(cer=0.25, cer_unstretched_same_clips=0.2))
-    assert L1.gates(result)["all_passed"]
+    result = good_result(letters)
+    assert L1.gates(result)["g1_to_g5_passed"]
     for c in "abcdefg":
         letters[c]["recall"] = 0.5
     out = L1.gates(result)
@@ -326,16 +334,19 @@ def test_gates_follow_thresholds():
     assert not L1.gates(result)["passed"]["G3c"]
 
 
-def synthetic_shard(n=12, split="train"):
-    from signtranslator.data_engineering import fsboard as F
-    clips = []
-    for k in range(n):
-        pose, spell, other = scene(frames=40 + k, seed=k)
-        p, l, r = normalise(pose, spell, other, other_present=False)
-        clips.append(F.Clip(video_name=f"s{k}.mp4", signer_id=f"sig{k}", prompt="ab" if k % 2 else "c d", fps=30.,
-                            width=W, height=H, study="daun_v3", split=split, pose=p, left=l, right=r,
-                            timestamps=np.arange(len(p))))
-    return F.pack_clips(clips, f"daun_v3-{split}.arrow-00000-of-00001", "synthetic")
+def synthetic_clip(k, frames, split="train", prompt=None, signer=None, study="daun_v3", hand_frames=None):
+    pose, spell, other = scene(frames=frames, seed=k)
+    p, l, r = normalise(pose, spell, other, other_present=False)
+    if hand_frames is not None:
+        r[hand_frames:] = np.nan
+    return F.Clip(video_name=f"{study}-{split}-{k}.mp4", signer_id=signer or f"sig{k}",
+                  prompt=prompt or ("ab" if k % 2 else "c d"), fps=30., width=W, height=H, study=study, split=split,
+                  pose=p, left=l, right=r, timestamps=np.arange(len(p)) * 33333)
+
+
+def synthetic_shard(n=12, split="train", clips=None, name=None):
+    clips = clips if clips is not None else [synthetic_clip(k, 40 + k, split) for k in range(n)]
+    return F.pack_clips(clips, name or f"daun_v3-{split}.arrow-00000-of-00001", "synthetic")
 
 
 def test_corpus_filters_are_counted():
@@ -370,12 +381,12 @@ def test_train_end_to_end_on_a_synthetic_cache(tmp_path):
     m = M.FingerspellingCTC(M.CTCConfig(**ck["config"]))
     m.load_state_dict(ck["model"])
     assert float(m.std.mean()) != 1.0                       # the normaliser travels with the checkpoint
+    assert "CC BY 4.0" in ck["data_attribution"] and "CC BY 4.0" in manifest["data_attribution"]
+    assert "CC BY 4.0" in best["data_attribution"] and best["ctc_impossible_items"] >= 0
+    assert set(json.loads((out / "train_tokens.json").read_text())) <= {"ab", "c", "d"}
 
 
 # ---- the render-side bridge ----------------------------------------------------------------------------------------------
-
-BR = pytest.importorskip("scripts.fingerspelling_landmarks")
-
 
 def test_spelling_hand_must_sit_on_the_spelling_arm():
     pose, spell, other = scene(frames=6)
@@ -399,3 +410,351 @@ def test_describe_reads_a_holistic_file(tmp_path):
     d = BR.describe(tmp_path / "x.npz")
     assert d["frames"] == 8 and d["spelling_hand_share"] == 1.0 and d["features_finite"] and d["feature_dim"] == 97
     assert d["thumb_midline_share"] == 1.0
+
+
+# ---- review fixes: data access, schedule, signers, G4, G5, controls, low items ------------------------------------------------
+
+def tiny_config(tmp_path, studies=("daun_v3",)):
+    cfg = json.loads((Path(__file__).resolve().parents[1] / "configs/fingerspelling/l1_v1.json").read_text())
+    cfg["model"] = cfg["smoke"]["model"]
+    cfg["data"]["studies"] = list(studies)
+    cfg["train"].update(epochs=1, workers=0, frames_per_batch=512, warmup_steps=2, eval_every_epochs=1)
+    path = tmp_path / "c.json"
+    path.write_text(json.dumps(cfg))
+    return path
+
+
+def broken_landmarks(payload: bytes) -> bytes:
+    """The same cache file with its landmark arrays unusable: only its JSON index can be read."""
+    import io
+    with np.load(io.BytesIO(payload)) as z:
+        parts = {k: z[k] for k in z.files}
+    parts["pose"] = np.zeros(1)
+    buf = io.BytesIO()
+    np.savez(buf, **parts)
+    return buf.getvalue()
+
+
+def store_with_cache(tmp_path, test_signer="other"):
+    store = DirectoryStore(tmp_path / "r2")
+    test = synthetic_shard(clips=[synthetic_clip(k, 40, "test", signer=test_signer if k == 0 else f"t{k}") for k in range(4)],
+                           name="daun_v3-test.arrow-00000-of-00001")
+    store.put(L1.cache_prefix("daun_v3", "train") + "daun_v3-train.arrow-00000-of-00001.npz", synthetic_shard(16))
+    store.put(L1.cache_prefix("daun_v3", "test") + "daun_v3-test.arrow-00000-of-00001.npz", broken_landmarks(test))
+    return store
+
+
+def test_train_reads_train_files_only_and_checks_test_signers_from_the_index(tmp_path, monkeypatch):
+    store = store_with_cache(tmp_path)
+    monkeypatch.setattr(L1, "r2_store", lambda: store)
+    out = tmp_path / "out"
+    # the test file's landmarks are broken: training succeeds only if it never decompresses them
+    assert L1.main(["train", "--config", str(tiny_config(tmp_path)), "--run", "r1", "--device", "cpu", "--out-dir", str(out)]) == 0
+    manifest = json.loads((out / "manifest.json").read_text())
+    assert all("/train/" in c["key"] for c in manifest["cache"]) and manifest["test_signers_checked_from_index"] == 4
+    assert store.exists(f"{L1.RUN_PREFIX}/runs/r1/checkpoints/epoch-001.pt")
+    with pytest.raises(SystemExit):              # a run name is used once
+        L1.main(["train", "--config", str(tiny_config(tmp_path)), "--run", "r1", "--device", "cpu", "--out-dir", str(out)])
+
+
+def test_train_refuses_a_test_signer_in_train(tmp_path, monkeypatch):
+    store = store_with_cache(tmp_path, test_signer="sig3")
+    monkeypatch.setattr(L1, "r2_store", lambda: store)
+    with pytest.raises(SystemExit, match="disjoint"):
+        L1.main(["train", "--config", str(tiny_config(tmp_path)), "--run", "r2", "--device", "cpu", "--out-dir", str(tmp_path / "o")])
+
+
+def test_train_refuses_an_incomplete_train_set(tmp_path, monkeypatch):
+    store = store_with_cache(tmp_path)
+    monkeypatch.setattr(L1, "r2_store", lambda: store)
+    with pytest.raises(SystemExit, match="incomplete"):           # dmk_v3 is missing
+        L1.main(["train", "--config", str(tiny_config(tmp_path, ("daun_v3", "dmk_v3"))), "--run", "r3", "--device", "cpu",
+                 "--out-dir", str(tmp_path / "o")])
+
+
+def test_local_cache_refuses_test_files(tmp_path):
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    (cache / "daun_v3-test.arrow-00000-of-00001.npz").write_bytes(synthetic_shard(4, "test"))
+    with pytest.raises(SystemExit):
+        L1.main(["train", "--config", str(tiny_config(tmp_path)), "--run", "t", "--device", "cpu",
+                 "--out-dir", str(tmp_path / "o"), "--local-cache", str(cache)])
+
+
+def test_source_completeness():
+    names = [f"daun_v3-train.arrow-{k:05d}-of-00002" for k in range(2)] + ["daun_v3-test.arrow-00000-of-00001"]
+    sets = L1.complete_sets(names)
+    assert L1.sets_complete(sets, ["daun_v3"], ("train", "test"))
+    assert not L1.sets_complete(sets, ["daun_v3", "dmk_v3"], ("train", "test"))
+    assert not L1.sets_complete(L1.complete_sets(names[1:]), ["daun_v3"], ("train",))
+
+
+def test_schedule_ends_low_when_time_runs_out():
+    peak = 1e-3
+    assert M.lr_at(10_000, progress=1.0, warmup=100, peak=peak) == pytest.approx(0.02 * peak)
+    assert M.lr_at(10_000, progress=0.0, warmup=100, peak=peak) == pytest.approx(peak)
+    assert M.lr_at(9, progress=0.0, warmup=100, peak=peak) == pytest.approx(0.1 * peak)
+    assert M.lr_at(5, progress=2.0, warmup=10, peak=peak) == pytest.approx(0.6 * 0.02 * peak)
+
+
+def test_ctc_impossible_items_are_counted():
+    assert M.ctc_infeasible([3, 10], [[1, 1, 1], [2]]) == 1          # 1,1,1 needs 5 frames
+
+
+def test_hand_scarce_and_ctc_infeasible_filters():
+    clips = [synthetic_clip(0, 40, prompt="ab"), synthetic_clip(1, 40, prompt="ab", hand_frames=8),       # 20% hand
+             synthetic_clip(2, 6, prompt="abcdefgh"), synthetic_clip(3, 12, prompt="aaaaaa")]            # 6 < 8; 12 >= 11
+    corpus = L1.Corpus([synthetic_shard(clips=clips)], {"train", "dev"}, dict(max_frames=768, min_present_share=0.25))
+    assert corpus.dropped["hand_scarce"] == 1 and corpus.dropped["ctc_infeasible"] == 1 and len(corpus.entries) == 2
+    shrunk = L1.Corpus([synthetic_shard(clips=[synthetic_clip(3, 12, prompt="aaaaaa")])], {"train", "dev"},
+                       dict(max_frames=768), stretch_min=0.8)                                       # 12 x 0.8 < 11
+    assert shrunk.dropped["ctc_infeasible"] == 1
+
+
+def test_resample_takes_the_nearer_frame_across_a_gap():
+    a = np.zeros((3, 21, 3), dtype=np.float32)
+    a[0] = np.nan
+    a[2] = 2.
+    out = FF.resample_landmarks(a, 10., 30.)                 # positions 0, 1/3, 2/3, 1, ...
+    assert np.isnan(out[1]).all() and np.isfinite(out[2]).all() and float(out[2, 0, 0]) == 0.
+
+
+def test_resample_follows_timestamps_and_ignores_bad_ones():
+    a = np.arange(4 * 21 * 3, dtype=np.float32).reshape(4, 21, 3)
+    times = np.array([0., .1, .3, .4])                         # irregular: one frame missing in the middle
+    out = FF.resample_landmarks(a, 7.5, 10., times=times)     # nominal 7.5 fps: the same 0.4 s span
+    assert len(out) == 5
+    np.testing.assert_allclose(out[2], (a[1] + a[2]) / 2)     # t=0.2 lies halfway between the frames at 0.1 and 0.3
+    np.testing.assert_allclose(out[3], a[2])                   # t=0.3 is the third frame (the nominal clock says 2.25)
+    assert len(FF.resample_landmarks(a, 10., 10., times=np.arange(4) * 1e-6)) == 4      # implausible span: nominal rate
+    assert len(FF.resample_landmarks(a, 10., 10., times=times)) == 4      # 0.4 s against 0.3 s nominal: over 25%, nominal
+    assert FF.usable_times([0., 0., 1., 2.], 4) is None
+
+
+def test_left_handed_signer_is_mirrored_to_the_canonical_frame():
+    pose, spell, other = scene(seed=5)
+    right_handed = normalise(pose, spell, other)
+    p, l, r = FF.mirror_inputs(*right_handed)                 # the mirror image: a left-handed signer
+    x0, i0 = feats(*right_handed)
+    x1, i1 = feats(p, l, r)
+    assert i1["mirrored"] and not i0["mirrored"] and i1["slot"] == "left"
+    np.testing.assert_allclose(x1, x0, atol=1e-5)
+
+
+def test_slow_plan_counts_all_signed_characters_over_hand_time():
+    e = [L1.Entry(0, 0, "test", "s", "ab 12", [], 60), L1.Entry(0, 1, "test", "s", "abcd", [], 60),
+         L1.Entry(0, 2, "test", "s", "a", [], 60)]
+    # 4 signed characters in 30 hand frames = 4 letters/s -> stretch 1.67; 4 in 60 frames = 2/s -> not slowed; 1 -> no
+    plan = L1.slow_plan(e, [30, 60, 30])
+    assert [k for k, _ in plan] == [0] and plan[0][1] == pytest.approx(4 / 2.4)
+    assert L1.slow_plan(e, [45, 60, 30]) == []                # 2.67 letters/s: stretch 1.11 < 1.25
+    assert L1.slow_plan(e, [30, 60, 30], max_frames=90) == []
+    assert L1.signed_characters("a b-1") == 4
+
+
+def test_gate_g3c_needs_both_clauses_and_g4_and_g5():
+    r = good_result()
+    r["chance_cer"] = 1.0
+    assert not L1.gates(r)["passed"]["G3c"]                    # 0.85 >= 0.80 but < chance - 0.10
+    r = good_result()
+    r["slow_rate"].update(cer=0.31)
+    assert not L1.gates(r)["passed"]["G4"]
+    r = good_result()
+    r["slow_rate"].update(clips=50)
+    assert not L1.gates(r)["passed"]["G4"]
+    r = good_result()
+    r.pop("cross_domain")
+    out = L1.gates(r)
+    assert not out["passed"]["G5"] and not out["g1_to_g5_passed"]
+    r = good_result()
+    r["cross_domain"]["letters_only"]["characters"] = 299
+    assert not L1.gates(r)["passed"]["G5"]
+    r = good_result()
+    r["cross_domain"]["letters_only"]["hi"] = 0.36
+    assert not L1.gates(r)["passed"]["G5"]
+
+
+def test_token_errors_and_seen_unseen():
+    assert L1.token_errors("ab cd", "ab cd") == [("ab", 0, 2), ("cd", 0, 2)]
+    assert L1.token_errors("ab cd", "ab cxd") == [("ab", 0, 2), ("cd", 1, 2)]
+    assert L1.token_errors("ab cd", "a cd") == [("ab", 1, 2), ("cd", 0, 2)]
+    assert L1.token_errors("ab cd", "abx cd") == [("ab", 1, 2), ("cd", 0, 2)]      # an insertion right after a token
+    assert L1.token_errors("ab", "abx") == [("ab", 1, 2)]
+    out = L1.seen_unseen(["ab cd", "ab xy"], ["ab cd", "ab zz"], {"ab", "cd"})
+    assert out["seen"]["cer"] == 0. and out["unseen"]["cer"] == 1. and out["unseen_minus_seen"] == 1.
+
+
+def test_near_miss_report():
+    pc = M.per_char(["mn", "uv"], ["nm", "vv"])
+    out = L1.near_miss_report(pc)
+    assert out["mn"]["m"]["as_other_member"]["n"] == 1 and out["uvr"]["u"]["as_other_member"] == {"v": 1, "r": 0}
+
+
+def write_run(store, tmp_path, run="rv"):
+    """A trained tiny checkpoint and the run files validate reads."""
+    cache = tmp_path / "cc"
+    cache.mkdir()
+    (cache / "daun_v3-train.arrow-00000-of-00001.npz").write_bytes(synthetic_shard(16))
+    out = tmp_path / "trained"
+    L1.main(["train", "--config", str(tiny_config(tmp_path)), "--run", run, "--device", "cpu", "--out-dir", str(out),
+             "--local-cache", str(cache)])
+    prefix = f"{L1.RUN_PREFIX}/runs/{run}"
+    store.put(f"{prefix}/best.json", (out / "best.json").read_bytes())
+    store.put(f"{prefix}/checkpoints/epoch-001.pt", (out / "epoch-001.pt").read_bytes())
+    store.put(f"{prefix}/train_tokens.json", (out / "train_tokens.json").read_bytes())
+
+
+def validate_setup(tmp_path, monkeypatch):
+    import hashlib
+    store = DirectoryStore(tmp_path / "r2")
+    fast = [synthetic_clip(k, 60, "test", prompt="abcd efgh ijkl") for k in range(4)]      # 12 letters in 2 s: 6/s
+    store.put(L1.cache_prefix("daun_v3", "test") + "daun_v3-test.arrow-00000-of-00001.npz",
+              synthetic_shard(clips=fast, name="daun_v3-test.arrow-00000-of-00001"))
+    g5 = [synthetic_clip(k, 40, "g5", prompt="abc", study="asllrp", signer="ben") for k in range(3)]
+    store.put(L1.G5_KEY, synthetic_shard(clips=g5, name="asllrp-g5.arrow-00000-of-00001"))
+    write_run(store, tmp_path)
+    rule = tmp_path / "rule.md"
+    rule.write_text("**Status: DECLARED 2027-01-01**\n")
+    monkeypatch.setattr(L1, "RULE_FILE", rule)
+    monkeypatch.setattr(L1, "r2_store", lambda: store)
+    args = ["validate", "--config", str(tiny_config(tmp_path)), "--run", "rv", "--device", "cpu", "--out-dir", str(tmp_path / "v"),
+            "--declared-sha", hashlib.sha256(rule.read_bytes()).hexdigest()]
+    return store, args
+
+
+def test_validate_scores_each_control_on_its_own_readings(tmp_path, monkeypatch):
+    store, args = validate_setup(tmp_path, monkeypatch)
+
+    def fake(model, corpus, entries, use_z, device, control=None, stretch=None, **k):
+        return ["" if control else e.prompt for e in entries]          # perfect on real input, silent on controls
+
+    monkeypatch.setattr(L1, "read", fake)
+    assert L1.main(args) == 0
+    result = json.loads((tmp_path / "v" / "validation.json").read_text())
+    assert result["in_domain"]["cer"] == 0.
+    assert all(v["cer"] == 1. and v["letters_per_clip"] == 0. for v in result["controls"].values())
+
+
+def test_validate_end_to_end(tmp_path, monkeypatch):
+    import hashlib
+    store = DirectoryStore(tmp_path / "r2")
+    fast = [synthetic_clip(k, 60, "test", prompt="abcd efgh ijkl") for k in range(4)]      # 12 letters in 2 s: 6/s
+    store.put(L1.cache_prefix("daun_v3", "test") + "daun_v3-test.arrow-00000-of-00001.npz",
+              synthetic_shard(clips=fast, name="daun_v3-test.arrow-00000-of-00001"))
+    g5 = [synthetic_clip(k, 40, "g5", prompt="abc", study="asllrp", signer="ben") for k in range(3)]
+    store.put(L1.G5_KEY, synthetic_shard(clips=g5, name="asllrp-g5.arrow-00000-of-00001"))
+    write_run(store, tmp_path)
+    rule = tmp_path / "rule.md"
+    rule.write_text("**Status: DECLARED 2027-01-01**\n")
+    monkeypatch.setattr(L1, "RULE_FILE", rule)
+    monkeypatch.setattr(L1, "r2_store", lambda: store)
+    calls = []
+    real_read = L1.read
+
+    def spy(*a, **k):
+        calls.append(k)
+        return real_read(*a, **k)
+
+    monkeypatch.setattr(L1, "read", spy)
+    sha = hashlib.sha256(rule.read_bytes()).hexdigest()
+    args = ["validate", "--config", str(tiny_config(tmp_path)), "--run", "rv", "--device", "cpu", "--out-dir", str(tmp_path / "v")]
+    with pytest.raises(SystemExit):
+        L1.main(args + ["--declared-sha", "0" * 64])
+    assert L1.main(args + ["--declared-sha", sha]) == 0
+    result = json.loads((tmp_path / "v" / "validation.json").read_text())
+    assert result["slow_rate"]["clips"] == 4 and result["slow_rate"]["median_stretch"] >= 1.25
+    stretched = [k["stretch"] for k in calls if isinstance(k.get("stretch"), list)]
+    assert stretched and all(s >= 1.25 for s in stretched[0])
+    assert result["cross_domain"]["letters_only"]["characters"] == 9 and result["cross_domain"]["by_signer"]["clusters"] == 1
+    assert set(result["controls"]) == set(L1.CONTROLS) and "seen_unseen" in result and "near_miss" in result
+    assert result["gates"]["passed"]["G5"] is False                                    # 9 letters < 300
+    assert "CC BY 4.0" in result["data_attribution"]
+    assert store.exists(f"{L1.RUN_PREFIX}/runs/rv/validation/validation.json")
+
+
+# ---- G5 builder, render controls, extractor check ---------------------------------------------------------------------------
+
+def test_g5_span_planning():
+    manifest = dict(records=[dict(partition="test", performer_sha256="abcdef0123456789", source=dict(
+        collection="asllrp-continuous", utterance_video="u1.mp4"), gloss_sequence=[
+        dict(gloss="THAT", frames=[100, 104]), dict(gloss="fs-JOHN", frames=[110, 125]), dict(gloss="fs-A", frames=[130, 131]),
+        dict(gloss="ns-fs-NEW-YORK", frames=[140, 160]), dict(gloss="fs-X"), dict(gloss="fs-BAD", frames=[90, 95])]),
+        dict(partition="train", source=dict(collection="rit-sentences", utterance_video="u2.mp4"),
+             gloss_sequence=[dict(gloss="fs-NO", frames=[1, 5])])])
+    utt = dict(items=[dict(utterance_video="u1.mp4", frames=[100, 200]), dict(utterance_video="u2.mp4", frames=[0, 9])])
+    rows = G5.plan_spans(manifest, utt)
+    assert [(r["word"], r["lo"], r["hi"]) for r in rows] == [("john", 10, 25), ("newyork", 40, 60)]
+    assert rows[0]["signer"] == "abcdef012345" and G5.spelled_word("THAT") is None
+
+
+def test_g5_cut_span():
+    h = np.arange(10 * 553 * 3, dtype=np.float32).reshape(10, 553, 3)
+    idx = np.arange(20, 30)
+    t = idx / 30.
+    cut = G5.cut_span(h, idx, t, 22, 24)
+    assert cut is not None and np.array_equal(cut[0], h[2:5])
+    assert G5.cut_span(h, idx, t, 28, 31) is None
+
+
+def test_forearm_control_turns_the_palm_only():
+    from scripts import fingerspelling_render as R
+    from signtranslator.generation import fingerspelling as fs
+    keys = R.rolled_keys(180.)
+    for c, k in zip(fs.LETTERS_AZ, keys):
+        k0 = fs._letter_key(c, 0, None, 0.)
+        np.testing.assert_allclose(k.rot[:, 1], k0.rot[:, 1], atol=1e-9)        # distal axis kept
+        np.testing.assert_allclose(k.rot[:, 2], -k0.rot[:, 2], atol=1e-9)       # palm reversed
+        np.testing.assert_allclose(k.wrist, k0.wrist)
+        assert k.pose == k0.pose
+
+
+def tiny_video(path, frames, rate=24, size=64):
+    import av
+    with av.open(str(path), "w") as out:
+        vs = out.add_stream("libx264", rate=rate)
+        vs.width, vs.height, vs.pix_fmt = size, size, "yuv420p"
+        for k in range(frames):
+            img = np.full((size, size, 3), (9 * k) % 256, dtype=np.uint8)
+            for packet in vs.encode(av.VideoFrame.from_ndarray(img, format="rgb24")):
+                out.mux(packet)
+        for packet in vs.encode():
+            out.mux(packet)
+
+
+def test_degrade_video_scales_and_keeps_frames(tmp_path):
+    import av
+    tiny_video(tmp_path / "in.mp4", 5)
+    info = BR.degrade_video(tmp_path / "in.mp4", tmp_path / "out.mp4", 0.5, 1.0, 30)
+    assert info["size"] == [32, 32] and info["frames"] == 5
+    assert BR.degrade_video(tmp_path / "in.mp4", tmp_path / "big.mp4", 4.0, 0., 30, max_side=128)["size"] == [128, 128]
+    with av.open(str(tmp_path / "out.mp4")) as c:
+        assert sum(1 for _ in c.decode(c.streams.video[0])) == 5
+
+
+def test_extractor_comparison():
+    pose, spell, other = scene(frames=20)
+    p, l, r = normalise(pose, spell, other)
+    out = BR.compare_extractions((p, l, r), (p, l, r), W, H)
+    assert out["mean_hand_distance"] == 0. and out["both_present"] == 20
+    l2, r2 = l.copy(), r.copy()
+    r2[..., 0] += 0.01                                         # a pure translation of the hand keeps its shape
+    assert BR.compare_extractions((p, l, r), (p, l2, r2), W, H)["mean_hand_distance"] < 1e-5
+    r2[:, 8, 0] += 0.02                                         # a moved fingertip changes it
+    assert BR.compare_extractions((p, l, r), (p, l2, r2), W, H)["mean_hand_distance"] > 0.01
+
+
+def test_describe_uses_the_stored_times(tmp_path):
+    pose, spell, other = scene(frames=8)
+    p, l, r = normalise(pose, spell, other, width=768, height=768)
+    h = np.full((8, 553, 3), np.nan, dtype=np.float32)
+    h[:, 478:503], h[:, 511:532], h[:, 532:553] = p, l, r
+    np.savez(tmp_path / "x.npz", holistic=h.astype(np.float16), size=np.array([768, 768]), times=np.arange(8) / 12.)
+    assert BR.describe(tmp_path / "x.npz")["feature_frames"] == int(round(7 / 12 * 30)) + 1
+
+
+@pytest.mark.skipif(not BR.LEGACY_PYTHON.exists(), reason="the legacy MediaPipe venv is not installed")
+def test_legacy_holistic_frame_window(tmp_path):
+    tiny_video(tmp_path / "v.mp4", 12, rate=30)
+    [npz] = BR.extract([tmp_path / "v.mp4"], tmp_path / "h", ["v"], workers=1, frames=[[3, 6]])
+    z = np.load(npz)
+    assert z["frame_index"].tolist() == [3, 4, 5, 6] and z["holistic"].shape == (4, 553, 3)

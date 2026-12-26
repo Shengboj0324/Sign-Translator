@@ -1,0 +1,29 @@
+{
+ "by_partition": {
+  "test": {
+   "letters": 1499,
+   "spans": 267
+  },
+  "train": {
+   "letters": 2348,
+   "spans": 522
+  },
+  "val": {
+   "letters": 690,
+   "spans": 155
+  }
+ },
+ "frames_per_letter_median": 4.333333333333333,
+ "hand_present_share_median": 1.0,
+ "letters_packed": 4488,
+ "margin_frames": 3,
+ "signers": 4,
+ "skipped": {
+  "frames_missing": 9
+ },
+ "spans_hand_present_below_0_95": 65,
+ "spans_packed": 935,
+ "spans_planned": 944,
+ "terms": "ASLLRP Sign Bank Data Terms of Use: research use only, no redistribution; landmarks private",
+ "warmup_frames": 15
+}
