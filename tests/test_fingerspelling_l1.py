@@ -307,8 +307,7 @@ def test_validate_refuses_a_draft_rule(tmp_path):
     draft.write_text("**Status: DRAFT**\n")
     with pytest.raises(SystemExit):
         L1.declared_rule_sha(draft)
-    with pytest.raises(SystemExit):
-        L1.declared_rule_sha()                       # the repository's rule is a draft today
+    assert len(L1.declared_rule_sha()) == 64         # the repository's rule is declared
     ok = tmp_path / "ok.md"
     ok.write_text("Status: DECLARED 2027\n")
     assert len(L1.declared_rule_sha(ok)) == 64

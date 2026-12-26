@@ -1,10 +1,6 @@
 # Instrument L1 (fingerspelling recogniser): rule and read sketch
 
-**Status: DRAFT, revised 2026-12-26 after an independent review (go with fixes 1–9, all applied).** Nothing has trained
-or been read. The thresholds below are proposals for review. To declare the rule, the status line is changed to the
-declared form with the time and reviewers, and the job's `FSL1_DECLARED` is set to this file's SHA-256.
-`scripts/fingerspelling_l1.py validate` refuses to read any FSboard test signer while this file is a draft or its
-SHA-256 differs.
+**Status: DECLARED 2026-12-26 08:17 UTC** by the coordinator under the owner's delegation, after an independent review (go with fixes 1–9) and an independent re-review (go with fixes 1–6), all applied (7f538e9), before any training or any read of FSboard test signers. The job's `FSL1_DECLARED` must equal this file's SHA-256; `scripts/fingerspelling_l1.py validate` refuses otherwise.
 
 **Order of work.** Training may start once fixes 1–3 hold and the FSboard source set is complete in R2 (section 2.2).
 Grading the authored alphabet may start only when every stored result of section 6.1, "Required before grading", exists
@@ -261,7 +257,7 @@ against words never seen there (`seen_unseen`). The read compares names with len
 - Not run yet: FSboard's videos are not in R2 (landmarks only). A small dev-signer subset must be fetched from Kaggle.
 - **If those videos cannot be fetched, L1 does not grade.** There is no waiver (section 6.1).
 
-## 6. Read sketch: grading the authored alphabet (DRAFT; declared separately, after section 3 and 5 pass)
+## 6. Read sketch: grading the authored alphabet (a sketch only; the grading read is declared separately, after sections 3 and 5 pass)
 
 ### 6.1 Required before grading
 
