@@ -1,6 +1,17 @@
 """Does RC0 candidate v4 (``rc_translate.py --config rc0-candidate-v4``, ``rc0``) plan and compose the meaning pack read's R+P form?
 
     rc0_candidate_v4_check.py --output reports/rc0_candidate_v4_reproduction.json [--work-dir DIR]
+    rc0_candidate_v4_check.py golden --output reports/rc0_candidate_v4_golden.json
+    rc0_candidate_v4_check.py golden-verify --output reports/rc0_candidate_v4_golden_verify.json [--work-dir DIR]
+
+``golden`` writes, from the read's pinned stored entries list alone (no code of this entry point runs), one row per stored
+sentence: its id and the SHA-256 of what the read measured for R+P (words, groups, frames, V_t frames, official frames;
+``golden_hash``). No text. ``recompute_golden`` gives the same rows through candidate v4's own plan path (``plan_text``,
+``mpack_form``). ``golden-verify`` recomputes them (R2 needed: the texts and the bundle) and writes, with no text, how many
+match and the SHA-256 of every file of ``rc_translate.MP_CODE_SHA256`` as it ran. The test suite runs without R2 credentials
+(tests/conftest.py removes them), so tests/test_rc0_candidate_v4.py checks the committed verification instead: it must
+match the golden on every sentence and have run on exactly the code pinned now. An edit to the mapping switches candidate
+v4 off at run time (``mpack_switch``), and re-pinning the code without a new verification fails that test.
 
 Read-only on R2; nothing is uploaded. Three comparisons:
 
@@ -50,6 +61,89 @@ SMOKE_ENTRIES = (f"{SMOKE}/entries.json", "1a8b057a829eabf290fe8528799ca69f93b54
 SMOKE_DRAW = (f"{SMOKE}/draw201/run-draw201.json", "84349d4dd00871e1bd2dbaa607f6c244cdba7ef3427e25f1df59ff1e4f36bb72")
 
 
+GOLDEN_KIND = "rc0-candidate-v4-golden"
+
+
+def golden_hash(words, groups, frames, vt_frames, official_frames) -> str:
+    """One sentence's R+P plan as a hash: words, groups, frames, V_t frames, official frames (canonical JSON)."""
+    body = dict(words=list(words), groups=list(groups), frames=int(frames), vt_frames=int(vt_frames),
+                official_frames=int(official_frames))
+    return hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def golden_payload(entries: dict) -> dict:
+    """The golden of the read's stored entries list (``ENTRIES``): ``[id, golden_hash]`` per sentence, in its order."""
+    import meaning_pack_read as MPR
+    if entries.get("timing") != "tstar":
+        raise SystemExit("the stored entries list is not timed at T*")
+    rows = []
+    for s in entries["sentences"]:
+        x = s["forms"][MPR.ARM]
+        rows.append([s["id"], golden_hash(x["words"], x["groups"], x["frames"], x["vt_frames"], s["official"]["frames"])])
+    return dict(kind=GOLDEN_KIND, form=MPR.ARM, timing="tstar", entries=dict(key=ENTRIES[0], sha256=ENTRIES[1]),
+                sentences=len(rows), rows_sha256=hashlib.sha256(json.dumps(rows).encode()).hexdigest(), rows=rows,
+                note="ids and hashes only: the read's measured R+P words, groups and frames per stored sentence (golden_hash)")
+
+
+def recompute_golden(work_dir: Path, *, limit: int | None = None) -> list[list]:
+    """``[id, golden_hash]`` per stored sentence through candidate v4's own plan path (``plan_text``, ``mpack_form`` on its
+    bundle), the sentences' texts from the read's pinned sets (``meaning_pack_read.load_records``). Needs R2."""
+    import scripts.rc_translate as rc
+    import meaning_pack_read as MPR
+    records = MPR.load_records(MPR.open_store("r2"))[:limit]
+    config, config_sha = rc.load_config(rc.CANDIDATE_V4, allow_candidate=True)
+    rstore = rc.open_store("r2", work_dir)
+    bundle, _ = rc.ensure_bundle(argparse.Namespace(bundle=None, work_dir=work_dir, store="r2"), config, config_sha, rstore)
+    out = []
+    for r in records:
+        mp = rc.mpack_form(bundle, config, r["text"], rc.plan_text(bundle, r["text"]))
+        out.append([r["id"], golden_hash(mp["words"], [None] * len(mp["words"]), mp["frames"], mp["vt_frames"],
+                                         mp["official_frames"])])
+    return out
+
+
+def run_golden(argv) -> int:
+    p = argparse.ArgumentParser(prog="rc0_candidate_v4_check.py golden")
+    p.add_argument("--output", type=Path, required=True)
+    args = p.parse_args(argv)
+    if args.output.exists():
+        raise SystemExit(f"{args.output} exists (write-once)")
+    import meaning_pack_read as MPR
+    payload = golden_payload(json.loads(pinned(MPR.open_store("r2"), *ENTRIES)))
+    from tok_probes import write_report_once
+    write_report_once(args.output, payload)
+    print(json.dumps(dict(output=str(args.output), sentences=payload["sentences"], rows_sha256=payload["rows_sha256"])), flush=True)
+    return 0
+
+
+def run_golden_verify(argv) -> int:
+    p = argparse.ArgumentParser(prog="rc0_candidate_v4_check.py golden-verify")
+    p.add_argument("--output", type=Path, required=True)
+    p.add_argument("--golden", type=Path, default=ROOT / "reports" / "rc0_candidate_v4_golden.json")
+    p.add_argument("--work-dir", type=Path, default=Path(os.path.expanduser("~/.cache/sign-translator/rc")))
+    args = p.parse_args(argv)
+    if args.output.exists():
+        raise SystemExit(f"{args.output} exists (write-once)")
+    import scripts.rc_translate as rc
+    code = {rel: hashlib.sha256((ROOT / rel).read_bytes()).hexdigest() for rel in rc.MP_CODE_SHA256}
+    raw = args.golden.read_bytes()
+    golden = json.loads(raw)
+    got = recompute_golden(args.work_dir)
+    if code != {rel: hashlib.sha256((ROOT / rel).read_bytes()).hexdigest() for rel in rc.MP_CODE_SHA256}:
+        raise SystemExit("the code changed while the golden was recomputed")
+    differ = [a[0] for a, b in zip(got, golden["rows"]) if a != b]
+    same_ids = [i for i, _ in got] == [i for i, _ in golden["rows"]]
+    report = dict(kind=f"{GOLDEN_KIND}-verify", passed=bool(same_ids and not differ), golden_sha256=hashlib.sha256(raw).hexdigest(),
+                  golden_rows_sha256=golden["rows_sha256"], recomputed_rows_sha256=hashlib.sha256(json.dumps(got).encode()).hexdigest(),
+                  sentences=len(got), identical=sum(a == b for a, b in zip(got, golden["rows"])), differ=differ, same_ids=same_ids,
+                  code_sha256=code, code_pinned=code == rc.MP_CODE_SHA256, path="rc_translate.plan_text + rc_translate.mpack_form "
+                  "on candidate v4's bundle, the texts from meaning_pack_read.load_records")
+    from tok_probes import write_report_once
+    write_report_once(args.output, report)
+    print(json.dumps({k: report[k] for k in ("passed", "sentences", "identical", "code_pinned")}), flush=True)
+    return 0 if report["passed"] and report["code_pinned"] else 1
+
+
 def pinned(store, key: str, sha: str) -> bytes:
     raw = store.get(key)
     if hashlib.sha256(raw).hexdigest() != sha:
@@ -77,6 +171,11 @@ def trace(text: str, plan: dict, selector: str, version: str) -> dict:
 
 
 def main(argv=None) -> int:
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if argv[:1] == ["golden"]:
+        return run_golden(argv[1:])
+    if argv[:1] == ["golden-verify"]:
+        return run_golden_verify(argv[1:])
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--work-dir", type=Path, default=Path(os.path.expanduser("~/.cache/sign-translator/rc")))

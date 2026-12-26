@@ -167,13 +167,16 @@ def test_the_committed_alias_refuses_an_edited_v4(tmp_path, monkeypatch):
 
 # ---- the plan: the read's R+P path, on a synthetic vocabulary that holds the modal signs ------------------------------
 
-VOCAB = {w: .5 for w in ("she cannot come party tonight not we wait for hour future must should maybe will go bus leave "
-                         "seven any money true it you eat help laugh see sauce burn").split()}
-V1_TARGETS = ["cannot", "come", "future", "maybe", "not", "should"]
+VOCAB = dict({w: .5 for w in ("she cannot come party tonight not we wait for hour future must should maybe will go bus leave "
+                              "seven any money true it you eat help laugh see sauce burn time my brother live in").split()},
+             **{c: .3 for c in "abcdefghijklmnopqrstuvwxyz"})          # every letter: a name could be spelled (S), if S ran
+V1_TARGETS = ["cannot", "come", "future", "maybe", "not", "seven", "should", "time"]   # TIME and SEVEN: a clock time could map (C)
 UNION = sorted(V1_TARGETS + ["must"])
+#: sentences the report-only components would change: P must leave them as R+P (clock and names off)
+CLOCK, NAME = "The bus leaves at 7 o'clock.", "My brother lives in Chicago."
 SENTENCES = ("She can't come to the party tonight.", "We will have to wait for an hour.", "I don't have any money.",
              "It can't be true.", "You must go.", "I can't help laughing.", "Can't you see?", "The sauce couldn't burn.",
-             "You should eat.", "We will go.", "She couldn't come.")
+             "You should eat.", "We will go.", "She couldn't come.", CLOCK, NAME)
 
 
 def synthetic_bundles():
@@ -195,11 +198,31 @@ def test_the_v4_plan_is_the_reads_r_plus_p_selection(text):
     rows, words, groups = MPR.selection(text, res, MPR.ARM)                          # the read's own R+P path
     assert plan["selection"] == rows and plan["entries"] == words and all(g is None for g in groups)
     direct = MP.pack_selection(text, dict(VOCAB), union, modality=True, clock=False, names=False)
-    assert direct == rows
+    assert direct == rows == plan["selection"]
     # candidate v3's plan is unchanged: V's words on gate v1's targets, no modality mapping
     assert plan3["selection"] == expanded_selection(text, dict(VOCAB), **a) and plan3["entries"] == words_and_groups(plan3["selection"])[0]
     assert rc.selection_views(v4)["pack_options"] == res["pack_options"] and "pack_options" not in rc.selection_views(v3)
     assert rc.selector_name(v4) == "official+contractions+digits+gated+modality" and rc.selector_name(v3).endswith("gated")
+
+
+def test_the_v4_plan_maps_no_clock_time_and_spells_no_name():
+    """C and S are off: on a sentence each would change, candidate v4's plan is R+P's (modality only), not R+P+C's (TIME
+    SEVEN) or R+P+S's (C-H-I-C-A-G-O), whichever form name the read's selection is given."""
+    import scripts.meaning_pack_read as MPR
+    from signtranslator.generation import meaning_pack as MP
+    from signtranslator.generation.vocabulary_expansion import words_and_groups
+    _, v4 = synthetic_bundles()
+    union = dict(contractions=True, digits=True, fix_targets=frozenset(UNION), extra_vocab=None)
+    pack = lambda text, **k: MP.pack_selection(text, dict(VOCAB), union, modality=True, **k)      # noqa: E731
+    res = rc.selection_views(v4)
+    for text, other, form in ((CLOCK, dict(clock=True), MPR.CLOCKED), (NAME, dict(names=True), MPR.SPELLED)):
+        plan = rc.plan_text(v4, text)
+        assert plan["selection"] == pack(text, clock=False, names=False)
+        assert plan["selection"] != pack(text, **other) and MPR.selection(text, res, form)[0] == pack(text, **other)
+    assert rc.plan_text(v4, CLOCK)["entries"] == ["bus", "leave", "seven"]
+    assert words_and_groups(pack(CLOCK, clock=True))[0] == ["bus", "leave", "time", "seven"]
+    assert rc.plan_text(v4, NAME)["entries"] == ["my", "brother", "live", "in"]
+    assert words_and_groups(pack(NAME, names=True))[1][4:] == [0] * 7                  # C-H-I-C-A-G-O, had S been on
 
 
 def test_what_p_changes_on_the_synthetic_vocabulary():
@@ -644,3 +667,63 @@ def test_the_reproduction_check_pins_its_stored_objects_and_passed():
     demo = {d["id"]: d for d in report["demo_sentences"]}
     assert demo["v1-03"]["v4"]["words"] == ["she", "cannot", "come", "party", "tonight"]
     assert (demo["v1-03"]["guard_v1"]["before"]["status"], demo["v1-03"]["guard_v1"]["after"]["status"]) == ("incomplete", "complete")
+
+
+# ---- the mapping code pin and the golden ------------------------------------------------------------------------------
+
+def test_the_mapping_code_is_the_code_the_read_ran(tmp_path):
+    import scripts.meaning_pack_read as MPR
+    assert rc.mpack_code_misses() == [] and rc.MP_CODE_COMMIT == "9db0ac7"
+    assert {"signtranslator/generation/meaning_pack.py", "signtranslator/generation/vocabulary_expansion.py",
+            "scripts/meaning_pack_read.py"} <= set(rc.MP_CODE_SHA256) and all(rc._sha(x) for x in rc.MP_CODE_SHA256.values())
+    assert Path(MPR.__file__).resolve() == ROOT / "scripts" / "meaning_pack_read.py"
+    # an edited or missing file is a miss
+    for rel in rc.MP_CODE_SHA256:
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_bytes((ROOT / rel).read_bytes())
+    assert rc.mpack_code_misses(tmp_path) == []
+    mp = tmp_path / "signtranslator/generation/meaning_pack.py"
+    mp.write_bytes(mp.read_bytes().replace(b'INTERVENING_ADVERBS = frozenset("""really', b'INTERVENING_ADVERBS = frozenset("""'))
+    (tmp_path / "scripts/meaning_pack_read.py").unlink()
+    assert rc.mpack_code_misses(tmp_path) == ["signtranslator/generation/meaning_pack.py", "scripts/meaning_pack_read.py"]
+
+
+def test_an_edited_mapping_switches_v4_off_and_rc0_falls_back_to_v3_visibly(t4, monkeypatch, capsys):
+    monkeypatch.setattr(rc, "MP_CODE_SHA256", dict(rc.MP_CODE_SHA256, **{"signtranslator/generation/meaning_pack.py": "0" * 64}))
+    s = rc.mpack_switch(rc.open_store(spec(t4), t4["tmp"] / "wc"), t4["v4"], spec(t4))
+    assert s["on"] is False and s["tstar"]["on"] is True and "the mapping code is not the code the meaning pack read ran" in s["reason"]
+    assert "meaning_pack.py" in s["reason"] and s["sha256"] is None               # refused before the verdict is read
+    _, rec = run(t4, TEXT, "edited-mapping", "--sample-id", SID)
+    assert rec["form"].startswith(f"{t4['v3']['name']} (FALLBACK: the mapping code is not the code the meaning pack read ran")
+    assert rec["config"]["fallback"]["to"] == t4["v3"]["name"] and "meaning_pack" not in rec
+    assert "Falling back to RC0 candidate v3" in capsys.readouterr().err
+    with pytest.raises(SystemExit, match="--require-switch: .* the mapping code"):
+        run(t4, TEXT, "edited-mapping-req", "--require-switch")
+
+
+GOLDEN = ROOT / "reports" / "rc0_candidate_v4_golden.json"
+
+
+def test_the_golden_holds_ids_and_hashes_of_every_stored_sentence():
+    import scripts.rc0_candidate_v4_check as C
+    g = json.loads(GOLDEN.read_text())
+    assert g["kind"] == C.GOLDEN_KIND and g["form"] == "R+P" and g["timing"] == "tstar"
+    assert g["entries"] == dict(key=C.ENTRIES[0], sha256=C.ENTRIES[1]) and g["sentences"] == len(g["rows"]) == 1803
+    assert g["rows_sha256"] == hashlib.sha256(json.dumps(g["rows"]).encode()).hexdigest()
+    assert len({i for i, _ in g["rows"]}) == 1803 and all(rc._sha(h) and isinstance(i, str) for i, h in g["rows"])
+    assert set(g) == {"kind", "form", "timing", "entries", "sentences", "rows_sha256", "rows", "note"}     # no text field
+    # golden_hash is a pure function of the plan's fields
+    assert C.golden_hash(["a"], [None], 3, 2, 1) == C.golden_hash(("a",), (None,), 3.0, 2, 1) != C.golden_hash(["a"], [None], 4, 2, 1)
+
+
+def test_v4s_plan_path_reproduced_the_golden_of_every_stored_sentence_on_the_pinned_code():
+    """``rc0_candidate_v4_check.py golden-verify`` re-planned the read's 1,803 stored sentences through candidate v4's plan
+    path (R2 needed; this suite runs without R2 credentials, tests/conftest.py) and found the words and frames the read
+    measured for R+P on every one, running exactly the code pinned now (``MP_CODE_SHA256``). Re-pinning edited mapping code
+    without a new verification fails here; an edit without re-pinning switches v4 off at run time."""
+    g = json.loads(GOLDEN.read_text())
+    v = json.loads((ROOT / "reports" / "rc0_candidate_v4_golden_verify.json").read_text())
+    assert v["passed"] is True and v["same_ids"] is True and v["differ"] == [] and v["sentences"] == v["identical"] == 1803
+    assert v["golden_sha256"] == hashlib.sha256(GOLDEN.read_bytes()).hexdigest() and v["golden_rows_sha256"] == g["rows_sha256"]
+    assert v["recomputed_rows_sha256"] == g["rows_sha256"]
+    assert v["code_sha256"] == rc.MP_CODE_SHA256 and v["code_pinned"] is True

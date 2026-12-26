@@ -138,11 +138,15 @@ modal P signs is traced as signed (or, for a mapped modal, uncertain), not missi
 the declared rule's, not void, ``adopted`` true, decision ``["R+P", "R"]``, components ``["modality"]``, an outcome that
 lets R+P join, base timing T* under the pinned T* verdict, under the pinned plan (``MP_PLAN_*``) whose base, finger filter,
 gates, RC0, words, selection, timing constants and "no NMM" are this configuration's; only identity, void, adopted, outcome,
-component and plan fields are read, never a score. The file is pinned by ``CANDIDATE_V4_CONFIG_SHA256``. **Fallback
+component and plan fields are read, never a score. The mapping and timing code must be byte for byte the code the read ran
+(``MP_CODE_SHA256``: seven files at the declaring commit 9db0ac7, whose code digest is the verdict's), or the switch is off.
+The file is pinned by ``CANDIDATE_V4_CONFIG_SHA256``. **Fallback
 chain**, each step printed and named on the output line and in the record: the meaning pack switch off but T*'s on ->
 candidate v3; T*'s off too but the timed one on -> candidate v2; all off -> the official configuration with the meaning
 guard. ``scripts/rc0_candidate_v4_check.py`` re-plans the read's stored sentences and re-composes its smoke sentences both
-ways.
+ways; ``reports/rc0_candidate_v4_golden.json`` (``rc0_candidate_v4_check.py golden``) holds, per stored sentence, a hash of
+the words and frames the read measured for R+P (ids and hashes only), which a test recomputes through this entry point's
+plan path when R2 is reachable.
 
 **Every request prints** the record's path, then the output (the video, else the state) and the meaning trace's summary
 beside it (``output_line``: ``COMPLETE``, ``UNCERTAIN`` or ``INCOMPLETE`` and the items missing; ``not traced`` when the
@@ -292,6 +296,21 @@ MP_GATE_V2_SHA256 = "d607ff8d572000b40988e6ac3bd65d4ebd25b771a66e6ec9201f7718d4d
 MP_GATE_V2_KIND = "vocab-gate-v2"
 #: the union's canonical SHA-256, as the read's plan records it (gates.union_fix_targets_sha256)
 MP_UNION_SHA256 = "1c28a9ea66f86b2bee47581884462bf0ceadd65555bee6ca0119ae182dbe26aa"
+#: the code R+P's words and frames come from, as the meaning pack read ran it: each file's SHA-256 at the declaring commit
+#: 9db0ac7, whose code digest is the verdict's (e3d44a64...). The mapping (pack_selection, map_inability, map_modality,
+#: expanded_selection), the tokens and items it reads (meaning_trace), the selection and timing the read wraps around it
+#: (meaning_pack_read) and the timing rules (V_t, T*). Any edit switches candidate v4 off, visibly (``mpack_switch``):
+#: an edited mapping would make plans the read never measured. A deliberate change needs a new declared read and new pins.
+MP_CODE_SHA256 = {
+    "signtranslator/generation/meaning_pack.py": "7a2e0db4b7d0182a2bca4b782b07d0ed33d778f897d8079dfdd007ef3cad1162",
+    "signtranslator/generation/vocabulary_expansion.py": "80151c32b32cb3a67c739e70d9bcde599959870765fc64f269fae8dd0203684d",
+    "signtranslator/generation/compositional.py": "d72bf32423810ceec41893a9de19c2662ce330b70e5aa5be4489b7043613ea7b",
+    "signtranslator/planning/meaning_trace.py": "6ac1a7e187b743740754fde02e02ece1101775932e4cfd36a571e070f54437bd",
+    "scripts/meaning_pack_read.py": "05151e10d6f6a6dd5dfefecbbd4544a71fc2dd70dd30a535c2cd612645e88735",
+    "signtranslator/generation/timed_vocabulary.py": "569ce58eb7f029a74916eb9d54dfc29c34b7b75e81154dbe5fba896329240539",
+    "signtranslator/generation/timing_floor_cap.py": "7aecd774e1c5e2cf59a8897fda51d04ed20ffb4b1a7bf9dbb88768bcca71ae3b",
+}
+MP_CODE_COMMIT = "9db0ac7"
 #: the stores the switch may read the verdict from (``--store``): R2 only, never a local directory or a cached copy
 SWITCH_STORES = ("r2",)
 CONSENSUS_BODY = (0, 1, 2, 3, 4, 5, 6, 27)                     # scripts/phase3/lever23.py: arm chain, each hand's wrist point
@@ -999,7 +1018,8 @@ def mpack_switch(store, config: dict, store_spec: str = "r2") -> dict:
     gates and their union, the base timing, R+P's selection and the timing constants, no NMM, not a smoke); no score is read,
     returned or printed. On only if: the configuration is the pinned candidate v4 (``CANDIDATE_V4_CONFIG_SHA256``) naming
     the verdict pinned in code; the store is R2 (``SWITCH_STORES``), read straight (never a cached copy); candidate v3
-    (``CANDIDATE_V3``) loads and its switch is on; no void marker stands under the meaning pack read's ``void/``; the
+    (``CANDIDATE_V3``) loads and its switch is on; the mapping and timing code is byte for byte the code the read ran
+    (``MP_CODE_SHA256``); no void marker stands under the meaning pack read's ``void/``; the
     verdict's SHA-256 is ``MP_VERDICT_SHA256``; it is the declared read's, not void, adopted, with decision ``MP_DECISION``,
     components ``MP_ON``, an outcome opening with ``MP_OUTCOME``, base timing T* under the pinned T* verdict; and the plan it
     names is the pinned plan, whose form is this configuration's. Returns ``{on, reason, key, sha256, store, decision,
@@ -1023,6 +1043,10 @@ def mpack_switch(store, config: dict, store_spec: str = "r2") -> dict:
     out["tstar"] = tstar
     if not tstar["on"]:
         return dict(out, reason=f"candidate v3's switch is off: {tstar['reason']}")
+    changed = mpack_code_misses()
+    if changed:
+        return dict(out, reason=f"the mapping code is not the code the meaning pack read ran (MP_CODE_SHA256, {MP_CODE_COMMIT}): "
+                                f"{changed} differ")
     store = getattr(store, "inner", store)          # never a cached copy: the stored object itself
     prefix = key.rsplit("/", 1)[0]
     if store.list(f"{prefix}/void/"):
@@ -1089,6 +1113,18 @@ def mpack_switch(store, config: dict, store_spec: str = "r2") -> dict:
         return dict(out, reason=f"the meaning pack read's form is not this configuration's: {differ} differ")
     return dict(out, on=True, reason="the timed vocabulary, timing floor and cap and meaning pack verdicts adopted "
                                      "B+F+Vt, B+F+Vt* and R+P (the modality mapping with its CANNOT fallback)")
+
+
+def mpack_code_misses(root: Path = ROOT) -> list[str]:
+    """The files of ``MP_CODE_SHA256`` whose bytes here are not the ones the meaning pack read ran (missing or edited)."""
+    out = []
+    for rel, sha in MP_CODE_SHA256.items():
+        try:
+            if hashlib.sha256((Path(root) / rel).read_bytes()).hexdigest() != sha:
+                out.append(rel)
+        except OSError:
+            out.append(rel)
+    return out
 
 
 def config_switch(store, config: dict, store_spec: str = "r2") -> dict:
@@ -1804,7 +1840,8 @@ def star_compose_check(bundle: dict, config: dict, states: dict, star: dict, sta
 
 def mpack_form(bundle: dict, config: dict, text: str, plan: dict) -> dict:
     """Candidate v4's words and frames for one sentence: ``meaning_pack_read.timing_record``'s ``R+P`` at the read's base
-    timing (T*: ``form_frames``, V_t capped and floored), checked by the read's own ``check_timing`` and
+    timing (T*: ``form_frames``, V_t capped and floored), checked by the read's own ``check_timing`` (its R and R+P checks;
+    the report-only forms' are ignored) and
     ``timing_floor_cap_read.check_bundle``; its words must be the plan's (``plan_text``: the read's ``selection``), with no
     spelled word. The base form R (candidate v3's words and frames) must be the timing floor and cap read's ``B+F+Vt*``
     (``timing_floor_cap_read.timing_record``). Text only: the same in every draw."""
@@ -1816,7 +1853,9 @@ def mpack_form(bundle: dict, config: dict, text: str, plan: dict) -> dict:
     TFC.check_bundle(dict(fractions=bundle["fractions"]))
     b, res = read_views(bundle)
     rec = MPR.timing_record(text, res, b, m["base_timing"])
-    misses = MPR.check_timing(rec)
+    # R and R+P only: the read's report-only forms (R+P+C, R+P+S) are computed by its timing_record but never refuse R+P
+    report_only = tuple(f"{f}: " for f in MPR.FORMS if f not in (MPR.BASE, MPR.ARM))
+    misses = [x for x in MPR.check_timing(rec) if not x.startswith(report_only)]
     if misses:
         raise SystemExit(f"the meaning pack read's timing check fails on this sentence: {misses[0]}")
     arm, base = rec["forms"][MPR.ARM], rec["forms"][MPR.BASE]

@@ -1,0 +1,22 @@
+{
+ "code_pinned": true,
+ "code_sha256": {
+  "scripts/meaning_pack_read.py": "05151e10d6f6a6dd5dfefecbbd4544a71fc2dd70dd30a535c2cd612645e88735",
+  "signtranslator/generation/compositional.py": "d72bf32423810ceec41893a9de19c2662ce330b70e5aa5be4489b7043613ea7b",
+  "signtranslator/generation/meaning_pack.py": "7a2e0db4b7d0182a2bca4b782b07d0ed33d778f897d8079dfdd007ef3cad1162",
+  "signtranslator/generation/timed_vocabulary.py": "569ce58eb7f029a74916eb9d54dfc29c34b7b75e81154dbe5fba896329240539",
+  "signtranslator/generation/timing_floor_cap.py": "7aecd774e1c5e2cf59a8897fda51d04ed20ffb4b1a7bf9dbb88768bcca71ae3b",
+  "signtranslator/generation/vocabulary_expansion.py": "80151c32b32cb3a67c739e70d9bcde599959870765fc64f269fae8dd0203684d",
+  "signtranslator/planning/meaning_trace.py": "6ac1a7e187b743740754fde02e02ece1101775932e4cfd36a571e070f54437bd"
+ },
+ "differ": [],
+ "golden_rows_sha256": "a9b3e1baad92d64290f3cc85fc1cdc5f81756faa6a68901ccd445042748aa016",
+ "golden_sha256": "33fd4a0416eb3cd643bade00e6cf6f4b5746cc921f64a0cfded44bd8300a40e5",
+ "identical": 1803,
+ "kind": "rc0-candidate-v4-golden-verify",
+ "passed": true,
+ "path": "rc_translate.plan_text + rc_translate.mpack_form on candidate v4's bundle, the texts from meaning_pack_read.load_records",
+ "recomputed_rows_sha256": "a9b3e1baad92d64290f3cc85fc1cdc5f81756faa6a68901ccd445042748aa016",
+ "same_ids": true,
+ "sentences": 1803
+}
