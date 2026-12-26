@@ -462,3 +462,69 @@ def test_v1_and_v2_are_unchanged_beside_v3(t3, capsys):
     _, rec = run(t3, TEXT, "v2", "--config", "rc0-candidate-v2", "--require-switch")
     assert rec["form"] == t3["v2"]["name"] and "timing_floor_cap" not in rec
     assert rec["timed_vocabulary"]["checked_against"] == "timed_vocab_read.compose_at"
+
+
+def test_star_compose_check_refuses_a_core_below_its_floor(t3):
+    """``star_compose_check`` directly: the read's own state and cores pass; the same state with a floor one frame above
+    a plan core is refused (the floor check, independent of the bit-for-bit comparison)."""
+    import scripts.stacked_read as S
+    sid = f"round15-eval-{S.VARIANT}@predicted:0"
+    text = "cut half"
+    out, rec = run(t3, text, "floor-check", "--sample-id", sid)
+    config, _ = rc.load_config(t3["v3path"], allow_candidate=True)
+    bundle = rc.load_bundle(Path(rec["bundle"]["path"]), config)
+    plan = rc.plan_text(bundle, text)
+    star = rc.star_form(bundle, text, plan, rc.timed_form(bundle, text, plan))
+    states, _ = rc.resolve_words(plan["entries"], bundle, config, rc.open_store(spec(t3), t3["tmp"] / "work"),
+                                 t3["tmp"] / "work", missing="generate", device="cpu")
+    state, frame_plan, _ = rc.compose(bundle, config, plan, states, text, sample_id=sid, frames=star["frames"])
+    rc.star_compose_check(bundle, config, states, star, state, frame_plan, sample_id=sid)          # passes
+    raised = dict(star, floor_needs=[c + 1 if k == 0 else n for k, (c, n) in enumerate(zip(star["plan_cores"], star["floor_needs"]))])
+    with pytest.raises(SystemExit, match="one is below its floor"):
+        rc.star_compose_check(bundle, config, states, raised, state, frame_plan, sample_id=sid)
+    moved = dict(star, plan_cores=[c + 1 for c in star["plan_cores"]])
+    with pytest.raises(SystemExit, match="cores are not the read's"):
+        rc.star_compose_check(bundle, config, states, moved, state, frame_plan, sample_id=sid)
+
+
+def test_from_state_rerenders_v3_offline_without_reading_r2_or_either_switch(t3, monkeypatch, capsys):
+    """A plain re-render (``--from-state``) of a v3 state reads no store and neither switch: with no R2 environment and
+    every store opener and switch failing, the default (rc0, candidate v3) re-renders with the official configuration."""
+    import os
+    state, rec0 = run(t3, TEXT, "src")                                        # a v3 state, made with the world's store
+    assert rec0["form"] == "rc0-candidate-v3-test"
+    for k in [k for k in os.environ if k.startswith("R2_")]:
+        monkeypatch.delenv(k)
+
+    def no_store(*a, **k):
+        raise AssertionError("a re-render must not open a store or read a switch")
+    import train_text_to_motion
+    for name in ("open_store", "timed_switch", "tstar_switch", "stacked_switch", "config_switch"):
+        monkeypatch.setattr(rc, name, no_store)
+    monkeypatch.setattr(train_text_to_motion, "make_store", no_store)
+    check = dict(render_settings_sha256="1" * 64)
+    monkeypatch.setattr(rc, "check_avatar", lambda config, blender: dict(check))
+
+    def render(state_path, sha, out_dir, **k):
+        out_dir.mkdir(parents=True, exist_ok=True)
+        (out_dir / "avatar.mp4").write_bytes(b"mp4")
+        return dict(check)
+    monkeypatch.setattr(rc, "render", render)
+    monkeypatch.setattr(rc, "render_summary", lambda v: dict(acceptance=True))
+    video = t3["tmp"] / "rerender" / "v.mp4"
+    capsys.readouterr()
+    rc.main(["translate", "--from-state", str(state), "--out", str(video), "--work-dir", str(t3["tmp"] / "work")])
+    rec = json.loads(video.with_suffix(".json").read_text())
+    assert rec["mode"] == "from_state" and rec["source_state"]["sha256"] == rec0["state"]["sha256"]
+    assert rec["config"]["status"] == "official" and "switch" not in rec["config"] and "fallback" not in rec["config"]
+    assert rec["config"]["rerender"]["requested"] == "rc0" and rec["config"]["rerender"]["requested_name"] == "rc0-candidate-v3-test"
+    assert rec["form"] == "stored state re-rendered (official avatar settings)" and "timing_floor_cap" not in rec
+    assert capsys.readouterr().out.splitlines()[-1].endswith("\tform: stored state re-rendered (official avatar settings)")
+
+
+def test_the_reproduction_check_pins_its_stored_smoke_objects():
+    import scripts.rc0_candidate_v3_check as C
+    report = json.loads((ROOT / "reports" / "rc0_candidate_v3_reproduction.json").read_text())
+    for pin, stored in ((C.SMOKE_ENTRIES, report["smoke_entries"]), (C.SMOKE_DRAW, report["smoke_draw"])):
+        assert isinstance(pin, tuple) and rc._sha(pin[1]) and dict(key=pin[0], sha256=pin[1]) == stored
+    assert report["passed"] is True

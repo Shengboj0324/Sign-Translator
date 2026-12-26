@@ -373,8 +373,9 @@ changes lengths only, and the guard reads the word plan.
 - **Meaning:** unchanged. Guard v1 marks the same 4 of the 10 demo sentences incomplete (v1-03, -07, -08, -09); guard
   v2's verdicts are RC0 demo v2's.
 - **The render checks.** Every render passed the mirror check. Eleven of twelve passed the renderer's acceptance; *tree*
-  did not (its forearm group), and neither did the official configuration's earlier 12-frame render of *tree*, so this
-  comes from the sign's own motion, not from the new length.
+  did not (its forearm group), and neither did the official configuration's earlier 12-frame render of *tree* (stored
+  write-once with its record, state, render folder and `verification.json` under `renders/tree-official-v1/`, `INDEX.json`
+  sha `8ed6ff6f…`), so this comes from the sign's own motion, not from the new length.
 
 These are twelve sentences, a demonstration rather than a measurement. **No Deaf reader has seen these videos**, no
 automatic instrument has read these sentences, and whether the new lengths look natural is unevaluated.

@@ -40,7 +40,7 @@ KIND = "rc0-candidate-v3-reproduction"
 #: the read's smoke entries list and draw shard as its last smoke pod wrote them (every pod's smoke list is byte-identical)
 SMOKE = "acquisition/2026-10-17-v1/youtube-asl-v1/round20/timing-floor-cap-read/smoke/20261225T110830Zp2"
 SMOKE_ENTRIES = (f"{SMOKE}/entries.json", "cec0bf75bb876cbf50ab1f97742d0d25c52490cec1682b92f219c9e2fd4067ec")
-SMOKE_DRAW = f"{SMOKE}/draw201/run-draw201.json"
+SMOKE_DRAW = (f"{SMOKE}/draw201/run-draw201.json", "4aeb53de52b28752959918f1b2589ec9a9fdfd175b220cedafaa9a595837cf00")
 #: RC0 demo sentences checked against the read's code only (no stored record holds them)
 EXTRA = (("demo-tree", "tree"), ("demo-another", "Here's another one."))
 
@@ -75,7 +75,7 @@ def main(argv=None) -> int:
     b = S.bundle(tstore, res)
     TFC.check_bundle(b)
     stored = json.loads(pinned(tstore, *SMOKE_ENTRIES))
-    shard_raw = tstore.get(SMOKE_DRAW)
+    shard_raw = pinned(tstore, *SMOKE_DRAW)
     shard = json.loads(shard_raw)
     read_plan = json.loads(pinned(tstore, rc.TSTAR_PLAN_KEY, rc.TSTAR_PLAN_SHA256))
     if shard.get("entries_sha256") != SMOKE_ENTRIES[1]:
@@ -159,7 +159,7 @@ def main(argv=None) -> int:
     report = dict(kind=KIND, passed=bool(rows and all(views.values()) and all(map(ok, rows)) and all(covered.values())),
                   covered=covered, switch=switch, config=dict(name=config["name"], sha256=rc.canonical_sha256(config)),
                   smoke_entries=dict(key=SMOKE_ENTRIES[0], sha256=SMOKE_ENTRIES[1]),
-                  smoke_draw=dict(key=SMOKE_DRAW, sha256=hashlib.sha256(shard_raw).hexdigest()),
+                  smoke_draw=dict(key=SMOKE_DRAW[0], sha256=SMOKE_DRAW[1]),
                   read_plan=dict(key=rc.TSTAR_PLAN_KEY, sha256=rc.TSTAR_PLAN_SHA256), views_equal=views, sentences=rows,
                   code_digest=__import__("signtranslator.eval.provenance", fromlist=["code_digest"]).code_digest())
     from tok_probes import write_report_once

@@ -118,7 +118,7 @@ meaning was lost.
      percentile of real over predicted length on How2Sign training sentences);
    - **floor:** the sentence is then lengthened until no sign is resampled below 0.365 of its own sign core (the median
      ratio of a sign's continuous duration to its sign-fitted span over ASLLRP training occurrences); when only one sign
-     is selected, it keeps its whole core. The floor overrides the cap.
+     is selected, it keeps its whole core (a design choice, not a fitted constant). The floor overrides the cap.
    The rule reads the text and the pinned plan model only, so it is the same in every draw. "Here's another one." now
    lasts 44 frames instead of 129 (the cap), and "tree" 25 frames instead of 12 (a lone sign at its whole length). The
    form is the timing floor and cap read's, computed by that read's own code: on its seven train smoke sentences (a
@@ -429,9 +429,11 @@ understand it.**
   sign at its whole length ("tree": 12 to 25 frames). It applies to the official signs too, so a sentence whose words did
   not change can get longer ("My brother lives in Chicago.": 42 to 58 frames). It lengthens most of the sentences it
   changes, and the automatic reader scores the slower signs lower (the floor alone, −0.017 on the changed sentences).
-  The constants come from training-data statistics (real lengths against predicted ones, real continuous sign durations
-  against their annotated spans), not from what looks or reads best. Whether the new lengths look natural is
-  **unevaluated**.
+  The cap and floor constants come from training-data statistics (real lengths against predicted ones, real continuous
+  sign durations against their annotated spans), not from what looks or reads best; keeping a lone sign's whole core is a
+  design choice (an isolated sign treated as its citation form), not a fitted constant. Whether the new lengths look
+  natural is **unevaluated**. The 25-frame render of "tree" fails the renderer's forearm acceptance check, as the
+  earlier 12-frame official render also did ([`RC0_DEMO.md`](RC0_DEMO.md), demo v3).
 - **Timing.** Predicted lengths run long on average (1.198×) and miss individual sentences by more.
 - **Avatar.** Retargeting copies bone directions onto the MakeHuman default body, so hand-to-face and hand-to-hand
   contacts aren't preserved. Hands are moved out of the body by at most 15 cm, there's no lip geometry, the face is a

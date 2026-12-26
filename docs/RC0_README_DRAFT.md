@@ -91,18 +91,19 @@ python scripts/rc_translate.py verify --count 260                        # rebui
   sentences the fixes change, the margin rose by +0.111 (lower bound +0.093). The fixes change about one sentence in ten,
   and those sentences carry most of the gain. A modality mapping read on top (+0.0011, lower bound −0.0015) was not
   decided, so it is not included. These are automatic reader scores, not comprehension.
-- **Why RC0 adds the timing floor and cap (2026-12-25).** The timed fixes could stretch a sentence whose official plan is
-  one light sign far beyond any real length ("Here's another one.": 25 to 129 frames), and nothing kept a sign from being
-  squeezed by the predicted length. The floor and cap caps the lengthening at 1.75 times the official length, then
-  lengthens the sentence until no sign is resampled below 0.365 of its own core (a lone sign keeps its whole core). Both
-  constants come from training-data statistics. On 800 more fresh OpenASL sentences × 32 word draws, a declared read
-  compared it with the timed fixes alone: likelihood margin over blank **−0.0034** (95% lower bound −0.0070, against a
-  non-inferiority margin of −0.015: non-inferior; its upper bound is also below zero, so it is slightly lower, **not
-  better**), BLEU −0.005, sentence-specific margin −0.0081 (lower bound −0.0119), word spotting +0.0066 (lower bound
-  +0.0044), raw pooled wrist speed 1.694 → 1.629. Sentences over twice the official length fell from 0.5% to 0.13%; where
-  the cap binds, from 74% to none (largest ratio 7.2 → 1.9), with the cap alone neutral (+0.0005). The cost comes from
-  the floor: the reader scores slower signs lower (the floor alone −0.017 on the 459 sentences the rule changes). These
-  are automatic reader scores, not comprehension or naturalness.
+- **Why RC0 adds the timing floor and cap (2026-12-25).** The timed fixes could stretch a sentence whose official plan
+  is one light sign far beyond any real length ("Here's another one.": 25 to 129 frames), and nothing kept a sign from
+  being squeezed by the predicted length. The floor and cap caps the lengthening at 1.75 times the official length,
+  then lengthens the sentence until no sign is resampled below 0.365 of its own core. Both constants come from
+  training-data statistics; keeping a lone sign's whole core is a design choice, not a fitted constant. On 800 more
+  fresh OpenASL sentences × 32 word draws, a declared read compared it with the timed fixes alone: likelihood margin
+  over blank **−0.0034** (95% lower bound −0.0070, against a non-inferiority margin of −0.015: non-inferior; its upper
+  bound is also below zero, so it is slightly lower, **not better**), BLEU −0.005, sentence-specific margin −0.0081
+  (lower bound −0.0119), word spotting +0.0066 (lower bound +0.0044), raw pooled wrist speed 1.694 → 1.629. Sentences
+  over twice the official length fell from 0.5% to 0.13%; where the cap binds, from 74% to none (largest ratio 7.2 →
+  1.9), with the cap alone neutral (+0.0005). The cost comes from the floor: the reader scores slower signs lower (the
+  floor alone −0.017 on the 459 sentences the rule changes). These are automatic reader scores, not comprehension or
+  naturalness.
 - **Why the untimed fixes were not shipped (2026-12-23).** On 359 fresh FLORES-200 dev sentences × 32 word draws, the stacked
   form (official + finger filter + vocabulary fixes) raised the likelihood margin over blank by **+0.0068** (95% lower
   bound +0.0024, above 0; official +0.047 [0.022, 0.072], stacked +0.054 [0.029, 0.079]) and BLEU by +0.063 (lower
@@ -120,7 +121,8 @@ python scripts/rc_translate.py verify --count 260                        # rebui
 - **Demos.** Eight official-form demo sentences with their contact sheets, ten sentences rendered with the official
   form and the meaning guard (with a labelled, unevaluated face-and-head illustration), and the same ten rendered with
   RC0, paired with the official renders, are in [`docs/RC0_DEMO.md`](RC0_DEMO.md), with a re-render of the same ten
-  (plus "tree" and "Here's another one.") after the timing floor and cap. On those ten, the meaning guard marks 4 of RC0's
+  (plus "tree" and "Here's another one.", a How2Sign training caption used only to illustrate length) after the timing
+  floor and cap. On those ten, the meaning guard marks 4 of RC0's
   outputs incomplete (6 with its version 2), against 6 for the official form; the floor and cap changes lengths, not
   words, so these verdicts are unchanged.
 
@@ -142,8 +144,9 @@ python scripts/rc_translate.py verify --count 260                        # rebui
   How2Sign training text, a maximum of 8.0 times the official length, and 3.6% of the changed sentences more than
   doubled; "Here's another one." went from 25 to 129 frames). The cap now limits the lengthening to 1.75 times the
   official length ("Here's another one.": 44 frames), and only the floor goes further. The floor makes squeezed signs
-  slower, and a lone sign keeps its whole length ("tree": 12 to 25 frames); the automatic reader scores these slower
-  signs slightly lower. Whether any of these lengths looks natural is unevaluated.
+  slower, and a lone sign keeps its whole length ("tree": 12 to 25 frames; that render fails the renderer's forearm
+  acceptance check, as the earlier 12-frame official render also did); the automatic reader scores these slower signs
+  slightly lower. Whether any of these lengths looks natural is unevaluated.
 - **The avatar.** It is a preview rig: contacts aren't preserved, there are no lips, and hair doesn't move.
 - **No Deaf evaluation result exists yet.** The release bar, read only by Deaf raters, hasn't been measured. Nothing
   here shows that a person understands the output.
