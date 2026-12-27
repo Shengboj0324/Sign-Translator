@@ -318,6 +318,22 @@ def flores2m_select(manifest: dict, seed: int = SEED + 4) -> list[dict]:
     return sorted(fs + [neg[i] for i in pick], key=lambda r: r["base"])
 
 
+def flores2m_paths(index: dict, rows: list[dict]) -> dict:
+    """base -> the dataset path of its video (the files carry .MOV, .mov or .mp4); refuses a missing or doubled one."""
+    by = {}
+    for f in index["files"]:
+        path = f["path"]
+        if path.startswith("data/") and Path(path).suffix.lower() in (".mov", ".mp4"):
+            by.setdefault(str(Path(path).with_suffix(""))[len("data/"):], []).append(path)
+    out = {}
+    for r in rows:
+        got = by.get(r["base"], [])
+        if len(got) != 1:
+            raise SystemExit(f"ALERT 2M-Flores {r['base']}: {len(got)} videos")
+        out[r["base"]] = got[0]
+    return out
+
+
 def pack_extracted(rows: list[dict], paths, study_of, prompt_of, name_of, signer_of, out_name: str, tag: str) -> bytes:
     from signtranslator.data_engineering import fingerspelling_features as FF
     from signtranslator.data_engineering import fsboard as FSB
@@ -388,6 +404,8 @@ def cmd_build_flores2m(args) -> int:
     manifest = json.loads(Path(args.manifest).read_text())
     rows = flores2m_select(manifest)
     s3, bucket = r2()
+    index = json.loads(s3.get_object(Bucket=bucket, Key=f"{FLORES2M}INDEX.json")["Body"].read())
+    path_of = flores2m_paths(index, rows)
     work = Path(args.work_dir) / "flores2m"
     (work / "videos").mkdir(parents=True, exist_ok=True)
     out = []
@@ -395,9 +413,10 @@ def cmd_build_flores2m(args) -> int:
         part = rows[c0:c0 + args.chunk]
         vids = []
         for r in part:
-            dst = work / "videos" / (r["base"].replace("/", "_") + ".MOV")
+            path = path_of[r["base"]]
+            dst = work / "videos" / (r["base"].replace("/", "_") + Path(path).suffix)
             if not dst.exists():
-                s3.download_file(bucket, f"{FLORES2M}files/data/{r['base']}.MOV", str(dst))
+                s3.download_file(bucket, f"{FLORES2M}files/{path}", str(dst))
             vids.append(dst)
         got = extract(vids, work / "holistic", workers=args.workers, rotation="auto", target_fps=30.)
         out += got

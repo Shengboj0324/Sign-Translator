@@ -821,3 +821,13 @@ def test_gi_crop_without_the_hand_is_counted_not_scored():
     outs = {V3.gi_crop(corpus, e, spans, np.random.default_rng(s))[1] if not isinstance(
         V3.gi_crop(corpus, e, spans, np.random.default_rng(s)), str) else "no_hand" for s in range(20)}
     assert outs == {"b", "no_hand"}
+
+
+def test_flores2m_paths_resolve_any_video_extension():
+    index = dict(files=[dict(path="data/dev/dev_1_0.MOV"), dict(path="data/dev/dev_2_0.mov"),
+                        dict(path="data/devtest/devtest_3_0.mp4"), dict(path="README.md")])
+    rows = [dict(base="dev/dev_1_0"), dict(base="dev/dev_2_0"), dict(base="devtest/devtest_3_0")]
+    assert S3.flores2m_paths(index, rows) == {"dev/dev_1_0": "data/dev/dev_1_0.MOV", "dev/dev_2_0": "data/dev/dev_2_0.mov",
+                                              "devtest/devtest_3_0": "data/devtest/devtest_3_0.mp4"}
+    with pytest.raises(SystemExit):
+        S3.flores2m_paths(index, [dict(base="dev/dev_9_0")])
