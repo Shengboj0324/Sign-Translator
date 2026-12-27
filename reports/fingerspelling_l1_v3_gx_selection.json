@@ -1,0 +1,76 @@
+{
+ "counts": {
+  "asllvd": 72,
+  "asllvd_per_letter": {
+   "a": 3,
+   "b": 3,
+   "c": 3,
+   "d": 4,
+   "e": 3,
+   "f": 4,
+   "g": 4,
+   "h": 4,
+   "i": 3,
+   "j": 3,
+   "k": 4,
+   "l": 4,
+   "m": 4,
+   "n": 2,
+   "o": 2,
+   "p": 2,
+   "q": 2,
+   "r": 2,
+   "s": 2,
+   "t": 2,
+   "u": 2,
+   "v": 2,
+   "w": 2,
+   "x": 2,
+   "y": 2,
+   "z": 2
+  },
+  "asllvd_signers": 4,
+  "letters_covered": 26,
+  "total": 93,
+  "wlasl": 21,
+  "wlasl_per_letter": {
+   "a": 1,
+   "b": 1,
+   "d": 1,
+   "e": 1,
+   "f": 1,
+   "g": 1,
+   "h": 1,
+   "i": 1,
+   "j": 1,
+   "k": 1,
+   "m": 1,
+   "n": 1,
+   "o": 1,
+   "p": 1,
+   "q": 1,
+   "r": 1,
+   "s": 1,
+   "t": 1,
+   "u": 1,
+   "v": 1,
+   "w": 1
+  },
+  "wlasl_signers": 1
+ },
+ "licences": {
+  "asllvd": "ASLLRP Sign Bank Data Terms of Use: research use only, no redistribution",
+  "wlasl": "WLASL v0.3 (Li et al., WACV 2020): C-UDA 1.0, computational use only; videos remain their sites' property; private store"
+ },
+ "manifests_sha256": {
+  "asllvd": "86df1dfd00df235c7df2b0feaa021e618d9bfc591e13810153683475d9961842",
+  "wlasl": "596027b94b6f9e4bea7cdd59938a18b5b6cfd047ef6162fcab8dd7c154fb15e9"
+ },
+ "rule": {
+  "asllvd": "every record of derived/asllrp-dai2-v1/asllvd-sign-manifest-v1/manifest.json whose gloss.label is exactly one letter A-Z and source.camera == 1; window = source.frames widened by 15 frames each side (clamped to the video), all partitions",
+  "extraction": "our clean extractor (legacy Holistic 0.10.14, complexity 1, video mode, display rotation auto, correct RGB), one clip per read, at most 30 fps",
+  "measure": "top-1: the letters-only reading equals the clip's letter; exactly-one-letter rate; per-letter table (report)",
+  "wlasl": "every record of derived/wlasl-v0.3/manifest-v1/manifest.json whose gloss.label is exactly one letter a-z; the whole video (citation clips carry their own rest)"
+ },
+ "status": "selection fixed from metadata only (2026-12-27); no GX video or landmark opened; never read by any L1"
+}
