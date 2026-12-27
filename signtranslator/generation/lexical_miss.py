@@ -22,7 +22,8 @@ inflection fallback.
    - A token written with a capital letter at a sentence start whose lower-case form is a word of ``proper_nouns``' lexicon
      (``name_lexicon()``: its gazetteer, first names, surnames, brands and the proper-noun homographs such as rob, sue, joy, bill, will,
      mark). This is the lower-case lexicon check for sentence-initial names: "Rob said" keeps "Rob" unsigned.
-2. **Fixed expressions.** Every token of a phrase of ``PHRASES`` ("make sure", "let me know", "let us", "plead guilty", "recall
+2. **Fixed expressions and the passive.** "done" directly after a form of "be" (``AFTER_BE``, ``BE_FORMS``: "was done" is the
+   passive, not FINISH); every token of a phrase of ``PHRASES`` ("make sure", "let me know", "let us", "plead guilty", "recall
    election", "on the other hand", "real estate", ...): the phrase means something its words do not.
 3. **Modal words.** A modal word or an inflection of one ("needs"), and every token of a lexical modal span (``lexical_modal_spans``
    with the trace's clauses: gonna, going to + verb, be able to). The modality mapping M owns these.
@@ -186,6 +187,16 @@ upper hand|went into labor
 """.strip().replace("\n", "|").split("|"))
 
 
+#: a word never mapped right after a form of "be" (directly preceded: "was done", "it's done" is the passive, not FINISH)
+AFTER_BE = frozenset({"done"})
+BE_FORMS = frozenset("""am is are was were be been being 's 're it's that's he's she's what's there's here's we're they're you're i'm
+everything's""".split())
+
+
+def passive_positions(tokens: list[str]) -> set[int]:
+    return {k for k, t in enumerate(tokens) if t in AFTER_BE and k and tokens[k - 1] in BE_FORMS}
+
+
 def phrase_positions(tokens: list[str]) -> set[int]:
     out = set()
     for k in range(len(tokens)):
@@ -268,7 +279,7 @@ def map_misses(rows, text, vocab, *, extra_vocab=None, targets=None, irregular: 
     if names is None or [t["text"] for t in toks] != tokens:
         return rows
     modal = modal_positions(toks)
-    fixed = phrase_positions(tokens)
+    fixed = phrase_positions(tokens) | passive_positions(tokens)
     ok = _allowed(vocab, extra_vocab, targets, stop_words)
     out, at = [], 0
     for r in rows:
@@ -295,4 +306,4 @@ def lexical_statistics(rows) -> dict:
 
 
 __all__ = ["CONCEPT_FILE", "VIAS", "IRREGULAR", "AMBIGUOUS", "MODAL_NEGATION", "PHRASES", "concept_table", "name_like", "modal_positions",
-           "forbidden_target", "phrase_positions", "name_lexicon", "protected_names", "lexical_target", "map_misses", "lexical_statistics"]
+           "forbidden_target", "phrase_positions", "passive_positions", "AFTER_BE", "BE_FORMS", "name_lexicon", "protected_names", "lexical_target", "map_misses", "lexical_statistics"]

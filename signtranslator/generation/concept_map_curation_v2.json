@@ -343,6 +343,12 @@
    "removed": "impress",
    "stage": "in-context review of the top 300 (OpenASL pool outside the read set)",
    "word": "impression"
+  },
+  {
+   "reason": "adjective is not the adverb (real name, real world)",
+   "removed": "really",
+   "stage": "v2.1: coordinator's re-review",
+   "word": "real"
   }
  ],
  "decisions": {
@@ -8637,9 +8643,9 @@
    "reason": "entry means something materially different"
   },
   "real": {
-   "decision": "accept",
-   "entry": "really",
-   "reason": "synonym; one ASL sign covers both"
+   "decision": "reject",
+   "entry": null,
+   "reason": "re-review 2026-12-27 (coordinator): adjective is not the adverb (real name, real world)"
   },
   "realization": {
    "decision": "reject",
@@ -11793,7 +11799,7 @@
   }
  },
  "kind": "concept-map-curation",
- "method": "Four independent reviewers (one per quarter of the candidate list, in word order) decided every candidate word from its candidate line (the word, each option's vocabulary entry and the lexical entries that list the word as its translation, and any own sign) and the rubric only; no reader, recogniser, back-translator or evaluation output and no sentence set was shown. Decisions on 261 ECV variant codes (askix, doctorb) were dropped when the builder learned to exclude them; no other decision was changed. Version 2 (2026-12-27): v1's decisions, then three stages, each recorded in `changes`: removals named by the independent review; every mapping into a modal or negation gloss; and an in-context re-review of the 300 most frequent remaining mappings in the OpenASL caption pool outside the lexical-miss read's 2,400 sentences (text only, same rubric, no reader output).",
+ "method": "Four independent reviewers (one per quarter of the candidate list, in word order) decided every candidate word from its candidate line (the word, each option's vocabulary entry and the lexical entries that list the word as its translation, and any own sign) and the rubric only; no reader, recogniser, back-translator or evaluation output and no sentence set was shown. Decisions on 261 ECV variant codes (askix, doctorb) were dropped when the builder learned to exclude them; no other decision was changed. Version 2 (2026-12-27): v1's decisions, then three stages, each recorded in `changes`: removals named by the independent review; every mapping into a modal or negation gloss; and an in-context re-review of the 300 most frequent remaining mappings in the OpenASL caption pool outside the lexical-miss read's 2,400 sentences (text only, same rubric, no reader output). Version 2.1 (2026-12-27, coordinator's re-review): real removed; \"done\" is not mapped directly after a form of \"be\" (a guard in lexical_miss.py, not a table change); investigation kept and flagged for the signer.",
  "phrases_from_review": [
   "active duty",
   "active shooter",
@@ -11894,5 +11900,6 @@
   "source": "the 300 most frequent mappings (after the named and modal/negation removals) in the OpenASL caption pool outside the lexical-miss read's 2,400 sentences (16,760 captions), up to 4 example captions each; two independent reviewers, 150 each, same rubric; no reader output"
  },
  "rubric": "# Concept-map curation rubric (v1)\n\nContext: an English-to-ASL signing avatar signs each English content word with a sign clip from a fixed vocabulary. For an English word the vocabulary lacks, we consider signing instead a vocabulary sign whose entry in a lexical database (ASL-LEX 2.0, ASL Signbank) lists that English word among the sign's English translations.\n\nEach input line: `word -> ENTRY [evidence] || ENTRY2 [evidence] || OWN SIGN: X,Y`\n- ENTRY (upper case) is the vocabulary sign (its English gloss); [evidence] names the database entries that list `word` as a translation of that sign.\n- Several ENTRY options mean the word is listed under several different signs.\n- OWN SIGN: the database also holds a separate sign named after the word, which the vocabulary lacks (we would substitute an attested translation sign for it).\n\nDecide each word: accept with exactly one ENTRY from its line, or reject.\n\nACCEPT only if signing ENTRY for the word, in the word's most common sense(s) in everyday, news and instructional English, conveys essentially the same meaning to an ASL reader:\n- synonyms, or one ASL sign that covers both English words (ABLE / ABILITY: POSSIBLE; COMMUNITY: CITY; CONFERENCE: MEETING);\n- a close concept rendering of the same referent (VIDEO: MOVIE);\n- a derivational relative of the same concept (ACCOUNTABILITY: RESPONSIBILITY).\n\nREJECT when:\n- the database lists the word only for a narrow, rare, idiomatic or context-specific sense (DRAW: NEEDLE, as in \"draw blood\"; ABSOLUTELY: PROMISE);\n- the ENTRY means something materially different: a specific item for a category or the reverse (ACCESSORY: UMBRELLA), a part for the whole, the opposite polarity, another referent, another person or role;\n- the word is mainly grammatical (function word, auxiliary, discourse marker, interjection) or a proper noun;\n- the word is polysemous and ENTRY carries only a minor sense;\n- several options with balanced senses (pick one only when one sense clearly dominates);\n- in doubt: reject.\n\nJudge from the line and your knowledge of English and ASL only. Do not use any other file.\n",
+ "tag": "v2.1",
  "version": 2
 }

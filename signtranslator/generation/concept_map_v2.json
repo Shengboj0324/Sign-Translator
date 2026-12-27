@@ -342,9 +342,15 @@
    "removed": "impress",
    "stage": "in-context review of the top 300 (OpenASL pool outside the read set)",
    "word": "impression"
+  },
+  {
+   "reason": "adjective is not the adverb (real name, real world)",
+   "removed": "really",
+   "stage": "v2.1: coordinator's re-review",
+   "word": "real"
   }
  ],
- "curation_sha256": "0f17f32061e88808fe5410ec387364a3c7fcc1db87c2c0d45ea46acfc8dec407",
+ "curation_sha256": "9033c64d8b63ab81a3d41dd4f5feb2226efff05081de18c7db0cfd0d5c949c25",
  "entries": {
   "abbreviate": {
    "entry": "summarize",
@@ -14292,24 +14298,6 @@
    "sign": "shave",
    "vocabulary": "official"
   },
-  "real": {
-   "entry": "really",
-   "evidence": {
-    "name": [
-     "asl-lex-2.0:really:EntryID",
-     "asl-lex-2.0:really:LemmaID"
-    ],
-    "translation": [
-     "asl-lex-2.0:TRUE:SignBankEnglishTranslations",
-     "asl-lex-2.0:really:SignBankEnglishTranslations",
-     "asl-signbank-ecv:REAL"
-    ]
-   },
-   "note": "synonym; one ASL sign covers both",
-   "own_sign": [],
-   "sign": "real",
-   "vocabulary": "official"
-  },
   "rebel": {
    "entry": "protest",
    "evidence": {
@@ -18712,6 +18700,7 @@
  },
  "note": "DRAFT lever L: no read declared; the map never replaces a matched token (lexical_miss.py)",
  "rubric": "# Concept-map curation rubric (v1)\n\nContext: an English-to-ASL signing avatar signs each English content word with a sign clip from a fixed vocabulary. For an English word the vocabulary lacks, we consider signing instead a vocabulary sign whose entry in a lexical database (ASL-LEX 2.0, ASL Signbank) lists that English word among the sign's English translations.\n\nEach input line: `word -> ENTRY [evidence] || ENTRY2 [evidence] || OWN SIGN: X,Y`\n- ENTRY (upper case) is the vocabulary sign (its English gloss); [evidence] names the database entries that list `word` as a translation of that sign.\n- Several ENTRY options mean the word is listed under several different signs.\n- OWN SIGN: the database also holds a separate sign named after the word, which the vocabulary lacks (we would substitute an attested translation sign for it).\n\nDecide each word: accept with exactly one ENTRY from its line, or reject.\n\nACCEPT only if signing ENTRY for the word, in the word's most common sense(s) in everyday, news and instructional English, conveys essentially the same meaning to an ASL reader:\n- synonyms, or one ASL sign that covers both English words (ABLE / ABILITY: POSSIBLE; COMMUNITY: CITY; CONFERENCE: MEETING);\n- a close concept rendering of the same referent (VIDEO: MOVIE);\n- a derivational relative of the same concept (ACCOUNTABILITY: RESPONSIBILITY).\n\nREJECT when:\n- the database lists the word only for a narrow, rare, idiomatic or context-specific sense (DRAW: NEEDLE, as in \"draw blood\"; ABSOLUTELY: PROMISE);\n- the ENTRY means something materially different: a specific item for a category or the reverse (ACCESSORY: UMBRELLA), a part for the whole, the opposite polarity, another referent, another person or role;\n- the word is mainly grammatical (function word, auxiliary, discourse marker, interjection) or a proper noun;\n- the word is polysemous and ENTRY carries only a minor sense;\n- several options with balanced senses (pick one only when one sense clearly dominates);\n- in doubt: reject.\n\nJudge from the line and your knowledge of English and ASL only. Do not use any other file.\n",
+ "tag": "v2.1",
  "version": 2,
- "words": 935
+ "words": 934
 }

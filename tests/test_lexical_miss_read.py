@@ -606,3 +606,32 @@ def test_every_job_step_runs_end_to_end_on_a_local_store(tmp_path, monkeypatch, 
 
 def test_the_reads_concept_map_is_the_levers():
     assert (X.ROOT / X.CONCEPT_FILE) == L.CONCEPT_FILE and X.CONCEPT_FILE in X.EXTRA_FILES
+
+
+# ---- re-review 2026-12-27 -----------------------------------------------------------------------------------------------------------
+
+def test_only_the_changed_subset_sentence_specific_guard_failing_blocks_adoption():
+    o = decide(delta=.05, spec=-.05, every=5)                                     # natural sentence-specific about -0.01; changed -0.05
+    checks = o["primary"]["checks"]
+    assert checks["changed_subset_specific"] is False and checks["sentence_specific"] is True and checks["changed_subset"] is True
+    assert all(v for c, v in checks.items() if c != "changed_subset_specific") and not o["adopted"] and not o["primary"]["superior"]
+
+
+def test_the_coverage_precondition_refuses_a_sentence_that_unsigns_a_token():
+    unsigning = prec([0, 2], [0, 1, 3], content=4)                               # more signed overall, but token 2 lost
+    ok = prec([0], [0, 1])
+    with X.bound():
+        out = X.coverage_precondition([unsigning, ok], [unsigning, ok])
+        assert out["natural"]["sentences_unsigning"] == 1 and not out["natural"]["improves"] and not out["passes"]
+        assert out["natural"]["arm_share"] > out["natural"]["base_share"]       # the share alone would have passed
+        with pytest.raises(SystemExit, match="coverage"):
+            X.check_preconditions([unsigning, ok], [unsigning, ok])
+
+
+def test_the_read_passes_gate_admitted_entries_to_l(monkeypatch):
+    monkeypatch.setattr(L, "concept_table", lambda path=None: {"conversation": "communication"})
+    res = dict(RES, admitted={"communication": 1.4}, pack_options=dict(RES["pack_options"], union=dict(RES["pack_options"]["union"],
+                                                                                                         extra_vocab={"communication": 1.4})))
+    for form in (X.ARM, X.FIXED):
+        assert "communication" in X.selection("We had a conversation.", res, form)[1], form
+    assert "communication" not in X.selection("We had a conversation.", res, X.BASE)[1]

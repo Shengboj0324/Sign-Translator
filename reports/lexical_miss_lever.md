@@ -181,13 +181,13 @@ Percentages are shares of all content tokens.
 
 ## 6. Task 3: the declared read for L (planned; NOT declared, NOT launched)
 
-> **Superseded by the draft rule `reports/lexical_miss_rule.md` (2026-12-27), built in `scripts/lexical_miss_read.py`.** After the independent review, the lever uses **concept map v2** (935 words, 57 removed; phrase, name and modal/negation guards; rule section 1). The dry run on R2 gives:
+> **Superseded by the draft rule `reports/lexical_miss_rule.md` (2026-12-27), built in `scripts/lexical_miss_read.py`.** After the independent review, the lever uses **concept map v2.1** (934 words, 58 removed; phrase, passive, name and modal/negation guards; rule section 1). The dry run on R2 gives:
 > - **2,400 natural sentences, at most 3 per video** (2 yields only 1,715): set `91267fa2…`, 870 videos;
-> - L changes 984 of them (41.0%);
+> - L changes 978 of them (40.8%);
 > - the extra cache needs 219 entries;
-> - 3,567 reads per draw.
+> - 3,560 reads per draw.
 >
-> Power on the set's own structure (1,000 × 1,000, `reports/lexical_miss_power.json`): joint pass 0.952 at V's spread, 0.819 at 2 × M. The cost is about $108–135 (worst case $203). The rule's figures govern. The table below is the earlier 300-read scratch estimate, kept for the record. Sections 0–2 above report concept map v1; `reports/vocab_miss_inventory.md` is regenerated with v2.
+> Power on the set's own structure (1,000 × 1,000, `reports/lexical_miss_power.json`): joint pass 0.946 at V's spread, 0.819 at 2 × M. The cost is about $108–135 (worst case $203). The rule's figures govern. The table below is the earlier 300-read scratch estimate, kept for the record. Sections 0–2 above report concept map v1; `reports/vocab_miss_inventory.md` is regenerated with v2.1.
 
 Same design as the meaning pack read (`reports/meaning_pack_rule.md`), on top of RC0 v4.
 

@@ -167,9 +167,9 @@
  },
  "videos_shared_with_read_sets": 841,
  "near_duplicates_any": 7,
- "natural_changed": 984,
- "natural_fixed_changed": 569,
- "changed_subset": 984,
+ "natural_changed": 978,
+ "natural_fixed_changed": 562,
+ "changed_subset": 978,
  "preconditions": {
   "length": {
    "arm": 0.0008,
@@ -181,33 +181,33 @@
   "meaning": {
    "changed_subset": {
     "arm": {
-     "sentences": 984,
+     "sentences": 978,
      "untraced": 0,
-     "critical": 1648,
-     "missing": 347,
-     "uncertain": 785,
-     "complete_share": 0.789442,
-     "incomplete_sentences": 244,
+     "critical": 1641,
+     "missing": 346,
+     "uncertain": 781,
+     "complete_share": 0.789153,
+     "incomplete_sentences": 243,
      "conflicts": 0,
      "by_type": {
       "modality": {
-       "critical": 161,
+       "critical": 160,
        "missing": 24,
        "uncertain": 15
       },
       "named_entity": {
-       "critical": 983,
+       "critical": 979,
        "missing": 159,
-       "uncertain": 765
+       "uncertain": 761
       },
       "negation": {
-       "critical": 138,
+       "critical": 137,
        "missing": 1,
        "uncertain": 1
       },
       "number": {
-       "critical": 288,
-       "missing": 144,
+       "critical": 287,
+       "missing": 143,
        "uncertain": 2
       },
       "question": {
@@ -223,33 +223,33 @@
      }
     },
     "base": {
-     "sentences": 984,
+     "sentences": 978,
      "untraced": 0,
-     "critical": 1648,
-     "missing": 348,
-     "uncertain": 785,
-     "complete_share": 0.788835,
-     "incomplete_sentences": 244,
+     "critical": 1641,
+     "missing": 347,
+     "uncertain": 781,
+     "complete_share": 0.788544,
+     "incomplete_sentences": 243,
      "conflicts": 0,
      "by_type": {
       "modality": {
-       "critical": 161,
+       "critical": 160,
        "missing": 24,
        "uncertain": 15
       },
       "named_entity": {
-       "critical": 983,
+       "critical": 979,
        "missing": 159,
-       "uncertain": 765
+       "uncertain": 761
       },
       "negation": {
-       "critical": 138,
+       "critical": 137,
        "missing": 1,
        "uncertain": 1
       },
       "number": {
-       "critical": 288,
-       "missing": 144,
+       "critical": 287,
+       "missing": 143,
        "uncertain": 2
       },
       "question": {
@@ -373,16 +373,16 @@
    "natural": {
     "content": 17955,
     "base_share": 0.533166,
-    "arm_share": 0.612977,
-    "fixed_share": 0.571261,
+    "arm_share": 0.612364,
+    "fixed_share": 0.570649,
     "sentences_unsigning": 0,
     "improves": true
    },
    "changed_subset": {
-    "content": 9168,
-    "base_share": 0.47873,
-    "arm_share": 0.635035,
-    "fixed_share": 0.553338,
+    "content": 9106,
+    "base_share": 0.478146,
+    "arm_share": 0.634307,
+    "fixed_share": 0.552054,
     "sentences_unsigning": 0,
     "improves": true
    },
@@ -402,23 +402,23 @@
  "predicted_wrist_raw_pooled": -0.0095,
  "signs_per_sentence": {
   "R+P": 6.558,
-  "R+P+L": 7.155,
-  "R+P+Lf": 6.843
+  "R+P+L": 7.15,
+  "R+P+Lf": 6.838
  },
  "frames_mean": {
   "R+P": 132.99,
-  "R+P+L": 148.9,
-  "R+P+Lf": 140.58
+  "R+P+L": 148.8,
+  "R+P+Lf": 140.48
  },
  "entries": 1159,
  "extra": 219,
  "letters_needed": [],
  "reads_per_draw": {
   "R+P": 2400,
-  "R+P+L": 984,
-  "R+P+Lf": 183
+  "R+P+L": 978,
+  "R+P+Lf": 182
  },
- "reads_total": 3567,
+ "reads_total": 3560,
  "timing_misses": 0,
  "official_order_dropped": 4,
  "structure": {
@@ -3147,11 +3147,11 @@
    0,
    1,
    0,
-   1,
    0,
    0,
    0,
    0,
+   0,
    1,
    0,
    0,
@@ -3536,7 +3536,7 @@
    0,
    1,
    0,
-   1,
+   0,
    1,
    0,
    0,
@@ -3699,7 +3699,7 @@
    1,
    0,
    1,
-   1,
+   0,
    0,
    1,
    0,
@@ -3819,7 +3819,7 @@
    0,
    0,
    1,
-   1,
+   0,
    1,
    0,
    0,
@@ -4003,7 +4003,7 @@
    0,
    0,
    0,
-   1,
+   0,
    1,
    0,
    1,
@@ -4803,7 +4803,7 @@
    0,
    0,
    0,
-   1,
+   0,
    0,
    0,
    0,
@@ -5235,7 +5235,7 @@
    "2": 58,
    "3": 736
   },
-  "changed_subset": 623
+  "changed_subset": 621
  },
  "disjoint_all_zero": true,
  "stacked_caches_complete": 32,

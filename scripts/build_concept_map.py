@@ -253,7 +253,8 @@ def run_table(args) -> int:
         raise SystemExit(f"the curation names candidates {cur.get('candidates_sha256')}, not {sha256(craw)}")
     entries = table(cands, cur)
     version = int(cur.get("version", 1))
-    payload = dict(kind=KIND, version=version, candidates_sha256=sha256(craw), curation_sha256=sha256(Path(args.curation).read_bytes()),
+    tag = cur.get("tag") or f"v{version}"
+    payload = dict(kind=KIND, version=version, tag=tag, candidates_sha256=sha256(craw), curation_sha256=sha256(Path(args.curation).read_bytes()),
                    inputs=cands["inputs"], licences=cands["licences"], rubric=cur["rubric"], words=len(entries), entries=entries,
                    note="DRAFT lever L: no read declared; the map never replaces a matched token (lexical_miss.py)",
                    **({"changes": cur["changes"]} if "changes" in cur else {}))

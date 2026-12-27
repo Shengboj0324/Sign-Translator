@@ -1,8 +1,8 @@
 {
  "checked_sentences": 1631,
- "code_digest": "67442a2d90508e67573aee92b39bf3016104c24f55ff489df10c1e960f76fe78",
- "concept_map_sha256": "8b7a94e25d2d8ee06ff340b8004c7ab2f4708da819e82144a48d9eee56687d7f",
- "concept_words": 935,
+ "code_digest": "3d081aeb7b8290e024b1916309b2d29f16d147ee7f9646772a00af05690ddf86",
+ "concept_map_sha256": "15e91012809eb3cb283424a09c89d414a66170a49ea1c1fccf858a5bf3bc823d",
+ "concept_words": 934,
  "coverage": {
   "changed": {
    "R+P": {
@@ -10,26 +10,26 @@
     "signed": 4038
    },
    "R+P+L (any)": {
-    "changed_share": 0.4404,
-    "concept_rows": 427,
-    "dropped_closed_share": 0.1688,
-    "gain_points": 7.31,
+    "changed_share": 0.438,
+    "concept_rows": 424,
+    "dropped_closed_share": 0.1678,
+    "gain_points": 7.27,
     "irregular_rows": 94,
-    "sentences_changed": 366,
-    "share": 0.6399,
-    "signed": 4559,
+    "sentences_changed": 364,
+    "share": 0.6394,
+    "signed": 4556,
     "signs_added_per_changed": 1.423
    },
    "R+P+L (fix)": {
-    "changed_share": 0.219,
-    "concept_rows": 185,
-    "dropped_closed_share": 0.0696,
-    "gain_points": 3.02,
+    "changed_share": 0.2154,
+    "concept_rows": 182,
+    "dropped_closed_share": 0.0687,
+    "gain_points": 2.98,
     "irregular_rows": 30,
-    "sentences_changed": 182,
-    "share": 0.5969,
-    "signed": 4253,
-    "signs_added_per_changed": 1.181
+    "sentences_changed": 179,
+    "share": 0.5965,
+    "signed": 4250,
+    "signs_added_per_changed": 1.184
    },
    "content_tokens": 7125,
    "sentences": 831
@@ -40,26 +40,26 @@
     "signed": 90439
    },
    "R+P+L (any)": {
-    "changed_share": 0.2866,
-    "concept_rows": 5376,
-    "dropped_closed_share": 0.1333,
-    "gain_points": 4.83,
+    "changed_share": 0.28,
+    "concept_rows": 5188,
+    "dropped_closed_share": 0.1296,
+    "gain_points": 4.7,
     "irregular_rows": 1484,
-    "sentences_changed": 5141,
-    "share": 0.6857,
-    "signed": 97299,
-    "signs_added_per_changed": 1.334
+    "sentences_changed": 5023,
+    "share": 0.6844,
+    "signed": 97111,
+    "signs_added_per_changed": 1.328
    },
    "R+P+L (fix)": {
-    "changed_share": 0.1842,
-    "concept_rows": 3012,
-    "dropped_closed_share": 0.0777,
-    "gain_points": 2.82,
+    "changed_share": 0.1766,
+    "concept_rows": 2824,
+    "dropped_closed_share": 0.074,
+    "gain_points": 2.68,
     "irregular_rows": 986,
-    "sentences_changed": 3304,
-    "share": 0.6655,
-    "signed": 94437,
-    "signs_added_per_changed": 1.21
+    "sentences_changed": 3168,
+    "share": 0.6642,
+    "signed": 94249,
+    "signs_added_per_changed": 1.203
    },
    "content_tokens": 141901,
    "sentences": 17938
@@ -70,26 +70,26 @@
     "signed": 3296
    },
    "R+P+L (any)": {
-    "changed_share": 0.4462,
-    "concept_rows": 406,
-    "dropped_closed_share": 0.1818,
-    "gain_points": 8.53,
+    "changed_share": 0.445,
+    "concept_rows": 405,
+    "dropped_closed_share": 0.1814,
+    "gain_points": 8.52,
     "irregular_rows": 124,
-    "sentences_changed": 357,
-    "share": 0.6159,
-    "signed": 3826,
-    "signs_added_per_changed": 1.485
+    "sentences_changed": 356,
+    "share": 0.6157,
+    "signed": 3825,
+    "signs_added_per_changed": 1.486
    },
    "R+P+L (fix)": {
-    "changed_share": 0.2412,
-    "concept_rows": 166,
-    "dropped_closed_share": 0.0802,
-    "gain_points": 3.77,
+    "changed_share": 0.24,
+    "concept_rows": 165,
+    "dropped_closed_share": 0.0799,
+    "gain_points": 3.75,
     "irregular_rows": 68,
-    "sentences_changed": 193,
-    "share": 0.5683,
-    "signed": 3530,
-    "signs_added_per_changed": 1.212
+    "sentences_changed": 192,
+    "share": 0.5681,
+    "signed": 3529,
+    "signs_added_per_changed": 1.214
    },
    "content_tokens": 6212,
    "sentences": 800
@@ -538,15 +538,15 @@
     },
     "ii_generator_ungated": {
      "classes": {
-      "adj": 30,
+      "adj": 31,
       "adv": 10,
       "noun": 184,
       "other": 11,
-      "verb": 154
+      "verb": 156
      },
-     "lemmas": 151,
-     "share_of_dropped": 0.126,
-     "tokens": 389,
+     "lemmas": 153,
+     "share_of_dropped": 0.127,
+     "tokens": 392,
      "top": [
       [
        "video",
@@ -825,12 +825,12 @@
     },
     "iv_concept": {
      "classes": {
-      "adj": 77,
+      "adj": 76,
       "adv": 13,
       "noun": 251,
-      "verb": 86
+      "verb": 84
      },
-     "lemmas": 162,
+     "lemmas": 161,
      "mappings": [
       [
        "information>inform",
@@ -934,8 +934,8 @@
       ]
      ],
      "outside_fix_targets": 242,
-     "share_of_dropped": 0.1383,
-     "tokens": 427,
+     "share_of_dropped": 0.1374,
+     "tokens": 424,
      "top": [
       [
        "provide",
@@ -1838,15 +1838,15 @@
     },
     "ii_generator_ungated": {
      "classes": {
-      "adj": 719,
+      "adj": 829,
       "adv": 361,
       "noun": 5258,
       "other": 904,
-      "verb": 2688
+      "verb": 2766
      },
      "lemmas": 870,
-     "share_of_dropped": 0.193,
-     "tokens": 9930,
+     "share_of_dropped": 0.1966,
+     "tokens": 10118,
      "top": [
       [
        "call",
@@ -1914,6 +1914,11 @@
        109
       ],
       [
+       "real",
+       115,
+       105
+      ],
+      [
        "mix",
        108,
        99
@@ -1944,6 +1949,11 @@
        81
       ],
       [
+       "do",
+       82,
+       81
+      ],
+      [
        "fill",
        79,
        73
@@ -1962,16 +1972,6 @@
        "slide",
        77,
        66
-      ],
-      [
-       "track",
-       76,
-       61
-      ],
-      [
-       "tight",
-       75,
-       68
       ]
      ]
     },
@@ -2125,34 +2125,30 @@
     },
     "iv_concept": {
      "classes": {
-      "adj": 1212,
+      "adj": 1102,
       "adv": 360,
       "name": 13,
       "noun": 2236,
       "other": 530,
-      "verb": 1025
+      "verb": 947
      },
-     "lemmas": 577,
+     "lemmas": 576,
      "mappings": [
       [
        "hand>hands",
        313
       ],
       [
-       "done>finish",
-       178
-      ],
-      [
        "let>allow",
        133
       ],
       [
-       "real>really",
-       110
-      ],
-      [
        "already>finish",
        107
+      ],
+      [
+       "done>finish",
+       100
       ],
       [
        "example>show",
@@ -2233,21 +2229,20 @@
       [
        "breath>breathe",
        41
+      ],
+      [
+       "entire>all",
+       40
       ]
      ],
      "outside_fix_targets": 2364,
-     "share_of_dropped": 0.1045,
-     "tokens": 5376,
+     "share_of_dropped": 0.1008,
+     "tokens": 5188,
      "top": [
       [
        "hand",
        332,
        293
-      ],
-      [
-       "do",
-       178,
-       172
       ],
       [
        "let",
@@ -2260,11 +2255,6 @@
        104
       ],
       [
-       "real",
-       110,
-       100
-      ],
-      [
        "already",
        107,
        105
@@ -2273,6 +2263,11 @@
        "example",
        101,
        99
+      ],
+      [
+       "do",
+       100,
+       97
       ],
       [
        "particular",
@@ -2363,6 +2358,11 @@
        "demonstrate",
        42,
        42
+      ],
+      [
+       "safety",
+       42,
+       39
       ]
      ]
     },
@@ -3141,11 +3141,11 @@
       "adv": 15,
       "noun": 186,
       "other": 14,
-      "verb": 135
+      "verb": 136
      },
-     "lemmas": 182,
-     "share_of_dropped": 0.1269,
-     "tokens": 370,
+     "lemmas": 183,
+     "share_of_dropped": 0.1272,
+     "tokens": 371,
      "top": [
       [
        "video",
@@ -3427,7 +3427,7 @@
       "adj": 68,
       "adv": 15,
       "noun": 228,
-      "verb": 95
+      "verb": 94
      },
      "lemmas": 171,
      "mappings": [
@@ -3504,10 +3504,6 @@
        4
       ],
       [
-       "done>finish",
-       4
-      ],
-      [
        "medical>medicine",
        4
       ],
@@ -3530,11 +3526,15 @@
       [
        "discussion>discuss",
        3
+      ],
+      [
+       "religious>religion",
+       3
       ]
      ],
      "outside_fix_targets": 240,
-     "share_of_dropped": 0.1392,
-     "tokens": 406,
+     "share_of_dropped": 0.1389,
+     "tokens": 405,
      "top": [
       [
        "information",
@@ -3652,12 +3652,12 @@
        4
       ],
       [
-       "do",
+       "election",
        4,
        4
       ],
       [
-       "election",
+       "medical",
        4,
        4
       ]

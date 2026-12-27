@@ -345,3 +345,44 @@ def test_concept_map_v2_is_its_curation_applied_and_holds_no_forbidden_target():
     bad = dict(cur, decisions=dict(cur["decisions"], unable=dict(decision="accept", entry="cannot")))
     with pytest.raises(SystemExit, match="modal or negation"):
         BCM.table(cands, bad)
+
+
+# ---- re-review 2026-12-27 (v2.1) ---------------------------------------------------------------------------------------------------
+
+def test_a_capitalised_non_gazetteer_word_mid_sentence_is_left_unmapped():
+    vocab = dict(VOCAB, sick=1.0, center=1.0, control=1.0)
+    table = dict(TABLE, disease="sick")
+    rows = mapped("The Centers for Disease Control said it.", vocab=vocab, table=table)
+    assert next(r for r in rows if r["tokens"] == ["disease"])["kind"] == "unmatched"
+    assert "disease" not in L.name_lexicon()                               # protected by name_like alone
+    rows = mapped("The disease spread.", vocab=vocab, table=table)
+    assert next(r for r in rows if r["tokens"] == ["disease"]).get("via") == "concept"
+
+
+def test_gate_admitted_entries_are_reached_through_the_committed_map():
+    vocab = {k: v for k, v in VOCAB.items()}
+    admitted = {"communication": 1.4, "certificate": 1.3}
+    for text, word, entry in (("We had a conversation today.", "conversation", "communication"), ("She is certified now.", "certified", "certificate")):
+        rows = L.map_misses(selection_details(text, vocab), text, vocab, extra_vocab=admitted, targets=frozenset())
+        r = next(x for x in rows if x["tokens"] == [word])
+        assert (r["entry"], r["via"], r["kind"]) == (entry, "concept", "fallback"), text
+        rows = L.map_misses(selection_details(text, vocab), text, vocab, extra_vocab=None, targets=frozenset())
+        assert next(x for x in rows if x["tokens"] == [word])["kind"] == "unmatched"          # not admitted, no target: unmapped
+
+
+def test_done_after_a_form_of_be_is_the_passive_and_stays_unmapped():
+    vocab = dict(VOCAB, finish=1.0)
+    table = dict(TABLE, done="finish")
+    for text in ("The work was done.", "It is done.", "It's done now.", "They were done quickly.", "It has been done."):
+        rows = mapped(text, vocab=vocab, table=table)
+        assert next(r for r in rows if r["tokens"] == ["done"])["kind"] == "unmatched", text
+    rows = mapped("Once we are almost done we go.", vocab=vocab, table=table)       # not directly after "be": mapped
+    assert next(r for r in rows if r["tokens"] == ["done"]).get("via") == "concept"
+    rows = mapped("Done, we go home.", vocab=vocab, table=table)
+    assert next(r for r in rows if r["tokens"] == ["done"]).get("via") == "concept"
+
+
+def test_concept_map_v2_1_drops_real_and_keeps_investigation():
+    t = L.concept_table()
+    data = json.loads(L.CONCEPT_FILE.read_text())
+    assert data["tag"] == "v2.1" and "real" not in t and t["investigation"] == "research" and t["done"] == "finish"

@@ -10,7 +10,7 @@ The job refuses a declared read unless the file passes `lexical_miss_read.check_
 Eval only: nothing trains. The only generation is the word cache of the 219 entries the stacked read's and the timed read's stored caches do not hold. It uses the official recipe at the same draws and seeds.
 
 Code:
-- `signtranslator/generation/lexical_miss.py`: the lever, `map_misses`, the irregular table, its guards, and `concept_map_v2.json` (v1 kept for provenance);
+- `signtranslator/generation/lexical_miss.py`: the lever, `map_misses`, the irregular table, its guards, and `concept_map_v2.json` (tag v2.1; v1 kept for provenance);
 - `scripts/lexical_miss_read.py`: the read;
 - `runpod/fleet/lexical_miss_read.sh`: the job;
 - tests: `tests/test_lexical_miss.py`, `tests/test_lexical_miss_read.py`.
@@ -29,27 +29,31 @@ Lever L signs them with the existing clips (`reports/lexical_miss_lever.md`). A 
 
 `lexical_miss.map_misses` runs after RC0 v4's selection. It replaces only rows that are unmatched, single-token and carry no `via`, so no sign RC0 v4 plans changes (a property test over random texts, and mutation tests, check this). Each mapping is one of:
 - **an irregular lemma:** a fixed table of 189 forms;
-- **a concept-map entry** of **concept map v2: 935 words** (`concept_map_v2.json`; v1, 992 words, kept for provenance). Each is listed as an English translation of the target sign by ASL-LEX 2.0 or the ASL Signbank, and curated under a fixed rubric.
+- **a concept-map entry** of **concept map v2.1: 934 words** (`concept_map_v2.json`, tag v2.1; v1, 992 words, kept for provenance). Each is listed as an English translation of the target sign by ASL-LEX 2.0 or the ASL Signbank, and curated under a fixed rubric.
 
-**v2's curation** (`concept_map_curation_v2.json`, every change recorded in `changes`) applies three stages after v1's decisions:
+**v2.1's curation** (`concept_map_curation_v2.json`, every change recorded in `changes`) applies four stages after v1's decisions:
 1. **18 removals named by the independent review.** Wrong in the news sense: plead, recall, network, criticize, stimulus, intelligence, explosion, earphones. Borderline: video, injure, injury, task, winner, hop, burn, seat, submit, brief.
 2. **11 mappings into a modal or negation gloss:** unable, necessary, need, probably, perhaps, someday, clueless, ignorance, ignorant, nil, zilch.
 3. **28 removals by an in-context re-review.** The 300 most frequent remaining mappings were re-reviewed in the OpenASL caption pool outside this read's 2,400 sentences: 16,760 captions, up to 4 examples each, two independent reviewers, the same rubric, text only, no reader output. Among them: recognize, consider, film, moment, remain, private, significant, target, heat, package, neighborhood, academic, technical, selection, production, giant.
 
-That is **57 removals in all, 935 words remain.**
+4. **v2.1, the coordinator's re-review:** real (REALLY: the adjective "real name", "real world" is not the adverb). investigation (RESEARCH) is kept and flagged on the signer sheet.
+
+That is **58 removals in all, 934 words remain.**
 
 **Never mapped** (exact rules; `lexical_miss.py`, each tested):
 1. **Names.** A token is left unmapped if any of these holds:
    - it is written with a capital letter, is not "I", and does not start a sentence (a sentence starts at the first token or after `. ! ? : ;` or a quotation mark). This rule is off for a text where most words of two letters or more are written all in capitals;
    - it lies in any entity `planning.proper_nouns.detect` finds on `meaning_trace.tokens_of(text)`: a speaker label, a capitalised run, a gazetteer word or phrase in any position and any case, or a name after a title;
    - it is written with a capital letter and its lower-case form is a word of `proper_nouns`' lexicon. That lexicon (`name_lexicon()`) holds the gazetteer, first names, surnames, brands and the proper-noun homographs such as rob, sue, joy, bill, will, mark. This is the lexicon check that keeps sentence-initial names unsigned ("Rob said": ROB is not STEAL).
-2. **Fixed expressions.** No token of a phrase in `PHRASES` (140 phrases) is mapped. The list includes:
+2. **Fixed expressions and the passive.** "done" directly after a form of "be" (`BE_FORMS`: am, is, are, was, were, be, been, being, and contractions such as it's, that's, we're) is never mapped: "was done" is the passive, not FINISH. No token of a phrase in `PHRASES` (140 phrases) is mapped. The list includes:
    - from the review: make sure, let me know, let's, let us, plead guilty, pleaded guilty, recall election;
    - from the in-context review and ours: on the other hand, real estate, as a whole, well done, take place, thanks to, take advantage, significant other, time zone, rush hour, and others.
 3. **Modal words.** A modal word, an inflection of one ("needs"), and every token of a lexical modal span (`lexical_modal_spans` with the trace's clauses: gonna, going to + verb, be able to). The modality mapping owns these.
 4. **Ambiguous forms:** left, bit, lay, ground, bound, wound, rose, bore, lives, leaves, shot, drunk, people, spat.
 5. **Stop words.**
 6. **No modal or negation sign is added.** No target whose gloss holds a modal or negation word (`MODAL_NEGATION`: can, cannot, could, will, would, shall, should, must, may, might, maybe, perhaps, future, need, ought, gotta, gonna, not, no, never, none, nothing, nobody, neither, nor, or any n't). The table builder also refuses such an entry from v2 on.
+
+**Known limitation: split phrases.** A phrase is matched only as a contiguous run of tokens. "let X know" with any X other than me, us, them, him, her or you ("let the team know") is not caught, so its "let" may still map to ALLOW. The same holds for any phrase split by an inserted word ("make very sure", "was already done").
 
 If the meaning trace cannot tokenise a text, or its tokens do not line up with `normalise`, nothing is mapped in that text.
 
@@ -83,7 +87,7 @@ Both are read with their pinned bytes (`rc_translate`'s pins), each of its kind,
 
 - Composed by the stacked read's engine at each form's frames, with finger filter E (5 Hz, 4th order) and core margin 0.1 s.
 - No NMM layer and no meaning guard on the motion.
-- R+P+Lf is read only where its state is no earlier form's, and copied (`copied_from`) elsewhere. In the dry run it is read on 183 of 2,400 sentences.
+- R+P+Lf is read only where its state is no earlier form's, and copied (`copied_from`) elsewhere. In the dry run it is read on 182 of 2,400 sentences.
 
 ## 4. Sentences: one natural stratum of 2,400 fresh OpenASL captions (fresh captions, not fresh videos)
 
@@ -133,7 +137,7 @@ Both are read with their pinned bytes (`rc_translate`'s pins), each of its kind,
 
 No caption is shared, but the signers, topics and recording conditions of a video recur across reads. **Near-duplicates:** 7 captions of the set are one token away (one token substituted, inserted or deleted, texts of 4 tokens or more) from a caption of a read set: timed 2 + 1, T* 1 + 1, meaning pack 2. The independent review counted 4 under its own definition. They are kept and reported: the draw was fixed before they were counted, and the instrument reads each sentence fresh.
 
-**The changed subset** is the natural sentences whose R+P+L words are not R+P's: **984 of 2,400 (41.0%)**, from 623 videos, text only.
+**The changed subset** is the natural sentences whose R+P+L words are not R+P's: **978 of 2,400 (40.8%)**, from 621 videos, text only.
 
 **Limits, stated before any read:**
 - captions are translations of ASL, out of How2Sign's domain;
@@ -156,7 +160,7 @@ No caption is shared, but the signers, topics and recording conditions of a vide
 **Primary (P1), the natural set (2,400).** Likelihood margin over blank, R+P+L minus R+P, paired per draw and sentence. Non-inferiority: the one-sided 97.5% lower bound must be above **−0.015 nats**.
 
 **Guards (all required):**
-- **Changed subset, margin** (the 984 sentences L changes): lower bound above **−0.03 nats**.
+- **Changed subset, margin** (the 978 sentences L changes): lower bound above **−0.03 nats**.
 - **Changed subset, sentence-specific margin** (own − deranged, R+P+L minus R+P, same sentences): lower bound above **−0.03 nats**.
 - **Sentence-specific margin** (natural): lower bound above **−0.015 nats**.
 - **Spotting** (natural): own-word recall minus next-sentence recall, 95% lower bound above **−0.02**.
@@ -167,12 +171,12 @@ No caption is shared, but the signers, topics and recording conditions of a vide
 
 | Precondition | Rule | Dry run |
 |---|---|---|
-| **Coverage** | R+P+L signs a larger share of reference content tokens than R+P on the natural set and on the changed subset, and unsigns none on any sentence | natural 53.32% → **61.30%** (R+P+Lf 57.13%), 17,955 tokens; changed subset 47.87% → 63.50%; 0 sentences unsigning |
+| **Coverage** | R+P+L signs a larger share of reference content tokens than R+P on the natural set and on the changed subset, and unsigns none on any sentence | natural 53.32% → **61.24%** (R+P+Lf 57.06%), 17,955 tokens; changed subset 47.81% → 63.43%; 0 sentences unsigning |
 | **Meaning** | meaning guard v2: R+P+L's critical-item completeness not lower than R+P's, and no sentence losing a critical item R+P carries or adding a conflict, on both | natural 77.63% → 77.66%; changed subset passes; 0 regressed |
 | **Length** | the natural set's share over 2× the official frames at most R+P's + 1 point | 0.08% and 0.08% |
 
 - Unlike the meaning pack read, no rise in completeness is required: L maps no modal, negation, number or name.
-- **Text-only figures** (dry run, T*): mean signs per sentence 6.56 → 7.16 (R+P+Lf 6.84); mean frames 133.0 → 148.9. Natural density 1.1827 → 1.1750 entries per second, so W5's slope predicts **−0.010** shoulder widths per second (raw pooled). T* times added signs at the official scale, so density does not rise.
+- **Text-only figures** (dry run, T*): mean signs per sentence 6.56 → 7.15 (R+P+Lf 6.84); mean frames 133.0 → 148.8. Natural density 1.1827 → 1.1750 entries per second, so W5's slope predicts **−0.010** shoulder widths per second (raw pooled). T* times added signs at the official scale, so density does not rise.
 
 **Adoption.**
 - **If P1 and every guard pass:** L may join RC0 candidate v4. A configuration that switches it on (RC0 candidate v5) must cite this verdict and needs its own review.
@@ -218,7 +222,7 @@ No caption is shared, but the signers, topics and recording conditions of a vide
 
 **The model:** the meaning pack read's planning model (sentence effects with 20% shared within a video; draw SD 0.0157; decided as the verdict decides; 10,000-resample bounds approximated by 1,000), run on **this set's own structure** (`lexical_miss_read.simulate_structure`). Its inputs are in `reports/lexical_miss_dry_run.json` under `structure`:
 - the 2,400 sentences' 870 video clusters, up to 3 per video (736 videos hold 3);
-- the 984 changed sentences (concept map v2).
+- the 978 changed sentences (concept map v2.1).
 
 The changed subset is those same sentences with the same effects. An unchanged sentence's difference is exactly 0.
 
@@ -230,13 +234,13 @@ The changed subset is those same sentences with the same effects. An unchanged s
 
 | Spread | P1 | changed-subset margin guard | changed-subset sentence-specific guard | **joint** | joint at truth −0.01 | joint at truth −0.03 |
 |---|---:|---:|---:|---:|---:|---:|
-| V (0.195) | 0.999 | 0.988 | 0.960 | **0.952** | 0.787 | 0.028 |
-| **2 × M (0.245)** | 0.988 | 0.925 | 0.856 | **0.819** | 0.587 | 0.027 |
-| 1.5 × V (0.293) | 0.941 | 0.836 | 0.733 | **0.674** | 0.446 | 0.029 |
+| V (0.195) | 0.999 | 0.985 | 0.956 | **0.946** | 0.775 | 0.030 |
+| **2 × M (0.245)** | 0.988 | 0.921 | 0.855 | **0.819** | 0.599 | 0.028 |
+| 1.5 × V (0.293) | 0.941 | 0.825 | 0.725 | **0.672** | 0.454 | 0.027 |
 
 - **At the meaning pack read's stress, 2,400 passes a harmless L with probability 0.819**, against that read's 0.806.
-- The changed subset shrank from 1,101 to 984 sentences with concept map v2, so these figures are slightly below the v1 figures.
-- **Level.** At truth −0.03 on every changed sentence (the changed guard's margin), the joint pass is 0.027–0.029. The changed bound misses the truth in 2.7–2.9% of reads, against the nominal 2.5%. That is **within simulation error**: the binomial SE at 1,000 reads is about 0.5 points.
+- The changed subset shrank from 1,101 (v1) to 978 sentences with concept map v2.1, so these figures are slightly below the v1 figures.
+- **Level.** At truth −0.03 on every changed sentence (the changed guard's margin), the joint pass is 0.027–0.030. The changed bound misses the truth in 2.7–3.0% of reads, against the nominal 2.5%. That is **within simulation error**: the binomial SE at 1,000 reads is about 0.5 points.
 - **The size curve** under the meaning pack read's planned clustering (at most 2 per video, 67 videos per 100 sentences, changed share 46.95%) is kept in `reports/lexical_miss_power_sizes.json`. Joint at V / 2 × M: 1,600: 0.867 / 0.652; 2,000: 0.940 / 0.767; 2,400: 0.963 / 0.831. The set's own structure reads higher at 2,400, because P1 and the changed guard share the same sentences' effects.
 - **Not simulated:**
   - the natural sentence-specific, spotting and BLEU guards (they passed the timed read's comparison of the same kind of word change);
@@ -259,8 +263,8 @@ The changed subset is those same sentences with the same effects. An unchanged s
 | Item | Estimate |
 |---|---|
 | Extra cache per draw | 219 entries × 16 = 3,504 samples at 2,892 per L40S-hour: 1.21 h |
-| Reads per draw | 3,567 sentence-form reads (R+P 2,400, R+P+L 984, R+P+Lf 183) at the stacked read's measured 1.8–2.6 s: 1.78–2.58 h |
-| Per draw | 2.99–3.79 h |
+| Reads per draw | 3,560 sentence-form reads (R+P 2,400, R+P+L 978, R+P+Lf 182) at the stacked read's measured 1.8–2.6 s: 1.78–2.57 h |
+| Per draw | 2.99–3.78 h |
 | 32 draws | 96–121 L40S-hours |
 | Smokes (five pods) | about 3 h |
 | **Total** | **about 99–124 L40S-hours, about $108–135** at $1.09/h |
@@ -312,8 +316,8 @@ BUNDLE=code-lm-<c>.tgz CPU=8 DISK=50 bash run_job_pod.sh lm-verdict "LM_PHASE=ve
 **Doubts:**
 - **Every mapping is a hypothesis.** The automatic readers are scored against English words, so a mapped sign read as its own gloss ("meeting") earns no BLEU or reference-recall credit. The synonym-credit recall is reported for that reason.
 - **The vocabulary's clip may be another variant** than the lexical source's sign.
-- **Borderline mappings** (let: ALLOW, sure: REALLY, hand: HANDS, done: FINISH, and others flagged in `reports/concept_map_signer_check.md`, now outside their fixed expressions) await a signer.
+- **Borderline mappings** (let: ALLOW, sure: REALLY, hand: HANDS, done: FINISH, investigation: RESEARCH, and others flagged in `reports/concept_map_signer_check.md`, now outside their fixed expressions) await a signer.
 - **3 sentences per video** (not 2) raises within-video correlation. The bootstrap clusters by video.
 - **The engine is rebound, not copied.** A later edit to the meaning pack read would change this read's code digest; its files are pinned by RC0 candidate v4, and a test checks their bytes.
-- **Licences.** `concept_map_v2.json` (like v1) derives from ASL-LEX 2.0 (CC BY-NC 4.0) and the ASL Signbank ECV (aslsignbank.com terms). See `reports/release_licence_audit.md` section 2a.
+- **Licences.** `concept_map_v2.json` (v2.1, like v1) derives from ASL-LEX 2.0 (CC BY-NC 4.0) and the ASL Signbank ECV (aslsignbank.com terms). See `reports/release_licence_audit.md` section 2a.
 - **The deployed form needs its own configuration change:** `rc_translate` does not implement L.
