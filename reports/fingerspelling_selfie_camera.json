@@ -1,0 +1,268 @@
+{
+ "camera": {
+  "kind": "phone-selfie perspective",
+  "width": 720,
+  "height": 1280,
+  "lens_mm": 38.330357797031276,
+  "hfov_deg": 50.30965667153221,
+  "focal_px": 766.6071559406256,
+  "location_source": [
+   -1.305328363990539,
+   6.356385842753591,
+   6.25
+  ],
+  "distance": 5.3,
+  "face_centre_source": [
+   0.08844939,
+   7.00239077,
+   0.95
+  ],
+  "face_width_source": 1.2046222016632515,
+  "target": {
+   "aspect": 0.5625,
+   "nose_x": 0.78,
+   "nose_y": 0.427,
+   "face_width_over_width": 0.242,
+   "shoulder_y": 0.66,
+   "hand_over_face": 0.464,
+   "hand_x": 0.323,
+   "hand_y": 0.62
+  }
+ },
+ "fsboard_training_framing": {
+  "source": "competition TRAIN split, 3 cache shards (3,000 clips), 1080x1920",
+  "stats_p10_p50_p90": {
+   "nose_x": [
+    0.394,
+    0.57,
+    0.728
+   ],
+   "nose_y": [
+    0.387,
+    0.458,
+    0.547
+   ],
+   "face_w_over_W": [
+    0.226,
+    0.274,
+    0.337
+   ],
+   "shoulder_w_over_W": [
+    0.536,
+    0.64,
+    0.762
+   ],
+   "shoulder_y": [
+    0.582,
+    0.66,
+    0.753
+   ],
+   "hip_in_frame": [
+    0.0,
+    0.0,
+    0.756
+   ],
+   "mirrored": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "hand_over_face": [
+    0.386,
+    0.464,
+    0.553
+   ],
+   "hand_centroid_y": [
+    0.533,
+    0.625,
+    0.704
+   ],
+   "wrist_y_fw": [
+    1.232,
+    1.756,
+    2.245
+   ],
+   "wrist_x_fw": [
+    -1.748,
+    -1.318,
+    -0.931
+   ]
+  },
+  "unmirrored_hand_centroid": {
+   "x": [
+    0.249,
+    0.323,
+    0.418
+   ],
+   "y": [
+    0.531,
+    0.62,
+    0.696
+   ]
+  },
+  "unmirrored_nose_x": [
+   0.478,
+   0.593,
+   0.74
+  ],
+  "note": "p10/p50/p90; competition TRAIN split, 3 cache shards, 3,000 clips (2,594 with the hand on the image's left); landmarks only"
+ },
+ "derivation": [
+  "Portrait 9:16 at 720x1280 (FSboard 1080x1920; hands near 90 px; v3 reads training person 03ad at 43-88 px).",
+  "Perspective, looking along -z, shifted not turned. Distance 5.3 dm from the face: at it the rendered hand/face size ratio is 0.45, against FSboard's 0.464 (pass 0). Closer cameras (passes 1-2, 5.0 and 4.1 dm) pushed the spelling hand out of frame (presence 0.72, 0.45).",
+  "The avatar's authored spelling placement holds the wrist about 1.9 face widths lateral and 2.0 below the nose (FSboard median 1.32 and 1.75), so FSboard's own nose position (0.57) with its face width (0.274 W) cuts the hand at the image edge. The framing therefore puts the HAND where FSboard's right-hand clips have it (centroid at x 0.323, y 0.62) and the largest face width that keeps the face inside the frame with the nose at x <= 0.78: 0.242 W (FSboard p10-p50 0.226-0.274). The nose (0.78, 0.427) follows from the avatar's geometry.",
+  "Face width and centre in rig units recovered from pass 0's measurement (1.205 dm; centre x 0.088, y 7.002)."
+ ],
+ "verification_on_calibration_clips": {
+  "hand_x": 0.4163343608379364,
+  "hand_y": 0.5847533643245697,
+  "wrist_x_fw": -1.8880300781490837,
+  "wrist_y_fw": 1.9910642733125437,
+  "nose_x": 0.8052491694688797,
+  "nose_y": 0.42028340697288513,
+  "face_width_over_width": 0.24267586122507945,
+  "shoulder_y": 0.6082457304000854,
+  "hand_over_face": 0.45498915943683493,
+  "presence": 1.0
+ },
+ "verification_per_clip_presence": [
+  1.0,
+  0.9192546583850931,
+  0.936,
+  1.0,
+  1.0,
+  1.0,
+  1.0,
+  1.0
+ ],
+ "calibration_passes": [
+  {
+   "camera": {
+    "kind": "phone-selfie perspective",
+    "width": 720,
+    "height": 1280,
+    "lens_mm": 34.8528,
+    "hfov_deg": 54.62888852254073,
+    "focal_px": 697.056,
+    "location_source": [
+     -0.3832116788321165,
+     7.141240875912409,
+     6.25
+    ],
+    "distance": 5.3,
+    "face_centre_source": [
+     0.0,
+     7.55,
+     0.95
+    ],
+    "face_width_source": 1.5,
+    "target": {
+     "aspect": 0.5625,
+     "nose_x": 0.57,
+     "nose_y": 0.458,
+     "face_width_over_width": 0.274,
+     "shoulder_y": 0.66,
+     "hand_over_face": 0.464
+    }
+   },
+   "measured": {
+    "nose_x": 0.5861567556858063,
+    "nose_y": 0.514266848564148,
+    "face_width_over_width": 0.2200443221704873,
+    "shoulder_y": 0.6627674698829651,
+    "hand_over_face": 0.44960629544325814,
+    "presence": 0.9804469273743017
+   },
+   "hand_depth_in_front_of_face": 1.6561275839289404
+  },
+  {
+   "camera": {
+    "kind": "phone-selfie perspective",
+    "width": 720,
+    "height": 1280,
+    "lens_mm": 40.62597588919492,
+    "hfov_deg": 47.79303413929845,
+    "focal_px": 812.5195177838984,
+    "location_source": [
+     -0.21930080506466443,
+     6.674123890893246,
+     5.911369882437161
+    ],
+    "distance": 4.961369882437161,
+    "face_centre_source": [
+     0.08844939244054555,
+     7.002390768232137,
+     0.95
+    ],
+    "face_width_source": 1.2046222016632515,
+    "target": {
+     "aspect": 0.5625,
+     "nose_x": 0.57,
+     "nose_y": 0.458,
+     "face_width_over_width": 0.274,
+     "shoulder_y": 0.66,
+     "hand_over_face": 0.464
+    }
+   },
+   "measured": {
+    "nose_x": 0.5655891299247742,
+    "nose_y": 0.4534043073654175,
+    "face_width_over_width": 0.27257490055907474,
+    "shoulder_y": 0.6500583291053772,
+    "hand_over_face": 0.4138471837692834,
+    "presence": 0.7217611169130984
+   },
+   "hand_depth_in_front_of_face": 1.657671960537798
+  },
+  {
+   "camera": {
+    "kind": "phone-selfie perspective",
+    "width": 720,
+    "height": 1280,
+    "lens_mm": 33.60031572179405,
+    "hfov_deg": 56.3567320188721,
+    "focal_px": 672.006314435881,
+    "location_source": [
+     -0.23709225538167067,
+     6.711750610505794,
+     5.032032491762296
+    ],
+    "distance": 4.082032491762296,
+    "face_centre_source": [
+     0.06905730477168047,
+     7.038310141336035,
+     0.95
+    ],
+    "face_width_source": 1.1983568497431183,
+    "target": {
+     "aspect": 0.5625,
+     "nose_x": 0.57,
+     "nose_y": 0.458,
+     "face_width_over_width": 0.274,
+     "shoulder_y": 0.66,
+     "hand_over_face": 0.464
+    }
+   },
+   "measured": {
+    "nose_x": 0.573570042848587,
+    "nose_y": 0.4547533094882965,
+    "face_width_over_width": 0.2743126354581007,
+    "shoulder_y": 0.6550370007753372,
+    "hand_over_face": 0.4426119781610383,
+    "presence": 0.4452655367231638
+   },
+   "hand_depth_in_front_of_face": 1.657671960537798
+  }
+ ],
+ "calibration_clips": [
+  "aslfs2023:1026896003",
+  "aslfs2023:855287231",
+  "aslfs2023:945874929",
+  "aslfs2023:795929784",
+  "aslfs2023:936192887",
+  "aslfs2023:1589934701",
+  "aslfs2023:1646775016",
+  "aslfs2023:1020650306"
+ ],
+ "status": "fixed before any gate clip was rendered (reports/fingerspelling_render_transfer_gate.md)"
+}

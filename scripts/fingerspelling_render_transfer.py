@@ -37,6 +37,7 @@ GATE_N, CAL_N = 200, 8
 SHARDS = 20
 MIN_LETTERS, MIN_SECONDS, MAX_SECONDS, MIN_PRESENCE = 3, 1.5, 8.0, 0.5
 V3_CHECKPOINT_KEY = "training-runs/fingerspelling-l1-v3/runs/l1v3-a/checkpoints/epoch-106.pt"
+V3_CHECKPOINT_SHA256 = "6ff25828430c2ed9b0162fbaeee4127f9c063406eda2455631b38a1d69b3bd84"
 CAMERA_FILE = ROOT / "reports" / "fingerspelling_selfie_camera.json"
 SELECTION_FILE = ROOT / "reports" / "fingerspelling_render_transfer_selection.json"
 
@@ -279,7 +280,12 @@ def framing(pose, left, right, w, h) -> dict:
     nose = np.nanmedian(p[:, 0, :2], axis=0)
     fw = np.nanmedian(np.linalg.norm((p[:, 7, :2] - p[:, 8, :2]) * [w, h], axis=1))
     c = FF.canonical_v2(pose, left, right, w, h)
-    return dict(nose_x=float(nose[0]), nose_y=float(nose[1]), face_width_over_width=float(fw / w),
+    hand = np.asarray(left if c["slot"] == "left" else right)[c["present"]]
+    extra = dict(hand_x=float(np.median(hand[:, :, 0].mean(1))), hand_y=float(np.median(hand[:, :, 1].mean(1))),
+                 wrist_x_fw=float(np.median(c["wrist"][c["present"], 0])),
+                 wrist_y_fw=float(np.median(c["wrist"][c["present"], 1]))) if len(hand) else \
+        dict(hand_x=None, hand_y=None, wrist_x_fw=None, wrist_y_fw=None)
+    return dict(**extra, nose_x=float(nose[0]), nose_y=float(nose[1]), face_width_over_width=float(fw / w),
                 shoulder_y=float(np.nanmedian((p[:, 11, 1] + p[:, 12, 1]) / 2)),
                 hand_over_face=float(c["hand_scale"] / c["face_width"]) if c["present"].any() else None,
                 presence=float(c["present"].mean()))
@@ -336,6 +342,28 @@ def cmd_calibrate(args) -> int:
                                               calibration_clips=[i["video_name"] for i in sel["calibration"]]),
                                          indent=1, default=float) + "\n")
     log(f"camera: {json.dumps({k: final[k] for k in ('lens_mm', 'hfov_deg', 'distance', 'location_source')})}")
+    return 0
+
+
+def cmd_verify(args) -> int:
+    """Render the calibration clips through a given camera and measure the framing (no reading)."""
+    sel = json.loads(SELECTION_FILE.read_text())
+    cam = json.loads(Path(args.camera).read_text())
+    c, names, _ = corpus(Path(args.split_dir))
+    av = Avatar()
+    stats = []
+    for item in sel["calibration"]:
+        e = find(c, names, item)
+        rec, pose, left, right = c.shards[e.shard].clip(e.clip)
+        times = c.shards[e.shard].times(e.clip)
+        state, _ = source_state(rec, pose, left, right, times, item["video_name"])
+        motion, _ = av.motion(state)
+        d = Path(args.work_dir) / "verify" / item["video_name"].replace("/", "_")
+        av.render(motion, cam, d, Path(args.blender), times)
+        stats.append(framing(*hol_arrays(extract([d / "render.mp4"], d / "hol")[0])[:5]))
+    m = {key: float(np.nanmedian([s[key] for s in stats if s[key] is not None])) for key in stats[0]}
+    Path(args.out).write_text(json.dumps(dict(camera=cam, per_clip=stats, median=m), indent=1) + "\n")
+    log(json.dumps(m))
     return 0
 
 
@@ -430,7 +458,10 @@ def cmd_read(args) -> int:
     sel = json.loads(SELECTION_FILE.read_text())
     c, names, d = corpus(Path(args.split_dir))
     store = L1.r2_store()
-    ck = torch.load(io.BytesIO(store.get(V3_CHECKPOINT_KEY)), map_location="cpu", weights_only=False)
+    blob = store.get(V3_CHECKPOINT_KEY)
+    if hashlib.sha256(blob).hexdigest() != V3_CHECKPOINT_SHA256:
+        raise SystemExit("ALERT the v3 checkpoint differs from its pin")
+    ck = torch.load(io.BytesIO(blob), map_location="cpu", weights_only=False)
     v3 = M.FingerspellingCTC(M.CTCConfig(**ck["config"])).eval()
     v3.load_state_dict(ck["model"])
     v2 = V3.load_v2_checkpoint(store, "cpu")
@@ -497,7 +528,8 @@ def cmd_select(args) -> int:
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="command", required=True)
-    for name, fn in (("select", cmd_select), ("calibrate", cmd_calibrate), ("render", cmd_render), ("read", cmd_read)):
+    for name, fn in (("select", cmd_select), ("calibrate", cmd_calibrate), ("verify", cmd_verify), ("render", cmd_render),
+                     ("read", cmd_read)):
         c = sub.add_parser(name)
         c.add_argument("--split-dir", required=True)
         c.add_argument("--work-dir")
@@ -505,6 +537,7 @@ def main(argv=None) -> int:
         c.add_argument("--limit", type=int)
         c.add_argument("--passes", type=int, default=3)
         c.add_argument("--target")
+        c.add_argument("--camera")
         c.add_argument("--blender", default="/Applications/Blender.app/Contents/MacOS/Blender")
         c.set_defaults(func=fn)
     args = p.parse_args(argv)

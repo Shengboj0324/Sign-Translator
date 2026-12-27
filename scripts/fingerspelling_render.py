@@ -50,6 +50,12 @@ SELFIE_TARGET = dict(aspect=9 / 16, nose_x=0.570, nose_y=0.458, face_width_over_
 #: Render size: portrait 9:16. 720 px wide keeps the spelling hand near 90 px (03ad reads at 43-88 px:
 #: reports/fingerspelling_l1_v3_silence_diagnosis.md).
 SELFIE_SIZE = (720, 1280)
+#: The grading camera as calibrated (reports/fingerspelling_selfie_camera.json): its JSON is the preset.
+SELFIE_CAMERA_FILE = ROOT / "reports" / "fingerspelling_selfie_camera.json"
+
+
+def selfie_preset() -> dict:
+    return json.loads(SELFIE_CAMERA_FILE.read_text())["camera"]
 
 
 def selfie_camera(face_centre, face_width: float, distance: float, target: dict = SELFIE_TARGET,
