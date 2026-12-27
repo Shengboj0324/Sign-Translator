@@ -1,0 +1,65 @@
+{
+ "written_utc": "2026-12-27",
+ "data": "competition TRAINING clips only (Route A train split, first 1-2 cache shards); frozen v2 checkpoint l1v2-a epoch 116; no gate, dev or test data",
+ "alignment": {
+  "clips": 400,
+  "aligned": 400,
+  "unalignable": 0,
+  "v2_reading_cer_median": 0.0,
+  "share_reading_cer_le_0_2": 0.99,
+  "cpu_seconds": 8.7
+ },
+ "crop_mechanics": {
+  "whole_clip_through_crop_landmarks_cer": 0.001,
+  "clips": 298,
+  "note": "cropping [0, end] reproduces the clip's own reading: the time mapping is right"
+ },
+ "v2_reads_excerpts_poorly": {
+  "single_letter_crop_accuracy": 0.101,
+  "single_letter_crops": 178,
+  "multi_letter_crop_cer": 0.794,
+  "multi_letter_crop_letters": 698,
+  "first_word_full_limits_cer": {
+   "-12": 0.862,
+   "-6": 0.843,
+   "0": 0.956,
+   "6": 1.069,
+   "12": 1.291
+  },
+  "middle_letter_full_limits_accuracy": {
+   "-12": 0.032,
+   "-6": 0.018,
+   "0": 0.034,
+   "6": 0.014,
+   "12": 0.014
+  },
+  "held_letters": {
+   "items": 394,
+   "letters_per_item": 2.9,
+   "exact_share": 0.02
+  },
+  "reading": "v2 reads whole phrases (median CER 0 on these clips) but almost nothing of an excerpt of them, at any offset: it depends on phrase context. GI would fail for v2; v3's crops and holds train exactly this."
+ },
+ "peak_is_on_the_handshape": {
+  "method": "leave-one-out nearest-centroid 26-way letter classification of the v2 hand-shape feature at the aligned peak + shift (centroids from the same shift's frames)",
+  "letter_instances": 5770,
+  "accuracy_by_shift": {
+   "-6": 0.053,
+   "-3": 0.145,
+   "-2": 0.288,
+   "-1": 0.522,
+   "0": 0.701,
+   "1": 0.755,
+   "2": 0.717,
+   "3": 0.588,
+   "4": 0.391,
+   "6": 0.146,
+   "9": 0.07
+  },
+  "reading": "the most letter-separable frame is 1 frame after the CTC peak (0.755 vs chance about 0.05); 0 and +2 are close. The alignment locates letters; holds and G3b' use peak + 1 (HOLD_OFFSET_FRAMES), clamped to the token's limit."
+ },
+ "emission": {
+  "median_emission_frames": 2.9,
+  "median_gap_frames_between_tokens": 4.2
+ }
+}

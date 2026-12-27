@@ -156,6 +156,16 @@ loaded (`load_set`) and in preflight.
 - **Filter:** only clips whose v2 greedy reading has CER ≤ 0.2 against the prompt are used for crops and holds.
 - **Storage:** written once to `training-runs/fingerspelling-l1-v3/alignment/<run>.json.gz`, bound to the cache by a
   digest. Its SHA goes in the run manifest.
+- **Evidence that it locates letters** (`reports/fingerspelling_l1_v3_alignment_probe.json`; training clips only):
+  - A 26-way nearest-centroid classifier on the hand shape at the aligned peak reaches 0.70 (chance about 0.05).
+  - At peak + 1 frame it reaches **0.755**: the best offset. It falls to 0.15 at ±6 frames.
+  - So holds (and G3b′) use **peak + 1** (`HOLD_OFFSET_FRAMES`).
+- **v2 itself reads excerpts almost not at all,** although it reads the same whole training phrases with a median CER
+  of 0:
+  - single-letter crops 0.10;
+  - word crops, CER 0.79–0.96 at any offset;
+  - held letters, 2.9 letters per item.
+  - Its reading depends on phrase context. That is what v3's crops and holds train.
 
 **Items per epoch** (`epoch_plan`). The total is training clips / 0.55.
 
@@ -163,7 +173,7 @@ loaded (`load_set`) and in preflight.
 |---|---|---|
 | 55% | every full training clip once (augmented, v2's positive check) | its prompt |
 | 15% | crop: 1–6 letters of one word (single letter with p = 0.4), 3–10 frames of natural margin, never past a neighbour's limit | those letters |
-| 10% | held letter: the letter's segment with its peak frame held 0.4–1.2 s; per-frame hand noise of 0.005–0.03 hand units; hands dropped at the clip's own missing rate (keeps the tracking style) | that one letter |
+| 10% | held letter: the letter's segment with the frame one after its aligned peak held 0.4–1.2 s; per-frame hand noise of 0.005–0.03 hand units; hands dropped at the clip's own missing rate (keeps the tracking style) | that one letter |
 | 9% | ASL Citizen lexical clip (train-side signers, swapped) | empty |
 | 3% | How2Sign c02 sentence (swapped; a random 768-frame window when longer) | empty |
 | 5% | ASL Citizen rest segment (swapped) | empty |
@@ -187,7 +197,7 @@ items are left out of training.
 | G2 | As v2 | letters with ≥ 50 occurrences and recall and precision ≥ 0.80 | ≥ 20 letters |
 | G0 | 0bea extractor transfer (as v2) | clips ≥ 50; gap upper bound ≤ 0.05; ours upper bound ≤ 0.30 | as v2 |
 | G3a / G3a′ | no hand / constant (as v2) | letters per clip | ≤ 0.5 (and CER ≥ 0.95) / ≤ 0.2 |
-| **G3b′ held letter** | each usable test clip: every frame replaced by the raw frame nearest the v2-aligned peak of its middle letter | letters per clip; share reading exactly that letter | ≤ 1.2 and ≥ 0.70, on ≥ 200 clips |
+| **G3b′ held letter** | each usable test clip: every frame replaced by the raw frame nearest the v2-aligned peak + 1 frame of its middle letter | letters per clip; share reading exactly that letter | ≤ 1.2 and ≥ 0.70, on ≥ 200 clips |
 | G3c | shuffled (as v2) | CER | ≥ 0.80 and ≥ chance − 0.10 |
 | G3e | distractor, raised distractor (as v2) | CER rise | ≤ 0.05 |
 | G3f | authored rest hand (as v2; never trained) | letters per clip | ≤ 0.5 |

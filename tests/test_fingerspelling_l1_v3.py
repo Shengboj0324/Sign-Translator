@@ -205,8 +205,9 @@ def test_wilson_bound_and_gx_threshold():
 def test_kind_of_and_negdev():
     assert V3.kind_of("123-APPLE:rest-start:swap") == "rest-start"
     assert V3.kind_of("a:b:whole:clean") == "whole"
-    with pytest.raises(ValueError):
-        V3.kind_of("APPLE.mp4")
+    for bad in ("APPLE.mp4", "123-APPLE:middle:swap", "a:b:c"):
+        with pytest.raises(ValueError):
+            V3.kind_of(bad)
     picks = [V3.negdev_participant(f"aslc:P{k}", "s:", 0.1) for k in range(2000)]
     assert 0.07 < np.mean(picks) < 0.13
     assert picks == [V3.negdev_participant(f"aslc:P{k}", "s:", 0.1) for k in range(2000)]
@@ -563,3 +564,11 @@ def test_gx_records_follow_the_committed_rule():
                                source=dict(zip_key="z", member=f"m{k}")) for k, lab in enumerate(["a", "A", "ab"])])
     rows = S3.gx_records(asllvd, wlasl)
     assert [(r["study"], r["letter"]) for r in rows] == [("asllvd", "a"), ("wlasl", "a")]
+
+
+def test_hold_frame_is_one_after_the_peak_within_the_limit():
+    assert V3.HOLD_OFFSET_FRAMES == 1
+    assert V3.hold_frame(dict(peak=10, hi=20)) == 11 and V3.hold_frame(dict(peak=10, hi=10)) == 10
+    probe = json.loads((ROOT / "reports" / "fingerspelling_l1_v3_alignment_probe.json").read_text())
+    acc = probe["peak_is_on_the_handshape"]["accuracy_by_shift"]
+    assert max(acc, key=acc.get) == str(V3.HOLD_OFFSET_FRAMES)

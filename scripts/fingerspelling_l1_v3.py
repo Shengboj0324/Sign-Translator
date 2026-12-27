@@ -69,6 +69,10 @@ CODE_FILES = ("scripts/fingerspelling_l1_v3.py", "scripts/fingerspelling_l1_v2.p
               "reports/fingerspelling_l1_v3_gx_selection.json", "configs/fingerspelling/l1_v3_draft.json",
               "configs/fingerspelling/l1_v2_draft.json")
 LETTERS = "abcdefghijklmnopqrstuvwxyz"
+#: The held frame is the aligned peak + 1 (clamped to the token's limit): on training clips the most letter-separable
+#: frame is one frame after the CTC peak (nearest-centroid accuracy 0.755 at +1, 0.701 at 0, 0.717 at +2;
+#: reports/fingerspelling_l1_v3_alignment_probe.json).
+HOLD_OFFSET_FRAMES = 1
 
 
 def log(*parts) -> None:
@@ -193,10 +197,15 @@ def crop_item(corpus, e, spans, i: int, j: int, m_left: int, m_right: int):
     return rec, got
 
 
+def hold_frame(span: dict) -> int:
+    return min(span["peak"] + HOLD_OFFSET_FRAMES, span["hi"])
+
+
 def held_item(corpus, e, spans, k: int, m: int, hold_s: float, noise: float, rng):
     rec, pose, left, right, times = clip_landmarks(corpus, e)
     a, b = F3.crop_window(spans, k, k, m, m)
-    got = F3.held_letter(pose, left, right, times, rec["fps"], a / FF.TARGET_FPS, spans[k]["peak"] / FF.TARGET_FPS,
+    b = max(b, hold_frame(spans[k]))
+    got = F3.held_letter(pose, left, right, times, rec["fps"], a / FF.TARGET_FPS, hold_frame(spans[k]) / FF.TARGET_FPS,
                          b / FF.TARGET_FPS, hold_s, rng, noise_sd=noise, drop_p=spelling_missing_rate(left, right))
     return rec, got
 
@@ -729,14 +738,15 @@ def gates_v3(result: dict, g: dict = GATES_V3) -> dict:
 # ---- validation reads ------------------------------------------------------------------------------------------------
 
 def held_peak_control(corpus, e, spans):
-    """G3b': every frame replaced by the raw frame nearest the v2-aligned peak of the clip's middle letter."""
+    """G3b': every frame replaced by the raw frame nearest the v2-aligned peak (+ HOLD_OFFSET_FRAMES) of the clip's
+    middle letter."""
     letters = [k for k, ch in enumerate(e.prompt) if ch in LETTERS]
     if not letters:
         return None
     k = letters[len(letters) // 2]
     rec, pose, left, right, times = clip_landmarks(corpus, e)
     c = F3.clock(times, len(pose), rec["fps"])
-    p = int(np.argmin(np.abs(c - spans[k]["peak"] / FF.TARGET_FPS)))
+    p = int(np.argmin(np.abs(c - hold_frame(spans[k]) / FF.TARGET_FPS)))
     t = len(pose)
     x = features_of(corpus, rec, pose[[p] * t], left[[p] * t], right[[p] * t], times)
     return x, e.prompt[k]
