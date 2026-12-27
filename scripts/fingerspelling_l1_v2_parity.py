@@ -99,6 +99,83 @@ def hf_share(speed, fps=30., cut=5.):
     return float(p[f > cut].sum() / max(p[f > 0].sum(), 1e-12))
 
 
+def pair_row(o, s):
+    """One same-clip pair's row (see the module doc); returns (row, the source's aligned feature rows or None)."""
+    xo, io_ = feats(o)
+    xs, is_ = feats(s)
+    bo = best_offset(xo, xs)
+    row = dict(slot_same=io_["slot"] == is_["slot"], mirror_same=io_["mirrored"] == is_["mirrored"],
+               present_ours=io_["present_share"], present_src=is_["present_share"])
+    if bo is None:
+        row["aligned"] = False
+        return row, None
+    dist, k, ia, ib = bo
+    A, B = xo[ia], xs[ib]
+    row.update(aligned=True, offset=int(k), frames=int(len(ia)))
+    for g in ("hand", "wrist", "hand_velocity", "wrist_velocity"):
+        row[f"gap_{g}"] = float(np.median(np.linalg.norm(A[:, SL[g]] - B[:, SL[g]], axis=1)))
+    ha, hb = A[:, SL["hand"]].reshape(-1, 21, 2), B[:, SL["hand"]].reshape(-1, 21, 2)
+    row["per_joint"] = [float(v) for v in np.median(np.linalg.norm(ha - hb, axis=-1), axis=0)]
+    row["procrustes_residual"] = procrustes_residual(ha, hb)
+    row["raw_centred"] = float(np.median([np.linalg.norm((x - x.mean(0)) - (y - y.mean(0)), axis=1).mean()
+                                          for x, y in zip(ha, hb)]))
+    row["dtw"] = dtw_residual(xo, xs, k)
+    # yardsticks from our clip: frame-to-frame change; change between frames >= 10 apart (different letters)
+    po = xo[:, SL["present"]][:, 0] > 0
+    H = xo[po][:, SL["hand"]]
+    row["yard_frame"] = float(np.median(np.linalg.norm(H[1:] - H[:-1], axis=1))) if len(H) > 1 else None
+    row["yard_letter"] = float(np.median(np.linalg.norm(H[10:] - H[:-10], axis=1))) if len(H) > 10 else None
+    # fast vs slow frames by our hand speed
+    sp = np.linalg.norm(xo[ia][:, SL["hand_velocity"]], axis=1)
+    err = np.linalg.norm(A[:, SL["hand"]] - B[:, SL["hand"]], axis=1)
+    med = np.median(sp)
+    row["gap_fast"], row["gap_slow"] = float(np.median(err[sp > med])), float(np.median(err[sp <= med]))
+    # smoothing and lag on the hand-speed signal
+    so = np.linalg.norm(xo[:, SL["hand_velocity"]], axis=1)
+    ss = np.linalg.norm(xs[:, SL["hand_velocity"]], axis=1)
+    row["hf_ours"], row["hf_src"] = hf_share(so), hf_share(ss)
+    a_sig, b_sig = so[ia] - so[ia].mean(), ss[ib] - ss[ib].mean()
+    lags = range(-5, 6)
+    cc = [np.corrcoef(a_sig[max(0, l):len(a_sig) + min(0, l)], b_sig[max(0, -l):len(b_sig) - max(0, l)])[0, 1]
+          for l in lags]
+    row["lag_frames"] = int(list(lags)[int(np.nanargmax(cc))])
+    row["speed_corr"] = float(np.nanmax(cc))
+    # detection disagreement on aligned frames
+    pa_ = xo[:, SL["present"]][:, 0] > 0
+    pb_ = xs[:, SL["present"]][:, 0] > 0
+    ia2 = np.arange(len(xo))
+    ib2 = ia2 - k
+    okk = (ib2 >= 0) & (ib2 < len(xs))
+    row["detect_disagree"] = float(np.mean(pa_[ia2[okk]] != pb_[ib2[okk]]))
+    return row, B
+
+
+def summarise(rows, src_all) -> dict:
+    """Quantiles over the aligned pairs' rows (see the module doc)."""
+    al = [r for r in rows if r.get("aligned")]
+
+    def q(key):
+        v = [r[key] for r in al if r.get(key) is not None]
+        return [float(np.percentile(v, p)) for p in (10, 50, 90)] if v else None
+    pooled = np.concatenate(src_all) if src_all else None
+    zstd = {g: float(np.median(pooled[:, SL[g]].std(0))) for g in ("hand", "wrist")} if pooled is not None else None
+    report = dict(
+        pairs=len(rows), aligned=len(al),
+        slot_agreement=float(np.mean([r["slot_same"] for r in rows])) if rows else None,
+        mirror_agreement=float(np.mean([r["mirror_same"] for r in rows])) if rows else None,
+        offset=q("offset"), frames=q("frames"),
+        gap_hand=q("gap_hand"), gap_wrist=q("gap_wrist"), gap_hand_velocity=q("gap_hand_velocity"),
+        dtw_hand=q("dtw"), procrustes_residual=q("procrustes_residual"), raw_centred=q("raw_centred"),
+        yard_frame=q("yard_frame"), yard_letter=q("yard_letter"), gap_fast=q("gap_fast"), gap_slow=q("gap_slow"),
+        hf_ours=q("hf_ours"), hf_src=q("hf_src"), lag_frames=q("lag_frames"), speed_corr=q("speed_corr"),
+        detect_disagree=q("detect_disagree"), present_ours=q("present_ours"), present_src=q("present_src"),
+        per_joint_median=[float(v) for v in np.median([r["per_joint"] for r in al], axis=0)] if al else None,
+        source_feature_std_median=zstd,
+        note=("features_v2 units: hand = coordinates / (wrist -> index MCP), 42 values; distances are L2 over the group "
+              "per frame, medians over frames then quantiles [p10, p50, p90] over clips. Data only: no model reading."))
+    return report
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--config", required=True)
@@ -114,76 +191,11 @@ def main(argv=None) -> int:
         if len(s[2]) < V2.G0_SAME_CLIP_SHARE * len(o[2]):
             short += 1
             continue
-        xo, io_ = feats(o)
-        xs, is_ = feats(s)
-        bo = best_offset(xo, xs)
-        row = dict(slot_same=io_["slot"] == is_["slot"], mirror_same=io_["mirrored"] == is_["mirrored"],
-                   present_ours=io_["present_share"], present_src=is_["present_share"])
-        if bo is None:
-            row["aligned"] = False
-            rows.append(row)
-            continue
-        dist, k, ia, ib = bo
-        A, B = xo[ia], xs[ib]
-        row.update(aligned=True, offset=int(k), frames=int(len(ia)))
-        for g in ("hand", "wrist", "hand_velocity", "wrist_velocity"):
-            row[f"gap_{g}"] = float(np.median(np.linalg.norm(A[:, SL[g]] - B[:, SL[g]], axis=1)))
-        ha, hb = A[:, SL["hand"]].reshape(-1, 21, 2), B[:, SL["hand"]].reshape(-1, 21, 2)
-        row["per_joint"] = [float(v) for v in np.median(np.linalg.norm(ha - hb, axis=-1), axis=0)]
-        row["procrustes_residual"] = procrustes_residual(ha, hb)
-        row["raw_centred"] = float(np.median([np.linalg.norm((x - x.mean(0)) - (y - y.mean(0)), axis=1).mean()
-                                              for x, y in zip(ha, hb)]))
-        row["dtw"] = dtw_residual(xo, xs, k)
-        # yardsticks from our clip: frame-to-frame change; change between frames >= 10 apart (different letters)
-        po = xo[:, SL["present"]][:, 0] > 0
-        H = xo[po][:, SL["hand"]]
-        row["yard_frame"] = float(np.median(np.linalg.norm(H[1:] - H[:-1], axis=1))) if len(H) > 1 else None
-        row["yard_letter"] = float(np.median(np.linalg.norm(H[10:] - H[:-10], axis=1))) if len(H) > 10 else None
-        # fast vs slow frames by our hand speed
-        sp = np.linalg.norm(xo[ia][:, SL["hand_velocity"]], axis=1)
-        err = np.linalg.norm(A[:, SL["hand"]] - B[:, SL["hand"]], axis=1)
-        med = np.median(sp)
-        row["gap_fast"], row["gap_slow"] = float(np.median(err[sp > med])), float(np.median(err[sp <= med]))
-        # smoothing and lag on the hand-speed signal
-        so = np.linalg.norm(xo[:, SL["hand_velocity"]], axis=1)
-        ss = np.linalg.norm(xs[:, SL["hand_velocity"]], axis=1)
-        row["hf_ours"], row["hf_src"] = hf_share(so), hf_share(ss)
-        a_sig, b_sig = so[ia] - so[ia].mean(), ss[ib] - ss[ib].mean()
-        lags = range(-5, 6)
-        cc = [np.corrcoef(a_sig[max(0, l):len(a_sig) + min(0, l)], b_sig[max(0, -l):len(b_sig) - max(0, l)])[0, 1]
-              for l in lags]
-        row["lag_frames"] = int(list(lags)[int(np.nanargmax(cc))])
-        row["speed_corr"] = float(np.nanmax(cc))
-        # detection disagreement on aligned frames
-        pa_ = xo[:, SL["present"]][:, 0] > 0
-        pb_ = xs[:, SL["present"]][:, 0] > 0
-        ia2 = np.arange(len(xo))
-        ib2 = ia2 - k
-        okk = (ib2 >= 0) & (ib2 < len(xs))
-        row["detect_disagree"] = float(np.mean(pa_[ia2[okk]] != pb_[ib2[okk]]))
-        src_all.append(B)
+        row, B = pair_row(o, s)
+        if B is not None:
+            src_all.append(B)
         rows.append(row)
-    al = [r for r in rows if r.get("aligned")]
-
-    def q(key):
-        v = [r[key] for r in al if r.get(key) is not None]
-        return [float(np.percentile(v, p)) for p in (10, 50, 90)] if v else None
-    pooled = np.concatenate(src_all) if src_all else None
-    zstd = {g: float(np.median(pooled[:, SL[g]].std(0))) for g in ("hand", "wrist")} if pooled is not None else None
-    report = dict(
-        candidate_pairs=cand, not_same_clip=short, pairs=len(rows), aligned=len(al),
-        slot_agreement=float(np.mean([r["slot_same"] for r in rows])) if rows else None,
-        mirror_agreement=float(np.mean([r["mirror_same"] for r in rows])) if rows else None,
-        offset=q("offset"), frames=q("frames"),
-        gap_hand=q("gap_hand"), gap_wrist=q("gap_wrist"), gap_hand_velocity=q("gap_hand_velocity"),
-        dtw_hand=q("dtw"), procrustes_residual=q("procrustes_residual"), raw_centred=q("raw_centred"),
-        yard_frame=q("yard_frame"), yard_letter=q("yard_letter"), gap_fast=q("gap_fast"), gap_slow=q("gap_slow"),
-        hf_ours=q("hf_ours"), hf_src=q("hf_src"), lag_frames=q("lag_frames"), speed_corr=q("speed_corr"),
-        detect_disagree=q("detect_disagree"), present_ours=q("present_ours"), present_src=q("present_src"),
-        per_joint_median=[float(v) for v in np.median([r["per_joint"] for r in al], axis=0)] if al else None,
-        source_feature_std_median=zstd,
-        note=("features_v2 units: hand = coordinates / (wrist -> index MCP), 42 values; distances are L2 over the group "
-              "per frame, medians over frames then quantiles [p10, p50, p90] over clips. Data only: no model reading."))
+    report = dict(candidate_pairs=cand, not_same_clip=short, **summarise(rows, src_all))
     Path(args.out).write_text(json.dumps(report, indent=1, sort_keys=True) + "\n")
     print(json.dumps(report, indent=1, sort_keys=True))
     return 0
