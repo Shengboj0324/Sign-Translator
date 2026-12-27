@@ -1,7 +1,7 @@
 #!/bin/bash
 # lexical_miss_read.sh — the lexical-miss read (scripts/lexical_miss_read.py; rule reports/lexical_miss_rule.md, a DRAFT until declared):
 # RC0 candidate v4 (R+P at T*) against R+P+L (lever L: the irregular table and concept map v1 into any official entry), with R+P+Lf (L limited
-# to the fix targets; report only), read by instrument v1 and recogniser v2 on 2,000 fresh OpenASL captions, over the stacked read's 32 draws
+# to the fix targets; report only), read by instrument v1 and recogniser v2 on 2,400 fresh OpenASL captions, over the stacked read's 32 draws
 # (201-232). Eval only: nothing trains; the only generation is the cache of the entries the stacked read's and the timed read's stored caches
 # lack (the official recipe: W14b, gains on, best of 16 by v3d, the same seeds). Both stored caches are reused (declared in the rule).
 # The engine is scripts/meaning_pack_read.py's (pinned by RC0 candidate v4, never edited), rebound by scripts/lexical_miss_read.py.
@@ -16,7 +16,7 @@
 #
 # Pods: five L40S at most (GPU_STRICT=1 GPU="NVIDIA L40S"; `inputs` refuses any other type), $5.45/h with no other project pod running (total
 # spend at most $6/h). Pod p reads draws 201+p, 206+p, ... (seven for pods 0-1, six for pods 2-4). The plan pins each draw's stacked cache and
-# timed extra cache by SHA-256 and checks both complete. Sentences: the natural set (2,000), pinned. Cost and wall time:
+# timed extra cache by SHA-256 and checks both complete. Sentences: the natural set (2,400, at most 3 per video), pinned. Cost and wall time:
 # reports/lexical_miss_rule.md section 8. BUDGET_SECONDS (default 30 h) is checked before every draw. Pod liveness: run_job_pod.sh's checks,
 # as for every fleet job.
 # Every phase resumes: a stored set, entry list or plan must be byte-identical; a stored cache shard is kept and not rebuilt; a stored index skips the draw's

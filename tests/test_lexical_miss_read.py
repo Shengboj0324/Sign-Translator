@@ -357,3 +357,20 @@ def test_the_meaning_pack_read_files_are_untouched():
     pins = json.loads((ROOT / "configs/rc0/candidate_v4_code_pins.json").read_text())["files"]
     for f in ("scripts/meaning_pack_read.py", "scripts/timing_floor_cap_read.py", "scripts/timed_vocab_read.py"):
         assert hashlib.sha256((ROOT / f).read_bytes()).hexdigest() == pins[f]
+
+
+def test_the_structured_power_model_passes_a_harmless_lever_and_holds_its_level():
+    clusters = [i // 3 for i in range(240)]
+    changed = [int(i % 2 == 0) for i in range(240)]
+    ok = X.simulate_structure(clusters=clusters, changed=changed, truth=0., sd=.05, draw_sd=.0157, spec_sd=.05, reps=40, boot=200)
+    bad = X.simulate_structure(clusters=clusters, changed=changed, truth=-.1, sd=.05, draw_sd=.0157, spec_sd=.05, reps=40, boot=200)
+    assert ok["joint"] > .8 and bad["changed_guard"] < .1 and ok["changed"] == 120 and ok["videos"] == 80
+
+
+def test_the_committed_set_figures_agree_with_the_code():
+    dry = json.loads((ROOT / "reports/lexical_miss_dry_run.json").read_text())
+    assert dry["set"]["sha256"] == X.SET_SHA and dry["set"]["sentences"] == X.SET_SENTENCES and dry["set"]["per_video"] == X.PER_VIDEO
+    assert dry["disjoint_all_zero"] is True and all(v["texts"] == 0 and v["clips"] == 0 for v in dry["disjoint"].values())
+    assert len(dry["structure"]["clusters"]) == X.SET_SENTENCES and sum(dry["structure"]["changed"]) == dry["natural_changed"]
+    power = json.loads((ROOT / "reports/lexical_miss_power.json").read_text())
+    assert power["set_sha256"] == X.SET_SHA and power["sentences"] == X.SET_SENTENCES and power["reps"] == 1000 and power["boot"] == 1000

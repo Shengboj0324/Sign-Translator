@@ -7,7 +7,7 @@
 
 The job refuses a declared read unless the file passes `lexical_miss_read.check_declared` (no "draft" in its first 4,000 bytes; the SHA-256 the job is given).
 
-Eval only: nothing trains. The only generation is the word cache of the 201 entries the stacked read's and the timed read's stored caches do not hold. It uses the official recipe at the same draws and seeds.
+Eval only: nothing trains. The only generation is the word cache of the 221 entries the stacked read's and the timed read's stored caches do not hold. It uses the official recipe at the same draws and seeds.
 
 Code:
 - `signtranslator/generation/lexical_miss.py`: the lever, `map_misses`, the irregular table, `concept_map_v1.json`;
@@ -54,7 +54,7 @@ Both are read with their pinned bytes (`rc_translate`'s pins), each of its kind,
 
 **Frames.** Each form is timed by `meaning_pack_read.form_frames` at T* (V_t on its lexical units and body weight against the official selection's, then T*'s cap 1.75 and floor 0.365). Each form's blank is the blank at its own length.
 
-**The timing check** (`check_timing`) is the meaning pack read's, with one condition dropped: "the official words are kept in order in the base". The base here is R+P, whose modality mapping replaces official words inside a modal span ("going to": FUTURE). The meaning pack read's base, R, kept the official words; its R+P never had this check. In the dry run, 4 of 2,000 sentences fall under the dropped condition, and none breaks any other condition.
+**The timing check** (`check_timing`) is the meaning pack read's, with one condition dropped: "the official words are kept in order in the base". The base here is R+P, whose modality mapping replaces official words inside a modal span ("going to": FUTURE). The meaning pack read's base, R, kept the official words; its R+P never had this check. In the dry run, 4 of 2,400 sentences fall under the dropped condition, and none breaks any other condition.
 
 ## 3. Forms
 
@@ -66,9 +66,9 @@ Both are read with their pinned bytes (`rc_translate`'s pins), each of its kind,
 
 - Composed by the stacked read's engine at each form's frames, with finger filter E (5 Hz, 4th order) and core margin 0.1 s.
 - No NMM layer and no meaning guard on the motion.
-- R+P+Lf is read only where its state is no earlier form's, and copied (`copied_from`) elsewhere. In the dry run it is read on 204 of 2,000 sentences.
+- R+P+Lf is read only where its state is no earlier form's, and copied (`copied_from`) elsewhere. In the dry run it is read on 240 of 2,400 sentences.
 
-## 4. Sentences: one natural stratum of 2,000 fresh OpenASL captions
+## 4. Sentences: one natural stratum of 2,400 fresh OpenASL captions
 
 **Source:** OpenASL v1.0 captions, as the timed, T* and meaning pack reads. Licence CC BY-NC-ND 4.0, so the set stays in the private store.
 
@@ -78,7 +78,7 @@ Both are read with their pinned bytes (`rc_translate`'s pins), each of its kind,
 - every OpenASL clip of every read's stored set (`read_clips`);
 - empty and repeated texts, and texts outside 3–40 tokens.
 
-**Drawn** by SHA-256(`lexical-miss-read|` + clip id), **at most 3 per video**, the first **2,000**. At most 2 per video yields only 1,715 sentences. A video is one cluster of the bootstrap.
+**Drawn** by SHA-256(`lexical-miss-read|` + clip id), **at most 3 per video**, the first **2,400** (coordinator's decision, 2026-12-27: section 6). At most 2 per video yields only 1,715 sentences; 3 is the smallest cap that supplies 2,400. The set holds 870 videos: 736 with 3 sentences, 58 with 2, 76 with 1. A video is one cluster of the bootstrap.
 
 **Counts** (dry run on R2, 2026-12-27; text only, no instrument):
 
@@ -94,7 +94,7 @@ Both are read with their pinned bytes (`rc_translate`'s pins), each of its kind,
 
 | Stratum | Sentences | Videos | SHA-256 |
 |---|---:|---:|---|
-| **natural** (`openasl-unread-pool-4`) | **2,000** | 779 | `e091dd491893ac703d32852eadd1d42807de19252dfe9fdde21c706e91f248ff` |
+| **natural** (`openasl-unread-pool-4`) | **2,400** | 870 | `91267fa2d743ecf56fc61734c7f94efe21484bd489230163ec0471d1244ec3f3` |
 
 **Disjointness, proved on R2** (dry run, `disjoint` in `reports/lexical_miss_dry_run.json`, counts only): the natural set shares **0 normalised texts and 0 clips** with each of the following:
 - D20 (499 texts);
@@ -108,7 +108,7 @@ Both are read with their pinned bytes (`rc_translate`'s pins), each of its kind,
 
 `disjoint_all_zero` is true. The meaning pack read's stored draws, caches, plan and entry lists are never opened (`allowed`; tested).
 
-**The changed subset** is the natural sentences whose R+P+L words are not R+P's: **939 of 2,000 (47.0%)**, text only.
+**The changed subset** is the natural sentences whose R+P+L words are not R+P's: **1,101 of 2,400 (45.9%)**, from 663 videos, text only.
 
 **Limits, stated before any read:**
 - captions are translations of ASL, out of How2Sign's domain;
@@ -127,10 +127,10 @@ Both are read with their pinned bytes (`rc_translate`'s pins), each of its kind,
 
 **Bounds:** two-way percentile bootstrap over the 32 draws and the videos of the sentences a condition reads, **10,000** resamples, seed 0. BLEU by `twoway_bleu` on the same resamples.
 
-**Primary (P1), the natural set (2,000).** Likelihood margin over blank, R+P+L minus R+P, paired per draw and sentence. Non-inferiority: the one-sided 97.5% lower bound must be above **−0.015 nats**.
+**Primary (P1), the natural set (2,400).** Likelihood margin over blank, R+P+L minus R+P, paired per draw and sentence. Non-inferiority: the one-sided 97.5% lower bound must be above **−0.015 nats**.
 
 **Guards (all required):**
-- **Changed subset, margin** (the 939 sentences L changes): lower bound above **−0.03 nats**.
+- **Changed subset, margin** (the 1,101 sentences L changes): lower bound above **−0.03 nats**.
 - **Changed subset, sentence-specific margin** (own − deranged, R+P+L minus R+P, same sentences): lower bound above **−0.03 nats**.
 - **Sentence-specific margin** (natural): lower bound above **−0.015 nats**.
 - **Spotting** (natural): own-word recall minus next-sentence recall, 95% lower bound above **−0.02**.
@@ -141,12 +141,12 @@ Both are read with their pinned bytes (`rc_translate`'s pins), each of its kind,
 
 | Precondition | Rule | Dry run |
 |---|---|---|
-| **Coverage** | R+P+L signs a larger share of reference content tokens than R+P on the natural set and on the changed subset, and unsigns none on any sentence | natural 52.72% → **62.26%** (R+P+Lf 57.30%), 15,055 tokens; changed subset 47.82% → 64.47%; 0 sentences unsigning |
-| **Meaning** | meaning guard v2: R+P+L's critical-item completeness not lower than R+P's, and no sentence losing a critical item R+P carries or adding a conflict, on both | natural 77.76% → 77.80%; changed subset passes; 0 regressed |
-| **Length** | the natural set's share over 2× the official frames at most R+P's + 1 point | 0.10% and 0.10% |
+| **Coverage** | R+P+L signs a larger share of reference content tokens than R+P on the natural set and on the changed subset, and unsigns none on any sentence | natural 53.32% → **62.73%** (R+P+Lf 57.77%), 17,955 tokens; changed subset 48.23% → 64.90%; 0 sentences unsigning |
+| **Meaning** | meaning guard v2: R+P+L's critical-item completeness not lower than R+P's, and no sentence losing a critical item R+P carries or adding a conflict, on both | natural 77.63% → 77.66%; changed subset passes; 0 regressed |
+| **Length** | the natural set's share over 2× the official frames at most R+P's + 1 point | 0.08% and 0.08% |
 
 - Unlike the meaning pack read, no rise in completeness is required: L maps no modal, negation, number or name.
-- **Text-only figures** (dry run, T*): mean signs per sentence 6.57 → 7.29 (R+P+Lf 6.91); mean frames 134.0 → 153.3. Natural density 1.1749 → 1.1645 entries per second, so W5's slope predicts **−0.013** shoulder widths per second (raw pooled). T* times added signs at the official scale, so density does not rise.
+- **Text-only figures** (dry run, T*): mean signs per sentence 6.56 → 7.26 (R+P+Lf 6.89); mean frames 133.0 → 151.8. Natural density 1.1827 → 1.1722 entries per second, so W5's slope predicts **−0.013** shoulder widths per second (raw pooled). T* times added signs at the official scale, so density does not rise.
 
 **Adoption.**
 - **If P1 and every guard pass:** L may join RC0 candidate v4. A configuration that switches it on (RC0 candidate v5) must cite this verdict and needs its own review.
@@ -168,7 +168,7 @@ Both are read with their pinned bytes (`rc_translate`'s pins), each of its kind,
 - draws read by more than one code digest, or by other code than the verdict's;
 - a bootstrap other than 10,000;
 - a draw not final;
-- not 2,000 natural sentences;
+- not 2,400 natural sentences;
 - a stored plan other than the one this code makes then;
 - a precondition failing on the plan or on the stored entry list.
 
@@ -188,22 +188,29 @@ Both are read with their pinned bytes (`rc_translate`'s pins), each of its kind,
 
 ## 6. Power and size
 
-**The planning model:** the meaning pack read's (`meaning_pack_read.simulate`, decided as the verdict decides; 20% of the sentence effect shared within a video; draw SD 0.0157). The natural set has n sentences, of which **46.95%** change (the dry run's share), and the changed subset is those sentences.
-- **Planning spread:** V's (the timed read's word changes, sentence SD 0.195). L changes words, as V did.
-- **Stresses:** 1.5 × V (0.293), and twice M (0.245), the meaning pack read's headline stress.
+**Size: 2,400** (the coordinator's decision, 2026-12-27, made before declaration: accuracy over about $20). The earlier choice was 2,000, the smallest size reaching 0.9 at the planning spread.
 
-`reports/lexical_miss_power.json`: **1,000 simulated reads × 1,000 resamples per cell.** Joint pass (P1 and both changed-subset guards) at truth 0, with truth −0.01 on every changed sentence in brackets:
+**The model:** the meaning pack read's planning model (sentence effects with 20% shared within a video; draw SD 0.0157; decided as the verdict decides; 10,000-resample bounds approximated by 1,000), run on **this set's own structure** (`lexical_miss_read.simulate_structure`). Its inputs are in `reports/lexical_miss_dry_run.json` under `structure`:
+- the 2,400 sentences' 870 video clusters, up to 3 per video (736 videos hold 3);
+- the 1,101 changed sentences.
 
-| natural n | V (0.195) | 2 × M (0.245) | 1.5 × V (0.293) |
-|---:|---:|---:|---:|
-| 1,600 | 0.867 (0.530) | 0.652 (0.293) | 0.433 (0.178) |
-| **2,000** | **0.940 (0.632)** | **0.767 (0.372)** | 0.560 (0.230) |
-| 2,400 | 0.963 (0.721) | 0.831 (0.490) | 0.645 (0.296) |
+The changed subset is those same sentences with the same effects. An unchanged sentence's difference is exactly 0.
 
-- **Size: 2,000.** It is the smallest simulated size whose joint pass reaches 0.9 at the planning spread (0.940; P1 alone 0.994). 1,600 falls short (0.867).
-- At the meaning pack read's stress (2 × M), 2,000 gives 0.767 against that read's 0.806. 2,400 would give 0.831 for about $20 more. **This is the owner's option, decided before declaration.**
-- The changed-subset bound's miss rate at truth −0.03 is 0.023–0.029 against the nominal 0.025 (level holds).
-- **P1 is the binding guard.** L changes half the natural set, so P1 is not diluted as in the meaning pack read; at 800 sentences it would pass a harmless L only about 0.74 of the time.
+**Spreads:**
+- **planning:** V's (the timed read's word changes, sentence SD 0.195), since L changes words as V did;
+- **stresses:** twice M (0.245, the meaning pack read's headline stress) and 1.5 × V (0.293).
+
+`reports/lexical_miss_power.json`, **1,000 simulated reads × 1,000 resamples per cell**:
+
+| Spread | P1 | changed-subset margin guard | changed-subset sentence-specific guard | **joint** | joint at truth −0.01 | joint at truth −0.03 |
+|---|---:|---:|---:|---:|---:|---:|
+| V (0.195) | 0.994 | 0.988 | 0.966 | **0.960** | 0.816 | 0.030 |
+| **2 × M (0.245)** | 0.971 | 0.949 | 0.887 | **0.860** | 0.633 | 0.031 |
+| 1.5 × V (0.293) | 0.916 | 0.863 | 0.768 | **0.714** | 0.475 | 0.031 |
+
+- **At the meaning pack read's stress, 2,400 passes a harmless L with probability 0.860**, against that read's 0.806.
+- **Level.** At truth −0.03 on every changed sentence (the changed guard's margin), the joint pass is 0.030–0.031. The changed bound misses the truth in 3.0–3.2% of reads, against the nominal 2.5% (simulation error about ±0.5 points).
+- **The size curve** under the meaning pack read's planned clustering (at most 2 per video, 67 videos per 100 sentences, changed share 46.95%) is kept in `reports/lexical_miss_power_sizes.json`. Joint at V / 2 × M: 1,600: 0.867 / 0.652; 2,000: 0.940 / 0.767; 2,400: 0.963 / 0.831. The set's own structure reads higher at 2,400, because P1 and the changed guard share the same sentences' effects.
 - **Not simulated:**
   - the natural sentence-specific, spotting and BLEU guards (they passed the timed read's comparison of the same kind of word change);
   - the wrist floor (text only, density falls: W5 predicts −0.013).
@@ -214,7 +221,7 @@ Both are read with their pinned bytes (`rc_translate`'s pins), each of its kind,
 - **Each draw's cache has three pinned parts** (the meaning pack read's layout):
   1. the stacked read's stored cache (794 entries; 32 of 32 complete in the dry run);
   2. the timed read's stored extra cache (353 entries; 32 of 32 at their pinned SHA-256);
-  3. **this read's extra cache** of the **201** entries both lack (no letter), under `caches/draw<K>/` or a declared retry folder.
+  3. **this read's extra cache** of the **221** entries both lack (no letter), under `caches/draw<K>/` or a declared retry folder.
 - **The recipe:** W14b step 30000, gains on, guidance 1.5, part temperatures 1.1/1.1/1.1/1.0, 16 samples, v3d's choice (the pinned recipe's own scorer). Seeds are `rerank_seeds(draw_seed(e, K), 16)`.
 - **No instrument (v1, recogniser v2, OpenFS) selects, reranks or filters any clip.**
 - The reuse rests on the sampling path being unchanged since 13ea125 (`timed_vocab_read.SAMPLING_SHA`, checked by the plan).
@@ -224,14 +231,14 @@ Both are read with their pinned bytes (`rc_translate`'s pins), each of its kind,
 
 | Item | Estimate |
 |---|---|
-| Extra cache per draw | 201 entries × 16 = 3,216 samples at 2,892 per L40S-hour: 1.11 h |
-| Reads per draw | 3,143 sentence-form reads (R+P 2,000, R+P+L 939, R+P+Lf 204) at the stacked read's measured 1.8–2.6 s: 1.57–2.27 h |
-| Per draw | 2.68–3.38 h |
-| 32 draws | 86–108 L40S-hours |
+| Extra cache per draw | 221 entries × 16 = 3,536 samples at 2,892 per L40S-hour: 1.22 h |
+| Reads per draw | 3,741 sentence-form reads (R+P 2,400, R+P+L 1,101, R+P+Lf 240) at the stacked read's measured 1.8–2.6 s: 1.87–2.70 h |
+| Per draw | 3.09–3.92 h |
+| 32 draws | 99–126 L40S-hours |
 | Smokes (five pods) | about 3 h |
-| **Total** | **about 89–111 L40S-hours, about $97–121** at $1.09/h |
-| Worst case (1.5×) | about $182 |
-| Wall time | about 19–24 h on five L40S at **$5.45/h**: 7 draws on pods 0–1; within the 30 h budget per pod and the **$6/h total cap** |
+| **Total** | **about 102–129 L40S-hours, about $111–140** at $1.09/h |
+| Worst case (1.5×) | about $210 |
+| Wall time | about 22–28 h on five L40S at **$5.45/h**: 7 draws on pods 0–1 (6 on pods 2–4, about 19–24 h); within the 30 h budget per pod (tight at the upper end: a pod that reaches it stops cleanly and the next run resumes its remaining draws) and the **$6/h total cap** |
 | Verdict | CPU, under 3 h |
 
 **Launch** only after the declaration, and only when no other project pod is running (the total stays ≤ $6/h). Commands from `~/.sign-translator-ops`, with the bundle frozen at the declaring commit `<c>` and the same bundle on every command:

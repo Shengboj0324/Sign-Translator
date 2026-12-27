@@ -34,11 +34,13 @@ and concept-only subsets, content-word recall by plan status (with synonym credi
     python scripts/lexical_miss_read.py dry-run                               real R2, read-only: counts only (disjointness included)
     python scripts/lexical_miss_read.py inputs | entries | plan | preflight | start | run-draw | control | smoke-check | upload |
         recover-draw | verdict | others | upload-log | exists | index-sha | extra-prefix        as scripts/meaning_pack_read.py
-    python scripts/lexical_miss_read.py power --output-file F [--changed 1600,2000,2400 --share S --reps 1000 --boot 1000]
+    python scripts/lexical_miss_read.py power --structure-file reports/lexical_miss_dry_run.json --output-file F [--reps 1000 --boot 1000]
+    python scripts/lexical_miss_read.py power --output-file F [--changed 1600,2000,2400 --share S]    the size curve, planned clustering
 """
 from __future__ import annotations
 
 import argparse
+import collections
 import contextlib
 import functools
 import hashlib
@@ -85,10 +87,10 @@ MP_ALLOWED = frozenset({MP_VERDICT[0]} | {k for k, _, _ in MP_SETS.values()})
 # ---- the sentences -------------------------------------------------------------------------------------------------------------
 SET_NAME = "openasl-unread-pool-4"
 SET_SALT = "lexical-miss-read"
-SET_SENTENCES = 2000                 # reports/lexical_miss_rule.md section 6 (the power simulation at full resolution)
-PER_VIDEO = 3                        # at most 2 per video yields 1,715 (dry run 2026-12-27): 3, recorded in the rule
+SET_SENTENCES = 2400                 # reports/lexical_miss_rule.md section 6 (coordinator 2026-12-27: power 0.831 at 2 x M)
+PER_VIDEO = 3                        # at most 2 per video yields 1,715 (dry run 2026-12-27); 3 supplies 2,400 (870 videos)
 SET_KEY = f"{PREFIX}/inputs/fresh-set.json"
-SET_SHA = "e091dd491893ac703d32852eadd1d42807de19252dfe9fdde21c706e91f248ff"   # `sentence-set`, built 2026-12-27 from the pinned inputs (dry run)
+SET_SHA = "91267fa2d743ecf56fc61734c7f94efe21484bd489230163ec0471d1244ec3f3"   # `sentence-set`, 2,400 at most 3 per video, built 2026-12-27 (dry run)
 STRATA = ("natural",)
 # ---- forms ---------------------------------------------------------------------------------------------------------------------
 BASE, ARM, FIXED = "R+P", "R+P+L", "R+P+Lf"
@@ -106,7 +108,7 @@ DRAWS = MPR.DRAWS
 PODS = MPR.PODS
 #: power (section 6): natural sizes simulated, the share L changes (the dry run's natural set), the spreads
 POWER_NATURAL = (1600, 2000, 2400)
-POWER_SHARE = .4695                  # the dry run (2026-12-27): L changes 939 of the 2,000 natural sentences
+POWER_SHARE = .45875                 # the dry run (2026-12-27): L changes 1,101 of the 2,400 natural sentences (size curve only)
 
 
 # ---- code, rule, store -----------------------------------------------------------------------------------------------------------
@@ -638,6 +640,12 @@ def run_dry_run(args) -> int:
                reads_per_draw={f: len(v) for f, v in todo.items()}, reads_total=sum(len(v) for v in todo.values()),
                timing_misses=sum(len(check_timing(r)) for r in recs), official_order_dropped=sum(OFFICIAL_ORDER_MISS in _MPR_CHECK_TIMING(r)
                                                                                                     for r in recs))
+    vid = {}
+    out["structure"] = dict(clusters=[vid.setdefault(r["yid"], len(vid)) for r in nat_rows], changed=[int(l_changes(r)) for r in nat],
+                            note="anonymised video index per natural sentence (set order) and whether L changes it: the power model's clusters")
+    sizes = collections.Counter(collections.Counter(out["structure"]["clusters"]).values())
+    ch_vids = {c for c, x in zip(out["structure"]["clusters"], out["structure"]["changed"]) if x}
+    out["videos"] = dict(natural=len(vid), sentences_per_video={str(k): v for k, v in sorted(sizes.items())}, changed_subset=len(ch_vids))
     out["disjoint_all_zero"] = all(v["texts"] == 0 and v["clips"] == 0 for v in out["disjoint"].values())
     out["stacked_caches_complete"] = sum(store.exists(f"{S.PREFIX}/caches/draw{k}/index.json")
                                          and not TV.stacked_complete(json.loads(store.get(f"{S.PREFIX}/caches/draw{k}/index.json")), k)
@@ -650,6 +658,43 @@ def run_dry_run(args) -> int:
 
 # ---- power -------------------------------------------------------------------------------------------------------------------
 
+def simulate_structure(*, clusters: list[int], changed: list[int], truth: float, sd: float, draw_sd: float, spec_sd: float,
+                       rho: float = MPR.SPEC_CORRELATION, draws: int = len(DRAWS), reps: int = 1000, boot: int = 1000, seed: int = 0) -> dict:
+    """``meaning_pack_read.simulate``'s planning model on the set's own structure: ``clusters`` (a video index per natural sentence, up to
+    ``PER_VIDEO`` per video) and ``changed`` (1 where L changes the sentence). Per changed sentence and draw D = truth + s_i + d_u: s_i with
+    SD ``sd``, 20% shared by a video's sentences; d_u with SD ``draw_sd``; an unchanged sentence's difference is exactly 0. The changed subset
+    is the natural set's changed sentences with the same effects (not a separate draw, as in the meaning pack read, whose changed stratum
+    was apart); the sentence-specific margin on it is correlated ``rho`` with the margin. Decided as the verdict decides."""
+    rng = np.random.default_rng(seed)
+    of, mask = np.asarray(clusters), np.asarray(changed, float)
+    idx = np.flatnonzero(mask)
+    ch_clusters = of[idx]
+    hits = dict(p1=0, changed_guard=0, level=0, specific_guard=0, joint=0)
+    ses = []
+    for k in range(reps):
+        rs_n, rs_c = M.resamples(draws, list(of), boot, seed=k), M.resamples(draws, list(ch_clusters), boot, seed=10 ** 6 + k)
+
+        def effects(c):
+            return rng.normal(0, np.sqrt(.2), c.max() + 1)[c] + rng.normal(0, np.sqrt(.8), len(c))
+        z = effects(of)
+        nat = (truth + sd * z[None, :] + rng.normal(0, draw_sd, draws)[:, None]) * mask[None, :]
+        ch = nat[:, idx]
+        p1 = M.twoway(nat, rs_n, level=ALPHA)["lower_adjusted"] > -NI_MARGIN
+        r = M.twoway(ch, rs_c, level=ALPHA)
+        guard = r["lower_adjusted"] > -CHANGED_MARGIN
+        zs = rho * z[idx] + np.sqrt(1 - rho ** 2) * effects(ch_clusters)
+        spec = spec_sd * zs[None, :] + rng.normal(0, draw_sd, draws)[:, None]
+        spec_ok = M.twoway(spec, rs_c, level=ALPHA)["lower_adjusted"] > -CHANGED_SPECIFIC_MARGIN
+        hits["p1"] += p1
+        hits["changed_guard"] += guard
+        hits["level"] += r["lower_adjusted"] > truth
+        hits["specific_guard"] += spec_ok
+        hits["joint"] += p1 and guard and spec_ok
+        ses.append(r["se"])
+    return dict({k: round(v / reps, 4) for k, v in hits.items()}, se=round(float(np.mean(ses)), 5), sentences=len(of), changed=len(idx),
+                videos=int(of.max() + 1), truth=truth, sd=sd, spec_sd=spec_sd, draw_sd=draw_sd, reps=reps, boot=boot)
+
+
 def run_power(args) -> int:
     """``meaning_pack_read.simulate`` (the meaning pack read's planning model, decided as the verdict decides) for natural sets of the given
     sizes of which ``--share`` change (the changed subset being those sentences): V's spread, 1.5 x V's and twice M's; truth 0 and -0.01."""
@@ -657,6 +702,24 @@ def run_power(args) -> int:
     fig = MPR.planning_sd()
     scale = fig["specific_sd"] / fig["v_sentence_sd"]
     out = {}
+    structure = getattr(args, "structure_file", None)
+    if structure:
+        st = json.loads(Path(structure).read_text())["structure"]
+        if len(st["clusters"]) != SET_SENTENCES:
+            raise SystemExit(f"the structure holds {len(st['clusters'])} sentences, not the set's {SET_SENTENCES}")
+        for name, sd in (("v", fig["v_sentence_sd"]), ("v_x1.5", 1.5 * fig["v_sentence_sd"]), ("m_x2", 2 * fig["sentence_sd"])):
+            for truth in (0., -.01, -.03):
+                key = f"set{SET_SENTENCES}-{name}-truth{truth:g}"
+                r = simulate_structure(clusters=st["clusters"], changed=st["changed"], truth=truth, sd=sd, draw_sd=fig["draw_sd"],
+                                       spec_sd=sd * scale, reps=args.reps, boot=args.boot)
+                out[key] = {x: r[x] for x in ("p1", "changed_guard", "specific_guard", "joint", "level", "se", "changed", "videos")}
+                print(key, out[key], flush=True)
+        write_report_once(Path(args.output_file), dict(kind=f"{PROBE}-power", model="the set's own structure (dry run): clusters and changed "
+                                                       "sentences", set_sha256=SET_SHA, sentences=SET_SENTENCES, per_video=PER_VIDEO,
+                                                       level=ALPHA, margin=NI_MARGIN, changed_margin=CHANGED_MARGIN,
+                                                       changed_specific_margin=CHANGED_SPECIFIC_MARGIN, reps=args.reps, boot=args.boot,
+                                                       figures=fig, results=out))
+        return 0
     for n in [int(x) for x in args.changed.split(",")]:
         for name, sd in (("v", fig["v_sentence_sd"]), ("v_x1.5", 1.5 * fig["v_sentence_sd"]), ("m_x2", 2 * fig["sentence_sd"])):
             for truth in (0., -.01):
@@ -716,6 +779,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.description = __doc__.split("\n\n")[0]
     sub = next(a for a in p._actions if isinstance(a, argparse._SubParsersAction))
     sub.choices["power"].set_defaults(changed=",".join(map(str, POWER_NATURAL)), share=POWER_SHARE)
+    sub.choices["power"].add_argument("--structure-file", help="the dry run's output: simulate on the set's own clusters and changes")
     return p
 
 
