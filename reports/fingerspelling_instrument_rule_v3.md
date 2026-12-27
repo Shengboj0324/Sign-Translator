@@ -317,3 +317,8 @@ That is at most 8 h, or about **$8.7 at most** (expected $5–7). The set extrac
   letter's handshape. The neighbour-safe limits keep every other token's *emission* out.
 - **GX's ASLLVD window** was amended before any video was opened: the held videos are per-sign clips, so each is read
   whole.
+- **GF-lex-visible's definition was chosen from gate-clip landmark counts (no model readings).** Whole-clip clean
+  presence ≥ 0.8 left only 5 of the 1,944 gate clips. So the coordinator confirmed (2026-12-27) the span definition:
+  presence ≥ 0.8 between the first and last visible frame, with at least 15 visible frames (1,529 clips).
+- **GX's signer-clustered Student-t interval is report only** (coordinator, 2026-12-27). Over 5 signers it is wide by
+  construction. The per-source floor is gated.
