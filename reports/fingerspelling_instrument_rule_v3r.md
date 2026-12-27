@@ -1,0 +1,124 @@
+# Instrument L1 v3-R: the frozen v3 reader as a grader of selfie-framed avatar renders (rule draft)
+
+**Status: DRAFT** (not declared).
+- Written 2026-12-27.
+- **Basis:** `reports/fingerspelling_l1_v3_silence_diagnosis.md` and the coordinator's decision (same day) to grade
+  through a phone-selfie camera.
+- **No retraining:** v3-R is v3's checkpoint, unchanged.
+
+**Declaration.** The rule is declared by:
+1. changing the status line to `Status: DECLARED <date -u>`;
+2. filling the pins below.
+
+The grader refuses unless the checkpoint, camera and extractor match them.
+
+## 0. Scope: what v3-R grades, and what it cannot
+
+**v3-R grades one thing:** authored fingerspelling of the avatar, **rendered through the phone-selfie grading camera**
+(`reports/fingerspelling_selfie_camera.json`), re-extracted with the clean extractor, and read whole as a known span.
+
+**What a v3-R grade says:** a reader trained on real phone-selfie signers reads these letters off the avatar's hand,
+filmed the way those signers were filmed.
+
+**What it cannot claim:**
+- **It cannot grade full-body or studio-framed renders.**
+  - v3 read **0 of 93** cross-domain citation letters (GX).
+  - It was silent on FLEURS and 2M-Flores, and read G5 at CER 0.71.
+  - The diagnosis traces this to a capture-domain shortcut, and the full-body renders have GX's landmark profile.
+- **It says nothing about understanding inside running signing,** natural-speed spelling, or other signers' framing.
+  Those stay with the human raters.
+- **The grading camera is not how a viewer sees the avatar.** A pass means the handshapes read under the reader's own
+  capture conditions. It does not mean they read in the product's full-body view.
+
+## 1. Pins (filled at declaration)
+
+| What | Pin |
+|---|---|
+| Reader | `training-runs/fingerspelling-l1-v3/runs/l1v3-a/checkpoints/epoch-106.pt`, SHA-256 `6ff25828430c2ed9b0162fbaeee4127f9c063406eda2455631b38a1d69b3bd84` (v3 declared at d7e6e41; rule SHA `30012020…`; code digest `87044e09…`) |
+| Grading camera | `reports/fingerspelling_selfie_camera.json` (SHA-256 at declaration): 720×1280 portrait, perspective with a 50.3° horizontal field of view, 5.3 dm from the face, the spelling hand where FSboard's right-hand training clips have it (centroid at 0.32, 0.62 of the frame), face width 0.242 of the frame width |
+| Render path | `scripts/render_avatar.py` (fill, filter, retarget, collision correction; EEVEE), with the camera entry `camera.selfie`. Bundles without the entry render exactly as before (tested) |
+| Extractor | `scripts/legacy_holistic_v3.py`, clean (no colour swap), rotation auto, 30 fps |
+| Features and reading | v2's features with the 12 Hz low-pass; greedy CTC read of the whole span (`fingerspelling_l1_v3.read_features`) |
+
+## 2. Gates
+
+### 2.1 Fresh: the render-transfer gate (RT)
+
+The thresholds were committed before any gate clip was rendered: `reports/fingerspelling_render_transfer_gate.md`,
+commit 50f3fb4. The camera was fixed on 8 separate calibration clips before the gate render (commit e372bea).
+
+**Clips:** 200 Route A training clips from 44 persons, chosen by a fixed hash rule.
+
+**Path for each clip:**
+1. Its real spelling hand drives the avatar's right hand on the authored spelling placement.
+2. The production render path renders it through the grading camera.
+3. The clean extractor re-extracts it.
+4. Frozen v3 reads it.
+
+**Three readings** separate the losses:
+- **L0:** the source landmarks;
+- **L1:** the rig's projected hand joints (retargeting loss);
+- **L2:** the render (render and extraction loss).
+
+| Code | Measure | Bound | Result |
+|---|---|---|---|
+| RT-n | clips read | ≥ 180 of 200 | RT_N |
+| RT-abs | L2 CER, 97.5% upper bound of a bootstrap over persons | ≤ 0.25 | RT_ABS |
+| RT-gap | paired L2 − L0, 97.5% upper bound | ≤ 0.15 | RT_GAP |
+| RT-silence | empty L2 readings | ≤ 5% | RT_SIL |
+
+### 2.2 Carried over from v3's declared read
+
+The source is `validation.json` SHA-256 `df36f7c0…`. Each gate passed there. They are recorded, **not re-read**.
+
+| Gate | Result |
+|---|---|
+| G1 (in-domain, letters only) | person-level t upper bound 0.201 (mean 0.151) |
+| G2 | 24 letters graded |
+| G0 (extractor transfer, clean FSboard video) | ours 0.037 vs the competition copy 0.101 |
+| G3a, G3a′, G3c, G3e | passed as recorded |
+| G3b′ held letters | correct share 0.886; 0.99 letters per clip |
+| G3f, G3g′ | passed as recorded |
+| G4, G4b | passed as recorded |
+| GI (isolated in-domain letters) | 0.894 accuracy; person lower bound ≥ 0.80 |
+| GF-rest, GF-lex, GF-lex-visible, style pair | false alarms of 0.005 or fewer letters per item |
+
+### 2.3 Failed and out of scope (disclosed)
+
+| Set | v3 result | Why it is out of v3-R's scope |
+|---|---|---|
+| GX: ASLLVD and WLASL citation letters (full-body studio) | 0 of 93; every reading empty | Full-body studio capture: the scope excludes it |
+| FLEURS (studio interpreters), 2M-Flores | silent (term CER 0.98 and 0.99; no emissions) | Studio capture and running signing |
+| G5 (ASLLRP spans) | CER 0.71 | Studio capture at about 10 letters/s |
+
+## 3. Grading procedure (for the authored alphabet)
+
+1. Render each graded item (a single letter with its lead-in, hold and return; a word at the authored rate) through
+   the grading camera, with the production path.
+2. Re-extract it with the clean extractor, and read the whole item once with the frozen checkpoint.
+3. **Score:**
+   - **letters:** the letters-only reading equals the letter (as GI);
+   - **words:** exact match, and CER.
+
+   The reading, CER and an empty-reading flag are stored per item.
+4. **The verdict on a letter** uses the RT result as its error floor. A letter that fails while the RT gate passed
+   points at the authored handshape, not at the reader. A letter that passes says it reads in the reader's own domain
+   only (§0).
+
+## 4. Disclosures
+
+**About the RT clips and their readings:**
+- **The RT clips are training clips.** v3 learned them (L0 is near 0). RT measures the avatar path's loss, not
+  generalisation to new people. G1 and GI carry that.
+- **The RT source speed is the competition's own** (about 5–7 letters/s), faster than the authored scope. It is the
+  hard case for the motion filter.
+- **About 40% of the source's spelling-hand frames are missing** (swapped style). They are interpolated before
+  retargeting, which can invent in-between shapes. That loss is in L1 and L2 alike.
+
+**About the camera:**
+- **The avatar's authored spelling placement is more lateral and lower than FSboard signers' hands.** The wrist is about
+  1.9 face widths lateral and 2.0 below the nose, against 1.3 and 1.75. The camera keeps the hand at FSboard's position
+  and accepts a face slightly smaller than FSboard's median (0.242 against 0.274 of the frame width; FSboard's p10 is
+  0.226).
+- **The camera was calibrated on 8 training clips** separate from the gate. No gate set (GX, FLEURS, G5, renders)
+  informed it.
