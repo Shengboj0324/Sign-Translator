@@ -1,0 +1,8528 @@
+{
+ "baselines": {
+  "blank": null,
+  "mismatched": "v1's output for the deranged partner sentence (same stratum, same draw)",
+  "prior": "rate in v1's outputs for the 20 same-stratum sentences nearest in frame count, 32 draws",
+  "real": "not available: the read's captions were read as text only, no real signing"
+ },
+ "code_digest": "887977246d44b9e31d0bc8ae7b187c205800aae39583dc8a79cb906ac919a946",
+ "constants": {
+  "artefact_margin": 0.1,
+  "artefact_min_rate": 0.05,
+  "boot": 2000,
+  "prior_neighbours": 20,
+  "seed": 0
+ },
+ "draws": [
+  201,
+  202,
+  203,
+  204,
+  205,
+  206,
+  207,
+  208,
+  209,
+  210,
+  211,
+  212,
+  213,
+  214,
+  215,
+  216,
+  217,
+  218,
+  219,
+  220,
+  221,
+  222,
+  223,
+  224,
+  225,
+  226,
+  227,
+  228,
+  229,
+  230,
+  231,
+  232
+ ],
+ "entries_sha256": "58430544c4a418116ec8380450b0b14f8904330629ffe469db45bf55c2e65f53",
+ "form_differences": {
+  "changed": {
+   "content": {
+    "ci95": [
+     -0.0012,
+     0.0044
+    ],
+    "signed_share_R": 0.5545,
+    "signed_share_RP": 0.5667,
+    "value": 0.0016,
+    "words": 7125
+   },
+   "modal": {
+    "ci95": [
+     -0.0039,
+     0.0025
+    ],
+    "signed_share_R": 0.0844,
+    "signed_share_RP": 0.9613,
+    "value": -0.0006,
+    "words": 723
+   },
+   "negation": {
+    "ci95": [
+     -0.0438,
+     0.0323
+    ],
+    "signed_share_R": 0.9149,
+    "signed_share_RP": 0.9149,
+    "value": -0.0055,
+    "words": 141
+   }
+  },
+  "natural": {
+   "content": {
+    "ci95": [
+     -0.0005,
+     0.0008
+    ],
+    "signed_share_R": 0.5299,
+    "signed_share_RP": 0.5306,
+    "value": 0.0001,
+    "words": 6212
+   },
+   "modal": {
+    "ci95": [
+     -0.0059,
+     0.0016
+    ],
+    "signed_share_R": 0.5257,
+    "signed_share_RP": 0.8171,
+    "value": -0.0016,
+    "words": 175
+   },
+   "negation": {
+    "ci95": [
+     -0.0145,
+     0.0237
+    ],
+    "signed_share_R": 0.8723,
+    "signed_share_RP": 0.8723,
+    "value": 0.0023,
+    "words": 94
+   }
+  }
+ },
+ "forms": [
+  "R",
+  "R+P"
+ ],
+ "kind": "evaluator-diagnostics-recall",
+ "lexicon": {
+  "file": "signtranslator/eval/content_lexicon.json",
+  "sha256": "022ac1c58531e271c3551e6198adfdafe417a23220499b03bd9acac92f27d937",
+  "source": "WordNet 3.0 via NLTK 3.8.1: most frequent part of speech by lemma counts"
+ },
+ "not_decided": "report only: describes stored reads and destructive controls; decides, trains, reranks and selects nothing",
+ "plan_sha256": "e02173b3371efe02779804516ebb5f4d1530cf568bfc7f289993b9bbef8bf6ee",
+ "recall": {
+  "R": {
+   "changed": {
+    "class_adj": {
+     "mismatched": {
+      "ci95": [
+       0.0033,
+       0.008
+      ],
+      "value": 0.0054,
+      "words": 788
+     },
+     "prior": {
+      "ci95": [
+       0.0066,
+       0.0089
+      ],
+      "value": 0.0077,
+      "words": 788
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.059,
+       0.0882
+      ],
+      "value": 0.0732,
+      "words": 788
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0532,
+       0.0833
+      ],
+      "value": 0.0678,
+      "words": 788
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0515,
+       0.0803
+      ],
+      "value": 0.0655,
+      "words": 788
+     }
+    },
+    "class_adj_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0033,
+       0.0128
+      ],
+      "value": 0.0075,
+      "words": 331
+     },
+     "prior": {
+      "ci95": [
+       0.0066,
+       0.011
+      ],
+      "value": 0.0087,
+      "words": 331
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0045,
+       0.0174
+      ],
+      "value": 0.01,
+      "words": 331
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0047,
+       0.0105
+      ],
+      "value": 0.0025,
+      "words": 331
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.004,
+       0.0084
+      ],
+      "value": 0.0013,
+      "words": 331
+     }
+    },
+    "class_adj_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0021,
+       0.0064
+      ],
+      "value": 0.004,
+      "words": 457
+     },
+     "prior": {
+      "ci95": [
+       0.0059,
+       0.008
+      ],
+      "value": 0.007,
+      "words": 457
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0968,
+       0.1429
+      ],
+      "value": 0.119,
+      "words": 457
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0926,
+       0.1394
+      ],
+      "value": 0.115,
+      "words": 457
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.09,
+       0.1357
+      ],
+      "value": 0.112,
+      "words": 457
+     }
+    },
+    "class_adv": {
+     "mismatched": {
+      "ci95": [
+       0.0084,
+       0.022
+      ],
+      "value": 0.0148,
+      "words": 328
+     },
+     "prior": {
+      "ci95": [
+       0.012,
+       0.0166
+      ],
+      "value": 0.0142,
+      "words": 328
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.1345,
+       0.196
+      ],
+      "value": 0.1633,
+      "words": 328
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.1208,
+       0.1788
+      ],
+      "value": 0.1485,
+      "words": 328
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.1216,
+       0.1804
+      ],
+      "value": 0.1491,
+      "words": 328
+     }
+    },
+    "class_adv_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0,
+       0.0031
+      ],
+      "value": 0.0007,
+      "words": 95
+     },
+     "prior": {
+      "ci95": [
+       0.0001,
+       0.001
+      ],
+      "value": 0.0004,
+      "words": 95
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0,
+       0.003
+      ],
+      "value": 0.0007,
+      "words": 95
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0028,
+       0.0026
+      ],
+      "value": 0.0,
+      "words": 95
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0006,
+       0.0021
+      ],
+      "value": 0.0002,
+      "words": 95
+     }
+    },
+    "class_adv_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0118,
+       0.0307
+      ],
+      "value": 0.0205,
+      "words": 233
+     },
+     "prior": {
+      "ci95": [
+       0.0171,
+       0.0227
+      ],
+      "value": 0.0199,
+      "words": 233
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.1914,
+       0.2714
+      ],
+      "value": 0.2296,
+      "words": 233
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.1726,
+       0.2487
+      ],
+      "value": 0.2091,
+      "words": 233
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.1724,
+       0.251
+      ],
+      "value": 0.2098,
+      "words": 233
+     }
+    },
+    "class_modal": {
+     "mismatched": {
+      "ci95": [
+       0.0041,
+       0.0089
+      ],
+      "value": 0.0062,
+      "words": 723
+     },
+     "prior": {
+      "ci95": [
+       0.0052,
+       0.0071
+      ],
+      "value": 0.0061,
+      "words": 723
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0057,
+       0.013
+      ],
+      "value": 0.0092,
+      "words": 723
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0007,
+       0.0068
+      ],
+      "value": 0.003,
+      "words": 723
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0002,
+       0.0066
+      ],
+      "value": 0.0031,
+      "words": 723
+     }
+    },
+    "class_modal_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0014,
+       0.004
+      ],
+      "value": 0.0026,
+      "words": 662
+     },
+     "prior": {
+      "ci95": [
+       0.0026,
+       0.0031
+      ],
+      "value": 0.0029,
+      "words": 662
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0016,
+       0.0053
+      ],
+      "value": 0.0032,
+      "words": 662
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0014,
+       0.0028
+      ],
+      "value": 0.0006,
+      "words": 662
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0013,
+       0.0024
+      ],
+      "value": 0.0003,
+      "words": 662
+     }
+    },
+    "class_modal_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0256,
+       0.0702
+      ],
+      "value": 0.0456,
+      "words": 61
+     },
+     "prior": {
+      "ci95": [
+       0.0357,
+       0.0475
+      ],
+      "value": 0.0416,
+      "words": 61
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0437,
+       0.1082
+      ],
+      "value": 0.0748,
+      "words": 61
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0078,
+       0.067
+      ],
+      "value": 0.0292,
+      "words": 61
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0018,
+       0.0659
+      ],
+      "value": 0.0332,
+      "words": 61
+     }
+    },
+    "class_name": {
+     "mismatched": {
+      "ci95": [
+       0.0003,
+       0.0024
+      ],
+      "value": 0.0011,
+      "words": 1058
+     },
+     "prior": {
+      "ci95": [
+       0.0007,
+       0.0014
+      ],
+      "value": 0.0011,
+      "words": 1058
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0101,
+       0.0193
+      ],
+      "value": 0.0146,
+      "words": 1058
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.009,
+       0.0185
+      ],
+      "value": 0.0135,
+      "words": 1058
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0092,
+       0.0182
+      ],
+      "value": 0.0135,
+      "words": 1058
+     }
+    },
+    "class_name_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 747
+     },
+     "prior": {
+      "ci95": [
+       0.0,
+       0.0001
+      ],
+      "value": 0.0001,
+      "words": 747
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0,
+       0.0007
+      ],
+      "value": 0.0002,
+      "words": 747
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0,
+       0.0007
+      ],
+      "value": 0.0002,
+      "words": 747
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0001,
+       0.0006
+      ],
+      "value": 0.0001,
+      "words": 747
+     }
+    },
+    "class_name_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0009,
+       0.008
+      ],
+      "value": 0.0036,
+      "words": 311
+     },
+     "prior": {
+      "ci95": [
+       0.0025,
+       0.0046
+      ],
+      "value": 0.0035,
+      "words": 311
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0348,
+       0.0653
+      ],
+      "value": 0.0492,
+      "words": 311
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0312,
+       0.0623
+      ],
+      "value": 0.0456,
+      "words": 311
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0318,
+       0.0615
+      ],
+      "value": 0.0458,
+      "words": 311
+     }
+    },
+    "class_negation": {
+     "mismatched": {
+      "ci95": [
+       0.0386,
+       0.0971
+      ],
+      "value": 0.0656,
+      "words": 141
+     },
+     "prior": {
+      "ci95": [
+       0.0479,
+       0.0641
+      ],
+      "value": 0.0561,
+      "words": 141
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.2285,
+       0.3291
+      ],
+      "value": 0.2773,
+      "words": 141
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.1577,
+       0.2633
+      ],
+      "value": 0.2117,
+      "words": 141
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.1765,
+       0.2693
+      ],
+      "value": 0.2212,
+      "words": 141
+     }
+    },
+    "class_negation_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0,
+       0.0229
+      ],
+      "value": 0.0052,
+      "words": 12
+     },
+     "prior": {
+      "ci95": [
+       0.0079,
+       0.0494
+      ],
+      "value": 0.0268,
+      "words": 12
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0,
+       0.0313
+      ],
+      "value": 0.0078,
+      "words": 12
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0174,
+       0.0278
+      ],
+      "value": 0.0026,
+      "words": 12
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.043,
+       0.0029
+      ],
+      "value": -0.019,
+      "words": 12
+     }
+    },
+    "class_negation_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0421,
+       0.1058
+      ],
+      "value": 0.0712,
+      "words": 129
+     },
+     "prior": {
+      "ci95": [
+       0.0499,
+       0.0674
+      ],
+      "value": 0.0588,
+      "words": 129
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.2512,
+       0.3578
+      ],
+      "value": 0.3023,
+      "words": 129
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.1746,
+       0.2876
+      ],
+      "value": 0.2311,
+      "words": 129
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.1943,
+       0.2942
+      ],
+      "value": 0.2435,
+      "words": 129
+     }
+    },
+    "class_noun": {
+     "mismatched": {
+      "ci95": [
+       0.0018,
+       0.004
+      ],
+      "value": 0.0028,
+      "words": 2367
+     },
+     "prior": {
+      "ci95": [
+       0.0031,
+       0.004
+      ],
+      "value": 0.0035,
+      "words": 2367
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0386,
+       0.0518
+      ],
+      "value": 0.0448,
+      "words": 2367
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0359,
+       0.049
+      ],
+      "value": 0.042,
+      "words": 2367
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0353,
+       0.0483
+      ],
+      "value": 0.0413,
+      "words": 2367
+     }
+    },
+    "class_noun_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0003,
+       0.0014
+      ],
+      "value": 0.0008,
+      "words": 1107
+     },
+     "prior": {
+      "ci95": [
+       0.0007,
+       0.0013
+      ],
+      "value": 0.001,
+      "words": 1107
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0007,
+       0.0027
+      ],
+      "value": 0.0015,
+      "words": 1107
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0003,
+       0.002
+      ],
+      "value": 0.0008,
+      "words": 1107
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0004,
+       0.0017
+      ],
+      "value": 0.0005,
+      "words": 1107
+     }
+    },
+    "class_noun_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0027,
+       0.0069
+      ],
+      "value": 0.0046,
+      "words": 1260
+     },
+     "prior": {
+      "ci95": [
+       0.005,
+       0.0066
+      ],
+      "value": 0.0058,
+      "words": 1260
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0721,
+       0.0946
+      ],
+      "value": 0.0828,
+      "words": 1260
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0677,
+       0.09
+      ],
+      "value": 0.0782,
+      "words": 1260
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0667,
+       0.0887
+      ],
+      "value": 0.077,
+      "words": 1260
+     }
+    },
+    "class_number": {
+     "mismatched": {
+      "ci95": [
+       0.0166,
+       0.0418
+      ],
+      "value": 0.028,
+      "words": 276
+     },
+     "prior": {
+      "ci95": [
+       0.0279,
+       0.039
+      ],
+      "value": 0.0332,
+      "words": 276
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.1188,
+       0.1871
+      ],
+      "value": 0.1518,
+      "words": 276
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0896,
+       0.16
+      ],
+      "value": 0.1239,
+      "words": 276
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0878,
+       0.1514
+      ],
+      "value": 0.1186,
+      "words": 276
+     }
+    },
+    "class_number_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0011,
+       0.0176
+      ],
+      "value": 0.0074,
+      "words": 136
+     },
+     "prior": {
+      "ci95": [
+       0.0049,
+       0.015
+      ],
+      "value": 0.0098,
+      "words": 136
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0034,
+       0.0225
+      ],
+      "value": 0.0117,
+      "words": 136
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0089,
+       0.0172
+      ],
+      "value": 0.0044,
+      "words": 136
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0059,
+       0.011
+      ],
+      "value": 0.002,
+      "words": 136
+     }
+    },
+    "class_number_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0276,
+       0.0739
+      ],
+      "value": 0.048,
+      "words": 140
+     },
+     "prior": {
+      "ci95": [
+       0.0473,
+       0.0643
+      ],
+      "value": 0.056,
+      "words": 140
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.2328,
+       0.3477
+      ],
+      "value": 0.2879,
+      "words": 140
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.1831,
+       0.2984
+      ],
+      "value": 0.24,
+      "words": 140
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.1827,
+       0.2872
+      ],
+      "value": 0.2319,
+      "words": 140
+     }
+    },
+    "class_other": {
+     "mismatched": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 27
+     },
+     "prior": {
+      "ci95": [
+       0.0,
+       0.0002
+      ],
+      "value": 0.0001,
+      "words": 27
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 27
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 27
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0002,
+       0.0
+      ],
+      "value": -0.0001,
+      "words": 27
+     }
+    },
+    "class_other_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 25
+     },
+     "prior": {
+      "ci95": [
+       0.0,
+       0.0002
+      ],
+      "value": 0.0001,
+      "words": 25
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 25
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 25
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0002,
+       0.0
+      ],
+      "value": -0.0001,
+      "words": 25
+     }
+    },
+    "class_other_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 2
+     },
+     "prior": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 2
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 2
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 2
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 2
+     }
+    },
+    "class_verb": {
+     "mismatched": {
+      "ci95": [
+       0.0245,
+       0.0348
+      ],
+      "value": 0.0295,
+      "words": 2281
+     },
+     "prior": {
+      "ci95": [
+       0.0265,
+       0.0341
+      ],
+      "value": 0.0301,
+      "words": 2281
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0976,
+       0.1172
+      ],
+      "value": 0.1073,
+      "words": 2281
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0678,
+       0.0879
+      ],
+      "value": 0.0778,
+      "words": 2281
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0683,
+       0.0864
+      ],
+      "value": 0.0772,
+      "words": 2281
+     }
+    },
+    "class_verb_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0099,
+       0.0204
+      ],
+      "value": 0.0149,
+      "words": 733
+     },
+     "prior": {
+      "ci95": [
+       0.0153,
+       0.0207
+      ],
+      "value": 0.0179,
+      "words": 733
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0129,
+       0.0271
+      ],
+      "value": 0.0195,
+      "words": 733
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0037,
+       0.0133
+      ],
+      "value": 0.0046,
+      "words": 733
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0043,
+       0.0085
+      ],
+      "value": 0.0016,
+      "words": 733
+     }
+    },
+    "class_verb_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0297,
+       0.0439
+      ],
+      "value": 0.0364,
+      "words": 1548
+     },
+     "prior": {
+      "ci95": [
+       0.0308,
+       0.0416
+      ],
+      "value": 0.0358,
+      "words": 1548
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.1356,
+       0.1621
+      ],
+      "value": 0.1488,
+      "words": 1548
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0998,
+       0.1251
+      ],
+      "value": 0.1124,
+      "words": 1548
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.1015,
+       0.1255
+      ],
+      "value": 0.113,
+      "words": 1548
+     }
+    },
+    "content": {
+     "mismatched": {
+      "ci95": [
+       0.0111,
+       0.0149
+      ],
+      "value": 0.0129,
+      "words": 7125
+     },
+     "prior": {
+      "ci95": [
+       0.0125,
+       0.0151
+      ],
+      "value": 0.0138,
+      "words": 7125
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0677,
+       0.0786
+      ],
+      "value": 0.0729,
+      "words": 7125
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0549,
+       0.0654
+      ],
+      "value": 0.06,
+      "words": 7125
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0543,
+       0.0644
+      ],
+      "value": 0.0591,
+      "words": 7125
+     }
+    },
+    "content_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0035,
+       0.0064
+      ],
+      "value": 0.0048,
+      "words": 3174
+     },
+     "prior": {
+      "ci95": [
+       0.005,
+       0.0066
+      ],
+      "value": 0.0058,
+      "words": 3174
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0048,
+       0.0087
+      ],
+      "value": 0.0066,
+      "words": 3174
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0003,
+       0.0041
+      ],
+      "value": 0.0018,
+      "words": 3174
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0008,
+       0.0027
+      ],
+      "value": 0.0008,
+      "words": 3174
+     }
+    },
+    "content_dropped_stop": {
+     "words": 0
+    },
+    "content_dropped_unmatched": {
+     "mismatched": {
+      "ci95": [
+       0.0035,
+       0.0064
+      ],
+      "value": 0.0048,
+      "words": 3174
+     },
+     "prior": {
+      "ci95": [
+       0.005,
+       0.0066
+      ],
+      "value": 0.0058,
+      "words": 3174
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0048,
+       0.0087
+      ],
+      "value": 0.0066,
+      "words": 3174
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0003,
+       0.0041
+      ],
+      "value": 0.0018,
+      "words": 3174
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0008,
+       0.0027
+      ],
+      "value": 0.0008,
+      "words": 3174
+     }
+    },
+    "content_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0165,
+       0.0227
+      ],
+      "value": 0.0194,
+      "words": 3951
+     },
+     "prior": {
+      "ci95": [
+       0.0181,
+       0.0225
+      ],
+      "value": 0.0201,
+      "words": 3951
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.1177,
+       0.1349
+      ],
+      "value": 0.1261,
+      "words": 3951
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0984,
+       0.1153
+      ],
+      "value": 0.1067,
+      "words": 3951
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.098,
+       0.1144
+      ],
+      "value": 0.106,
+      "words": 3951
+     }
+    },
+    "content_signed_exact": {
+     "mismatched": {
+      "ci95": [
+       0.0153,
+       0.0219
+      ],
+      "value": 0.0184,
+      "words": 3039
+     },
+     "prior": {
+      "ci95": [
+       0.0166,
+       0.0208
+      ],
+      "value": 0.0186,
+      "words": 3039
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.1233,
+       0.1427
+      ],
+      "value": 0.1328,
+      "words": 3039
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.1048,
+       0.1246
+      ],
+      "value": 0.1144,
+      "words": 3039
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.1051,
+       0.1238
+      ],
+      "value": 0.1142,
+      "words": 3039
+     }
+    },
+    "content_signed_fallback": {
+     "mismatched": {
+      "ci95": [
+       0.0158,
+       0.0319
+      ],
+      "value": 0.023,
+      "words": 853
+     },
+     "prior": {
+      "ci95": [
+       0.0186,
+       0.0325
+      ],
+      "value": 0.025,
+      "words": 853
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0858,
+       0.1145
+      ],
+      "value": 0.0992,
+      "words": 853
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0638,
+       0.0899
+      ],
+      "value": 0.0762,
+      "words": 853
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0626,
+       0.0877
+      ],
+      "value": 0.0743,
+      "words": 853
+     }
+    },
+    "content_signed_mapped": {
+     "mismatched": {
+      "ci95": [
+       0.0032,
+       0.0365
+      ],
+      "value": 0.0169,
+      "words": 59
+     },
+     "prior": {
+      "ci95": [
+       0.0155,
+       0.0433
+      ],
+      "value": 0.0292,
+      "words": 59
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0832,
+       0.2813
+      ],
+      "value": 0.1716,
+      "words": 59
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0706,
+       0.2618
+      ],
+      "value": 0.1547,
+      "words": 59
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0611,
+       0.2458
+      ],
+      "value": 0.1425,
+      "words": 59
+     }
+    },
+    "content_words_per_sentence": 8.574,
+    "sentences": 831,
+    "signed_minus_dropped": {
+     "ci95": [
+      0.111,
+      0.1282
+     ],
+     "value": 0.1195
+    },
+    "signed_minus_dropped_above_prior": {
+     "ci95": [
+      0.0975,
+      0.1133
+     ],
+     "value": 0.1052
+    },
+    "videos": 523
+   },
+   "natural": {
+    "class_adj": {
+     "mismatched": {
+      "ci95": [
+       0.0032,
+       0.0085
+      ],
+      "value": 0.0056,
+      "words": 667
+     },
+     "prior": {
+      "ci95": [
+       0.0042,
+       0.0058
+      ],
+      "value": 0.005,
+      "words": 667
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0597,
+       0.0907
+      ],
+      "value": 0.0744,
+      "words": 667
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0543,
+       0.0854
+      ],
+      "value": 0.0688,
+      "words": 667
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0551,
+       0.0857
+      ],
+      "value": 0.0693,
+      "words": 667
+     }
+    },
+    "class_adj_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0024,
+       0.0121
+      ],
+      "value": 0.0065,
+      "words": 260
+     },
+     "prior": {
+      "ci95": [
+       0.003,
+       0.006
+      ],
+      "value": 0.0044,
+      "words": 260
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0027,
+       0.0142
+      ],
+      "value": 0.0076,
+      "words": 260
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0037,
+       0.0063
+      ],
+      "value": 0.0011,
+      "words": 260
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0009,
+       0.0088
+      ],
+      "value": 0.0032,
+      "words": 260
+     }
+    },
+    "class_adj_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0021,
+       0.0086
+      ],
+      "value": 0.005,
+      "words": 407
+     },
+     "prior": {
+      "ci95": [
+       0.0045,
+       0.0063
+      ],
+      "value": 0.0054,
+      "words": 407
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0944,
+       0.1424
+      ],
+      "value": 0.117,
+      "words": 407
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0891,
+       0.1372
+      ],
+      "value": 0.112,
+      "words": 407
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0894,
+       0.1369
+      ],
+      "value": 0.1116,
+      "words": 407
+     }
+    },
+    "class_adv": {
+     "mismatched": {
+      "ci95": [
+       0.0063,
+       0.0211
+      ],
+      "value": 0.0126,
+      "words": 262
+     },
+     "prior": {
+      "ci95": [
+       0.009,
+       0.0131
+      ],
+      "value": 0.011,
+      "words": 262
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.121,
+       0.1882
+      ],
+      "value": 0.1542,
+      "words": 262
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.1081,
+       0.1752
+      ],
+      "value": 0.1416,
+      "words": 262
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.111,
+       0.1761
+      ],
+      "value": 0.1432,
+      "words": 262
+     }
+    },
+    "class_adv_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 108
+     },
+     "prior": {
+      "ci95": [
+       0.0001,
+       0.0005
+      ],
+      "value": 0.0003,
+      "words": 108
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0,
+       0.0035
+      ],
+      "value": 0.0009,
+      "words": 108
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0,
+       0.0035
+      ],
+      "value": 0.0009,
+      "words": 108
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0004,
+       0.0032
+      ],
+      "value": 0.0006,
+      "words": 108
+     }
+    },
+    "class_adv_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0107,
+       0.0353
+      ],
+      "value": 0.0215,
+      "words": 154
+     },
+     "prior": {
+      "ci95": [
+       0.0156,
+       0.0216
+      ],
+      "value": 0.0185,
+      "words": 154
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.214,
+       0.312
+      ],
+      "value": 0.2618,
+      "words": 154
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.1906,
+       0.2909
+      ],
+      "value": 0.2403,
+      "words": 154
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.1967,
+       0.2928
+      ],
+      "value": 0.2433,
+      "words": 154
+     }
+    },
+    "class_modal": {
+     "mismatched": {
+      "ci95": [
+       0.0094,
+       0.0275
+      ],
+      "value": 0.0175,
+      "words": 175
+     },
+     "prior": {
+      "ci95": [
+       0.0151,
+       0.0224
+      ],
+      "value": 0.0186,
+      "words": 175
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0568,
+       0.1206
+      ],
+      "value": 0.0871,
+      "words": 175
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.041,
+       0.0997
+      ],
+      "value": 0.0696,
+      "words": 175
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0395,
+       0.0998
+      ],
+      "value": 0.0685,
+      "words": 175
+     }
+    },
+    "class_modal_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0,
+       0.0023
+      ],
+      "value": 0.0004,
+      "words": 83
+     },
+     "prior": {
+      "ci95": [
+       0.0014,
+       0.0024
+      ],
+      "value": 0.0019,
+      "words": 83
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0,
+       0.0083
+      ],
+      "value": 0.003,
+      "words": 83
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.001,
+       0.008
+      ],
+      "value": 0.0026,
+      "words": 83
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0019,
+       0.0066
+      ],
+      "value": 0.0011,
+      "words": 83
+     }
+    },
+    "class_modal_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0176,
+       0.0501
+      ],
+      "value": 0.0329,
+      "words": 92
+     },
+     "prior": {
+      "ci95": [
+       0.0287,
+       0.0388
+      ],
+      "value": 0.0337,
+      "words": 92
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.1092,
+       0.2178
+      ],
+      "value": 0.163,
+      "words": 92
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0778,
+       0.182
+      ],
+      "value": 0.1301,
+      "words": 92
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0772,
+       0.1828
+      ],
+      "value": 0.1293,
+      "words": 92
+     }
+    },
+    "class_name": {
+     "mismatched": {
+      "ci95": [
+       0.0002,
+       0.0016
+      ],
+      "value": 0.0008,
+      "words": 1035
+     },
+     "prior": {
+      "ci95": [
+       0.0011,
+       0.0036
+      ],
+      "value": 0.002,
+      "words": 1035
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0115,
+       0.024
+      ],
+      "value": 0.0173,
+      "words": 1035
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.011,
+       0.0231
+      ],
+      "value": 0.0165,
+      "words": 1035
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0099,
+       0.0216
+      ],
+      "value": 0.0153,
+      "words": 1035
+     }
+    },
+    "class_name_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0,
+       0.0007
+      ],
+      "value": 0.0003,
+      "words": 730
+     },
+     "prior": {
+      "ci95": [
+       0.0001,
+       0.0006
+      ],
+      "value": 0.0003,
+      "words": 730
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0002,
+       0.0037
+      ],
+      "value": 0.0015,
+      "words": 730
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0001,
+       0.0034
+      ],
+      "value": 0.0012,
+      "words": 730
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0,
+       0.0032
+      ],
+      "value": 0.0012,
+      "words": 730
+     }
+    },
+    "class_name_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0002,
+       0.0046
+      ],
+      "value": 0.0019,
+      "words": 305
+     },
+     "prior": {
+      "ci95": [
+       0.0029,
+       0.0111
+      ],
+      "value": 0.0059,
+      "words": 305
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0373,
+       0.0745
+      ],
+      "value": 0.055,
+      "words": 305
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.036,
+       0.0726
+      ],
+      "value": 0.0531,
+      "words": 305
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0323,
+       0.0675
+      ],
+      "value": 0.0491,
+      "words": 305
+     }
+    },
+    "class_negation": {
+     "mismatched": {
+      "ci95": [
+       0.0382,
+       0.125
+      ],
+      "value": 0.0778,
+      "words": 94
+     },
+     "prior": {
+      "ci95": [
+       0.0435,
+       0.062
+      ],
+      "value": 0.0526,
+      "words": 94
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.2473,
+       0.3963
+      ],
+      "value": 0.3225,
+      "words": 94
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.1617,
+       0.3239
+      ],
+      "value": 0.2447,
+      "words": 94
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.1995,
+       0.3367
+      ],
+      "value": 0.2699,
+      "words": 94
+     }
+    },
+    "class_negation_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0,
+       0.0156
+      ],
+      "value": 0.0026,
+      "words": 12
+     },
+     "prior": {
+      "ci95": [
+       0.0,
+       0.0202
+      ],
+      "value": 0.009,
+      "words": 12
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0,
+       0.0767
+      ],
+      "value": 0.0208,
+      "words": 12
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0125,
+       0.0729
+      ],
+      "value": 0.0182,
+      "words": 12
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0124,
+       0.06
+      ],
+      "value": 0.0118,
+      "words": 12
+     }
+    },
+    "class_negation_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0439,
+       0.1424
+      ],
+      "value": 0.0888,
+      "words": 82
+     },
+     "prior": {
+      "ci95": [
+       0.049,
+       0.0692
+      ],
+      "value": 0.059,
+      "words": 82
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.2834,
+       0.4465
+      ],
+      "value": 0.3666,
+      "words": 82
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.1849,
+       0.3643
+      ],
+      "value": 0.2778,
+      "words": 82
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.2303,
+       0.3827
+      ],
+      "value": 0.3076,
+      "words": 82
+     }
+    },
+    "class_noun": {
+     "mismatched": {
+      "ci95": [
+       0.0017,
+       0.005
+      ],
+      "value": 0.0033,
+      "words": 2172
+     },
+     "prior": {
+      "ci95": [
+       0.0029,
+       0.004
+      ],
+      "value": 0.0034,
+      "words": 2172
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0423,
+       0.0555
+      ],
+      "value": 0.0487,
+      "words": 2172
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0391,
+       0.0522
+      ],
+      "value": 0.0454,
+      "words": 2172
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0391,
+       0.0517
+      ],
+      "value": 0.0453,
+      "words": 2172
+     }
+    },
+    "class_noun_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0001,
+       0.0019
+      ],
+      "value": 0.0008,
+      "words": 1038
+     },
+     "prior": {
+      "ci95": [
+       0.0005,
+       0.0008
+      ],
+      "value": 0.0007,
+      "words": 1038
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0007,
+       0.0034
+      ],
+      "value": 0.0018,
+      "words": 1038
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0005,
+       0.0027
+      ],
+      "value": 0.0009,
+      "words": 1038
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0,
+       0.0027
+      ],
+      "value": 0.0011,
+      "words": 1038
+     }
+    },
+    "class_noun_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0028,
+       0.0086
+      ],
+      "value": 0.0055,
+      "words": 1134
+     },
+     "prior": {
+      "ci95": [
+       0.005,
+       0.007
+      ],
+      "value": 0.006,
+      "words": 1134
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0802,
+       0.1042
+      ],
+      "value": 0.0917,
+      "words": 1134
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0747,
+       0.0987
+      ],
+      "value": 0.0862,
+      "words": 1134
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0746,
+       0.0978
+      ],
+      "value": 0.0857,
+      "words": 1134
+     }
+    },
+    "class_number": {
+     "mismatched": {
+      "ci95": [
+       0.0132,
+       0.0331
+      ],
+      "value": 0.0219,
+      "words": 260
+     },
+     "prior": {
+      "ci95": [
+       0.0227,
+       0.0326
+      ],
+      "value": 0.0277,
+      "words": 260
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.1304,
+       0.2111
+      ],
+      "value": 0.1691,
+      "words": 260
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.1107,
+       0.1865
+      ],
+      "value": 0.1472,
+      "words": 260
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.1054,
+       0.1808
+      ],
+      "value": 0.1414,
+      "words": 260
+     }
+    },
+    "class_number_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0011,
+       0.0108
+      ],
+      "value": 0.0051,
+      "words": 129
+     },
+     "prior": {
+      "ci95": [
+       0.0046,
+       0.0134
+      ],
+      "value": 0.0089,
+      "words": 129
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0037,
+       0.0277
+      ],
+      "value": 0.0136,
+      "words": 129
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0022,
+       0.0229
+      ],
+      "value": 0.0085,
+      "words": 129
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0044,
+       0.0183
+      ],
+      "value": 0.0047,
+      "words": 129
+     }
+    },
+    "class_number_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0218,
+       0.0581
+      ],
+      "value": 0.0384,
+      "words": 131
+     },
+     "prior": {
+      "ci95": [
+       0.0384,
+       0.0539
+      ],
+      "value": 0.0462,
+      "words": 131
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.2612,
+       0.3845
+      ],
+      "value": 0.3223,
+      "words": 131
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.2248,
+       0.3449
+      ],
+      "value": 0.2839,
+      "words": 131
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.216,
+       0.3361
+      ],
+      "value": 0.2761,
+      "words": 131
+     }
+    },
+    "class_other": {
+     "mismatched": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 50
+     },
+     "prior": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 50
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 50
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 50
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 50
+     }
+    },
+    "class_other_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 49
+     },
+     "prior": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 49
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 49
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 49
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 49
+     }
+    },
+    "class_other_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 1
+     },
+     "prior": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 1
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 1
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 1
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 1
+     }
+    },
+    "class_verb": {
+     "mismatched": {
+      "ci95": [
+       0.0224,
+       0.0341
+      ],
+      "value": 0.0278,
+      "words": 1766
+     },
+     "prior": {
+      "ci95": [
+       0.0213,
+       0.0285
+      ],
+      "value": 0.0247,
+      "words": 1766
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.1058,
+       0.1285
+      ],
+      "value": 0.1171,
+      "words": 1766
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0779,
+       0.1004
+      ],
+      "value": 0.0893,
+      "words": 1766
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0818,
+       0.1035
+      ],
+      "value": 0.0924,
+      "words": 1766
+     }
+    },
+    "class_verb_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0094,
+       0.022
+      ],
+      "value": 0.0154,
+      "words": 606
+     },
+     "prior": {
+      "ci95": [
+       0.0117,
+       0.0201
+      ],
+      "value": 0.0157,
+      "words": 606
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0121,
+       0.0272
+      ],
+      "value": 0.0191,
+      "words": 606
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0043,
+       0.0116
+      ],
+      "value": 0.0037,
+      "words": 606
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0022,
+       0.0095
+      ],
+      "value": 0.0034,
+      "words": 606
+     }
+    },
+    "class_verb_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0268,
+       0.0433
+      ],
+      "value": 0.0343,
+      "words": 1160
+     },
+     "prior": {
+      "ci95": [
+       0.0247,
+       0.0348
+      ],
+      "value": 0.0295,
+      "words": 1160
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.1529,
+       0.1838
+      ],
+      "value": 0.1683,
+      "words": 1160
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.1187,
+       0.149
+      ],
+      "value": 0.134,
+      "words": 1160
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.1242,
+       0.1541
+      ],
+      "value": 0.1388,
+      "words": 1160
+     }
+    },
+    "content": {
+     "mismatched": {
+      "ci95": [
+       0.0094,
+       0.0132
+      ],
+      "value": 0.0112,
+      "words": 6212
+     },
+     "prior": {
+      "ci95": [
+       0.0096,
+       0.012
+      ],
+      "value": 0.0107,
+      "words": 6212
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0694,
+       0.0805
+      ],
+      "value": 0.0748,
+      "words": 6212
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0584,
+       0.069
+      ],
+      "value": 0.0635,
+      "words": 6212
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.059,
+       0.0695
+      ],
+      "value": 0.064,
+      "words": 6212
+     }
+    },
+    "content_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.003,
+       0.0059
+      ],
+      "value": 0.0044,
+      "words": 2920
+     },
+     "prior": {
+      "ci95": [
+       0.0035,
+       0.0053
+      ],
+      "value": 0.0044,
+      "words": 2920
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0045,
+       0.0081
+      ],
+      "value": 0.0063,
+      "words": 2920
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0001,
+       0.0038
+      ],
+      "value": 0.0019,
+      "words": 2920
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0005,
+       0.0034
+      ],
+      "value": 0.0019,
+      "words": 2920
+     }
+    },
+    "content_dropped_stop": {
+     "words": 0
+    },
+    "content_dropped_unmatched": {
+     "mismatched": {
+      "ci95": [
+       0.003,
+       0.0059
+      ],
+      "value": 0.0044,
+      "words": 2920
+     },
+     "prior": {
+      "ci95": [
+       0.0035,
+       0.0053
+      ],
+      "value": 0.0044,
+      "words": 2920
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0045,
+       0.0081
+      ],
+      "value": 0.0063,
+      "words": 2920
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0001,
+       0.0038
+      ],
+      "value": 0.0019,
+      "words": 2920
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0005,
+       0.0034
+      ],
+      "value": 0.0019,
+      "words": 2920
+     }
+    },
+    "content_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0142,
+       0.0209
+      ],
+      "value": 0.0173,
+      "words": 3292
+     },
+     "prior": {
+      "ci95": [
+       0.0145,
+       0.0185
+      ],
+      "value": 0.0164,
+      "words": 3292
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.1264,
+       0.1448
+      ],
+      "value": 0.1355,
+      "words": 3292
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.1094,
+       0.1274
+      ],
+      "value": 0.1182,
+      "words": 3292
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.1105,
+       0.1279
+      ],
+      "value": 0.1192,
+      "words": 3292
+     }
+    },
+    "content_signed_exact": {
+     "mismatched": {
+      "ci95": [
+       0.014,
+       0.0216
+      ],
+      "value": 0.0177,
+      "words": 2425
+     },
+     "prior": {
+      "ci95": [
+       0.0152,
+       0.0199
+      ],
+      "value": 0.0174,
+      "words": 2425
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.1338,
+       0.1569
+      ],
+      "value": 0.1453,
+      "words": 2425
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.1168,
+       0.1388
+      ],
+      "value": 0.1276,
+      "words": 2425
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.1172,
+       0.1393
+      ],
+      "value": 0.1279,
+      "words": 2425
+     }
+    },
+    "content_signed_fallback": {
+     "mismatched": {
+      "ci95": [
+       0.0105,
+       0.0251
+      ],
+      "value": 0.017,
+      "words": 831
+     },
+     "prior": {
+      "ci95": [
+       0.0096,
+       0.0174
+      ],
+      "value": 0.013,
+      "words": 831
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0932,
+       0.1217
+      ],
+      "value": 0.107,
+      "words": 831
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0765,
+       0.1043
+      ],
+      "value": 0.0901,
+      "words": 831
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0813,
+       0.1079
+      ],
+      "value": 0.094,
+      "words": 831
+     }
+    },
+    "content_signed_mapped": {
+     "mismatched": {
+      "ci95": [
+       0.0,
+       0.0098
+      ],
+      "value": 0.0026,
+      "words": 36
+     },
+     "prior": {
+      "ci95": [
+       0.0086,
+       0.035
+      ],
+      "value": 0.0209,
+      "words": 36
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0569,
+       0.2406
+      ],
+      "value": 0.1337,
+      "words": 36
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0536,
+       0.2388
+      ],
+      "value": 0.1311,
+      "words": 36
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.04,
+       0.2111
+      ],
+      "value": 0.1128,
+      "words": 36
+     }
+    },
+    "content_words_per_sentence": 7.765,
+    "sentences": 800,
+    "signed_minus_dropped": {
+     "ci95": [
+      0.12,
+      0.1386
+     ],
+     "value": 0.1292
+    },
+    "signed_minus_dropped_above_prior": {
+     "ci95": [
+      0.1085,
+      0.1261
+     ],
+     "value": 0.1172
+    },
+    "videos": 511
+   }
+  },
+  "R+P": {
+   "changed": {
+    "class_adj": {
+     "mismatched": {
+      "ci95": [
+       0.0034,
+       0.0082
+      ],
+      "value": 0.0055,
+      "words": 788
+     },
+     "prior": {
+      "ci95": [
+       0.0054,
+       0.0073
+      ],
+      "value": 0.0062,
+      "words": 788
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.057,
+       0.0872
+      ],
+      "value": 0.0713,
+      "words": 788
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0513,
+       0.0816
+      ],
+      "value": 0.0658,
+      "words": 788
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0509,
+       0.0807
+      ],
+      "value": 0.0651,
+      "words": 788
+     }
+    },
+    "class_adj_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0034,
+       0.0131
+      ],
+      "value": 0.0075,
+      "words": 331
+     },
+     "prior": {
+      "ci95": [
+       0.005,
+       0.0084
+      ],
+      "value": 0.0066,
+      "words": 331
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0059,
+       0.0187
+      ],
+      "value": 0.0116,
+      "words": 331
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0036,
+       0.0119
+      ],
+      "value": 0.0042,
+      "words": 331
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0005,
+       0.0121
+      ],
+      "value": 0.005,
+      "words": 331
+     }
+    },
+    "class_adj_signed": {
+     "mismatched": {
+      "ci95": [
+       0.002,
+       0.0067
+      ],
+      "value": 0.0041,
+      "words": 457
+     },
+     "prior": {
+      "ci95": [
+       0.0051,
+       0.0071
+      ],
+      "value": 0.006,
+      "words": 457
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0917,
+       0.1398
+      ],
+      "value": 0.1145,
+      "words": 457
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0869,
+       0.1361
+      ],
+      "value": 0.1104,
+      "words": 457
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0858,
+       0.1336
+      ],
+      "value": 0.1085,
+      "words": 457
+     }
+    },
+    "class_adv": {
+     "mismatched": {
+      "ci95": [
+       0.0056,
+       0.0209
+      ],
+      "value": 0.0123,
+      "words": 328
+     },
+     "prior": {
+      "ci95": [
+       0.0117,
+       0.0161
+      ],
+      "value": 0.0138,
+      "words": 328
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.1253,
+       0.1872
+      ],
+      "value": 0.1545,
+      "words": 328
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.1132,
+       0.1759
+      ],
+      "value": 0.1422,
+      "words": 328
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.1125,
+       0.1727
+      ],
+      "value": 0.1407,
+      "words": 328
+     }
+    },
+    "class_adv_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0,
+       0.0033
+      ],
+      "value": 0.0007,
+      "words": 95
+     },
+     "prior": {
+      "ci95": [
+       0.0001,
+       0.0005
+      ],
+      "value": 0.0003,
+      "words": 95
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0,
+       0.002
+      ],
+      "value": 0.0003,
+      "words": 95
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0033,
+       0.0015
+      ],
+      "value": -0.0003,
+      "words": 95
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0005,
+       0.0016
+      ],
+      "value": 0.0,
+      "words": 95
+     }
+    },
+    "class_adv_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0079,
+       0.0291
+      ],
+      "value": 0.017,
+      "words": 233
+     },
+     "prior": {
+      "ci95": [
+       0.0166,
+       0.0223
+      ],
+      "value": 0.0193,
+      "words": 233
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.1787,
+       0.2597
+      ],
+      "value": 0.2174,
+      "words": 233
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.1606,
+       0.2437
+      ],
+      "value": 0.2004,
+      "words": 233
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.1602,
+       0.2395
+      ],
+      "value": 0.1981,
+      "words": 233
+     }
+    },
+    "class_modal": {
+     "mismatched": {
+      "ci95": [
+       0.0038,
+       0.0093
+      ],
+      "value": 0.0062,
+      "words": 723
+     },
+     "prior": {
+      "ci95": [
+       0.0049,
+       0.0068
+      ],
+      "value": 0.0058,
+      "words": 723
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0055,
+       0.0123
+      ],
+      "value": 0.0086,
+      "words": 723
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0015,
+       0.0062
+      ],
+      "value": 0.0023,
+      "words": 723
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0002,
+       0.0063
+      ],
+      "value": 0.0027,
+      "words": 723
+     }
+    },
+    "class_modal_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0,
+       0.0095
+      ],
+      "value": 0.0022,
+      "words": 28
+     },
+     "prior": {
+      "ci95": [
+       0.0026,
+       0.0056
+      ],
+      "value": 0.0041,
+      "words": 28
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0,
+       0.0094
+      ],
+      "value": 0.0022,
+      "words": 28
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0076,
+       0.0075
+      ],
+      "value": 0.0,
+      "words": 28
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0053,
+       0.0052
+      ],
+      "value": -0.0018,
+      "words": 28
+     }
+    },
+    "class_modal_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0038,
+       0.0095
+      ],
+      "value": 0.0064,
+      "words": 695
+     },
+     "prior": {
+      "ci95": [
+       0.005,
+       0.0069
+      ],
+      "value": 0.0059,
+      "words": 695
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0056,
+       0.0127
+      ],
+      "value": 0.0088,
+      "words": 695
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0015,
+       0.0065
+      ],
+      "value": 0.0024,
+      "words": 695
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0001,
+       0.0066
+      ],
+      "value": 0.0029,
+      "words": 695
+     }
+    },
+    "class_name": {
+     "mismatched": {
+      "ci95": [
+       0.0004,
+       0.003
+      ],
+      "value": 0.0014,
+      "words": 1058
+     },
+     "prior": {
+      "ci95": [
+       0.0008,
+       0.0016
+      ],
+      "value": 0.0012,
+      "words": 1058
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0094,
+       0.0189
+      ],
+      "value": 0.014,
+      "words": 1058
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0081,
+       0.0174
+      ],
+      "value": 0.0126,
+      "words": 1058
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0084,
+       0.0177
+      ],
+      "value": 0.0128,
+      "words": 1058
+     }
+    },
+    "class_name_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0,
+       0.0004
+      ],
+      "value": 0.0001,
+      "words": 747
+     },
+     "prior": {
+      "ci95": [
+       0.0,
+       0.0002
+      ],
+      "value": 0.0001,
+      "words": 747
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 747
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0004,
+       0.0
+      ],
+      "value": -0.0001,
+      "words": 747
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0002,
+       -0.0
+      ],
+      "value": -0.0001,
+      "words": 747
+     }
+    },
+    "class_name_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0011,
+       0.0096
+      ],
+      "value": 0.0045,
+      "words": 311
+     },
+     "prior": {
+      "ci95": [
+       0.0025,
+       0.0053
+      ],
+      "value": 0.0038,
+      "words": 311
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.033,
+       0.0639
+      ],
+      "value": 0.0475,
+      "words": 311
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0285,
+       0.0586
+      ],
+      "value": 0.043,
+      "words": 311
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0295,
+       0.0593
+      ],
+      "value": 0.0437,
+      "words": 311
+     }
+    },
+    "class_negation": {
+     "mismatched": {
+      "ci95": [
+       0.0248,
+       0.0632
+      ],
+      "value": 0.0426,
+      "words": 141
+     },
+     "prior": {
+      "ci95": [
+       0.0414,
+       0.0562
+      ],
+      "value": 0.0487,
+      "words": 141
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.2247,
+       0.3192
+      ],
+      "value": 0.2717,
+      "words": 141
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.1821,
+       0.2763
+      ],
+      "value": 0.2292,
+      "words": 141
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.1802,
+       0.2676
+      ],
+      "value": 0.223,
+      "words": 141
+     }
+    },
+    "class_negation_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0,
+       0.0156
+      ],
+      "value": 0.0026,
+      "words": 12
+     },
+     "prior": {
+      "ci95": [
+       0.0075,
+       0.0415
+      ],
+      "value": 0.0224,
+      "words": 12
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0,
+       0.0469
+      ],
+      "value": 0.0156,
+      "words": 12
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0045,
+       0.0443
+      ],
+      "value": 0.013,
+      "words": 12
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0283,
+       0.0225
+      ],
+      "value": -0.0068,
+      "words": 12
+     }
+    },
+    "class_negation_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0271,
+       0.0685
+      ],
+      "value": 0.0463,
+      "words": 129
+     },
+     "prior": {
+      "ci95": [
+       0.0432,
+       0.0593
+      ],
+      "value": 0.0512,
+      "words": 129
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.2464,
+       0.3451
+      ],
+      "value": 0.2955,
+      "words": 129
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.1997,
+       0.3005
+      ],
+      "value": 0.2493,
+      "words": 129
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.1982,
+       0.2916
+      ],
+      "value": 0.2444,
+      "words": 129
+     }
+    },
+    "class_noun": {
+     "mismatched": {
+      "ci95": [
+       0.0015,
+       0.0038
+      ],
+      "value": 0.0025,
+      "words": 2367
+     },
+     "prior": {
+      "ci95": [
+       0.0031,
+       0.0043
+      ],
+      "value": 0.0037,
+      "words": 2367
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0368,
+       0.0495
+      ],
+      "value": 0.0427,
+      "words": 2367
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0344,
+       0.047
+      ],
+      "value": 0.0402,
+      "words": 2367
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0335,
+       0.0455
+      ],
+      "value": 0.0391,
+      "words": 2367
+     }
+    },
+    "class_noun_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0002,
+       0.0012
+      ],
+      "value": 0.0006,
+      "words": 1107
+     },
+     "prior": {
+      "ci95": [
+       0.0005,
+       0.0011
+      ],
+      "value": 0.0008,
+      "words": 1107
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0009,
+       0.0033
+      ],
+      "value": 0.0019,
+      "words": 1107
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0001,
+       0.0027
+      ],
+      "value": 0.0013,
+      "words": 1107
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0001,
+       0.0025
+      ],
+      "value": 0.0011,
+      "words": 1107
+     }
+    },
+    "class_noun_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0023,
+       0.0066
+      ],
+      "value": 0.0042,
+      "words": 1260
+     },
+     "prior": {
+      "ci95": [
+       0.0052,
+       0.0072
+      ],
+      "value": 0.0062,
+      "words": 1260
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0684,
+       0.0894
+      ],
+      "value": 0.0786,
+      "words": 1260
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0644,
+       0.0853
+      ],
+      "value": 0.0744,
+      "words": 1260
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0628,
+       0.0827
+      ],
+      "value": 0.0724,
+      "words": 1260
+     }
+    },
+    "class_number": {
+     "mismatched": {
+      "ci95": [
+       0.0111,
+       0.0349
+      ],
+      "value": 0.0212,
+      "words": 276
+     },
+     "prior": {
+      "ci95": [
+       0.025,
+       0.0355
+      ],
+      "value": 0.03,
+      "words": 276
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.1048,
+       0.17
+      ],
+      "value": 0.1361,
+      "words": 276
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0842,
+       0.1497
+      ],
+      "value": 0.1149,
+      "words": 276
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0764,
+       0.1376
+      ],
+      "value": 0.1061,
+      "words": 276
+     }
+    },
+    "class_number_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0006,
+       0.0151
+      ],
+      "value": 0.0062,
+      "words": 136
+     },
+     "prior": {
+      "ci95": [
+       0.005,
+       0.0157
+      ],
+      "value": 0.0102,
+      "words": 136
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.004,
+       0.0224
+      ],
+      "value": 0.0119,
+      "words": 136
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0073,
+       0.018
+      ],
+      "value": 0.0057,
+      "words": 136
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0063,
+       0.0114
+      ],
+      "value": 0.0017,
+      "words": 136
+     }
+    },
+    "class_number_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0176,
+       0.0597
+      ],
+      "value": 0.0357,
+      "words": 140
+     },
+     "prior": {
+      "ci95": [
+       0.0414,
+       0.0573
+      ],
+      "value": 0.0493,
+      "words": 140
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.2061,
+       0.3138
+      ],
+      "value": 0.2567,
+      "words": 140
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.1718,
+       0.2776
+      ],
+      "value": 0.221,
+      "words": 140
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.1602,
+       0.261
+      ],
+      "value": 0.2074,
+      "words": 140
+     }
+    },
+    "class_other": {
+     "mismatched": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 27
+     },
+     "prior": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 27
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 27
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 27
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 27
+     }
+    },
+    "class_other_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 25
+     },
+     "prior": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 25
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 25
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 25
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 25
+     }
+    },
+    "class_other_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 2
+     },
+     "prior": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 2
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 2
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 2
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 2
+     }
+    },
+    "class_verb": {
+     "mismatched": {
+      "ci95": [
+       0.0268,
+       0.0377
+      ],
+      "value": 0.0321,
+      "words": 2281
+     },
+     "prior": {
+      "ci95": [
+       0.0293,
+       0.0371
+      ],
+      "value": 0.033,
+      "words": 2281
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.1073,
+       0.13
+      ],
+      "value": 0.1184,
+      "words": 2281
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0752,
+       0.0972
+      ],
+      "value": 0.0863,
+      "words": 2281
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.075,
+       0.0958
+      ],
+      "value": 0.0854,
+      "words": 2281
+     }
+    },
+    "class_verb_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0049,
+       0.0128
+      ],
+      "value": 0.0086,
+      "words": 646
+     },
+     "prior": {
+      "ci95": [
+       0.0109,
+       0.0178
+      ],
+      "value": 0.0142,
+      "words": 646
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0072,
+       0.0195
+      ],
+      "value": 0.0128,
+      "words": 646
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0013,
+       0.0103
+      ],
+      "value": 0.0043,
+      "words": 646
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0063,
+       0.0041
+      ],
+      "value": -0.0013,
+      "words": 646
+     }
+    },
+    "class_verb_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0344,
+       0.049
+      ],
+      "value": 0.0414,
+      "words": 1635
+     },
+     "prior": {
+      "ci95": [
+       0.0354,
+       0.046
+      ],
+      "value": 0.0405,
+      "words": 1635
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.1456,
+       0.1746
+      ],
+      "value": 0.1601,
+      "words": 1635
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.1048,
+       0.1329
+      ],
+      "value": 0.1188,
+      "words": 1635
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.1064,
+       0.1332
+      ],
+      "value": 0.1197,
+      "words": 1635
+     }
+    },
+    "content": {
+     "mismatched": {
+      "ci95": [
+       0.0114,
+       0.0154
+      ],
+      "value": 0.0133,
+      "words": 7125
+     },
+     "prior": {
+      "ci95": [
+       0.0132,
+       0.0159
+      ],
+      "value": 0.0145,
+      "words": 7125
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0691,
+       0.0806
+      ],
+      "value": 0.0745,
+      "words": 7125
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0557,
+       0.067
+      ],
+      "value": 0.0611,
+      "words": 7125
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0547,
+       0.0658
+      ],
+      "value": 0.06,
+      "words": 7125
+     }
+    },
+    "content_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0022,
+       0.0043
+      ],
+      "value": 0.0031,
+      "words": 3087
+     },
+     "prior": {
+      "ci95": [
+       0.0037,
+       0.0053
+      ],
+      "value": 0.0044,
+      "words": 3087
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0036,
+       0.0068
+      ],
+      "value": 0.0052,
+      "words": 3087
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0004,
+       0.0036
+      ],
+      "value": 0.002,
+      "words": 3087
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0006,
+       0.0022
+      ],
+      "value": 0.0007,
+      "words": 3087
+     }
+    },
+    "content_dropped_stop": {
+     "words": 0
+    },
+    "content_dropped_unmatched": {
+     "mismatched": {
+      "ci95": [
+       0.0022,
+       0.0043
+      ],
+      "value": 0.0031,
+      "words": 3087
+     },
+     "prior": {
+      "ci95": [
+       0.0037,
+       0.0053
+      ],
+      "value": 0.0044,
+      "words": 3087
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0036,
+       0.0068
+      ],
+      "value": 0.0052,
+      "words": 3087
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0004,
+       0.0036
+      ],
+      "value": 0.002,
+      "words": 3087
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0006,
+       0.0022
+      ],
+      "value": 0.0007,
+      "words": 3087
+     }
+    },
+    "content_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0178,
+       0.0244
+      ],
+      "value": 0.0211,
+      "words": 4038
+     },
+     "prior": {
+      "ci95": [
+       0.02,
+       0.0245
+      ],
+      "value": 0.0221,
+      "words": 4038
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.1184,
+       0.1372
+      ],
+      "value": 0.1274,
+      "words": 4038
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0975,
+       0.1157
+      ],
+      "value": 0.1063,
+      "words": 4038
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.097,
+       0.1145
+      ],
+      "value": 0.1053,
+      "words": 4038
+     }
+    },
+    "content_signed_exact": {
+     "mismatched": {
+      "ci95": [
+       0.0145,
+       0.0218
+      ],
+      "value": 0.0181,
+      "words": 3039
+     },
+     "prior": {
+      "ci95": [
+       0.0155,
+       0.0197
+      ],
+      "value": 0.0175,
+      "words": 3039
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.1159,
+       0.1356
+      ],
+      "value": 0.1256,
+      "words": 3039
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0978,
+       0.1177
+      ],
+      "value": 0.1075,
+      "words": 3039
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.099,
+       0.1177
+      ],
+      "value": 0.1081,
+      "words": 3039
+     }
+    },
+    "content_signed_fallback": {
+     "mismatched": {
+      "ci95": [
+       0.0059,
+       0.015
+      ],
+      "value": 0.0101,
+      "words": 835
+     },
+     "prior": {
+      "ci95": [
+       0.0098,
+       0.018
+      ],
+      "value": 0.0137,
+      "words": 835
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.072,
+       0.0992
+      ],
+      "value": 0.0854,
+      "words": 835
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0626,
+       0.0888
+      ],
+      "value": 0.0753,
+      "words": 835
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0594,
+       0.0848
+      ],
+      "value": 0.0717,
+      "words": 835
+     }
+    },
+    "content_signed_mapped": {
+     "mismatched": {
+      "ci95": [
+       0.0992,
+       0.1735
+      ],
+      "value": 0.1338,
+      "words": 164
+     },
+     "prior": {
+      "ci95": [
+       0.1257,
+       0.1811
+      ],
+      "value": 0.1508,
+      "words": 164
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.3183,
+       0.4369
+      ],
+      "value": 0.3758,
+      "words": 164
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.1852,
+       0.3018
+      ],
+      "value": 0.242,
+      "words": 164
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.171,
+       0.2825
+      ],
+      "value": 0.2249,
+      "words": 164
+     }
+    },
+    "content_words_per_sentence": 8.574,
+    "sentences": 831,
+    "signed_minus_dropped": {
+     "ci95": [
+      0.1135,
+      0.1315
+     ],
+     "value": 0.1223
+    },
+    "signed_minus_dropped_above_prior": {
+     "ci95": [
+      0.0961,
+      0.1135
+     ],
+     "value": 0.1046
+    },
+    "videos": 523
+   },
+   "natural": {
+    "class_adj": {
+     "mismatched": {
+      "ci95": [
+       0.003,
+       0.0083
+      ],
+      "value": 0.0054,
+      "words": 667
+     },
+     "prior": {
+      "ci95": [
+       0.0044,
+       0.006
+      ],
+      "value": 0.0052,
+      "words": 667
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0594,
+       0.09
+      ],
+      "value": 0.0738,
+      "words": 667
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0542,
+       0.0846
+      ],
+      "value": 0.0685,
+      "words": 667
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0542,
+       0.0844
+      ],
+      "value": 0.0687,
+      "words": 667
+     }
+    },
+    "class_adj_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0023,
+       0.0112
+      ],
+      "value": 0.0061,
+      "words": 260
+     },
+     "prior": {
+      "ci95": [
+       0.0028,
+       0.0059
+      ],
+      "value": 0.0043,
+      "words": 260
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0033,
+       0.0155
+      ],
+      "value": 0.0084,
+      "words": 260
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0027,
+       0.0078
+      ],
+      "value": 0.0023,
+      "words": 260
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0001,
+       0.0101
+      ],
+      "value": 0.0041,
+      "words": 260
+     }
+    },
+    "class_adj_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0021,
+       0.0085
+      ],
+      "value": 0.0049,
+      "words": 407
+     },
+     "prior": {
+      "ci95": [
+       0.0048,
+       0.0068
+      ],
+      "value": 0.0057,
+      "words": 407
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0933,
+       0.1405
+      ],
+      "value": 0.1156,
+      "words": 407
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0878,
+       0.1353
+      ],
+      "value": 0.1107,
+      "words": 407
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0875,
+       0.1344
+      ],
+      "value": 0.1099,
+      "words": 407
+     }
+    },
+    "class_adv": {
+     "mismatched": {
+      "ci95": [
+       0.0063,
+       0.0209
+      ],
+      "value": 0.0126,
+      "words": 262
+     },
+     "prior": {
+      "ci95": [
+       0.0089,
+       0.0131
+      ],
+      "value": 0.0109,
+      "words": 262
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.1218,
+       0.1897
+      ],
+      "value": 0.1551,
+      "words": 262
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.1089,
+       0.1763
+      ],
+      "value": 0.1424,
+      "words": 262
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.1118,
+       0.1778
+      ],
+      "value": 0.1441,
+      "words": 262
+     }
+    },
+    "class_adv_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 108
+     },
+     "prior": {
+      "ci95": [
+       0.0001,
+       0.0005
+      ],
+      "value": 0.0003,
+      "words": 108
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0,
+       0.0035
+      ],
+      "value": 0.0009,
+      "words": 108
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0,
+       0.0035
+      ],
+      "value": 0.0009,
+      "words": 108
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0004,
+       0.0032
+      ],
+      "value": 0.0006,
+      "words": 108
+     }
+    },
+    "class_adv_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0108,
+       0.035
+      ],
+      "value": 0.0215,
+      "words": 154
+     },
+     "prior": {
+      "ci95": [
+       0.0153,
+       0.0217
+      ],
+      "value": 0.0184,
+      "words": 154
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.2151,
+       0.3129
+      ],
+      "value": 0.2632,
+      "words": 154
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.1926,
+       0.2922
+      ],
+      "value": 0.2417,
+      "words": 154
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.1979,
+       0.2938
+      ],
+      "value": 0.2448,
+      "words": 154
+     }
+    },
+    "class_modal": {
+     "mismatched": {
+      "ci95": [
+       0.0104,
+       0.0301
+      ],
+      "value": 0.0196,
+      "words": 175
+     },
+     "prior": {
+      "ci95": [
+       0.0169,
+       0.0259
+      ],
+      "value": 0.0212,
+      "words": 175
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0558,
+       0.1188
+      ],
+      "value": 0.0855,
+      "words": 175
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0358,
+       0.0969
+      ],
+      "value": 0.0659,
+      "words": 175
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0363,
+       0.0955
+      ],
+      "value": 0.0643,
+      "words": 175
+     }
+    },
+    "class_modal_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0,
+       0.0055
+      ],
+      "value": 0.001,
+      "words": 32
+     },
+     "prior": {
+      "ci95": [
+       0.0023,
+       0.0043
+      ],
+      "value": 0.0033,
+      "words": 32
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 32
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0055,
+       0.0
+      ],
+      "value": -0.001,
+      "words": 32
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0043,
+       -0.0023
+      ],
+      "value": -0.0033,
+      "words": 32
+     }
+    },
+    "class_modal_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0127,
+       0.0363
+      ],
+      "value": 0.0238,
+      "words": 143
+     },
+     "prior": {
+      "ci95": [
+       0.0201,
+       0.0306
+      ],
+      "value": 0.0253,
+      "words": 143
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0685,
+       0.1438
+      ],
+      "value": 0.1047,
+      "words": 143
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0451,
+       0.1178
+      ],
+      "value": 0.0809,
+      "words": 143
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0457,
+       0.1159
+      ],
+      "value": 0.0794,
+      "words": 143
+     }
+    },
+    "class_name": {
+     "mismatched": {
+      "ci95": [
+       0.0002,
+       0.0016
+      ],
+      "value": 0.0008,
+      "words": 1035
+     },
+     "prior": {
+      "ci95": [
+       0.0011,
+       0.0036
+      ],
+      "value": 0.002,
+      "words": 1035
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0116,
+       0.0242
+      ],
+      "value": 0.0174,
+      "words": 1035
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.011,
+       0.0232
+      ],
+      "value": 0.0166,
+      "words": 1035
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0099,
+       0.0217
+      ],
+      "value": 0.0153,
+      "words": 1035
+     }
+    },
+    "class_name_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0,
+       0.0007
+      ],
+      "value": 0.0003,
+      "words": 730
+     },
+     "prior": {
+      "ci95": [
+       0.0001,
+       0.0005
+      ],
+      "value": 0.0003,
+      "words": 730
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0002,
+       0.0037
+      ],
+      "value": 0.0015,
+      "words": 730
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0001,
+       0.0034
+      ],
+      "value": 0.0012,
+      "words": 730
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0,
+       0.0032
+      ],
+      "value": 0.0012,
+      "words": 730
+     }
+    },
+    "class_name_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0002,
+       0.0046
+      ],
+      "value": 0.0019,
+      "words": 305
+     },
+     "prior": {
+      "ci95": [
+       0.0032,
+       0.0116
+      ],
+      "value": 0.0062,
+      "words": 305
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0377,
+       0.075
+      ],
+      "value": 0.0553,
+      "words": 305
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.036,
+       0.073
+      ],
+      "value": 0.0534,
+      "words": 305
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0322,
+       0.0675
+      ],
+      "value": 0.0491,
+      "words": 305
+     }
+    },
+    "class_negation": {
+     "mismatched": {
+      "ci95": [
+       0.0382,
+       0.125
+      ],
+      "value": 0.0778,
+      "words": 94
+     },
+     "prior": {
+      "ci95": [
+       0.0437,
+       0.0663
+      ],
+      "value": 0.0549,
+      "words": 94
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.2542,
+       0.3941
+      ],
+      "value": 0.3248,
+      "words": 94
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.1711,
+       0.3236
+      ],
+      "value": 0.247,
+      "words": 94
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.2046,
+       0.3327
+      ],
+      "value": 0.2699,
+      "words": 94
+     }
+    },
+    "class_negation_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0,
+       0.0156
+      ],
+      "value": 0.0026,
+      "words": 12
+     },
+     "prior": {
+      "ci95": [
+       0.0,
+       0.0208
+      ],
+      "value": 0.0094,
+      "words": 12
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0,
+       0.0767
+      ],
+      "value": 0.0208,
+      "words": 12
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0125,
+       0.0729
+      ],
+      "value": 0.0182,
+      "words": 12
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0132,
+       0.06
+      ],
+      "value": 0.0115,
+      "words": 12
+     }
+    },
+    "class_negation_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0439,
+       0.1424
+      ],
+      "value": 0.0888,
+      "words": 82
+     },
+     "prior": {
+      "ci95": [
+       0.0489,
+       0.0748
+      ],
+      "value": 0.0615,
+      "words": 82
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.2929,
+       0.4452
+      ],
+      "value": 0.3693,
+      "words": 82
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.1955,
+       0.3654
+      ],
+      "value": 0.2805,
+      "words": 82
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.2354,
+       0.3765
+      ],
+      "value": 0.3078,
+      "words": 82
+     }
+    },
+    "class_noun": {
+     "mismatched": {
+      "ci95": [
+       0.0018,
+       0.005
+      ],
+      "value": 0.0033,
+      "words": 2172
+     },
+     "prior": {
+      "ci95": [
+       0.0028,
+       0.0039
+      ],
+      "value": 0.0033,
+      "words": 2172
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0425,
+       0.0555
+      ],
+      "value": 0.0488,
+      "words": 2172
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0392,
+       0.0521
+      ],
+      "value": 0.0455,
+      "words": 2172
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0393,
+       0.052
+      ],
+      "value": 0.0455,
+      "words": 2172
+     }
+    },
+    "class_noun_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0001,
+       0.0018
+      ],
+      "value": 0.0008,
+      "words": 1038
+     },
+     "prior": {
+      "ci95": [
+       0.0005,
+       0.0009
+      ],
+      "value": 0.0007,
+      "words": 1038
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0007,
+       0.0033
+      ],
+      "value": 0.0017,
+      "words": 1038
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0005,
+       0.0028
+      ],
+      "value": 0.001,
+      "words": 1038
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0,
+       0.0026
+      ],
+      "value": 0.0011,
+      "words": 1038
+     }
+    },
+    "class_noun_signed": {
+     "mismatched": {
+      "ci95": [
+       0.003,
+       0.0088
+      ],
+      "value": 0.0056,
+      "words": 1134
+     },
+     "prior": {
+      "ci95": [
+       0.0048,
+       0.0068
+      ],
+      "value": 0.0058,
+      "words": 1134
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0805,
+       0.1045
+      ],
+      "value": 0.0919,
+      "words": 1134
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0749,
+       0.0988
+      ],
+      "value": 0.0863,
+      "words": 1134
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0748,
+       0.0983
+      ],
+      "value": 0.0862,
+      "words": 1134
+     }
+    },
+    "class_number": {
+     "mismatched": {
+      "ci95": [
+       0.0122,
+       0.0308
+      ],
+      "value": 0.0204,
+      "words": 260
+     },
+     "prior": {
+      "ci95": [
+       0.0232,
+       0.0339
+      ],
+      "value": 0.0286,
+      "words": 260
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.1275,
+       0.207
+      ],
+      "value": 0.1656,
+      "words": 260
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.1097,
+       0.1842
+      ],
+      "value": 0.1452,
+      "words": 260
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.1022,
+       0.1754
+      ],
+      "value": 0.1371,
+      "words": 260
+     }
+    },
+    "class_number_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0011,
+       0.0108
+      ],
+      "value": 0.0051,
+      "words": 129
+     },
+     "prior": {
+      "ci95": [
+       0.005,
+       0.0146
+      ],
+      "value": 0.0096,
+      "words": 129
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0037,
+       0.0277
+      ],
+      "value": 0.0136,
+      "words": 129
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0022,
+       0.0229
+      ],
+      "value": 0.0085,
+      "words": 129
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0052,
+       0.0175
+      ],
+      "value": 0.0039,
+      "words": 129
+     }
+    },
+    "class_number_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0198,
+       0.055
+      ],
+      "value": 0.0355,
+      "words": 131
+     },
+     "prior": {
+      "ci95": [
+       0.0384,
+       0.0553
+      ],
+      "value": 0.0472,
+      "words": 131
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.2545,
+       0.3772
+      ],
+      "value": 0.3154,
+      "words": 131
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.2215,
+       0.339
+      ],
+      "value": 0.2798,
+      "words": 131
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.2115,
+       0.3283
+      ],
+      "value": 0.2682,
+      "words": 131
+     }
+    },
+    "class_other": {
+     "mismatched": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 50
+     },
+     "prior": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 50
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 50
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 50
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 50
+     }
+    },
+    "class_other_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 49
+     },
+     "prior": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 49
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 49
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 49
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 49
+     }
+    },
+    "class_other_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 1
+     },
+     "prior": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 1
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 1
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 1
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0,
+       0.0
+      ],
+      "value": 0.0,
+      "words": 1
+     }
+    },
+    "class_verb": {
+     "mismatched": {
+      "ci95": [
+       0.0224,
+       0.0337
+      ],
+      "value": 0.0276,
+      "words": 1766
+     },
+     "prior": {
+      "ci95": [
+       0.0209,
+       0.0281
+      ],
+      "value": 0.0244,
+      "words": 1766
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.1066,
+       0.1297
+      ],
+      "value": 0.1179,
+      "words": 1766
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0789,
+       0.102
+      ],
+      "value": 0.0903,
+      "words": 1766
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0831,
+       0.1048
+      ],
+      "value": 0.0936,
+      "words": 1766
+     }
+    },
+    "class_verb_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0089,
+       0.0216
+      ],
+      "value": 0.015,
+      "words": 602
+     },
+     "prior": {
+      "ci95": [
+       0.0105,
+       0.0185
+      ],
+      "value": 0.0143,
+      "words": 602
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0115,
+       0.0259
+      ],
+      "value": 0.0181,
+      "words": 602
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0048,
+       0.0113
+      ],
+      "value": 0.0032,
+      "words": 602
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       -0.0013,
+       0.0096
+      ],
+      "value": 0.0038,
+      "words": 602
+     }
+    },
+    "class_verb_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0268,
+       0.0427
+      ],
+      "value": 0.0341,
+      "words": 1164
+     },
+     "prior": {
+      "ci95": [
+       0.0248,
+       0.0349
+      ],
+      "value": 0.0296,
+      "words": 1164
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.154,
+       0.185
+      ],
+      "value": 0.1695,
+      "words": 1164
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.1201,
+       0.1504
+      ],
+      "value": 0.1354,
+      "words": 1164
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.1252,
+       0.1549
+      ],
+      "value": 0.14,
+      "words": 1164
+     }
+    },
+    "content": {
+     "mismatched": {
+      "ci95": [
+       0.0093,
+       0.0131
+      ],
+      "value": 0.0111,
+      "words": 6212
+     },
+     "prior": {
+      "ci95": [
+       0.0095,
+       0.0119
+      ],
+      "value": 0.0106,
+      "words": 6212
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0696,
+       0.0806
+      ],
+      "value": 0.0749,
+      "words": 6212
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0586,
+       0.0693
+      ],
+      "value": 0.0638,
+      "words": 6212
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0592,
+       0.0697
+      ],
+      "value": 0.0642,
+      "words": 6212
+     }
+    },
+    "content_dropped": {
+     "mismatched": {
+      "ci95": [
+       0.0028,
+       0.0057
+      ],
+      "value": 0.0042,
+      "words": 2916
+     },
+     "prior": {
+      "ci95": [
+       0.0033,
+       0.005
+      ],
+      "value": 0.0041,
+      "words": 2916
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0044,
+       0.0079
+      ],
+      "value": 0.0061,
+      "words": 2916
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0,
+       0.0038
+      ],
+      "value": 0.0019,
+      "words": 2916
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0007,
+       0.0034
+      ],
+      "value": 0.002,
+      "words": 2916
+     }
+    },
+    "content_dropped_stop": {
+     "words": 0
+    },
+    "content_dropped_unmatched": {
+     "mismatched": {
+      "ci95": [
+       0.0028,
+       0.0057
+      ],
+      "value": 0.0042,
+      "words": 2916
+     },
+     "prior": {
+      "ci95": [
+       0.0033,
+       0.005
+      ],
+      "value": 0.0041,
+      "words": 2916
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0044,
+       0.0079
+      ],
+      "value": 0.0061,
+      "words": 2916
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       -0.0,
+       0.0038
+      ],
+      "value": 0.0019,
+      "words": 2916
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0007,
+       0.0034
+      ],
+      "value": 0.002,
+      "words": 2916
+     }
+    },
+    "content_signed": {
+     "mismatched": {
+      "ci95": [
+       0.0141,
+       0.0207
+      ],
+      "value": 0.0172,
+      "words": 3296
+     },
+     "prior": {
+      "ci95": [
+       0.0146,
+       0.0185
+      ],
+      "value": 0.0164,
+      "words": 3296
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.1267,
+       0.1452
+      ],
+      "value": 0.1357,
+      "words": 3296
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.1096,
+       0.1277
+      ],
+      "value": 0.1185,
+      "words": 3296
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.1108,
+       0.1282
+      ],
+      "value": 0.1193,
+      "words": 3296
+     }
+    },
+    "content_signed_exact": {
+     "mismatched": {
+      "ci95": [
+       0.0141,
+       0.0216
+      ],
+      "value": 0.0177,
+      "words": 2425
+     },
+     "prior": {
+      "ci95": [
+       0.0153,
+       0.0198
+      ],
+      "value": 0.0174,
+      "words": 2425
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.1338,
+       0.1566
+      ],
+      "value": 0.145,
+      "words": 2425
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.1168,
+       0.1383
+      ],
+      "value": 0.1274,
+      "words": 2425
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.1172,
+       0.1389
+      ],
+      "value": 0.1276,
+      "words": 2425
+     }
+    },
+    "content_signed_fallback": {
+     "mismatched": {
+      "ci95": [
+       0.0097,
+       0.0237
+      ],
+      "value": 0.0158,
+      "words": 830
+     },
+     "prior": {
+      "ci95": [
+       0.0088,
+       0.0163
+      ],
+      "value": 0.0121,
+      "words": 830
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.0922,
+       0.1207
+      ],
+      "value": 0.1061,
+      "words": 830
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0769,
+       0.1051
+      ],
+      "value": 0.0904,
+      "words": 830
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.081,
+       0.1075
+      ],
+      "value": 0.094,
+      "words": 830
+     }
+    },
+    "content_signed_mapped": {
+     "mismatched": {
+      "ci95": [
+       0.0013,
+       0.0477
+      ],
+      "value": 0.0191,
+      "words": 41
+     },
+     "prior": {
+      "ci95": [
+       0.0222,
+       0.0777
+      ],
+      "value": 0.0458,
+      "words": 41
+     },
+     "real": null,
+     "recall": {
+      "ci95": [
+       0.1007,
+       0.2893
+      ],
+      "value": 0.1852,
+      "words": 41
+     },
+     "recall_minus_mismatched": {
+      "ci95": [
+       0.0902,
+       0.2632
+      ],
+      "value": 0.1662,
+      "words": 41
+     },
+     "recall_minus_prior": {
+      "ci95": [
+       0.0716,
+       0.2252
+      ],
+      "value": 0.1394,
+      "words": 41
+     }
+    },
+    "content_words_per_sentence": 7.765,
+    "sentences": 800,
+    "signed_minus_dropped": {
+     "ci95": [
+      0.1204,
+      0.1392
+     ],
+     "value": 0.1296
+    },
+    "signed_minus_dropped_above_prior": {
+     "ci95": [
+      0.1087,
+      0.1265
+     ],
+     "value": 0.1173
+    },
+    "videos": 511
+   }
+  }
+ },
+ "report_only": true,
+ "sets": {
+  "changed": "600f175be4bda8e3fec203d1aa8eb1107a005dcb2128ed579f27167c5e89c1ee",
+  "clock": "56db9a10c40c0de04a477be9655b3f9864f9df533044add10aea01deab51c2e9",
+  "names": "11fa2a4f1f7cf55a9eeb46576bea6cf3b8ff40004d95570c7e125338a768ad5b",
+  "natural": "abbb551103caff91192c743759bea9251662bc0c705267f1f9f94eadc5931703"
+ },
+ "strata": [
+  "natural",
+  "changed"
+ ],
+ "taxonomy": {
+  "R": {
+   "changed": {
+    "a_lemma_in_vocabulary": {
+     "share_of_a": 0.0413,
+     "top": [
+      [
+       "say",
+       41
+      ],
+      [
+       "know",
+       7
+      ],
+      [
+       "tell",
+       5
+      ],
+      [
+       "found",
+       5
+      ],
+      [
+       "long",
+       5
+      ],
+      [
+       "make",
+       4
+      ],
+      [
+       "get",
+       4
+      ],
+      [
+       "woman",
+       3
+      ],
+      [
+       "hard",
+       3
+      ],
+      [
+       "hear",
+       3
+      ],
+      [
+       "give",
+       3
+      ],
+      [
+       "send",
+       2
+      ],
+      [
+       "child",
+       2
+      ],
+      [
+       "hold",
+       2
+      ],
+      [
+       "bit",
+       2
+      ]
+     ],
+     "words": 131
+    },
+    "b_reader_never_writes": {
+     "share_of_b": 0.0878,
+     "top": [
+      [
+       "continue",
+       21
+      ],
+      [
+       "committee",
+       18
+      ],
+      [
+       "october",
+       10
+      ],
+      [
+       "succeed",
+       8
+      ],
+      [
+       "government",
+       6
+      ],
+      [
+       "inform",
+       5
+      ],
+      [
+       "screen",
+       5
+      ],
+      [
+       "interpret",
+       5
+      ],
+      [
+       "march",
+       4
+      ],
+      [
+       "democrat",
+       4
+      ],
+      [
+       "predict",
+       4
+      ],
+      [
+       "due",
+       3
+      ],
+      [
+       "december",
+       3
+      ],
+      [
+       "republican",
+       3
+      ],
+      [
+       "seem",
+       3
+      ]
+     ],
+     "words": 170
+    },
+    "by_class": {
+     "adj": {
+      "a_vocabulary_miss": 331,
+      "b_signed_never_recovered": 232,
+      "c_signed_some_draws": 223,
+      "d_evaluator_artefact": 2,
+      "recovered": 0
+     },
+     "adv": {
+      "a_vocabulary_miss": 95,
+      "b_signed_never_recovered": 66,
+      "c_signed_some_draws": 155,
+      "d_evaluator_artefact": 10,
+      "recovered": 2
+     },
+     "name": {
+      "a_vocabulary_miss": 747,
+      "b_signed_never_recovered": 209,
+      "c_signed_some_draws": 101,
+      "d_evaluator_artefact": 1,
+      "recovered": 0
+     },
+     "noun": {
+      "a_vocabulary_miss": 1107,
+      "b_signed_never_recovered": 681,
+      "c_signed_some_draws": 565,
+      "d_evaluator_artefact": 14,
+      "recovered": 0
+     },
+     "number": {
+      "a_vocabulary_miss": 136,
+      "b_signed_never_recovered": 23,
+      "c_signed_some_draws": 92,
+      "d_evaluator_artefact": 24,
+      "recovered": 1
+     },
+     "other": {
+      "a_vocabulary_miss": 25,
+      "b_signed_never_recovered": 2,
+      "c_signed_some_draws": 0,
+      "d_evaluator_artefact": 0,
+      "recovered": 0
+     },
+     "verb": {
+      "a_vocabulary_miss": 733,
+      "b_signed_never_recovered": 723,
+      "c_signed_some_draws": 720,
+      "d_evaluator_artefact": 98,
+      "recovered": 7
+     }
+    },
+    "categories": {
+     "a_vocabulary_miss": {
+      "mean_baseline": 0.0058,
+      "mean_recovery": 0.0066,
+      "share": 0.4455,
+      "share_of_missing": 0.4461,
+      "share_of_missing_mass": 0.4756,
+      "words": 3174
+     },
+     "b_signed_never_recovered": {
+      "mean_baseline": 0.0023,
+      "mean_recovery": 0.0,
+      "share": 0.2717,
+      "share_of_missing": 0.2721,
+      "share_of_missing_mass": 0.2921,
+      "words": 1936
+     },
+     "c_signed_some_draws": {
+      "mean_baseline": 0.0228,
+      "mean_recovery": 0.2487,
+      "share": 0.2605,
+      "share_of_missing": 0.2609,
+      "share_of_missing_mass": 0.2103,
+      "words": 1856
+     },
+     "d_evaluator_artefact": {
+      "mean_baseline": 0.2053,
+      "mean_recovery": 0.1785,
+      "share": 0.0209,
+      "share_of_missing": 0.0209,
+      "share_of_missing_mass": 0.0219,
+      "words": 149
+     },
+     "recovered": {
+      "mean_baseline": 0.2122,
+      "mean_recovery": 1.0,
+      "share": 0.0014,
+      "share_of_missing": null,
+      "share_of_missing_mass": 0.0,
+      "words": 10
+     }
+    },
+    "content_words": 7125,
+    "entries": {
+     "entry_mean_recovery_spread": {
+      "median": 0.0295,
+      "p10": 0.0,
+      "p90": 0.3197
+     },
+     "never_read_entries": 57,
+     "never_read_share_of_signed_words": 0.1129,
+     "never_read_top": [
+      [
+       "continue",
+       21
+      ],
+      [
+       "committee",
+       18
+      ],
+      [
+       "president",
+       15
+      ],
+      [
+       "service",
+       15
+      ],
+      [
+       "soon",
+       15
+      ],
+      [
+       "stop",
+       12
+      ],
+      [
+       "communication",
+       11
+      ],
+      [
+       "report",
+       11
+      ],
+      [
+       "accept",
+       10
+      ],
+      [
+       "october",
+       10
+      ],
+      [
+       "review",
+       10
+      ],
+      [
+       "stay",
+       10
+      ],
+      [
+       "fall",
+       9
+      ],
+      [
+       "host",
+       9
+      ],
+      [
+       "judge",
+       9
+      ]
+     ],
+     "never_read_words": 446,
+     "read_at_least_half_the_time": [
+      "go",
+      "important",
+      "look",
+      "name",
+      "now",
+      "put",
+      "see"
+     ],
+     "signed": 752,
+     "signed_words": 3951,
+     "with_5_words": 244
+    },
+    "sentences_by_dominant_missing": {
+     "a_vocabulary_miss": 463,
+     "b_signed_never_recovered": 153,
+     "c_signed_some_draws": 210,
+     "d_evaluator_artefact": 3,
+     "nothing_missing": 2
+    },
+    "signed_recovery_histogram": {
+     "bins": [
+      "0",
+      "(0, .25)",
+      "[.25, .5)",
+      "[.5, .75)",
+      "[.75, 1)",
+      "1"
+     ],
+     "words": [
+      1955,
+      1212,
+      442,
+      230,
+      102,
+      10
+     ]
+    },
+    "top_words": {
+     "a_vocabulary_miss": [
+      [
+       "need",
+       112
+      ],
+      [
+       "nad",
+       77
+      ],
+      [
+       "conference",
+       42
+      ],
+      [
+       "say",
+       41
+      ],
+      [
+       "share",
+       29
+      ],
+      [
+       "video",
+       28
+      ],
+      [
+       "interpreter",
+       27
+      ],
+      [
+       "provide",
+       25
+      ],
+      [
+       "information",
+       25
+      ],
+      [
+       "different",
+       24
+      ],
+      [
+       "community",
+       23
+      ],
+      [
+       "sure",
+       20
+      ],
+      [
+       "able",
+       20
+      ],
+      [
+       "trump",
+       19
+      ],
+      [
+       "mean",
+       19
+      ]
+     ],
+     "b_signed_never_recovered": [
+      [
+       "deaf",
+       51
+      ],
+      [
+       "school",
+       27
+      ],
+      [
+       "vote",
+       24
+      ],
+      [
+       "continue",
+       21
+      ],
+      [
+       "discuss",
+       19
+      ],
+      [
+       "committee",
+       18
+      ],
+      [
+       "right",
+       17
+      ],
+      [
+       "hear",
+       17
+      ],
+      [
+       "asl",
+       15
+      ],
+      [
+       "president",
+       15
+      ],
+      [
+       "child",
+       15
+      ],
+      [
+       "soon",
+       15
+      ],
+      [
+       "services",
+       13
+      ],
+      [
+       "change",
+       12
+      ],
+      [
+       "watch",
+       12
+      ]
+     ],
+     "c_signed_some_draws": [
+      [
+       "people",
+       49
+      ],
+      [
+       "know",
+       43
+      ],
+      [
+       "more",
+       42
+      ],
+      [
+       "make",
+       34
+      ],
+      [
+       "state",
+       31
+      ],
+      [
+       "see",
+       29
+      ],
+      [
+       "work",
+       28
+      ],
+      [
+       "happen",
+       27
+      ],
+      [
+       "get",
+       27
+      ],
+      [
+       "say",
+       27
+      ],
+      [
+       "show",
+       25
+      ],
+      [
+       "time",
+       24
+      ],
+      [
+       "then",
+       24
+      ],
+      [
+       "one",
+       23
+      ],
+      [
+       "many",
+       22
+      ]
+     ],
+     "d_evaluator_artefact": [
+      [
+       "go",
+       37
+      ],
+      [
+       "take",
+       24
+      ],
+      [
+       "get",
+       12
+      ],
+      [
+       "two",
+       10
+      ],
+      [
+       "people",
+       8
+      ],
+      [
+       "want",
+       5
+      ],
+      [
+       "one",
+       5
+      ],
+      [
+       "person",
+       5
+      ],
+      [
+       "make",
+       4
+      ],
+      [
+       "work",
+       4
+      ],
+      [
+       "3",
+       3
+      ],
+      [
+       "1",
+       3
+      ],
+      [
+       "here",
+       3
+      ],
+      [
+       "more",
+       3
+      ],
+      [
+       "then",
+       2
+      ]
+     ],
+     "recovered": [
+      [
+       "go",
+       3
+      ],
+      [
+       "now",
+       2
+      ],
+      [
+       "see",
+       2
+      ],
+      [
+       "know",
+       1
+      ],
+      [
+       "one",
+       1
+      ],
+      [
+       "say",
+       1
+      ]
+     ]
+    }
+   },
+   "natural": {
+    "a_lemma_in_vocabulary": {
+     "share_of_a": 0.0575,
+     "top": [
+      [
+       "say",
+       37
+      ],
+      [
+       "make",
+       11
+      ],
+      [
+       "think",
+       6
+      ],
+      [
+       "get",
+       6
+      ],
+      [
+       "tell",
+       6
+      ],
+      [
+       "know",
+       6
+      ],
+      [
+       "woman",
+       6
+      ],
+      [
+       "send",
+       6
+      ],
+      [
+       "take",
+       5
+      ],
+      [
+       "felt",
+       4
+      ],
+      [
+       "go",
+       3
+      ],
+      [
+       "found",
+       3
+      ],
+      [
+       "give",
+       3
+      ],
+      [
+       "child",
+       3
+      ],
+      [
+       "men",
+       3
+      ]
+     ],
+     "words": 168
+    },
+    "b_reader_never_writes": {
+     "share_of_b": 0.0724,
+     "top": [
+      [
+       "committee",
+       18
+      ],
+      [
+       "continue",
+       9
+      ],
+      [
+       "government",
+       5
+      ],
+      [
+       "arrive",
+       4
+      ],
+      [
+       "technology",
+       4
+      ],
+      [
+       "recent",
+       3
+      ],
+      [
+       "due",
+       3
+      ],
+      [
+       "march",
+       3
+      ],
+      [
+       "911",
+       3
+      ],
+      [
+       "predict",
+       2
+      ],
+      [
+       "arrest",
+       2
+      ],
+      [
+       "approve",
+       2
+      ],
+      [
+       "overlook",
+       2
+      ],
+      [
+       "thrill",
+       2
+      ],
+      [
+       "institute",
+       2
+      ]
+     ],
+     "words": 122
+    },
+    "by_class": {
+     "adj": {
+      "a_vocabulary_miss": 260,
+      "b_signed_never_recovered": 217,
+      "c_signed_some_draws": 189,
+      "d_evaluator_artefact": 1,
+      "recovered": 0
+     },
+     "adv": {
+      "a_vocabulary_miss": 108,
+      "b_signed_never_recovered": 36,
+      "c_signed_some_draws": 111,
+      "d_evaluator_artefact": 4,
+      "recovered": 3
+     },
+     "name": {
+      "a_vocabulary_miss": 730,
+      "b_signed_never_recovered": 203,
+      "c_signed_some_draws": 102,
+      "d_evaluator_artefact": 0,
+      "recovered": 0
+     },
+     "noun": {
+      "a_vocabulary_miss": 1038,
+      "b_signed_never_recovered": 641,
+      "c_signed_some_draws": 481,
+      "d_evaluator_artefact": 10,
+      "recovered": 2
+     },
+     "number": {
+      "a_vocabulary_miss": 129,
+      "b_signed_never_recovered": 36,
+      "c_signed_some_draws": 82,
+      "d_evaluator_artefact": 13,
+      "recovered": 0
+     },
+     "other": {
+      "a_vocabulary_miss": 49,
+      "b_signed_never_recovered": 1,
+      "c_signed_some_draws": 0,
+      "d_evaluator_artefact": 0,
+      "recovered": 0
+     },
+     "verb": {
+      "a_vocabulary_miss": 606,
+      "b_signed_never_recovered": 551,
+      "c_signed_some_draws": 556,
+      "d_evaluator_artefact": 49,
+      "recovered": 4
+     }
+    },
+    "categories": {
+     "a_vocabulary_miss": {
+      "mean_baseline": 0.0044,
+      "mean_recovery": 0.0063,
+      "share": 0.4701,
+      "share_of_missing": 0.4707,
+      "share_of_missing_mass": 0.504,
+      "words": 2920
+     },
+     "b_signed_never_recovered": {
+      "mean_baseline": 0.0016,
+      "mean_recovery": 0.0,
+      "share": 0.2712,
+      "share_of_missing": 0.2716,
+      "share_of_missing_mass": 0.2926,
+      "words": 1685
+     },
+     "c_signed_some_draws": {
+      "mean_baseline": 0.0237,
+      "mean_recovery": 0.2794,
+      "share": 0.2448,
+      "share_of_missing": 0.2452,
+      "share_of_missing_mass": 0.1903,
+      "words": 1521
+     },
+     "d_evaluator_artefact": {
+      "mean_baseline": 0.1919,
+      "mean_recovery": 0.1567,
+      "share": 0.0124,
+      "share_of_missing": 0.0124,
+      "share_of_missing_mass": 0.0131,
+      "words": 77
+     },
+     "recovered": {
+      "mean_baseline": 0.0363,
+      "mean_recovery": 1.0,
+      "share": 0.0014,
+      "share_of_missing": null,
+      "share_of_missing_mass": 0.0,
+      "words": 9
+     }
+    },
+    "content_words": 6212,
+    "entries": {
+     "entry_mean_recovery_spread": {
+      "median": 0.066,
+      "p10": 0.0,
+      "p90": 0.435
+     },
+     "never_read_entries": 34,
+     "never_read_share_of_signed_words": 0.0756,
+     "never_read_top": [
+      [
+       "committee",
+       18
+      ],
+      [
+       "result",
+       13
+      ],
+      [
+       "vote",
+       13
+      ],
+      [
+       "service",
+       12
+      ],
+      [
+       "president",
+       11
+      ],
+      [
+       "list",
+       10
+      ],
+      [
+       "require",
+       10
+      ],
+      [
+       "continue",
+       9
+      ],
+      [
+       "file",
+       9
+      ],
+      [
+       "part",
+       8
+      ],
+      [
+       "caption",
+       7
+      ],
+      [
+       "form",
+       7
+      ],
+      [
+       "host",
+       7
+      ],
+      [
+       "train",
+       7
+      ],
+      [
+       "available",
+       6
+      ]
+     ],
+     "never_read_words": 249,
+     "read_at_least_half_the_time": [
+      "big",
+      "four",
+      "go",
+      "learn",
+      "look",
+      "most",
+      "now",
+      "one",
+      "say",
+      "see",
+      "three",
+      "visit"
+     ],
+     "signed": 777,
+     "signed_words": 3292,
+     "with_5_words": 195
+    },
+    "sentences_by_dominant_missing": {
+     "a_vocabulary_miss": 443,
+     "b_signed_never_recovered": 168,
+     "c_signed_some_draws": 186,
+     "d_evaluator_artefact": 2,
+     "nothing_missing": 1
+    },
+    "signed_recovery_histogram": {
+     "bins": [
+      "0",
+      "(0, .25)",
+      "[.25, .5)",
+      "[.5, .75)",
+      "[.75, 1)",
+      "1"
+     ],
+     "words": [
+      1697,
+      897,
+      370,
+      181,
+      138,
+      9
+     ]
+    },
+    "top_words": {
+     "a_vocabulary_miss": [
+      [
+       "nad",
+       63
+      ],
+      [
+       "say",
+       37
+      ],
+      [
+       "need",
+       24
+      ],
+      [
+       "information",
+       23
+      ],
+      [
+       "share",
+       22
+      ],
+      [
+       "community",
+       21
+      ],
+      [
+       "conference",
+       19
+      ],
+      [
+       "video",
+       18
+      ],
+      [
+       "interpreter",
+       17
+      ],
+      [
+       "provide",
+       17
+      ],
+      [
+       "trump",
+       17
+      ],
+      [
+       "different",
+       16
+      ],
+      [
+       "american",
+       16
+      ],
+      [
+       "access",
+       15
+      ],
+      [
+       "issue",
+       15
+      ]
+     ],
+     "b_signed_never_recovered": [
+      [
+       "deaf",
+       77
+      ],
+      [
+       "school",
+       26
+      ],
+      [
+       "sign",
+       23
+      ],
+      [
+       "first",
+       21
+      ],
+      [
+       "year",
+       19
+      ],
+      [
+       "language",
+       18
+      ],
+      [
+       "committee",
+       18
+      ],
+      [
+       "board",
+       15
+      ],
+      [
+       "hear",
+       14
+      ],
+      [
+       "office",
+       13
+      ],
+      [
+       "vote",
+       13
+      ],
+      [
+       "result",
+       13
+      ],
+      [
+       "right",
+       12
+      ],
+      [
+       "member",
+       12
+      ],
+      [
+       "join",
+       12
+      ]
+     ],
+     "c_signed_some_draws": [
+      [
+       "people",
+       58
+      ],
+      [
+       "work",
+       33
+      ],
+      [
+       "use",
+       28
+      ],
+      [
+       "new",
+       27
+      ],
+      [
+       "make",
+       25
+      ],
+      [
+       "many",
+       25
+      ],
+      [
+       "look",
+       25
+      ],
+      [
+       "say",
+       21
+      ],
+      [
+       "more",
+       21
+      ],
+      [
+       "want",
+       20
+      ],
+      [
+       "know",
+       20
+      ],
+      [
+       "get",
+       18
+      ],
+      [
+       "other",
+       18
+      ],
+      [
+       "support",
+       18
+      ],
+      [
+       "one",
+       18
+      ]
+     ],
+     "d_evaluator_artefact": [
+      [
+       "go",
+       17
+      ],
+      [
+       "make",
+       7
+      ],
+      [
+       "take",
+       7
+      ],
+      [
+       "people",
+       6
+      ],
+      [
+       "want",
+       6
+      ],
+      [
+       "get",
+       5
+      ],
+      [
+       "one",
+       5
+      ],
+      [
+       "three",
+       3
+      ],
+      [
+       "use",
+       2
+      ],
+      [
+       "1",
+       2
+      ],
+      [
+       "work",
+       2
+      ],
+      [
+       "two",
+       2
+      ],
+      [
+       "days",
+       1
+      ],
+      [
+       "know",
+       1
+      ],
+      [
+       "find",
+       1
+      ]
+     ],
+     "recovered": [
+      [
+       "now",
+       3
+      ],
+      [
+       "see",
+       3
+      ],
+      [
+       "people",
+       2
+      ],
+      [
+       "know",
+       1
+      ]
+     ]
+    }
+   }
+  },
+  "R+P": {
+   "changed": {
+    "a_lemma_in_vocabulary": {
+     "share_of_a": 0.0421,
+     "top": [
+      [
+       "say",
+       41
+      ],
+      [
+       "know",
+       7
+      ],
+      [
+       "tell",
+       5
+      ],
+      [
+       "found",
+       5
+      ],
+      [
+       "long",
+       5
+      ],
+      [
+       "make",
+       4
+      ],
+      [
+       "woman",
+       3
+      ],
+      [
+       "hard",
+       3
+      ],
+      [
+       "hear",
+       3
+      ],
+      [
+       "get",
+       3
+      ],
+      [
+       "give",
+       3
+      ],
+      [
+       "send",
+       2
+      ],
+      [
+       "child",
+       2
+      ],
+      [
+       "hold",
+       2
+      ],
+      [
+       "bit",
+       2
+      ]
+     ],
+     "words": 130
+    },
+    "b_reader_never_writes": {
+     "share_of_b": 0.0863,
+     "top": [
+      [
+       "continue",
+       21
+      ],
+      [
+       "committee",
+       18
+      ],
+      [
+       "october",
+       10
+      ],
+      [
+       "succeed",
+       8
+      ],
+      [
+       "government",
+       6
+      ],
+      [
+       "inform",
+       5
+      ],
+      [
+       "screen",
+       5
+      ],
+      [
+       "interpret",
+       5
+      ],
+      [
+       "march",
+       4
+      ],
+      [
+       "democrat",
+       4
+      ],
+      [
+       "predict",
+       4
+      ],
+      [
+       "due",
+       3
+      ],
+      [
+       "december",
+       3
+      ],
+      [
+       "republican",
+       3
+      ],
+      [
+       "seem",
+       3
+      ]
+     ],
+     "words": 170
+    },
+    "by_class": {
+     "adj": {
+      "a_vocabulary_miss": 331,
+      "b_signed_never_recovered": 219,
+      "c_signed_some_draws": 234,
+      "d_evaluator_artefact": 3,
+      "recovered": 1
+     },
+     "adv": {
+      "a_vocabulary_miss": 95,
+      "b_signed_never_recovered": 67,
+      "c_signed_some_draws": 152,
+      "d_evaluator_artefact": 10,
+      "recovered": 4
+     },
+     "name": {
+      "a_vocabulary_miss": 747,
+      "b_signed_never_recovered": 218,
+      "c_signed_some_draws": 92,
+      "d_evaluator_artefact": 1,
+      "recovered": 0
+     },
+     "noun": {
+      "a_vocabulary_miss": 1107,
+      "b_signed_never_recovered": 709,
+      "c_signed_some_draws": 538,
+      "d_evaluator_artefact": 13,
+      "recovered": 0
+     },
+     "number": {
+      "a_vocabulary_miss": 136,
+      "b_signed_never_recovered": 32,
+      "c_signed_some_draws": 88,
+      "d_evaluator_artefact": 20,
+      "recovered": 0
+     },
+     "other": {
+      "a_vocabulary_miss": 25,
+      "b_signed_never_recovered": 2,
+      "c_signed_some_draws": 0,
+      "d_evaluator_artefact": 0,
+      "recovered": 0
+     },
+     "verb": {
+      "a_vocabulary_miss": 646,
+      "b_signed_never_recovered": 724,
+      "c_signed_some_draws": 790,
+      "d_evaluator_artefact": 117,
+      "recovered": 4
+     }
+    },
+    "categories": {
+     "a_vocabulary_miss": {
+      "mean_baseline": 0.0044,
+      "mean_recovery": 0.0052,
+      "share": 0.4333,
+      "share_of_missing": 0.4338,
+      "share_of_missing_mass": 0.4639,
+      "words": 3087
+     },
+     "b_signed_never_recovered": {
+      "mean_baseline": 0.0021,
+      "mean_recovery": 0.0,
+      "share": 0.2766,
+      "share_of_missing": 0.277,
+      "share_of_missing_mass": 0.2977,
+      "words": 1971
+     },
+     "c_signed_some_draws": {
+      "mean_baseline": 0.0255,
+      "mean_recovery": 0.2513,
+      "share": 0.2658,
+      "share_of_missing": 0.2662,
+      "share_of_missing_mass": 0.2142,
+      "words": 1894
+     },
+     "d_evaluator_artefact": {
+      "mean_baseline": 0.2157,
+      "mean_recovery": 0.1806,
+      "share": 0.023,
+      "share_of_missing": 0.023,
+      "share_of_missing_mass": 0.0242,
+      "words": 164
+     },
+     "recovered": {
+      "mean_baseline": 0.1503,
+      "mean_recovery": 1.0,
+      "share": 0.0013,
+      "share_of_missing": null,
+      "share_of_missing_mass": 0.0,
+      "words": 9
+     }
+    },
+    "content_words": 7125,
+    "entries": {
+     "entry_mean_recovery_spread": {
+      "median": 0.0273,
+      "p10": 0.0,
+      "p90": 0.3148
+     },
+     "never_read_entries": 68,
+     "never_read_share_of_signed_words": 0.1305,
+     "never_read_top": [
+      [
+       "continue",
+       21
+      ],
+      [
+       "committee",
+       18
+      ],
+      [
+       "president",
+       15
+      ],
+      [
+       "service",
+       15
+      ],
+      [
+       "soon",
+       15
+      ],
+      [
+       "watch",
+       13
+      ],
+      [
+       "stop",
+       12
+      ],
+      [
+       "report",
+       11
+      ],
+      [
+       "accept",
+       10
+      ],
+      [
+       "explain",
+       10
+      ],
+      [
+       "october",
+       10
+      ],
+      [
+       "review",
+       10
+      ],
+      [
+       "stay",
+       10
+      ],
+      [
+       "fall",
+       9
+      ],
+      [
+       "host",
+       9
+      ]
+     ],
+     "never_read_words": 527,
+     "read_at_least_half_the_time": [
+      "big",
+      "go",
+      "know",
+      "now",
+      "put"
+     ],
+     "signed": 753,
+     "signed_words": 4038,
+     "with_5_words": 245
+    },
+    "sentences_by_dominant_missing": {
+     "a_vocabulary_miss": 433,
+     "b_signed_never_recovered": 166,
+     "c_signed_some_draws": 227,
+     "d_evaluator_artefact": 3,
+     "nothing_missing": 2
+    },
+    "signed_recovery_histogram": {
+     "bins": [
+      "0",
+      "(0, .25)",
+      "[.25, .5)",
+      "[.5, .75)",
+      "[.75, 1)",
+      "1"
+     ],
+     "words": [
+      1989,
+      1260,
+      426,
+      228,
+      126,
+      9
+     ]
+    },
+    "top_words": {
+     "a_vocabulary_miss": [
+      [
+       "nad",
+       77
+      ],
+      [
+       "conference",
+       42
+      ],
+      [
+       "say",
+       41
+      ],
+      [
+       "share",
+       29
+      ],
+      [
+       "video",
+       28
+      ],
+      [
+       "interpreter",
+       27
+      ],
+      [
+       "need",
+       26
+      ],
+      [
+       "provide",
+       25
+      ],
+      [
+       "information",
+       25
+      ],
+      [
+       "different",
+       24
+      ],
+      [
+       "community",
+       23
+      ],
+      [
+       "sure",
+       20
+      ],
+      [
+       "able",
+       20
+      ],
+      [
+       "trump",
+       19
+      ],
+      [
+       "mean",
+       19
+      ]
+     ],
+     "b_signed_never_recovered": [
+      [
+       "deaf",
+       46
+      ],
+      [
+       "school",
+       23
+      ],
+      [
+       "vote",
+       23
+      ],
+      [
+       "right",
+       21
+      ],
+      [
+       "continue",
+       21
+      ],
+      [
+       "committee",
+       18
+      ],
+      [
+       "child",
+       17
+      ],
+      [
+       "discuss",
+       16
+      ],
+      [
+       "president",
+       15
+      ],
+      [
+       "soon",
+       15
+      ],
+      [
+       "hear",
+       14
+      ],
+      [
+       "watch",
+       13
+      ],
+      [
+       "state",
+       13
+      ],
+      [
+       "services",
+       13
+      ],
+      [
+       "asl",
+       13
+      ]
+     ],
+     "c_signed_some_draws": [
+      [
+       "need",
+       67
+      ],
+      [
+       "people",
+       50
+      ],
+      [
+       "more",
+       40
+      ],
+      [
+       "know",
+       40
+      ],
+      [
+       "make",
+       32
+      ],
+      [
+       "get",
+       32
+      ],
+      [
+       "see",
+       30
+      ],
+      [
+       "work",
+       29
+      ],
+      [
+       "say",
+       28
+      ],
+      [
+       "happen",
+       26
+      ],
+      [
+       "then",
+       24
+      ],
+      [
+       "other",
+       23
+      ],
+      [
+       "time",
+       23
+      ],
+      [
+       "show",
+       23
+      ],
+      [
+       "help",
+       23
+      ]
+     ],
+     "d_evaluator_artefact": [
+      [
+       "go",
+       39
+      ],
+      [
+       "take",
+       24
+      ],
+      [
+       "need",
+       18
+      ],
+      [
+       "two",
+       8
+      ],
+      [
+       "make",
+       8
+      ],
+      [
+       "one",
+       7
+      ],
+      [
+       "people",
+       7
+      ],
+      [
+       "more",
+       6
+      ],
+      [
+       "show",
+       4
+      ],
+      [
+       "get",
+       4
+      ],
+      [
+       "want",
+       4
+      ],
+      [
+       "know",
+       4
+      ],
+      [
+       "1",
+       3
+      ],
+      [
+       "look",
+       3
+      ],
+      [
+       "say",
+       3
+      ]
+     ],
+     "recovered": [
+      [
+       "now",
+       4
+      ],
+      [
+       "go",
+       2
+      ],
+      [
+       "next",
+       1
+      ],
+      [
+       "know",
+       1
+      ],
+      [
+       "need",
+       1
+      ]
+     ]
+    }
+   },
+   "natural": {
+    "a_lemma_in_vocabulary": {
+     "share_of_a": 0.0576,
+     "top": [
+      [
+       "say",
+       37
+      ],
+      [
+       "make",
+       11
+      ],
+      [
+       "think",
+       6
+      ],
+      [
+       "get",
+       6
+      ],
+      [
+       "tell",
+       6
+      ],
+      [
+       "know",
+       6
+      ],
+      [
+       "woman",
+       6
+      ],
+      [
+       "send",
+       6
+      ],
+      [
+       "take",
+       5
+      ],
+      [
+       "felt",
+       4
+      ],
+      [
+       "go",
+       3
+      ],
+      [
+       "found",
+       3
+      ],
+      [
+       "give",
+       3
+      ],
+      [
+       "child",
+       3
+      ],
+      [
+       "men",
+       3
+      ]
+     ],
+     "words": 168
+    },
+    "b_reader_never_writes": {
+     "share_of_b": 0.0722,
+     "top": [
+      [
+       "committee",
+       18
+      ],
+      [
+       "continue",
+       9
+      ],
+      [
+       "government",
+       5
+      ],
+      [
+       "arrive",
+       4
+      ],
+      [
+       "technology",
+       4
+      ],
+      [
+       "recent",
+       3
+      ],
+      [
+       "due",
+       3
+      ],
+      [
+       "march",
+       3
+      ],
+      [
+       "911",
+       3
+      ],
+      [
+       "predict",
+       2
+      ],
+      [
+       "arrest",
+       2
+      ],
+      [
+       "approve",
+       2
+      ],
+      [
+       "overlook",
+       2
+      ],
+      [
+       "thrill",
+       2
+      ],
+      [
+       "institute",
+       2
+      ]
+     ],
+     "words": 122
+    },
+    "by_class": {
+     "adj": {
+      "a_vocabulary_miss": 260,
+      "b_signed_never_recovered": 220,
+      "c_signed_some_draws": 186,
+      "d_evaluator_artefact": 1,
+      "recovered": 0
+     },
+     "adv": {
+      "a_vocabulary_miss": 108,
+      "b_signed_never_recovered": 36,
+      "c_signed_some_draws": 110,
+      "d_evaluator_artefact": 5,
+      "recovered": 3
+     },
+     "name": {
+      "a_vocabulary_miss": 730,
+      "b_signed_never_recovered": 204,
+      "c_signed_some_draws": 101,
+      "d_evaluator_artefact": 0,
+      "recovered": 0
+     },
+     "noun": {
+      "a_vocabulary_miss": 1038,
+      "b_signed_never_recovered": 644,
+      "c_signed_some_draws": 480,
+      "d_evaluator_artefact": 8,
+      "recovered": 2
+     },
+     "number": {
+      "a_vocabulary_miss": 129,
+      "b_signed_never_recovered": 36,
+      "c_signed_some_draws": 81,
+      "d_evaluator_artefact": 14,
+      "recovered": 0
+     },
+     "other": {
+      "a_vocabulary_miss": 49,
+      "b_signed_never_recovered": 1,
+      "c_signed_some_draws": 0,
+      "d_evaluator_artefact": 0,
+      "recovered": 0
+     },
+     "verb": {
+      "a_vocabulary_miss": 602,
+      "b_signed_never_recovered": 549,
+      "c_signed_some_draws": 565,
+      "d_evaluator_artefact": 46,
+      "recovered": 4
+     }
+    },
+    "categories": {
+     "a_vocabulary_miss": {
+      "mean_baseline": 0.0041,
+      "mean_recovery": 0.0061,
+      "share": 0.4694,
+      "share_of_missing": 0.4701,
+      "share_of_missing_mass": 0.5034,
+      "words": 2916
+     },
+     "b_signed_never_recovered": {
+      "mean_baseline": 0.0017,
+      "mean_recovery": 0.0,
+      "share": 0.2721,
+      "share_of_missing": 0.2724,
+      "share_of_missing_mass": 0.2936,
+      "words": 1690
+     },
+     "c_signed_some_draws": {
+      "mean_baseline": 0.024,
+      "mean_recovery": 0.2799,
+      "share": 0.2452,
+      "share_of_missing": 0.2455,
+      "share_of_missing_mass": 0.1905,
+      "words": 1523
+     },
+     "d_evaluator_artefact": {
+      "mean_baseline": 0.1953,
+      "mean_recovery": 0.1622,
+      "share": 0.0119,
+      "share_of_missing": 0.0119,
+      "share_of_missing_mass": 0.0125,
+      "words": 74
+     },
+     "recovered": {
+      "mean_baseline": 0.0372,
+      "mean_recovery": 1.0,
+      "share": 0.0014,
+      "share_of_missing": null,
+      "share_of_missing_mass": 0.0,
+      "words": 9
+     }
+    },
+    "content_words": 6212,
+    "entries": {
+     "entry_mean_recovery_spread": {
+      "median": 0.0688,
+      "p10": 0.0,
+      "p90": 0.4312
+     },
+     "never_read_entries": 35,
+     "never_read_share_of_signed_words": 0.0786,
+     "never_read_top": [
+      [
+       "committee",
+       18
+      ],
+      [
+       "result",
+       13
+      ],
+      [
+       "vote",
+       13
+      ],
+      [
+       "service",
+       12
+      ],
+      [
+       "president",
+       11
+      ],
+      [
+       "list",
+       10
+      ],
+      [
+       "require",
+       10
+      ],
+      [
+       "continue",
+       9
+      ],
+      [
+       "file",
+       9
+      ],
+      [
+       "police",
+       9
+      ],
+      [
+       "part",
+       8
+      ],
+      [
+       "caption",
+       7
+      ],
+      [
+       "cause",
+       7
+      ],
+      [
+       "form",
+       7
+      ],
+      [
+       "host",
+       7
+      ]
+     ],
+     "never_read_words": 259,
+     "read_at_least_half_the_time": [
+      "big",
+      "four",
+      "go",
+      "learn",
+      "look",
+      "most",
+      "now",
+      "one",
+      "say",
+      "see",
+      "three",
+      "visit"
+     ],
+     "signed": 778,
+     "signed_words": 3296,
+     "with_5_words": 195
+    },
+    "sentences_by_dominant_missing": {
+     "a_vocabulary_miss": 441,
+     "b_signed_never_recovered": 168,
+     "c_signed_some_draws": 188,
+     "d_evaluator_artefact": 2,
+     "nothing_missing": 1
+    },
+    "signed_recovery_histogram": {
+     "bins": [
+      "0",
+      "(0, .25)",
+      "[.25, .5)",
+      "[.5, .75)",
+      "[.75, 1)",
+      "1"
+     ],
+     "words": [
+      1702,
+      901,
+      358,
+      185,
+      141,
+      9
+     ]
+    },
+    "top_words": {
+     "a_vocabulary_miss": [
+      [
+       "nad",
+       63
+      ],
+      [
+       "say",
+       37
+      ],
+      [
+       "information",
+       23
+      ],
+      [
+       "share",
+       22
+      ],
+      [
+       "community",
+       21
+      ],
+      [
+       "need",
+       20
+      ],
+      [
+       "conference",
+       19
+      ],
+      [
+       "video",
+       18
+      ],
+      [
+       "interpreter",
+       17
+      ],
+      [
+       "provide",
+       17
+      ],
+      [
+       "trump",
+       17
+      ],
+      [
+       "different",
+       16
+      ],
+      [
+       "american",
+       16
+      ],
+      [
+       "access",
+       15
+      ],
+      [
+       "issue",
+       15
+      ]
+     ],
+     "b_signed_never_recovered": [
+      [
+       "deaf",
+       77
+      ],
+      [
+       "school",
+       26
+      ],
+      [
+       "sign",
+       23
+      ],
+      [
+       "first",
+       21
+      ],
+      [
+       "year",
+       19
+      ],
+      [
+       "language",
+       18
+      ],
+      [
+       "committee",
+       18
+      ],
+      [
+       "board",
+       15
+      ],
+      [
+       "vote",
+       13
+      ],
+      [
+       "hear",
+       13
+      ],
+      [
+       "result",
+       13
+      ],
+      [
+       "right",
+       12
+      ],
+      [
+       "office",
+       12
+      ],
+      [
+       "member",
+       12
+      ],
+      [
+       "join",
+       12
+      ]
+     ],
+     "c_signed_some_draws": [
+      [
+       "people",
+       60
+      ],
+      [
+       "work",
+       35
+      ],
+      [
+       "use",
+       27
+      ],
+      [
+       "new",
+       27
+      ],
+      [
+       "make",
+       25
+      ],
+      [
+       "many",
+       25
+      ],
+      [
+       "look",
+       25
+      ],
+      [
+       "more",
+       22
+      ],
+      [
+       "say",
+       21
+      ],
+      [
+       "know",
+       21
+      ],
+      [
+       "want",
+       20
+      ],
+      [
+       "get",
+       19
+      ],
+      [
+       "other",
+       18
+      ],
+      [
+       "support",
+       18
+      ],
+      [
+       "one",
+       18
+      ]
+     ],
+     "d_evaluator_artefact": [
+      [
+       "go",
+       17
+      ],
+      [
+       "make",
+       7
+      ],
+      [
+       "take",
+       7
+      ],
+      [
+       "want",
+       6
+      ],
+      [
+       "one",
+       5
+      ],
+      [
+       "people",
+       4
+      ],
+      [
+       "get",
+       4
+      ],
+      [
+       "use",
+       3
+      ],
+      [
+       "two",
+       3
+      ],
+      [
+       "here",
+       2
+      ],
+      [
+       "three",
+       2
+      ],
+      [
+       "days",
+       1
+      ],
+      [
+       "life",
+       1
+      ],
+      [
+       "need",
+       1
+      ],
+      [
+       "day",
+       1
+      ]
+     ],
+     "recovered": [
+      [
+       "now",
+       3
+      ],
+      [
+       "see",
+       3
+      ],
+      [
+       "people",
+       2
+      ],
+      [
+       "know",
+       1
+      ]
+     ]
+    }
+   }
+  }
+ }
+}
