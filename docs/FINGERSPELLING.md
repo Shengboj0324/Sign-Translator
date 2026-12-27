@@ -192,6 +192,27 @@ MakeHuman hand (short fingers, long thumb, planar fingers with no roll) cannot s
   test ceiling for SMITH was raised from 0.15 to 0.20, with this reason.
 - BOB, ZOE and BOOK stay clear.
 
+### v3 renders
+
+- **R2 location:** `renders/fingerspelling-authored-v3/`. It holds 844 files (703 MB), with an `INDEX.json`, and every
+  object was re-read with no mismatch.
+- **Spec and code:** `spec_version` is `fingerspelling-authored-v3` and `spec_sha256` is `c56bebb7…`. The code is commit
+  `573554e`, clean.
+- **Stills:** the 26 letters and the movement sheet.
+- **Words:** BOB, ZOE, JAZZ, MARY, JOHN, TOM, ALEX and LIZZY, plus single-letter J and Z. Every one passed
+  `render_avatar.py`'s acceptance, and every re-render was deterministic.
+- **Core collision rates:**
+  - BOB, ZOE and Z: 0;
+  - J: 0;
+  - JAZZ: 0.02;
+  - JOHN: 0.04;
+  - MARY: 0.05;
+  - TOM: 0.06;
+  - LIZZY: 0.06;
+  - ALEX: 0.07.
+
+No reader (OpenFS or any other) was run on these renders.
+
 ### Tests added in v3 (`tests/test_fingerspelling.py`)
 
 - **v2 reproducible:** the spec SHA, the v2 letters and the restored state after `use_spec`.
