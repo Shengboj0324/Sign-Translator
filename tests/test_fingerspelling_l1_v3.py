@@ -437,6 +437,7 @@ def synthetic_negatives(n=6):
         for kind in ("whole", "rest-start", "rest-end"):
             c = synthetic_clip(100 + k, 40 if kind == "whole" else 15, prompt="", signer=f"P{k}", study="aslc")
             c.video_name = f"{k}-SIGN:{kind}:swap"
+            c.prompt = ""
             clips.append(c)
     return FSB.pack_clips(clips, "l1v3aslctrain-train.arrow-00000-of-00001", "x")
 
@@ -572,3 +573,151 @@ def test_hold_frame_is_one_after_the_peak_within_the_limit():
     probe = json.loads((ROOT / "reports" / "fingerspelling_l1_v3_alignment_probe.json").read_text())
     acc = probe["peak_is_on_the_handshape"]["accuracy_by_shift"]
     assert max(acc, key=acc.get) == str(V3.HOLD_OFFSET_FRAMES)
+
+
+# ---- end to end on synthetic data: align, train, the validation readers ----------------------------------------------
+
+class LocalStore:
+    def __init__(self, root):
+        self.root = Path(root)
+
+    def exists(self, key):
+        return (self.root / key).exists()
+
+    def get(self, key):
+        return (self.root / key).read_bytes()
+
+    def list(self, prefix):
+        return sorted(str(p.relative_to(self.root)) for p in self.root.rglob("*") if p.is_file()
+                      and str(p.relative_to(self.root)).startswith(prefix))
+
+
+def tiny_model(input_dim, seed=0):
+    from signtranslator.models import fingerspelling_ctc as M
+    torch.manual_seed(seed)
+    return M.FingerspellingCTC(M.CTCConfig(input_dim=input_dim, dim=16, layers=1, heads=2, ff_mult=2, conv_kernel=3,
+                                           dropout=0.0, max_frames=768)).eval()
+
+
+def synthetic_setup(tmp_path):
+    d = dict(max_frames=768, min_present_share=0.25, features="v2", joints=21, release_layout="refuse",
+             lowpass_hz=12.0, heldout_persons=str(tmp_path / "heldout.json"))
+    (tmp_path / "heldout.json").write_text(json.dumps(["fsboard:ffff"]))
+    clips = [synthetic_clip(k, 60, prompt=["abc de", "fgh", "ij k"][k % 3], signer=f"s{k}", study="aslfs2023")
+             for k in range(40)]
+    pos = FSB.pack_clips(clips, "aslfs2023-train.arrow-00000-of-00001", "x")
+    corpus = L1.Corpus([pos], {"train", "dev"}, d, fixed_split=None)
+    assert {e.split for e in corpus.entries} == {"train", "dev"}
+    manifest = dict(cache=[dict(key="pos", sha256=hashlib.sha256(pos).hexdigest(), bytes=len(pos))], sets={})
+    store = LocalStore(tmp_path / "r2")
+    sets = dict(sets={}, clips={})
+    for name, blob in (("aslc_train/swap", synthetic_negatives()), ("h2s_train_c02/swap", synthetic_negatives(2))):
+        key = f"sets/{name}/0.npz"
+        (store.root / key).parent.mkdir(parents=True, exist_ok=True)
+        (store.root / key).write_bytes(blob)
+        sets["sets"][name] = [dict(key=key, sha256=hashlib.sha256(blob).hexdigest())]
+    return d, corpus, manifest, store, sets
+
+
+def test_align_then_train_end_to_end(tmp_path, monkeypatch):
+    import argparse
+    d, corpus, manifest, store, sets = synthetic_setup(tmp_path)
+    cfg = v3_cfg()
+    cfg["model"] = cfg["smoke"]["model"]
+    cfg["train"].update(epochs=2, eval_every_epochs=1, workers=0, frames_per_batch=4096, budget_hours=1.0,
+                        warmup_steps=2)
+    cfg["v3"]["negatives"]["dev_fraction"] = 0.5
+    (tmp_path / "cfg.json").write_text(json.dumps(cfg))
+    monkeypatch.setattr(V3, "declared_rule", lambda **kw: "r" * 64)
+    monkeypatch.setattr(V3.V2, "localise", lambda c, s: d)
+    monkeypatch.setattr(V3.V2, "check_split_dir", lambda s: {"x.json": "0" * 64})
+    monkeypatch.setattr(V3.L1, "r2_store", lambda: store)
+    monkeypatch.setattr(V3, "positives_corpus", lambda st, dd, aug: (corpus, manifest))
+    monkeypatch.setattr(V3, "sets_manifest", lambda path=None: sets)
+    monkeypatch.setattr(V3, "load_v2_checkpoint", lambda st, dev: tiny_model(corpus.input_dim()))
+    args = argparse.Namespace(config=str(tmp_path / "cfg.json"), run="t0", declared_sha="r" * 64, split_dir="s",
+                              device="cpu", out_dir=str(tmp_path / "out"))
+    assert V3.cmd_align(args) == 0
+    with pytest.raises(SystemExit, match="once"):
+        V3.cmd_align(args)
+    a = json.loads(__import__("gzip").decompress(store.get(V3.alignment_key("t0"))))
+    n_train = sum(e.split == "train" for e in corpus.entries)
+    assert a["split"] == "train" and a["clips"] == n_train == len(a["entries"])      # training clips only
+    assert set(a["entries"]) == {f"{e.shard}:{e.clip}" for e in corpus.entries if e.split == "train"}
+    assert a["cache_digest"] == V3.cache_digest(manifest)
+    # a random tiny "v2" reads nothing within CER 0.2: no crops or holds, so train refuses rather than drop the kinds
+    with pytest.raises(SystemExit, match="usable alignment"):
+        V3.cmd_train(args)
+    good = lambda m, c, ents, dev: dict(entries={f"{e.shard}:{e.clip}": dict(  # noqa: E731
+        spans=V3.uniform_spans(e.frames, len(e.ids)), frames=e.frames, reading_cer=0.0) for e in ents}, unalignable=0)
+    monkeypatch.setattr(V3, "align_entries", good)
+    args.run = "t1"
+    args.out_dir = str(tmp_path / "out1")
+    assert V3.cmd_align(args) == 0
+    assert V3.cmd_train(args) == 0
+    run = f"{V3.RUN_PREFIX}/runs/t1"
+    best = json.loads(store.get(f"{run}/best.json"))
+    assert best["best_epoch"] in (1, 2) and store.exists(f"{run}/checkpoints/epoch-{best['best_epoch']:03d}.pt")
+    assert set(best["items_per_kind"]) == set(F3.KINDS)
+    man = json.loads(store.get(f"{run}/manifest.json"))
+    assert man["alignment_sha256"] == hashlib.sha256(store.get(V3.alignment_key("t1"))).hexdigest()
+    assert man["negatives"]["dev"] > 0 and man["rule_sha256"] == "r" * 64
+    metrics = [json.loads(x) for x in store.get(f"{run}/metrics.jsonl").decode().splitlines()]
+    assert sum(1 for m in metrics if "dev_false_alarm" in m) == 2
+    with pytest.raises(SystemExit, match="used once"):
+        V3.cmd_train(args)
+    # an alignment from another cache is refused
+    monkeypatch.setattr(V3, "positives_corpus", lambda st, dd, aug: (corpus, dict(cache=[dict(key="o", sha256="1")])))
+    args.run = "t1"
+    with pytest.raises(SystemExit, match="alignment"):
+        V3.load_alignment(store, "t1", dict(cache=[dict(key="o", sha256="1")]))
+
+
+def test_validation_readers_run_on_synthetic_sets(tmp_path):
+    d, corpus, manifest, store, sets = synthetic_setup(tmp_path)
+    model = tiny_model(corpus.input_dim())
+    gx_clips = []
+    for k, (study, letter) in enumerate([("asllvd", "a"), ("asllvd", "b"), ("wlasl", "a")]):
+        c = synthetic_clip(k, 30, prompt=letter, signer="p", study=study, split="gate")
+        c.video_name = f"sign{k}"
+        gx_clips.append(c)
+    gx = FSB.pack_clips(gx_clips, "l1v3gx-gate.arrow-00000-of-00001", "x")
+    (store.root / "gx.npz").write_bytes(gx)
+    sets["gx"] = dict(key="gx.npz", sha256=hashlib.sha256(gx).hexdigest())
+    out = V3.gx_read(model, store, d, "cpu", sets)
+    assert out["clips"] == 3 and set(out["by_source"]) == {"asllvd", "wlasl"} and out["by_source"]["wlasl"]["clips"] == 1
+    for base in ("aslc_gate", "aslc_gate_lettershape", "h2s_report_c04"):
+        for style in ("clean", "swap"):
+            blob = synthetic_negatives(3)
+            key = f"sets/{base}/{style}/0.npz"
+            (store.root / key).parent.mkdir(parents=True, exist_ok=True)
+            (store.root / key).write_bytes(blob)
+            sets["sets"][f"{base}/{style}"] = [dict(key=key, sha256=hashlib.sha256(blob).hexdigest())]
+    gf = V3.gf_reads(model, store, d, "cpu", sets)
+    assert gf["aslc_rest"]["clean"]["items"] == 6 and gf["aslc_lex"]["swap"]["items"] == 3
+    assert set(gf) == {"aslc_rest", "aslc_lex", "aslc_lettershape_report", "h2s_c04_report"}
+    fl = [synthetic_clip(k, 40, prompt=("valve\tkyoto" if k < 2 else ""), signer="2mflores", study="flores2m",
+                         split="gate") for k in range(4)]
+    for k, c in enumerate(fl):
+        c.video_name = f"doc{k % 3}|dev/dev_{k}_0"
+        c.prompt = c.prompt if k < 2 else ""
+    blob = FSB.pack_clips(fl, "l1v3flores2m-gate.arrow-00000-of-00001", "x")
+    (store.root / "f.npz").write_bytes(blob)
+    sets["flores2m"] = dict(key="f.npz", sha256=hashlib.sha256(blob).hexdigest())
+    rep = V3.flores2m_read(model, store, d, "cpu", sets)
+    assert rep["sentences_with_fs"] == 2 and rep["sentences_without_fs"] == 2
+    # GI and G3b' on aligned test clips
+    test = [e for e in corpus.entries if e.split == "train"][:6]
+    al = V3.align_entries(model, corpus, test, "cpu")
+    xs, ts = [], []
+    rng = np.random.default_rng(0)
+    for e in test:
+        spans = al["entries"][f"{e.shard}:{e.clip}"]["spans"]
+        got = V3.gi_crop(corpus, e, spans, rng)
+        if got:
+            xs.append(got[0])
+            ts.append(got[1])
+            assert got[1] in e.prompt and len(got[0]) >= 1
+        hp = V3.held_peak_control(corpus, e, spans)
+        assert hp[1] in e.prompt and len(hp[0]) == e.frames
+    assert len(V3.read_features(model, xs, "cpu")) == len(xs)

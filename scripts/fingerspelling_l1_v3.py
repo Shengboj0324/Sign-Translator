@@ -73,6 +73,9 @@ LETTERS = "abcdefghijklmnopqrstuvwxyz"
 #: frame is one frame after the CTC peak (nearest-centroid accuracy 0.755 at +1, 0.701 at 0, 0.717 at +2;
 #: reports/fingerspelling_l1_v3_alignment_probe.json).
 HOLD_OFFSET_FRAMES = 1
+#: train refuses unless at least this share of training clips has a usable alignment (on training clips v2 reads 99%
+#: within CER 0.2) and every kind of the mix has a non-empty pool: a kind never silently drops out.
+MIN_ALIGNED_SHARE = 0.5
 
 
 def log(*parts) -> None:
@@ -431,6 +434,14 @@ class V3Items:
         return x, [], L1.CHECK_OK
 
 
+def check_pools(data, n_train: int, mix: dict) -> None:
+    if len(data.aligned) < MIN_ALIGNED_SHARE * n_train:
+        raise SystemExit(f"ALERT only {len(data.aligned)} of {n_train} training clips have a usable alignment")
+    empty = [k for k, share in mix.items() if share > 0 and k != "full" and data.pools().get(k, 0) <= 0]
+    if empty:
+        raise SystemExit(f"ALERT empty pools for {empty}: a kind of the mix would drop out")
+
+
 def ctc_loss_v3(log_probs, lengths, targets):
     """CTC summed over the batch, divided by (target tokens + empty-target items): an empty target (a negative) weighs
     as one token, so a batch of negatives is not scaled up by dividing by max(1, 0)."""
@@ -497,6 +508,7 @@ def cmd_train(args) -> int:
     negatives = Negatives({n.split("/")[0]: load_set(store, n, sets) for n in v3["negatives"]["train_sets"]}, d, v3)
     log(f"loaded in {time.time() - t0:.0f} s: train {len(train)} dev {len(dev)}; negatives {negatives.counts()}")
     data = V3Items(corpus, train, alignment, negatives, aug, v3, tr["seed"])
+    check_pools(data, len(train), v3["mix"])
     manifest.update(config=cfg, config_sha256=hashlib.sha256(Path(args.config).read_bytes()).hexdigest(),
                     clips=dict(train=len(train), dev=len(dev)), signers=signer_sets["signers"], dropped=corpus.dropped,
                     git=L1.git_commit(), torch=torch.__version__, run=args.run, data_attribution=FSB.ATTRIBUTION,
