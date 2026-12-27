@@ -28,3 +28,14 @@ RGB), at most 30 fps, one clip per read.
 **Gate (v3 rule):**
 - Top-1 Wilson lower bound ≥ 0.60. That needs at least 66 of 93 correct.
 - Exactly one letter on ≥ 85% of clips.
+
+## Amendment, 2026-12-27 06:18 UTC (before any GX video was opened)
+
+**What changed:** the ASLLVD window.
+- **Why:** the held ASLLVD videos (`asllrp-dai2-v1/asllvd-citation/asllvd-sign-videos__batch_signs_v*.zip`) are
+  ASLLRP's published **per-sign clips**, not full session videos. This was found from the zips' member names only
+  (`<sign id>.mov`), and the manifest's `continuous.seconds`: for example 1.93 s for 16 annotated frames.
+  - So "annotated frames widened by 15 frames" cannot be cut: the clip's offset in the session is not recorded.
+  - The clip already carries ASLLRP's own margins before and after the sign.
+- **New window:** the whole published sign clip, read as one clip.
+- **Unchanged:** clips, counts, letters, extraction, measures and bounds.

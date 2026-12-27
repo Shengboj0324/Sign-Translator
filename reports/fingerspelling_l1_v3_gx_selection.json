@@ -67,7 +67,7 @@
   "wlasl": "596027b94b6f9e4bea7cdd59938a18b5b6cfd047ef6162fcab8dd7c154fb15e9"
  },
  "rule": {
-  "asllvd": "every record of derived/asllrp-dai2-v1/asllvd-sign-manifest-v1/manifest.json whose gloss.label is exactly one letter A-Z and source.camera == 1; window = source.frames widened by 15 frames each side (clamped to the video), all partitions",
+  "asllvd": "every record of derived/asllrp-dai2-v1/asllvd-sign-manifest-v1/manifest.json whose gloss.label is exactly one letter A-Z and source.camera == 1; window = the whole published per-sign clip (amended 2026-12-27 06:18 UTC before any GX video was opened: the held videos are per-sign clips; see the .md), all partitions",
   "extraction": "our clean extractor (legacy Holistic 0.10.14, complexity 1, video mode, display rotation auto, correct RGB), one clip per read, at most 30 fps",
   "measure": "top-1: the letters-only reading equals the clip's letter; exactly-one-letter rate; per-letter table (report)",
   "wlasl": "every record of derived/wlasl-v0.3/manifest-v1/manifest.json whose gloss.label is exactly one letter a-z; the whole video (citation clips carry their own rest)"
