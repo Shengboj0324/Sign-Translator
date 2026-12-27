@@ -1083,3 +1083,138 @@ def test_check_run_refuses_another_rule_code_or_split(monkeypatch):
     for key, val in (("rule_sha256", "x"), ("code_digest", "0" * 64), ("split_sha256", {"a": "2"})):
         with pytest.raises(SystemExit, match=key):
             V3.check_run(dict(ok, **{key: val}), "r", Path("s"))
+
+
+# ---- after declaration: tests for the reviewer's surviving mutants (tests are outside the code digest) --------------
+
+def test_validate_runs_check_run_before_preflight_and_the_marker(monkeypatch, tmp_path):
+    """Q15: validate refuses a run whose manifest does not match the declaration, before preflight and the marker."""
+    import argparse
+    written, calls = [], []
+    monkeypatch.setattr(V3, "declared_rule", lambda **kw: "r" * 64)
+    monkeypatch.setattr(V3.V2, "localise", lambda cfg, split_dir: {})
+    monkeypatch.setattr(V3.V2, "check_split_dir", lambda d: {"a": "1"})
+    monkeypatch.setattr(V3.L1, "load_config", lambda path: dict(data={}))
+    man = dict(rule_sha256="r" * 64, code_digest="0" * 64, split_sha256={"a": "1"})     # another code
+    monkeypatch.setattr(V3.L1, "r2_store", lambda: Store({f"{V3.RUN_PREFIX}/runs/r1/manifest.json":
+                                                         json.dumps(man).encode()}))
+    monkeypatch.setattr(V3.L1, "put_or_fail", lambda store, key, payload: written.append(key) or "written")
+    monkeypatch.setattr(V3, "preflight", lambda *a, **k: calls.append("preflight") or dict(best=dict(best_epoch=1)))
+    args = argparse.Namespace(config="c", run="r1", declared_sha="r" * 64, split_dir="s", device="cpu", out_dir="o")
+    with pytest.raises(SystemExit, match="does not match the declaration"):
+        V3.cmd_validate(args)
+    assert not written and not calls
+
+
+def test_validate_gates_gi_and_g3b_on_usable_clips_only(monkeypatch, tmp_path):
+    """Q7: GI and G3b' read only test clips whose v2 reading has CER <= 0.2; every alignable clip is report only."""
+    import argparse
+    d = dict(max_frames=768, min_present_share=0.25, features="v2", joints=21, release_layout="refuse",
+             lowpass_hz=12.0, studies=["aslfs2023"])
+    clips = [synthetic_clip(k, 60, prompt=["abc de", "fgh"][k % 2], signer=f"s{k % 3}", study="aslfs2023",
+                            split="test") for k in range(8)]
+    payload = FSB.pack_clips(clips, "aslfs2023-train.arrow-00000-of-00001", "x")
+    fl = [synthetic_clip(k, 30, prompt="kyoto", signer="1", study="fleurs", split="gate") for k in range(2)]
+    for k, c in enumerate(fl):
+        c.video_name = f"dev_document_{k}_sentence_{k}_signer_1"
+    fleurs = FSB.pack_clips(fl, "fleurs-gate.arrow-00000-of-00001", "x")
+    g5 = FSB.pack_clips([synthetic_clip(9, 30, prompt="ab", signer="g", study="asllrp", split="g5")],
+                        "asllrp-g5.arrow-00000-of-00001", "x")
+    store = LocalStore(tmp_path / "r2")
+    run = f"{V3.RUN_PREFIX}/runs/r1"
+    model = tiny_model(FF.feature_dim_v2(21))
+    import io as _io
+    buf = _io.BytesIO()
+    torch.save(dict(model=model.state_dict(), config=model.config.to_dict()), buf)
+    for key, blob in ((f"{run}/checkpoints/epoch-001.pt", buf.getvalue()), (f"{run}/train_tokens.json", b"[]"),
+                      (f"{run}/train_prompt_hashes.json", b"[]"), (f"{run}/manifest.json", b"{}")):
+        (store.root / key).parent.mkdir(parents=True, exist_ok=True)
+        (store.root / key).write_bytes(blob)
+    monkeypatch.setattr(V3, "declared_rule", lambda **kw: "r" * 64)
+    monkeypatch.setattr(V3.L1, "load_config", lambda path: dict(data={}, v3=v3_cfg()["v3"]))
+    monkeypatch.setattr(V3.V2, "localise", lambda cfg, split_dir: d)
+    monkeypatch.setattr(V3.L1, "r2_store", lambda: store)
+    monkeypatch.setattr(V3, "check_run", lambda *a, **k: None)
+    monkeypatch.setattr(V3, "preflight", lambda *a, **k: dict(best=dict(best_epoch=1), sets={}, fleurs=fleurs, g5=g5))
+    monkeypatch.setattr(V3.L1, "load_cache", lambda *a, **k: ([payload], {}))
+    monkeypatch.setattr(V3, "load_v2_checkpoint", lambda st, dev: model)
+    cers = {}
+
+    def fake_align(m, corpus, entries, device):
+        out = {}
+        for i, e in enumerate(entries):
+            cers[f"{e.shard}:{e.clip}"] = 0.0 if i % 2 == 0 else 0.5        # half the clips v2 misreads
+            out[f"{e.shard}:{e.clip}"] = dict(spans=V3.uniform_spans(e.frames, len(e.ids)), frames=e.frames,
+                                              reading_cer=cers[f"{e.shard}:{e.clip}"])
+        return dict(entries=out, unalignable=0)
+    monkeypatch.setattr(V3, "align_entries", fake_align)
+    seen = []
+    monkeypatch.setattr(V3, "gi_and_held", lambda m, c, entries, al, dev: seen.append(
+        [f"{e.shard}:{e.clip}" for e in entries]) or (dict(clips=0), dict(clips=0)))
+    for name in ("gx_read", "gf_reads", "flores2m_read"):
+        monkeypatch.setattr(V3, name, lambda *a, **k: {})
+    monkeypatch.setattr(V3.V2, "g0_read", lambda *a, **k: {})
+    args = argparse.Namespace(config="c", run="r1", declared_sha="r" * 64, split_dir="s", device="cpu",
+                              out_dir=str(tmp_path / "out"))
+    assert V3.cmd_validate(args) == 0
+    usable = sorted(k for k, v in cers.items() if v <= 0.2)
+    assert len(cers) == 8 and len(usable) == 4
+    assert sorted(seen[0]) == usable                              # the gated reads: usable clips only
+    assert sorted(seen[1]) == sorted(cers)                        # the report: every alignable clip
+    result = json.loads(store.get(f"{run}/validation/validation.json"))
+    assert result["alignment_test"]["usable"] == 4 and result["alignment_test"]["usable_share"] == 0.5
+    assert not result["gates"]["passed"]["GI"]                    # 50% usable < 70%: GI fails by precondition
+
+
+def test_checkpoint_selection_uses_lexical_dev_false_alarms_not_rest(tmp_path, monkeypatch):
+    """R7: select_checkpoint is fed the negative-dev LEXICAL false alarms; rest segments are tracked apart."""
+    import argparse
+    d, corpus, manifest, store, sets = synthetic_setup(tmp_path)
+    sets["negdev"] = dict(participants=["aslc:P0", "aslc:P1", "aslc:P2", "aslc:Q1", "aslc:Q2", "aslc:Q3"])
+    cfg = v3_cfg()
+    cfg["model"] = cfg["smoke"]["model"]
+    cfg["train"].update(epochs=2, eval_every_epochs=1, workers=0, frames_per_batch=4096, budget_hours=1.0,
+                        warmup_steps=2)
+    cfg["v3"]["selection"]["max_dev_false_alarm_letters"] = 0.3
+    (tmp_path / "cfg.json").write_text(json.dumps(cfg))
+    monkeypatch.setattr(V3, "declared_rule", lambda **kw: "r" * 64)
+    monkeypatch.setattr(V3.V2, "localise", lambda c, s: d)
+    monkeypatch.setattr(V3.V2, "check_split_dir", lambda s: {"x.json": "0" * 64})
+    monkeypatch.setattr(V3.L1, "r2_store", lambda: store)
+    monkeypatch.setattr(V3, "positives_corpus", lambda st, dd, aug: (corpus, manifest))
+    monkeypatch.setattr(V3, "sets_manifest", lambda path=None: sets)
+    monkeypatch.setattr(V3, "align_entries", lambda m, c, ents, dev: dict(entries={f"{e.shard}:{e.clip}": dict(
+        spans=V3.uniform_spans(e.frames, len(e.ids)), frames=e.frames, reading_cer=0.0) for e in ents},
+        unalignable=0))
+    monkeypatch.setattr(V3, "load_v2_checkpoint", lambda st, dev: tiny_model(corpus.input_dim()))
+
+    def fake_fa(model, negatives, items, device):              # lexical dev: silent; rest dev: noisy
+        kinds = {V3.kind_of(negatives.corpora[n].shards[e.shard].index["clips"][e.clip]["video_name"])
+                 for n, e in items}
+        return 0.0 if kinds == {"whole"} else 5.0
+    monkeypatch.setattr(V3, "dev_false_alarms", fake_fa)
+    args = argparse.Namespace(config=str(tmp_path / "cfg.json"), run="t3", declared_sha="r" * 64, split_dir="s",
+                              device="cpu", out_dir=str(tmp_path / "out"))
+    assert V3.cmd_align(args) == 0
+    assert V3.cmd_train(args) == 0                              # rest-fed selection would find no epoch <= 0.3
+    metrics = [json.loads(x) for x in store.get(f"{V3.RUN_PREFIX}/runs/t3/metrics.jsonl").decode().splitlines()]
+    evals = [m for m in metrics if "dev_false_alarm" in m]
+    assert evals and all(m["dev_false_alarm"] == 0.0 and m["dev_rest_false_alarm"] == 5.0 for m in evals)
+
+
+def test_training_negatives_are_augmented():
+    """Q21: signing and rest negatives go through the same augmentation as the positives."""
+    cfg = v3_cfg()
+    d = dict(max_frames=768, min_present_share=0.25, features="v2", joints=21, release_layout="refuse",
+             lowpass_hz=12.0)
+    clips = [synthetic_clip(k, 40, prompt="ab", signer=f"s{k}", study="aslfs2023") for k in range(20)]
+    corpus = L1.Corpus([FSB.pack_clips(clips, "aslfs2023-train.arrow-00000-of-00001", "x")], {"train"}, d,
+                       fixed_split="train")
+    neg = V3.Negatives(dict(aslc_train=[synthetic_negatives()]), d, cfg["v3"], set())
+    items = V3.V3Items(corpus, corpus.entries, {}, neg, dict(cfg["augment"], p=1.0), cfg["v3"], 0)
+    for kind in ("neg_sign", "neg_rest"):
+        items.plan = [(kind, 0)] * 6
+        name, e = neg.items[kind][0]
+        plain = neg.corpora[name].features(e)
+        outs = [items[k][0] for k in range(6)]
+        assert any(x.shape != plain.shape or not np.allclose(x, plain) for x in outs), kind

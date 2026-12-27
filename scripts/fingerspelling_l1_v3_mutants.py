@@ -86,6 +86,10 @@ muts = [
  ('GI no-hand skip', V3F, '    if not spelling_present(left, right).any():\n        return "no_hand"', '    if False:\n        return "no_hand"'),
  ('GF visible filter', V3F, '                    if kind_of(vn) in kinds and (rule is None or item_key(vn) in keep[rule]):', '                    if kind_of(vn) in kinds:'),
  ('GF pairing key', V3F, '    return video_name.rsplit(":", 1)[0]', '    return video_name'),
+ ('Q7 validate usable filter', V3F, '    usable = [e for e in test if (a := aligned["entries"].get(f"{e.shard}:{e.clip}")) and a["reading_cer"] <= cap]', '    usable = [e for e in test if (a := aligned["entries"].get(f"{e.shard}:{e.clip}"))]'),
+ ('Q15 validate check_run', V3F, '    check_run(json.loads(store.get(f"{run_prefix}/manifest.json")), sha, split_dir)', '    pass'),
+ ('R7 selection fed rest', V3F, '            dev_fa = dev_false_alarms(model, negatives, negatives.dev, device)', '            dev_fa = dev_false_alarms(model, negatives, negatives.dev_rest, device)'),
+ ('Q21 negatives unaugmented', V3F, '        x = corpus.features(e, rng=rng, aug=self.aug)', '        x = corpus.features(e, rng=rng, aug=None)'),
  ('job preflight order', 'runpod/fleet/fingerspelling_l1_v3.sh', 'if [ "$PHASE" = validate ]; then\n  run_in "$STEP_TIMEOUT" preflight', 'if [ "$PHASE" = validate ]; then\n  true || run_in "$STEP_TIMEOUT" preflight_'),
 ]
 tests = ['tests/test_fingerspelling_l1_v3.py']
