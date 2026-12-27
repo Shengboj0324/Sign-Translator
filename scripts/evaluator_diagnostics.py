@@ -51,7 +51,8 @@ recall per control, each paired against normal with the two-way bootstrap over t
     python scripts/evaluator_diagnostics.py controls-blanks --output-file W/blanks.json [--device cuda] [--limit N]
     python scripts/evaluator_diagnostics.py start --run R --output-file W/started.json
     python scripts/evaluator_diagnostics.py upload --file F --key K                 write-once, under this script's prefix only
-    python scripts/evaluator_diagnostics.py controls-report --dir D --output-file F
+    python scripts/evaluator_diagnostics.py fetch-results --dir D                  the GPU job's blanks and control draws (read-only)
+    python scripts/evaluator_diagnostics.py controls-report --dir D --cache-dir C --output-file F
 """
 from __future__ import annotations
 
@@ -213,6 +214,22 @@ def load_inputs(cache: Path) -> dict:
 def run_fetch(args) -> int:
     shas = fetch(open_store(args.store), Path(args.cache_dir))
     print(json.dumps(dict(files=len(shas))), flush=True)
+    return 0
+
+
+def run_fetch_results(args) -> int:
+    """The GPU job's outputs (blanks.json, controls/draw<K>.json) to a local folder; a missing one is reported, not fatal."""
+    store, out = open_store(args.store), Path(args.dir)
+    out.mkdir(parents=True, exist_ok=True)
+    got = {}
+    for name, key in [("blanks.json", f"{PREFIX}/blanks.json")] + [(f"controls-draw{k}.json", f"{PREFIX}/controls/draw{k}.json")
+                                                                  for k in CONTROL_DRAWS]:
+        if store.exists(key):
+            (out / name).write_bytes(store.get(key))
+            got[name] = True
+        else:
+            got[name] = False
+    print(json.dumps(got), flush=True)
     return 0
 
 
@@ -1120,6 +1137,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--store", default="r2")
     sub = p.add_subparsers(dest="command", required=True)
     s = sub.add_parser("fetch"); s.add_argument("--cache-dir", required=True); s.set_defaults(fn=run_fetch)
+    s = sub.add_parser("fetch-results"); s.add_argument("--dir", required=True); s.set_defaults(fn=run_fetch_results)
     s = sub.add_parser("tokens"); s.add_argument("--cache-dir", required=True); s.add_argument("--output-file", required=True)
     s.set_defaults(fn=run_tokens)
     s = sub.add_parser("recall")
