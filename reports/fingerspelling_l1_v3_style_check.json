@@ -1,0 +1,42 @@
+{
+ "about": "L1 v3 style check (data only; no model): does the swapped extraction of the negatives carry the positives' tracking\nstyle? Spelling-hand presence and frame-to-frame jitter, as the extractor-match search measured them\n(``reports/fingerspelling_extractor_match_search.md``: on the same 0ba8 clips, presence 0.98 clean vs 0.49 swapped vs\n0.53 for the competition copy; jitter step 0.030 clean vs 0.082 swapped vs 0.083 copy).",
+ "gate_data_note": "statistics of the held-out ASL Citizen gate signers' landmarks only; no model was run",
+ "match_search_same_positives": {
+  "jitter_clean": 0.03,
+  "jitter_copy": 0.083,
+  "jitter_swapped": 0.082,
+  "presence_clean": 0.98,
+  "presence_copy": 0.53,
+  "presence_swapped": 0.49
+ },
+ "negatives_clean": {
+  "clips": 1944,
+  "jitter_clips": 1913,
+  "jitter_median": 0.0935112412250078,
+  "presence_mean": 0.418132145991603
+ },
+ "negatives_swapped": {
+  "clips": 1944,
+  "jitter_clips": 1619,
+  "jitter_median": 0.08077142787376006,
+  "presence_mean": 0.26718714545524735
+ },
+ "note": "no model is run; ASL Citizen gate signers' landmarks are summarised only (presence, jitter), never read",
+ "paired": {
+  "clips": 1944,
+  "jitter_pairs": 1602,
+  "jitter_ratio_swapped_over_clean_median": 0.9473713645324919,
+  "positives_ratio_in_match_search": {
+   "jitter": 2.7333333333333334,
+   "presence": 0.5
+  },
+  "presence_ratio_swapped_over_clean_median": 0.6551724137931034
+ },
+ "positives_competition_train": {
+  "clips": 2000,
+  "jitter_clips": 1791,
+  "jitter_median": 0.08836761715401345,
+  "presence_mean": 0.5667331834508794
+ },
+ "reading": "Swapped extraction moves the negatives the same way as the positives in presence (paired swapped/clean ratio 0.66 here vs 0.50 on 0ba8), and the swapped negatives' jitter (0.081) equals the positives' (0.088). Jitter is not raised by swapping on these clips (ratio 0.95): ASL Citizen webcam clips of lexical signs are already at 0.094 clean, far above 0ba8's clean 0.030, so content and capture dominate. Presence differs by content (clean negatives 0.42: hands at rest are often out of view), so swapped negatives (0.27) sit below the positives (0.57). A presence-share shortcut is therefore possible in principle; GF on the clean extraction and the style pair test exactly that."
+}
