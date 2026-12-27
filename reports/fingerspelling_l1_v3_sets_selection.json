@@ -1,0 +1,85 @@
+{
+ "counts": {
+  "aslc_gate": 1944,
+  "aslc_gate_lettershape": 400,
+  "aslc_gate_participants": 10,
+  "aslc_train": 10000,
+  "aslc_train_participants": 42,
+  "classes": {
+   "gate/excluded": 239,
+   "gate/lettershape": 1261,
+   "gate/lexical": 8842,
+   "train/excluded": 1708,
+   "train/lettershape": 8978,
+   "train/lexical": 62371
+  },
+  "h2s_candidates": {
+   "c02": 23456,
+   "c04": 340
+  },
+  "h2s_report_c04": 340,
+  "h2s_train_c02": 3000,
+  "participants_split": {
+   "gate": 10,
+   "train": 42
+  }
+ },
+ "inputs_sha256": {
+  "asllex": "1473bf19997354e93eadee04bbd334a1697dacd35c1652ea2aa2e2f5d09e0f47",
+  "fold_plan": "38e5752fa02e51bf14da485da484b49e435cc1754498961dcb0d3a9f24bc14fa",
+  "how2sign_csv": "67a8f4fb6dc066f38006b89ac84c27a4b05d7fa07d5e6952f997042724d7a847"
+ },
+ "rules": {
+  "aslc_salt": "l1v3-aslc-signers-v1:",
+  "gate_fraction": 0.2,
+  "number_words": [
+   "BILLION",
+   "DOZEN",
+   "EIGHT",
+   "EIGHTEEN",
+   "EIGHTY",
+   "ELEVEN",
+   "FIFTEEN",
+   "FIFTY",
+   "FIRST",
+   "FIVE",
+   "FORTY",
+   "FOUR",
+   "FOURTEEN",
+   "HALF",
+   "HUNDRED",
+   "MILLION",
+   "NINE",
+   "NINETEEN",
+   "NINETY",
+   "NUMBER",
+   "ONE",
+   "SECOND",
+   "SEVEN",
+   "SEVENTEEN",
+   "SEVENTY",
+   "SIX",
+   "SIXTEEN",
+   "SIXTY",
+   "TEN",
+   "THIRD",
+   "THIRTEEN",
+   "THIRTY",
+   "THOUSAND",
+   "THREE",
+   "TWELVE",
+   "TWENTY",
+   "TWO",
+   "ZERO"
+  ],
+  "rest_frames": 15,
+  "seed": 20261227
+ },
+ "selection_sha256": {
+  "aslc_gate": "4c17ee67e092f98f7e00bd2b8bd43315458efb6f69a8b6c2711a8235db704912",
+  "aslc_gate_lettershape": "0e77edc759691f6102ebeaa68957a38c7f71cc3656678b510c9481099d17c7ba",
+  "aslc_train": "5962e09c7d689e2146a0c5f4d19356b26dc95f85e713862dadedca294161ada6",
+  "h2s_report_c04": "70048d92b00baf7d98353026643f62a931ea4e1b206e6eed9fbfd941795f3871",
+  "h2s_train_c02": "cb1cc5e3d3691c0fb40fd60c994d77dc7335074ebb79dda839596e4e5b1fc751"
+ }
+}
