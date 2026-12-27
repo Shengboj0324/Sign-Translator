@@ -120,7 +120,7 @@ PALM_SPHERES = tuple((x, y, 0.) for x in (-.012, 0., .012, .024, .036) for y in 
 PALM_SPHERE_RADIUS = PALM_SURFACE - CORE_RADIUS + .0045      # a finger core may sit 4.5 mm into the soft palm
 #: v3 M and N: the thumb tip protrudes between two folded fingers (HKNC: "the thumb tip protrudes between ..."): at
 #: this height on the hand (metres from the wrist, distal) and this far in front of the second finger's DIP joint, so
-#: the tip's front is level with the folded fingers instead of hidden under them (v2: 7-10 mm behind them).
+#: the tip's front is level with the folded fingers instead of hidden under them (v2 had it 8-9 mm further back).
 PROTRUDE_Y, PROTRUDE_DEPTH = .070, .002
 
 # ---- declared joint limits (degrees; the rig declares none) ---------------------------------------------------------
