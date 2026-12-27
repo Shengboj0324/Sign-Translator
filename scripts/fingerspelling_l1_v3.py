@@ -216,12 +216,30 @@ def hold_frame(span: dict) -> int:
     return min(span["peak"] + HOLD_OFFSET_FRAMES, span["hi"])
 
 
+def spelling_present(left, right) -> np.ndarray:
+    hand = left if FF.dominant_slot_v2(left, right) == "left" else right
+    return FF.present(hand)
+
+
+def held_index(rec, pose, left, right, times, span: dict) -> int | None:
+    """The raw frame to hold: the frame with the spelling hand present nearest the aligned peak + HOLD_OFFSET_FRAMES,
+    inside the token's neighbour-safe limits (the swapped style misses the hand on about half the frames; a missing
+    hand must never be held under a letter label). None if the hand is absent throughout the token's limits."""
+    c = F3.clock(times, len(pose), rec["fps"])
+    return F3.present_frame_near(spelling_present(left, right), c, hold_frame(span) / FF.TARGET_FPS,
+                                 span["lo"] / FF.TARGET_FPS, span["hi"] / FF.TARGET_FPS)
+
+
 def held_item(corpus, e, spans, k: int, m: int, hold_s: float, noise: float, rng):
     rec, pose, left, right, times = clip_landmarks(corpus, e)
+    p = held_index(rec, pose, left, right, times, spans[k])
+    if p is None:
+        return rec, None
+    t_hold = float(F3.clock(times, len(pose), rec["fps"])[p])
     a, b = F3.crop_window(spans, k, k, m, m)
-    b = max(b, hold_frame(spans[k]))
-    got = F3.held_letter(pose, left, right, times, rec["fps"], a / FF.TARGET_FPS, hold_frame(spans[k]) / FF.TARGET_FPS,
-                         b / FF.TARGET_FPS, hold_s, rng, noise_sd=noise, drop_p=spelling_missing_rate(left, right))
+    got = F3.held_letter(pose, left, right, times, rec["fps"], min(a / FF.TARGET_FPS, t_hold), t_hold,
+                         max(b / FF.TARGET_FPS, t_hold), hold_s, rng, noise_sd=noise,
+                         drop_p=spelling_missing_rate(left, right), hold_index=p)
     return rec, got
 
 
@@ -678,7 +696,7 @@ def cmd_smoke(args) -> int:
         opt.zero_grad()
         loss.backward()
         opt.step()
-        losses.append(float(loss))
+        losses.append(float(loss.detach()))
     first, last_ = float(np.mean(losses[:5])), float(np.mean(losses[-5:]))
     log(f"smoke: kinds {kinds}; loss {first:.3f} -> {last_:.3f}")
     if set(kinds) != set(k for k, s in cfg["v3"]["mix"].items() if s > 0):
@@ -762,23 +780,25 @@ def gates_v3(result: dict, g: dict = GATES_V3) -> dict:
 # ---- validation reads ------------------------------------------------------------------------------------------------
 
 def held_peak_control(corpus, e, spans):
-    """G3b': every frame replaced by the raw frame nearest the v2-aligned peak (+ HOLD_OFFSET_FRAMES) of the clip's
-    middle letter."""
+    """G3b': every frame replaced by the raw frame chosen by :func:`held_index` for the clip's middle letter (the hand
+    present, nearest the v2-aligned peak + HOLD_OFFSET_FRAMES); None when the hand is absent throughout its limits."""
     text = token_text(e)
     letters = letter_tokens(e)
     if not letters:
         return None
     k = letters[len(letters) // 2]
     rec, pose, left, right, times = clip_landmarks(corpus, e)
-    c = F3.clock(times, len(pose), rec["fps"])
-    p = int(np.argmin(np.abs(c - hold_frame(spans[k]) / FF.TARGET_FPS)))
+    p = held_index(rec, pose, left, right, times, spans[k])
+    if p is None:
+        return None
     t = len(pose)
     x = features_of(corpus, rec, pose[[p] * t], left[[p] * t], right[[p] * t], times)
     return x, text[k]
 
 
 def gi_crop(corpus, e, spans, rng):
-    """GI: one letter of the clip (seeded), margins 3-10 frames inside its neighbour-safe limits."""
+    """GI: one letter of the clip (seeded), margins 3-10 frames inside its neighbour-safe limits; ``"no_hand"`` when
+    the spelling hand is absent on every frame of the crop (counted in the result, not scored)."""
     text = token_text(e)
     letters = letter_tokens(e)
     if not letters:
@@ -788,6 +808,8 @@ def gi_crop(corpus, e, spans, rng):
     if got is None:
         return None
     pose, left, right, times = got
+    if not spelling_present(left, right).any():
+        return "no_hand"                       # counted, not scored: a crop without the hand cannot hold a letter
     return features_of(corpus, rec, pose, left, right, times), text[k]
 
 
@@ -832,18 +854,42 @@ def gate_corpus(payloads, d):
     return L1.Corpus(payloads, {"gate"}, d, fixed_split="gate", keep_all=True)
 
 
+REST_KINDS = ("rest-start", "rest-end")
+#: GF reads: (output name, item kinds, only items whose spelling hand is visible in the CLEAN extraction). Most ASL
+#: Citizen rest segments show no hand at all (webcam framing: 3% presence at the end, 18% at the start), so GF-rest
+#: gates the segments with the hand visible on at least one clean frame (the same segments in both styles); all
+#: segments are reported.
+GF_GROUPS = (("aslc_gate", (("aslc_rest", REST_KINDS, True), ("aslc_rest_all_report", REST_KINDS, False),
+                            ("aslc_lex", ("whole",), False))),
+             ("aslc_gate_lettershape", (("aslc_lettershape_report", ("whole",), False),)),
+             ("h2s_report_c04", (("h2s_c04_report", ("whole",), False),)))
+
+
+def item_key(video_name: str) -> str:
+    """``<stem>:<kind>`` of ``<stem>:<kind>:<style>``: the same item in both extraction styles."""
+    kind_of(video_name)
+    return video_name.rsplit(":", 1)[0]
+
+
 def gf_reads(model, store, d, device, sets) -> dict:
-    """GF (held-out ASL Citizen signers: rest segments and lexical signs; letter-handshape report) and How2Sign c04
-    (report), each set read in both extraction styles."""
+    """GF (held-out ASL Citizen signers: visible rest segments and lexical signs; all rest segments and letter-handshape
+    signs reported) and How2Sign c04 (report), each set read in both extraction styles."""
     out = {}
-    for base, groups in (("aslc_gate", (("aslc_rest", ("rest-start", "rest-end")), ("aslc_lex", ("whole",)))),
-                         ("aslc_gate_lettershape", (("aslc_lettershape_report", ("whole",)),)),
-                         ("h2s_report_c04", (("h2s_c04_report", ("whole",)),))):
-        for style in ("clean", "swap"):
-            corpus = gate_corpus(load_set(store, f"{base}/{style}", sets), d)
-            for name, kinds in groups:
-                ents = [e for e in corpus.entries
-                        if kind_of(corpus.shards[e.shard].index["clips"][e.clip]["video_name"]) in kinds]
+    for base, groups in GF_GROUPS:
+        corpora = {style: gate_corpus(load_set(store, f"{base}/{style}", sets), d) for style in ("clean", "swap")}
+        clean = corpora["clean"]
+        visible = set()
+        for e in clean.entries:
+            rec, _, left, right = clean.shards[e.shard].clip(e.clip)
+            if spelling_present(left, right).any():
+                visible.add(item_key(rec["video_name"]))
+        for style, corpus in corpora.items():
+            for name, kinds, need_visible in groups:
+                ents = []
+                for e in corpus.entries:
+                    vn = corpus.shards[e.shard].index["clips"][e.clip]["video_name"]
+                    if kind_of(vn) in kinds and (not need_visible or item_key(vn) in visible):
+                        ents.append(e)
                 out.setdefault(name, {})[style] = false_alarms(model, corpus, ents, device)
     return out
 
@@ -1001,18 +1047,25 @@ def cmd_validate(args) -> int:
     usable = [e for e in test if (a := aligned["entries"].get(f"{e.shard}:{e.clip}")) and a["reading_cer"] <= cap]
     rng = np.random.default_rng(20261227)
     gi_x, gi_t, hp_x, hp_t = [], [], [], []
+    skipped = dict(gi_no_letter=0, gi_no_hand=0, held_no_hand=0)
     for e in usable:
         spans = aligned["entries"][f"{e.shard}:{e.clip}"]["spans"]
         got = gi_crop(corpus, e, spans, rng)
-        if got is not None:
+        if got is None:
+            skipped["gi_no_letter"] += 1
+        elif got == "no_hand":
+            skipped["gi_no_hand"] += 1
+        else:
             gi_x.append(got[0])
             gi_t.append(got[1])
         got = held_peak_control(corpus, e, spans)
-        if got is not None:
+        if got is None:
+            skipped["held_no_hand"] += 1
+        else:
             hp_x.append(got[0])
             hp_t.append(got[1])
     result["alignment_test"] = dict(clips=len(test), aligned=len(aligned["entries"]), usable=len(usable),
-                                    unalignable=aligned["unalignable"], max_reading_cer=cap)
+                                    unalignable=aligned["unalignable"], max_reading_cer=cap, skipped=skipped)
     result["gi"] = letter_reads(read_features(model, gi_x, args.device), gi_t)
     hp_r = read_features(model, hp_x, args.device)
     hp = letter_reads(hp_r, hp_t)

@@ -173,7 +173,7 @@ loaded (`load_set`) and in preflight.
 |---|---|---|
 | 55% | every full training clip once (augmented, v2's positive check) | its prompt |
 | 15% | crop: 1–6 letters of one word (single letter with p = 0.4), 3–10 frames of natural margin, never past a neighbour's limit | those letters |
-| 10% | held letter: the letter's segment with the frame one after its aligned peak held 0.4–1.2 s; per-frame hand noise of 0.005–0.03 hand units; hands dropped at the clip's own missing rate (keeps the tracking style) | that one letter |
+| 10% | held letter: the letter's segment with one frame held 0.4–1.2 s. The held frame is the frame **with the spelling hand present** nearest its aligned peak + 1, inside the letter's limits; a letter whose hand is absent throughout is not held (label dropped). Then: per-frame hand noise of 0.005–0.03 hand units; hands dropped at the clip's own missing rate (keeps the tracking style) | that one letter |
 | 9% | ASL Citizen lexical clip (train-side signers, swapped) | empty |
 | 3% | How2Sign c02 sentence (swapped; a random 768-frame window when longer) | empty |
 | 5% | ASL Citizen rest segment (swapped) | empty |
@@ -197,18 +197,24 @@ items are left out of training.
 | G2 | As v2 | letters with ≥ 50 occurrences and recall and precision ≥ 0.80 | ≥ 20 letters |
 | G0 | 0bea extractor transfer (as v2) | clips ≥ 50; gap upper bound ≤ 0.05; ours upper bound ≤ 0.30 | as v2 |
 | G3a / G3a′ | no hand / constant (as v2) | letters per clip | ≤ 0.5 (and CER ≥ 0.95) / ≤ 0.2 |
-| **G3b′ held letter** | each usable test clip: every frame replaced by the raw frame nearest the v2-aligned peak + 1 frame of its middle letter | letters per clip; share reading exactly that letter | ≤ 1.2 and ≥ 0.70, on ≥ 200 clips |
+| **G3b′ held letter** | each usable test clip: every frame replaced by the frame **with the hand present** nearest the v2-aligned peak + 1 of its middle letter, inside that letter's limits (clips with the hand absent there are counted, not scored) | letters per clip; share reading exactly that letter | ≤ 1.2 and ≥ 0.70, on ≥ 200 clips |
 | G3c | shuffled (as v2) | CER | ≥ 0.80 and ≥ chance − 0.10 |
 | G3e | distractor, raised distractor (as v2) | CER rise | ≤ 0.05 |
 | G3f | authored rest hand (as v2; never trained) | letters per clip | ≤ 0.5 |
 | **G3g′ frozen shape** | as v2 | **letters per clip** | **≤ 1.2** (a frozen shape is at most one letter) |
 | G4 / G4b | slow (≥ 1.25×, capped at 2×) / 2× fast (as v2) | CER rise | ≤ 0.10 (G4 on ≥ 100 clips) |
-| **GI isolated letters, in domain** | one letter per usable test clip (seeded), cropped with 3–10 frames of margin inside its limits | exactly that letter | Wilson 95% lower bound ≥ 0.80, on ≥ 200 crops |
+| **GI isolated letters, in domain** | one letter per usable test clip (seeded), cropped with 3–10 frames of margin inside its limits (crops with no frame of the spelling hand are counted, not scored) | exactly that letter | Wilson 95% lower bound ≥ 0.80, on ≥ 200 crops |
 | **GX isolated letters, cross domain (fresh)** | ASLLVD 72 + WLASL 21 (`reports/fingerspelling_l1_v3_gx_selection.md`; selection committed before any GX video was opened); clean extraction; read whole | exactly that letter; exactly one letter emitted | **all 93 read**; Wilson lower bound ≥ 0.60 (66 of 93 or more); exactly one ≥ 0.85 |
-| **GF-rest (fresh)** | rest segments of the 10 held-out ASL Citizen signers' gate clips, **clean** | letters per segment | ≤ 0.1, on ≥ 1,000 segments |
+| **GF-rest (fresh)** | rest segments (first and last 15 frames) of the 10 held-out ASL Citizen signers' lexical gate clips **with the spelling hand visible on at least one frame of the clean extraction** (1,323 of 3,888 segments; the same segments in the swapped style), read **clean** | letters per segment | ≤ 0.1, on ≥ 1,000 segments |
 | **GF-lex (fresh)** | the 1,944 lexical gate clips, **clean** | letters per clip | ≤ 0.3, on ≥ 1,000 clips |
 | **Style pair** | GF-rest and GF-lex, clean minus swapped | letters per item | ≤ 0.1 for each |
-| Report | letter-handshape signs (both styles); How2Sign c04 (both styles: letters/s, share emitting); FLEURS and G5 (**seen by v2**); 2M-Flores (fresh, report); v2's `still` control | — | no verdict |
+| Report | all 3,888 rest segments (both styles); letter-handshape signs (both styles); How2Sign c04 (both styles: letters/s, share emitting); FLEURS and G5 (**seen by v2**); 2M-Flores (fresh, report); v2's `still` control | — | no verdict |
+
+**Why GF-rest keeps visible segments only:** most ASL Citizen rest segments show no hand at all.
+- Webcam framing: the clean extraction finds the spelling hand on 3% of rest-end frames and 18% of rest-start frames.
+- Ungated, the segments would mostly repeat G3a (no hand).
+- The filter uses landmark presence only (`reports/fingerspelling_l1_v3_style_check.json` has the per-style
+  presence). No model read it.
 
 **"Usable" test clips:** test clips whose v2 forced alignment exists and whose v2 reading has CER ≤ 0.2.
 - This is a **localisation filter**: it biases GI and G3b′ towards clips v2 reads well, and is disclosed.

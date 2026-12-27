@@ -697,7 +697,8 @@ def test_validation_readers_run_on_synthetic_sets(tmp_path):
             sets["sets"][f"{base}/{style}"] = [dict(key=key, sha256=hashlib.sha256(blob).hexdigest())]
     gf = V3.gf_reads(model, store, d, "cpu", sets)
     assert gf["aslc_rest"]["clean"]["items"] == 6 and gf["aslc_lex"]["swap"]["items"] == 3
-    assert set(gf) == {"aslc_rest", "aslc_lex", "aslc_lettershape_report", "h2s_c04_report"}
+    assert set(gf) == {"aslc_rest", "aslc_rest_all_report", "aslc_lex", "aslc_lettershape_report", "h2s_c04_report"}
+    assert gf["aslc_rest_all_report"]["swap"]["items"] == 6
     fl = [synthetic_clip(k, 40, prompt=("valve\tkyoto" if k < 2 else ""), signer="2mflores", study="flores2m",
                          split="gate") for k in range(4)]
     for k, c in enumerate(fl):
@@ -755,3 +756,55 @@ def test_swap_rb_is_byte_identical_to_the_match_search_bgr_runner_live(tmp_path)
     X3.extract([video], tmp_path / "v3", names=["b"], workers=1, swap_rb=True)
     a, b = np.load(tmp_path / "a.npz"), np.load(tmp_path / "v3" / "b.npz")
     assert a["holistic"].tobytes() == b["holistic"].tobytes() and np.array_equal(a["times"], b["times"])
+
+
+def test_gf_rest_keeps_segments_with_a_visible_hand_in_the_clean_extraction(tmp_path):
+    d, corpus, manifest, store, sets = synthetic_setup(tmp_path)
+    model = tiny_model(corpus.input_dim())
+    for base in ("aslc_gate", "aslc_gate_lettershape", "h2s_report_c04"):
+        for style in ("clean", "swap"):
+            clips = []
+            for k in range(3):
+                for kind in ("whole", "rest-start", "rest-end"):
+                    c = synthetic_clip(200 + k, 15, prompt="", signer=f"G{k}", study="aslc")
+                    c.video_name = f"{k}-SIGN:{kind}:{style}"
+                    c.prompt = ""
+                    if kind == "rest-end" or (style == "swap" and kind == "rest-start" and k == 0):
+                        c.left[:] = np.nan
+                        c.right[:] = np.nan               # no hand: clean rest-end segments are not gated
+                    clips.append(c)
+            blob = FSB.pack_clips(clips, "x-gate.arrow-00000-of-00001", "x")
+            key = f"sets/{base}/{style}/0.npz"
+            (store.root / key).parent.mkdir(parents=True, exist_ok=True)
+            (store.root / key).write_bytes(blob)
+            sets["sets"][f"{base}/{style}"] = [dict(key=key, sha256=hashlib.sha256(blob).hexdigest())]
+    gf = V3.gf_reads(model, store, d, "cpu", sets)
+    assert gf["aslc_rest"]["clean"]["items"] == 3 and gf["aslc_rest"]["swap"]["items"] == 3   # the same 3 segments
+    assert gf["aslc_rest_all_report"]["clean"]["items"] == 6 and gf["aslc_lex"]["clean"]["items"] == 3
+    assert V3.item_key("12-A:rest-end:swap") == "12-A:rest-end"
+
+
+def test_holds_use_a_frame_with_the_hand_present():
+    c = np.arange(10) / 30.
+    present = np.array([1, 1, 0, 0, 0, 1, 0, 0, 1, 1], dtype=bool)
+    assert F3.present_frame_near(present, c, 3 / 30, 2 / 30, 7 / 30) == 5          # the nearest present frame in range
+    assert F3.present_frame_near(present, c, 3 / 30, 2 / 30, 4 / 30) is None       # hand absent throughout
+    d = dict(max_frames=768, min_present_share=0.25, features="v2", joints=21, release_layout="refuse")
+    clip = synthetic_clip(0, 60, prompt="abc", signer="s", study="aslfs2023")
+    clip.right[25:35] = np.nan                                                     # the hand missing around b's peak
+    corpus = L1.Corpus([FSB.pack_clips([clip], "aslfs2023-train.arrow-00000-of-00001", "x")], {"train"}, d,
+                       fixed_split="train")
+    e = corpus.entries[0]
+    spans = V3.uniform_spans(e.frames, 3)                     # b: frames 20-39, peak 29
+    rec, pose, left, right, times = V3.clip_landmarks(corpus, e)
+    p = V3.held_index(rec, pose, left, right, times, spans[1])
+    assert p in (24, 35) and np.isfinite(right[p]).all()
+    x, letter = V3.held_peak_control(corpus, e, spans)
+    assert letter == "b" and x[:, FF.feature_slices_v2(21)["present"]].min() == 1.0
+    rec, got = V3.held_item(corpus, e, spans, 1, 3, 0.5, 0.0, np.random.default_rng(0))
+    assert got is not None and np.isfinite(got[2]).all(axis=(1, 2)).sum() >= 15
+    clip.right[20:40] = np.nan                                                     # absent across b's whole limits
+    corpus = L1.Corpus([FSB.pack_clips([clip], "aslfs2023-train.arrow-00000-of-00001", "x")], {"train"}, d,
+                       fixed_split="train")
+    assert V3.held_peak_control(corpus, corpus.entries[0], spans) is None
+    assert V3.held_item(corpus, corpus.entries[0], spans, 1, 3, 0.5, 0.0, np.random.default_rng(0))[1] is None

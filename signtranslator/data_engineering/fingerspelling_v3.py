@@ -144,9 +144,19 @@ def crop_landmarks(pose, left, right, times, fps: float, t0: float, t1: float):
     return pose[keep], left[keep], right[keep], c[keep] - c[keep[0]]
 
 
+def present_frame_near(present: np.ndarray, c: np.ndarray, t_target: float, t_lo: float, t_hi: float) -> int | None:
+    """The raw frame with the hand present nearest ``t_target`` among frames whose time lies in [t_lo, t_hi]; None if
+    the hand is absent throughout (a hold of a missing hand would be a no-hand input labelled with a letter)."""
+    idx = np.flatnonzero(np.asarray(present, dtype=bool) & (c >= t_lo - 1e-6) & (c <= t_hi + 1e-6))
+    if not len(idx):
+        return None
+    return int(idx[np.argmin(np.abs(c[idx] - t_target))])
+
+
 def held_letter(pose, left, right, times, fps: float, t0: float, t_peak: float, t1: float, hold_s: float, rng,
-                noise_sd: float = 0.02, drop_p: float = 0.0):
-    """A held-letter positive: the raw frames of [t0, t_peak], then the frame nearest ``t_peak`` held for ``hold_s``
+                noise_sd: float = 0.02, drop_p: float = 0.0, hold_index: int | None = None):
+    """A held-letter positive: the raw frames of [t0, t_peak], then the frame nearest ``t_peak`` (or ``hold_index``)
+    held for ``hold_s``
     seconds (independent hand-joint noise of ``noise_sd`` hand units per frame; the hands dropped on a held frame with
     probability ``drop_p``, the clip's own missing rate, so the hold keeps the tracking style), then the frames of
     (t_peak, t1]. Times are re-laid at 1/fps through the hold. Returns (pose, left, right, times) or None."""
@@ -156,7 +166,7 @@ def held_letter(pose, left, right, times, fps: float, t0: float, t_peak: float, 
     after = np.flatnonzero((c > t_peak + 1e-6) & (c <= t1 + 1e-6))
     if not len(before):
         return None
-    p = int(np.argmin(np.abs(c - t_peak)))
+    p = int(np.argmin(np.abs(c - t_peak))) if hold_index is None else int(hold_index)
     n = max(1, int(round(hold_s * fps)))
     hp, hl, hr = (np.repeat(np.asarray(a[p:p + 1], dtype=np.float32), n, axis=0) for a in (pose, left, right))
     hl, hr = hand_noise(hl, noise_sd, rng), hand_noise(hr, noise_sd, rng)
@@ -220,4 +230,4 @@ def min_successes(n: int, bound: float) -> int:
 
 
 __all__ = ["forced_align", "token_spans", "crop_window", "word_runs", "pick_crop", "clock", "crop_landmarks",
-           "held_letter", "KINDS", "epoch_plan", "wilson_lower", "min_successes"]
+           "present_frame_near", "held_letter", "KINDS", "epoch_plan", "wilson_lower", "min_successes"]
