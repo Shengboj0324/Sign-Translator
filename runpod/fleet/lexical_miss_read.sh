@@ -17,7 +17,8 @@
 # Pods: five L40S at most (GPU_STRICT=1 GPU="NVIDIA L40S"; `inputs` refuses any other type), $5.45/h with no other project pod running (total
 # spend at most $6/h). Pod p reads draws 201+p, 206+p, ... (seven for pods 0-1, six for pods 2-4). The plan pins each draw's stacked cache and
 # timed extra cache by SHA-256 and checks both complete. Sentences: the natural set (2,400, at most 3 per video), pinned. Cost and wall time:
-# reports/lexical_miss_rule.md section 8. BUDGET_SECONDS (default 30 h) is checked before every draw. Pod liveness: run_job_pod.sh's checks,
+# reports/lexical_miss_rule.md section 8. BUDGET_SECONDS (default 30 h) is checked before every draw, and caps each cache shard's and
+# each draw's run timeout (``within``): a step that would run past it is stopped; its work goes to partial/ and a rerun resumes. Pod liveness: run_job_pod.sh's checks,
 # as for every fleet job.
 # Every phase resumes: a stored set, entry list or plan must be byte-identical; a stored cache shard is kept and not rebuilt; a stored index skips the draw's
 # cache; a final draw is not read again. A failed shard never stops its siblings; a folder holding sample files no stored shard names moves the draw's build
@@ -88,6 +89,13 @@ sha_of() { sha256sum "$1" | cut -d' ' -f1; }
 stored() { timeout -k 60 "$STEP_TIMEOUT" python $T exists --key "$1"; }
 index_sha() { timeout -k 60 "$STEP_TIMEOUT" python $T index-sha --key "$1/index.json"; }
 
+# within LIMIT: LIMIT, or the seconds left of the pod's budget if fewer (at least 1): a step never runs past BUDGET_SECONDS
+within() {
+  local rem=$(( BUDGET_SECONDS - ($(date +%s) - STARTED) ))
+  [ "$rem" -gt 0 ] || rem=1
+  if [ "$rem" -lt "$1" ]; then echo "$rem"; else echo "$1"; fi
+}
+
 guard() {
   local spent=$(( $(date +%s) - STARTED ))
   [ "$spent" -lt "$BUDGET_SECONDS" ] || { alert "the budget of $BUDGET_SECONDS s is spent ($spent s)"; return 1; }
@@ -142,7 +150,7 @@ cache() {
   for s in 0 1 2 3; do
     # a shard stored by an earlier run is kept (round20_word_cache.py refuses to write it again): a rerun builds only the missing shards
     if stored "$prefix/shard-$s-of-4.json"; then step echo "draw $k: cache shard $s stored"; continue; fi
-    OMP_NUM_THREADS=$(( THREADS / 4 > 0 ? THREADS / 4 : 1 )) timeout -k 60 "$CACHE_TIMEOUT" python $WC run --prefix "$prefix" $RECIPE \
+    OMP_NUM_THREADS=$(( THREADS / 4 > 0 ? THREADS / 4 : 1 )) timeout -k 60 "$(within "$CACHE_TIMEOUT")" python $WC run --prefix "$prefix" $RECIPE \
       --entries-file "$entries" --entries-sha256 "$esha" --samples "$samples" --choose "$choose" --shards 4 --shard $s --draw "$k" \
       > "$W/quiet/cache-$k-$s.log" 2>&1 & pids+=($!)
   done
@@ -173,7 +181,7 @@ read_draw() {
   mkdir -p "$dir" || return 1
   xsha=$(index_sha "$xprefix") || { alert "draw $k: no extra cache index"; return 1; }
   local smoke=(); [ "${1:-}" = --smoke ] && { smoke=(--smoke); shift; }
-  quiet "run-draw$k-$RUN" "$RUN_TIMEOUT" python $T run-draw --draw "$k" --plan "$plan" --entries "$entries" --extra-cache-key "$xprefix/index.json" \
+  quiet "run-draw$k-$RUN" "$(within "$RUN_TIMEOUT")" python $T run-draw --draw "$k" --plan "$plan" --entries "$entries" --extra-cache-key "$xprefix/index.json" \
     --extra-cache-sha256 "$xsha" --output-dir "$dir" --device "$DEV" ${smoke[@]+"${smoke[@]}"} || { alert "draw $k: the run failed"; return 1; }
   run_in "$CONTROL_TIMEOUT" control --draw "$k" --plan "$plan" --entries "$entries" --dir "$dir" --output-file "$dir/control.json" \
     ${smoke[@]+"${smoke[@]}"} "$@"

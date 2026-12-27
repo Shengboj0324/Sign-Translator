@@ -186,7 +186,7 @@ def test_committed_table_is_the_curation_applied_to_the_candidates():
     assert cur["candidates_sha256"] == BCM.sha256(craw) == table["candidates_sha256"]
     assert BCM.table(cands, cur) == table["entries"]
     assert table["curation_sha256"] == BCM.sha256((gen / "concept_map_curation_v1.json").read_bytes())
-    assert len(L.concept_table()) == table["words"] == len(table["entries"])
+    assert len(L.concept_table(str(gen / "concept_map_v1.json"))) == table["words"] == len(table["entries"])
 
 
 def test_committed_table_holds_no_grammatical_word_and_every_pair_is_attested():
@@ -265,3 +265,83 @@ def test_inventory_category_order():
     assert VMI.categorise(unit("dementia"), None, res, glosses)["category"] == "ii_generator_ungated"
     assert VMI.categorise(unit("status"), None, res, glosses)["category"] == "iii_lexical_only"
     assert VMI.categorise(unit("territory"), None, res, glosses)["category"] == "vi_unavailable"
+
+
+# ---- review 2026-12-27: guards, v2, mutation killers -------------------------------------------------------------------------------
+
+def test_fixed_expressions_are_never_mapped():
+    table = dict(TABLE, sure="really", real="really", hand="hands", recall="remember", plead="beg")
+    vocab = dict(VOCAB, really=1.0, hands=1.0, remember=1.0, beg=1.0, make=1.0)
+    for text, word in (("You make sure it works.", "sure"), ("Let me know soon.", None), ("He pleaded guilty today.", "pleaded"),
+                       ("The recall election is near.", "recall"), ("On the other hand she said no.", "hand"),
+                       ("They sell real estate.", "real")):
+        rows = mapped(text, vocab=vocab, table=table)
+        if word:
+            assert next(r for r in rows if r["tokens"] == [word]).get("via") is None, text
+    rows = mapped("I am sure it is real.", vocab=vocab, table=table)
+    assert {r["tokens"][0]: r.get("via") for r in rows}["sure"] == "concept"          # outside the phrases: mapped
+
+
+def test_sentence_initial_proper_nouns_and_gazetteer_names_are_never_mapped():
+    table = dict(TABLE, rob="steal", sue="against", joy="happy")
+    vocab = dict(VOCAB, steal=1.0, against=1.0, happy=1.0)
+    for text, word in (("Rob said it.", "rob"), ("Sue went home.", "sue"), ("We go. Joy said it.", "joy")):
+        rows = mapped(text, vocab=vocab, table=table)
+        assert next(r for r in rows if r["tokens"] == [word])["kind"] == "unmatched", text
+    rows = mapped("Thieves rob the conference.", vocab=vocab, table=table)
+    assert {r["tokens"][0]: r.get("via") for r in rows}["rob"] == "concept"            # a lower-case verb mid-sentence: mapped
+    import signtranslator.planning.meaning_trace as mt
+    t = "We met in Texas and Chicago today."
+    assert {3, 5} <= L.protected_names(t, mt.tokens_of(t))
+
+
+def test_modal_and_negation_targets_are_never_signed():
+    assert all(L.forbidden_target(e) for e in ("cannot", "should", "maybe", "future", "none", "know nothing", "must", "not"))
+    assert not any(L.forbidden_target(e) for e in ("meeting", "city", "know", "nod"))
+    rows = mapped("She was unable to come.", vocab=dict(VOCAB, cannot=1.0, come=1.0), table=dict(TABLE, unable="cannot"))
+    assert all(r.get("via") is None for r in rows)
+
+
+def test_l_never_rewrites_a_fallback_signed_row_or_a_row_with_a_via():
+    text = "The conference ended."
+    fallback = [dict(tokens=["the"], entry=None, kind="stop"), dict(tokens=["conference"], entry="conferences", kind="fallback"),
+                dict(tokens=["ended"], entry=None, kind="unmatched")]
+    assert L.map_misses(fallback, text, VOCAB, table=TABLE)[1] == fallback[1]
+    with_via = [fallback[0], dict(tokens=["conference"], entry=None, kind="unmatched", via="number", parts=["x"]), fallback[2]]
+    assert L.map_misses(with_via, text, VOCAB, table=TABLE)[1] == with_via[1]
+    plain = [fallback[0], dict(tokens=["conference"], entry=None, kind="unmatched"), fallback[2]]
+    assert L.map_misses(plain, text, VOCAB, table=TABLE)[1]["via"] == "concept"          # the same token unmatched: mapped
+
+
+def test_property_l_only_replaces_unmatched_single_token_rows_without_via():
+    rng = random.Random(11)
+    words = "she said the conference children deaf video began went can't need information community we make 7 going to will".split()
+    vocab = dict(VOCAB, cannot=1.0, seven=1.0, future=1.0)
+    opts = dict(contractions=True, digits=True, fix_targets=frozenset(vocab), extra_vocab=None)
+    for _ in range(300):
+        text = " ".join(rng.choice(words) for _ in range(rng.randint(1, 14)))
+        base = MP.pack_selection(text, vocab, opts, modality=True)
+        rows = L.map_misses(base, text, vocab, table=TABLE)
+        assert len(rows) == len(base)
+        for b, r in zip(base, rows):
+            if b != r:
+                assert b["kind"] == "unmatched" and len(b["tokens"]) == 1 and "via" not in b and r["tokens"] == b["tokens"]
+                assert r["via"] in L.VIAS and r["kind"] == "fallback"
+
+
+def test_concept_map_v2_is_its_curation_applied_and_holds_no_forbidden_target():
+    gen = ROOT / "signtranslator" / "generation"
+    craw = (gen / "concept_map_candidates_v1.json").read_bytes()
+    cands, cur = json.loads(craw), json.loads((gen / "concept_map_curation_v2.json").read_bytes())
+    v2 = json.loads((gen / "concept_map_v2.json").read_bytes())
+    assert cur["version"] == v2["version"] == 2 and L.CONCEPT_FILE.name == "concept_map_v2.json"
+    assert BCM.table(cands, cur) == v2["entries"] and v2["curation_sha256"] == BCM.sha256((gen / "concept_map_curation_v2.json").read_bytes())
+    assert not any(L.forbidden_target(e["entry"]) for e in v2["entries"].values())
+    v1 = json.loads((gen / "concept_map_v1.json").read_bytes())["entries"]
+    assert set(v2["entries"]) < set(v1) and {c["word"] for c in cur["changes"]} == set(v1) - set(v2["entries"])
+    for w in ("plead", "recall", "network", "criticize", "stimulus", "intelligence", "explosion", "earphones", "video", "injure", "injury",
+              "task", "winner", "hop", "burn", "seat", "submit", "brief", "unable", "necessary", "probably"):
+        assert w not in v2["entries"], w
+    bad = dict(cur, decisions=dict(cur["decisions"], unable=dict(decision="accept", entry="cannot")))
+    with pytest.raises(SystemExit, match="modal or negation"):
+        BCM.table(cands, bad)

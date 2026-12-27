@@ -230,8 +230,11 @@ N = 60
 RECORDS = [dict(id=f"n{i}", text=f"she said we go home {i}", video=f"y{i // 3}", stratum="natural") for i in range(N)]
 
 
+EVERY = {"n": 2}
+
+
 def changed(i):
-    return i % 2 == 0
+    return i % EVERY["n"] == 0
 
 
 def draws(delta=0., spot=0., spec=0., bleu_bad=False, wrist=0., seed=0, changed_delta=0.):
@@ -271,14 +274,18 @@ PLAN = dict(base_timing=dict(timing="tstar"), _sha256="P",
             preconditions=dict(length=dict(passes=True), meaning=dict(passes=True), coverage=dict(passes=True)))
 
 
-def decide(boot=200, shards=None, ctl=None, plan=None, units=None, **kw):
+def decide(boot=200, shards=None, ctl=None, plan=None, units=None, every=2, **kw):
+    EVERY["n"] = every
     shards = shards or draws(**kw)
     ctl = ctl if ctl is not None else controls(shards)
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(X, "SET_SENTENCES", N)
         with X.bound():
-            return X.verdict(plan or PLAN, shards, ctl, RECORDS, {}, declared=DECLARED, entries=stored_entries(), boot=boot,
-                             entries_sha256="E", extra_sha256="X", units=units)
+            try:
+                return X.verdict(plan or PLAN, shards, ctl, RECORDS, {}, declared=DECLARED, entries=stored_entries(), boot=boot,
+                                 entries_sha256="E", extra_sha256="X", units=units)
+            finally:
+                EVERY["n"] = 2
 
 
 def test_non_inferiority_adopts_and_harm_does_not():
@@ -350,7 +357,13 @@ def test_the_job_is_the_meaning_pack_jobs_with_this_reads_names():
     swapped = (norm(src).replace("MEANING-PACK-READ-DONE", "LEXICAL-MISS-READ-DONE").replace("meaning-pack-read", "lexical-miss-read")
                .replace("meaning_pack_read", "lexical_miss_read").replace("MP_", "LM_").replace("OLM_", "OMP_"))
     body = norm(job)
-    assert [ln for ln in body.splitlines() if not ln.startswith("#")] == [ln for ln in swapped.splitlines() if not ln.startswith("#")]
+    # the one difference: the budget caps each cache shard's and draw run's timeout (``within``)
+    start = body.index("within() {")
+    within = body[start:body.index("}\n", start) + 2]
+    assert 'rem=$(( BUDGET_SECONDS - ($(date +%s) - STARTED) ))' in within
+    body = body.replace(within, "").replace('"$(within "$CACHE_TIMEOUT")"', '"$CACHE_TIMEOUT"').replace('"$(within "$RUN_TIMEOUT")"', '"$RUN_TIMEOUT"')
+    assert [ln for ln in body.splitlines() if not ln.startswith("#") and ln] == [ln for ln in swapped.splitlines() if not ln.startswith("#") and ln]
+    assert job.count('"$(within "$CACHE_TIMEOUT")"') == 1 and job.count('"$(within "$RUN_TIMEOUT")"') == 1
 
 
 def test_the_meaning_pack_read_files_are_untouched():
@@ -374,3 +387,222 @@ def test_the_committed_set_figures_agree_with_the_code():
     assert len(dry["structure"]["clusters"]) == X.SET_SENTENCES and sum(dry["structure"]["changed"]) == dry["natural_changed"]
     power = json.loads((ROOT / "reports/lexical_miss_power.json").read_text())
     assert power["set_sha256"] == X.SET_SHA and power["sentences"] == X.SET_SENTENCES and power["reps"] == 1000 and power["boot"] == 1000
+
+
+# ---- review 2026-12-27: B1, S3 ----------------------------------------------------------------------------------------------------
+
+def test_bound_names_takes_a_partial_verdict_over_its_own():
+    import functools
+    part = functools.partial(X.verdict, units={})
+    with X._bound_names(verdict=part):
+        assert MPR.verdict is part and MPR.selection is X.selection and MPR.PREFIX == X.PREFIX
+    assert MPR.verdict is not part and MPR.PREFIX.endswith("/meaning-pack-read")
+    with X.bound():
+        with X._bound_names(verdict=part):                                      # nested, as run_verdict does inside main
+            assert MPR.verdict is part
+        assert MPR.verdict is X.verdict
+
+
+@pytest.mark.parametrize("text", ["We have to go home.", "She must cook rice.", "We need to eat rice.", "She said we will go home.",
+                                  "We are going to cook rice."])
+def test_the_base_is_the_meaning_pack_reads_own_r_plus_p(text):
+    want = MPR.selection(text, RES, "R+P")                                       # the pinned read's decision arm, its own names
+    got = X.selection(text, RES, X.BASE)
+    assert got == want
+    assert X.selection("We have to go home.", RES, X.BASE)[1].count("must") == 1   # the modality mapping on the union's targets (MUST)
+    no_mod = MP.pack_selection("We have to go home.", VOCAB, RES["pack_options"]["union"], modality=False)
+    v1 = MP.pack_selection("We have to go home.", VOCAB, RES["pack_options"]["v1"], modality=True)
+    assert VE.words_and_groups(no_mod)[0] != got[1] if text == "We have to go home." else True
+    assert "must" not in VE.words_and_groups(v1)[0]                               # gate v1's targets alone lack MUST
+
+
+def test_l_changes_reads_the_decision_arm_not_the_fixed_arm():
+    rec = dict(forms={X.BASE: dict(words=["go"]), X.ARM: dict(words=["go"]), X.FIXED: dict(words=["go", "say"])})
+    assert not X.l_changes(rec) and X.lf_changes(rec)
+    rec = dict(forms={X.BASE: dict(words=["go"]), X.ARM: dict(words=["go", "meeting"]), X.FIXED: dict(words=["go"])})
+    assert X.l_changes(rec) and not X.lf_changes(rec)
+    with X.bound():
+        assert MPR.p_changes is X.l_changes and MPR.subset_records([dict(rec, stratum="natural")])[1]
+
+
+def test_only_the_changed_subset_guard_failing_blocks_adoption():
+    o = decide(delta=-.05, every=5)                                               # natural: about -0.01; changed: -0.05
+    assert o["primary"]["checks"]["non_inferior"] is True
+    assert o["primary"]["checks"]["changed_subset"] is False and not o["adopted"] and "fails" in o["outcome"]
+    assert all(v for c, v in o["primary"]["checks"].items() if c not in ("changed_subset", "changed_subset_specific"))
+
+
+# ---- end to end: every job step through main() against a local directory store ---------------------------------------------------
+
+def _e2e(tmp_path, monkeypatch):
+    """A local store and patches standing in for R2, the GPU and the instruments: composition and reads return fixed values; everything
+    else (selection, timing records, preconditions, entries, plan, control, preflight, start markers, uploads, recovery, verdict) is the
+    read's own code."""
+    import types
+    from signtranslator.data.text_motion_dataset import DirectoryStore
+    import stacked_read as S
+    import timing_floor_cap_read as TFC
+    import vocab_gate as G
+    inner = DirectoryStore(tmp_path / "s")
+    store = X.Store(inner)
+    monkeypatch.setattr(X, "open_store", lambda spec: store)
+    texts = ["She said we will go home.", "The conference was big.", "Children eat rice.", "We go home.",
+             "She said the community will cook rice.", "We eat rice.", "She said the dog will go home.", "The big dog eats rice."]
+    records = [dict(id=f"openasl-c{i}", text=t, video=f"v{i // 2}", split="train") for i, t in enumerate(texts)]
+    body = json.dumps(dict(kind="lexical-miss-read-natural-set", records=records, counts={}), indent=1, sort_keys=True).encode()
+    sha = hashlib.sha256(body).hexdigest()
+    inner.put(X.SET_KEY, body)
+    for k, v in dict(SET_SHA=sha, SET_SENTENCES=len(texts)).items():
+        monkeypatch.setattr(X, k, v)
+        monkeypatch.setitem(X.NAMES, k, v)
+    manifest = dict(records=[dict(corpus=G.H2S, partition="train", signer_component="c02", text=t, sign=f"h{i}") for i, t in enumerate(texts)])
+    res = dict(RES, manifest=manifest, union=dict(UNION, fix_targets_sha256="u"))
+    monkeypatch.setattr(MPR, "resources", lambda st: res)
+    monkeypatch.setattr(S, "bundle", lambda st, r: BUNDLE)
+    monkeypatch.setattr(TFC, "check_bundle", lambda b: None)
+    monkeypatch.setattr(X, "base_timing", lambda st, declared=None: dict(timing="tstar", rc0="rc0-candidate-v4"))
+    monkeypatch.setattr(X, "check_declared", lambda sha_, rule=None: sha_)
+    held = {"stacked": {"go": 1.2, "home": 1.5}, "timed": {"rice": 1.}}
+    monkeypatch.setattr(MPR, "cached_lists", lambda st: held)
+    monkeypatch.setattr(MPR, "stored_caches", lambda st, ds: {str(k): dict(stacked=f"{k:064d}", timed=MPR.TIMED_CACHES[k]) for k in ds})
+    monkeypatch.setattr(M, "gates", lambda st: ({}, {}, dict(fix_targets_sha256="u")))
+    recipe = dict(mix_key=G.R10[0], mix_sha256=G.R10[1], checkpoint_key=G.W14B[0], generator_mix_sha256=G.R14B[1],
+                  recognizer_run="sign-recognizer-v3d", guidance=1.5, part_temperature=dict(body=1.1), no_decoder_gains=False)
+    extra_lists = {}
+
+    def load(st, key, sha_):
+        k = int(re.search(r"draw(\d+)", key).group(1)) if "draw" in key else 201
+        smoke = "/smoke/" in key
+        part = "stacked" if key.startswith(S.PREFIX) else "timed" if "timed" in key else "extra"
+        entries = sorted(held[part]) if part != "extra" else extra_lists["smoke" if smoke else "read"]
+        settings = dict(recipe, draw=k, samples=4 if (smoke and part == "extra") else 16,
+                        entries_file=MPR.TIMED_EXTRA[1] if part == "timed" else extra_lists.get("smoke_sha" if smoke else "read_sha", "x"))
+        return {}, dict(settings=settings, entries=[dict(entry=e) for e in entries])
+    monkeypatch.setattr(S, "load_cache_states", load)
+    monkeypatch.setattr(S, "blank_template", lambda st, m: None)
+
+    def compose(b, r, states, sentences, plan, template):
+        forms, recs = {f: [] for f in X.FORMS}, {f: [] for f in X.FORMS}
+        for s in sentences:
+            for f in X.FORMS:
+                w = s["forms"][f]
+                cores = MPR.plan_cores(w["weights"], w["groups"], s["gap_ratio"], w["frames"]) if w["words"] else []
+                forms[f].append(None)
+                recs[f].append(dict(frames=w["frames"], fit="fitted", cores=cores, windows=list(w["cores"]), words=list(w["words"]),
+                                    groups=list(w["groups"]), empty=not w["words"]))
+        return forms, recs
+    monkeypatch.setattr(MPR, "compose_forms", compose)
+    wrist = {"raw": {"pooled": 1.6, "left": 1.7, "right": 1.5}, "3hz": {"pooled": 1.2, "left": 1.3, "right": 1.1}}
+
+    def reads(st, forms, todo, txts, device, template, kinds):
+        out = {f: [None] * len(txts) for f in X.FORMS}
+        for f, idx in todo.items():
+            for i in idx:
+                bump = .01 if f != X.BASE else 0.
+                out[f][i] = dict(hypothesis=" ".join(txts[i].lower().split()[:3]), own=.3 + bump, deranged=.2, tokens=8, blank_own=.2,
+                                 recall=.5, recall_mismatched=.1, wrist=wrist)
+        return out
+    monkeypatch.setattr(MPR, "read_subsets", reads)
+    calls = []
+    monkeypatch.setattr(TFC, "run_smoke_check", lambda a: calls.append(TFC.open_store("x")) or 0)
+
+    def main(*argv):
+        return X.main(list(argv) + ["--store", "dir:unused"])
+    return types.SimpleNamespace(store=store, main=main, extra_lists=extra_lists, calls=calls, texts=texts)
+
+
+def test_every_job_step_runs_end_to_end_on_a_local_store(tmp_path, monkeypatch, capsys):
+    e = _e2e(tmp_path, monkeypatch)
+    DECLARED = X.rule_sha256()                              # every control records the rule file's SHA-256; the verdict compares it
+    w = tmp_path / "w"
+    w.mkdir()
+    D, P = X.PREFIX, X.PREFIX
+
+    # the smoke: smoke check, entries, plan, a 4-sample extra cache, one draw, its control, its upload
+    assert e.main("smoke-check", "--output-file", str(w / "sc.json")) == 0 and e.calls and e.calls[0] is e.store
+    sm = w / "smoke"
+    sm.mkdir()
+    assert e.main("entries", "--smoke", "--output-file", str(sm / "entries.json"), "--extra-file", str(sm / "extra.json")) == 0
+    e.extra_lists["smoke"] = sorted(json.loads((sm / "extra.json").read_text())["entries"])
+    assert e.main("plan", "--smoke", "--output-file", str(sm / "plan.json")) == 0
+    xs = f"{D}/smoke/cache-r/index.json"
+    e.store.put(xs, b"{}")
+    sha = hashlib.sha256(b"{}").hexdigest()
+    assert e.main("run-draw", "--draw", "201", "--plan", str(sm / "plan.json"), "--entries", str(sm / "entries.json"), "--extra-cache-key", xs,
+                  "--extra-cache-sha256", sha, "--output-dir", str(sm / "draw201"), "--device", "cpu", "--smoke") == 0
+    assert e.main("control", "--draw", "201", "--plan", str(sm / "plan.json"), "--entries", str(sm / "entries.json"), "--dir",
+                  str(sm / "draw201"), "--output-file", str(sm / "draw201" / "control.json"), "--smoke") == 0
+    assert json.loads((sm / "draw201" / "control.json").read_text())["reproduced"] is True
+    assert e.main("upload", "--out-dir", str(sm), "--prefix", f"{D}/smoke/r") == 0
+
+    # the declared read: entries and plan stored, every pod's preflight, start, draws, controls, uploads; pod 1 recovers a seen draw
+    E = w / "inputs"
+    E.mkdir()
+    assert e.main("entries", "--output-file", str(E / "entries.json"), "--extra-file", str(E / "extra.json"), "--store-key",
+                  f"{D}/inputs/entries.json", "--extra-key", f"{D}/inputs/extra.json") == 0
+    e.extra_lists["read"] = sorted(json.loads((E / "extra.json").read_text())["entries"])
+    e.extra_lists["read_sha"] = hashlib.sha256((E / "extra.json").read_bytes()).hexdigest()    # the cache job records its list's SHA
+    assert e.main("plan", "--output-file", str(E / "plan.json"), "--store-key", f"{D}/inputs/plan.json") == 0
+    capsys.readouterr()
+
+    def read_draw(k, out):
+        assert e.main("extra-prefix", "--draw", str(k)) == 0
+        folder = capsys.readouterr().out.strip().splitlines()[-1]
+        e.store.put(f"{folder}/index.json", b"{}")
+        assert e.main("run-draw", "--draw", str(k), "--plan", str(E / "plan.json"), "--entries", str(E / "entries.json"), "--extra-cache-key",
+                      f"{folder}/index.json", "--extra-cache-sha256", sha, "--output-dir", str(out / f"draw{k}"), "--device", "cpu") == 0
+
+    def finish(k, out):
+        assert e.main("control", "--draw", str(k), "--plan", str(E / "plan.json"), "--entries", str(E / "entries.json"), "--dir",
+                      str(out / f"draw{k}"), "--output-file", str(out / f"draw{k}" / "control.json"), "--void-prefix", f"{D}/void") == 0
+        assert e.main("upload", "--out-dir", str(out / f"draw{k}"), "--prefix", f"{D}/draws/draw{k}") == 0
+
+    for pod in range(5):
+        run = f"20261227T00000{pod}Zp{pod}"
+        out = w / run
+        out.mkdir()
+        assert e.main("preflight", "--declared-sha", DECLARED, "--prefix", P, "--pod", str(pod), "--out-dir", str(out), "--todo-file",
+                      str(w / f"todo{pod}")) == 0
+        todo = [int(x) for x in (w / f"todo{pod}").read_text().split()]
+        assert todo == list(X.PODS[pod])
+        assert e.main("start", "--prefix", P, "--run", run, "--out-dir", str(out)) == 0
+        if pod == 1:                                       # the first run reads draw 202, then dies before its control: partial upload
+            read_draw(todo[0], out)
+            assert e.main("upload", "--partial", "--out-dir", str(out), "--prefix", f"{D}/partial/{run}") == 0
+            (w / "log").write_text("x")
+            assert e.main("upload-log", "--file", str(w / "log"), "--key", f"{D}/logs/{run}.log") == 0
+            run2 = "20261227T010000Zp1"
+            out2 = w / run2
+            out2.mkdir()
+            src = f"partial/{run}/draw{todo[0]}"
+            assert e.main("preflight", "--declared-sha", DECLARED, "--prefix", P, "--pod", "1", "--out-dir", str(out2), "--todo-file",
+                          str(w / "todo1b"), "--rerun-cause", "pod lost", "--recover", src) == 0
+            assert todo[0] not in [int(x) for x in (w / "todo1b").read_text().split()]
+            assert e.main("recover-draw", "--declared-sha", DECLARED, "--preflight-file", str(out2 / "preflight.json"), "--prefix", P,
+                          "--from", src, "--draw", str(todo[0]), "--plan", str(E / "plan.json"), "--entries", str(E / "entries.json"),
+                          "--out-dir", str(w / "recover"), "--void-prefix", f"{D}/void") == 0
+            assert e.store.exists(f"{D}/draws/draw{todo[0]}/control.json")
+            todo, out, run = todo[1:], out2, run2
+            assert e.main("start", "--prefix", P, "--run", run, "--out-dir", str(out)) == 0
+        for k in todo:
+            assert e.main("others", "--prefix", P, "--run", run) == 0
+            read_draw(k, out)
+            finish(k, out)
+        (w / "log").write_text("x")
+        assert e.main("upload-log", "--file", str(w / "log"), "--key", f"{D}/logs/{run}.log") == 0
+
+    # the verdict (CPU), write-once
+    v = w / "verdict"
+    v.mkdir()
+    code = e.main("verdict", "--declared-sha", DECLARED, "--prefix", P, "--output-file", str(v / "verdict.json"))
+    out = json.loads((v / "verdict.json").read_text())
+    assert code == 0 and out["void"] is False and out["kind"] == "lexical-miss-read-verdict" and len(out["draws_read"]) == 32, out.get("void_reasons")
+    assert "content-word recall, natural (report only)" in out["report_only"] and out["primary"]["sentences"] == len(e.texts)
+    assert e.main("upload", "--out-dir", str(v), "--prefix", P) == 0
+    with pytest.raises(SystemExit, match="write-once"):
+        e.main("verdict", "--declared-sha", DECLARED, "--prefix", P, "--output-file", str(w / "v2.json"))
+    assert MPR.PREFIX.endswith("/meaning-pack-read") and MPR.verdict is not X.verdict          # restored after every step
+
+
+def test_the_reads_concept_map_is_the_levers():
+    assert (X.ROOT / X.CONCEPT_FILE) == L.CONCEPT_FILE and X.CONCEPT_FILE in X.EXTRA_FILES

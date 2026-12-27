@@ -53,6 +53,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 
+import evaluator_diagnostics as ED  # noqa: E402   (imported before any rebinding: it reads the meaning pack read's names at import)
 import meaning_pack_read as MPR  # noqa: E402
 import modality_read as M  # noqa: E402
 import stacked_read as S  # noqa: E402
@@ -68,7 +69,7 @@ PROBE = "lexical-miss-read"
 JOB_FILE = "runpod/fleet/lexical_miss_read.sh"
 RULE = ROOT / "reports" / "lexical_miss_rule.md"
 CANDIDATE_V4_FILE = "configs/rc0/candidate_v4.json"
-CONCEPT_FILE = "signtranslator/generation/concept_map_v1.json"
+CONCEPT_FILE = "signtranslator/generation/concept_map_v2.json"   # lexical_miss.CONCEPT_FILE (checked by a test)
 EXTRA_FILES = (JOB_FILE, "reports/lexical_miss_rule.md", M.CANDIDATE_FILE, TFC.RC0_FILE, CANDIDATE_V4_FILE, CONCEPT_FILE)
 R20 = MPR.R20
 PREFIX = f"{R20}/lexical-miss-read"
@@ -227,7 +228,6 @@ def lexicon() -> dict:
 
 def units_of(text: str, rows) -> list[dict]:
     """The reference's content tokens with their plan status (``evaluator_diagnostics.sentence_units``), content classes only."""
-    import evaluator_diagnostics as ED
     from signtranslator.eval import content_words as CW
     return [u for u in ED.sentence_units(text, rows, lexicon()) if u["cls"] in CW.CONTENT_CLASSES]
 
@@ -466,7 +466,6 @@ def recall_report(shards: dict, records: list[dict], idx: list[int], units: dict
     """Content-word recall of v1's stored outputs on ``idx`` (report only; ``evaluator_diagnostics``' units and two-way bootstrap): per form
     and plan status; L's mapped tokens under R+P+L against the same tokens under R+P, scored on the reference word and, with synonym credit,
     also on the mapped entry's words."""
-    import evaluator_diagnostics as ED
     from signtranslator.eval import content_words as CW
     if not idx:
         return dict(sentences=0)
@@ -509,7 +508,6 @@ def recall_report(shards: dict, records: list[dict], idx: list[int], units: dict
 
 def sentence_units(records: list[dict], res: dict) -> dict:
     """{form: [units per sentence]} with each unit's ``via`` (text only)."""
-    import evaluator_diagnostics as ED
     out = {f: [] for f in FORMS}
     for r in records:
         for f in FORMS:
@@ -533,7 +531,7 @@ def verdict(plan: dict, shards: dict, controls: dict, records: list[dict], set_c
     if present and digests != {code_digest()}:
         raise SystemExit(f"the draws were read by code {sorted(map(str, digests))}, not this code {code_digest()}")
     out = dict(kind=f"{PROBE}-verdict", forms=list(FORMS), decision=list(DECISION),
-               candidate="RC0 candidate v4's words with lever L (irregular table and concept map v1, any official entry) at T*",
+               candidate="RC0 candidate v4's words with lever L (irregular table and concept map v2, any official entry) at T*",
                base_timing=plan.get("base_timing"), draws=list(DRAWS), draws_read=present, sentences=len(records), code_digest=code_digest(),
                note=NOT_DECIDED, set_counts=set_counts, plan_sha256=plan.get("_sha256"),
                rule=dict(sha256=rule_sha256(), declared_sha256=declared, declared_utc=declared_time(), ni_margin=NI_MARGIN,
@@ -581,15 +579,33 @@ def verdict(plan: dict, shards: dict, controls: dict, records: list[dict], set_c
                 headline=dict(difference=primary["likelihood_margin"], forms=levels, superiority_claimed=primary["superior"]), adopted=adopted,
                 estimand=("the pool-wide effect on fresh OpenASL captions (natural set); the changed-subset guards: the effect on the natural "
                           "captions L changes"),
-                outcome=("R+P+L passes: L (irregular table and concept map v1, any official entry) may join RC0 candidate v4 (non-inferior"
+                outcome=("R+P+L passes: L (irregular table and concept map v2, any official entry) may join RC0 candidate v4 (non-inferior"
                          + (", superior on the duration-matched margin" if primary["superior"] else "")
                          + "); a configuration that switches it on must cite this verdict" if adopted else "R+P+L fails: the base stays RC0 candidate v4"))
 
 
 # ---- the dry run: real R2, read-only, counts only -----------------------------------------------------------------------------
 
+def near_keys(key: str) -> set:
+    """A normalised text's deletion neighbourhood: the text and the text without each one token. Two texts one token apart (a token
+    substituted, inserted or deleted) share a key."""
+    toks = key.split()
+    return {key} | {" ".join(toks[:i] + toks[i + 1:]) for i in range(len(toks))}
+
+
+def near_duplicates(keys: set, others: set, min_tokens: int = 4) -> int:
+    """How many of ``keys`` are one token from (not equal to) a text of ``others``: near-duplicates (texts of at least ``min_tokens``)."""
+    index = collections.defaultdict(set)
+    for o in others:
+        if len(o.split()) >= min_tokens:
+            for k in near_keys(o):
+                index[k].add(o)
+    return sum(1 for t in keys if len(t.split()) >= min_tokens and any(o != t for k in near_keys(t) for o in index.get(k, ())))
+
+
 def set_texts_and_clips(store) -> dict:
-    """{name: (normalised texts, OpenASL clip ids)} of every set any read has read and of the rater draw (for the disjointness proof)."""
+    """{name: (normalised texts, OpenASL clip ids, videos)} of every set any read has read and of the rater draw (for the disjointness
+    proof)."""
     from round20_lib import text_key
     out = {}
     named = {"d20": G.D20, "c20": M.C20, "rater-draw": G.RATER_EXPORT, "stacked-set": M.STACKED_SET, "modality-set": (M.SET_KEY, M.SET_SHA),
@@ -602,7 +618,8 @@ def set_texts_and_clips(store) -> dict:
         recs = body.get("records") or body.get("states") or body.get("sentences") or []
         texts = M.json_texts(raw)
         clips = {str(r.get("id", ""))[len("openasl-"):] for r in recs if str(r.get("id", "")).startswith("openasl-")}
-        out[name] = ({t for t in texts if t} | {text_key(r["text"]) for r in recs if r.get("text")}, clips)
+        out[name] = ({t for t in texts if t} | {text_key(r["text"]) for r in recs if r.get("text")}, clips,
+                     {r["video"] for r in recs if str(r.get("id", "")).startswith("openasl-") and r.get("video")})
     return out
 
 
@@ -624,13 +641,16 @@ def run_dry_run(args) -> int:
     todo = MPR.read_plan(recs)
     dn = lambda f: float(np.mean([TVL.density(len(r["forms"][f]["words"]), r["forms"][f]["frames"]) for r in nat]))   # noqa: E731
     sets = set_texts_and_clips(store)
-    keys, clips = {text_key(r["raw-text"]) for r in nat_rows}, {r["vid"] for r in nat_rows}
+    keys, clips, videos = {text_key(r["raw-text"]) for r in nat_rows}, {r["vid"] for r in nat_rows}, {r["yid"] for r in nat_rows}
     pre = preconditions(nat, ch)
     for side in ("changed_subset", "natural"):
         pre["meaning"][side]["regressions"] = len(pre["meaning"][side]["regressions"])
     out = dict(set=dict(sha256=hashlib.sha256(MPR.set_bytes(payload)).hexdigest(), sentences=payload["sentences"], videos=payload["videos"],
                         per_video=PER_VIDEO), pool=counts, base=base_timing(store),
-               disjoint={n: dict(texts=len(keys & t), clips=len(clips & c), set_texts=len(t), set_clips=len(c)) for n, (t, c) in sets.items()},
+               disjoint={n: dict(texts=len(keys & t), clips=len(clips & c), set_texts=len(t), set_clips=len(c), videos=len(videos & v),
+                                 near_duplicates=near_duplicates(keys, t)) for n, (t, c, v) in sets.items()},
+               videos_shared_with_read_sets=len(videos & set().union(*(v for _, _, v in sets.values()))),
+               near_duplicates_any=near_duplicates(keys, set().union(*(t for t, _, _ in sets.values()))),
                natural_changed=sum(l_changes(r) for r in nat), natural_fixed_changed=sum(lf_changes(r) for r in nat), changed_subset=len(ch),
                preconditions=pre, natural_long_share={f: round(MPR.long_share(nat, f), 4) for f in FORMS},
                natural_density={f: round(dn(f), 4) for f in FORMS}, predicted_wrist_raw_pooled=round(MPR.W5_SLOPE * (dn(ARM) - dn(BASE)), 4),
@@ -758,7 +778,10 @@ FUNCTIONS = ("code_digest", "rule_sha256", "declared_time", "check_declared", "a
 def _bound_names(**extra):
     import sys as _sys
     me = _sys.modules[__name__]
-    names = dict(NAMES, **{f: getattr(me, f) for f in FUNCTIONS}, p_changes=l_changes, **extra)
+    names = dict(NAMES)                                   # ordered updates: an ``extra`` name (a partial verdict) replaces its default
+    names.update({f: getattr(me, f) for f in FUNCTIONS})
+    names["p_changes"] = l_changes
+    names.update(extra)
     saved = {k: getattr(MPR, k) for k in names}
     try:
         for k, v in names.items():

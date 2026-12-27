@@ -34,6 +34,8 @@ pairs with their evidence, and refuses when any candidate lacks a decision or a 
     python scripts/build_concept_map.py candidates --data-dir D --output-file signtranslator/generation/concept_map_candidates_v1.json
     python scripts/build_concept_map.py table --candidates F --curation signtranslator/generation/concept_map_curation_v1.json \
         --output-file signtranslator/generation/concept_map_v1.json
+    python scripts/build_concept_map.py table --candidates F --curation signtranslator/generation/concept_map_curation_v2.json \
+        --output-file signtranslator/generation/concept_map_v2.json        (v2: the review of 2026-12-27; v1 kept for provenance)
 """
 from __future__ import annotations
 
@@ -219,7 +221,9 @@ def run_candidates(args) -> int:
 
 
 def table(cands: dict, curation: dict) -> dict:
-    """The accepted pairs, refusing a missing decision, an unknown word, or an accepted entry that is not one of the word's candidates."""
+    """The accepted pairs, refusing a missing decision, an unknown word, or an accepted entry that is not one of the word's candidates;
+    from version 2, also an accepted entry that is a modal or negation gloss (``lexical_miss.forbidden_target``: L never adds one)."""
+    from signtranslator.generation.lexical_miss import forbidden_target
     decisions = curation["decisions"]
     missing = sorted(set(cands["candidates"]) - set(decisions))
     unknown = sorted(set(decisions) - set(cands["candidates"]))
@@ -234,6 +238,8 @@ def table(cands: dict, curation: dict) -> dict:
         opts = {o["entry"]: o for o in cands["candidates"][w]["options"]}
         if d.get("entry") not in opts:
             raise SystemExit(f"{w}: accepted entry {d.get('entry')!r} is not a candidate ({sorted(opts)})")
+        if curation.get("version", 1) >= 2 and forbidden_target(d["entry"]):
+            raise SystemExit(f"{w}: accepted entry {d['entry']!r} is a modal or negation gloss")
         o = opts[d["entry"]]
         out[w] = dict(entry=d["entry"], sign=o["sign"], vocabulary=o["vocabulary"], evidence=o["evidence"],
                       own_sign=cands["candidates"][w]["own_sign"], note=d.get("reason", ""))
@@ -246,9 +252,11 @@ def run_table(args) -> int:
     if cur.get("candidates_sha256") != sha256(craw):
         raise SystemExit(f"the curation names candidates {cur.get('candidates_sha256')}, not {sha256(craw)}")
     entries = table(cands, cur)
-    payload = dict(kind=KIND, version=1, candidates_sha256=sha256(craw), curation_sha256=sha256(Path(args.curation).read_bytes()),
+    version = int(cur.get("version", 1))
+    payload = dict(kind=KIND, version=version, candidates_sha256=sha256(craw), curation_sha256=sha256(Path(args.curation).read_bytes()),
                    inputs=cands["inputs"], licences=cands["licences"], rubric=cur["rubric"], words=len(entries), entries=entries,
-                   note="DRAFT lever L: no read declared; the map never replaces a matched token (lexical_miss.py)")
+                   note="DRAFT lever L: no read declared; the map never replaces a matched token (lexical_miss.py)",
+                   **({"changes": cur["changes"]} if "changes" in cur else {}))
     data = json.dumps(payload, indent=1, sort_keys=True).encode() + b"\n"
     Path(args.output_file).write_bytes(data)
     print(json.dumps(dict(words=len(entries), sha256=sha256(data))), flush=True)

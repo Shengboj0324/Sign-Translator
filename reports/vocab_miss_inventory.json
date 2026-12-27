@@ -1,8 +1,8 @@
 {
  "checked_sentences": 1631,
- "code_digest": "c915d208ebea01e559c7cbfdfcc086e2def42ea3df67edf81c196cc5b539b0e5",
- "concept_map_sha256": "5a24ca166be27f345436784f1ec800856928150c952b93d6afba4d573627a101",
- "concept_words": 992,
+ "code_digest": "67442a2d90508e67573aee92b39bf3016104c24f55ff489df10c1e960f76fe78",
+ "concept_map_sha256": "8b7a94e25d2d8ee06ff340b8004c7ab2f4708da819e82144a48d9eee56687d7f",
+ "concept_words": 935,
  "coverage": {
   "changed": {
    "R+P": {
@@ -10,26 +10,26 @@
     "signed": 4038
    },
    "R+P+L (any)": {
-    "changed_share": 0.5066,
-    "concept_rows": 528,
-    "dropped_closed_share": 0.2015,
-    "gain_points": 8.73,
+    "changed_share": 0.4404,
+    "concept_rows": 427,
+    "dropped_closed_share": 0.1688,
+    "gain_points": 7.31,
     "irregular_rows": 94,
-    "sentences_changed": 421,
-    "share": 0.654,
-    "signed": 4660,
-    "signs_added_per_changed": 1.477
+    "sentences_changed": 366,
+    "share": 0.6399,
+    "signed": 4559,
+    "signs_added_per_changed": 1.423
    },
    "R+P+L (fix)": {
-    "changed_share": 0.2635,
-    "concept_rows": 237,
-    "dropped_closed_share": 0.0865,
-    "gain_points": 3.75,
+    "changed_share": 0.219,
+    "concept_rows": 185,
+    "dropped_closed_share": 0.0696,
+    "gain_points": 3.02,
     "irregular_rows": 30,
-    "sentences_changed": 219,
-    "share": 0.6042,
-    "signed": 4305,
-    "signs_added_per_changed": 1.219
+    "sentences_changed": 182,
+    "share": 0.5969,
+    "signed": 4253,
+    "signs_added_per_changed": 1.181
    },
    "content_tokens": 7125,
    "sentences": 831
@@ -40,26 +40,26 @@
     "signed": 90439
    },
    "R+P+L (any)": {
-    "changed_share": 0.3384,
-    "concept_rows": 6963,
-    "dropped_closed_share": 0.1642,
-    "gain_points": 5.96,
-    "irregular_rows": 1488,
-    "sentences_changed": 6071,
-    "share": 0.6969,
-    "signed": 98890,
-    "signs_added_per_changed": 1.392
+    "changed_share": 0.2866,
+    "concept_rows": 5376,
+    "dropped_closed_share": 0.1333,
+    "gain_points": 4.83,
+    "irregular_rows": 1484,
+    "sentences_changed": 5141,
+    "share": 0.6857,
+    "signed": 97299,
+    "signs_added_per_changed": 1.334
    },
    "R+P+L (fix)": {
-    "changed_share": 0.2335,
-    "concept_rows": 4271,
-    "dropped_closed_share": 0.1022,
-    "gain_points": 3.71,
-    "irregular_rows": 990,
-    "sentences_changed": 4189,
-    "share": 0.6744,
-    "signed": 95700,
-    "signs_added_per_changed": 1.256
+    "changed_share": 0.1842,
+    "concept_rows": 3012,
+    "dropped_closed_share": 0.0777,
+    "gain_points": 2.82,
+    "irregular_rows": 986,
+    "sentences_changed": 3304,
+    "share": 0.6655,
+    "signed": 94437,
+    "signs_added_per_changed": 1.21
    },
    "content_tokens": 141901,
    "sentences": 17938
@@ -70,26 +70,26 @@
     "signed": 3296
    },
    "R+P+L (any)": {
-    "changed_share": 0.505,
-    "concept_rows": 488,
-    "dropped_closed_share": 0.2106,
-    "gain_points": 9.88,
-    "irregular_rows": 126,
-    "sentences_changed": 404,
-    "share": 0.6294,
-    "signed": 3910,
-    "signs_added_per_changed": 1.52
+    "changed_share": 0.4462,
+    "concept_rows": 406,
+    "dropped_closed_share": 0.1818,
+    "gain_points": 8.53,
+    "irregular_rows": 124,
+    "sentences_changed": 357,
+    "share": 0.6159,
+    "signed": 3826,
+    "signs_added_per_changed": 1.485
    },
    "R+P+L (fix)": {
-    "changed_share": 0.28,
-    "concept_rows": 203,
-    "dropped_closed_share": 0.0936,
-    "gain_points": 4.39,
-    "irregular_rows": 70,
-    "sentences_changed": 224,
-    "share": 0.5745,
-    "signed": 3569,
-    "signs_added_per_changed": 1.219
+    "changed_share": 0.2412,
+    "concept_rows": 166,
+    "dropped_closed_share": 0.0802,
+    "gain_points": 3.77,
+    "irregular_rows": 68,
+    "sentences_changed": 193,
+    "share": 0.5683,
+    "signed": 3530,
+    "signs_added_per_changed": 1.212
    },
    "content_tokens": 6212,
    "sentences": 800
@@ -391,23 +391,23 @@
     },
     "i_gate_rejected": {
      "classes": {
-      "adj": 49,
+      "adj": 63,
       "adv": 1,
-      "noun": 170,
+      "noun": 176,
       "number": 1,
       "other": 1,
-      "verb": 102
+      "verb": 103
      },
      "failed_checks": {
       "G1_v3d_reliability": 8,
-      "G1_v3d_reliability + G2_chosen_recognised": 61,
-      "G1_v3d_reliability + G2_chosen_recognised + G4_draw_agreement": 145,
+      "G1_v3d_reliability + G2_chosen_recognised": 66,
+      "G1_v3d_reliability + G2_chosen_recognised + G4_draw_agreement": 161,
       "G1_v3d_reliability + G4_draw_agreement": 36,
       "G4_draw_agreement": 74
      },
-     "lemmas": 83,
-     "share_of_dropped": 0.105,
-     "tokens": 324,
+     "lemmas": 86,
+     "share_of_dropped": 0.1118,
+     "tokens": 345,
      "top": [
       [
        "share",
@@ -428,6 +428,11 @@
        "different",
        24,
        21
+      ],
+      [
+       "sure",
+       14,
+       14
       ],
       [
        "way",
@@ -480,6 +485,11 @@
        4
       ],
       [
+       "network",
+       5,
+       5
+      ],
+      [
        "own",
        5,
        5
@@ -523,31 +533,26 @@
        "document",
        4,
        4
-      ],
-      [
-       "early",
-       4,
-       4
-      ],
-      [
-       "athlete",
-       4,
-       2
       ]
      ]
     },
     "ii_generator_ungated": {
      "classes": {
-      "adj": 25,
+      "adj": 30,
       "adv": 10,
-      "noun": 149,
+      "noun": 184,
       "other": 11,
-      "verb": 144
+      "verb": 154
      },
-     "lemmas": 140,
-     "share_of_dropped": 0.1098,
-     "tokens": 339,
+     "lemmas": 151,
+     "share_of_dropped": 0.126,
+     "tokens": 389,
      "top": [
+      [
+       "video",
+       28,
+       28
+      ],
       [
        "mean",
        19,
@@ -629,6 +634,11 @@
        5
       ],
       [
+       "recognize",
+       5,
+       5
+      ],
+      [
        "trump",
        5,
        5
@@ -662,39 +672,29 @@
        "bill",
        4,
        3
-      ],
-      [
-       "search",
-       4,
-       4
-      ],
-      [
-       "medium",
-       4,
-       3
       ]
      ]
     },
     "iii_lexical_only": {
      "classes": {
-      "adj": 60,
-      "adv": 7,
+      "adj": 64,
+      "adv": 8,
       "noun": 164,
       "number": 2,
       "other": 3,
-      "verb": 103
+      "verb": 115
      },
-     "lemmas": 154,
-     "share_of_dropped": 0.1098,
+     "lemmas": 163,
+     "share_of_dropped": 0.1153,
      "sources": {
       "asl-citizen": 38,
       "asl-lex-2.0": 38,
       "asl-signbank-ecv": 160,
       "asllrp-sign-bank": 28,
-      "sem-lex": 245,
-      "wlasl": 126
+      "sem-lex": 256,
+      "wlasl": 137
      },
-     "tokens": 339,
+     "tokens": 356,
      "top": [
       [
        "able",
@@ -750,6 +750,11 @@
        "gain",
        5,
        4
+      ],
+      [
+       "remain",
+       5,
+       5
       ],
       [
        "several",
@@ -815,27 +820,18 @@
        "cruise",
        4,
        2
-      ],
-      [
-       "hard",
-       3,
-       3
       ]
      ]
     },
     "iv_concept": {
      "classes": {
-      "adj": 102,
-      "adv": 22,
-      "noun": 295,
-      "verb": 109
+      "adj": 77,
+      "adv": 13,
+      "noun": 251,
+      "verb": 86
      },
-     "lemmas": 189,
+     "lemmas": 162,
      "mappings": [
-      [
-       "video>movie",
-       25
-      ],
       [
        "information>inform",
        25
@@ -843,10 +839,6 @@
       [
        "community>city",
        21
-      ],
-      [
-       "sure>really",
-       20
       ],
       [
        "provide>give",
@@ -877,16 +869,8 @@
        7
       ],
       [
-       "perhaps>maybe",
+       "sure>really",
        6
-      ],
-      [
-       "let>allow",
-       5
-      ],
-      [
-       "recognize>notice",
-       5
       ],
       [
        "employment>work",
@@ -931,17 +915,28 @@
       [
        "decisions>decide",
        4
+      ],
+      [
+       "already>finish",
+       4
+      ],
+      [
+       "incidents>happen",
+       3
+      ],
+      [
+       "guidelines>rule",
+       3
+      ],
+      [
+       "medical>medicine",
+       3
       ]
      ],
-     "outside_fix_targets": 291,
-     "share_of_dropped": 0.171,
-     "tokens": 528,
+     "outside_fix_targets": 242,
+     "share_of_dropped": 0.1383,
+     "tokens": 427,
      "top": [
-      [
-       "video",
-       28,
-       28
-      ],
       [
        "provide",
        25,
@@ -956,11 +951,6 @@
        "community",
        22,
        18
-      ],
-      [
-       "sure",
-       20,
-       20
       ],
       [
        "conference",
@@ -998,7 +988,7 @@
        7
       ],
       [
-       "perhaps",
+       "sure",
        6,
        6
       ],
@@ -1013,32 +1003,7 @@
        2
       ],
       [
-       "attend",
-       6,
-       6
-      ],
-      [
        "recommendation",
-       5,
-       5
-      ],
-      [
-       "let",
-       5,
-       5
-      ],
-      [
-       "recognize",
-       5,
-       5
-      ],
-      [
-       "network",
-       5,
-       5
-      ],
-      [
-       "remain",
        5,
        5
       ],
@@ -1058,9 +1023,44 @@
        5
       ],
       [
+       "attend",
+       5,
+       5
+      ],
+      [
        "leadership",
        5,
        5
+      ],
+      [
+       "receive",
+       4,
+       4
+      ],
+      [
+       "incident",
+       4,
+       3
+      ],
+      [
+       "final",
+       4,
+       4
+      ],
+      [
+       "successful",
+       4,
+       4
+      ],
+      [
+       "political",
+       4,
+       4
+      ],
+      [
+       "knowledge",
+       4,
+       4
       ]
      ]
     },
@@ -1304,16 +1304,16 @@
     },
     "vi_unavailable": {
      "classes": {
-      "adj": 95,
-      "adv": 55,
-      "noun": 323,
+      "adj": 97,
+      "adv": 63,
+      "noun": 326,
       "number": 133,
       "other": 10,
       "verb": 100
      },
-     "lemmas": 459,
-     "share_of_dropped": 0.2319,
-     "tokens": 716,
+     "lemmas": 466,
+     "share_of_dropped": 0.2362,
+     "tokens": 729,
      "top": [
       [
        "case",
@@ -1364,6 +1364,11 @@
        "ensure",
        7,
        7
+      ],
+      [
+       "perhaps",
+       6,
+       6
       ],
       [
        "however",
@@ -1434,11 +1439,6 @@
        "legislative",
        4,
        4
-      ],
-      [
-       "various",
-       4,
-       4
       ]
      ]
     }
@@ -1453,7 +1453,7 @@
       "adj": 1,
       "noun": 225,
       "other": 36,
-      "verb": 1226
+      "verb": 1222
      },
      "lemmas": 69,
      "mappings": [
@@ -1467,7 +1467,7 @@
       ],
       [
        "made>make",
-       133
+       130
       ],
       [
        "said>say",
@@ -1559,8 +1559,8 @@
       ]
      ],
      "outside_fix_targets": 498,
-     "share_of_dropped": 0.0289,
-     "tokens": 1488,
+     "share_of_dropped": 0.0288,
+     "tokens": 1484,
      "top": [
       [
        "get",
@@ -1574,8 +1574,8 @@
       ],
       [
        "make",
-       133,
-       120
+       130,
+       117
       ],
       [
        "say",
@@ -1633,14 +1633,14 @@
        21
       ],
       [
-       "draw",
-       19,
-       19
-      ],
-      [
        "bring",
        18,
        16
+      ],
+      [
+       "draw",
+       18,
+       18
       ],
       [
        "give",
@@ -1691,28 +1691,33 @@
     },
     "i_gate_rejected": {
      "classes": {
-      "adj": 1137,
-      "adv": 242,
-      "noun": 3952,
+      "adj": 1793,
+      "adv": 247,
+      "noun": 3981,
       "number": 7,
-      "other": 395,
-      "verb": 2103
+      "other": 403,
+      "verb": 2186
      },
      "failed_checks": {
       "G1_v3d_reliability": 226,
-      "G1_v3d_reliability + G2_chosen_recognised": 2134,
-      "G1_v3d_reliability + G2_chosen_recognised + G4_draw_agreement": 4084,
+      "G1_v3d_reliability + G2_chosen_recognised": 2135,
+      "G1_v3d_reliability + G2_chosen_recognised + G4_draw_agreement": 4864,
       "G1_v3d_reliability + G4_draw_agreement": 573,
       "G4_draw_agreement": 819
      },
-     "lemmas": 372,
-     "share_of_dropped": 0.1523,
-     "tokens": 7836,
+     "lemmas": 384,
+     "share_of_dropped": 0.1674,
+     "tokens": 8617,
      "top": [
       [
        "way",
        816,
        758
+      ],
+      [
+       "sure",
+       639,
+       607
       ],
       [
        "different",
@@ -1828,25 +1833,20 @@
        "press",
        76,
        70
-      ],
-      [
-       "bend",
-       75,
-       66
       ]
      ]
     },
     "ii_generator_ungated": {
      "classes": {
-      "adj": 694,
+      "adj": 719,
       "adv": 361,
-      "noun": 5073,
-      "other": 903,
-      "verb": 2644
+      "noun": 5258,
+      "other": 904,
+      "verb": 2688
      },
-     "lemmas": 852,
-     "share_of_dropped": 0.188,
-     "tokens": 9675,
+     "lemmas": 870,
+     "share_of_dropped": 0.193,
+     "tokens": 9930,
      "top": [
       [
        "call",
@@ -1977,24 +1977,24 @@
     },
     "iii_lexical_only": {
      "classes": {
-      "adj": 1208,
+      "adj": 1227,
       "adv": 482,
-      "noun": 2960,
+      "noun": 3049,
       "number": 103,
-      "other": 829,
-      "verb": 1173
+      "other": 842,
+      "verb": 1344
      },
-     "lemmas": 851,
-     "share_of_dropped": 0.1313,
+     "lemmas": 874,
+     "share_of_dropped": 0.1369,
      "sources": {
-      "asl-citizen": 1082,
-      "asl-lex-2.0": 1067,
-      "asl-signbank-ecv": 2620,
-      "asllrp-sign-bank": 680,
-      "sem-lex": 5204,
-      "wlasl": 2158
+      "asl-citizen": 1086,
+      "asl-lex-2.0": 1071,
+      "asl-signbank-ecv": 2637,
+      "asllrp-sign-bank": 683,
+      "sem-lex": 5448,
+      "wlasl": 2309
      },
-     "tokens": 6755,
+     "tokens": 7047,
      "top": [
       [
        "piece",
@@ -2052,6 +2052,11 @@
        84
       ],
       [
+       "heat",
+       80,
+       74
+      ],
+      [
        "definitely",
        78,
        77
@@ -2060,6 +2065,11 @@
        "proper",
        75,
        74
+      ],
+      [
+       "let",
+       68,
+       67
       ],
       [
        "pattern",
@@ -2110,61 +2120,39 @@
        "protect",
        50,
        47
-      ],
-      [
-       "larger",
-       49,
-       45
-      ],
-      [
-       "toe",
-       48,
-       42
       ]
      ]
     },
     "iv_concept": {
      "classes": {
-      "adj": 1922,
-      "adv": 545,
+      "adj": 1212,
+      "adv": 360,
       "name": 13,
-      "noun": 2588,
-      "other": 570,
-      "verb": 1325
+      "noun": 2236,
+      "other": 530,
+      "verb": 1025
      },
-     "lemmas": 634,
+     "lemmas": 577,
      "mappings": [
       [
-       "sure>really",
-       698
-      ],
-      [
        "hand>hands",
-       363
-      ],
-      [
-       "let>allow",
-       201
+       313
       ],
       [
        "done>finish",
-       182
+       178
       ],
       [
-       "probably>maybe",
-       155
+       "let>allow",
+       133
       ],
       [
        "real>really",
-       115
+       110
       ],
       [
        "already>finish",
        107
-      ],
-      [
-       "whole>all",
-       104
       ],
       [
        "example>show",
@@ -2173,6 +2161,10 @@
       [
        "particular>specific",
        90
+      ],
+      [
+       "whole>all",
+       88
       ],
       [
        "obviously>clear",
@@ -2191,10 +2183,6 @@
        67
       ],
       [
-       "heat>hot",
-       67
-      ],
-      [
        "image>picture",
        67
       ],
@@ -2205,6 +2193,10 @@
       [
        "life>live",
        62
+      ],
+      [
+       "sure>really",
+       59
       ],
       [
        "quick>fast",
@@ -2227,47 +2219,40 @@
        49
       ],
       [
-       "video>movie",
-       46
-      ],
-      [
        "length>long",
        44
+      ],
+      [
+       "safety>safe",
+       42
+      ],
+      [
+       "soil>ground",
+       42
+      ],
+      [
+       "breath>breathe",
+       41
       ]
      ],
-     "outside_fix_targets": 2692,
-     "share_of_dropped": 0.1353,
-     "tokens": 6963,
+     "outside_fix_targets": 2364,
+     "share_of_dropped": 0.1045,
+     "tokens": 5376,
      "top": [
       [
-       "sure",
-       698,
-       662
-      ],
-      [
        "hand",
-       382,
-       330
-      ],
-      [
-       "let",
-       221,
-       214
+       332,
+       293
       ],
       [
        "do",
-       182,
-       175
+       178,
+       172
       ],
       [
-       "probably",
-       155,
-       151
-      ],
-      [
-       "real",
-       115,
-       105
+       "let",
+       153,
+       149
       ],
       [
        "begin",
@@ -2275,14 +2260,14 @@
        104
       ],
       [
+       "real",
+       110,
+       100
+      ],
+      [
        "already",
        107,
        105
-      ],
-      [
-       "whole",
-       104,
-       102
       ],
       [
        "example",
@@ -2300,14 +2285,14 @@
        68
       ],
       [
+       "whole",
+       88,
+       86
+      ],
+      [
        "obviously",
        87,
        85
-      ],
-      [
-       "heat",
-       80,
-       74
       ],
       [
        "low",
@@ -2325,11 +2310,6 @@
        62
       ],
       [
-       "seat",
-       69,
-       57
-      ],
-      [
        "exactly",
        67,
        65
@@ -2342,6 +2322,11 @@
       [
        "life",
        62,
+       58
+      ],
+      [
+       "sure",
+       59,
        58
       ],
       [
@@ -2360,9 +2345,24 @@
        51
       ],
       [
-       "video",
-       52,
-       47
+       "information",
+       49,
+       43
+      ],
+      [
+       "breath",
+       48,
+       44
+      ],
+      [
+       "length",
+       46,
+       43
+      ],
+      [
+       "demonstrate",
+       42,
+       42
       ]
      ]
     },
@@ -2606,21 +2606,26 @@
     },
     "vi_unavailable": {
      "classes": {
-      "adj": 1142,
-      "adv": 1585,
-      "noun": 5293,
+      "adj": 1152,
+      "adv": 1765,
+      "noun": 5342,
       "number": 496,
-      "other": 6006,
-      "verb": 1164
+      "other": 6024,
+      "verb": 1170
      },
-     "lemmas": 4498,
-     "share_of_dropped": 0.3048,
-     "tokens": 15686,
+     "lemmas": 4516,
+     "share_of_dropped": 0.3099,
+     "tokens": 15949,
      "top": [
       [
        "basically",
        173,
        167
+      ],
+      [
+       "probably",
+       155,
+       151
       ],
       [
        "hip",
@@ -2736,11 +2741,6 @@
        "root",
        47,
        39
-      ],
-      [
-       "difference",
-       46,
-       45
       ]
      ]
     }
@@ -2753,7 +2753,7 @@
     "L_irregular": {
      "classes": {
       "noun": 11,
-      "verb": 115
+      "verb": 113
      },
      "lemmas": 33,
      "mappings": [
@@ -2782,10 +2782,6 @@
        6
       ],
       [
-       "took>take",
-       4
-      ],
-      [
        "felt>feel",
        4
       ],
@@ -2808,6 +2804,10 @@
       [
        "knew>know",
        3
+      ],
+      [
+       "took>take",
+       2
       ],
       [
        "gave>give",
@@ -2859,8 +2859,8 @@
       ]
      ],
      "outside_fix_targets": 56,
-     "share_of_dropped": 0.0432,
-     "tokens": 126,
+     "share_of_dropped": 0.0425,
+     "tokens": 124,
      "top": [
       [
        "say",
@@ -2898,11 +2898,6 @@
        6
       ],
       [
-       "take",
-       5,
-       5
-      ],
-      [
        "felt",
        4,
        4
@@ -2914,6 +2909,11 @@
       ],
       [
        "go",
+       3,
+       3
+      ],
+      [
+       "take",
        3,
        3
       ],
@@ -2991,22 +2991,22 @@
     },
     "i_gate_rejected": {
      "classes": {
-      "adj": 49,
+      "adj": 58,
       "adv": 1,
-      "noun": 149,
+      "noun": 154,
       "other": 5,
-      "verb": 77
+      "verb": 78
      },
      "failed_checks": {
       "G1_v3d_reliability": 2,
-      "G1_v3d_reliability + G2_chosen_recognised": 51,
-      "G1_v3d_reliability + G2_chosen_recognised + G4_draw_agreement": 148,
+      "G1_v3d_reliability + G2_chosen_recognised": 53,
+      "G1_v3d_reliability + G2_chosen_recognised + G4_draw_agreement": 161,
       "G1_v3d_reliability + G4_draw_agreement": 32,
       "G4_draw_agreement": 48
      },
-     "lemmas": 96,
-     "share_of_dropped": 0.0964,
-     "tokens": 281,
+     "lemmas": 100,
+     "share_of_dropped": 0.1015,
+     "tokens": 296,
      "top": [
       [
        "share",
@@ -3049,6 +3049,11 @@
        8
       ],
       [
+       "sure",
+       8,
+       8
+      ],
+      [
        "month",
        7,
        7
@@ -3076,6 +3081,11 @@
       [
        "player",
        5,
+       4
+      ],
+      [
+       "film",
+       4,
        4
       ],
       [
@@ -3122,31 +3132,26 @@
        "adult",
        3,
        3
-      ],
-      [
-       "early",
-       3,
-       3
-      ],
-      [
-       "vlog",
-       3,
-       3
       ]
      ]
     },
     "ii_generator_ungated": {
      "classes": {
-      "adj": 19,
+      "adj": 20,
       "adv": 15,
-      "noun": 166,
+      "noun": 186,
       "other": 14,
-      "verb": 119
+      "verb": 135
      },
-     "lemmas": 175,
-     "share_of_dropped": 0.1142,
-     "tokens": 333,
+     "lemmas": 182,
+     "share_of_dropped": 0.1269,
+     "tokens": 370,
      "top": [
+      [
+       "video",
+       18,
+       16
+      ],
       [
        "issue",
        15,
@@ -3178,7 +3183,17 @@
        9
       ],
       [
+       "submit",
+       8,
+       8
+      ],
+      [
        "set",
+       6,
+       6
+      ],
+      [
+       "recognize",
        6,
        6
       ],
@@ -3256,44 +3271,29 @@
        "motion",
        3,
        3
-      ],
-      [
-       "style",
-       3,
-       3
-      ],
-      [
-       "present",
-       3,
-       3
-      ],
-      [
-       "sense",
-       3,
-       3
       ]
      ]
     },
     "iii_lexical_only": {
      "classes": {
       "adj": 35,
-      "adv": 9,
-      "noun": 149,
+      "adv": 10,
+      "noun": 152,
       "number": 4,
       "other": 4,
-      "verb": 91
+      "verb": 110
      },
-     "lemmas": 163,
-     "share_of_dropped": 0.1001,
+     "lemmas": 173,
+     "share_of_dropped": 0.108,
      "sources": {
-      "asl-citizen": 43,
-      "asl-lex-2.0": 42,
-      "asl-signbank-ecv": 145,
-      "asllrp-sign-bank": 37,
-      "sem-lex": 228,
-      "wlasl": 96
+      "asl-citizen": 45,
+      "asl-lex-2.0": 44,
+      "asl-signbank-ecv": 147,
+      "asllrp-sign-bank": 39,
+      "sem-lex": 248,
+      "wlasl": 113
      },
-     "tokens": 292,
+     "tokens": 315,
      "top": [
       [
        "involve",
@@ -3321,6 +3321,11 @@
        6
       ],
       [
+       "consider",
+       6,
+       6
+      ],
+      [
        "bill",
        6,
        6
@@ -3329,6 +3334,11 @@
        "education",
        6,
        6
+      ],
+      [
+       "let",
+       5,
+       5
       ],
       [
        "resource",
@@ -3409,35 +3419,21 @@
        "child",
        3,
        3
-      ],
-      [
-       "resident",
-       3,
-       3
-      ],
-      [
-       "feature",
-       3,
-       3
       ]
      ]
     },
     "iv_concept": {
      "classes": {
-      "adj": 79,
-      "adv": 18,
-      "noun": 262,
-      "verb": 129
+      "adj": 68,
+      "adv": 15,
+      "noun": 228,
+      "verb": 95
      },
-     "lemmas": 192,
+     "lemmas": 171,
      "mappings": [
       [
        "information>inform",
        23
-      ],
-      [
-       "video>movie",
-       15
       ],
       [
        "community>city",
@@ -3446,10 +3442,6 @@
       [
        "online>internet",
        13
-      ],
-      [
-       "sure>really",
-       10
       ],
       [
        "conference>meeting",
@@ -3476,15 +3468,7 @@
        6
       ],
       [
-       "let>allow",
-       6
-      ],
-      [
        "recently>recent",
-       6
-      ],
-      [
-       "submit>send",
        6
       ],
       [
@@ -3530,21 +3514,32 @@
       [
        "attend>go",
        4
+      ],
+      [
+       "communities>city",
+       4
+      ],
+      [
+       "ages>old",
+       3
+      ],
+      [
+       "huge>big",
+       3
+      ],
+      [
+       "discussion>discuss",
+       3
       ]
      ],
-     "outside_fix_targets": 285,
-     "share_of_dropped": 0.1674,
-     "tokens": 488,
+     "outside_fix_targets": 240,
+     "share_of_dropped": 0.1392,
+     "tokens": 406,
      "top": [
       [
        "information",
        23,
        22
-      ],
-      [
-       "video",
-       18,
-       16
       ],
       [
        "community",
@@ -3572,17 +3567,7 @@
        10
       ],
       [
-       "sure",
-       10,
-       10
-      ],
-      [
        "death",
-       8,
-       8
-      ],
-      [
-       "submit",
        8,
        8
       ],
@@ -3597,27 +3582,12 @@
        7
       ],
       [
-       "speak",
-       7,
-       7
-      ],
-      [
        "attend",
        7,
        7
       ],
       [
        "age",
-       6,
-       6
-      ],
-      [
-       "consider",
-       6,
-       6
-      ],
-      [
-       "let",
        6,
        6
       ],
@@ -3632,12 +3602,12 @@
        6
       ],
       [
-       "recognize",
+       "discrimination",
        6,
        6
       ],
       [
-       "discrimination",
+       "speak",
        6,
        6
       ],
@@ -3660,6 +3630,36 @@
        "disease",
        5,
        3
+      ],
+      [
+       "already",
+       5,
+       5
+      ],
+      [
+       "amazing",
+       4,
+       4
+      ],
+      [
+       "example",
+       4,
+       4
+      ],
+      [
+       "requirement",
+       4,
+       4
+      ],
+      [
+       "do",
+       4,
+       4
+      ],
+      [
+       "election",
+       4,
+       4
       ]
      ]
     },
@@ -3903,16 +3903,16 @@
     },
     "vi_unavailable": {
      "classes": {
-      "adj": 78,
-      "adv": 65,
-      "noun": 301,
+      "adj": 79,
+      "adv": 67,
+      "noun": 307,
       "number": 125,
       "other": 26,
       "verb": 71
      },
-     "lemmas": 455,
-     "share_of_dropped": 0.2284,
-     "tokens": 666,
+     "lemmas": 460,
+     "share_of_dropped": 0.2315,
+     "tokens": 675,
      "top": [
       [
        "case",
@@ -3995,6 +3995,11 @@
        4
       ],
       [
+       "moment",
+       4,
+       4
+      ],
+      [
        "2016",
        4,
        4
@@ -4031,11 +4036,6 @@
       ],
       [
        "50",
-       3,
-       3
-      ],
-      [
-       "12",
        3,
        3
       ]
