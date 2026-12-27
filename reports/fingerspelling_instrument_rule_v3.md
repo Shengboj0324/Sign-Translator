@@ -135,6 +135,29 @@ The positives were made by legacy Holistic with **red and blue swapped**
 **Clean only:**
 - GX and 2M-Flores are clean, the grader's style.
 
+**Pins as built (`reports/fingerspelling_l1_v3_sets.json`, version `l1v3-sets-pins-v1`):**
+- **SHA-256:** `0dd3f38310d7837abc5645b0a607b5722e1caa9d57e741180a57978f4dd8def9`.
+- **R2 copy:** byte-identical, write-once at `derived/l1v3-sets-v1/pins/l1v3-sets-pins-v1.json`.
+
+| Set | Videos | Items |
+|---|---|---|
+| ASL Citizen training, swapped | 10,000 | 29,998 (one clip too short for rest segments) |
+| How2Sign c02, swapped | **2,988 of 3,000** | 2,988 (11 sentences are absent from the public clip zip; 1 clip is a 20 KB file with fewer than 2 frames) |
+| ASL Citizen gate, both styles | 1,944 | 5,832 each style |
+| Letter-shaped signs, both styles | 400 | 1,200 each style |
+| How2Sign c04, both styles | 340 | 340 each style |
+| Train-side clean check set (data check only, never read by a model) | 400 | 1,198 |
+| GX | | 93 |
+| 2M-Flores | | 224 (112 with 236 spelled words) |
+
+**Negative dev:** `aslc:P16`, `P21`, `P38`, `P51`, `P7`, `P9`.
+
+**Training negatives after the split:**
+- 8,405 ASL Citizen lexical clips;
+- 2,988 How2Sign sentences;
+- 4,195 visible-hand rest segments (14,940 hand-less rest segments are not used);
+- negative dev: 1,595 lexical clips and 863 visible-hand rest segments.
+
 **Pinning:** every shard is pinned in `reports/fingerspelling_l1_v3_sets.json`. Each is checked by SHA-256 when it is
 loaded (`load_set`) and in preflight.
 
