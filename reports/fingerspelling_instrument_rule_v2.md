@@ -1,6 +1,6 @@
 # Instrument L1 v2 (fingerspelling recogniser): rule and read
 
-**Status: DRAFT, not declared.**
+**Status: DECLARED 2026-12-27 02:01 UTC** (after three independent reviews; nothing trained or read before this line).
 - Written 2026-12-26.
 - Route A added 2026-12-27 00:29 UTC.
 - Revised after the independent review (blockers B1–B3, should-fix 1–8) on 2026-12-27.
@@ -27,7 +27,7 @@ three things:
 
 v1's declared rule can never unlock a v2 command. This is tested.
 
-Code digest: `<filled at declaration>`
+Code digest: `bce292a7cfd5d778b9e9374e6ee26853c0a2c6fc4054660c8ca8e05768bd3bcb`
 
 **Pinned data (SHA-256):**
 
@@ -307,7 +307,7 @@ per-interpreter bound (each interpreter's term CER ≤ that interpreter's chance
 **Disclosure:** whether FLEURS's 5 interpreters overlap FSboard or competition signers is **unknown**. The datasets
 publish no identities, and none is inferred.
 
-## 4. Training run (one stage; draft values)
+## 4. Training run (one stage; declared values)
 
 **Configuration:**
 - Route A config (Route B: its config).

@@ -195,8 +195,12 @@ def test_v2_is_separate_from_v1_and_needs_its_own_declaration(tmp_path):
     assert V2.RULE_FILE != L1.RULE_FILE and V2.RUN_PREFIX != L1.RUN_PREFIX
     with pytest.raises(SystemExit):
         V2.declared_rule(L1.RULE_FILE)                            # v1 is declared but pins no v2 code
+    # the real v2 rule is declared (2026-12-27 02:01 UTC) and pins this code; an undeclared copy is refused
+    V2.declared_rule(V2.RULE_FILE)
+    draft = tmp_path / "draft.md"
+    draft.write_text(V2.RULE_FILE.read_text().replace("Status: DECLARED", "Status: DRAFT"))
     with pytest.raises(SystemExit):
-        V2.declared_rule(V2.RULE_FILE)                            # the v2 draft is not declared
+        V2.declared_rule(draft)
     rule = tmp_path / "rule.md"
     rule.write_text(f"**Status: DECLARED** test\n\nCode digest: `{V2.code_digest()}`\n")
     sha = V2.declared_rule(rule)
