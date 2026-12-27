@@ -281,6 +281,143 @@ def cmd_build(args) -> int:
     return 0
 
 
+# ---- GX (isolated citation letters) and 2M-Flores (report) ----------------------------------------------------------------
+
+GX_SELECTION = ROOT / "reports" / "fingerspelling_l1_v3_gx_selection.json"
+ASLLVD_ZIPS = "acquisition/2026-10-17-v1/asllrp-dai2-v1/asllvd-citation/"
+FLORES2M = "acquisition/2026-10-30-v1/2m-flores-asl/"
+#: 2M-Flores fingerspelled words: hyphenated single letters in the gloss line (V-A-L-V-E).
+FS_GLOSS = re.compile(r"(?<![A-Za-z-])([A-Za-z](?:-[A-Za-z]){1,})(?![A-Za-z-])")
+
+
+def gx_records(asllvd: dict, wlasl: dict) -> list[dict]:
+    """The committed GX selection (reports/fingerspelling_l1_v3_gx_selection.md), from the two manifests."""
+    out = []
+    for r in asllvd["records"]:
+        lab = str(r["gloss"].get("label") or "")
+        if re.fullmatch(r"[A-Z]", lab) and r["source"].get("camera") == 1:
+            out.append(dict(study="asllvd", sign=r["sign"], letter=lab.lower(), signer=str(r["performer_sha256"])[:12]))
+    for r in wlasl["records"]:
+        lab = str(r["gloss"].get("label") or "")
+        if re.fullmatch(r"[a-z]", lab):
+            out.append(dict(study="wlasl", sign=r["sign"], letter=lab, signer=str(r["performer_sha256"])[:12],
+                            zip_key=r["source"]["zip_key"], member=r["source"]["member"]))
+    return sorted(out, key=lambda r: (r["study"], r["sign"]))
+
+
+def flores2m_select(manifest: dict, seed: int = SEED + 4) -> list[dict]:
+    """Every 2M-Flores sentence with a spelled word, and as many without (seeded): metadata only."""
+    fs, neg = [], []
+    for r in manifest["records"]:
+        terms = [t.replace("-", "").lower() for t in FS_GLOSS.findall(r["source"].get("gloss") or "")]
+        base = r["sign"].split(":", 1)[1]
+        doc = hashlib.sha256(str(r["source"].get("URL")).encode()).hexdigest()[:12]
+        (fs if terms else neg).append(dict(base=base, terms=terms, document=doc, seconds=r["continuous"]["seconds"]))
+    rng = np.random.default_rng(seed)
+    pick = sorted(rng.choice(len(neg), size=min(len(fs), len(neg)), replace=False).tolist())
+    return sorted(fs + [neg[i] for i in pick], key=lambda r: r["base"])
+
+
+def pack_extracted(rows: list[dict], paths, study_of, prompt_of, name_of, signer_of, out_name: str, tag: str) -> bytes:
+    from signtranslator.data_engineering import fingerspelling_features as FF
+    from signtranslator.data_engineering import fsboard as FSB
+    clips = []
+    for r, p in zip(rows, paths):
+        z = np.load(p)
+        h, t = z["holistic"].astype(np.float32), np.asarray(z["times"], dtype=np.float64)
+        if len(t) < 2:
+            raise SystemExit(f"ALERT {p}: fewer than 2 frames")
+        w, hh = (int(v) for v in z["size"])
+        pose, left, right = FF.from_holistic_array(h)
+        clips.append(FSB.Clip(video_name=name_of(r), signer_id=signer_of(r), prompt=prompt_of(r),
+                              fps=float(1 / np.median(np.diff(t))), width=w, height=hh, study=study_of(r), split="gate",
+                              pose=pose, left=left, right=right, timestamps=np.round((t - t[0]) * 1e6).astype(np.int64)))
+    return FSB.pack_clips(clips, out_name, tag)
+
+
+def cmd_build_gx(args) -> int:
+    import zipfile
+    from signtranslator.data_engineering.remote_zip import r2_range_file
+    from signtranslator.data_engineering import fsboard as FSB
+    from fingerspelling_landmarks_v3 import extract
+    from signtranslator.data.text_motion_dataset import R2Store
+    sel = json.loads(GX_SELECTION.read_text())
+    man = {k: json.loads(Path(getattr(args, k)).read_text()) for k in ("asllvd", "wlasl")}
+    for k in man:
+        if hashlib.sha256(Path(getattr(args, k)).read_bytes()).hexdigest() != sel["manifests_sha256"][k]:
+            raise SystemExit(f"ALERT the {k} manifest is not the one the selection was made from")
+    rows = gx_records(man["asllvd"], man["wlasl"])
+    if len(rows) != sel["counts"]["total"]:
+        raise SystemExit("ALERT GX rows differ from the committed count")
+    s3, bucket = r2()
+    members = {}
+    for page in s3.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=ASLLVD_ZIPS):
+        for o in page.get("Contents", []):
+            if o["Key"].endswith(".zip"):
+                for m in zipfile.ZipFile(r2_range_file(s3, bucket, o["Key"])).namelist():
+                    members[Path(m).stem] = (o["Key"], m)
+    work = Path(args.work_dir) / "gx"
+    (work / "videos").mkdir(parents=True, exist_ok=True)
+    vids = []
+    zips = {}
+    for r in rows:
+        zk, m = members[r["sign"]] if r["study"] == "asllvd" else (r["zip_key"], r["member"])
+        z = zips.setdefault(zk, zipfile.ZipFile(r2_range_file(s3, bucket, zk)))
+        dst = work / "videos" / f"{r['study']}-{Path(m).name}"
+        if not dst.exists():
+            dst.write_bytes(z.read(m))
+        vids.append(dst)
+    names = [f"{r['study']}-{Path(v).stem}" for r, v in zip(rows, vids)]
+    out = extract(vids, work / "holistic", names=names, workers=args.workers, rotation="auto", target_fps=30.)
+    name = "l1v3gx-gate.arrow-00000-of-00001"
+    payload = pack_extracted(rows, out, lambda r: r["study"], lambda r: r["letter"], lambda r: r["sign"],
+                             lambda r: r["signer"], name, hashlib.sha256(GX_SELECTION.read_bytes()).hexdigest())
+    key = f"{args.prefix}/gx/{name}.npz"
+    if FSB.put_once(R2Store(os.environ), key, payload) == "exists_different":
+        raise SystemExit(f"ALERT {key} differs")
+    print(json.dumps(dict(key=key, sha256=hashlib.sha256(payload).hexdigest(), clips=len(rows))))
+    for p in list(out) + vids:
+        p.unlink()
+    return 0
+
+
+def cmd_build_flores2m(args) -> int:
+    from signtranslator.data_engineering import fsboard as FSB
+    from fingerspelling_landmarks_v3 import extract
+    from signtranslator.data.text_motion_dataset import R2Store
+    manifest = json.loads(Path(args.manifest).read_text())
+    rows = flores2m_select(manifest)
+    s3, bucket = r2()
+    work = Path(args.work_dir) / "flores2m"
+    (work / "videos").mkdir(parents=True, exist_ok=True)
+    out = []
+    for c0 in range(0, len(rows), args.chunk):
+        part = rows[c0:c0 + args.chunk]
+        vids = []
+        for r in part:
+            dst = work / "videos" / (r["base"].replace("/", "_") + ".MOV")
+            if not dst.exists():
+                s3.download_file(bucket, f"{FLORES2M}files/data/{r['base']}.MOV", str(dst))
+            vids.append(dst)
+        got = extract(vids, work / "holistic", workers=args.workers, rotation="auto", target_fps=30.)
+        out += got
+        for v in vids:
+            v.unlink()
+        print(json.dumps(dict(done=min(c0 + args.chunk, len(rows)), of=len(rows))), flush=True)
+    name = "l1v3flores2m-gate.arrow-00000-of-00001"
+    payload = pack_extracted(rows, out, lambda r: "flores2m", lambda r: "\t".join(r["terms"]),
+                             lambda r: f"{r['document']}|{r['base']}", lambda r: "2mflores", name,
+                             hashlib.sha256(Path(args.manifest).read_bytes()).hexdigest())
+    key = f"{args.prefix}/flores2m/{name}.npz"
+    if FSB.put_once(R2Store(os.environ), key, payload) == "exists_different":
+        raise SystemExit(f"ALERT {key} differs")
+    print(json.dumps(dict(key=key, sha256=hashlib.sha256(payload).hexdigest(), sentences=len(rows),
+                          with_fs=sum(1 for r in rows if r["terms"]), words=sum(len(r["terms"]) for r in rows))))
+    for p in out:
+        p.unlink()
+    return 0
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="command", required=True)
@@ -300,6 +437,20 @@ def main(argv=None) -> int:
     c.add_argument("--limit", type=int)
     c.add_argument("--prefix", default=PREFIX, help="R2 prefix (a scratch prefix for smoke runs)")
     c.set_defaults(func=cmd_build)
+    c = sub.add_parser("build-gx")
+    c.add_argument("--asllvd", required=True)
+    c.add_argument("--wlasl", required=True)
+    c.add_argument("--work-dir", required=True)
+    c.add_argument("--workers", type=int, default=1)
+    c.add_argument("--prefix", default=PREFIX)
+    c.set_defaults(func=cmd_build_gx)
+    c = sub.add_parser("build-flores2m")
+    c.add_argument("--manifest", required=True)
+    c.add_argument("--work-dir", required=True)
+    c.add_argument("--workers", type=int, default=2)
+    c.add_argument("--chunk", type=int, default=8)
+    c.add_argument("--prefix", default=PREFIX)
+    c.set_defaults(func=cmd_build_flores2m)
     args = p.parse_args(argv)
     return args.func(args)
 
