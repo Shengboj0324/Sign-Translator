@@ -849,7 +849,10 @@ def gf_reads(model, store, d, device, sets) -> dict:
 
 
 def gx_read(model, store, d, device, sets) -> dict:
-    corpus = gate_corpus([store.get(sets["gx"]["key"])], d)
+    blob = store.get(sets["gx"]["key"])
+    if hashlib.sha256(blob).hexdigest() != sets["gx"]["sha256"]:
+        raise SystemExit("ALERT GX differs from its pin")
+    corpus = gate_corpus([blob], d)
     truth = [corpus.shards[e.shard].index["clips"][e.clip]["prompt"] for e in corpus.entries]
     readings = V2.read_all(model, corpus, corpus.entries, device)
     res = letter_reads(readings, truth)

@@ -736,3 +736,22 @@ def test_token_text_keeps_alignment_indices_when_a_character_is_dropped():
     assert V3.letter_tokens(e) == [0, 1, 3, 4]              # token indices, not prompt positions (0, 2, 4, 5)
     x, letter = V3.held_peak_control(corpus, e, spans)
     assert letter == "c"
+
+
+@pytest.mark.skipif(not __import__("os").environ.get("L1V3_EQUIV_VIDEO"), reason="set L1V3_EQUIV_VIDEO to a real clip")
+def test_swap_rb_is_byte_identical_to_the_match_search_bgr_runner_live(tmp_path):
+    """Live check (needs ~/.venvs/semlex-legacy-mp and the match-search branch): both runners on one real clip."""
+    import os
+    import subprocess
+    video = os.environ["L1V3_EQUIV_VIDEO"]
+    runner = tmp_path / "runner.py"
+    runner.write_text(subprocess.run(["git", "show", "fingerspelling-extractor-match-search:scripts/"
+                                      "fingerspelling_extractor_variants.py"], cwd=ROOT, capture_output=True,
+                                     text=True, check=True).stdout)
+    jobs = tmp_path / "jobs.json"
+    jobs.write_text(json.dumps([dict(video=video, out=str(tmp_path / "a.npz"), variant=dict(colour="bgr"))]))
+    subprocess.run([str(X3.LEGACY_PYTHON), "-I", str(runner), "--jobs", str(jobs), "--workers", "1"], check=True,
+                   capture_output=True)
+    X3.extract([video], tmp_path / "v3", names=["b"], workers=1, swap_rb=True)
+    a, b = np.load(tmp_path / "a.npz"), np.load(tmp_path / "v3" / "b.npz")
+    assert a["holistic"].tobytes() == b["holistic"].tobytes() and np.array_equal(a["times"], b["times"])
