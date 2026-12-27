@@ -50,9 +50,27 @@ two gate sets' SHAs before reading them.
 3. Smoke on two `aslfs2023` cache files, CPU then GPU.
 4. The start marker (write-once; rule SHA, code digest, config SHA).
 5. Training, which records the split SHAs, rule SHA and code digest in the manifest.
-6. Separately, once: `validate`.
+6. On the Mac, after declaration: `g0-prepare`.
+   - It extracts the G0 signer's **pinned** 768 public videos (`reports/fsboard_g0_signer_videos.json`, SHA-256
+     `434c60536486ec39ce6ad7c4196501d049f84daa0296a5070dddaeab8e79eb93`; sizes checked).
+   - It is resumable: stored extractions are kept (write-once) and re-hashed.
+   - It writes its single `MANIFEST.json` (`complete: true`, every extraction's SHA-256) **only when all 768 are
+     extracted**. A partial run writes no manifest.
+   - It refuses to run once the manifest exists.
+7. Separately, once: `validate`. The job first runs `preflight` and refuses to start if it fails.
    - It refuses if the run was already validated or a validation started.
-   - It writes `validation/started.json` once before any held-out read.
+   - **Preflight before the once-only marker** (metadata and SHA checks only, no model reading):
+     - the trained best checkpoint exists;
+     - the FLEURS and G5 SHA pins hold;
+     - every FLEURS example id parses, every sentence with terms has a cross-document chance partner, and the exact
+       counts reconcile (all from the gate set's index);
+     - the G0 manifest exists, is complete and matches the stored extractions one to one;
+     - (Route B) the FSboard validation cache is complete.
+     None of these can fail after the marker.
+   - It then writes `validation/started.json` once before any held-out read.
+   - **Reading:** inputs of at most 600 frames are read several per forward pass. Padding is masked throughout the
+     model, and the batched readings equal the one-at-a-time readings (tested). Longer inputs are read windowed. No
+     read is truncated.
    - It refuses unless the run's manifest carries this declaration's rule SHA, this code's digest and the pinned split
      SHAs.
 
@@ -222,7 +240,7 @@ throughout.
 | G3b still | Every frame = the middle hand frame | CER ≥ 0.85 |
 | G3c shuffled | Random frame order | CER ≥ 0.80 and ≥ chance − 0.10 |
 | G3e second hand | `distractor` and `distractor_raised`: a still hand in the other slot, detected when the spelling hand is; raised means held above it. The spelling slot is decided **before** the distractor is added, so a left-slot spelling hand is never the one moved (tested). | CER ≤ in-domain CER + 0.05 for both |
-| **G3f rest hand (never trained)** | An **authored relaxed rest hand** (`relaxed_rest_hand`: fingers hanging down, loosely curled about 25° per joint, thumb alongside; not a manual-alphabet shape), at the clip's hand size, held low and still in the spelling slot | Letters per clip ≤ 0.5 |
+| **G3f rest hand (never trained)** | An **authored relaxed rest hand** (`relaxed_rest_hand`: fingers hanging down, loosely curled about 25° per joint, thumb alongside; not a manual-alphabet shape), at the clip's hand size, held low and still in the spelling slot. It is authored with 21 joints and cut to the route's joints (Route B: 0–6). Tested on both routes. | Letters per clip ≤ 0.5 |
 | **G3g frozen shape (never trained)** | The clip's real wrist path with the handshape frozen to its median | Letters emitted ≤ 0.25 × reference letters |
 | G4 slow rate | Clips whose rate over the **whole clip duration** (signed characters ÷ clip seconds) exceeds 2.4/s by ≥ 1.25×, slowed to 2.4/s with the stretch **capped at 2.0** (near the trained 0.45–1.3; the number capped is reported), read whole through the windowed reader (no 768-frame truncation); ≥ 100 clips | Rise ≤ 0.10 |
 | G4b fast rate | Stretch 0.5 (2× faster). **Disclosure:** on short clips this can leave fewer frames than CTC needs, which forces deletions; their number is reported (`clips_too_short_for_ctc_at_2x`). | CER ≤ in-domain CER + 0.10 |

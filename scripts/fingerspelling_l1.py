@@ -307,9 +307,8 @@ class Corpus:
         # dev and test keep ONLY phrases never seen in training (by hash); training keeps every phrase (the
         # coordinator's decision: the same protection against memorised phrases, ~2.7x more training data). "Seen" means
         # any train-split candidate of the training source, before the clip filters (the conservative side).
-        train_prompts = {FSB.phrase_key(rec["prompt"]) for _, _, rec, _, sp in candidates if sp == "train"} \
-            if rules.heldout_phrase_unseen else set()
-        self.train_phrase_keys = train_prompts
+        self.train_phrase_keys = {FSB.phrase_key(rec["prompt"]) for _, _, rec, _, sp in candidates if sp == "train"}
+        train_prompts = self.train_phrase_keys if rules.heldout_phrase_unseen else set()
         for s, i, rec, who, split in candidates:
             if split not in splits:
                 self.dropped["split"] += 1
@@ -500,8 +499,15 @@ def apply_control(name: str, pose, left, right, rng):
                 new = hand[:, :1] + shape[None]                    # the real wrist path, one handshape
             else:
                 # an AUTHORED relaxed rest hand (not the clip's own shapes): fingers hanging down, loosely curled
-                size = float(np.median(np.linalg.norm(local[:, 9, :2], axis=1)))
-                shape = FF.relaxed_rest_hand(size, mirrored=bool(np.median(local[:, 5, 0] - local[:, 17, 0]) < 0))
+                # authored with 21 joints, then cut to the route's joints (Route B hands carry joints 0-6 only)
+                j = hand.shape[1]
+                if j > 17:
+                    size = float(np.median(np.linalg.norm(local[:, 9, :2], axis=1)))
+                    mirrored = bool(np.median(local[:, 5, 0] - local[:, 17, 0]) < 0)
+                else:                       # wrist -> index MCP is 0.975 x wrist -> middle MCP in the authored hand
+                    size = float(np.median(np.linalg.norm(local[:, 5, :2], axis=1))) / 0.975
+                    mirrored = bool(np.median(local[:, 4, 0] - local[:, 5, 0]) < 0)
+                shape = FF.relaxed_rest_hand(size, mirrored=mirrored)[:j]
                 low = np.nanmax(hand[has][:, 0, 1])                 # the lowest wrist position of the clip
                 wrist = np.array([np.nanmedian(hand[has][:, 0, 0]), low + 0.05, 0.], dtype=np.float32)
                 new = np.repeat((wrist + shape)[None], t, axis=0)
@@ -796,6 +802,14 @@ def held_out_signer_keys(store, studies) -> set:
     return keys
 
 
+def training_phrase_keys(corpus: Corpus, train) -> list[str]:
+    """The phrase keys that count as "seen in training": for v2, the corpus's train-split CANDIDATES before the clip
+    filters (the same set that decided dev/test), not only the clips that pass them; v1: the train entries."""
+    if corpus.version == "v2":
+        return sorted(corpus.train_phrase_keys)
+    return sorted({FSB.phrase_key(e.prompt) for e in train})
+
+
 def train_tokens(corpus: Corpus, entries) -> list[str]:
     return sorted({t for e in entries for t in TOKEN.findall(e.prompt)})
 
@@ -852,7 +866,7 @@ def cmd_train(args) -> int:
     (out / "train_tokens.json").write_text(json.dumps(train_tokens(corpus, train)))
     # v2's phrase identity: the corpus's own train-split candidate keys (before the clip filters), the same set that
     # decided which dev/test sequences are phrase-unseen
-    keys = sorted(getattr(corpus, "train_phrase_keys", set()) or {FSB.phrase_key(e.prompt) for e in train})
+    keys = training_phrase_keys(corpus, train)
     (out / "train_prompt_hashes.json").write_text(json.dumps(keys))
     log(f"clips train {len(train)} dev {len(dev)}; signers {json.dumps(signer_sets['signers'])}; dropped {json.dumps(corpus.dropped)}")
     if store is not None:

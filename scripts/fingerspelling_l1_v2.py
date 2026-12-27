@@ -70,6 +70,7 @@ CODE_FILES = ("scripts/fingerspelling_l1_v2.py", "scripts/fingerspelling_l1.py",
               "signtranslator/data_engineering/fingerspelling_features.py",
               "signtranslator/data_engineering/fsboard.py", "signtranslator/models/fingerspelling_ctc.py",
               "scripts/fingerspelling_landmarks.py", "scripts/legacy_holistic_arrays.py",
+              "reports/fsboard_g0_signer_videos.json",
               "configs/fingerspelling/l1_v2_draft.json", "configs/fingerspelling/l1_v2b_draft.json")
 #: Windowed reading of inputs longer than the model's frames (FLEURS sentences: mean 15 s, max beyond 25.6 s).
 WINDOW, HOP = 600, 450
@@ -485,14 +486,56 @@ def gates_v2(result: dict, route: str, g: dict = GATES_V2) -> dict:
 
 # ---- validate -------------------------------------------------------------------------------------------------------------
 
-def read_all(model, corpus, entries, device, control=None, stretch=1.0, seed=0) -> list[str]:
-    """Readings of entries of any length (windowed beyond the model's frames)."""
-    out = []
+READ_FRAMES_PER_BATCH = 32768
+
+
+def batched_short_reads(model, xs: dict, device: str = "cpu", frames_per_batch: int = READ_FRAMES_PER_BATCH) -> dict:
+    """Greedy readings of inputs of at most WINDOW frames, several per forward pass (padding is masked throughout the
+    model, so each reading equals its one-at-a-time reading; tested)."""
+    import torch
+    keys = sorted(xs, key=lambda k: len(xs[k]))
+    out, batch, longest = {}, [], 0
+
+    def flush(b):
+        if not b:
+            return
+        t = max(len(xs[k]) for k in b)
+        arr = np.zeros((len(b), t, xs[b[0]].shape[1]), dtype=np.float32)
+        for i, k in enumerate(b):
+            arr[i, :len(xs[k])] = xs[k]
+        lengths = torch.tensor([len(xs[k]) for k in b], device=device)
+        with torch.no_grad():
+            lp = model(torch.from_numpy(arr).to(device), lengths).float().cpu().numpy()
+        for i, k in enumerate(b):
+            out[k] = greedy_from_log_probs(lp[i, :len(xs[k])])
+    for k in keys:
+        n = len(xs[k])
+        if batch and max(longest, n) * (len(batch) + 1) > frames_per_batch:
+            flush(batch)
+            batch, longest = [], 0
+        batch.append(k)
+        longest = max(longest, n)
+    flush(batch)
+    return out
+
+
+def read_all(model, corpus, entries, device, control=None, stretch=1.0, seed=0, batched: bool = True) -> list[str]:
+    """Readings of entries of any length, never truncated: inputs up to WINDOW frames are read in batches, longer ones
+    windowed one at a time."""
+    out = [""] * len(entries)
+    short = {}
     for k, e in enumerate(entries):
         s_k = stretch[k] if isinstance(stretch, (list, tuple, np.ndarray)) else stretch
         x = corpus.features(e, control=control, stretch=s_k, truncate=False,
                             rng=np.random.default_rng((seed, k)) if control else None)
-        out.append(greedy_from_log_probs(windowed_log_probs(model, x, device=device)) if len(x) else "")
+        if not len(x):
+            continue
+        if batched and len(x) <= WINDOW:
+            short[k] = x
+        else:
+            out[k] = greedy_from_log_probs(windowed_log_probs(model, x, device=device))
+    for k, r in batched_short_reads(model, short, device).items():
+        out[k] = r
     return out
 
 
@@ -581,6 +624,57 @@ def check_run_matches_declaration(manifest: dict, rule_sha: str, split_dir) -> N
         raise SystemExit(f"ALERT the run does not match the declaration: {problems}")
 
 
+def fleurs_index_sentences(payload: bytes) -> list[dict]:
+    """The FLEURS gate set's sentences from its JSON index only (no landmark): terms, signer, document, id, seconds."""
+    out = []
+    for rec in FSB.read_index(payload)["clips"]:
+        out.append(dict(terms=[t for t in rec["prompt"].split(TERM_SEP) if t], signer=rec["signer_id"],
+                        document=document_of(rec["video_name"]), id=rec["video_name"],
+                        seconds=rec["frames"] / rec["fps"] if rec["fps"] else 0.))
+    return out
+
+
+def preflight(store, d: dict, run_prefix: str, route: str) -> dict:
+    """Every metadata- and SHA-only check of the declared read, run BEFORE the once-only start marker (so none of them
+    can fail after it): the trained checkpoint, the FLEURS and G5 pins, the FLEURS ids and chance pairing and counts
+    (from the index), the G0 extraction manifest, and (Route B) the validation cache's completeness. Returns the
+    verified gate-set payloads."""
+    best_key = f"{run_prefix}/best.json"
+    if not store.exists(best_key):
+        raise SystemExit("ALERT preflight: no best.json")
+    best = json.loads(store.get(best_key))
+    if not store.exists(f"{run_prefix}/checkpoints/epoch-{best['best_epoch']:03d}.pt"):
+        raise SystemExit("ALERT preflight: the best checkpoint is missing")
+    fb, gb = store.get(FLEURS_KEY), store.get(L1.G5_KEY)
+    if hashlib.sha256(fb).hexdigest() != FLEURS_SHA256 or hashlib.sha256(gb).hexdigest() != G5_SHA256:
+        raise SystemExit("ALERT preflight: a gate set differs from its pin")
+    try:
+        sentences = fleurs_index_sentences(fb)
+    except ValueError as error:
+        raise SystemExit(f"ALERT preflight: {error}")
+    rec = fleurs_reconcile(sentences, [""] * len(sentences))
+    if not rec["ok"]:
+        raise SystemExit(f"ALERT preflight: FLEURS does not reconcile: {rec['problems']}")
+    check_g0_manifest(store)
+    if route == "B":
+        names = [k.rsplit("/", 1)[-1][:-len(".npz")] for k in store.list(L1.cache_prefix("daun_v3", "validation"))
+                 if k.endswith(".npz")]
+        sets = L1.complete_sets(names) if names else {}
+        if not sets.get("daun_v3-validation", {}).get("complete"):
+            raise SystemExit("ALERT preflight: the FSboard validation cache is incomplete")
+    return dict(fleurs=fb, g5=gb, best=best)
+
+
+def cmd_preflight(args) -> int:
+    declared_rule(declared_sha=args.declared_sha)
+    cfg = L1.load_config(args.config)
+    d = localise(cfg, Path(args.split_dir) if args.split_dir else None)
+    run_prefix = f"{RUN_PREFIX}/runs/{args.run}"
+    preflight(L1.r2_store(), d, run_prefix, d.get("route", "B"))
+    log("preflight ok")
+    return 0
+
+
 def cmd_validate(args) -> int:
     import torch
     from signtranslator.models import fingerspelling_ctc as M
@@ -594,11 +688,12 @@ def cmd_validate(args) -> int:
         raise SystemExit("ALERT this run was already validated (or a validation started): the read happens once")
     check_run_matches_declaration(json.loads(store.get(f"{run_prefix}/manifest.json")), sha,
                                   Path(args.split_dir) if args.split_dir else None)
+    pre = preflight(store, d, run_prefix, route)                 # every metadata/SHA check BEFORE the marker
     marker = json.dumps(dict(run=args.run, rule_sha256=sha, code_digest=code_digest(),
                              started_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))).encode()
     if L1.put_or_fail(store, f"{run_prefix}/validation/started.json", marker) != "written":
         raise SystemExit("ALERT the validation start marker exists: the read happens once")
-    best = json.loads(store.get(f"{run_prefix}/best.json"))
+    best = pre["best"]
     ck = torch.load(io.BytesIO(store.get(f"{run_prefix}/checkpoints/epoch-{best['best_epoch']:03d}.pt")),
                     map_location=args.device, weights_only=False)
     model = M.FingerspellingCTC(M.CTCConfig(**ck["config"])).to(args.device).eval()
@@ -648,16 +743,12 @@ def cmd_validate(args) -> int:
     result["fast_rate"] = dict(stretch=0.5, cer=M.cer(refs, hf), clips_too_short_for_ctc_at_2x=short)
     result["word_cuts_report"] = word_cut_report(model, corpus, test, refs, hyps, args.device)
     # FLEURS-ASL-FS: every sentence, windowed; evaluation only
-    fb = store.get(FLEURS_KEY)
-    if hashlib.sha256(fb).hexdigest() != FLEURS_SHA256:
-        raise SystemExit("ALERT the FLEURS gate set differs from its pin")
+    fb = pre["fleurs"]
     fl = L1.Corpus([fb], {"gate"}, d, fixed_split="gate", keep_all=True)
     sentences = fleurs_sentences(fl)
     readings = read_all(model, fl, fl.entries, args.device)
     result["fleurs"] = dict(fleurs_scores(sentences, readings), reconciliation=fleurs_reconcile(sentences, readings))
-    gb = store.get(L1.G5_KEY)
-    if hashlib.sha256(gb).hexdigest() != G5_SHA256:
-        raise SystemExit("ALERT the G5 set differs from its pin")
+    gb = pre["g5"]
     g5 = L1.Corpus([gb], {"g5"}, d, fixed_split="g5", keep_all=True)
     g5r = [L1.letters_only(e.prompt) for e in g5.entries]
     g5h = [L1.letters_only(x) for x in read_all(model, g5, g5.entries, args.device)]
@@ -682,6 +773,10 @@ DEV_VIDEO_HOLISTIC = "acquisition/2026-10-17-v1/derived/fsboard-v1-devvideo-holi
 #: declaration, for the declared G0 read.
 G0_SIGNER, G0_PARTICIPANT = "0bea", "112"
 DIAG_SIGNER, DIAG_PARTICIPANT = "0ba8", "241"
+#: The G0 signer's public videos (name, bytes), from the Kaggle listing, pinned: g0-prepare extracts exactly these and
+#: writes its manifest only when all are extracted; validate's preflight requires the manifest to cover all of them.
+G0_VIDEO_LIST = ROOT / "reports" / "fsboard_g0_signer_videos.json"
+G0_VIDEO_LIST_SHA256 = "434c60536486ec39ce6ad7c4196501d049f84daa0296a5070dddaeab8e79eb93"
 G0_VIDEO_PREFIX = "acquisition/2026-10-17-v1/fsboard-v1-g0video/daun_v3-train/"
 G0_VIDEO_HOLISTIC = "acquisition/2026-10-17-v1/derived/fsboard-v1-g0video-holistic-v1/"
 FSBOARD_METADATA = "acquisition/2026-10-17-v1/fsboard-v1/daun_v3/metadata/daun_v3-train.json"
@@ -724,10 +819,10 @@ def g0_read(model, store, d: dict, device: str, train_prompts: set = frozenset()
     """Read the parity person's clips both ways (ours vs the training source's copy), clip level; counts reported."""
     refs, ours, source, candidates, short = [], [], [], 0, 0
     joints = int(d.get("joints", 21))
-    key = G0_VIDEO_HOLISTIC + "MANIFEST.json"
-    if not store.exists(key):
-        return dict(clips=0, clips_in_bounds=0, problem="no G0 extraction manifest (g0-prepare not run)")
-    manifest = json.loads(store.get(key))["files"]
+    try:
+        manifest = check_g0_manifest(store)
+    except SystemExit as error:                           # validate's preflight refuses first; this keeps G0 failing
+        return dict(clips=0, clips_in_bounds=0, problem=str(error))
     for phrase, o, s in parity_pairs(store, d, signer=G0_SIGNER, participant=G0_PARTICIPANT,
                                      holistic_prefix=G0_VIDEO_HOLISTIC, manifest=manifest):
         candidates += 1
@@ -751,6 +846,44 @@ def g0_read(model, store, d: dict, device: str, train_prompts: set = frozenset()
 
 def norm(p: str) -> str:
     return " ".join(str(p).lower().split())
+
+
+def g0_video_list() -> list[dict]:
+    blob = G0_VIDEO_LIST.read_bytes()
+    if hashlib.sha256(blob).hexdigest() != G0_VIDEO_LIST_SHA256:
+        raise SystemExit("ALERT the G0 video list differs from its pin")
+    return json.loads(blob)["videos"]
+
+
+def check_g0_manifest(store) -> dict:
+    """The G0 extraction manifest must exist, be complete, name every pinned video's extraction, and match the stored
+    extraction objects one to one (preflight; SystemExit otherwise). Returns the name -> SHA-256 map."""
+    key = G0_VIDEO_HOLISTIC + "MANIFEST.json"
+    if not store.exists(key):
+        raise SystemExit("ALERT no G0 extraction manifest: run g0-prepare to completion first")
+    man = json.loads(store.get(key))
+    want = {v["name"][:-4] + ".npz" for v in g0_video_list()}
+    files = man.get("files") or {}
+    stored = {k.rsplit("/", 1)[1] for k in store.list(G0_VIDEO_HOLISTIC) if k.endswith(".npz")}
+    if man.get("complete") is not True or set(files) != want or stored != want:
+        raise SystemExit("ALERT the G0 extraction manifest is not complete or does not match the stored extractions")
+    return files
+
+
+def verified_blob(store, key: str, name: str, manifest: dict | None) -> bytes:
+    """The object's bytes, refused unless its SHA-256 is the manifest's for ``name`` (when a manifest is given)."""
+    blob = store.get(key)
+    if manifest is not None and manifest.get(name) != hashlib.sha256(blob).hexdigest():
+        raise SystemExit(f"ALERT {name}: not the extraction recorded in the G0 manifest")
+    return blob
+
+
+def pair_once(used: set, source_id) -> bool:
+    """True the first time a training-source copy is paired; False after (one copy pairs once)."""
+    if source_id in used:
+        return False
+    used.add(source_id)
+    return True
 
 
 def parity_pairs(store, d: dict, limit: int | None = None, signer: str = DIAG_SIGNER,
@@ -801,18 +934,14 @@ def parity_pairs(store, d: dict, limit: int | None = None, signer: str = DIAG_SI
             hits = [hit] if hit else []
         if len(hits) != 1:
             continue
-        blob = store.get(holistic_prefix + n)
-        if manifest is not None and manifest.get(n) != hashlib.sha256(blob).hexdigest():
-            raise SystemExit(f"ALERT {n}: not the extraction recorded in the G0 manifest")
-        z = np.load(io.BytesIO(blob))
+        z = np.load(io.BytesIO(verified_blob(store, holistic_prefix + n, n, manifest)))
         t = e["clipStartTimeS"] + np.asarray(z["times"], dtype=np.float64) - e["annotationStartTimeS"]
         keep = (t >= 0) & (t <= e["annotationEndTimeS"] - e["annotationStartTimeS"] + 1 / 60)
         p2, l2, r2 = FF.from_holistic_array(z["holistic"][keep])
         w, h = (int(v) for v in z["size"])
         shard, i = hits[0]
-        if (id(shard), i) in used:
+        if not pair_once(used, (id(shard), i)):
             continue
-        used.add((id(shard), i))
         rec, sp, sl, sr = shard.clip(i)
         if d.get("route") != "A":
             sp, sl, sr = L1.release_policy(sp, sl, sr, "recover")
@@ -885,8 +1014,10 @@ def cmd_g0_prepare(args) -> int:
     from fingerspelling_landmarks import extract
     declared_rule(declared_sha=args.declared_sha)
     store = L1.r2_store()
-    meta = json.loads(store.get(FSBOARD_METADATA))
-    names = sorted(e["clipFilename"] for e in meta if e["signerId"] == G0_SIGNER)
+    if store.exists(G0_VIDEO_HOLISTIC + "MANIFEST.json"):
+        raise SystemExit("ALERT the G0 extraction manifest already exists: g0-prepare ran to completion")
+    videos = {v["name"]: v["bytes"] for v in g0_video_list()}
+    names = sorted(videos)
     work = Path(args.work_dir)
     (work / "videos").mkdir(parents=True, exist_ok=True)
     kaggle = Path.home() / ".venvs" / "sign-translator" / "bin" / "kaggle"
@@ -900,18 +1031,24 @@ def cmd_g0_prepare(args) -> int:
         subprocess.run([str(kaggle), "datasets", "download", "googleai/fsboard", "-f",
                         f"daun_v3/video_clips/daun_v3-train/{n}", "-p", str(work / "dl"), "--force"],
                        capture_output=True, text=True, timeout=1800)
-        if not got.exists():
-            log(f"ALERT {n}: not downloaded")
+        if not got.exists() or got.stat().st_size != videos[n]:
+            log(f"ALERT {n}: not downloaded (or wrong size); rerun g0-prepare to resume")
             continue
         L1.put_or_fail(store, G0_VIDEO_PREFIX + n, got.read_bytes())
         extract([got], work / "holistic", workers=1, rotation="auto")
         L1.put_or_fail(store, G0_VIDEO_HOLISTIC + out.name, out.read_bytes())
         files[out.name] = hashlib.sha256(out.read_bytes()).hexdigest()
         got.unlink()
+    if set(files) != {n[:-4] + ".npz" for n in names}:
+        # resumable: extractions already stored are kept (write-once) and re-hashed on the next run; NO manifest is
+        # written until every pinned video is extracted, so validate's preflight refuses a partial set
+        log(f"g0-prepare incomplete: {len(files)} of {len(names)}; no manifest written; rerun to resume")
+        return 1
     manifest = dict(signer=G0_SIGNER, participant=G0_PARTICIPANT, rule_sha256=args.declared_sha, code_digest=code_digest(),
-                    files=files, written_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+                    video_list_sha256=G0_VIDEO_LIST_SHA256, complete=True, files=files,
+                    written_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
     L1.put_or_fail(store, G0_VIDEO_HOLISTIC + "MANIFEST.json", json.dumps(manifest, indent=1, sort_keys=True).encode())
-    log(f"g0-prepare done: {len(files)} of {len(names)} videos of the G0 signer extracted and recorded")
+    log(f"g0-prepare done: all {len(files)} videos of the G0 signer extracted and recorded")
     return 0
 
 
@@ -934,6 +1071,12 @@ def main(argv=None) -> int:
     c.add_argument("--run", required=True)
     c.add_argument("--declared-sha", required=True)
     c.set_defaults(func=cmd_start)
+    c = sub.add_parser("preflight")
+    c.add_argument("--config", required=True)
+    c.add_argument("--run", required=True)
+    c.add_argument("--declared-sha", required=True)
+    c.add_argument("--split-dir")
+    c.set_defaults(func=cmd_preflight)
     c = sub.add_parser("g0-prepare")
     c.add_argument("--declared-sha", required=True)
     c.add_argument("--work-dir", required=True)

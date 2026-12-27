@@ -80,6 +80,9 @@ step timeout -k 60 "$STEP_TIMEOUT" uv pip install -q 'pyarrow==27.0.0' 'protobuf
 run_in "$STEP_TIMEOUT" fetch-split --out-dir "$SPLIT" || { alert "split files missing or not the pinned ones"; done_ 1; }
 
 if [ "$PHASE" = validate ]; then
+  # every metadata/SHA-only check (incl. the complete G0 extraction manifest written by g0-prepare) BEFORE the once-only read
+  run_in "$STEP_TIMEOUT" preflight --config "$C" --run "$RUN" --declared-sha "$DECL" --split-dir "$SPLIT" \
+    || { alert "preflight failed (e.g. g0-prepare not complete): nothing read"; done_ 1; }
   run_in "$VALIDATE_TIMEOUT" validate --config "$C" --run "$RUN" --declared-sha "$DECL" --split-dir "$SPLIT" --device "$DEV" \
     --out-dir "$W/validate-$TS" || { alert "validate failed"; done_ 1; }
   done_ 0

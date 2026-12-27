@@ -659,3 +659,167 @@ def test_route_a_requires_phrase_rule_and_person_keys(tmp_path, key, value):
 def test_phrase_key_is_letters_only():
     assert FSB.phrase_key("Main St 12") == FSB.phrase_key("main st. 4") == FSB.phrase_key("mainst")
     assert FSB.phrase_key("123") == FSB.prompt_hash("123") and FSB.phrase_key("123") != FSB.phrase_key("456")
+
+
+# ---- third review: preflight, batching, Route B rest hand, surviving mutations ----------------------------------------------
+
+@pytest.mark.parametrize("joints", [21, 7])
+def test_rest_hand_runs_on_both_routes(joints):
+    rng = np.random.default_rng(6)
+    p, l, r = normalise(*face_scene(seed=24), other_present=False)
+    l, r = l[:, :joints], r[:, :joints]
+    q, a, b = L1.apply_control("rest_hand", p, l, r, rng)
+    assert b.shape[1] == joints and FF.present(b).any()
+    x, _ = FF.features_v2(q, a, b, W, H, 30., joints=joints)
+    assert np.isfinite(x).all()
+
+
+def test_batched_reads_equal_one_at_a_time():
+    from signtranslator.models import fingerspelling_ctc as M
+    torch.manual_seed(0)
+    model = M.FingerspellingCTC(M.CTCConfig(input_dim=12, dim=32, layers=2, heads=2, ff_mult=2, conv_kernel=5,
+                                            dropout=0.0, max_frames=768)).eval()
+    rng = np.random.default_rng(0)
+    xs = {k: rng.normal(size=(int(n), 12)).astype(np.float32) for k, n in enumerate([5, 40, 41, 120, 600, 3, 77])}
+    batched = V2.batched_short_reads(model, xs, frames_per_batch=1000)
+    single = {k: V2.greedy_from_log_probs(V2.frame_log_probs(model, x)) for k, x in xs.items()}
+    assert batched == single
+
+
+def test_read_all_never_truncates(monkeypatch, tmp_path):
+    """P3: a stretched read beyond 768 frames reaches the reader whole."""
+    _, d = route_a_setup(tmp_path)
+    gate = FSB.pack_clips([synthetic_clip(1, 600, prompt="ab", signer="3", study="fleurs")], "fleurs-gate.arrow-00000-of-00001", "x")
+    corpus = L1.Corpus([gate], {"gate"}, d, fixed_split="gate")                  # not keep_all: max_frames 768 applies
+    seen = []
+    monkeypatch.setattr(V2, "windowed_log_probs", lambda model, x, device="cpu": seen.append(len(x)) or np.zeros((len(x), 3)))
+    V2.read_all(None, corpus, corpus.entries, "cpu", stretch=1.5)
+    assert seen and seen[0] > 768 and seen[0] == len(corpus.features(corpus.entries[0], stretch=1.5, truncate=False))
+
+
+def test_training_phrase_keys_are_the_candidates_not_the_filtered_entries(tmp_path):
+    """P18: a train-split clip dropped by a clip filter still counts as seen."""
+    shard, d = route_a_setup(tmp_path)
+    clips = [synthetic_clip(k, 40, prompt=phrase_of(k), signer=str(100 + k), study="aslfs2023") for k in range(40)]
+    rules = L1.route_rules(d)
+    k_train = next(k for k in range(40) if rules.split("train", rules.person(dict(study="aslfs2023", signer_id=str(100 + k)), f"aslfs2023:{100 + k}")) == "train"
+                   and f"aslfs2023:{100 + k}" in json.loads(Path(d["signer_map"]).read_text()) and k not in (0, 1, 3))
+    clips[k_train].right[:] = np.nan                                           # hand-scarce: filtered out of training
+    clips[k_train].prompt = "uniquezzz"
+    shard = FSB.pack_clips(clips, "aslfs2023-train.arrow-00000-of-00001", "x")
+    corpus = L1.Corpus([shard], {"train", "dev"}, d)
+    train = [e for e in corpus.entries if e.split == "train"]
+    assert "uniquezzz" not in {e.prompt for e in train}
+    assert FSB.phrase_key("uniquezzz") in L1.training_phrase_keys(corpus, train)
+
+
+def test_g0_manifest_checks(tmp_path):
+    """P14/P19: a missing, partial or non-matching manifest is refused; a blob must match its recorded SHA."""
+    videos = V2.g0_video_list()
+    names = [v["name"][:-4] + ".npz" for v in videos]
+    blobs = {V2.G0_VIDEO_HOLISTIC + n: n.encode() for n in names}
+    files = {n: hashlib.sha256(n.encode()).hexdigest() for n in names}
+
+    class Store(FakeStore):
+        def list(self, prefix):
+            return [k for k in self.objects if k.startswith(prefix)]
+    with pytest.raises(SystemExit, match="no G0 extraction manifest"):
+        V2.check_g0_manifest(Store(blobs))
+    good = dict(blobs, **{V2.G0_VIDEO_HOLISTIC + "MANIFEST.json": json.dumps(dict(complete=True, files=files)).encode()})
+    assert V2.check_g0_manifest(Store(good)) == files
+    partial = dict(good, **{V2.G0_VIDEO_HOLISTIC + "MANIFEST.json": json.dumps(dict(complete=False, files=files)).encode()})
+    with pytest.raises(SystemExit):
+        V2.check_g0_manifest(Store(partial))
+    missing_obj = {k: v for k, v in good.items() if not k.endswith(names[0])}
+    with pytest.raises(SystemExit):
+        V2.check_g0_manifest(Store(missing_obj))
+    store = Store(good)
+    assert V2.verified_blob(store, V2.G0_VIDEO_HOLISTIC + names[0], names[0], files) == names[0].encode()
+    store.objects[V2.G0_VIDEO_HOLISTIC + names[0]] = b"tampered"
+    with pytest.raises(SystemExit, match="not the extraction"):
+        V2.verified_blob(store, V2.G0_VIDEO_HOLISTIC + names[0], names[0], files)
+    out = V2.g0_read(None, Store(blobs), dict(route="A"), "cpu")                 # P19: no manifest -> G0 fails
+    assert out["clips_in_bounds"] == 0 and "manifest" in out["problem"]
+    r = good_result()
+    r["g0"] = out
+    assert not V2.gates_v2(r, "A")["passed"]["G0"]
+
+
+def test_one_source_copy_pairs_once():
+    """P13."""
+    used = set()
+    assert V2.pair_once(used, ("s", 1)) and not V2.pair_once(used, ("s", 1)) and V2.pair_once(used, ("s", 2))
+
+
+def test_route_b_split_files_and_shas(tmp_path, monkeypatch):
+    """P16/P20: Route B reads the held-out persons from the pinned split files and records their SHAs."""
+    import argparse
+    pins = {name: hashlib.sha256(b"[]").hexdigest() for name in V2.SPLIT_SHA256}
+    for name in V2.SPLIT_SHA256:
+        (tmp_path / name).write_text("[]")
+    monkeypatch.setattr(V2, "SPLIT_SHA256", pins)
+    cfg = json.loads((ROOT / "configs/fingerspelling/l1_v2b_draft.json").read_text())
+    d = V2.localise(cfg, tmp_path)
+    assert d["heldout_persons"] == str(tmp_path / "heldout_persons.json") and "signer_map" not in d
+    with pytest.raises(SystemExit):
+        V2.localise(cfg, None)
+    seen = {}
+    monkeypatch.setattr(V2, "declared_rule", lambda **kw: "r" * 64)
+    monkeypatch.setattr(V2.L1, "cmd_train", lambda ns: seen.setdefault("ns", ns) and 0)
+    args = argparse.Namespace(config=str(ROOT / "configs/fingerspelling/l1_v2b_draft.json"), run="r", declared_sha="r" * 64,
+                              split_dir=str(tmp_path), device="cpu", out_dir=str(tmp_path / "o"))
+    V2.cmd_train(args)
+    assert seen["ns"].extra_manifest["split_sha256"] == pins
+
+
+def test_preflight_refuses_before_any_read(monkeypatch):
+    class Store(FakeStore):
+        def list(self, prefix):
+            return [k for k in self.objects if k.startswith(prefix)]
+    run = f"{V2.RUN_PREFIX}/runs/r"
+    with pytest.raises(SystemExit, match="best.json"):
+        V2.preflight(Store(), {}, run, "A")
+    objs = {f"{run}/best.json": json.dumps(dict(best_epoch=3)).encode()}
+    with pytest.raises(SystemExit, match="checkpoint"):
+        V2.preflight(Store(objs), {}, run, "A")
+    objs[f"{run}/checkpoints/epoch-003.pt"] = b"x"
+    objs[V2.FLEURS_KEY] = b"not the pinned set"
+    objs[V2.L1.G5_KEY] = b"g5"
+    with pytest.raises(SystemExit, match="pin"):
+        V2.preflight(Store(objs), {}, run, "A")
+
+
+def test_fleurs_index_sentences_parse_and_pair():
+    clips = [synthetic_clip(k, 20, prompt=("kyoto" if k % 2 else ""), signer=str(k % 2), study="fleurs") for k in range(4)]
+    for k, c in enumerate(clips):
+        c.video_name = f"dev_document_{k}_sentence_{k}_signer_{k % 2}"
+    payload = FSB.pack_clips(clips, "fleurs-gate.arrow-00000-of-00001", "x")
+    sent = V2.fleurs_index_sentences(payload)
+    assert [s["document"] for s in sent] == [f"dev_document_{k}" for k in range(4)]
+    clips[0].video_name = "bad"
+    with pytest.raises(ValueError):
+        V2.fleurs_index_sentences(FSB.pack_clips(clips, "fleurs-gate.arrow-00000-of-00001", "x"))
+
+
+def test_job_runs_preflight_before_validate():
+    job = (ROOT / "runpod" / "fleet" / "fingerspelling_l1_v2.sh").read_text()
+    assert job.index("preflight --config") < job.index("validate --config")
+
+
+def test_validate_runs_preflight_before_the_once_only_marker(monkeypatch):
+    import argparse
+    written = []
+    monkeypatch.setattr(V2, "declared_rule", lambda **kw: "r" * 64)
+    monkeypatch.setattr(V2, "localise", lambda cfg, split_dir: dict(route="A"))
+    monkeypatch.setattr(V2.L1, "load_config", lambda path: dict(data={}))
+    monkeypatch.setattr(V2, "check_run_matches_declaration", lambda *a, **k: None)
+    monkeypatch.setattr(V2.L1, "r2_store", lambda: FakeStore({f"{V2.RUN_PREFIX}/runs/r1/manifest.json": b"{}"}))
+    monkeypatch.setattr(V2.L1, "put_or_fail", lambda store, key, payload: written.append(key) or "written")
+
+    def refuse(*a, **k):
+        raise SystemExit("ALERT preflight: refused")
+    monkeypatch.setattr(V2, "preflight", refuse)
+    args = argparse.Namespace(config="c", run="r1", declared_sha="r" * 64, split_dir=None, device="cpu", out_dir="o")
+    with pytest.raises(SystemExit, match="preflight"):
+        V2.cmd_validate(args)
+    assert not written                                                     # the once-only marker was not burnt

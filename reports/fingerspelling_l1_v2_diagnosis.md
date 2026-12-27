@@ -586,3 +586,14 @@ from our extractor more than FSboard's release does (rule §6). A decision is ne
 | Test | 2,351 | 9 |
 
 **Low-pass:** p99 7.95 on the final training set gives a 12 Hz cutoff (unchanged).
+
+## 16. Third-review fixes on 450dd7d (2026-12-27)
+
+1. **Preflight before the once-only validation marker.** It checks the checkpoint, the FLEURS and G5 pins, the FLEURS
+   id parse, chance partners and counts, the complete G0 manifest, and (Route B) the validation cache. The job runs
+   preflight before validate. Short inputs are read in batches, identical to one-at-a-time reads (tested).
+2. **Route B rest hand:** authored with 21 joints and sliced to the route's joints. Tested on both routes.
+3. **Mutations** P3, P13, P14, P16, P18, P19 and P20 are now caught, and so are the new ones (preflight order,
+   batching, rest-hand slice, manifest completeness).
+4. **g0-prepare:** it reads the pinned list of 768 videos. It is resumable, and its single manifest is written only
+   when every video is extracted. It refuses to run once the manifest exists.
