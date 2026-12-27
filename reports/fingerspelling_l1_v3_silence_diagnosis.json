@@ -1,0 +1,906 @@
+{
+ "about": "L1 v3 silence diagnosis evidence (2026-12-27). Model readings only on TRAINING-side material (competition train split, FSboard training person 03ad, How2Sign c02 training-side signers); GX, FLEURS, G5, 2M-Flores and the avatar renders summarised from landmarks only (no new model reading). Scripts: scripts/fingerspelling_l1_v3_silence/.",
+ "capture_probe": {
+  "hand_centroid_px_median": {
+   "TRAINPERSON_03ad_P15": 43.20564540217242,
+   "TRAINPERSON_03ad_S07": 19.873152917733456,
+   "TRAINPERSON_03ad_S15": 43.19880815598884,
+   "TRAINPERSON_03ad_S30": 87.60019198710991,
+   "TRAIN_neg_aslc": 44.919699451444586,
+   "TRAIN_neg_h2s": 31.507608510199994,
+   "TRAIN_pos_competition": 138.48084233718058,
+   "aslc_gate_clean": 44.5389895781789,
+   "avatar_renders_authored_v3": 32.417729592938954,
+   "fleurs": 72.6035536471612,
+   "flores2m": 93.90369525848979,
+   "g0_fsboard_clean": 292.3557581766482,
+   "g5": 39.39297360610294,
+   "gx": 20.44789535941897
+  },
+  "probes": [
+   {
+    "heldout_frame_accuracy_pos_vs_neg": 0.8607549667358398,
+    "mean_negative_probability": {
+     "TRAINPERSON_03ad_P15": 0.3468443751335144,
+     "TRAINPERSON_03ad_S07": 0.40072208642959595,
+     "TRAINPERSON_03ad_S15": 0.3524657189846039,
+     "TRAINPERSON_03ad_S30": 0.3468784689903259,
+     "TRAIN_neg_aslc": 0.7753815054893494,
+     "TRAIN_neg_h2s": 0.8075122237205505,
+     "TRAIN_pos_competition": 0.2072024792432785,
+     "aslc_gate_clean": 0.7887020111083984,
+     "avatar_renders_authored_v3": 0.5889456868171692,
+     "fleurs": 0.7487438321113586,
+     "flores2m": 0.7559812068939209,
+     "g0_fsboard_clean": 0.2730288505554199,
+     "g5": 0.594302237033844,
+     "gx": 0.7260106801986694
+    },
+    "probe": "hand shape only (42)"
+   },
+   {
+    "heldout_frame_accuracy_pos_vs_neg": 0.6316686272621155,
+    "mean_negative_probability": {
+     "TRAINPERSON_03ad_P15": 0.5108168125152588,
+     "TRAINPERSON_03ad_S07": 0.5165500640869141,
+     "TRAINPERSON_03ad_S15": 0.5152668952941895,
+     "TRAINPERSON_03ad_S30": 0.5105462074279785,
+     "TRAIN_neg_aslc": 0.5213562250137329,
+     "TRAIN_neg_h2s": 0.5593661069869995,
+     "TRAIN_pos_competition": 0.4573364853858948,
+     "aslc_gate_clean": 0.5189251899719238,
+     "avatar_renders_authored_v3": 0.3990479111671448,
+     "fleurs": 0.552017331123352,
+     "flores2m": 0.5664528012275696,
+     "g0_fsboard_clean": 0.44325312972068787,
+     "g5": 0.5321333408355713,
+     "gx": 0.5743932127952576
+    },
+    "probe": "wrist position only (2)"
+   },
+   {
+    "heldout_frame_accuracy_pos_vs_neg": 0.539496123790741,
+    "mean_negative_probability": {
+     "TRAINPERSON_03ad_P15": 0.4985044598579407,
+     "TRAINPERSON_03ad_S07": 0.4986412525177002,
+     "TRAINPERSON_03ad_S15": 0.4987000823020935,
+     "TRAINPERSON_03ad_S30": 0.49847856163978577,
+     "TRAIN_neg_aslc": 0.5003975629806519,
+     "TRAIN_neg_h2s": 0.4997006356716156,
+     "TRAIN_pos_competition": 0.4976964294910431,
+     "aslc_gate_clean": 0.5000990033149719,
+     "avatar_renders_authored_v3": 0.4987669289112091,
+     "fleurs": 0.4987470507621765,
+     "flores2m": 0.4987011253833771,
+     "g0_fsboard_clean": 0.49844256043434143,
+     "g5": 0.4983796775341034,
+     "gx": 0.49893537163734436
+    },
+    "probe": "velocities only (44)"
+   },
+   {
+    "heldout_frame_accuracy_pos_vs_neg": 0.877432107925415,
+    "mean_negative_probability": {
+     "TRAINPERSON_03ad_P15": 0.37765225768089294,
+     "TRAINPERSON_03ad_S07": 0.4396253526210785,
+     "TRAINPERSON_03ad_S15": 0.3909893333911896,
+     "TRAINPERSON_03ad_S30": 0.3809787929058075,
+     "TRAIN_neg_aslc": 0.7865406274795532,
+     "TRAIN_neg_h2s": 0.8215304613113403,
+     "TRAIN_pos_competition": 0.19204585254192352,
+     "aslc_gate_clean": 0.7993072867393494,
+     "avatar_renders_authored_v3": 0.5065046548843384,
+     "fleurs": 0.7698437571525574,
+     "flores2m": 0.7698239088058472,
+     "g0_fsboard_clean": 0.281674325466156,
+     "g5": 0.6304414868354797,
+     "gx": 0.7216271162033081
+    },
+    "probe": "all features (89)"
+   }
+  ]
+ },
+ "how2sign_c02_named_vs_plain_v2_vs_v3": {
+  "v2": {
+   "name_term_cer": 0.742,
+   "name_term_cer_chance": 0.848,
+   "named": {
+    "letters_per_s": 0.956,
+    "sentences": 120,
+    "share_emitting": 0.85
+   },
+   "plain": {
+    "letters_per_s": 0.577,
+    "sentences": 120,
+    "share_emitting": 0.683
+   }
+  },
+  "v3": {
+   "name_term_cer": 0.988,
+   "name_term_cer_chance": 0.996,
+   "named": {
+    "letters_per_s": 0.028,
+    "sentences": 120,
+    "share_emitting": 0.025
+   },
+   "plain": {
+    "letters_per_s": 0.0,
+    "sentences": 120,
+    "share_emitting": 0.0
+   }
+  }
+ },
+ "landmark_stats": {
+  "datasets": {
+   "fleurs_clean": {
+    "clips": 300,
+    "face_found_share": 1.0,
+    "face_px_over_height": [
+     0.168,
+     0.191,
+     0.203
+    ],
+    "fps": [
+     24.0,
+     30.0,
+     30.0
+    ],
+    "hand_over_face": [
+     0.402,
+     0.423,
+     0.446
+    ],
+    "image_aspect": [
+     1.778,
+     1.778,
+     1.778
+    ],
+    "presence": [
+     0.902,
+     0.933,
+     0.962
+    ],
+    "seconds": [
+     9.983,
+     13.427,
+     19.508
+    ],
+    "shape_step": [
+     0.102,
+     0.121,
+     0.143
+    ],
+    "share_frames_z_gt4": {
+     "hand": 0.023118940450201197,
+     "hand_velocity": 0.03126502319562829,
+     "wrist": 0.000633183249596668
+    },
+    "span_s": [
+     9.367,
+     12.909,
+     18.938
+    ],
+    "visible_s": [
+     9.046,
+     11.989,
+     17.408
+    ],
+    "wrist_speed_face_per_s": [
+     1.944,
+     2.35,
+     2.811
+    ],
+    "wrist_x": [
+     -1.506,
+     -1.24,
+     -1.014
+    ],
+    "wrist_y": [
+     1.673,
+     1.86,
+     2.03
+    ],
+    "wrist_z_mean": [
+     -0.57,
+     0.81
+    ]
+   },
+   "flores2m_clean": {
+    "clips": 224,
+    "face_found_share": 1.0,
+    "face_px_over_height": [
+     0.103,
+     0.123,
+     0.133
+    ],
+    "fps": [
+     30.0,
+     30.0,
+     30.0
+    ],
+    "hand_over_face": [
+     0.359,
+     0.376,
+     0.395
+    ],
+    "image_aspect": [
+     1.778,
+     1.778,
+     1.778
+    ],
+    "presence": [
+     0.938,
+     0.97,
+     0.986
+    ],
+    "seconds": [
+     12.125,
+     15.517,
+     17.408
+    ],
+    "shape_step": [
+     0.086,
+     0.104,
+     0.119
+    ],
+    "share_frames_z_gt4": {
+     "hand": 0.018643293353394173,
+     "hand_velocity": 0.029140878297078586,
+     "wrist": 0.0005416468179577594
+    },
+    "span_s": [
+     11.933,
+     15.233,
+     17.016
+    ],
+    "visible_s": [
+     11.55,
+     14.367,
+     16.642
+    ],
+    "wrist_speed_face_per_s": [
+     1.456,
+     1.895,
+     2.403
+    ],
+    "wrist_x": [
+     -1.207,
+     -1.034,
+     -0.879
+    ],
+    "wrist_y": [
+     1.583,
+     1.827,
+     2.192
+    ],
+    "wrist_z_mean": [
+     -0.25,
+     1.19
+    ]
+   },
+   "g0_fsboard_clean_reads_fine": {
+    "clips": 150,
+    "face_found_share": 1.0,
+    "face_px_over_height": [
+     0.179,
+     0.185,
+     0.193
+    ],
+    "fps": [
+     30.03,
+     30.03,
+     30.03
+    ],
+    "hand_over_face": [
+     0.449,
+     0.487,
+     0.526
+    ],
+    "image_aspect": [
+     0.562,
+     0.562,
+     0.562
+    ],
+    "presence": [
+     0.802,
+     0.881,
+     0.944
+    ],
+    "seconds": [
+     5.028,
+     6.027,
+     8.025
+    ],
+    "shape_step": [
+     0.065,
+     0.074,
+     0.104
+    ],
+    "share_frames_z_gt4": {
+     "hand": 0.0014484326155198221,
+     "hand_velocity": 0.008202334143377094,
+     "wrist": 0.0
+    },
+    "span_s": [
+     4.029,
+     5.511,
+     7.026
+    ],
+    "visible_s": [
+     3.904,
+     5.178,
+     6.893
+    ],
+    "wrist_speed_face_per_s": [
+     0.788,
+     0.946,
+     1.206
+    ],
+    "wrist_x": [
+     -1.475,
+     -1.393,
+     -1.201
+    ],
+    "wrist_y": [
+     1.039,
+     1.33,
+     1.485
+    ],
+    "wrist_z_mean": [
+     -0.73,
+     0.13
+    ]
+   },
+   "g5_asllrp_spans": {
+    "clips": 300,
+    "face_found_share": 1.0,
+    "face_px_over_height": [
+     0.117,
+     0.128,
+     0.137
+    ],
+    "fps": [
+     29.97,
+     29.97,
+     29.97
+    ],
+    "hand_over_face": [
+     0.325,
+     0.349,
+     0.373
+    ],
+    "image_aspect": [
+     1.333,
+     1.333,
+     1.778
+    ],
+    "presence": [
+     0.923,
+     1.0,
+     1.0
+    ],
+    "seconds": [
+     0.467,
+     0.634,
+     0.834
+    ],
+    "shape_step": [
+     0.134,
+     0.184,
+     0.249
+    ],
+    "share_frames_z_gt4": {
+     "hand": 0.007673154430212339,
+     "hand_velocity": 0.0461716857656953,
+     "wrist": 0.0
+    },
+    "span_s": [
+     0.467,
+     0.634,
+     0.801
+    ],
+    "visible_s": [
+     0.434,
+     0.601,
+     0.801
+    ],
+    "wrist_speed_face_per_s": [
+     1.236,
+     1.882,
+     3.0
+    ],
+    "wrist_x": [
+     -1.493,
+     -1.125,
+     -0.785
+    ],
+    "wrist_y": [
+     1.296,
+     1.522,
+     1.782
+    ],
+    "wrist_z_mean": [
+     -0.43,
+     0.66
+    ]
+   },
+   "gx_citation_clean": {
+    "clips": 93,
+    "face_found_share": 1.0,
+    "face_px_over_height": [
+     0.121,
+     0.13,
+     0.136
+    ],
+    "fps": [
+     30.0,
+     30.0,
+     30.0
+    ],
+    "hand_over_face": [
+     0.273,
+     0.32,
+     0.377
+    ],
+    "image_aspect": [
+     1.333,
+     1.333,
+     1.333
+    ],
+    "presence": [
+     0.465,
+     0.982,
+     1.0
+    ],
+    "seconds": [
+     2.2,
+     2.5,
+     2.967
+    ],
+    "shape_step": [
+     0.028,
+     0.057,
+     0.094
+    ],
+    "share_frames_z_gt4": {
+     "hand": 0.012333911097087777,
+     "hand_velocity": 0.025469161617543607,
+     "wrist": 0.0
+    },
+    "span_s": [
+     1.767,
+     2.167,
+     2.533
+    ],
+    "visible_s": [
+     1.7,
+     2.1,
+     2.5
+    ],
+    "wrist_speed_face_per_s": [
+     0.453,
+     0.67,
+     1.396
+    ],
+    "wrist_x": [
+     -1.916,
+     -0.885,
+     -0.45
+    ],
+    "wrist_y": [
+     1.412,
+     3.177,
+     4.0
+    ],
+    "wrist_z_mean": [
+     -0.33,
+     1.82
+    ]
+   },
+   "neg_aslc_train_swapped": {
+    "clips": 300,
+    "face_found_share": 1.0,
+    "face_px_over_height": [
+     0.209,
+     0.224,
+     0.24
+    ],
+    "fps": [
+     30.303,
+     30.303,
+     30.303
+    ],
+    "hand_over_face": [
+     0.361,
+     0.409,
+     0.482
+    ],
+    "image_aspect": [
+     1.333,
+     1.333,
+     1.333
+    ],
+    "presence": [
+     0.119,
+     0.245,
+     0.329
+    ],
+    "seconds": [
+     2.112,
+     2.64,
+     3.208
+    ],
+    "shape_step": [
+     0.079,
+     0.118,
+     0.175
+    ],
+    "share_frames_z_gt4": {
+     "hand": 0.023953866117678645,
+     "hand_velocity": 0.0256611176663412,
+     "wrist": 0.0
+    },
+    "span_s": [
+     0.528,
+     0.825,
+     1.221
+    ],
+    "visible_s": [
+     0.322,
+     0.627,
+     0.943
+    ],
+    "wrist_speed_face_per_s": [
+     1.816,
+     2.909,
+     3.944
+    ],
+    "wrist_x": [
+     -1.488,
+     -1.124,
+     -0.669
+    ],
+    "wrist_y": [
+     1.192,
+     1.688,
+     2.093
+    ],
+    "wrist_z_mean": [
+     -0.35,
+     0.51
+    ]
+   },
+   "neg_h2s_c02_swapped": {
+    "clips": 200,
+    "face_found_share": 1.0,
+    "face_px_over_height": [
+     0.114,
+     0.117,
+     0.121
+    ],
+    "fps": [
+     23.976,
+     24.0,
+     24.0
+    ],
+    "hand_over_face": [
+     0.334,
+     0.356,
+     0.391
+    ],
+    "image_aspect": [
+     1.778,
+     1.778,
+     1.778
+    ],
+    "presence": [
+     0.565,
+     0.684,
+     0.817
+    ],
+    "seconds": [
+     3.053,
+     5.795,
+     9.559
+    ],
+    "shape_step": [
+     0.105,
+     0.128,
+     0.152
+    ],
+    "share_frames_z_gt4": {
+     "hand": 0.025369030887392275,
+     "hand_velocity": 0.01741681528833734,
+     "wrist": 0.0003520378184536896
+    },
+    "span_s": [
+     2.781,
+     5.542,
+     9.392
+    ],
+    "visible_s": [
+     1.833,
+     3.813,
+     6.646
+    ],
+    "wrist_speed_face_per_s": [
+     1.551,
+     2.084,
+     2.562
+    ],
+    "wrist_x": [
+     -1.206,
+     -1.039,
+     -0.83
+    ],
+    "wrist_y": [
+     1.731,
+     2.035,
+     2.522
+    ],
+    "wrist_z_mean": [
+     -0.25,
+     1.12
+    ]
+   },
+   "positives_competition_swapped": {
+    "clips": 400,
+    "face_found_share": 1.0,
+    "face_px_over_height": [
+     0.139,
+     0.152,
+     0.167
+    ],
+    "fps": [
+     30.0,
+     30.0,
+     30.0
+    ],
+    "hand_over_face": [
+     0.412,
+     0.456,
+     0.499
+    ],
+    "image_aspect": [
+     0.562,
+     0.562,
+     0.562
+    ],
+    "presence": [
+     0.322,
+     0.619,
+     0.9
+    ],
+    "seconds": [
+     4.333,
+     5.633,
+     7.175
+    ],
+    "shape_step": [
+     0.108,
+     0.146,
+     0.187
+    ],
+    "share_frames_z_gt4": {
+     "hand": 0.002671587740053995,
+     "hand_velocity": 0.02125926683577028,
+     "wrist": 0.0025
+    },
+    "span_s": [
+     4.267,
+     5.567,
+     7.067
+    ],
+    "visible_s": [
+     1.692,
+     3.3,
+     5.117
+    ],
+    "wrist_speed_face_per_s": [
+     1.061,
+     1.741,
+     3.281
+    ],
+    "wrist_x": [
+     -1.554,
+     -1.327,
+     -1.137
+    ],
+    "wrist_y": [
+     1.526,
+     1.8,
+     2.016
+    ],
+    "wrist_z_mean": [
+     -0.77,
+     0.66
+    ]
+   }
+  },
+  "normaliser_wrist_mean": [
+   -0.8612745404243469,
+   1.1850053071975708
+  ],
+  "normaliser_wrist_std": [
+   0.6535520553588867,
+   0.8906956315040588
+  ]
+ },
+ "slot_choice": {
+  "TRAIN_pos": {
+   "articulation_chosen_median": 0.11,
+   "articulation_other_median": 0.0,
+   "both_visible_share": 0.009,
+   "chosen_is_higher_share": 0.757,
+   "chosen_presence": 0.532,
+   "clips": 400,
+   "clips_chosen_lower_most_frames": 2,
+   "clips_with_both": 11,
+   "other_presence": 0.017
+  },
+  "fleurs": {
+   "articulation_chosen_median": 0.087,
+   "articulation_other_median": 0.076,
+   "both_visible_share": 0.772,
+   "chosen_is_higher_share": 0.778,
+   "chosen_presence": 0.907,
+   "clips": 400,
+   "clips_chosen_lower_most_frames": 43,
+   "clips_with_both": 400,
+   "other_presence": 0.823
+  },
+  "flores2m": {
+   "articulation_chosen_median": 0.076,
+   "articulation_other_median": 0.048,
+   "both_visible_share": 0.933,
+   "chosen_is_higher_share": 0.7,
+   "chosen_presence": 0.949,
+   "clips": 224,
+   "clips_chosen_lower_most_frames": 24,
+   "clips_with_both": 224,
+   "other_presence": 0.98
+  },
+  "g5": {
+   "articulation_chosen_median": 0.112,
+   "articulation_other_median": 0.049,
+   "both_visible_share": 0.871,
+   "chosen_is_higher_share": 0.843,
+   "chosen_presence": 0.936,
+   "clips": 400,
+   "clips_chosen_lower_most_frames": 61,
+   "clips_with_both": 390,
+   "other_presence": 0.926
+  },
+  "gx": {
+   "articulation_chosen_median": 0.051,
+   "articulation_other_median": 0.023,
+   "both_visible_share": 0.581,
+   "chosen_is_higher_share": 0.545,
+   "chosen_presence": 0.801,
+   "clips": 93,
+   "clips_chosen_lower_most_frames": 22,
+   "clips_with_both": 61,
+   "other_presence": 0.631
+  }
+ },
+ "training_person_03ad_resolution_framing": {
+  "P15": {
+   "clips": 60,
+   "hand_px_median": 43.2,
+   "presence": 0.812,
+   "v2": {
+    "cer": 0.007,
+    "empty_share": 0.3,
+    "letters_per_clip": 10.2
+   },
+   "v3": {
+    "cer": 0.01,
+    "empty_share": 0.3,
+    "letters_per_clip": 10.18
+   }
+  },
+  "P30": {
+   "clips": 60,
+   "hand_px_median": 86.8,
+   "presence": 0.815,
+   "v2": {
+    "cer": 0.008,
+    "empty_share": 0.3,
+    "letters_per_clip": 10.18
+   },
+   "v3": {
+    "cer": 0.008,
+    "empty_share": 0.3,
+    "letters_per_clip": 10.18
+   }
+  },
+  "S07": {
+   "clips": 60,
+   "hand_px_median": 19.9,
+   "presence": 0.815,
+   "v2": {
+    "cer": 0.059,
+    "empty_share": 0.317,
+    "letters_per_clip": 9.8
+   },
+   "v3": {
+    "cer": 0.069,
+    "empty_share": 0.333,
+    "letters_per_clip": 9.52
+   }
+  },
+  "S15": {
+   "clips": 60,
+   "hand_px_median": 43.2,
+   "presence": 0.818,
+   "v2": {
+    "cer": 0.025,
+    "empty_share": 0.3,
+    "letters_per_clip": 10.03
+   },
+   "v3": {
+    "cer": 0.026,
+    "empty_share": 0.3,
+    "letters_per_clip": 10.02
+   }
+  },
+  "S30": {
+   "clips": 60,
+   "hand_px_median": 87.6,
+   "presence": 0.815,
+   "v2": {
+    "cer": 0.01,
+    "empty_share": 0.3,
+    "letters_per_clip": 10.17
+   },
+   "v3": {
+    "cer": 0.008,
+    "empty_share": 0.3,
+    "letters_per_clip": 10.18
+   }
+  }
+ },
+ "training_positive_transforms_v3": {
+  "T0_as_trained": {
+   "cer": 0.00823045267489712,
+   "empty_share": 0.0,
+   "letters_per_clip": 24.12
+  },
+  "T1_wrist_down_1.4fw": {
+   "cer": 0.009670781893004115,
+   "empty_share": 0.0,
+   "letters_per_clip": 24.12
+  },
+  "T2_24fps": {
+   "cer": 0.01625514403292181,
+   "empty_share": 0.0,
+   "letters_per_clip": 23.97
+  },
+  "T3a_rest_envelope_hand_visible": {
+   "cer": 0.01440329218106996,
+   "empty_share": 0.0,
+   "letters_per_clip": 24.05
+  },
+  "T3b_rest_envelope_hand_absent": {
+   "cer": 0.011934156378600824,
+   "empty_share": 0.0,
+   "letters_per_clip": 24.255
+  },
+  "T4_inside_how2sign_signing": {
+   "cer": 0.2816872427983539,
+   "empty_share": 0.2,
+   "letters_per_clip": 18.345
+  },
+  "T5_between_aslc_lexical_clips": {
+   "cer": 0.1602880658436214,
+   "empty_share": 0.14,
+   "letters_per_clip": 20.94
+  },
+  "T6_all_frames_visible_interpolated": {
+   "cer": 0.06646090534979424,
+   "empty_share": 0.0,
+   "letters_per_clip": 22.815
+  }
+ },
+ "validation_sha256": "df36f7c021345c4ade19cf3ac1ab47a34f19fb88501c37ae7fa316eb930413c0"
+}
