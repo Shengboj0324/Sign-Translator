@@ -1,0 +1,25 @@
+{
+ "dropped": {
+  "ctc_infeasible": 2305,
+  "excluded_prompt": 151,
+  "excluded_signer": 2769,
+  "hand_scarce": 12165,
+  "heldout_split_prompt": 49951,
+  "too_long": 24
+ },
+ "note": "Route A after every exclusion incl. dev/test phrases out of training (should-fix 1); the Corpus filters (empty, >768 frames at the longest stretch, CTC-infeasible at stretch 1, hand on <25% of frames) applied to the cache indexes.",
+ "usable": {
+  "dev": {
+   "persons": 7,
+   "sequences": 6355
+  },
+  "test": {
+   "persons": 11,
+   "sequences": 8619
+  },
+  "train": {
+   "persons": 76,
+   "sequences": 37826
+  }
+ }
+}

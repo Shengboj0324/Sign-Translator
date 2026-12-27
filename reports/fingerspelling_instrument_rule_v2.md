@@ -1,233 +1,295 @@
-# Instrument L1 v2 (fingerspelling recogniser): rule and read sketch
+# Instrument L1 v2 (fingerspelling recogniser): rule and read
 
-**Status: DRAFT, not declared.** Written 2026-12-26; Route A added 2026-12-27 00:29 UTC. It is written after the v1 diagnosis
-(`reports/fingerspelling_l1_v2_diagnosis.md`) and the erratum (`reports/fingerspelling_instrument_rule_erratum.md`).
+**Status: DRAFT, not declared.**
+- Written 2026-12-26.
+- Route A added 2026-12-27 00:29 UTC.
+- Revised after the independent review (blockers B1–B3, should-fix 1–8) on 2026-12-27.
 
-**Order of work:**
-1. Nothing trains until this rule is reviewed independently, its route is chosen (§1), its thresholds are fixed, and it
-   is declared with `date -u` and a SHA-256 that the job checks.
-2. No v2 model reads FLEURS-ASL-FS, G5 or the FSboard validation split before the declared `validate`.
+**Background:** the v1 diagnosis (`reports/fingerspelling_l1_v2_diagnosis.md`) and the erratum
+(`reports/fingerspelling_instrument_rule_erratum.md`).
 
-**Code (draft, on branch `fingerspelling-l1-v2-diagnosis`):**
-- `fingerspelling_features.features_v2`, `dominant_slot_v2`, `second_hand_distractor`, `hand_noise`.
-- `fsboard.require_true_layout` and `recover_released`.
-- `fingerspelling_l1.py`: config keys `features`, `joints`, `release_layout`, `no_hand_negative_p`, `hand_noise`,
-  `second_hand_p`, `crop_p` and `crop_margin`, and `data.alignments`; plus the `align` command.
-- `scripts/fingerspelling_fleurs_gate.py`.
+**Declaration.** The rule is declared by:
+1. changing the status line to `Status: DECLARED <date -u>`;
+2. filling the code pin below with `python scripts/fingerspelling_l1_v2.py code-digest`.
 
-**Draft config:** `configs/fingerspelling/l1_v2_draft.json`.
+The rule's SHA-256 is then passed to the job as `FSL2_DECLARED`. Every v2 command that starts, trains or reads checks
+three things:
+- the rule is declared;
+- its SHA-256 equals `--declared-sha`;
+- its code pin equals the digest of the files that run (`CODE_FILES` in `fingerspelling_l1_v2.py`: v2 and v1 scripts,
+  features, FSboard reader, model, both v2 configs).
+
+**Separate from v1:**
+- Rule file `reports/fingerspelling_instrument_rule_v2.md`.
+- Run prefix `training-runs/fingerspelling-l1-v2/`.
+- Command `scripts/fingerspelling_l1_v2.py`.
+- Job `runpod/fleet/fingerspelling_l1_v2.sh`.
+
+v1's declared rule can never unlock a v2 command. This is tested.
+
+Code digest: `<filled at declaration>`
+
+**Pinned data (SHA-256):**
+
+| Data | SHA-256 | R2 key or location |
+|---|---|---|
+| Route A split file `signer_map.json` | `c1d624b8d31ccced58c4bc948c3c9166ec893f6bd56bef9c4314922956bb4fb7` | `acquisition/2026-10-17-v1/asl-fingerspelling-2023-v1/v2-split-v1/` |
+| `exclude_signers.json` | `b943a6d7d448ecb7937a33d02f3dca3b446707398c2bca8fae2e83157b227602` | same |
+| `exclude_prompt_hashes.json` | `bbc87d8e28b468747ec638536b42d3afcee9460d719f23cef81730b06ef194d1` | same |
+| `heldout_persons.json` | `2c2de3a0597e1642efcc004a6b56ed065dd0271ea96dc6ea606e83baa4fe9522` | same |
+| `identity.json` (the R2 copy) | `cbf99016eddb182987d015d15fab66f2f0a4a761b1dec013096813f672e7c964` | same |
+| FLEURS gate set | `614156047dea674391a3c58b72a94b93e3c82d8814bd2c0c8ea8e172e7cd0162` | `acquisition/2026-10-17-v1/fleurs-asl-v1/derived/fingerspelling-gate-v1/sentences.npz` |
+| G5 set | `85c311eb92d33ca2479bc25f5a3739a33382a864f1ed38b93f5a04ff37d677dd` | the v1 key |
+
+The job fetches the split files and checks each SHA before anything reads them (`fetch-split`). `validate` checks the
+two gate sets' SHAs before reading them.
+
+**Order of work (job `runpod/fleet/fingerspelling_l1_v2.sh`):**
+1. The rule SHA and code pin are checked.
+2. Split files are fetched and checked.
+3. Smoke on two `aslfs2023` cache files, CPU then GPU.
+4. The start marker (write-once; rule SHA, code digest, config SHA).
+5. Training, which records the split SHAs, rule SHA and code digest in the manifest.
+6. Separately, once: `validate`.
+
+**What stays unread until `validate`:** FLEURS-ASL-FS, G5, the FSboard validation split (Route B) and Route A's test
+persons. Nothing is reselected after any read.
 
 ## 1. Route: **A is the intended route**; B is a documented fallback
 
-**Route A is available** (2026-12-26). The owner accepted the Kaggle `asl-fingerspelling` competition rules.
-- **Licence:** the competition data is CC BY 4.0. The rules forbid redistributing the raw data, so it stays private in
-  R2 and is never published. Google is attributed.
-- **Data:** all 121 files (68 `train_landmarks` and 53 `supplemental_landmarks`, 189 GB of parquet).
-  - Converted on the Mac by `scripts/asl_fingerspelling_2023.py convert` to **120,165 sequences and 19.85M frames**,
-    in a 3.77 GB private cache:
-    `acquisition/2026-10-17-v1/asl-fingerspelling-2023-v1/cache-v1/aslfs2023/train/` (121 files).
-  - **Every file passed the true-layout guard** (`require_true_layout` refuses FSboard's shifted layout).
-- **Canvas:** the data has no image size or timestamps. Nominal 1080×1920 at 30 fps (FSboard's 9:16 capture; v2's
-  features depend only on aspect).
+**Route A data.**
+- **Source:** the Kaggle `asl-fingerspelling` competition landmarks. The owner accepted its rules. Its data is CC BY
+  4.0; the raw data is not redistributed; Google is attributed.
+- **Conversion:** all 121 files (189 GB) → 120,165 sequences, 19.85M frames, in a private cache under
+  `acquisition/2026-10-17-v1/asl-fingerspelling-2023-v1/cache-v1/aslfs2023/train/`.
+- **Layout:** every file passed the true-layout guard.
+- **Canvas:** nominal 1080×1920 at 30 fps. The basis:
+  - FSboard's capture sizes (1836×3264, 1512×2688, 1080×1920) are all 9:16.
+  - The competition coordinates are image-normalised.
+  - v2's features depend only on aspect.
+  - FSboard clips at 23.9 fps exist; speed augmentation (0.45–1.3) covers them.
 
-| | Route A: correctly laid-out landmarks (intended) | Route B: FSboard release, recovered (fallback only) |
+| | Route A (intended): `configs/fingerspelling/l1_v2_draft.json` | Route B (fallback only): `configs/fingerspelling/l1_v2b_draft.json` |
 |---|---|---|
-| Training data | Competition landmarks, `features: v2`, `joints: 21`, `release_layout: refuse`, `person_keys: global`, the split files of §1.2 | FSboard train signers' released landmarks, recovered to hand joints 0–6 and pose 0–8 (`release_layout: recover`, `joints: 7`) |
+| Training data | Competition landmarks, 21 joints, `release_layout: refuse`, `person_keys: global`, the split files (§1.2) | FSboard train persons' release, recovered to hand joints 0–6 and pose 0–8 (`release_layout: recover`, `joints: 7`); a mixed layout (0.01 < shifted share ≤ 0.99) is refused |
 | Joints read | 21 | 7 in **every** source |
-| In-domain test | **A person-disjoint hashed 10% of mapped persons** (`test_salt` `aslfs2023-test-v1:`): 11 persons, 10,293 sequences (§1.2). | **FSboard `validation` split** (unopened to date) |
-| FSboard validation split | **Not readable by Route A.** It exists only in the defective layout, FSboard ships no validation videos, and **no competition participant is a validation or test person** (§1.2). The coordinator's choice (validation as v2's in-domain test) therefore holds for Route B only. **Open decision for the coordinator.** | In-domain test |
-| Letters it may grade | All 26, subject to G2 | Only the restricted list of §1.1, subject to G2 |
+| In-domain test | The hashed test persons inside the competition cache (`test_salt` `aslfs2023-test-v1:`, fraction 0.10), read by `validate` from the training cache | FSboard `validation` split (unopened; first read by `validate`) |
+| FSboard validation split | Not readable: it exists only in the defective layout, there are no validation videos, and no competition participant is a validation or test person (§1.2) | In-domain test |
+| Letters it may grade | All 26, subject to G2 | Only §1.1's list, subject to G2 |
 
-**The FSboard `test` split is retired.** It is never read again, by either route.
+**The FSboard `test` split is retired**, for both routes.
 
-### 1.2 Route A identity, exclusions and splits (measured; `reports/asl_fingerspelling_2023_identity.json`, `reports/asl_fingerspelling_2023_route_a_split.json`)
+### 1.1 Route B's restricted letter list (derived from the joints the code reads: 0–6)
 
-**Signer ids are global.** FSboard's metadata holds 147 distinct signer ids across both studies, which equals the
-paper's 147 signers. A person is therefore keyed `fsboard:<id>` (see the erratum).
+**What Route B reads.**
+- Joints 0–6: the wrist; thumb CMC, MCP, IP and tip; index MCP and PIP.
+- From these it sees:
+  - the whole thumb;
+  - the direction of the index finger's **proximal segment** only;
+  - in-plane hand orientation (wrist to index MCP);
+  - wrist motion.
+- It does **not** see the index DIP or tip, or the middle, ring or little fingers.
 
-**Identity method.**
-- **Phrase plus span from metadata fails.** FSboard reuses phrases across signers; every participant "matched" dozens
-  of signers.
-- **What works:** the same phrase **and** near-identical hand landmarks.
-  - Landmarks used: wrist, thumb tip and index MCP x/y, which survive FSboard's defect.
-  - Quantisation: 0.01, on two shifted grids.
-  - Compared against every FSboard **train-file** recording (126,203). No exact value matches: the two releases differ
-    slightly.
-- **A participant is mapped** when one FSboard id holds ≥ 10 matched sequences and ≥ 5× the runner-up.
-- **Result:** **114 of 117 participants map one-to-one to 114 distinct FSboard train/dev persons** (118,580
-  sequences). No two participants share a person.
+**The rule for the list.** A letter is eligible only if its manual-alphabet form differs from **every** other letter in
+those cues. Route B can never catch an error in an unseen finger, so its grade covers the thumb, index proximal segment,
+orientation and motion only.
 
-**No validation or test person is in the competition data.**
-- FSboard validation and test ids never occur in either study's train split (0 overlap), so a mapped participant cannot
-  be one.
-- The 3 unmapped participants (47: 860 sequences, 92: 716, 159: 9) are **excluded** conservatively.
-  - Their unique-phrase evidence points to train persons (92 → e2ca, 159 → b16e).
-  - For 47 there is no evidence anywhere, including validation and test metadata.
-
-**Phrase leakage.**
-- FSboard's validation and test phrases (18,549 distinct) never occur in its train split.
-- But **164 competition sequences** spell a validation-or-test-only phrase. They come from train persons, never from a
-  held-out person.
-- Their prompts are excluded by hash (`exclude_prompt_hashes`) so the seen/unseen check (5(c)) stays clean.
-
-**Parity person.** `fsboard:0ba8` (competition participant 241), the signer of the 281 extractor-check videos, is
-excluded from training, so G0 and the 5(e) check read an unseen person.
-
-**Split counts (sequences / persons):**
-
-| Split | Sequences | Persons | Note |
-|---|---|---|---|
-| Train | 98,339 | 95 | |
-| Dev | 8,613 | 7 | L1's dev hash, on the person |
-| **Test** | **10,293** | **11** | |
-| Excluded, signer | 2,769 | 4 | 3 unmapped plus 0ba8 |
-| Excluded, prompt | 151 | — | |
-
-**Split files** (written once): `acquisition/2026-10-17-v1/asl-fingerspelling-2023-v1/v2-split-v1/`, holding
-`signer_map.json`, `exclude_signers.json`, `exclude_prompt_hashes.json`, `heldout_persons.json` (30 FSboard
-validation and test persons, checked disjoint from the map) and `identity.json`.
-
-**`train` refuses to start** if any training person is in `heldout_persons`. The check reuses the existing
-`check_signer_disjoint`.
-
-### 1.1 Route B's restricted letter list (declared; derivation)
-
-**What Route B sees.** From joints 0–6 (plus index DIP x, y), Route B sees four things:
-- the thumb's whole chain;
-- the index finger's MCP and PIP, which give its proximal segment's direction and flexion; the DIP gives an
-  approximate middle-segment position;
-- in-plane hand orientation (wrist to index MCP);
-- wrist and index motion over time.
-
-It never sees the middle, ring or pinky finger.
-
-**The rule for the list.** A letter is **eligible** only if its ASL manual-alphabet form is told apart from **every**
-other letter by those four cues.
-
-**What the list cannot do.** Route B cannot detect errors in the middle, ring or little finger of any letter. Its grade
-for an eligible letter covers thumb, index, orientation and motion only. Those three fingers are left to the human
-layer for all letters.
-
-| Letter | Thumb / index / orientation / motion (unique?) | Nearest letter that differs only in unseen fingers | Eligible |
-|---|---|---|---|
-| A | Thumb up along the side of the curled index; index curled | S (thumb across the front), T and E: differ by thumb position, which is seen | **yes** |
-| C | Index curved and open; thumb opposed with a gap | O (index–thumb touch; gap seen) | **yes** |
-| G | Index pointing sideways; thumb extended parallel | H (thumb folded: seen) | **yes** |
-| H | Index sideways; thumb folded | U (same shape, pointing up: orientation seen); G (thumb seen) | **yes** |
-| K | Index up; thumb tip raised between index and middle, at the index PIP | V (thumb folded; seen) | **yes** |
-| L | Index up; thumb abducted out | none | **yes** |
-| P | K's shape pointing down/forward (orientation seen) | Q (thumb parallel to the index; seen) | **yes** |
-| Q | G's shape pointing down | P (seen) | **yes** |
-| X | Index hooked (MCP extended, PIP and DIP flexed) | none (unique index state) | **yes** |
-| Z | Index extended, tracing a Z (wrist and index motion) | D (static); motion seen | **yes** |
-| D | Index up; thumb tip meets the curled middle finger in front of the palm | B, U, V, W, R: index up and thumb folded across. The difference is the thumb tip's depth and position, which is small. | **conditional**: graded only if G2 holds **and** D–{B, U, V, W} confusions on the in-domain test are ≤ 0.05 |
-| B, U, V, W, R | Index up, thumb folded across the palm | Each other: they differ only in middle, ring and pinky (R: middle crossed over index) | no |
-| I, S | Fist, thumb across the fingers | Each other: pinky up or not | no |
-| J | I plus motion | S plus the same motion, if the pinky is wrong | no |
-| Y | Index curled, thumb abducted | Defined by the pinky; an A-like fist with the thumb out would pass | no |
-| E, M, N, T | Index curled; thumb tucked under or between fingers | Each other: the thumb tip's position relative to the **middle and ring** fingers, which are not seen | no |
-| F, O | Index and thumb touch in a circle | Each other: the other three fingers extended (F) or curved (O) | no |
-
-**Route B's list: A, C, G, H, K, L, P, Q, X, Z, plus D conditionally.** That is 10 or 11 letters.
-- Route B's G2 requires at least 8 of the 10 to be graded.
-- Route B reports every other letter as "not graded by L1 v2-B".
-- Near-miss sets are restricted to pairs inside the list: G/Q, P/K, H/G, A/X, C/X.
-
-## 2. Gates before L1 v2 may grade
-
-**How figures are computed:** corpus CER; 95% percentile intervals from 2,000 bootstrap draws. In-domain tests
-resample signers; FLEURS resamples sentences and reports signers.
-
-| Gate | Measure | Threshold (proposal) |
+| Letter | Seen cues (unique?) | Eligible |
 |---|---|---|
-| **G0 data layout and parity** (before training) | (i) Training landmarks: `release_layout_share`. Route A: passed on all 121 files. (ii) Feature parity on the 281 videos of person `fsboard:0ba8`, excluded from Route A training: training-source landmarks (Route A: participant 241's sequences of the same recordings, matched as in §1.2; Route B: recovered release) against our extraction, frame-aligned, per-joint 2D median error in hand units. | (i) ≤ 0.01 (Route A) or recovered (Route B). (ii) Median ≤ 0.06 and p90 ≤ 0.15. Measured for joints 1–6 against the release: 0.021–0.039. Route A's 21-joint parity is still to be measured. |
-| G1 in domain | Letters-only CER, upper bound, on the route's in-domain test (§1) | ≤ 0.25 |
+| A | Thumb up along the side of a curled index | **yes** |
+| G | Index proximal segment sideways; thumb extended parallel | **yes** |
+| H | Index sideways; thumb folded (vs G: thumb; vs U: orientation) | **yes** |
+| K | Index up; thumb tip raised to the index PIP (vs V and U: thumb folded) | **yes** |
+| L | Index up; thumb abducted | **yes** |
+| P | K's thumb, pointing down (vs Q: thumb) | **yes** |
+| Q | G's thumb, pointing down | **yes** |
+| Z | Index extended, tracing a Z with the wrist (vs D: motion) | **yes** |
+| D | Index up; thumb tip in front of the palm (vs B, U, V, W: thumb depth only, small) | **conditional**: graded only if G2 holds **and** its confusions with B, U, V and W on the in-domain test are ≤ 0.05 |
+| **X** | Hooked index: needs PIP and DIP flexion, and DIP and tip are not read | **no** (removed in this revision) |
+| **C, O** | Index–thumb gap: needs the index tip, which is not read | **no** (removed in this revision) |
+| B, U, V, W, R; I, S, J, Y; E, M, N, T; F | Differ only in unseen fingers (see the derivation in the diagnosis) | no |
+
+**Route B's list is A, G, H, K, L, P, Q, Z, plus D conditionally.** G2 needs ≥ 6 of the 8. Near-miss sets are G/Q,
+P/K, H/G and A/Z.
+
+### 1.2 Route A identity, exclusions and splits (`reports/asl_fingerspelling_2023_identity.json`, `…_route_a_split.json`, `…_route_a_counts_v2.json`)
+
+**Persons.** FSboard signer ids are global: 147 ids = 147 signers. A person is keyed `fsboard:<id>`.
+
+**Identity.**
+- **Method:** phrase **and** near-identical hand landmarks (wrist, thumb tip, index MCP; 0.01 grid, two shifted grids),
+  compared against all 126,203 FSboard train-file recordings.
+- **Mapped:** 114 of 117 participants, one-to-one, to train/dev persons.
+- **No participant is an FSboard validation or test person.** Those ids never occur in FSboard's training splits.
+
+**Exclusions** (by the split files, mechanically, and asserted on the entries in `Corpus`):
+- The 3 unmapped participants (47, 92, 159).
+- The parity person `fsboard:0ba8` (participant 241, the 281 extractor-check videos).
+- Prompts that FSboard uses only in validation or test (by hash; 151 sequences).
+- **Every dev and test phrase is excluded from training** by hash (decision on should-fix 1). Before this rule, 68.7% of
+  dev and 73.0% of test sequences had a phrase that also occurs in training.
+
+**Route A requirements.** Route A **requires** `test_salt` and `test_fraction`, the split files, the parity person in
+the exclusions, `person_keys: global` and `exclude_heldout_split_prompts: true`. A missing one is a hard error.
+`Corpus` asserts that no train or dev entry belongs to:
+- a test person;
+- an excluded or parity person;
+- an unmapped participant.
+
+Mutation tests M2 (no test hash), M3 (no prompt exclusion), M9 (no parity person), and the dev/test-phrase and
+fixed-split mutations, all fail the suite.
+
+**Gate sets.** Corpora with a fixed split (FLEURS, G5) apply neither the exclusions nor the test hash; those govern the
+training source only.
+
+**Usable counts after every exclusion and the clip filters** (empty; > 768 frames at the longest stretch;
+CTC-infeasible at the clip's own speed; hand on < 25% of frames):
+
+| Split | Sequences | Persons |
+|---|---|---|
+| Train | **37,826** | 76 |
+| Dev | 6,355 | 7 |
+| Test | 8,619 | 11 |
+
+**Dropped:**
+
+| Reason | Sequences |
+|---|---|
+| Dev/test phrases | 49,951 |
+| Hand-scarce | 12,165 |
+| Excluded signers | 2,769 |
+| CTC-infeasible | 2,305 |
+| FSboard held-out prompts | 151 |
+| Too long | 24 |
+
+**The phrase exclusion costs 57% of the training sequences.** The coordinator chose it, and it is disclosed here.
+
+## 2. Gates before L1 v2 may grade (all applied by `fingerspelling_l1_v2.gates_v2`; thresholds in `GATES_V2`, equal to this table)
+
+**How figures are computed:**
+- Corpus CER; 95% percentile intervals from 2,000 bootstrap draws.
+- In-domain tests resample persons; FLEURS resamples sentences.
+- Inputs longer than 768 frames are read **windowed** (§3).
+
+| Gate | Measure | Threshold |
+|---|---|---|
+| G0 data (before training) | (i) Training-source layout: `release_layout_share`. (ii) Landmark parity on the parity person's videos: training-source copies of the same recordings (Route A: participant 241's sequences, paired by unique phrase, aligned by the best integer offset ≤ 60 frames, ≥ 30 overlapping frames; a copy under half our clip is not paired) against our extraction. Metric: per-joint 2D median, hand units (wrist to index MCP). (`g0-parity`) | (i) Route A ≤ 0.01 (passed on all 121 files); Route B recovered, mixed refused. (ii) Median ≤ 0.06 and p90 ≤ 0.15. Stored once at `training-runs/fingerspelling-l1-v2/prerequisites/g0-parity.json`; **`start` refuses unless it exists with `passed: true`**. **Preview: fails (0.144 / 0.41); see §6.** |
+| G1 in domain | Letters-only CER, upper bound, on the route's in-domain test | ≤ 0.25. Also **reported on the fully phrase-unseen subset** (test prompts never in training; for Route A this is all of them by construction). |
 | G1b | All-character CER, upper bound | ≤ 0.30 (report) |
-| G2 per-letter reliability | Count ≥ 50, recall ≥ 0.80, precision ≥ 0.80 | Route A: ≥ 20 of 26 graded. Route B: ≥ 8 of its 10 listed letters. |
-| **G3a no hand** | Both hand slots removed | Letters per clip ≤ 0.5 and CER ≥ 0.95 |
-| **G3a′ constant input** (new) | Hands **and** pose removed | Letters per clip ≤ 0.2. v1 gave 1.85 on dev. |
+| G2 per-letter reliability | Count ≥ 50, recall ≥ 0.80, precision ≥ 0.80 | Route A: ≥ 20 of 26 graded. Route B: ≥ 6 of its 8. |
+| G3a no hand (structural) | Both hand slots removed | Letters per clip ≤ 0.5 and CER ≥ 0.95 |
+| G3a′ constant input (structural) | Hands **and** pose removed | Letters per clip ≤ 0.2 |
 | G3b still | Every frame = the middle hand frame | CER ≥ 0.85 |
 | G3c shuffled | Random frame order | CER ≥ 0.80 and ≥ chance − 0.10 |
-| **G3e second hand** (new) | `second_hand_distractor` added to clips with one hand; also raised above the spelling hand | CER rise ≤ 0.05; slot choice correct on ≥ 0.98 of clips |
+| G3e second hand | `distractor` and `distractor_raised` (a still hand in the other slot, detected when the spelling hand is; raised: held above it) | CER ≤ in-domain CER + 0.05 for both |
+| **G3f rest hand (never trained)** | A present but resting spelling hand: the clip's mean shape, held low and still | Letters per clip ≤ 0.5 |
+| **G3g frozen shape (never trained)** | The clip's real wrist path with the handshape frozen to its median | Letters emitted ≤ 0.25 × reference letters |
 | G4 slow rate | As v1 (2.4 letters/s, stretch ≥ 1.25, ≥ 100 clips) | Rise ≤ 0.10 |
-| **G4b fast rate** (new) | Stretch 0.5 (2× faster, about G5 and FLEURS speed) | Rise ≤ 0.10. v1 rose 0.032 → 0.064 on dev. |
-| **G4c word cuts** (new; report) | Single-word crops cut at the model's own CTC peaks + 3 frames | Report. v1 gave 0.19 on dev. Circular as a gate, so report only. |
-| **G5F FLEURS-ASL-FS** (primary cross-domain, §3) | Term CER upper bound (sentences resampled); chance term CER; false-alarm letters/s | Term CER hi ≤ G1 hi + 0.20 **and** ≤ chance − 0.40; false alarms ≤ 0.5 letters/s. All pooled over 5 interpreters, and no interpreter's term CER above 0.60. |
-| G5 ASLLRP (secondary, disclosed) | As v1: letters-only CER, spans resampled | Hi ≤ G1 hi + 0.15 (report and gate). **Disclosure:** read once by v1 (on the defective layout); its pooled landmark statistics shaped v2's speed, cut and second-hand measures. |
-| 5(e) extractor check | v2 CER on the 281 clips of `fsboard:0ba8` (excluded from training): training-source landmarks against our extraction | Gap ≤ 0.05. Route A: the competition copies of those recordings, if present (participant 241, matched by phrase and landmarks), else our extraction against itself is not a check, and G0 (ii) carries it. Route B: the recovered release. |
-| G6 render parity | As v1 | As v1 |
-| G7 invariance | Unit tests: mirror with and without label swap, left-handed signer, canvas, scale, recovered release = true points on the 7 joints, distractor | Pass |
+| G4b fast rate | Stretch 0.5 (2× faster) | CER ≤ in-domain CER + 0.10 |
+| G4c word cuts | Single words cut at the model's own CTC peaks + 3 frames | Report only |
+| **G5F FLEURS-ASL-FS** (primary; §3) | Term CER (letters only), sentences resampled; chance; false alarms; per interpreter | Upper bound ≤ G1 hi + 0.20 **and** ≤ chance − 0.40. False alarms ≤ 0.10 letters/s on the 476 sentences without fingerspelling, **and** ≤ 25% of them with any letter. Every interpreter's term CER ≤ that interpreter's chance − 0.30. ≥ 5,000 letters scored. |
+| G5 ASLLRP (secondary, disclosed) | Letters-only CER, spans resampled | Upper bound ≤ G1 hi + 0.15. **Disclosure:** v1 read it once on the defective layout; its pooled statistics shaped v2's speed, cut and second-hand design. |
+| 5(e) extractor check | `prerequisites/extractor-check.json` under the **v2** run: v2's CER on the 281 `0ba8` clips, training-source landmarks against our extraction | \|gap\| ≤ 0.05; a missing file fails |
+| G6 render parity, G7 invariance | As v1; G7 includes the v2 tests (mirror, label swap, left-handed, canvas, recovered = true on 7 joints, second hand at 0.5/0.7/0.79 presence) | Pass |
 
-**Rules:**
-- If any gate fails, L1 v2 does not grade. The fix is a new version and a new declaration, never a changed threshold.
-- Nothing is reselected on FLEURS, G5 or the in-domain test.
+**About G3a and G3a′.** Both are byte-identical to the no-hand negatives v2 trains on. They are kept as declared
+structural checks. G3f and G3g are the controls the model never trains on.
 
-## 3. G5F: FLEURS-ASL-FS gate set
+**If any gate fails, L1 v2 does not grade.** Thresholds are never changed after a read.
 
-**Source.** Kaggle `googleai/fleurs-asl`: CC BY-SA 4.0, **evaluation only**, never trained on or used to choose a
-checkpoint. It has 1,749 sentence videos by 5 Certified Deaf Interpreters. `fs_terms` lists the fingerspelled terms in
-order, with no times.
+## 3. G5F: FLEURS-ASL-FS (evaluation only; never trained on, never used for selection)
 
-**Built by** `scripts/fingerspelling_fleurs_gate.py`:
-- Holistic runs on each whole document video at 30 fps (stride 2 of 60), through our extractor.
-- Each sentence is cut from its start to its end time.
-- The set is written once to the private key `acquisition/2026-10-17-v1/fleurs-asl-v1/derived/fingerspelling-gate-v1/sentences.npz`.
-- Counts are in `reports/fingerspelling_fleurs_gate_summary.json`.
+**Set:** Kaggle `googleai/fleurs-asl`, CC BY-SA 4.0. Built by `scripts/fingerspelling_fleurs_gate.py`; counts in
+`reports/fingerspelling_fleurs_gate_summary.json`.
+- 1,749 sentences: 1,273 with fingerspelling, 476 without.
+- 2,818 terms of 2+ letters, 19,322 letters.
+- 5 interpreters, 7.3 h, read at 30 fps.
 
-**The read**, once, after declaration:
-- v2 reads every sentence whole. The canonical frame applies as usual, with the spelling hand chosen per sentence.
-- **Term CER:** for each term of 2+ letters (letters only), the minimum edit distance to any substring of the reading's
-  letters, summed over terms and divided by the terms' letters.
-- **Chance:** the same, with each sentence's terms scored against the reading of another sentence (a fixed
-  derangement) of the **same interpreter**.
+**Read:** every sentence, whole, including the 476 without fingerspelling. Nothing is filtered (`keep_all`), and
+neither the training exclusions nor the test hash apply.
+
+**Windowed read for inputs over 768 frames:**
+- Windows of **600 frames every 450**.
+- Each frame's log-probabilities come from the window whose centre is nearest, so each 150-frame overlap is cut at its
+  middle.
+- One greedy CTC path over the stitched frames.
+- A per-frame model gives exactly the one-pass result (tested).
+
+**Scoring:**
+- **Letters only.** Digits, spaces and punctuation are dropped from both references and readings.
+- **Term CER:** each term of 2+ letters against the best-matching substring of the sentence's reading (free start and
+  end), summed over terms and divided by the terms' letters.
+- **Chance:** the same terms scored against the reading of another sentence by the **same interpreter** from a
+  **different document**. The pairing is deterministic: the next such sentence in (interpreter, document, id) order.
 - **Sequence CER** (report): the concatenated terms against all of the reading's letters.
-- **False alarms:** letters per second on the 476 sentences without fs terms (lexical signing).
-- **Per interpreter:** term CER and false alarms.
+- **False alarms:** letters per second over the 476 sentences without fingerspelling, and the share of them with any
+  letter.
 
-**Training implication** (declared with the route): v2 adds no-hand negatives. Whether lexical-sign negatives
-(isolated-sign clips with an empty target, from sources licensed for recognition) are added is decided **before** the
-FLEURS read and declared. They are never chosen after seeing it.
+**Disclosure:** whether FLEURS's 5 interpreters overlap FSboard or competition signers is **unknown**. The datasets
+publish no identities, and none is inferred.
 
-## 4. Training run (declared before it starts; draft values)
+## 4. Training run (one stage; draft values)
 
-**Stage 1:** the draft config.
-- Features v2; 21 joints (A) or 7 (B).
-- Stretch 0.45–1.3; hand noise up to 0.05 hand units (calibrated: resolution costs about 0.02).
-- No-hand negatives 0.05; second-hand distractor 0.1.
-- Conformer and CTC as v1; dev = hashed 8% of persons (L1's dev salt on `fsboard:<id>`), in both routes.
+**Configuration:**
+- Route A config (Route B: its config).
+- Features v2 (face-referenced, no arm features, every feature 0 without the hand). Slot choice is **articulation
+  first** when both hands are present on ≥ 10% of frames, then presence, then height.
+- Augmentation:
+  - stretch 0.45–1.3; a speed-up too fast for CTC falls back to the clip's own speed;
+  - hand noise ≤ 0.05 hand units (calibrated: resolution costs about 0.02);
+  - no-hand negatives 0.05 with empty targets;
+  - a second-hand distractor at 0.1 (detected exactly when the spelling hand is);
+  - v1's similarity transform and hand-drop spans.
+- Conformer and CTC as v1.
+- Dev: L1's dev hash on the person. Checkpoint: the dev-best epoch.
 
-**Stage 2:**
-- `align` writes CTC peaks of the stage-1 best checkpoint on **train-split** clips read exactly.
-- Training continues from stage 1 with `crop_p` 0.3 and `crop_margin` 5: word-length crops between neighbouring
-  peaks.
-- The checkpoint is the stage-2 dev-best.
+**The word-crop stage is dropped from v2** (decision on should-fix 7). Its code is out of the training path; word cuts
+are G4c, report only.
 
 **Cost** (one L40S at $1.09/h):
 
 | Item | Cost |
 |---|---|
-| Stage 1, ≤ 5 h | ≤ $5.5 |
-| Align | about 0.3 h |
-| Stage 2, about 2 h | about $2.2 |
-| Validate plus all controls plus FLEURS and G5 reads | about 1 h, $1.1 |
-| Route A conversion | Done on the Mac, $0 |
-| **Total** | **about $8–10** |
+| Train, ≤ 5 h | ≤ $5.5 |
+| Validate, about 1.5 h (FLEURS windowed) | about $1.6 |
+| Conversion, identity and FLEURS build | done on the Mac, $0 |
+| **Total** | **≤ about $7.6** |
 
 ## 5. Anti-favourability controls
 
 As v1 §5, with these corrections:
-- **5(d):** the degrade target is FSboard's true hand size, measured on the route's own training landmarks (Route A).
-  Route B uses 684 px from the dev videos, one signer; that limit is disclosed.
-- **5(e):** see G0 and the extractor check above.
-- **Route B also adds a control:** a render with each excluded finger (middle, ring, pinky) set to a wrong
-  articulation must read **the same** as the authored render. This documents the blindness rather than hiding it.
+- **5(d):** the degrade target is the true hand size, measured on Route A's training landmarks before declaration (or
+  684 px, one signer, for Route B; disclosed).
+- **5(e):** stored under the v2 run.
+- **Route B:** a render with each unseen finger (middle, ring, little) set wrong must read **the same** as the authored
+  render. This documents its blindness.
 
 ## 6. Doubts
 
-- **Route A's canvas is nominal.** It is 1080×1920 at 30 fps; FSboard clips at 23.9 fps exist, and speed augmentation
-  covers that. The raw parquet mirror in R2 is not made: 189 GB over a ~1.6 MB/s uplink is about 33 h (coordinator's
-  call). The private cache plus the raw metadata CSV/JSON are in R2.
-- **Route B hides three fingers by design.** Its grade is partial by construction.
-- **FLEURS scoring is sentence-level** with substring matching. Chance is generous, hence the chance-relative bound.
-  Its interpreters' signing is natural-speed (about G5's rate).
-- **One dev signer** carries the extractor check and parity (the only dev signer with released videos).
+- **Route A's G0 fails in preview** (`reports/fingerspelling_l1_v2_g0_parity_preview.json`; data only, no model).
+  - **Setup:** the parity person's dev videos, through our extractor, against participant 241's competition copies of
+    the same recordings.
+    - 243 candidate pairs by unique phrase.
+    - 134 not paired: the competition copy is under half our clip (re-cut or another take), or the overlap is under
+      30 frames.
+    - 109 paired; the best integer offset has a median of 6 frames, and offsets up to about 30 were seen.
+  - **Result:** per-joint median **0.144** hand units, p90 **0.41**, against the bounds 0.06 and 0.15.
+    - In v1's units (joints 1–6, wrist to middle MCP): 0.10–0.23.
+    - The FSboard release against ours, with exact timestamps, gave 0.02–0.04.
+  - **What it is not:**
+    - Not a mirror (mirroring raises the error).
+    - Not a fixed canvas transform (per-axis affine fits vary by clip: y scale 0.97–1.10).
+    - Not frame timing alone (choosing the best frame within ±3 per frame still leaves 0.11–0.15).
+  - **What it is:** the competition landmarks come from an extraction that differs from ours more than FSboard's
+    release does.
+  - **Consequence:** under this rule, Route A cannot pass G0, so `start` refuses (implemented and tested).
+  - **The coordinator decides:** keep the bound and stop Route A, redefine G0 for untimestamped sources, or narrow the
+    gap (e.g. noise augmentation sized to the measured difference, with G0 then judged on the features). That decision
+    must come before any declaration.
+
+- **Data loss.** The phrase exclusion leaves 37,826 training sequences (76 persons), against v1's 112,937. Route A's
+  in-domain CER may rise.
+- **FLEURS scoring** is sentence-level with substring matching, so chance is generous. Hence the chance-relative bounds
+  and the cross-document chance.
+- **One parity signer** carries G0 and 5(e).
+- **Route B is partial by construction.**

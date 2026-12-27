@@ -160,10 +160,12 @@ def test_route_a_entry_assertions_catch_leaks(tmp_path):
 def test_fixed_split_corpora_skip_training_rules_and_keep_everything(tmp_path):
     _, d = route_a_setup(tmp_path)
     long = synthetic_clip(1, 900, prompt="", signer="3", study="fleurs")
-    short = synthetic_clip(2, 30, prompt="phrase 3\tkyoto", signer="0ba8", study="fleurs")
-    gate = FSB.pack_clips([long, short], "fleurs-gate.arrow-00000-of-00001", "x")
+    excluded_prompt = synthetic_clip(2, 30, prompt="phrase 3", signer="5", study="fleurs")         # an excluded prompt hash
+    excluded_signer = synthetic_clip(3, 30, prompt="kyoto", signer="101", study="aslfs2023")      # an excluded signer key
+    gate = FSB.pack_clips([long, excluded_prompt, excluded_signer], "fleurs-gate.arrow-00000-of-00001", "x")
     fl = L1.Corpus([gate], {"gate"}, d, fixed_split="gate", keep_all=True)
-    assert len(fl.entries) == 2 and fl.dropped["excluded_prompt"] == 0 and fl.dropped["excluded_signer"] == 0
+    assert len(fl.entries) == 3 and fl.dropped["excluded_prompt"] == 0 and fl.dropped["excluded_signer"] == 0
+    assert {e.split for e in fl.entries} == {"gate"}
     assert len(fl.features(fl.entries[0])) == 900                    # not cut at max_frames
 
 
@@ -308,3 +310,36 @@ def test_v2_job_checks_split_and_rule_before_training():
     assert "run_in \"$STEP_TIMEOUT\" align" not in job and "crop_p" not in job      # no word-crop stage
     pre_train = job[:job.index("fetch-split --out-dir")]
     assert "code-digest" in pre_train and "sha256sum reports/fingerspelling_instrument_rule_v2.md" in pre_train
+
+
+class FakeStore:
+    def __init__(self, objects=None):
+        self.objects = dict(objects or {})
+
+    def exists(self, key):
+        return key in self.objects
+
+    def get(self, key):
+        return self.objects[key]
+
+
+def test_start_requires_a_passed_g0(monkeypatch, tmp_path):
+    import argparse
+    monkeypatch.setattr(V2, "declared_rule", lambda **kw: "f" * 64)
+    args = argparse.Namespace(config=str(ROOT / "configs/fingerspelling/l1_v2_draft.json"), run="r", declared_sha="f" * 64)
+    monkeypatch.setattr(V2.L1, "r2_store", lambda: FakeStore())
+    with pytest.raises(SystemExit, match="G0"):
+        V2.cmd_start(args)
+    monkeypatch.setattr(V2.L1, "r2_store", lambda: FakeStore({V2.G0_KEY: json.dumps(dict(passed=False)).encode()}))
+    with pytest.raises(SystemExit, match="G0"):
+        V2.cmd_start(args)
+
+
+def test_parity_alignment_finds_the_offset_and_refuses_short_sources():
+    rng = np.random.default_rng(5)
+    p, l, r = normalise(*face_scene(seed=16, frames=120), other_present=False)
+    ours = (p, l, r, None, W, H)
+    src = (p[7:], l[7:], r[7:] + rng.normal(0, 1e-4, size=r[7:].shape).astype(np.float32), None, W, H)
+    out = V2.aligned_joint_error(ours, src)
+    assert out["shift"] == 7 and max(out["joint_error"]) < 0.01
+    assert V2.aligned_joint_error(ours, (p[:40], l[:40], r[:40], None, W, H)) is None

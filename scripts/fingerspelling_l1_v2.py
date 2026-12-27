@@ -164,6 +164,8 @@ def cmd_smoke(args) -> int:
 def cmd_start(args) -> int:
     sha = declared_rule(declared_sha=args.declared_sha)
     store = L1.r2_store()
+    if not store.exists(G0_KEY) or json.loads(store.get(G0_KEY)).get("passed") is not True:
+        raise SystemExit("ALERT G0 parity is missing or failed: no start marker")
     payload = json.dumps(dict(run=args.run, git=L1.git_commit(), config=str(args.config), rule_sha256=sha,
                               code_digest=code_digest(),
                               config_sha256=hashlib.sha256(Path(args.config).read_bytes()).hexdigest(),
@@ -519,6 +521,116 @@ def cmd_validate(args) -> int:
     return 0
 
 
+# ---- G0 parity and the 5(e) extractor check (the parity person fsboard:0ba8) -------------------------------------------------
+
+DEV_VIDEO_HOLISTIC = "acquisition/2026-10-17-v1/derived/fsboard-v1-devvideo-holistic-v1/"
+FSBOARD_METADATA = "acquisition/2026-10-17-v1/fsboard-v1/daun_v3/metadata/daun_v3-train.json"
+PARITY_PARTICIPANT = "241"          # competition participant = fsboard:0ba8 (identity report)
+G0_KEY = f"{RUN_PREFIX}/prerequisites/g0-parity.json"
+
+
+def norm(p: str) -> str:
+    return " ".join(str(p).lower().split())
+
+
+def parity_pairs(store, d: dict, limit: int | None = None):
+    """(prompt, ours (pose, left, right, times, w, h), source (pose, left, right, times, w, h)) for the parity person's
+    videos whose phrase occurs exactly once among participant 241's competition sequences (Route A) or in the FSboard
+    release (Route B, recovered). Ours = our extraction cut to the annotation window."""
+    meta = {e["clipFilename"]: e for e in json.loads(store.get(FSBOARD_METADATA))}
+    names = sorted(k.rsplit("/", 1)[1] for k in store.list(DEV_VIDEO_HOLISTIC) if k.endswith(".npz"))
+    source = {}
+    if d.get("route") == "A":
+        for k in sorted(store.list(L1.cache_prefix(d["studies"][0], "train", d.get("cache_root")))):
+            if not k.endswith(".npz"):
+                continue
+            idx = FSB.read_index(store.get(k))["clips"]
+            if not any(r["signer_id"] == PARITY_PARTICIPANT for r in idx):
+                continue
+            shard = FSB.CachedShard.from_bytes(store.get(k))
+            for i, r in enumerate(idx):
+                if r["signer_id"] == PARITY_PARTICIPANT:
+                    source.setdefault(norm(r["prompt"]), []).append((shard, i))
+    out = 0
+    for n in names:
+        e = meta.get(n[:-4] + ".mp4")
+        if e is None:
+            continue
+        hits = source.get(norm(e["phrase"]), []) if d.get("route") == "A" else []
+        if d.get("route") == "A" and len(hits) != 1:
+            continue
+        z = np.load(io.BytesIO(store.get(DEV_VIDEO_HOLISTIC + n)))
+        t = e["clipStartTimeS"] + np.asarray(z["times"], dtype=np.float64) - e["annotationStartTimeS"]
+        keep = (t >= 0) & (t <= e["annotationEndTimeS"] - e["annotationStartTimeS"] + 1 / 60)
+        p2, l2, r2 = FF.from_holistic_array(z["holistic"][keep])
+        w, h = (int(v) for v in z["size"])
+        if d.get("route") == "A":
+            shard, i = hits[0]
+            rec, sp, sl, sr = shard.clip(i)
+            src = (sp, sl, sr, shard.times(i), rec["width"], rec["height"])
+        else:
+            continue                     # Route B pairs come from the FSboard release (cache index by video name)
+        yield e["phrase"], (p2, l2, r2, t[keep], w, h), src
+        out += 1
+        if limit and out >= limit:
+            return
+
+
+PARITY_MIN_OVERLAP = 30          # frames with the hand in both tracks
+PARITY_MIN_LENGTH_SHARE = 0.5    # a source sequence shorter than half our clip is another cut or take: not paired
+
+
+def aligned_joint_error(ours, src, joints: int = 21, max_shift: int = 60):
+    """Median per-joint 2D error (hand units: our wrist -> index MCP) between the two right-hand tracks at the frame
+    offset (|k| <= max_shift; the competition re-cut its sequences, offsets up to ~30 frames were seen) that minimises
+    the wrist error; None when the overlap with both hands present is under PARITY_MIN_OVERLAP frames or the source is
+    under PARITY_MIN_LENGTH_SHARE of our clip."""
+    if len(src[2]) < PARITY_MIN_LENGTH_SHARE * len(ours[2]):
+        return None
+    a = np.asarray(ours[2], dtype=np.float32)[:, :joints, :2] * np.array([ours[4], ours[5]])
+    b = np.asarray(src[2], dtype=np.float32)[:, :joints, :2] * np.array([ours[4], ours[5]])
+    best = None
+    for k in range(-max_shift, max_shift + 1):
+        aa, bb = (a[k:], b[:len(b) - k]) if k >= 0 else (a[:k], b[-k:])
+        n = min(len(aa), len(bb))
+        aa, bb = aa[:n], bb[:n]
+        ok = np.isfinite(aa).all(axis=(1, 2)) & np.isfinite(bb).all(axis=(1, 2))
+        if ok.sum() < PARITY_MIN_OVERLAP:
+            continue
+        wrist = float(np.median(np.linalg.norm(aa[ok, 0] - bb[ok, 0], axis=-1)))
+        if best is None or wrist < best[0]:
+            size = float(np.median(np.linalg.norm(aa[ok, 5] - aa[ok, 0], axis=-1)))
+            la, lb = aa[ok] - aa[ok, :1], bb[ok] - bb[ok, :1]
+            err = np.median(np.linalg.norm(la - lb, axis=-1), axis=0) / max(size, 1e-6)
+            best = (wrist, k, err)
+    return None if best is None else dict(shift=best[1], joint_error=[float(v) for v in best[2]])
+
+
+def cmd_g0_parity(args) -> int:
+    cfg = L1.load_config(args.config)
+    d = dict(cfg["data"])
+    store = L1.r2_store()
+    pairs = list(parity_pairs(store, d, args.limit))
+    rows = [aligned_joint_error(o, s, d.get("joints", 21)) for _, o, s in pairs]
+    unpaired = sum(r is None for r in rows)
+    rows = [r for r in rows if r]
+    errs = np.array([r["joint_error"] for r in rows]) if rows else np.zeros((0, 21))
+    med = np.median(errs[:, 1:], axis=0) if len(errs) else None
+    report = dict(route=d.get("route"), clips=len(rows), candidate_pairs=len(pairs), not_paired_short_or_misaligned=unpaired, per_joint_median=None if med is None else [float(v) for v in med],
+                  median=None if med is None else float(np.median(med)),
+                  p90=None if not len(errs) else float(np.percentile(errs[:, 1:], 90)),
+                  shift_median=float(np.median([r["shift"] for r in rows])) if rows else None,
+                  thresholds=dict(median=0.06, p90=0.15))
+    report["passed"] = bool(rows) and report["median"] <= 0.06 and report["p90"] <= 0.15
+    text = json.dumps(report, indent=1, sort_keys=True)
+    Path(args.out).write_text(text + "\n")
+    if args.store:
+        declared_rule(declared_sha=args.declared_sha)
+        L1.put_or_fail(store, G0_KEY, text.encode())
+    print(text)
+    return 0
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="command", required=True)
@@ -538,6 +650,13 @@ def main(argv=None) -> int:
     c.add_argument("--run", required=True)
     c.add_argument("--declared-sha", required=True)
     c.set_defaults(func=cmd_start)
+    c = sub.add_parser("g0-parity")
+    c.add_argument("--config", required=True)
+    c.add_argument("--out", required=True)
+    c.add_argument("--limit", type=int)
+    c.add_argument("--store", action="store_true", help="write the result once to R2 (needs the declared rule)")
+    c.add_argument("--declared-sha")
+    c.set_defaults(func=cmd_g0_parity)
     for name, fn in (("train", cmd_train), ("validate", cmd_validate)):
         c = sub.add_parser(name)
         c.add_argument("--config", required=True)

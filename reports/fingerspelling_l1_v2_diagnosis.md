@@ -478,3 +478,31 @@ The coordinator confirmed the defect independently on `cache-v1/daun_v3/train` s
 - 6 of v1's 12 dev keys trained under the other study.
 - The extractor-check signer 0ba8 was a v1 training signer.
 - v1's test split is unaffected.
+
+## 12. Review fixes (2026-12-27)
+
+All blockers and should-fix items are addressed on the branch. Details are in the v2 rule draft.
+
+**Blockers:**
+- **B1:** the distractor is detected only when the spelling hand is, and slot choice is articulation-first. Tested at
+  presence 0.5, 0.7 and 0.79.
+- **B2:** v2 has its own rule, run prefix and command (`scripts/fingerspelling_l1_v2.py`):
+  - a code-digest pin;
+  - Route A test persons read from the training cache;
+  - Route B reads FSboard validation;
+  - a FLEURS windowed reader and scorer covering all 1,749 sentences;
+  - `gates_v2` with every gate.
+- **B3:** a separate job, `runpod/fleet/fingerspelling_l1_v2.sh`, that checks split SHAs and the rule SHA plus code pin.
+
+**Should-fix items:**
+1. Dev and test phrases are excluded from training. This leaves 37,826 training sequences.
+2. Two never-trained controls are added: rest hand and frozen shape.
+3. Route A protections are asserted on the entries, with mutation tests.
+4. Fixed-split gate corpora skip the training rules.
+5. FLEURS thresholds are fixed.
+6. Route B's letters are re-derived as A, G, H, K, L, P, Q, Z, plus D conditionally; a mixed layout is refused.
+7. The word-crop stage is removed.
+8. The layout guard is inside `features_v2`.
+
+**New finding:** Route A's G0 parity preview fails (0.144 hand units against 0.06). The competition landmarks differ
+from our extractor more than FSboard's release does (rule §6). A decision is needed before declaration.
