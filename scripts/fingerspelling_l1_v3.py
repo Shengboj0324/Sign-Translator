@@ -181,6 +181,18 @@ def features_of(corpus, rec: dict, pose, left, right, times, aug=None, rng=None,
     return x
 
 
+def token_text(e) -> str:
+    """The entry's target as text, one character per token id (a prompt character outside the charset is dropped from
+    the ids, so indices into ``e.prompt`` would not match the alignment's token indices)."""
+    from signtranslator.models.fingerspelling_ctc import decode
+    return decode(e.ids)
+
+
+def letter_tokens(e) -> list[int]:
+    """Token indices (into ``e.ids`` and the alignment's spans) of the letters a-z."""
+    return [k for k, ch in enumerate(token_text(e)) if ch in LETTERS]
+
+
 def clip_landmarks(corpus, e):
     rec, pose, left, right, times = corpus.landmarks(e)
     return rec, np.asarray(pose, dtype=np.float32), np.asarray(left, dtype=np.float32), \
@@ -352,7 +364,7 @@ class V3Items:
         cap = float(v3["alignment"]["max_reading_cer"])
         self.aligned = [k for k, e in enumerate(train)
                         if (a := alignment.get(f"{e.shard}:{e.clip}")) and a["reading_cer"] <= cap
-                        and F3.word_runs(e.prompt)]
+                        and F3.word_runs(token_text(e))]
         self.alignment = alignment
         self.plan: list[tuple[str, int]] = []
         self.epoch = 0
@@ -408,14 +420,14 @@ class V3Items:
             lo, hi = self.v3[kind]["margin_frames"]
             if kind == "crop":
                 c = self.v3["crop"]
-                ij = F3.pick_crop(e.prompt, rng, c["max_letters"], c["p_single"])
+                ij = F3.pick_crop(token_text(e), rng, c["max_letters"], c["p_single"])
                 i0, j0 = ij
                 rec, got = crop_item(self.corpus, e, spans, i0, j0, int(rng.integers(lo, hi + 1)),
                                      int(rng.integers(lo, hi + 1)))
                 ids = e.ids[i0:j0 + 1]
             else:
                 h = self.v3["held"]
-                letters = [t for t, ch in enumerate(e.prompt) if ch in LETTERS]
+                letters = letter_tokens(e)
                 t_k = letters[int(rng.integers(len(letters)))]
                 rec, got = held_item(self.corpus, e, spans, t_k, int(rng.integers(lo, hi + 1)),
                                      float(rng.uniform(*h["seconds"])), float(rng.uniform(*h["noise_hand_units"])), rng)
@@ -752,7 +764,8 @@ def gates_v3(result: dict, g: dict = GATES_V3) -> dict:
 def held_peak_control(corpus, e, spans):
     """G3b': every frame replaced by the raw frame nearest the v2-aligned peak (+ HOLD_OFFSET_FRAMES) of the clip's
     middle letter."""
-    letters = [k for k, ch in enumerate(e.prompt) if ch in LETTERS]
+    text = token_text(e)
+    letters = letter_tokens(e)
     if not letters:
         return None
     k = letters[len(letters) // 2]
@@ -761,12 +774,13 @@ def held_peak_control(corpus, e, spans):
     p = int(np.argmin(np.abs(c - hold_frame(spans[k]) / FF.TARGET_FPS)))
     t = len(pose)
     x = features_of(corpus, rec, pose[[p] * t], left[[p] * t], right[[p] * t], times)
-    return x, e.prompt[k]
+    return x, text[k]
 
 
 def gi_crop(corpus, e, spans, rng):
     """GI: one letter of the clip (seeded), margins 3-10 frames inside its neighbour-safe limits."""
-    letters = [k for k, ch in enumerate(e.prompt) if ch in LETTERS]
+    text = token_text(e)
+    letters = letter_tokens(e)
     if not letters:
         return None
     k = letters[int(rng.integers(len(letters)))]
@@ -774,7 +788,7 @@ def gi_crop(corpus, e, spans, rng):
     if got is None:
         return None
     pose, left, right, times = got
-    return features_of(corpus, rec, pose, left, right, times), e.prompt[k]
+    return features_of(corpus, rec, pose, left, right, times), text[k]
 
 
 def read_features(model, xs: list, device: str) -> list[str]:

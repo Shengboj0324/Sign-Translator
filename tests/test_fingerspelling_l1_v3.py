@@ -638,8 +638,10 @@ def test_align_then_train_end_to_end(tmp_path, monkeypatch):
     args = argparse.Namespace(config=str(tmp_path / "cfg.json"), run="t0", declared_sha="r" * 64, split_dir="s",
                               device="cpu", out_dir=str(tmp_path / "out"))
     assert V3.cmd_align(args) == 0
-    with pytest.raises(SystemExit, match="once"):
+    monkeypatch.setattr(V3, "positives_corpus", lambda *a: pytest.fail("a second align must refuse before reading"))
+    with pytest.raises(SystemExit, match="exists: an alignment is written once"):
         V3.cmd_align(args)
+    monkeypatch.setattr(V3, "positives_corpus", lambda st, dd, aug: (corpus, manifest))
     a = json.loads(__import__("gzip").decompress(store.get(V3.alignment_key("t0"))))
     n_train = sum(e.split == "train" for e in corpus.entries)
     assert a["split"] == "train" and a["clips"] == n_train == len(a["entries"])      # training clips only
@@ -721,3 +723,16 @@ def test_validation_readers_run_on_synthetic_sets(tmp_path):
         hp = V3.held_peak_control(corpus, e, spans)
         assert hp[1] in e.prompt and len(hp[0]) == e.frames
     assert len(V3.read_features(model, xs, "cpu")) == len(xs)
+
+
+def test_token_text_keeps_alignment_indices_when_a_character_is_dropped():
+    d = dict(max_frames=768, min_present_share=0.25, features="v2", joints=21, release_layout="refuse")
+    clips = [synthetic_clip(0, 60, prompt="a\u00e9b cd", signer="s", study="aslfs2023")]
+    corpus = L1.Corpus([FSB.pack_clips(clips, "aslfs2023-train.arrow-00000-of-00001", "x")], {"train"}, d,
+                       fixed_split="train")
+    e = corpus.entries[0]
+    assert e.prompt == "a\u00e9b cd" and V3.token_text(e) == "ab cd" and len(e.ids) == 5
+    spans = V3.uniform_spans(e.frames, len(e.ids))
+    assert V3.letter_tokens(e) == [0, 1, 3, 4]              # token indices, not prompt positions (0, 2, 4, 5)
+    x, letter = V3.held_peak_control(corpus, e, spans)
+    assert letter == "c"
