@@ -292,3 +292,33 @@ def test_job_shape():
     assert "NVIDIA L40S" in job and "nvidia-smi" in job
     for forbidden in ("train", "c20", "reserve"):
         assert f"{forbidden}.py" not in job.lower()
+
+
+def test_controls_summary_leaves_out_a_sentence_excluded_in_any_draw():
+    subset = [3, 5, 8, 13]
+    texts = {3: "The dog runs home.", 5: "Seven cats sleep.", 8: "Rain falls today.", 13: "Judges decide cases."}
+
+    def row(i, k):
+        forms = {c: dict(hypothesis="dog runs" if c == "normal" else "cat", own=-2. - (c != "normal") - .01 * k, deranged=-3., tokens=4,
+                         frames=50) for c in E.CONTROLS}
+        return dict(index=i, blank_own=-3.5, forms=forms)
+    shards = {}
+    for k in (201, 209):
+        drop = {201: 8, 209: 13}[k]
+        shards[k] = dict(subset=subset, rows=[row(i, k) for i in subset if i != drop],
+                         excluded=[dict(index=drop, failed=["reversed_cores"])], reproduction={})
+    recs = {i: dict(text=t, video=f"v{i}") for i, t in texts.items()}
+    out = E.controls_summary(shards, recs, LEX, boot=50)
+    assert out["sentences"] == 2 and out["excluded"]["sentences"] == [8, 13]
+    assert out["excluded"]["by_draw"]["201"] == [dict(index=8, failed=["reversed_cores"])]
+    assert out["controls"]["reversed"]["minus_normal"]["margin"]["difference"] == pytest.approx(-1)
+    assert out["controls"]["normal"]["hypotheses_equal_to_normal"] == 1
+
+
+def test_largest_remainder_ties_follow_position():
+    """Why re-planning a reversed word list is not an order-only control: ``allocate`` breaks equal remainders by position, so mirrored
+    weights can get mirrored frames that differ by one (the 8 of 200 sentences per draw the first job refused)."""
+    from signtranslator.generation.compositional_grammar import allocate
+    w = [1., 1., 1.]
+    fwd, rev = allocate(w, 4, [1, 1, 1]), allocate(w[::-1], 4, [1, 1, 1])
+    assert sum(fwd) == sum(rev) == 4 and fwd == rev == [2, 1, 1] and rev != fwd[::-1]
