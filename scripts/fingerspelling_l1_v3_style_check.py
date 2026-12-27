@@ -48,6 +48,31 @@ def presence_and_jitter(hand: np.ndarray, width: float, height: float):
     return float(pres.mean()), (float(np.median(step[ok])) if ok.sum() > 5 else None)
 
 
+def rest_stats(payloads, stems=None) -> dict:
+    """Per kind (whole, rest-start, rest-end): items, mean spelling-hand presence, share with >= 1 visible frame; and
+    for whole clips the GF-lex-visible rule (>= 0.8 within the visible span, >= 15 visible frames)."""
+    from signtranslator.data_engineering import fsboard as FSB
+    import fingerspelling_l1_v3 as V3
+    acc = {}
+    for b in payloads:
+        shard = FSB.CachedShard.from_bytes(b)
+        for i, rec in enumerate(shard.index["clips"]):
+            stem, kind = rec["video_name"].split(":")[0], rec["video_name"].split(":")[-2]
+            if stems is not None and stem not in stems:
+                continue
+            _, pose, left, right = shard.clip(i)
+            share, frames = V3.visibility(left, right)
+            pres = float(np.asarray(V3.spelling_present(left, right)).mean())
+            a = acc.setdefault(kind, dict(items=0, presence=[], any_visible=0, lex_visible=0))
+            a["items"] += 1
+            a["presence"].append(pres)
+            a["any_visible"] += frames > 0
+            a["lex_visible"] += bool(V3.passes("lex_visible", left, right))
+    return {k: dict(items=v["items"], presence_mean=float(np.mean(v["presence"])),
+                    any_visible_share=v["any_visible"] / max(1, v["items"]),
+                    lex_visible_share=v["lex_visible"] / max(1, v["items"])) for k, v in sorted(acc.items())}
+
+
 def corpus_stats(payloads, limit: int, kinds=("whole",)) -> dict:
     from signtranslator.data_engineering import fsboard as FSB
     rows = {}
@@ -78,6 +103,8 @@ def main(argv=None) -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--limit", type=int, default=400)
     ap.add_argument("--from-prefix", help="read the set's shards from this R2 prefix (before they are pinned)")
+    ap.add_argument("--train-side", action="store_true",
+                    help="TRAIN-SIDE signers: the clean check set aslc_train_check paired with aslc_train/swap")
     args = ap.parse_args(argv)
     import fingerspelling_l1 as L1
     import fingerspelling_l1_v3 as V3
@@ -87,8 +114,11 @@ def main(argv=None) -> int:
         if args.from_prefix:
             return [store.get(k) for k in sorted(store.list(f"{args.from_prefix}/{name}/")) if k.endswith(".npz")]
         return V3.load_set(store, name, V3.sets_manifest())
-    clean = corpus_stats(shards("aslc_gate/clean"), args.limit)
-    swap = corpus_stats(shards("aslc_gate/swap"), 10 ** 9)
+    names = ("aslc_train_check/clean", "aslc_train/swap") if args.train_side else ("aslc_gate/clean", "aslc_gate/swap")
+    clean_b, swap_b = shards(names[0]), shards(names[1])
+    clean = corpus_stats(clean_b, args.limit)
+    stems = set(clean)
+    swap = {k: v for k, v in corpus_stats(swap_b, 10 ** 9).items() if k in stems}
     paired = [k for k in clean if k in swap]
     pr = [swap[k][0] / clean[k][0] for k in paired if clean[k][0] > 0]
     jr = [swap[k][1] / clean[k][1] for k in paired if clean[k][1] and swap[k][1]]
@@ -104,7 +134,9 @@ def main(argv=None) -> int:
                         presence=MATCH_SEARCH["presence_swapped"] / MATCH_SEARCH["presence_clean"],
                         jitter=MATCH_SEARCH["jitter_swapped"] / MATCH_SEARCH["jitter_clean"])),
         positives_competition_train=summary(pos),
-        note="no model is run; ASL Citizen gate signers' landmarks are summarised only (presence, jitter), never read")
+        sets=list(names), rest_and_visibility=dict(clean=rest_stats(clean_b), swapped=rest_stats(swap_b, stems)),
+        note=("no model is run; landmarks are summarised only (presence, jitter, visibility), never read; "
+              + ("42 TRAIN-SIDE signers (400 clean check clips)" if args.train_side else "held-out GATE signers")))
     Path(args.out).write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
     print(json.dumps(out["paired"], indent=1))
     print(json.dumps(dict(neg_clean=out["negatives_clean"], neg_swap=out["negatives_swapped"],
