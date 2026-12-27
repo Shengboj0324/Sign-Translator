@@ -288,8 +288,8 @@ def prompt_hash(prompt: str) -> str:
 def assign_split(dataset_split: str, key: str) -> str:
     """``train`` / ``dev`` / ``test`` from the dataset split and the :func:`signer_key`: the dataset's test stays test;
     train signers in the dev subset become dev."""
-    if dataset_split == "test":
-        return "test"
+    if dataset_split in ("test", "validation"):
+        return dataset_split
     if dataset_split != "train":
         raise ValueError(f"unknown FSboard split {dataset_split!r}")
     return "dev" if is_dev_signer(key) else "train"

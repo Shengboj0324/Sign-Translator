@@ -188,6 +188,74 @@ class Entry:
     frames: int       # at TARGET_FPS, from the nominal rate (an estimate used by filters and batching)
 
 
+PARITY_PERSONS = ("fsboard:0ba8",)       # the 281 extractor-check videos' signer: never trains in v2
+
+
+class RouteRules:
+    """Who a record is and which split it falls in, for the training source (v1: neither keys nor exclusions)."""
+
+    def __init__(self, route=None, excluded=(), person_map=None, global_keys=False, bad_prompts=(), test_salt=None,
+                 test_fraction=0., exclude_heldout_split_prompts=False):
+        self.route, self.excluded, self.person_map = route, set(excluded), dict(person_map or {})
+        self.global_keys, self.bad_prompts = global_keys, set(bad_prompts)
+        self.test_salt, self.test_fraction = test_salt, float(test_fraction)
+        self.exclude_heldout_split_prompts = exclude_heldout_split_prompts
+
+    def person(self, rec, key):
+        if key in self.person_map:
+            return self.person_map[key]
+        return f"fsboard:{rec['signer_id']}" if self.global_keys and rec.get("study") in FSB.STUDIES else key
+
+    def is_test(self, who) -> bool:
+        return bool(self.test_salt) and FSB.is_held_out(who, self.test_salt, self.test_fraction)
+
+    def split(self, dataset_split, who) -> str:
+        split = FSB.assign_split(dataset_split, who)
+        if split in ("train", "dev") and self.is_test(who):
+            split = "test"
+        return split
+
+
+def _read_json(path):
+    return json.loads(Path(path).read_text())
+
+
+def route_rules(d: dict) -> RouteRules:
+    """The training-source rules of a data config. ``route: "A"`` (v2, competition landmarks) **requires** the person
+    map, the exclusion lists with the parity person, the held-out prompt hashes and a test salt and fraction: a missing
+    one is a hard error, never a silent default."""
+    route = d.get("route")
+    if route == "A":
+        missing = [k for k in ("signer_map", "exclude_signers", "exclude_prompt_hashes", "test_salt", "test_fraction")
+                   if not d.get(k)]
+        if missing:
+            raise ValueError(f"route A needs {missing}")
+        if d.get("person_keys") != "global" or not d.get("exclude_heldout_split_prompts"):
+            raise ValueError("route A needs person_keys 'global' and exclude_heldout_split_prompts true")
+    excluded = set(_read_json(d["exclude_signers"])) if d.get("exclude_signers") else set()
+    if route == "A" and not set(PARITY_PERSONS) <= excluded:
+        raise ValueError(f"route A must exclude the parity persons {PARITY_PERSONS}")
+    return RouteRules(route=route, excluded=excluded,
+                      person_map=_read_json(d["signer_map"]) if d.get("signer_map") else {},
+                      global_keys=d.get("person_keys") == "global",
+                      bad_prompts=_read_json(d["exclude_prompt_hashes"]) if d.get("exclude_prompt_hashes") else (),
+                      test_salt=d.get("test_salt"), test_fraction=d.get("test_fraction", 0.),
+                      exclude_heldout_split_prompts=bool(d.get("exclude_heldout_split_prompts")))
+
+
+def assert_route_a_entries(entries, rules: RouteRules) -> None:
+    """Route A's explicit protections, checked on the entries themselves (not only by construction): no train/dev entry
+    belongs to a test person, an excluded or parity person, or an unmapped participant."""
+    for e in entries:
+        if e.split in ("train", "dev"):
+            if rules.is_test(e.signer):
+                raise AssertionError(f"a test person is in {e.split}: {e.signer}")
+            if e.signer in rules.excluded or e.signer in PARITY_PERSONS:
+                raise AssertionError(f"an excluded person is in {e.split}: {e.signer}")
+            if not e.signer.startswith("fsboard:"):
+                raise AssertionError(f"an unmapped participant is in {e.split}: {e.signer}")
+
+
 class Corpus:
     """Cached shards held in memory and the clips usable for CTC (filters counted, never silent).
 
@@ -196,12 +264,14 @@ class Corpus:
     within ``max_frames`` at the longest."""
 
     def __init__(self, payloads, splits, data_cfg: dict, stretch_max: float = 1.0, stretch_min: float = 1.0,
-                 fixed_split: str | None = None):
+                 fixed_split: str | None = None, keep_all: bool = False):
+        """``keep_all`` (gate sets read whole, e.g. FLEURS): no clip is filtered (empty prompts, long or hand-scarce
+        clips are kept; the reader windows long ones). A ``fixed_split`` corpus (FLEURS, G5) never applies the training
+        exclusions or the test hash: those govern the training source only."""
         self.shards = [FSB.CachedShard.from_bytes(p) for p in payloads]
         self.entries: list[Entry] = []
         self.max_frames = data_cfg.get("max_frames", 768)
-        # v2 stage 2: CTC peaks of a stage-1 model per train clip (``align`` command), for word-length crops
-        self.alignments = json.loads(Path(data_cfg["alignments"]).read_text())["peaks"] if data_cfg.get("alignments") else {}
+        self.keep_all = keep_all
         # v2 (DRAFT): "features": "v2" and the released-layout policy. v1 configs carry neither key and are unchanged.
         self.version = data_cfg.get("features", "v1")
         self.joints = int(data_cfg.get("joints", 21))
@@ -211,49 +281,41 @@ class Corpus:
         if self.release_layout == "recover" and self.joints > FSB.RELEASED_RECOVERABLE["right_hand"]:
             raise ValueError("recovering the release keeps hand joints 0-6 only: set joints <= 7")
         self.dropped = dict(split=0, too_long=0, ctc_infeasible=0, hand_scarce=0, empty_prompt=0, chars_dropped=0,
-                            excluded_signer=0, excluded_prompt=0)
-        # Route A: signers that must never train (competition participants who are FSboard validation or test signers,
-        # and held-out parity signers), by signer key; a JSON list in ``data.exclude_signers`` (a local file)
-        excluded = set(json.loads(Path(data_cfg["exclude_signers"]).read_text())) if data_cfg.get("exclude_signers") else set()
-        # v2: one key per person. FSboard ids are global across its studies (147 ids = 147 signers; the erratum), and a
-        # competition participant maps to an FSboard id (``asl_fingerspelling_2023.py identity``). ``data.person_keys``:
-        # "global" uses ``fsboard:<signer_id>`` for FSboard records; ``data.signer_map`` (a local JSON file) maps any
-        # other key to its person. Dev assignment and exclusion then act on the person.
-        person_map = json.loads(Path(data_cfg["signer_map"]).read_text()) if data_cfg.get("signer_map") else {}
-        # Route A: prompts that FSboard placed only in its validation/test splits (MD5 of the normalised prompt) never
-        # train; and a declared person-disjoint in-domain test (``test_salt``, ``test_fraction``) split off train.
-        bad_prompts = set(json.loads(Path(data_cfg["exclude_prompt_hashes"]).read_text())) \
-            if data_cfg.get("exclude_prompt_hashes") else set()
-        test_salt, test_fraction = data_cfg.get("test_salt"), float(data_cfg.get("test_fraction", 0.))
-        global_keys = data_cfg.get("person_keys") == "global"
-
-        def person(rec, key):
-            if key in person_map:
-                return person_map[key]
-            return f"fsboard:{rec['signer_id']}" if global_keys and rec.get("study") in FSB.STUDIES else key
+                            excluded_signer=0, excluded_prompt=0, heldout_split_prompt=0)
+        training_source = fixed_split is None
+        rules = route_rules(data_cfg) if training_source else RouteRules()
+        self.rules = rules
         min_present = data_cfg.get("min_present_share", 0.25)
+        candidates = []
         for s, shard in enumerate(self.shards):
             for i, rec in enumerate(shard.index["clips"]):
                 key = FSB.record_key(rec)
-                who = person(rec, key)
-                if key in excluded or who in excluded:
+                who = rules.person(rec, key)
+                if key in rules.excluded or who in rules.excluded:
                     self.dropped["excluded_signer"] += 1
                     continue
-                if bad_prompts and FSB.prompt_hash(rec["prompt"]) in bad_prompts:
+                if rules.bad_prompts and FSB.prompt_hash(rec["prompt"]) in rules.bad_prompts:
                     self.dropped["excluded_prompt"] += 1
                     continue
-                split = fixed_split or FSB.assign_split(rec["split"], who)
-                if test_salt and split != "test" and FSB.is_held_out(who, test_salt, test_fraction):
-                    split = "test"
-                if split not in splits:
-                    self.dropped["split"] += 1
-                    continue
-                ids, dropped = encode_prompt(rec["prompt"])
-                self.dropped["chars_dropped"] += dropped
+                split = fixed_split or rules.split(rec["split"], who)
+                candidates.append((s, i, rec, who, split))
+        # every dev and test phrase is kept out of TRAINING (by hash), so dev/test read only phrases never trained on
+        heldout_prompts = {FSB.prompt_hash(rec["prompt"]) for _, _, rec, _, sp in candidates if sp != "train"} \
+            if rules.exclude_heldout_split_prompts else set()
+        for s, i, rec, who, split in candidates:
+            if split not in splits:
+                self.dropped["split"] += 1
+                continue
+            if split == "train" and heldout_prompts and FSB.prompt_hash(rec["prompt"]) in heldout_prompts:
+                self.dropped["heldout_split_prompt"] += 1
+                continue
+            ids, dropped = encode_prompt(rec["prompt"])
+            self.dropped["chars_dropped"] += dropped
+            frames = int(round((rec["frames"] - 1) / rec["fps"] * FF.TARGET_FPS)) + 1 if rec["fps"] > 0 else 0
+            if not keep_all:
                 if not ids:
                     self.dropped["empty_prompt"] += 1
                     continue
-                frames = int(round((rec["frames"] - 1) / rec["fps"] * FF.TARGET_FPS)) + 1 if rec["fps"] > 0 else 0
                 if frames * stretch_max > self.max_frames:
                     self.dropped["too_long"] += 1
                     continue
@@ -263,7 +325,9 @@ class Corpus:
                 if max(rec["left_frames"], rec["right_frames"]) < min_present * rec["frames"]:
                     self.dropped["hand_scarce"] += 1
                     continue
-                self.entries.append(Entry(s, i, split, who, rec["prompt"].lower(), ids, frames))
+            self.entries.append(Entry(s, i, split, who, rec["prompt"].lower(), ids, frames))
+        if training_source and rules.route == "A":
+            assert_route_a_entries(self.entries, rules)
 
     def landmarks(self, e: Entry):
         rec, pose, left, right = self.shards[e.shard].clip(e.clip)
@@ -272,7 +336,7 @@ class Corpus:
         return rec, pose, left, right, self.shards[e.shard].times(e.clip)
 
     def features(self, e: Entry, use_z: bool = False, rng=None, aug: dict | None = None, control: str | None = None,
-                 stretch: float = 1.0, want_stretch: bool = False):
+                 stretch: float = 1.0):
         rec, pose, left, right, times = self.landmarks(e)
         if aug is not None and rng is not None and rng.random() < aug.get("p", 1.0):
             pose, left, right, stretch = augment(pose, left, right, rec["width"], rec["height"], aug, rng)
@@ -284,11 +348,7 @@ class Corpus:
         else:
             x, _ = FF.features(pose, left, right, rec["width"], rec["height"], rec["fps"], stretch=stretch, use_z=use_z,
                                times=times)
-        return (x[:self.max_frames], stretch) if want_stretch else x[:self.max_frames]
-
-    def alignment_key(self, e: Entry) -> str:
-        rec = self.shards[e.shard].index["clips"][e.clip]
-        return f"{FSB.record_key(rec)}|{rec['video_name']}"
+        return x if self.keep_all else x[:self.max_frames]
 
     def input_dim(self, use_z: bool = False) -> int:
         return FF.feature_dim_v2(self.joints) if self.version == "v2" else FF.feature_dim(use_z)
@@ -311,6 +371,8 @@ def release_policy(pose, left, right, policy: str):
     out = []
     for k, (a, n) in enumerate(((pose, FSB.RELEASED_RECOVERABLE["pose"]), (left, 7), (right, 7))):
         share = FSB.release_layout_share(a)
+        if share is not None and 0.01 < share <= 0.99:
+            raise ValueError(f"mixed layout ({share:.0%} of frames in the released layout): refused")
         if share is not None and share > 0.99:
             if k == 0:                       # pose keeps its 25 slots (only 0-8 are read by v2), the rest NaN
                 b = np.full_like(a, np.nan)
@@ -371,6 +433,15 @@ def augment(pose, left, right, width, height, aug: dict, rng):
 
 
 CONTROLS = ("no_hand", "still", "shuffled", "reversed")
+#: v2 controls (reports/fingerspelling_instrument_rule_v2.md section 2). ``constant``: no hand and no pose (G3a').
+#: ``distractor`` / ``distractor_raised``: a still second hand in the empty slot, at or above the spelling hand (G3e).
+#: Never trained on (G3f, G3g): ``rest_hand``, a present but resting spelling hand (the clip's mean shape, held low and
+#: still); ``frozen_shape``, the clip's real wrist path with the hand shape frozen to its median (motion, no letters).
+CONTROLS_V2 = ("constant", "distractor", "distractor_raised", "rest_hand", "frozen_shape")
+
+
+def _spelling_slot(left, right):
+    return "left" if FF.present(left).sum() > FF.present(right).sum() else "right"
 
 
 def apply_control(name: str, pose, left, right, rng):
@@ -394,6 +465,36 @@ def apply_control(name: str, pose, left, right, rng):
         pose, left, right = pose[order], left[order], right[order]
     elif name == "reversed":
         pose, left, right = pose[::-1], left[::-1], right[::-1]
+    elif name == "constant":
+        left[:] = np.nan
+        right[:] = np.nan
+        pose[:] = np.nan
+    elif name in ("distractor", "distractor_raised"):
+        left, right = FF.second_hand_distractor(pose, left, right, rng)
+        if name == "distractor_raised":
+            slot = _spelling_slot(left, right)
+            spell, other = (left, right) if slot == "left" else (right, left)
+            # the still hand held clearly above the spelling hand: v1's height tie-break would take it
+            lift = np.nanmedian(other[:, 0, 1]) - np.nanmedian(spell[:, 0, 1]) + 0.15
+            other[..., 1] -= lift
+    elif name in ("rest_hand", "frozen_shape"):
+        slot = _spelling_slot(left, right)
+        hand = left if slot == "left" else right
+        has = FF.present(hand)
+        if has.any():
+            local = hand[has] - hand[has][:, :1]
+            shape = np.median(local, axis=0) if name == "frozen_shape" else local.mean(axis=0)
+            if name == "frozen_shape":
+                new = hand[:, :1] + shape[None]                    # the real wrist path, one handshape
+            else:
+                low = np.nanmax(hand[has][:, 0, 1])                 # the lowest wrist position of the clip
+                wrist = np.array([np.nanmedian(hand[has][:, 0, 0]), low + 0.05, 0.], dtype=np.float32)
+                new = np.repeat((wrist + shape)[None], t, axis=0)
+                new[..., :2] += np.cumsum(rng.normal(0, 0.001, size=(t, 1, 2)), axis=0)
+            new[~has] = np.nan
+            hand = new.astype(np.float32)
+        other = np.full_like(hand, np.nan)
+        left, right = (hand, other) if slot == "left" else (other, hand)
     else:
         raise ValueError(f"unknown control {name!r}")
     return pose, left, right
@@ -437,70 +538,12 @@ class ClipDataset:
         if rng is not None and rng.random() < self.aug.get("no_hand_negative_p", 0.):
             # v2 (G3a): the clip with both hands removed must read as nothing (an empty CTC target: all blank)
             return self.corpus.features(e, use_z=self.use_z, control="no_hand", rng=rng), []
-        peaks = self.corpus.alignments.get(self.corpus.alignment_key(e)) if self.corpus.alignments else None
-        if peaks is not None and rng is not None and rng.random() < self.aug.get("crop_p", 0.):
-            x, s = self.corpus.features(e, use_z=self.use_z, rng=rng, aug=self.aug, want_stretch=True)
-            w = crop_window(e.prompt, [int(round(p * s)) for p in peaks], len(x), rng, self.aug.get("crop_margin", 5))
-            if w is not None:
-                (c_lo, c_hi), (f_lo, f_hi) = w
-                return crop_features(x, f_lo, f_hi, self.corpus), e.ids[c_lo:c_hi + 1]
         x = self.corpus.features(e, use_z=self.use_z, rng=rng, aug=self.aug)
         if self.corpus.version == "v2" and len(x) < ctc_min(e.ids):
             # v2: a speed-up that leaves too few frames for CTC falls back to the clip's own speed (the clip is kept;
             # v1 instead dropped every clip infeasible at the fastest stretch)
             x = self.corpus.features(e, use_z=self.use_z)
         return x, e.ids
-
-
-def crop_window(prompt: str, peaks, frames: int, rng, margin: int = 5, max_tokens: int = 2):
-    """A G5-like cut: one or two consecutive alphabetic tokens of ``prompt`` (>= 2 letters in all), from a random margin
-    (0..``margin`` frames) before the first chosen letter's CTC peak to one after the last, never reaching a
-    neighbouring character's peak. ``peaks``: one frame per prompt character (a stage-1 model read the clip exactly).
-    Returns ((first char, last char), (first frame, last frame)) or None."""
-    if len(peaks) != len(prompt):
-        return None
-    toks = [m for m in TOKEN.finditer(prompt)]
-    if not toks:
-        return None
-    starts = [k for k in range(len(toks))]
-    rng.shuffle(starts)
-    for k in starts:
-        n = int(rng.integers(1, max_tokens + 1))
-        span = toks[k:k + n]
-        c_lo, c_hi = span[0].start(), span[-1].end() - 1
-        if sum(m.end() - m.start() for m in span) < 2:
-            continue
-        before = peaks[c_lo - 1] + 1 if c_lo > 0 else 0
-        after = peaks[c_hi + 1] - 1 if c_hi + 1 < len(peaks) else frames - 1
-        f_lo = max(before, peaks[c_lo] - int(rng.integers(0, margin + 1)))
-        f_hi = min(after, peaks[c_hi] + int(rng.integers(0, margin + 1)), frames - 1)
-        if f_lo <= peaks[c_lo] <= peaks[c_hi] <= f_hi:
-            return (c_lo, c_hi), (f_lo, f_hi)
-    return None
-
-
-def crop_features(x: np.ndarray, lo: int, hi: int, corpus) -> np.ndarray:
-    """Rows lo..hi; the first row's velocities are zeroed (its previous frame is outside the cut, as in a fresh clip)."""
-    out = np.array(x[lo:hi + 1])
-    sl = FF.feature_slices_v2(corpus.joints) if corpus.version == "v2" else FF.feature_slices(False)
-    out[0, sl["hand_velocity"]] = 0.
-    out[0, sl["wrist_velocity"]] = 0.
-    return out
-
-
-def ctc_peaks(model, x) -> list[int]:
-    """Frame of each emitted token on the greedy path (first frame of each non-blank run)."""
-    import torch
-    from signtranslator.models import fingerspelling_ctc as M
-    t = torch.from_numpy(np.ascontiguousarray(x[:model.config.max_frames]))[None]
-    with torch.no_grad():
-        best = model(t, torch.tensor([t.shape[1]]))[0].argmax(-1).cpu().numpy()
-    out, prev = [], M.BLANK
-    for i, k in enumerate(best):
-        if k != prev and k != M.BLANK:
-            out.append(i)
-        prev = k
-    return out
 
 
 def collate(items):
@@ -722,7 +765,7 @@ def cmd_train(args) -> int:
     store = r2_store() if not args.local_cache else None
     out = Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    run_prefix = f"{RUN_PREFIX}/runs/{args.run}"
+    run_prefix = f"{getattr(args, 'prefix', None) or RUN_PREFIX}/runs/{args.run}"
     if store is not None and store.list(run_prefix + "/"):
         raise SystemExit(f"ALERT {run_prefix} already holds objects: a run name is used once")
     t0 = time.time()
@@ -755,13 +798,15 @@ def cmd_train(args) -> int:
     manifest.update(config=cfg, config_sha256=hashlib.sha256(Path(args.config).read_bytes()).hexdigest(),
                     clips=dict(train=len(train), dev=len(dev)), signers=signer_sets["signers"], dropped=corpus.dropped,
                     git=git_commit(), torch=torch.__version__, run=args.run, data_attribution=FSB.ATTRIBUTION,
-                    test_signers_checked_from_index=len(held_out))
+                    test_signers_checked_from_index=len(held_out), **(getattr(args, "extra_manifest", None) or {}))
     (out / "manifest.json").write_text(json.dumps(manifest, indent=1, sort_keys=True))
     (out / "train_tokens.json").write_text(json.dumps(train_tokens(corpus, train)))
+    (out / "train_prompt_hashes.json").write_text(json.dumps(sorted({FSB.prompt_hash(e.prompt) for e in train})))
     log(f"clips train {len(train)} dev {len(dev)}; signers {json.dumps(signer_sets['signers'])}; dropped {json.dumps(corpus.dropped)}")
     if store is not None:
         put_or_fail(store, f"{run_prefix}/manifest.json", (out / "manifest.json").read_bytes())
         put_or_fail(store, f"{run_prefix}/train_tokens.json", (out / "train_tokens.json").read_bytes())
+        put_or_fail(store, f"{run_prefix}/train_prompt_hashes.json", (out / "train_prompt_hashes.json").read_bytes())
 
     torch.manual_seed(tr["seed"])
     device = args.device
@@ -1003,48 +1048,6 @@ def cmd_validate(args) -> int:
 
 # ---- dry run ------------------------------------------------------------------------------------------------------------
 
-def alignments_from_model(model, corpus: Corpus, entries, use_z: bool = False) -> dict:
-    """Per train entry read exactly by ``model`` (unaugmented): the CTC peak frame of each prompt character. Entries
-    read with any error are left out (their peaks would not belong to the right letters)."""
-    import torch
-    from signtranslator.models import fingerspelling_ctc as M
-    model.eval()
-    out, read_exact = {}, 0
-    for e in entries:
-        x = corpus.features(e, use_z=use_z)
-        peaks = ctc_peaks(model, x)
-        t = torch.from_numpy(np.ascontiguousarray(x[:model.config.max_frames]))[None]
-        with torch.no_grad():
-            ids = M.greedy_decode(model(t, torch.tensor([t.shape[1]])), torch.tensor([t.shape[1]]))[0]
-        if ids == list(e.ids) and len(peaks) == len(e.ids):
-            out[corpus.alignment_key(e)] = peaks
-            read_exact += 1
-    return dict(peaks=out, clips=len(entries), read_exact=read_exact)
-
-
-def cmd_align(args) -> int:
-    """v2 stage 2's input: CTC peaks of a stage-1 checkpoint on FSboard **train**-split clips of train signers only
-    (never dev, never test), written to a local JSON that ``data.alignments`` points to."""
-    import torch
-    from signtranslator.models import fingerspelling_ctc as M
-    cfg = load_config(args.config)
-    d = dict(cfg["data"])
-    d.pop("alignments", None)
-    ck = torch.load(args.checkpoint, map_location=args.device, weights_only=False)
-    model = M.FingerspellingCTC(M.CTCConfig(**ck["config"])).to(args.device)
-    model.load_state_dict(ck["model"])
-    files = sorted(Path(args.local_cache).glob("*.npz"))
-    if any(FSB.parse_shard_name(f.name[:-len(".npz")])["split"] != "train" for f in files):
-        raise SystemExit("ALERT align reads train cache files only")
-    corpus = Corpus([f.read_bytes() for f in files], {"train"}, d)
-    result = alignments_from_model(model, corpus, corpus.entries)
-    result.update(checkpoint_sha256=hashlib.sha256(Path(args.checkpoint).read_bytes()).hexdigest(),
-                  data_attribution=FSB.ATTRIBUTION)
-    Path(args.out).write_text(json.dumps(result))
-    log(f"align: {result['read_exact']} of {result['clips']} train clips read exactly; peaks stored")
-    return 0
-
-
 def cmd_dry_run(args) -> int:
     """Decode local *train* shards: counts per split (train/dev), signer disjointness, canonicalisation decisions, the
     2D side check and 3D chirality, prompt repetition, feature shapes. No prompt text is written."""
@@ -1202,13 +1205,6 @@ def main(argv=None) -> int:
     c.add_argument("--device", default="cuda")
     c.add_argument("--out-dir", default="/root/fingerspelling-l1/validate")
     c.set_defaults(func=cmd_validate)
-    c = sub.add_parser("align")
-    c.add_argument("--config", required=True)
-    c.add_argument("--checkpoint", required=True)
-    c.add_argument("--local-cache", required=True, help="a directory of train cache .npz files")
-    c.add_argument("--out", required=True)
-    c.add_argument("--device", default="cpu")
-    c.set_defaults(func=cmd_align)
     c = sub.add_parser("grade")
     c.add_argument("--run", required=True)
     c.set_defaults(func=cmd_grade)

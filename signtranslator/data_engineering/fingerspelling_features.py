@@ -347,17 +347,24 @@ def articulation(hand: np.ndarray, joints: int = 21) -> float:
     return float(np.median(d))
 
 
+ARTICULATION_MIN_PRESENCE = 0.1
+
+
 def dominant_slot_v2(left: np.ndarray, right: np.ndarray, joints: int = 21) -> str:
-    """v2's spelling-hand slot: clearly more detected (as v1); else, when both are present (G5: both hands on 94% of
-    frames), the hand that articulates clearly more (:data:`ARTICULATION_RATIO`); else the higher wrist (as v1)."""
+    """v2's spelling-hand slot, **articulation first**: when both slots hold the hand on at least
+    :data:`ARTICULATION_MIN_PRESENCE` of frames (G5: both hands on 94%), the hand that articulates clearly more
+    (:data:`ARTICULATION_RATIO`) is the spelling hand, whatever their detection rates (a still resting hand is often
+    detected *more* steadily than a moving spelling hand); else the slot detected clearly more (as v1); else the higher
+    wrist (as v1)."""
     left, right = np.asarray(left)[:, :joints], np.asarray(right)[:, :joints]
     pl, pr = present(left), present(right)
     sl, sr = pl.mean() if len(pl) else 0., pr.mean() if len(pr) else 0.
+    if min(sl, sr) >= ARTICULATION_MIN_PRESENCE:
+        al, ar = articulation(left, joints), articulation(right, joints)
+        if max(al, ar) > ARTICULATION_RATIO * max(min(al, ar), 1e-9):
+            return "left" if al > ar else "right"
     if abs(sl - sr) > PRESENCE_MARGIN or not (pl.any() and pr.any()):
         return "left" if sl > sr else "right"
-    al, ar = articulation(left, joints), articulation(right, joints)
-    if max(al, ar) > ARTICULATION_RATIO * max(min(al, ar), 1e-9):
-        return "left" if al > ar else "right"
     yl, yr = np.median(left[pl, 0, 1]), np.median(right[pr, 0, 1])
     return "left" if yl < yr else "right"
 
@@ -386,6 +393,7 @@ def second_hand_distractor(pose, left, right, rng, drop: float = 0.6) -> tuple[n
     drift = np.cumsum(rng.normal(0, 0.0015, size=(t, 1, 2)), axis=0).astype(np.float32)
     other = np.repeat(shape[None], t, axis=0)
     other[..., :2] += drift
+    other[~has] = np.nan               # detected exactly when the spelling hand is: presence never decides the slot
     if empty_is_left:
         left = other
     else:
@@ -421,7 +429,11 @@ def canonical_v2(pose, left, right, width: float, height: float, joints: int = 2
 def features_v2(pose, left, right, width: float, height: float, fps: float, stretch: float = 1.0, times=None,
                 joints: int = 21) -> tuple[np.ndarray, dict]:
     """(T', feature_dim_v2(joints)) float32 at TARGET_FPS: hand shape, face-relative wrist, present, velocities; every
-    feature is 0 on frames without the spelling hand (so a clip with no hand is a constant input)."""
+    feature is 0 on frames without the spelling hand (so a clip with no hand is a constant input). Refuses FSboard's
+    released layout (every reader of v2 features is covered; recover it first with ``fsboard.recover_released``)."""
+    from signtranslator.data_engineering.fsboard import require_true_layout
+    for a, what in ((pose, "pose"), (left, "left hand"), (right, "right hand")):
+        require_true_layout(a, f"features_v2 {what}")
     pose = resample_landmarks(np.asarray(pose)[:, :25], fps, stretch=stretch, times=times)
     left = resample_landmarks(left, fps, stretch=stretch, times=times)
     right = resample_landmarks(right, fps, stretch=stretch, times=times)

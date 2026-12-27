@@ -1,0 +1,310 @@
+"""L1 v2 after review: slot choice with a second hand (B1), v2 validate/gates/declaration (B2), split pins and the job
+(B3), Route A protections and their mutations (should-fix 1, 3, 4), Route B (6), layout guard (8)."""
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+import torch
+
+from scripts import fingerspelling_l1 as L1
+from scripts import fingerspelling_l1_v2 as V2
+from signtranslator.data_engineering import fingerspelling_features as FF
+from signtranslator.data_engineering import fsboard as FSB
+from tests.test_fingerspelling_l1 import W, H, normalise, scene, synthetic_clip
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def face_scene(seed=0, frames=40):
+    pose, spell, other = scene(frames=frames, seed=seed)
+    pose[:, 7, :2] = (610, 690)
+    pose[:, 8, :2] = (470, 690)
+    return pose, spell, other
+
+
+# ---- B1: the second hand never takes the slot -------------------------------------------------------------------------
+
+@pytest.mark.parametrize("presence", [0.5, 0.7, 0.79])
+def test_distractor_never_takes_the_slot_at_partial_presence(presence):
+    rng = np.random.default_rng(0)
+    p, l, r = normalise(*face_scene(seed=11), other_present=False)
+    t = len(r)
+    gone = rng.permutation(t)[: int(round((1 - presence) * t))]
+    r[gone] = np.nan
+    nl, nr = FF.second_hand_distractor(p, l, r, rng)
+    # the distractor is detected exactly when the spelling hand is
+    np.testing.assert_array_equal(FF.present(nl), FF.present(nr))
+    assert FF.dominant_slot_v2(nl, nr) == "right"
+    # even a still hand detected on EVERY frame (the old distractor) loses to the articulating spelling hand
+    full = np.repeat(np.nanmedian(nl, axis=0)[None], t, axis=0)
+    assert FF.present(full).all() and FF.dominant_slot_v2(full, nr) == "right"
+    x_ok, _ = FF.features_v2(p, np.full_like(l, np.nan), r, W, H, 30.)
+    x_two, info = FF.features_v2(p, full, r, W, H, 30.)
+    assert info["slot"] == "right"
+    np.testing.assert_allclose(x_two, x_ok, atol=1e-5)
+
+
+def test_distractor_controls_keep_the_spelling_slot():
+    rng = np.random.default_rng(2)
+    p, l, r = normalise(*face_scene(seed=12), other_present=False)
+    r[::3] = np.nan
+    for name in ("distractor", "distractor_raised"):
+        q, a, b = L1.apply_control(name, p, l, r, rng)
+        assert FF.present(a).any() and FF.dominant_slot_v2(a, b) == "right"
+    q, a, b = L1.apply_control("distractor_raised", p, l, r, rng)
+    assert np.nanmedian(a[:, 0, 1]) < np.nanmedian(b[:, 0, 1])          # held above the spelling hand
+
+
+def test_never_trained_controls():
+    rng = np.random.default_rng(3)
+    p, l, r = normalise(*face_scene(seed=13), other_present=False)
+    q, a, b = L1.apply_control("rest_hand", p, l, r, rng)
+    assert FF.articulation(b) < FF.articulation(r) / 5 and np.isnan(a).all()
+    q, a, b = L1.apply_control("frozen_shape", p, l, r, rng)
+    np.testing.assert_allclose(b[:, 0], r[:, 0], atol=1e-6)            # the real wrist path
+    loc = b - b[:, :1]
+    assert np.allclose(loc, loc[0], atol=1e-6)                        # one handshape
+    q, a, b = L1.apply_control("constant", p, l, r, rng)
+    assert np.isnan(q).all() and np.isnan(a).all() and np.isnan(b).all()
+
+
+# ---- should-fix 8 and 6: layout guard everywhere, mixed layout refused ----------------------------------------------------
+
+def test_features_v2_refuses_the_released_layout():
+    p, l, r = normalise(*face_scene(seed=14), other_present=False)
+    with pytest.raises(ValueError, match="overlapping-window"):
+        FF.features_v2(p, l, FSB.released_windows(r), W, H, 30.)
+    with pytest.raises(ValueError, match="overlapping-window"):
+        FF.features_v2(FSB.released_windows(p, 25), l, r, W, H, 30.)
+
+
+def test_recover_refuses_a_mixed_layout():
+    p, l, r = normalise(*face_scene(seed=15), other_present=False)
+    rel = FSB.released_windows(r)
+    mixed = np.concatenate([rel[:20], r[20:]])
+    with pytest.raises(ValueError, match="mixed layout"):
+        L1.release_policy(FSB.released_windows(p, 25), l, mixed, "recover")
+
+
+# ---- Route A fixture -------------------------------------------------------------------------------------------------
+
+def route_a_setup(tmp_path, n=40, test_fraction=0.3):
+    clips, smap = [], {}
+    for k in range(n):
+        c = synthetic_clip(k, 40, prompt=f"phrase {k % 25}", signer=str(100 + k), study="aslfs2023")
+        clips.append(c)
+        smap[f"aslfs2023:{100 + k}"] = f"fsboard:{k:04x}"
+    smap["aslfs2023:100"] = "fsboard:0ba8"                         # the parity person
+    del smap["aslfs2023:101"]                                       # an unmapped participant
+    files = dict(signer_map=smap, exclude_signers=["fsboard:0ba8", "aslfs2023:101"],
+                 exclude_prompt_hashes=[FSB.prompt_hash("phrase 3")])
+    for name, v in files.items():
+        (tmp_path / f"{name}.json").write_text(json.dumps(v))
+    d = dict(max_frames=768, min_present_share=0.25, features="v2", joints=21, release_layout="refuse", route="A",
+             person_keys="global", exclude_heldout_split_prompts=True, test_salt="t-salt:", test_fraction=test_fraction,
+             **{k: str(tmp_path / f"{k}.json") for k in files})
+    return FSB.pack_clips(clips, "aslfs2023-train.arrow-00000-of-00001", "x"), d
+
+
+def test_route_a_splits_and_protections(tmp_path):
+    shard, d = route_a_setup(tmp_path)
+    tr = L1.Corpus([shard], {"train", "dev"}, d)
+    te = L1.Corpus([shard], {"test"}, d)
+    rules = L1.route_rules(d)
+    people_tr = {e.signer for e in tr.entries}
+    people_te = {e.signer for e in te.entries}
+    assert people_te and not (people_tr & people_te)
+    assert all(rules.is_test(p) for p in people_te) and not any(rules.is_test(p) for p in people_tr)       # M2
+    assert "fsboard:0ba8" not in people_tr | people_te                                                       # M9
+    assert all(p.startswith("fsboard:") for p in people_tr)
+    assert "phrase 3" not in {e.prompt for e in tr.entries + te.entries}                                     # M3
+    assert tr.dropped["excluded_prompt"] > 0 and tr.dropped["excluded_signer"] == 2
+    # should-fix 1: no training phrase is a dev or test phrase
+    held = {FSB.prompt_hash(e.prompt) for e in te.entries} | {FSB.prompt_hash(e.prompt) for e in tr.entries if e.split == "dev"}
+    assert not any(FSB.prompt_hash(e.prompt) in held for e in tr.entries if e.split == "train")
+    assert tr.dropped["heldout_split_prompt"] > 0
+
+
+@pytest.mark.parametrize("missing", ["test_salt", "test_fraction", "exclude_prompt_hashes", "signer_map", "exclude_signers"])
+def test_route_a_requires_every_protection(tmp_path, missing):
+    shard, d = route_a_setup(tmp_path)
+    d.pop(missing)
+    with pytest.raises(ValueError):
+        L1.Corpus([shard], {"train", "dev"}, d)
+
+
+def test_route_a_requires_the_parity_person_excluded(tmp_path):
+    shard, d = route_a_setup(tmp_path)
+    (tmp_path / "exclude_signers.json").write_text(json.dumps(["aslfs2023:101"]))            # M9: parity dropped
+    with pytest.raises(ValueError, match="parity"):
+        L1.Corpus([shard], {"train", "dev"}, d)
+
+
+def test_route_a_entry_assertions_catch_leaks(tmp_path):
+    shard, d = route_a_setup(tmp_path)
+    rules = L1.route_rules(d)
+    leak = [L1.Entry(0, 0, "train", "fsboard:0ba8", "x", [1], 10)]
+    with pytest.raises(AssertionError):
+        L1.assert_route_a_entries(leak, rules)
+    test_person = next(f"fsboard:{k:04x}" for k in range(1000) if rules.is_test(f"fsboard:{k:04x}"))
+    with pytest.raises(AssertionError):
+        L1.assert_route_a_entries([L1.Entry(0, 0, "dev", test_person, "x", [1], 10)], rules)
+    with pytest.raises(AssertionError):
+        L1.assert_route_a_entries([L1.Entry(0, 0, "train", "aslfs2023:101", "x", [1], 10)], rules)
+
+
+def test_fixed_split_corpora_skip_training_rules_and_keep_everything(tmp_path):
+    _, d = route_a_setup(tmp_path)
+    long = synthetic_clip(1, 900, prompt="", signer="3", study="fleurs")
+    short = synthetic_clip(2, 30, prompt="phrase 3\tkyoto", signer="0ba8", study="fleurs")
+    gate = FSB.pack_clips([long, short], "fleurs-gate.arrow-00000-of-00001", "x")
+    fl = L1.Corpus([gate], {"gate"}, d, fixed_split="gate", keep_all=True)
+    assert len(fl.entries) == 2 and fl.dropped["excluded_prompt"] == 0 and fl.dropped["excluded_signer"] == 0
+    assert len(fl.features(fl.entries[0])) == 900                    # not cut at max_frames
+
+
+def test_validation_split_is_accepted():
+    assert FSB.assign_split("validation", "fsboard:abcd") == "validation"
+    assert FSB.assign_split("test", "fsboard:abcd") == "test"
+
+
+# ---- B2: declaration, gates, FLEURS scoring, windowed reading ------------------------------------------------------------
+
+def test_v2_is_separate_from_v1_and_needs_its_own_declaration(tmp_path):
+    assert V2.RULE_FILE != L1.RULE_FILE and V2.RUN_PREFIX != L1.RUN_PREFIX
+    with pytest.raises(SystemExit):
+        V2.declared_rule(L1.RULE_FILE)                            # v1 is declared but pins no v2 code
+    with pytest.raises(SystemExit):
+        V2.declared_rule(V2.RULE_FILE)                            # the v2 draft is not declared
+    rule = tmp_path / "rule.md"
+    rule.write_text(f"**Status: DECLARED** test\n\nCode digest: `{V2.code_digest()}`\n")
+    sha = V2.declared_rule(rule)
+    assert sha == hashlib.sha256(rule.read_bytes()).hexdigest()
+    with pytest.raises(SystemExit):
+        V2.declared_rule(rule, declared_sha="0" * 64)
+    rule.write_text("**Status: DECLARED** test\n\nCode digest: `" + "1" * 64 + "`\n")
+    with pytest.raises(SystemExit):
+        V2.declared_rule(rule)                                    # code changed after declaration
+
+
+def test_split_pins(tmp_path):
+    for name in V2.SPLIT_SHA256:
+        (tmp_path / name).write_text("{}")
+    with pytest.raises(SystemExit, match="differs from the pin"):
+        V2.check_split_dir(tmp_path)
+    pins = {name: hashlib.sha256(b"{}").hexdigest() for name in V2.SPLIT_SHA256}
+    assert V2.check_split_dir(tmp_path, pins) == pins
+    (tmp_path / "identity.json").unlink()
+    with pytest.raises(SystemExit, match="missing"):
+        V2.check_split_dir(tmp_path, pins)
+
+
+def test_substring_distance_and_term_errors():
+    assert V2.substring_distance("kyoto", "xxkyotoyy") == 0
+    assert V2.substring_distance("kyoto", "xxkyxtoyy") == 1
+    assert V2.substring_distance("ab", "") == 2
+    assert V2.term_errors(["New York", "a", "AI"], "zznewyorkzzai") == (0, 9)       # one-letter terms are skipped
+
+
+def test_chance_pairs_cross_documents_within_interpreter():
+    s = [dict(signer="0", document="d1", id="a"), dict(signer="0", document="d1", id="b"),
+         dict(signer="0", document="d2", id="c"), dict(signer="1", document="d3", id="d")]
+    pair = V2.chance_pairs(s)
+    for k, j in enumerate(pair):
+        if j >= 0:
+            assert s[j]["signer"] == s[k]["signer"] and s[j]["document"] != s[k]["document"]
+    assert pair[3] == -1
+
+
+def test_fleurs_scores_false_alarms_and_interpreters():
+    sent = [dict(terms=["kyoto"], seconds=5., signer="0", document="d1", id="a"),
+            dict(terms=["paris"], seconds=5., signer="0", document="d2", id="b"),
+            dict(terms=[], seconds=10., signer="0", document="d3", id="c"),
+            dict(terms=[], seconds=10., signer="0", document="d4", id="e")]
+    out = V2.fleurs_scores(sent, ["xkyotox", "paris", "ab", ""], reps=50)
+    assert out["term_cer"] == 0. and out["chance"] > 0.5
+    assert out["false_alarm_letters_per_s"] == pytest.approx(2 / 20) and out["false_alarm_sentence_share"] == 0.5
+    assert out["sentences_without_fs"] == 2 and set(out["per_interpreter"]) == {"0"}
+
+
+class PerFrame(torch.nn.Module):
+    """A per-frame model (no context): a windowed read must equal the one-pass read exactly."""
+
+    def __init__(self, dim=5, vocab=8):
+        super().__init__()
+        torch.manual_seed(0)
+        self.lin = torch.nn.Linear(dim, vocab)
+
+    def forward(self, x, lengths):
+        return torch.log_softmax(self.lin(x), -1)
+
+
+def test_windowed_read_stitches_exactly():
+    model = PerFrame()
+    x = np.random.default_rng(0).normal(size=(1700, 5)).astype(np.float32)
+    full = V2.frame_log_probs(model, x)
+    np.testing.assert_allclose(V2.windowed_log_probs(model, x, window=600, hop=450), full, atol=1e-6)
+    np.testing.assert_allclose(V2.windowed_log_probs(model, x[:500], window=600, hop=450), full[:500], atol=1e-6)
+
+
+def good_result():
+    letters = {c: dict(count=100, recall=0.9, precision=0.9) for c in "abcdefghijklmnopqrstuvwxyz"}
+    ctl = dict(no_hand=dict(cer=1.0, letters_per_clip=0.1), constant=dict(cer=1., letters_per_clip=0.0),
+               still=dict(cer=0.9), shuffled=dict(cer=1.1), distractor=dict(cer=0.11), distractor_raised=dict(cer=0.12),
+               rest_hand=dict(letters_per_clip=0.2), frozen_shape=dict(letters_share=0.1))
+    return dict(letters_only=dict(hi=0.15), in_domain=dict(cer=0.10), per_letter=letters, controls=ctl, chance_cer=1.0,
+                slow_rate=dict(clips=200, cer=0.12, cer_unstretched_same_clips=0.10), fast_rate=dict(cer=0.15),
+                fleurs=dict(letters=6000, hi=0.30, chance=0.80, false_alarm_letters_per_s=0.05,
+                            false_alarm_sentence_share=0.1, per_interpreter={"0": dict(term_cer=0.3, chance=0.8)}),
+                g5=dict(characters=4000, hi=0.25), extractor_check=dict(gap=0.02))
+
+
+@pytest.mark.parametrize("path,value,gate", [
+    (("letters_only", "hi"), 0.3, "G1"), (("controls", "no_hand", "letters_per_clip"), 0.6, "G3a"),
+    (("controls", "constant", "letters_per_clip"), 0.3, "G3a_constant"),
+    (("controls", "distractor_raised", "cer"), 0.2, "G3e"), (("controls", "rest_hand", "letters_per_clip"), 0.6, "G3f"),
+    (("controls", "frozen_shape", "letters_share"), 0.3, "G3g"), (("fast_rate", "cer"), 0.25, "G4b"),
+    (("fleurs", "false_alarm_letters_per_s"), 0.2, "G5F"), (("fleurs", "false_alarm_sentence_share"), 0.3, "G5F"),
+    (("fleurs", "hi"), 0.45, "G5F"), (("g5", "hi"), 0.4, "G5"), (("extractor_check", "gap"), 0.06, "extractor_check")])
+def test_gates_v2_each_criterion(path, value, gate):
+    r = good_result()
+    assert V2.gates_v2(r, "A")["all_passed"]
+    node = r
+    for k in path[:-1]:
+        node = node[k]
+    node[path[-1]] = value
+    out = V2.gates_v2(r, "A")
+    assert not out["passed"][gate] and not out["all_passed"]
+
+
+def test_gates_v2_missing_inputs_fail_and_route_b_letters():
+    r = good_result()
+    r["fleurs"] = None
+    r["extractor_check"] = None
+    out = V2.gates_v2(r, "A")
+    assert not out["passed"]["G5F"] and not out["passed"]["extractor_check"]
+    r = good_result()
+    r["fleurs"]["per_interpreter"]["1"] = dict(term_cer=0.6, chance=0.8)
+    assert not V2.gates_v2(r, "A")["passed"]["G5F"]
+    r = good_result()
+    b = V2.gates_v2(r, "B")
+    assert set(b["graded_letters"]) == set("aghklpqzd") and b["passed"]["G2"]
+    for c in "aghkl":
+        r["per_letter"][c]["recall"] = 0.5
+    assert not V2.gates_v2(r, "B")["passed"]["G2"]
+
+
+# ---- B3: the v2 job --------------------------------------------------------------------------------------------------------
+
+def test_v2_job_checks_split_and_rule_before_training():
+    job = (ROOT / "runpod" / "fleet" / "fingerspelling_l1_v2.sh").read_text()
+    order = [job.index(s) for s in ("fetch-split", "smoke --config", "start --config", "train --config")]
+    assert order == sorted(order)
+    assert "FSL2_DECLARED" in job and "training-runs/fingerspelling-l1-v2" in job
+    assert "run_in \"$STEP_TIMEOUT\" align" not in job and "crop_p" not in job      # no word-crop stage
+    pre_train = job[:job.index("fetch-split --out-dir")]
+    assert "code-digest" in pre_train and "sha256sum reports/fingerspelling_instrument_rule_v2.md" in pre_train

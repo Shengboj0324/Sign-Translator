@@ -259,38 +259,6 @@ def test_v2_slot_choice_survives_a_raised_distractor():
     np.testing.assert_allclose(x_two, x_ok, atol=1e-5)
 
 
-def test_crop_window_takes_whole_tokens_between_neighbour_peaks():
-    prompt = "ab cde 12"
-    peaks = [5, 10, 14, 20, 25, 30, 34, 40, 45]
-    rng = np.random.default_rng(0)
-    seen = set()
-    for _ in range(50):
-        (c0, c1), (f0, f1) = L1.crop_window(prompt, peaks, 60, rng, margin=5)
-        seen.add(prompt[c0:c1 + 1])
-        assert prompt[c0:c1 + 1] in ("ab", "cde", "ab cde")
-        assert peaks[c0] - 5 <= f0 <= peaks[c0] and peaks[c1] <= f1 <= peaks[c1] + 5
-        if c0 > 0:
-            assert f0 > peaks[c0 - 1]
-        assert f1 < peaks[c1 + 1]
-    assert seen == {"ab", "cde", "ab cde"}
-    assert L1.crop_window("ab", [1], 10, rng) is None              # peaks must match the prompt
-    assert L1.crop_window("1 2", [1, 2, 3], 10, rng) is None        # no alphabetic token
-
-
-def test_crop_items_in_the_dataset(tmp_path):
-    corpus = L1.Corpus([released_shard()], {"train", "dev"}, dict(V2_DATA, release_layout="recover", joints=7))
-    e = corpus.entries[0]
-    peaks = list(np.linspace(3, len(corpus.features(e)) - 4, len(e.prompt)).round().astype(int))
-    corpus.alignments = {corpus.alignment_key(e): [int(v) for v in peaks]}
-    data = L1.ClipDataset(corpus, [e], False, dict(p=0., crop_p=1.0, crop_margin=3), 0)
-    x, ids = data[0]
-    full = corpus.features(e)
-    assert 1 <= len(ids) < len(e.ids) or e.prompt.replace(" ", "") in ("ab", "cd")
-    assert len(x) <= len(full) and len(x) >= L1.ctc_min(ids)
-    sl = FF.feature_slices_v2(7)
-    assert not x[0, sl["hand_velocity"]].any()
-
-
 def test_release_policy_recovers_hands_to_seven_joints():
     p, l, r = normalise(*face_scene(seed=10), other_present=False)
     rel = (FSB.released_windows(p, 25), np.full_like(l, np.nan), FSB.released_windows(r))
@@ -314,27 +282,25 @@ def test_fleurs_terms_roundtrip_and_sentence_cut():
     assert len(hh) == len(tt) == 4 and tt[0] == pytest.approx(0.1)
 
 
-def test_draft_config_augmentation_and_align_run_end_to_end():
+def test_route_b_draft_config_augmentation_runs_end_to_end():
     import json as _json
     import torch
-    cfg = _json.loads((L1.ROOT / "configs" / "fingerspelling" / "l1_v2_draft.json").read_text())
-    route_a_files = ("signer_map", "exclude_signers", "exclude_prompt_hashes", "heldout_persons", "cache_root")
-    data_cfg = {k: v for k, v in cfg["data"].items() if k not in route_a_files}
-    data_cfg.update(release_layout="recover", joints=7)              # Route B on a synthetic released shard
-    assert cfg["data"]["release_layout"] == "refuse" and cfg["data"]["person_keys"] == "global"   # Route A default
-    corpus = L1.Corpus([released_shard()], {"train", "dev"}, data_cfg, stretch_max=cfg["augment"]["stretch"][1],
-                       stretch_min=cfg["augment"]["stretch"][0])
-    aug = dict(cfg["augment"], second_hand_p=1.0, crop_p=0.0)
-    data = L1.ClipDataset(corpus, corpus.entries, False, aug, 3)
+    cfg = _json.loads((L1.ROOT / "configs" / "fingerspelling" / "l1_v2b_draft.json").read_text())
+    assert cfg["data"]["route"] == "B" and cfg["data"]["joints"] == 7 and "crop_p" not in cfg["augment"]
+    corpus = L1.Corpus([released_shard()], {"train", "dev"}, cfg["data"], stretch_max=cfg["augment"]["stretch"][1])
+    data = L1.ClipDataset(corpus, corpus.entries, False, dict(cfg["augment"], second_hand_p=1.0), 3)
     for k in range(len(data)):
         x, ids = data[k]
-        assert x.shape[1] == corpus.input_dim() and np.isfinite(x).all()
+        assert x.shape[1] == corpus.input_dim() == 33 and np.isfinite(x).all()
     torch.manual_seed(0)
     model = L1.build_model(cfg["smoke"]["model"], False, 768, corpus.input_dim())
-    out = L1.alignments_from_model(model, corpus, corpus.entries)
-    assert out["clips"] == len(corpus.entries) and out["read_exact"] == len(out["peaks"])
-    for key, peaks in out["peaks"].items():
-        assert peaks == sorted(peaks)
+    x, lens, ids = L1.collate([data[k] for k in range(len(data))])
+    assert torch.isfinite(L1_ctc_loss(model, x, lens, ids))
+
+
+def L1_ctc_loss(model, x, lens, ids):
+    from signtranslator.models import fingerspelling_ctc as M
+    return M.ctc_loss(model(x, lens), lens, ids)
 
 
 # ---- Route A: the 2023 competition landmarks -------------------------------------------------------------------------

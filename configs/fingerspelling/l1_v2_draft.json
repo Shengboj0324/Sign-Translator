@@ -1,6 +1,6 @@
 {
   "name": "fingerspelling-l1-v2-DRAFT",
-  "about": "DRAFT, not declared, not to be trained before review and declaration of reports/fingerspelling_instrument_rule_v2.md. Route A (default here): the 2023 Kaggle competition landmarks (correct layout; private R2 cache acquisition/2026-10-17-v1/asl-fingerspelling-2023-v1/cache-v1/aslfs2023/train), person keys, split files from acquisition/2026-10-17-v1/asl-fingerspelling-2023-v1/v2-split-v1/ downloaded to the local paths below by the job. Route B fallback: studies daun_v3/dmk_v3, release_layout recover, joints 7, no cache_root/split files.",
+  "about": "DRAFT, Route A (intended): not declared, not to be trained before reports/fingerspelling_instrument_rule_v2.md is reviewed and declared. Competition landmarks (true layout) in the private cache under cache_root; split files from R2 v2-split-v1, fetched and SHA-checked by scripts/fingerspelling_l1_v2.py fetch-split (paths are filled in by localise). Route B fallback: configs/fingerspelling/l1_v2b_draft.json.",
   "data": {
     "studies": [
       "aslfs2023"
@@ -14,12 +14,14 @@
     "min_present_share": 0.25,
     "cache_root": "acquisition/2026-10-17-v1/asl-fingerspelling-2023-v1",
     "person_keys": "global",
-    "signer_map": "/root/fingerspelling-l1/split/signer_map.json",
-    "exclude_signers": "/root/fingerspelling-l1/split/exclude_signers.json",
-    "exclude_prompt_hashes": "/root/fingerspelling-l1/split/exclude_prompt_hashes.json",
-    "heldout_persons": "/root/fingerspelling-l1/split/heldout_persons.json",
+    "signer_map": "signer_map.json",
+    "exclude_signers": "exclude_signers.json",
+    "exclude_prompt_hashes": "exclude_prompt_hashes.json",
+    "heldout_persons": "heldout_persons.json",
     "test_salt": "aslfs2023-test-v1:",
-    "test_fraction": 0.1
+    "test_fraction": 0.1,
+    "route": "A",
+    "exclude_heldout_split_prompts": true
   },
   "model": {
     "dim": 256,
@@ -58,9 +60,7 @@
     "jitter": 0.0,
     "hand_noise": 0.05,
     "no_hand_negative_p": 0.05,
-    "second_hand_p": 0.1,
-    "crop_p": 0.0,
-    "crop_margin": 5
+    "second_hand_p": 0.1
   },
   "smoke": {
     "model": {
