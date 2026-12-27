@@ -446,8 +446,8 @@ def test_v3_items_build_every_kind_with_the_right_targets():
     cfg = v3_cfg()
     d = dict(max_frames=768, min_present_share=0.25, features="v2", joints=21, release_layout="refuse",
              lowpass_hz=12.0)
-    clips = [synthetic_clip(k, 60, prompt=["abc de", "fgh", "ij k"][k % 3], signer=f"s{k}", study="aslfs2023")
-             for k in range(12)]
+    clips = [synthetic_clip(k, 60, prompt=["abc de", "fgh", "ij\u00e9 k"][k % 3], signer=f"s{k}", study="aslfs2023")
+             for k in range(60)]
     corpus = L1.Corpus([FSB.pack_clips(clips, "aslfs2023-train.arrow-00000-of-00001", "x")], {"train", "dev"}, d,
                        fixed_split="train")
     train = corpus.entries
