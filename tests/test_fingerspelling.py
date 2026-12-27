@@ -85,7 +85,7 @@ def test_letter_within_joint_limits(letter):
 def test_interpolated_frames_stay_within_limits():
     """Every sampled frame of a word holding every letter and every kind of join: fingers, thumb, wrist bend and
     forearm roll inside the declared limits (transitions, via-points and J/Z movements included)."""
-    for word in ("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "JAZZ", "QUIZ", "SMITH", "MNTEAS"):
+    for word in ("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "JAZZ", "QUIZ", "SMITH", "MNTEAS", "LIZZY", "XTMNZZJ"):
         tl = fs.timeline(word)
         for k, key in enumerate(tl["keys"]):
             for finger in fs.FINGERS:
@@ -177,14 +177,17 @@ def test_thumb_placements():
     t, p = tips("S")
     assert t["thumb"][2] > max(p[10][2], p[11][2]) + .005          # S: in front of the folded fingers
     assert p[17][0] < t["thumb"][0] < p[5][0]
+    s_thumb = t["thumb"]
     t, p = tips("T")
     assert p[9][0] < t["thumb"][0] < p[5][0]                       # T: between index and middle
-    t, p = tips("N")
+    t, p = tips("N")                                               # v3: tips protrude between two fingers (HKNC),
     assert p[13][0] < t["thumb"][0] < p[9][0]                       # N: between middle and ring
-    assert t["thumb"][2] < p[10][2]                                 # under the folded fingers
+    assert t["thumb"][2] < p[10][2]                                 # no further forward than the middle's knuckle
     t, p = tips("M")
     assert p[17][0] - .004 < t["thumb"][0] < p[13][0]               # M: between ring and little
-    assert t["thumb"][2] < p[14][2]
+    assert t["thumb"][2] < p[14][2] + .004                        # (covered behind: test_thumb_visibility_...)
+    for letter in "MNT":                                           # none lies across the front like S
+        assert tips(letter)[0]["thumb"][2] < s_thumb[2] - .015, letter
     t, p = tips("E")
     assert t["thumb"][2] < min(t["index"][2], t["middle"][2])       # E: under the fingertips
     t, _ = tips("B")
@@ -200,7 +203,7 @@ def test_palm_facing():
     assert o["Q"][1, 1] < -.6                                       # Q: pointing down
     for L in ("C", "O"):
         assert o[L][0, 2] > .8                                      # palm toward the midline
-    for L in "ABDEFIKLMNRSTUVWXY":
+    for L in "ABDEFIKLMNRSTUVWXYZ":                                 # v3: Z upright, palm out (as D and I)
         assert o[L][2, 2] > .5 and o[L][1, 1] > .9                  # palm toward the viewer, fingers up
 
 
@@ -218,8 +221,9 @@ def test_together_fingers_touch_and_u_differs_from_v():
 
 
 def test_thumbs_show_in_k_and_t_and_g_is_parallel():
-    t, p = tips("T")                                               # T: tip in front of the knuckles, between index and middle
-    assert p[9][0] < t["thumb"][0] < p[5][0] and t["thumb"][2] > max(p[6][2], p[10][2]) + .005
+    t, p = tips("T")                     # T (v3): tip between index and middle, level with the curled index's knuckle
+    assert p[9][0] < t["thumb"][0] < p[5][0] and abs(t["thumb"][2] - p[6][2]) < .01
+    assert t["thumb"][1] > p[10][1]                                # it shows above the middle finger's knuckle
     t, p = tips("K")                                               # K: between index and middle, in front of the palm
     assert p[9][0] < t["thumb"][0] < p[5][0] + .006 and t["thumb"][2] > .02
     _, p = tips("G")                                               # G: the thumb's last bone parallel to the index
@@ -236,7 +240,7 @@ def test_crossed_r_and_hooked_x():
     d = np.linalg.norm(_segment_samples(p[9:13])[:, None] - _segment_samples(p[5:9])[None], axis=-1)
     assert d[2:, 2:].min() >= 2 * fs.CORE_RADIUS
     x = fs.handshape("X")["fingers"]["index"]
-    assert x["mcp"] < 30 and x["pip"] > 80 and x["dip"] > 40         # raised and hooked
+    assert x["mcp"] == 0. and x["pip"] >= 80 and x["dip"] >= 40      # v3: base joint straight, hooked (HKNC)
 
 
 # ---- movement and double letters ----------------------------------------------------------------------------------------
@@ -353,7 +357,8 @@ def test_chosen_transition_never_overlaps_more_than_the_direct_one():
 
 
 def test_demo_words_keep_transitions_mostly_clear():
-    for word, ceiling in (("BOB", 0.), ("ZOE", 0.), ("BOOK", 0.), ("JAZZ", .05), ("SMITH", .15)):
+    # SMITH's core grazes on 18% of frames in v3 (10% in v2): I->T now grazes 3.2 mm as S->M and M->I already did.
+    for word, ceiling in (("BOB", 0.), ("ZOE", 0.), ("BOOK", 0.), ("JAZZ", .05), ("SMITH", .2)):
         assert fs.spell(word).record["collision_rate"]["core"] <= ceiling, word
 
 
@@ -416,3 +421,92 @@ def test_planner_hook_is_opt_in():
     cores = fs.cores_with_spelling(lambda word, clip: dict(lo=0, hi=1, reason="other"), material)
     assert cores("fs:BROWN", None)["reason"] == "authored_spelling"
     assert cores("house", None)["reason"] == "other"
+
+
+# ---- v3: versions, the double Z, movement stills, thumb visibility, confusable groups ---------------------------------
+
+def test_v2_is_reproducible_and_restored():
+    v3_sha = fs.spec_sha256()
+    v3_t = fs.handshape("T")
+    with fs.use_spec("v2"):
+        assert fs.spec_sha256() == fs.SPEC_SHA256_V2               # the v2 renders' INDEX spec_sha256
+        assert fs.SPEC_VERSION == fs.SPEC_VERSION_V2 and fs.units("JAZZ") == list("JAZZ")
+        assert fs.LETTERS["T"]["thumb"]["target"] == "between_index_middle"
+        assert fs.handshape("T")["thumb"]["az"] != pytest.approx(v3_t["thumb"]["az"])
+        with pytest.raises(KeyError):
+            fs.unit_spec("ZZ")
+    assert fs.spec_sha256() == v3_sha and fs.SPEC_VERSION == "fingerspelling-authored-v3"
+    assert fs.handshape("T") == v3_t and fs.units("JAZZ") == ["J", "A", "ZZ"]
+    assert set(fs.LETTERS_V2) == set("MNTXZ")
+    with pytest.raises(ValueError):
+        with fs.use_spec("v9"):
+            pass
+
+
+def test_double_z_is_one_v_traced_z():
+    assert fs.units("PIZZAZZ") == ["P", "I", "ZZ", "A", "ZZ"] and fs.units("ZZZ") == ["ZZ", "Z"]
+    np.testing.assert_allclose(fs.hand_points(fs.handshape("ZZ")), fs.hand_points(fs.handshape("V")), atol=1e-9)
+    assert fs.unit_spec("ZZ")["movement"] == "Z"
+    plan = fs.schedule("JAZZ")
+    assert plan["letters"] == ["J", "A", "ZZ"] and plan["written"] == list("JAZZ")
+    assert plan["timing"]["slot"] == fs.letter_timing(4)["slot"]    # the slot follows the written length
+    assert [h["double"] for h in plan["holds"]] == [False, False, False]
+    assert len([s for s in plan["segments"] if s.kind == "move"]) == 1 + 3          # J's stroke, one Z's three
+    record = fs.spell("JAZZ").record
+    assert record["letters"] == ["J", "A", "ZZ"]
+    assert record["letters_per_second"] == pytest.approx(4 / record["core"]["seconds"], abs=1e-3)
+
+
+def test_movement_stills_follow_the_path():
+    tl = fs.timeline("Z")
+    moves = [s for s in tl["plan"]["segments"] if s.kind == "move"]
+    end = fs.sample(moves[-1], moves[-1].end)
+    np.testing.assert_allclose(fs.movement_key("Z", 1.).wrist, end.wrist, atol=1e-9)
+    np.testing.assert_allclose(fs.movement_key("Z", 0.).wrist, fs._letter_key("Z", 0, None, 0.).wrist, atol=1e-9)
+    np.testing.assert_allclose(fs.sample(moves[0], moves[0].start).wrist, fs._letter_key("Z", 0, None, 0.).wrist,
+                               atol=1e-9)                          # v3: the path starts where the letter formed
+    corner = fs.movement_key("Z", 1 / 3).wrist - fs.movement_key("Z", 0.).wrist
+    np.testing.assert_allclose(corner, np.subtract(fs.MOVEMENTS["Z"]["strokes"][0][-1][1],
+                                                   fs.MOVEMENTS["Z"]["strokes"][0][0][1]), atol=1e-9)
+    j_end = fs.movement_key("J", 1.).rot[:, 2]
+    assert j_end @ np.array([0., 0., 1.]) < 0                       # J ends palm toward the signer
+    with pytest.raises(ValueError):
+        fs.movement_key("A", .5)
+
+
+def test_thumb_visibility_from_the_front():
+    """The references' thumb placements, seen from the camera (rig capsules): S's thumb lies across the front, A's
+    beside the index, and T's, N's and M's tips protrude between two fingers while the thumb behind them is covered."""
+    c = {L: fs.thumb_view_clearance(L) for L in "ASTMN"}
+    assert (c["S"] > .005).all() and (c["A"] > 0).all()
+    assert (c["T"] > 0).all()                                       # T: the whole last bone shows in the index-middle slot
+    for L in "MN":
+        assert c[L][-1] > .001 and c[L].min() < -.004, L          # the tip shows; the bone behind it is covered
+
+
+def test_confusable_groups_differ_on_the_rig():
+    """Measured on the rig's hand at one wrist (world frame): the thumb tips of M, N, S, T, A and E are at least 15 mm
+    apart; U, V, R and K differ by at least 20 mm at some point; G, Q, H and P (orientation letters) by at least 9 cm."""
+    def world(letter):
+        key = fs._letter_key(letter, 0, None, 0.)
+        return fs.world_hand(key) - key.wrist
+    w = {L: world(L) for L in "MNSTAEUVRKGQHP"}
+    for a, b in itertools.combinations("MNSTAE", 2):
+        assert np.linalg.norm(w[a][4] - w[b][4]) > .015, (a, b)
+    for a, b in itertools.combinations("UVRK", 2):
+        assert np.linalg.norm(w[a] - w[b], axis=1).max() > .02, (a, b)
+    for a, b in itertools.combinations("GQHP", 2):
+        assert np.linalg.norm(w[a] - w[b], axis=1).max() > .09, (a, b)
+
+
+def test_no_wrist_jump_into_a_movement():
+    """v3: the wrist path is continuous where J or Z starts: the movement begins where the transition into the letter
+    ended (v2: Z's path began 36 mm away, a one-frame jump at every Z)."""
+    def gaps(word):
+        segments = fs.schedule(word)["segments"]
+        return [float(np.linalg.norm(fs.sample(b, b.start).wrist - fs.sample(a, a.end).wrist))
+                for a, b in zip(segments, segments[1:]) if b.kind == "move" and a.kind != "move"]
+    for word in ("ZOE", "JAZZ", "LIZZY", "OZ", "JOJO"):
+        assert max(gaps(word)) < 1e-9, word
+    with fs.use_spec("v2"):
+        assert max(gaps("ZOE")) > .03                              # the v2 jump, kept for reproducibility

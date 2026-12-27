@@ -15,6 +15,14 @@ and the general descriptions in Padden and Gunsauls (2003), "How the alphabet ca
 Sign Language Studies 4(1). Where the references disagree (for example the thumb in I and X, the palm in H, which way
 Z is drawn), the choice made here is stated in the letter's ``doubt`` field and in ``docs/FINGERSPELLING.md``.
 
+**v3 (2026-12-27).** T, M, N, X and Z were re-checked against written descriptions (the Helen Keller National
+Center's "ASL handshapes described", Signing Savvy, Lifeprint/ASLU, Wikipedia, Ava) and changed where v2 clearly
+disagreed: T's thumb under the index with its tip between index and middle (v2 lay across the front, as S); M's and
+N's tips forward to protrude between the fingers; X's base joint straight; Z upright, palm out. A double Z is one Z
+traced with V (:data:`UNITS`), and movement paths start where the letter formed (v2's Z jumped 3.6 cm). Nothing was
+tuned to a reader. ``use_spec("v2")`` restores v2 exactly (:data:`SPEC_SHA256_V2`). Table and citations:
+``docs/FINGERSPELLING.md``, "v3".
+
 **State format.** The canonical state stores swing-IK local rotations (``data_engineering.video_landmarks``): every
 finger bone's direction relative to the palm frame, the palm frame relative to the forearm, the arm bones relative to
 the chest. The avatar retarget (``avatar_render.retarget``) copies those bone *directions* onto the MakeHuman rig
@@ -72,6 +80,7 @@ composer's ``concatenate`` accepts it. :func:`spelled_material` is the planner h
 from __future__ import annotations
 
 import copy
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 import hashlib
 import json
@@ -79,7 +88,12 @@ import math
 
 import numpy as np
 
-SPEC_VERSION = "fingerspelling-authored-v1"
+#: v3 (2026-12-27): T, M, N, X and Z changed and the double-Z unit added, each against written references
+#: (``docs/FINGERSPELLING.md``, "v3"). v2 (the review fixes, ``renders/fingerspelling-authored-v2``) still carried the
+#: string "fingerspelling-authored-v1"; it is identified by :data:`SPEC_SHA256_V2` and restored by ``use_spec("v2")``.
+SPEC_VERSION = "fingerspelling-authored-v3"
+SPEC_VERSION_V2 = "fingerspelling-authored-v1"
+SPEC_SHA256_V2 = "bc32e25dc79ccd3e63019ec5a75c7a3406e22bf0a9b9b32a85449c7f733e2fcd"
 REVIEW_STATUS = "unreviewed: every handshape needs review by a fluent or Deaf signer before use"
 FPS = 24.
 LETTERS_AZ = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -104,6 +118,10 @@ CORE_RADIUS = .0055                                          # self-intersection
 PALM_SURFACE = .013
 PALM_SPHERES = tuple((x, y, 0.) for x in (-.012, 0., .012, .024, .036) for y in (.035, .05, .065, .08))
 PALM_SPHERE_RADIUS = PALM_SURFACE - CORE_RADIUS + .0045      # a finger core may sit 4.5 mm into the soft palm
+#: v3 M and N: the thumb tip protrudes between two folded fingers (HKNC: "the thumb tip protrudes between ..."): at
+#: this height on the hand (metres from the wrist, distal) and this far in front of the second finger's DIP joint, so
+#: the tip's front is level with the folded fingers instead of hidden under them (v2 had it 8-9 mm further back).
+PROTRUDE_Y, PROTRUDE_DEPTH = .070, .002
 
 # ---- declared joint limits (degrees; the rig declares none) ---------------------------------------------------------
 FINGER_LIMITS = dict(mcp=(-25., 90.), pip=(-5., 110.), dip=(-10., 90.), abd=(-25., 25.))
@@ -283,15 +301,18 @@ LETTERS = {
               doubt="none known"),
     "M": dict(fingers=dict(index=_f((80., 75., 20., -2.)), middle=_f((80., 75., 20., 0.)),
                            ring=_f((80., 75., 20., 1.)), pinky=_fold("pinky")),
-              thumb=dict(az=-20., el=35., mcp=40., ip=10., bend=80., target="under_ring_pinky"),
+              thumb=dict(az=-20., el=35., mcp=40., ip=10., bend=80., target="protrude:ring+pinky"),
               orientation="forward",
-              describes="thumb tucked under the index, middle and ring fingers, its tip between ring and little",
-              doubt="rig proportions: the thumb shows less under the folded fingers than on a real hand"),
+              describes="thumb tucked under the index, middle and ring fingers, its tip protruding between ring and "
+                        "little",
+              doubt="v3: the tip comes forward to the folded fingers' front (v2 hid it 7-8 mm behind them); the rig's "
+                    "finger gap is about 4 mm, so only a sliver shows. Fingers kept as v2 (charts' tight form; "
+                    "Lifeprint and Signing Savvy say fluent signers drape them more loosely)"),
     "N": dict(fingers=dict(index=_f((80., 75., 20., -2.)), middle=_f((80., 75., 20., 0.)), ring=_fold("ring"),
                            pinky=_fold("pinky")),
-              thumb=dict(az=-15., el=35., mcp=35., ip=10., bend=75., target="under_middle_ring"),
+              thumb=dict(az=-15., el=35., mcp=35., ip=10., bend=75., target="protrude:middle+ring"),
               orientation="forward",
-              describes="thumb tucked under the index and middle fingers, its tip between middle and ring",
+              describes="thumb tucked under the index and middle fingers, its tip protruding between middle and ring",
               doubt="as M"),
     "O": dict(fingers=dict(index=_f((45., 60., 30., -2.)), middle=_f((48., 60., 30., 0.)),
                            ring=_f((52., 60., 30., 2.)), pinky=_f((56., 60., 30., 4.))),
@@ -318,13 +339,14 @@ LETTERS = {
               orientation="forward",
               describes="closed fist, thumb across the front of the index and middle fingers",
               doubt="none known; must differ from A (thumb beside) and T/M/N (thumb under)"),
-    "T": dict(fingers=dict(index=_f((62., 100., 40., -4.)), middle=_fold("middle"), ring=_fold("ring"),
+    "T": dict(fingers=dict(index=_f((55., 100., 30., 4.)), middle=_fold("middle"), ring=_fold("ring"),
                            pinky=_fold("pinky")),
-              thumb=dict(az=10., el=45., mcp=20., ip=5., bend=50., target="between_index_middle"),
+              thumb=dict(az=10., el=45., mcp=20., ip=5., bend=50., target="under_index_gap"),
               orientation="forward",
-              describes="thumb tip poking up between the index and middle fingers, the index folded over it",
-              doubt="how much thumb tip shows; from the front T is closest to A and S (thumb in front of the "
-                    "knuckles here, so it shows between index and middle)"),
+              describes="thumb under the curled index finger, its tip protruding between the index and middle fingers",
+              doubt="v3: the tip sits between index and middle at the index's knuckle, level with it (v2 put the "
+                    "thumb in front of the index, as in S). Planar fingers: the index cannot roll over the thumb, so "
+                    "it curls beside it"),
     "U": dict(fingers=dict(index=_f(EXT, abd=TOGETHER["index"]), middle=_f(EXT, abd=TOGETHER["middle"]),
                            ring=_fold("ring"), pinky=_fold("pinky")),
               thumb=dict(az=-5., el=45., mcp=25., ip=20., bend=55., target="on_ring"),
@@ -342,15 +364,53 @@ LETTERS = {
               orientation="forward",
               describes="index, middle and ring straight and spread, thumb tip touching the little finger's tip",
               doubt="none known"),
+    "X": dict(fingers=dict(index=_f((0., 90., 45., 0.)), middle=_fold("middle"), ring=_fold("ring"), pinky=_fold("pinky")),
+              thumb=dict(az=-5., el=40., mcp=30., ip=20., bend=60., target="across_middle"),
+              orientation="three_quarter",
+              describes="fist with the index raised (base joint straight) and hooked at the middle and end joints, "
+                        "thumb against the folded middle finger",
+              doubt="palm forward vs. sideways (sources differ; three-quarter here); thumb across vs. beside"),
+    "Y": dict(fingers=dict(index=_fold("index"), middle=_fold("middle"), ring=_fold("ring"), pinky=_f(EXT, abd=-18.)),
+              thumb=dict(az=80., el=5., mcp=0., ip=0., bend=30.), orientation="forward",
+              describes="thumb and little finger straight out, the other fingers folded",
+              doubt="none known"),
+    "Z": dict(fingers=dict(index=_f(EXT), middle=_fold("middle"), ring=_fold("ring"), pinky=_fold("pinky")),
+              thumb=dict(az=-5., el=45., mcp=25., ip=20., bend=55., target="on_middle"),
+              orientation="forward", movement="Z",
+              describes="index straight up from the fist, palm out; the tip traces a Z in the air (as the signer "
+                        "writes it)",
+              doubt="drawn as the signer would write it, so the viewer sees it mirrored (Wikipedia: left-handed "
+                    "signing mirrors it, 'therefore unreversed for the viewer'); path size and speed have no "
+                    "written reference"),
+}
+
+#: The v2 entries of the letters v3 changed, verbatim (``use_spec("v2")`` restores them; v2 is what
+#: ``renders/fingerspelling-authored-v2`` shows, spec SHA-256 :data:`SPEC_SHA256_V2`).
+LETTERS_V2 = {
+    "M": dict(fingers=dict(index=_f((80., 75., 20., -2.)), middle=_f((80., 75., 20., 0.)),
+                           ring=_f((80., 75., 20., 1.)), pinky=_fold("pinky")),
+              thumb=dict(az=-20., el=35., mcp=40., ip=10., bend=80., target="under_ring_pinky"),
+              orientation="forward",
+              describes="thumb tucked under the index, middle and ring fingers, its tip between ring and little",
+              doubt="rig proportions: the thumb shows less under the folded fingers than on a real hand"),
+    "N": dict(fingers=dict(index=_f((80., 75., 20., -2.)), middle=_f((80., 75., 20., 0.)), ring=_fold("ring"),
+                           pinky=_fold("pinky")),
+              thumb=dict(az=-15., el=35., mcp=35., ip=10., bend=75., target="under_middle_ring"),
+              orientation="forward",
+              describes="thumb tucked under the index and middle fingers, its tip between middle and ring",
+              doubt="as M"),
+    "T": dict(fingers=dict(index=_f((62., 100., 40., -4.)), middle=_fold("middle"), ring=_fold("ring"),
+                           pinky=_fold("pinky")),
+              thumb=dict(az=10., el=45., mcp=20., ip=5., bend=50., target="between_index_middle"),
+              orientation="forward",
+              describes="thumb tip poking up between the index and middle fingers, the index folded over it",
+              doubt="how much thumb tip shows; from the front T is closest to A and S (thumb in front of the "
+                    "knuckles here, so it shows between index and middle)"),
     "X": dict(fingers=dict(index=_f((15., 95., 55., 0.)), middle=_fold("middle"), ring=_fold("ring"), pinky=_fold("pinky")),
               thumb=dict(az=-5., el=40., mcp=30., ip=20., bend=60., target="across_middle"),
               orientation="three_quarter",
               describes="fist with the index raised and hooked, thumb against the folded middle finger",
               doubt="palm forward vs. sideways; thumb across vs. beside"),
-    "Y": dict(fingers=dict(index=_fold("index"), middle=_fold("middle"), ring=_fold("ring"), pinky=_f(EXT, abd=-18.)),
-              thumb=dict(az=80., el=5., mcp=0., ip=0., bend=30.), orientation="forward",
-              describes="thumb and little finger straight out, the other fingers folded",
-              doubt="none known"),
     "Z": dict(fingers=dict(index=_f(EXT), middle=_fold("middle"), ring=_fold("ring"), pinky=_fold("pinky")),
               thumb=dict(az=-5., el=45., mcp=25., ip=20., bend=55., target="on_middle"),
               orientation="forward_tilted", movement="Z",
@@ -359,7 +419,25 @@ LETTERS = {
                     "opposite"),
 }
 #: A thumb under the fingers (Baowidan 2021: such transitions need the thumb delay and the finger lift).
-TUCKED_TARGETS = frozenset({"under_ring_pinky", "under_middle_ring", "between_index_middle", "under_tips"})
+TUCKED_TARGETS = frozenset({"under_ring_pinky", "under_middle_ring", "between_index_middle", "under_tips",
+                            "under_index_gap", "protrude:ring+pinky", "protrude:middle+ring"})
+
+#: v3: written units that are not one letter. A double Z is one Z traced with a V handshape (Lifeprint "ZZ": "done
+#: with a 'V,' 'forward-2,' or 'bent-V' handshape that traces a 'Z' movement ... any other way it would actually be
+#: non-standard"; asl.land's fingerspelling chart: "sign the motion for the letter Z with the 2 or V hand shape").
+UNITS = {
+    "ZZ": dict(fingers=dict(index=_f(EXT, abd=14.), middle=_f(EXT, abd=-12.), ring=_fold("ring"), pinky=_fold("pinky")),
+               thumb=dict(az=-5., el=45., mcp=25., ip=20., bend=55., target="on_ring"),
+               orientation="forward", movement="Z",
+               describes="double Z: the V handshape (as V) traces one Z, palm out",
+               doubt="V chosen of Lifeprint's V, forward-2 and bent-V; spread as V"),
+}
+#: v3 switch: spell "ZZ" as the one UNITS["ZZ"] movement (v2 spelled two Zs with a slide).
+DOUBLE_Z_UNIT = True
+#: v3 switch: a movement path starts where the letter was formed (its offsets are taken relative to the path's first
+#: point). v2 used :data:`MOVEMENTS` as written, so Z, whose path starts 3.6 cm from the letter's position, jumped
+#: 3.6 cm in one frame at the start of every Z (ZOE frame 11 to 12).
+MOVEMENT_FROM_LETTER = True
 
 # Movement paths: wrist offsets (metres, world) and palm rotations about the forearm-up axis (degrees), as polyline
 # keys (fraction of the movement, offset, roll). J is one smooth stroke; Z is three strokes with a stop at each corner.
@@ -475,6 +553,33 @@ def collision_rate_of(points: np.ndarray) -> float:
     return collision_rate(joints, torch.from_numpy(spheres[0][1]), torch.from_numpy(spheres[0][2]))
 
 
+VIEW = (0., 0., 1.)            # toward the viewer (the renders' fixed camera), in the state's world frame
+
+
+def thumb_view_clearance(unit: str, samples: int = 9) -> np.ndarray:
+    """How visible the thumb's last bone is from the front: for ``samples`` points from the IP joint to the tip, the
+    clearance (metres) between a ray from the thumb's front surface toward the viewer (:data:`VIEW`, through the unit's
+    orientation) and the nearest finger surface (bone axis less :data:`FINGER_RADIUS`). Positive: that point shows;
+    negative: a finger covers it. A rig-only measure (capsules, no skin), for the contacts the references name: M, N
+    and T's tip "protrudes" between two fingers, S's thumb lies across the front, A's beside the index."""
+    pose = handshape(unit)
+    p = hand_points(pose)
+    v = orientation(unit_spec(unit)["orientation"]).T @ np.asarray(VIEW)
+    bones = [(p[a], p[b]) for k in range(4) for a, b in ((5 + 4 * k, 6 + 4 * k), (6 + 4 * k, 7 + 4 * k),
+                                                           (7 + 4 * k, 8 + 4 * k))]
+    s = np.linspace(0., 1., 41)
+    out = []
+    for f in np.linspace(0., 1., samples):
+        o = p[3] + f * (p[4] - p[3]) + .8 * THUMB_RADIUS * v
+        best = np.inf
+        for a, b in bones:
+            q = a + s[:, None] * (b - a)
+            t = np.clip((q - o) @ v, 0., None)
+            best = min(best, float(np.linalg.norm(o + t[:, None] * v - q, axis=1).min()))
+        out.append(best - FINGER_RADIUS)
+    return np.array(out)
+
+
 # ---- thumb contacts -------------------------------------------------------------------------------------------------
 
 def _palmar_normal(f: dict) -> np.ndarray:
@@ -518,6 +623,13 @@ def thumb_target(kind: str, fingers: dict) -> tuple[np.ndarray, np.ndarray]:
         a, b = ("ring", "pinky") if kind == "under_ring_pinky" else ("middle", "ring")
         mid = .5 * (np.asarray(MCP[a]) + np.asarray(MCP[b]))
         return np.array([mid[0], .075, .019]), np.array([1., .5, 1.])
+    if kind == "under_index_gap":                # v3 T: tip up out of the gap between index and middle, at the curled
+        x = .5 * (P["index"][1][0] + P["middle"][1][0])     # index's knuckle and level with its bent finger (v2: in
+        return np.array([x, P["index"][1][1] + .004, P["index"][1][2] + .008]), full   # front of it, as in S)
+    if kind.startswith("protrude:"):             # v3 M/N: tip out between two folded fingers, its front level with them
+        a, b = kind.split(":", 1)[1].split("+")
+        x = .5 * (P[a][2][0] + P[b][2][0])
+        return np.array([x, PROTRUDE_Y, P[b][2][2] + PROTRUDE_DEPTH]), full
     if kind == "middle_base":                    # under the forward-angled middle finger, between it and the index
         f = fingers["middle"]
         on = P["middle"][0] + .7 * (P["middle"][1] - P["middle"][0])
@@ -579,12 +691,65 @@ def solve_thumb(thumb: dict, fingers: dict) -> dict:
 _RESOLVED: dict = {}
 
 
+def unit_spec(unit: str) -> dict:
+    """The spec of a spelled unit: a letter of :data:`LETTERS`, or (v3) a :data:`UNITS` entry such as ``"ZZ"``."""
+    unit = unit.upper()
+    if unit in LETTERS:
+        return LETTERS[unit]
+    if DOUBLE_Z_UNIT and unit in UNITS:
+        return UNITS[unit]
+    raise KeyError(unit)
+
+
+def units(word: str) -> list[str]:
+    """The word's spelled units, left to right: one per letter, except (v3, :data:`DOUBLE_Z_UNIT`) a double Z, which
+    is one ``"ZZ"`` unit ("ZZZ" is ZZ then Z)."""
+    letters = [c for c in word.upper()]
+    out, k = [], 0
+    while k < len(letters):
+        if DOUBLE_Z_UNIT and letters[k] == "Z" and k + 1 < len(letters) and letters[k + 1] == "Z":
+            out.append("ZZ")
+            k += 2
+        else:
+            out.append(letters[k])
+            k += 1
+    return out
+
+
+_SPECS = {"v3": None, "v2": None}
+
+
+@contextmanager
+def use_spec(version: str):
+    """Temporarily switch the module to an earlier spec: ``"v2"`` restores the five letters v3 changed
+    (:data:`LETTERS_V2`), turns the double-Z unit off and restores v2's version string, so :func:`spec_sha256` is
+    :data:`SPEC_SHA256_V2` and every function draws v2 (the renders in ``renders/fingerspelling-authored-v2``).
+    ``"v3"`` is the module's own state. Not thread-safe: it swaps module globals and the handshape cache."""
+    global SPEC_VERSION, DOUBLE_Z_UNIT, INFERENCE_METHOD, MOVEMENT_FROM_LETTER
+    if version not in _SPECS:
+        raise ValueError(f"unknown spec {version!r}; one of {sorted(_SPECS)}")
+    saved = (SPEC_VERSION, DOUBLE_Z_UNIT, INFERENCE_METHOD, MOVEMENT_FROM_LETTER, {k: LETTERS[k] for k in LETTERS_V2},
+             dict(_RESOLVED))
+    try:
+        if version == "v2":
+            SPEC_VERSION, DOUBLE_Z_UNIT, MOVEMENT_FROM_LETTER = SPEC_VERSION_V2, False, False
+            INFERENCE_METHOD = f"{SPEC_VERSION}: authored keyframes, not observed"
+            LETTERS.update(LETTERS_V2)
+            _RESOLVED.clear()
+        yield version
+    finally:
+        SPEC_VERSION, DOUBLE_Z_UNIT, INFERENCE_METHOD, MOVEMENT_FROM_LETTER = saved[:4]
+        LETTERS.update(saved[4])
+        _RESOLVED.clear()
+        _RESOLVED.update(saved[5])
+
+
 def handshape(letter: str) -> dict:
     """The letter's resolved hand pose: finger angles and solved thumb angles (solved once and cached; every call
     returns a fresh deep copy, so a caller cannot change the cache)."""
     letter = letter.upper()
     if letter not in _RESOLVED:
-        spec = LETTERS[letter]
+        spec = unit_spec(letter)
         fingers = {f: dict(spec["fingers"][f]) for f in FINGERS}
         thumb = solve_thumb(spec["thumb"], fingers)
         _RESOLVED[letter] = dict(fingers=fingers, thumb=thumb)
@@ -602,8 +767,8 @@ def letter_features(letter: str) -> np.ndarray:
     two letters apart."""
     pose = handshape(letter)
     p = hand_points(pose)
-    o = orientation(LETTERS[letter]["orientation"])
-    move = {"J": 1., "Z": -1.}.get(LETTERS[letter].get("movement"), 0.)
+    o = orientation(unit_spec(letter)["orientation"])
+    move = {"J": 1., "Z": -1.}.get(unit_spec(letter).get("movement"), 0.)
     return np.concatenate([p[[4, 8, 12, 16, 20]].ravel(), .05 * o[:, 1], .05 * o[:, 2], [.05 * move]])
 
 
@@ -672,7 +837,7 @@ class Key:
 
 
 def _letter_key(letter: str, index: int, previous: str | None, drift_slides: float) -> Key:
-    spec = LETTERS[letter]
+    spec = unit_spec(letter)
     o = ORIENTATIONS[spec["orientation"]]
     shoulder = np.array([-SHOULDER_HALF, SHOULDER_HEIGHT, 0.])
     drift = max(DRIFT_PER_LETTER * index, DRIFT_CAP) + drift_slides
@@ -802,8 +967,19 @@ class Segment:
     letter_index: int | None = None
 
 
+def movement_strokes(movement: str) -> list:
+    """The movement's strokes as drawn: :data:`MOVEMENTS`, shifted to start at the letter (v3,
+    :data:`MOVEMENT_FROM_LETTER`)."""
+    strokes = MOVEMENTS[movement]["strokes"]
+    if not MOVEMENT_FROM_LETTER:
+        return strokes
+    origin = np.asarray(strokes[0][0][1], dtype=np.float64)
+    return [[(f, tuple(float(v) for v in np.asarray(off) - origin), roll) for f, off, roll in stroke]
+            for stroke in strokes]
+
+
 def _movement_segments(letter: str, key: Key, start: float, seconds: float, index: int) -> tuple[list, Key]:
-    strokes = MOVEMENTS[letter]["strokes"]
+    strokes = movement_strokes(letter)
     per = seconds / len(strokes)
     out, t = [], start
     for stroke in strokes:
@@ -817,12 +993,15 @@ def _movement_segments(letter: str, key: Key, start: float, seconds: float, inde
 
 def schedule(word: str, *, timing: dict | None = None) -> dict:
     """The word's timeline: segments in seconds from the clip start (rest hold, approach, letters, return, rest hold),
-    and the core's start and end (first letter's hold start, last letter's hold end)."""
-    letters = [c for c in word.upper()]
-    if not letters or any(c not in LETTERS for c in letters):
+    and the core's start and end (first letter's hold start, last letter's hold end). ``letters`` are the spelled
+    units (:func:`units`: v3 spells a double Z as one ``"ZZ"`` unit); ``written`` the letters. The slot length follows
+    the written word's length (the timing table is by word length)."""
+    written = [c for c in word.upper()]
+    if not written or any(c not in LETTERS for c in written):
         raise ValueError("a spelled word is one or more of the letters A-Z")
+    letters = units(word)
     n = len(letters)
-    tm = letter_timing(n, timing)
+    tm = letter_timing(len(written), timing)
     rest = _rest_key("Right")
     segments = [Segment("hold", 0., REST_HOLD_FRAMES / FPS, rest)]
     t = REST_HOLD_FRAMES / FPS
@@ -846,14 +1025,15 @@ def schedule(word: str, *, timing: dict | None = None) -> dict:
         hold = tm["hold"] + (FIRST_EXTRA_SECONDS if i == 0 else 0.) + (LAST_EXTRA_SECONDS if i == n - 1 else 0.)
         letter_start = t
         end_key = key
-        if LETTERS[letter].get("movement"):
-            moves, end_key = _movement_segments(LETTERS[letter]["movement"], key, t, MOVEMENT_SECONDS[letter], i)
+        movement = unit_spec(letter).get("movement")
+        if movement:
+            moves, end_key = _movement_segments(movement, key, t, MOVEMENT_SECONDS[movement], i)
             segments += moves
             t = moves[-1].end
         segments.append(Segment("hold", t, t + hold, end_key, letter_index=i))
         t += hold
         holds.append(dict(letter=letter, index=i, start=round(letter_start, 6), end=round(t, 6), double=double,
-                          movement=LETTERS[letter].get("movement")))
+                          movement=movement))
         previous_end = end_key
     core_end = t
     segments.append(Segment("transition", t, t + TRAIL_SECONDS, previous_end, rest,
@@ -861,7 +1041,8 @@ def schedule(word: str, *, timing: dict | None = None) -> dict:
     t += TRAIL_SECONDS
     segments.append(Segment("hold", t, t + REST_HOLD_FRAMES / FPS, rest))
     t += REST_HOLD_FRAMES / FPS
-    return dict(letters=letters, timing=tm, segments=segments, core=(core_start, core_end), seconds=t, holds=holds)
+    return dict(letters=letters, written=written, timing=tm, segments=segments, core=(core_start, core_end), seconds=t,
+                holds=holds)
 
 
 def _path_point(path, s):
@@ -995,6 +1176,9 @@ def spec_sha256() -> str:
                    placement=(SHOULDER_HALF, SHOULDER_HEIGHT, HIP_HALF, UPPER_ARM, FOREARM, SPELL_WRIST, SPELL_POLE,
                               DRIFT_PER_LETTER, DRIFT_CAP, DOUBLE_SLIDE, BOUNCE, LEFT_REST),
                    orientations=ORIENTATIONS, movements=MOVEMENTS, neutral=NEUTRAL)
+    if SPEC_VERSION != SPEC_VERSION_V2:              # v3's additions; v2's payload is exactly as it was
+        payload.update(units=UNITS, double_z_unit=DOUBLE_Z_UNIT, protrude=(PROTRUDE_Y, PROTRUDE_DEPTH),
+                       movement_from_letter=MOVEMENT_FROM_LETTER)
     return hashlib.sha256(json.dumps(payload, sort_keys=True, default=list).encode()).hexdigest()
 
 
@@ -1145,7 +1329,7 @@ def spell(word: str, *, timing: dict | None = None, template=None, sample_id: st
         spec_version=SPEC_VERSION, spec_sha256=spec_sha256(), review_status=REVIEW_STATUS, word=word_up,
         letters=plan["letters"], frames=len(tl["times"]), fps=FPS, core=dict(lo=lo, hi=hi, frames=hi - lo + 1,
                                                                               seconds=round(core_seconds, 4)),
-        letters_per_second=round(len(plan["letters"]) / core_seconds, 3), timing=plan["timing"],
+        letters_per_second=round(len(plan["written"]) / core_seconds, 3), timing=plan["timing"],
         timing_extras=dict(first=FIRST_EXTRA_SECONDS, last=LAST_EXTRA_SECONDS, movement=MOVEMENT_SECONDS,
                            lead=LEAD_SECONDS, trail=TRAIL_SECONDS),
         holds=holds, template=None if template is None else template.sample_id,
@@ -1162,11 +1346,30 @@ def spell(word: str, *, timing: dict | None = None, template=None, sample_id: st
     return SpelledWord(state=state, window=window, record=record)
 
 
-def alphabet_state(letters: str = LETTERS_AZ, *, frames_per_letter: int = 1, sample_id: str = "fingerspelling-alphabet"):
+def movement_key(unit: str, fraction: float) -> Key:
+    """The hand of a movement unit (J, Z, ZZ) at ``fraction`` of its path (0 the start, 1 the end; a Z's corners at
+    1/3 and 2/3), at the spelling location: what a still of a movement letter can show (the start alone is I or a
+    pointing hand)."""
+    spec = unit_spec(unit)
+    if not spec.get("movement"):
+        raise ValueError(f"{unit} has no movement")
+    key = _letter_key(unit, 0, None, 0.)
+    strokes = movement_strokes(spec["movement"])
+    f = float(np.clip(fraction, 0., 1.)) * len(strokes)
+    k = min(int(f), len(strokes) - 1)
+    off, roll = _path_point(strokes[k], f - k)
+    return Key(pose=key.pose, wrist=key.wrist + off, rot=_rotate_about(key.rot, key.rot[:, 1], roll), pole=key.pole,
+               letter=key.letter, tucked=key.tucked)
+
+
+def alphabet_state(letters: str = LETTERS_AZ, *, frames_per_letter: int = 1, sample_id: str = "fingerspelling-alphabet",
+                   movement_frames=()):
     """One state holding each letter's static pose (``frames_per_letter`` frames each; J and Z at their start) at the
-    spelling location, for stills."""
+    spelling location, for stills; then one frame per ``(unit, fraction)`` of ``movement_frames`` (:func:`movement_key`,
+    e.g. J's end and Z's corners)."""
     left = _rest_key("Left")
     keys = [_letter_key(c, 0, None, 0.) for c in letters for _ in range(frames_per_letter)]
+    keys += [movement_key(unit, fraction) for unit, fraction in movement_frames]
     times = np.arange(len(keys)) / FPS
     return build_state(keys, [left] * len(keys), times, sample_id=sample_id)
 
@@ -1197,7 +1400,8 @@ def cores_with_spelling(cores, material: dict):
     return inner
 
 
-__all__ = ["SPEC_VERSION", "REVIEW_STATUS", "LETTERS", "LETTERS_AZ", "FINGER_LIMITS", "THUMB_LIMITS",
+__all__ = ["SPEC_VERSION", "SPEC_VERSION_V2", "SPEC_SHA256_V2", "LETTERS_V2", "UNITS", "unit_spec", "units", "use_spec",
+           "movement_key", "movement_strokes", "thumb_view_clearance", "REVIEW_STATUS", "LETTERS", "LETTERS_AZ", "FINGER_LIMITS", "THUMB_LIMITS",
            "WRIST_BEND_LIMIT_DEG", "FOREARM_ROLL_LIMIT_DEG", "forearm_roll_degrees", "AUTHORED_SPELLING_DEFAULT", "finger_points", "thumb_points", "hand_points",
            "handshape", "collision_report", "collision_rate_of", "solve_thumb", "thumb_target", "orientation",
            "letter_features", "schedule", "timeline", "spell", "SpelledWord", "alphabet_state", "spelled_material",
