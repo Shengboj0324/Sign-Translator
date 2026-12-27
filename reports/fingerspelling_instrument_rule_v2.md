@@ -51,6 +51,16 @@ two gate sets' SHAs before reading them.
 4. The start marker (write-once; rule SHA, code digest, config SHA).
 5. Training, which records the split SHAs, rule SHA and code digest in the manifest.
 6. Separately, once: `validate`.
+   - It refuses if the run was already validated or a validation started.
+   - It writes `validation/started.json` once before any held-out read.
+   - It refuses unless the run's manifest carries this declaration's rule SHA, this code's digest and the pinned split
+     SHAs.
+
+**More guards:**
+- v1's `fingerspelling_l1.py train` refuses v2 configs.
+- v2 training needs `heldout_persons` from the pinned split files, in both routes. The retired FSboard test index is
+  never read.
+- `CODE_FILES` include `fingerspelling_landmarks.py` and `legacy_holistic_arrays.py` (the G0 extraction code).
 
 **What stays unread until `validate`:** FLEURS-ASL-FS, G5, the FSboard validation split (Route B) and Route A's test
 persons. Nothing is reselected after any read.
@@ -138,8 +148,12 @@ P/K, H/G and A/Z.
 - Prompts that FSboard uses only in validation or test (by hash; 151 sequences).
 - **Dev and test hold only phrases never seen in training** (the coordinator's revised decision, 2026-12-27).
   - Training keeps every phrase.
-  - A dev or test sequence whose phrase hash occurs among the training source's train-split candidates (before the
-    clip filters, the conservative side) is dropped from dev and test entirely. It is not reported as primary.
+  - **One phrase identity everywhere** (dev/test rule, G1, G0): `fsboard.phrase_key`, the hash of the **letters-only**
+    phrase. Near-copies that differ only in digits, spaces or punctuation are the same phrase (88 of 89 near-copies
+    found differ only in digits). A phrase without letters falls back to the normalised prompt.
+  - A dev or test sequence whose phrase key occurs among the training source's train-split candidates (before the clip
+    filters, the conservative side) is dropped from dev and test entirely. It is not reported as primary.
+  - The same key set is stored by `train` (`train_prompt_hashes.json`) and used by `validate` and G0.
   - So **G1, checkpoint choice and the in-domain test** read only phrase-unseen sequences. That is the same protection
     against memorised phrases, with about 2× more training data than excluding the phrases from training.
   - Before any phrase rule, 68.7% of dev and 73.0% of test sequences shared a phrase with training.
@@ -163,21 +177,22 @@ CTC-infeasible at the clip's own speed; hand on < 25% of frames):
 | Split | Sequences | Persons |
 |---|---|---|
 | Train | **74,117** | 94 |
-| Dev (phrase-unseen only) | 1,845 | 6 |
-| Test (phrase-unseen only) | 2,393 | 9 |
+| Dev (phrase-unseen only) | 1,796 | 6 |
+| Test (phrase-unseen only) | 2,351 | 9 |
 
 Two test persons and one dev person have no phrase-unseen sequence left.
 
-**Dropped** (`reports/asl_fingerspelling_2023_route_a_counts_v4.json`, with v2-split-v2):
+**Dropped** (`reports/asl_fingerspelling_2023_route_a_counts_v5.json`, reproduced by
+`scripts/fingerspelling_l1_v2_counts.py` from the cache indexes and v2-split-v2):
 
 | Reason | Sequences |
 |---|---|
-| Hand-scarce | 19,184 |
-| Test phrase seen in training | 7,510 |
-| Dev phrase seen in training | 5,916 |
+| Hand-scarce | 19,149 |
+| Test phrase seen in training | 7,554 |
+| Dev phrase seen in training | 6,005 |
 | Excluded signers | 4,708 (incl. both reference persons) |
-| CTC-infeasible | 3,387 |
-| Hand frames below the target | 928 |
+| CTC-infeasible | 3,381 |
+| Hand frames below the target | 927 |
 | FSboard held-out prompts | 150 |
 | Too long | 27 |
 
@@ -187,27 +202,30 @@ throughout.
 ## 2. Gates before L1 v2 may grade (all applied by `fingerspelling_l1_v2.gates_v2`; thresholds in `GATES_V2`, equal to this table)
 
 **How figures are computed:**
-- Corpus CER; 95% percentile intervals from 2,000 bootstrap draws.
-- In-domain tests resample persons; FLEURS resamples sentences.
+- Corpus CER.
+- **G1 and any person-level bound:** a **Student-t** upper bound over per-person CERs (97.5% quantile, df = persons − 1;
+  9 test persons in Route A). The person bootstrap is reported only: with 6–9 persons its percentile bound misses 7–9%
+  of the time, against 2.5%.
+- FLEURS resamples sentences (2,000 draws). G0 resamples clips, paired (2,000 draws).
 - Inputs longer than 768 frames are read **windowed** (§3).
 
 | Gate | Measure | Threshold |
 |---|---|---|
 | G0a data layout (before training) | Training-source layout: `release_layout_share` | Route A ≤ 0.01 (passed on all 121 files); Route B recovered, a mixed layout refused |
-| **G0 extractor transfer** (after training, read by `validate`; it replaces and contains v1's 5(e)) | **Set:** the declared G0 signer `fsboard:0bea` (§1.2), excluded from training, dev and test in both routes (0ba8 is diagnostic only). Its 768 public videos are fetched and extracted by `g0-prepare` after declaration (legacy Holistic, display rotation; private R2 `…/fsboard-v1-g0video-holistic-v1/`). Every clip whose recording also exists in the training source is read **both ways at clip level**: our extraction (cut to the annotation window) against the training source's copy (Route A: participant 112's sequence with the same phrase, unique within 112; expected about 760 same-clip pairs by metadata; Route B: the recovered FSboard release of the same clip). Clip level, so frame offsets and re-cuts do not matter. **Same clip:** a copy under half our clip's length is another cut or take; it is not read and is counted. **Measures:** letters-only CER of each side; **paired** bootstrap over clips (2,000 draws, seed 0, 95% percentile). Counts are reported (candidates, not-same-clip, read). | **CER(ours) − CER(source), upper bound ≤ 0.05**, paired over **all** clips read; **and CER(ours), upper bound ≤ 0.30** (G1's bound 0.25 + 0.05), computed **only on clips whose phrase is unseen in training** when ≥ 50 exist, else on all (`abs_bound_on` says which); **and ≥ 50 clips read**. Counts from metadata only, stated now: 760 same-clip pairs expected, of which **434 phrase-unseen**, so the absolute bound will use the unseen clips. A fail fails the instrument (`gates_v2`). |
+| **G0 extractor transfer** (after training, read by `validate`; it replaces and contains v1's 5(e)) | **Set:** the declared G0 signer `fsboard:0bea` (§1.2), excluded from training, dev and test in both routes (0ba8 is diagnostic only). Its 768 public videos are fetched and extracted by `g0-prepare` after declaration (legacy Holistic, display rotation; private R2 `…/fsboard-v1-g0video-holistic-v1/`). Every clip whose recording also exists in the training source is read **both ways at clip level**: our extraction (cut to the annotation window) against the training source's copy (Route A: participant 112's sequence with the same phrase, unique within 112; expected about 760 same-clip pairs by metadata; Route B: the recovered FSboard release of the same clip). Clip level, so frame offsets and re-cuts do not matter. **Same clip:** a copy under half our clip's length is another cut or take; it is not read and is counted. **Measures:** letters-only CER of each side; **paired** bootstrap over clips (2,000 draws, seed 0, 95% percentile). Counts are reported (candidates, not-same-clip, read). | **Both bounds are computed on the clips whose phrase (letters-only key) is unseen in training** when ≥ 50 exist, else on all clips (`bounds_on` says which), with ONE paired bootstrap over those clips: **CER(ours) − CER(source), upper bound ≤ 0.05**, **and CER(ours), upper bound ≤ 0.30** (G1's bound 0.25 + 0.05); **and ≥ 50 clips in the bounds**. Clips with seen phrases are read and reported only, because memorised reads would pull the gap toward 0. One source copy pairs once. **Counts from metadata only** (`…_route_a_counts_v5.json`): 760 same-clip pairs expected, 0 duplicates, **428 phrase-unseen**, so the bounds will use those 428. **Extraction record:** `g0-prepare` writes `MANIFEST.json` (SHA-256 of every extraction, rule SHA, code digest) write-once, and `validate` refuses any extraction that is not the recorded one. A fail fails the instrument (`gates_v2`). |
 | G0r landmark comparison (report only) | Per-joint 2D median between the source copy and our extraction of the same clips (`landmark-report`) | **Report only.** Preview on the diagnostic person 0ba8, Route A (`reports/fingerspelling_l1_v2_g0_parity_preview.json`): median 0.144 hand units, p90 0.41, on 109 aligned clips of 243 candidates. `start` does **not** consult it. |
-| G1 in domain | Letters-only CER, upper bound, on the route's in-domain test | ≤ 0.25. The in-domain test holds only phrase-unseen sequences (§1.2), so G1 is phrase-unseen by construction. The subset is reported again from the run's stored train prompt hashes as a check. |
+| G1 in domain | Letters-only CER on the route's in-domain test; **Student-t upper bound over per-person CERs** | ≤ 0.25. The in-domain test holds only phrase-unseen sequences (§1.2), so G1 is phrase-unseen by construction. The subset is reported again from the run's stored train prompt hashes as a check. |
 | G1b | All-character CER, upper bound | ≤ 0.30 (report) |
 | G2 per-letter reliability | Count ≥ 50, recall ≥ 0.80, precision ≥ 0.80 | Route A: ≥ 20 of 26 graded. Route B: ≥ 6 of its 8. |
 | G3a no hand (structural) | Both hand slots removed | Letters per clip ≤ 0.5 and CER ≥ 0.95 |
 | G3a′ constant input (structural) | Hands **and** pose removed | Letters per clip ≤ 0.2 |
 | G3b still | Every frame = the middle hand frame | CER ≥ 0.85 |
 | G3c shuffled | Random frame order | CER ≥ 0.80 and ≥ chance − 0.10 |
-| G3e second hand | `distractor` and `distractor_raised` (a still hand in the other slot, detected when the spelling hand is; raised: held above it) | CER ≤ in-domain CER + 0.05 for both |
-| **G3f rest hand (never trained)** | A present but resting spelling hand: the clip's mean shape, held low and still | Letters per clip ≤ 0.5 |
+| G3e second hand | `distractor` and `distractor_raised`: a still hand in the other slot, detected when the spelling hand is; raised means held above it. The spelling slot is decided **before** the distractor is added, so a left-slot spelling hand is never the one moved (tested). | CER ≤ in-domain CER + 0.05 for both |
+| **G3f rest hand (never trained)** | An **authored relaxed rest hand** (`relaxed_rest_hand`: fingers hanging down, loosely curled about 25° per joint, thumb alongside; not a manual-alphabet shape), at the clip's hand size, held low and still in the spelling slot | Letters per clip ≤ 0.5 |
 | **G3g frozen shape (never trained)** | The clip's real wrist path with the handshape frozen to its median | Letters emitted ≤ 0.25 × reference letters |
-| G4 slow rate | As v1 (2.4 letters/s, stretch ≥ 1.25, ≥ 100 clips) | Rise ≤ 0.10 |
-| G4b fast rate | Stretch 0.5 (2× faster) | CER ≤ in-domain CER + 0.10 |
+| G4 slow rate | Clips whose rate over the **whole clip duration** (signed characters ÷ clip seconds) exceeds 2.4/s by ≥ 1.25×, slowed to 2.4/s with the stretch **capped at 2.0** (near the trained 0.45–1.3; the number capped is reported), read whole through the windowed reader (no 768-frame truncation); ≥ 100 clips | Rise ≤ 0.10 |
+| G4b fast rate | Stretch 0.5 (2× faster). **Disclosure:** on short clips this can leave fewer frames than CTC needs, which forces deletions; their number is reported (`clips_too_short_for_ctc_at_2x`). | CER ≤ in-domain CER + 0.10 |
 | G4c word cuts | Single words cut at the model's own CTC peaks + 3 frames | Report only |
 | **G5F FLEURS-ASL-FS** (primary; §3) | Term CER (letters only), sentences resampled; chance; false alarms; per interpreter | Upper bound ≤ G1 hi + 0.20 **and** ≤ chance − 0.40. False alarms ≤ 0.10 letters/s on the 476 sentences without fingerspelling, **and** ≤ 25% of them with any letter. Every interpreter's term CER ≤ that interpreter's chance − 0.30. ≥ 5,000 letters scored. |
 | G5 ASLLRP (secondary, disclosed) | Letters-only CER, spans resampled | Upper bound ≤ G1 hi + 0.15. **Disclosure:** v1 read it once on the defective layout; its pooled statistics shaped v2's speed, cut and second-hand design. |
@@ -261,6 +279,13 @@ The counts come from `reports/fingerspelling_fleurs_gate_summary.json`, SHA-256
 `0128ebcdf3822ebb4dc21820aab035915a81dd31514e4dc0b599c4cb7fe4adb5`. Any shortfall or excess fails G5F; there is no
 partial verdict.
 
+**Unpaired sentences.** A sentence with terms but no cross-document partner of its interpreter would get chance 1.0.
+Any such sentence fails reconciliation. Document ids are parsed from the example id's own format
+(`<dev|devtest>_document_<n>_sentence_<m>_signer_<s>`); anything else is refused.
+
+**Disclosure:** the FLEURS bootstrap resamples sentences and **ignores the clustering by 5 interpreters**. The
+per-interpreter bound (each interpreter's term CER ≤ that interpreter's chance − 0.30) mitigates this.
+
 **Disclosure:** whether FLEURS's 5 interpreters overlap FSboard or competition signers is **unknown**. The datasets
 publish no identities, and none is inferred.
 
@@ -282,13 +307,15 @@ publish no identities, and none is inferred.
   must pass the config's `lowpass_hz`.
   - **Derivation, from Route A training statistics only** (not from any gap measured on 0ba8 or 0bea):
     - The rate is signed characters per second over whole clip durations, for training-split clips passing the
-      corpus filters (74,214 clips): p50 3.5, p90 5.5, **p99 7.94**, p99.9 13.3. (The rate over hand-present time is
+      corpus filters, on the **final training set** (74,117 clips; `scripts/fingerspelling_l1_v2_counts.py`): p50 3.50,
+      p90 5.47, **p99 7.95**, p99.9 13.3. (An earlier figure of 74,214 clips came from the rules before the phrase rule
+      and the hand-frame filter; p99 was 7.94.) (The rate over hand-present time is
       inflated by the competition copies' detection gaps, p99 36.7, so it is not used.)
     - Each character is one handshape transition, so the fastest alternation is r/2 Hz.
-    - Keep twice that: r99 = 7.94 Hz.
+    - Keep twice that: r99 = 7.95 Hz.
     - Multiply by a safety margin of 1.5, because clip durations include lead-in and lead-out, so they underestimate
       the signing rate, and because natural signing is faster (G5's median is 7.1/s).
-    - Result: 11.9 → **12 Hz**.
+    - Result: 1.5 × 7.95 = 11.93 → **12 Hz**.
   - **Consequence, stated plainly:** at 30 fps (Nyquist 15 Hz) this filter is nearly the identity (about 1% weight on
     each neighbour). The copies' extra jitter lies inside the band letters need, so it cannot be filtered out without
     risking letters. G0 judges it.
@@ -359,9 +386,9 @@ As v1 §5, with these corrections:
     both ways with the trained model.
   - `start` does not consult the landmark bound.
   - If G0 fails, the instrument fails, and the fallback is Route C (§7).
-- **Smaller dev and test.** 1,845 and 2,393 phrase-unseen sequences (6 and 9 persons). G2's count ≥ 50 per letter
+- **Smaller dev and test.** 1,796 and 2,351 phrase-unseen sequences (6 and 9 persons). G2's count ≥ 50 per letter
   may leave rare letters (q, x, z) ungraded. Training: 74,117 sequences from 94 persons, against v1's 112,937.
-- **FLEURS scoring** is sentence-level with substring matching, so chance is generous. Hence the chance-relative bounds
+- **FLEURS scoring** is sentence-level with an ordered alignment and free gaps, so chance is generous. Hence the chance-relative bounds
   and the cross-document chance.
 - **One G0 signer** (0bea) carries G0: about 760 same-clip pairs expected from metadata. 0ba8 informed the feature
   decisions and is therefore not used as a gate.

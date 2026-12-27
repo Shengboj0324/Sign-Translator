@@ -285,6 +285,16 @@ def prompt_hash(prompt: str) -> str:
     return hashlib.md5(" ".join(str(prompt).lower().split()).encode("utf-8"), usedforsecurity=False).hexdigest()
 
 
+def phrase_key(prompt: str) -> str:
+    """v2's ONE phrase identity (dev/test phrase-unseen rule, G1, G0): MD5 of the letters-only (a-z) prompt, so near
+    copies differing only in digits, spaces or punctuation are the same phrase; a prompt without letters falls back to
+    :func:`prompt_hash`."""
+    letters = "".join(c for c in str(prompt).lower() if "a" <= c <= "z")
+    if not letters:
+        return prompt_hash(prompt)
+    return hashlib.md5(("letters:" + letters).encode("utf-8"), usedforsecurity=False).hexdigest()
+
+
 def assign_split(dataset_split: str, key: str) -> str:
     """``train`` / ``dev`` / ``test`` from the dataset split and the :func:`signer_key`: the dataset's test stays test;
     train signers in the dev subset become dev."""
@@ -493,4 +503,4 @@ def require_true_layout(points: np.ndarray, what: str, limit: float = 0.01) -> N
 __all__ = ["FSBOARD_PREFIX", "CACHE_VERSION", "STUDIES", "ATTRIBUTION", "signer_key", "record_key", "read_index", "Clip", "CachedShard", "decode_example", "iter_shard",
            "parse_shard_name", "assign_split", "is_dev_signer", "check_signer_disjoint", "cache_key", "source_key",
            "pack_clips", "put_once", "summarise", "sequence_example_class", "clip_ident", "RELEASED_RECOVERABLE",
-           "released_windows", "release_layout_share", "recover_released", "require_true_layout", "is_held_out", "prompt_hash"]
+           "released_windows", "release_layout_share", "recover_released", "require_true_layout", "is_held_out", "prompt_hash", "phrase_key"]

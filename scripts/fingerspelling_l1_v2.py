@@ -69,6 +69,7 @@ G5_SHA256 = "85c311eb92d33ca2479bc25f5a3739a33382a864f1ed38b93f5a04ff37d677dd"
 CODE_FILES = ("scripts/fingerspelling_l1_v2.py", "scripts/fingerspelling_l1.py",
               "signtranslator/data_engineering/fingerspelling_features.py",
               "signtranslator/data_engineering/fsboard.py", "signtranslator/models/fingerspelling_ctc.py",
+              "scripts/fingerspelling_landmarks.py", "scripts/legacy_holistic_arrays.py",
               "configs/fingerspelling/l1_v2_draft.json", "configs/fingerspelling/l1_v2b_draft.json")
 #: Windowed reading of inputs longer than the model's frames (FLEURS sentences: mean 15 s, max beyond 25.6 s).
 WINDOW, HOP = 600, 450
@@ -103,8 +104,10 @@ def declared_rule(path: Path = RULE_FILE, declared_sha: str | None = None, root:
     return sha
 
 
-def check_split_dir(split_dir: Path, pins: dict = SPLIT_SHA256) -> dict:
-    """SHA-256 of every split file; SystemExit unless each equals its pin."""
+def check_split_dir(split_dir: Path, pins: dict | None = None) -> dict:
+    """SHA-256 of every split file; SystemExit unless each equals its pin (default: :data:`SPLIT_SHA256`, read when
+    called)."""
+    pins = SPLIT_SHA256 if pins is None else pins
     out = {}
     for name, want in pins.items():
         p = Path(split_dir) / name
@@ -131,11 +134,13 @@ def cmd_fetch_split(args) -> int:
 def localise(cfg: dict, split_dir: Path | None) -> dict:
     """The data config with the split files pointing into ``split_dir`` (Route A)."""
     d = dict(cfg["data"])
-    if d.get("route") == "A":
+    if d.get("route") in ("A", "B"):
         if split_dir is None:
-            raise SystemExit("ALERT route A needs --split-dir (fetch-split first)")
+            raise SystemExit("ALERT v2 needs --split-dir (fetch-split first)")
         check_split_dir(split_dir)
-        for k in ("signer_map", "exclude_signers", "exclude_prompt_hashes", "heldout_persons"):
+        keys = ("signer_map", "exclude_signers", "exclude_prompt_hashes", "heldout_persons") if d["route"] == "A" \
+            else ("heldout_persons",)     # Route B: the FSboard validation/test persons, never the retired test index
+        for k in keys:
             d[k] = str(Path(split_dir) / f"{k}.json")
     return d
 
@@ -185,7 +190,7 @@ def cmd_train(args) -> int:
     cfg = L1.load_config(args.config)
     split_dir = Path(args.split_dir) if args.split_dir else None
     d = localise(cfg, split_dir)
-    shas = check_split_dir(split_dir) if d.get("route") == "A" else {}
+    shas = check_split_dir(split_dir)                    # both routes read the pinned split files
     tmp = Path(args.out_dir)
     tmp.mkdir(parents=True, exist_ok=True)
     (tmp / "config_localised.json").write_text(json.dumps(dict(cfg, data=d)))
@@ -373,9 +378,24 @@ def fleurs_reconcile(sentences: list[dict], readings: list, counts: dict = FLEUR
                terms_two_plus=sum(1 for s in sentences for t in s["terms"] if len(letters_only(t)) >= 2),
                readings=sum(1 for r in readings if r is not None))
     problems = {k: dict(expected=v, got=got[k]) for k, v in counts.items() if got[k] != v}
+    if sentences and all("document" in s_ for s_ in sentences):
+        pair = chance_pairs(sentences)
+        unpaired = sum(1 for k, s_ in enumerate(sentences) if s_["terms"] and pair[k] < 0)
+        got["unpaired_for_chance"] = unpaired
+        if unpaired:
+            problems["unpaired_for_chance"] = dict(expected=0, got=unpaired)
     if got["readings"] != counts["sentences"]:
         problems["readings"] = dict(expected=counts["sentences"], got=got["readings"])
     return dict(ok=not problems, counts=got, problems=problems)
+
+
+def document_of(example_id: str) -> str:
+    """FLEURS-ASL example id -> its document id: "devtest_document_114_sentence_391_signer_1" -> "devtest_document_114"
+    (the dataset's own format; anything else is refused)."""
+    m = re.fullmatch(r"((?:dev|devtest)_document_\d+)_sentence_\d+_signer_\d+", str(example_id))
+    if not m:
+        raise ValueError(f"not a FLEURS-ASL example id: {example_id!r}")
+    return m.group(1)
 
 
 def fleurs_sentences(corpus: L1.Corpus) -> list[dict]:
@@ -383,7 +403,7 @@ def fleurs_sentences(corpus: L1.Corpus) -> list[dict]:
     for e in corpus.entries:
         rec = corpus.shards[e.shard].index["clips"][e.clip]
         ex = rec["video_name"]                         # example_id: <split>_document_<n>_sentence_<m>_signer_<s>
-        doc = ex.split("_sentence_")[0]
+        doc = document_of(ex)
         terms = [t for t in rec["prompt"].split(TERM_SEP) if t]
         out.append(dict(terms=terms, seconds=rec["frames"] / rec["fps"], signer=rec["signer_id"], document=doc, id=ex))
     return out
@@ -420,7 +440,10 @@ def gates_v2(result: dict, route: str, g: dict = GATES_V2) -> dict:
     c = result.get("controls", {})
     f = result.get("fleurs") or {}
     g5 = result.get("g5") or {}
-    lo = result["letters_only"]
+    lo = dict(result["letters_only"])
+    lo["hi"] = (lo.get("person_t") or {}).get("hi")       # G1's bound: Student-t over per-person CERs (rule section 2)
+    if lo["hi"] is None:
+        lo["hi"] = float("inf")
     graded = graded_letters(result["per_letter"], g, route)
     need = g["g2_min_graded_a"] if route == "A" else g["g2_min_graded_b"]
     base = result["in_domain"]["cer"]
@@ -454,7 +477,7 @@ def gates_v2(result: dict, route: str, g: dict = GATES_V2) -> dict:
         and f["false_alarm_sentence_share"] <= g["g5f_false_alarm_sentence_share"]
         and all(v["term_cer"] <= v["chance"] - g["g5f_interpreter_below_chance"] for v in f["per_interpreter"].values()),
         G5=bool(g5) and g5.get("characters", 0) >= g["g5_min_letters"] and g5["hi"] <= lo["hi"] + g["g5_margin"],
-        G0=(result.get("g0") or {}).get("clips", 0) >= g["g0_min_clips"]
+        G0=(result.get("g0") or {}).get("clips_in_bounds", 0) >= g["g0_min_clips"]
         and result["g0"]["gap_hi"] <= g["g0_max_gap"]
         and result["g0"]["cer_ours_hi"] <= g["g1_letters_hi"] + g["g0_abs_margin"])
     return dict(passed=passed, all_passed=all(passed.values()), graded_letters=graded, route=route)
@@ -466,7 +489,9 @@ def read_all(model, corpus, entries, device, control=None, stretch=1.0, seed=0) 
     """Readings of entries of any length (windowed beyond the model's frames)."""
     out = []
     for k, e in enumerate(entries):
-        x = corpus.features(e, control=control, stretch=stretch, rng=np.random.default_rng((seed, k)) if control else None)
+        s_k = stretch[k] if isinstance(stretch, (list, tuple, np.ndarray)) else stretch
+        x = corpus.features(e, control=control, stretch=s_k, truncate=False,
+                            rng=np.random.default_rng((seed, k)) if control else None)
         out.append(greedy_from_log_probs(windowed_log_probs(model, x, device=device)) if len(x) else "")
     return out
 
@@ -502,6 +527,60 @@ def word_cut_report(model, corpus, entries, refs, hyps, device, limit=1500) -> d
                 word_accuracy=float(np.mean([a == b for a, b in zip(wr, wh)])) if wr else None)
 
 
+#: G4 (rule section 2): clips whose rate over the WHOLE clip duration exceeds 2.4 letters/s are slowed to 2.4, but by
+#: no more than G4_MAX_STRETCH (near the trained 0.45-1.3); only clips needing at least 1.25 are scored. Hand-present
+#: time is not used (it is inflated by detection gaps).
+G4_TARGET_RATE, G4_MIN_STRETCH, G4_MAX_STRETCH = 2.4, 1.25, 2.0
+
+
+def slow_plan_v2(entries) -> list[tuple[int, float]]:
+    out = []
+    for k, e in enumerate(entries):
+        seconds = e.frames / FF.TARGET_FPS
+        if seconds <= 0:
+            continue
+        need = L1.signed_characters(e.prompt) / seconds / G4_TARGET_RATE
+        if need >= G4_MIN_STRETCH:
+            out.append((k, float(min(need, G4_MAX_STRETCH))))
+    return out
+
+
+def t_upper(values, conf: float = 0.975) -> dict:
+    """Student-t upper bound (two-sided 95%: the 97.5% quantile, df = n - 1) of the mean of per-person values (the
+    rule's person-level bound for G1; the percentile bootstrap under-covers with 6-9 persons and is kept as report)."""
+    from scipy.stats import t as student
+    v = np.asarray(values, dtype=float)
+    n = len(v)
+    if n < 2:
+        return dict(n=n, mean=float(v.mean()) if n else None, hi=None)
+    m, sd = float(v.mean()), float(v.std(ddof=1))
+    return dict(n=n, mean=m, sd=sd, hi=float(m + student.ppf(conf, n - 1) * sd / np.sqrt(n)))
+
+
+def per_person_cer(entries, refs, hyps) -> dict:
+    from signtranslator.models.fingerspelling_ctc import edit_distance
+    acc = {}
+    for e, r, h in zip(entries, refs, hyps):
+        a = acc.setdefault(e.signer, [0, 0])
+        a[0] += edit_distance(r, h)
+        a[1] += len(r)
+    return {p: v[0] / v[1] for p, v in acc.items() if v[1]}
+
+
+def check_run_matches_declaration(manifest: dict, rule_sha: str, split_dir) -> None:
+    """validate refuses unless the trained run's manifest carries this declaration's rule SHA, this code's digest and
+    the pinned split SHAs."""
+    problems = []
+    if manifest.get("rule_sha256") != rule_sha:
+        problems.append("rule_sha256")
+    if manifest.get("code_digest") != code_digest():
+        problems.append("code_digest")
+    if split_dir is not None and manifest.get("split_sha256") != check_split_dir(split_dir):
+        problems.append("split_sha256")
+    if problems:
+        raise SystemExit(f"ALERT the run does not match the declaration: {problems}")
+
+
 def cmd_validate(args) -> int:
     import torch
     from signtranslator.models import fingerspelling_ctc as M
@@ -511,6 +590,14 @@ def cmd_validate(args) -> int:
     route = d.get("route", "B")
     store = L1.r2_store()
     run_prefix = f"{RUN_PREFIX}/runs/{args.run}"
+    if store.exists(f"{run_prefix}/validation/validation.json") or store.exists(f"{run_prefix}/validation/started.json"):
+        raise SystemExit("ALERT this run was already validated (or a validation started): the read happens once")
+    check_run_matches_declaration(json.loads(store.get(f"{run_prefix}/manifest.json")), sha,
+                                  Path(args.split_dir) if args.split_dir else None)
+    marker = json.dumps(dict(run=args.run, rule_sha256=sha, code_digest=code_digest(),
+                             started_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))).encode()
+    if L1.put_or_fail(store, f"{run_prefix}/validation/started.json", marker) != "written":
+        raise SystemExit("ALERT the validation start marker exists: the read happens once")
     best = json.loads(store.get(f"{run_prefix}/best.json"))
     ck = torch.load(io.BytesIO(store.get(f"{run_prefix}/checkpoints/epoch-{best['best_epoch']:03d}.pt")),
                     map_location=args.device, weights_only=False)
@@ -530,11 +617,14 @@ def cmd_validate(args) -> int:
     hyps = read_all(model, corpus, test, args.device)
     lo = [(L1.letters_only(r), L1.letters_only(h)) for r, h in zip(refs, hyps)]
     keep = [k for k, (r, _) in enumerate(lo) if r]
-    unseen = [k for k in keep if FSB.prompt_hash(test[k].prompt) not in train_prompts]
+    unseen = [k for k in keep if FSB.phrase_key(test[k].prompt) not in train_prompts]
+    people = per_person_cer([test[k] for k in keep], [lo[k][0] for k in keep], [lo[k][1] for k in keep])
     result = dict(run=args.run, route=route, rule_sha256=sha, code_digest=code_digest(), epoch=best["best_epoch"],
                   dropped=corpus.dropped, in_domain=L1.signer_bootstrap(test, refs, hyps),
                   chance_cer=L1.chance_cer(refs, hyps),
-                  letters_only=L1.signer_bootstrap([test[k] for k in keep], [lo[k][0] for k in keep], [lo[k][1] for k in keep]),
+                  letters_only=dict(L1.signer_bootstrap([test[k] for k in keep], [lo[k][0] for k in keep],
+                                                        [lo[k][1] for k in keep]), person_t=t_upper(list(people.values())),
+                                    per_person=people),
                   letters_only_phrase_unseen=L1.signer_bootstrap([test[k] for k in unseen], [lo[k][0] for k in unseen],
                                                                  [lo[k][1] for k in unseen]) if unseen else None,
                   per_letter=M.per_char(refs, hyps), seen_unseen=L1.seen_unseen(refs, hyps, seen_tokens),
@@ -546,13 +636,16 @@ def cmd_validate(args) -> int:
         letters = [len(L1.letters_only(x)) for x in h]
         result["controls"][c] = dict(cer=M.cer(refs, h), letters_per_clip=float(np.mean(letters)),
                                      letters_share=float(sum(letters) / max(1, sum(len(r) for r, _ in lo))))
-    plan = L1.slow_plan(test, [corpus.present_frames(e) for e in test], max_frames=10 ** 9)
+    plan = slow_plan_v2(test)
     sel = [k for k, _ in plan]
-    hs = [read_all(model, corpus, [test[k]], args.device, stretch=s)[0] for k, s in plan]
-    result["slow_rate"] = dict(clips=len(sel), cer=M.cer([refs[k] for k in sel], hs) if sel else float("inf"),
+    hs = read_all(model, corpus, [test[k] for k in sel], args.device, stretch=[s for _, s in plan]) if sel else []
+    result["slow_rate"] = dict(clips=len(sel), max_stretch=G4_MAX_STRETCH, capped=sum(s >= G4_MAX_STRETCH for _, s in plan),
+                               median_stretch=float(np.median([s for _, s in plan])) if plan else None,
+                               cer=M.cer([refs[k] for k in sel], hs) if sel else float("inf"),
                                cer_unstretched_same_clips=M.cer([refs[k] for k in sel], [hyps[k] for k in sel]) if sel else 0.)
     hf = read_all(model, corpus, test, args.device, stretch=0.5)
-    result["fast_rate"] = dict(stretch=0.5, cer=M.cer(refs, hf))
+    short = sum(int(round(e.frames * 0.5)) < L1.ctc_min(e.ids) for e in test)
+    result["fast_rate"] = dict(stretch=0.5, cer=M.cer(refs, hf), clips_too_short_for_ctc_at_2x=short)
     result["word_cuts_report"] = word_cut_report(model, corpus, test, refs, hyps, args.device)
     # FLEURS-ASL-FS: every sentence, windowed; evaluation only
     fb = store.get(FLEURS_KEY)
@@ -598,9 +691,10 @@ PARITY_PARTICIPANT = DIAG_PARTICIPANT
 def g0_stats(refs, ours, source, unseen=None, reps: int = 2000, seed: int = 0) -> dict:
     """The downstream extractor-transfer gate G0 on clip-level readings of the same recordings: letters-only CER of our
     extraction and of the training source's copy.
-    - The paired difference uses **all** clips: a paired bootstrap over clips, 95% upper bound of CER(ours) - CER(source).
-    - The absolute bound uses only clips whose phrase is **unseen in training** (``unseen``: one bool per clip) when at
-      least G0_MIN_CLIPS such clips exist, else all clips (``abs_bound_on`` says which): 95% upper bound of CER(ours).
+    - Both bounds use only clips whose phrase is **unseen in training** (``unseen``: one bool per clip) when at least
+      G0_MIN_CLIPS such clips exist, else all clips (``bounds_on`` says which): a paired bootstrap over those clips,
+      95% upper bounds of CER(ours) - CER(source) and of CER(ours). The gap over all clips is reported only (seen
+      phrases read from memory would pull it toward 0).
     """
     from signtranslator.models.fingerspelling_ctc import edit_distance
     r = [letters_only(x) for x in refs]
@@ -613,25 +707,29 @@ def g0_stats(refs, ours, source, unseen=None, reps: int = 2000, seed: int = 0) -
     if not len(n):
         return dict(clips=0)
     rng = np.random.default_rng(seed)
-    draws = rng.integers(0, len(n), size=(reps, len(n)))
-    co = eo[draws].sum(1) / n[draws].sum(1)
-    cs = es[draws].sum(1) / n[draws].sum(1)
-    abs_on = "phrase_unseen" if u.sum() >= G0_MIN_CLIPS else "all"
-    ea, na = (eo[u], n[u]) if abs_on == "phrase_unseen" else (eo, n)
-    da = rng.integers(0, len(na), size=(reps, len(na)))
-    ca = ea[da].sum(1) / na[da].sum(1)
-    return dict(clips=int(len(n)), letters=int(n.sum()), clips_phrase_unseen=int(u.sum()), abs_bound_on=abs_on,
-                cer_ours=float(eo.sum() / n.sum()), cer_source=float(es.sum() / n.sum()),
-                gap=float((eo.sum() - es.sum()) / n.sum()), gap_hi=float(np.percentile(co - cs, 97.5)),
-                cer_ours_abs=float(ea.sum() / na.sum()), cer_ours_hi=float(np.percentile(ca, 97.5)))
+    on = "phrase_unseen" if u.sum() >= G0_MIN_CLIPS else "all"
+    sel = u if on == "phrase_unseen" else np.ones(len(n), dtype=bool)
+    eo_s, es_s, n_s = eo[sel], es[sel], n[sel]
+    draws = rng.integers(0, len(n_s), size=(reps, len(n_s)))       # ONE paired draw: the same clips on both sides
+    co = eo_s[draws].sum(1) / n_s[draws].sum(1)
+    cs = es_s[draws].sum(1) / n_s[draws].sum(1)
+    return dict(clips=int(len(n)), letters=int(n.sum()), clips_phrase_unseen=int(u.sum()), bounds_on=on,
+                clips_in_bounds=int(sel.sum()), cer_ours=float(eo_s.sum() / n_s.sum()),
+                cer_source=float(es_s.sum() / n_s.sum()), gap=float((eo_s.sum() - es_s.sum()) / n_s.sum()),
+                gap_hi=float(np.percentile(co - cs, 97.5)), cer_ours_hi=float(np.percentile(co, 97.5)),
+                gap_all_clips_report=float((eo.sum() - es.sum()) / n.sum()))
 
 
 def g0_read(model, store, d: dict, device: str, train_prompts: set = frozenset()) -> dict:
     """Read the parity person's clips both ways (ours vs the training source's copy), clip level; counts reported."""
     refs, ours, source, candidates, short = [], [], [], 0, 0
     joints = int(d.get("joints", 21))
+    key = G0_VIDEO_HOLISTIC + "MANIFEST.json"
+    if not store.exists(key):
+        return dict(clips=0, clips_in_bounds=0, problem="no G0 extraction manifest (g0-prepare not run)")
+    manifest = json.loads(store.get(key))["files"]
     for phrase, o, s in parity_pairs(store, d, signer=G0_SIGNER, participant=G0_PARTICIPANT,
-                                     holistic_prefix=G0_VIDEO_HOLISTIC):
+                                     holistic_prefix=G0_VIDEO_HOLISTIC, manifest=manifest):
         candidates += 1
         if len(s[2]) < G0_SAME_CLIP_SHARE * len(o[2]):
             short += 1
@@ -645,7 +743,7 @@ def g0_read(model, store, d: dict, device: str, train_prompts: set = frozenset()
         refs.append(phrase.lower())
         ours.append(xs[0])
         source.append(xs[1])
-    unseen = [FSB.prompt_hash(r) not in train_prompts for r in refs]
+    unseen = [FSB.phrase_key(r) not in train_prompts for r in refs]
     out = g0_stats(refs, ours, source, unseen)
     out.update(candidate_pairs=candidates, not_same_clip=short, same_clip_rule=f"source >= {G0_SAME_CLIP_SHARE} x ours")
     return out
@@ -656,7 +754,8 @@ def norm(p: str) -> str:
 
 
 def parity_pairs(store, d: dict, limit: int | None = None, signer: str = DIAG_SIGNER,
-                 participant: str = DIAG_PARTICIPANT, holistic_prefix: str = DEV_VIDEO_HOLISTIC):
+                 participant: str = DIAG_PARTICIPANT, holistic_prefix: str = DEV_VIDEO_HOLISTIC,
+                 manifest: dict | None = None):
     """(prompt, ours (pose, left, right, times, w, h), source (pose, left, right, times, w, h)) for the parity person's
     videos whose phrase occurs exactly once among participant 241's competition sequences (Route A) or in the FSboard
     release (Route B, recovered). Ours = our extraction cut to the annotation window."""
@@ -689,6 +788,7 @@ def parity_pairs(store, d: dict, limit: int | None = None, signer: str = DIAG_SI
                 if r["signer_id"] == participant:
                     source.setdefault(norm(r["prompt"]), []).append((shard, i))
     out = 0
+    used = set()                                         # one source copy pairs once (the first clip, sorted by name)
     for n in names:
         e = meta.get(n[:-4] + ".mp4")
         if e is None:
@@ -701,12 +801,18 @@ def parity_pairs(store, d: dict, limit: int | None = None, signer: str = DIAG_SI
             hits = [hit] if hit else []
         if len(hits) != 1:
             continue
-        z = np.load(io.BytesIO(store.get(holistic_prefix + n)))
+        blob = store.get(holistic_prefix + n)
+        if manifest is not None and manifest.get(n) != hashlib.sha256(blob).hexdigest():
+            raise SystemExit(f"ALERT {n}: not the extraction recorded in the G0 manifest")
+        z = np.load(io.BytesIO(blob))
         t = e["clipStartTimeS"] + np.asarray(z["times"], dtype=np.float64) - e["annotationStartTimeS"]
         keep = (t >= 0) & (t <= e["annotationEndTimeS"] - e["annotationStartTimeS"] + 1 / 60)
         p2, l2, r2 = FF.from_holistic_array(z["holistic"][keep])
         w, h = (int(v) for v in z["size"])
         shard, i = hits[0]
+        if (id(shard), i) in used:
+            continue
+        used.add((id(shard), i))
         rec, sp, sl, sr = shard.clip(i)
         if d.get("route") != "A":
             sp, sl, sr = L1.release_policy(sp, sl, sr, "recover")
@@ -784,9 +890,11 @@ def cmd_g0_prepare(args) -> int:
     work = Path(args.work_dir)
     (work / "videos").mkdir(parents=True, exist_ok=True)
     kaggle = Path.home() / ".venvs" / "sign-translator" / "bin" / "kaggle"
+    files = {}
     for n in names:
         out = work / "holistic" / (n[:-4] + ".npz")
         if store.exists(G0_VIDEO_HOLISTIC + out.name):
+            files[out.name] = hashlib.sha256(store.get(G0_VIDEO_HOLISTIC + out.name)).hexdigest()
             continue
         got = work / "dl" / "daun_v3" / "video_clips" / "daun_v3-train" / n
         subprocess.run([str(kaggle), "datasets", "download", "googleai/fsboard", "-f",
@@ -798,8 +906,12 @@ def cmd_g0_prepare(args) -> int:
         L1.put_or_fail(store, G0_VIDEO_PREFIX + n, got.read_bytes())
         extract([got], work / "holistic", workers=1, rotation="auto")
         L1.put_or_fail(store, G0_VIDEO_HOLISTIC + out.name, out.read_bytes())
+        files[out.name] = hashlib.sha256(out.read_bytes()).hexdigest()
         got.unlink()
-    log(f"g0-prepare done: {len(names)} videos of the G0 signer")
+    manifest = dict(signer=G0_SIGNER, participant=G0_PARTICIPANT, rule_sha256=args.declared_sha, code_digest=code_digest(),
+                    files=files, written_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
+    L1.put_or_fail(store, G0_VIDEO_HOLISTIC + "MANIFEST.json", json.dumps(manifest, indent=1, sort_keys=True).encode())
+    log(f"g0-prepare done: {len(files)} of {len(names)} videos of the G0 signer extracted and recorded")
     return 0
 
 

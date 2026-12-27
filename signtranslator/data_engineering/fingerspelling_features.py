@@ -370,6 +370,34 @@ def dominant_slot_v2(left: np.ndarray, right: np.ndarray, joints: int = 21) -> s
     return "left" if yl < yr else "right"
 
 
+def relaxed_rest_hand(size: float, mirrored: bool = False) -> np.ndarray:
+    """(21, 3) joint offsets from the wrist of an AUTHORED relaxed hand at rest (the G3f control): hanging down by the
+    side, palm toward the body, the four fingers loosely curled (~25 degrees at each joint, slightly spread) and the
+    thumb relaxed alongside the index. It is not a manual-alphabet handshape. ``size``: wrist -> middle-MCP length in
+    the target units; ``mirrored`` flips x for the other hand."""
+    out = np.zeros((21, 3), dtype=np.float32)
+    # MCP bases across the palm (x), the palm hanging down (+y in image coordinates)
+    bases = {1: (0.30, 0.25), 5: (0.22, 0.95), 9: (0.0, 1.0), 13: (-0.18, 0.95), 17: (-0.34, 0.85)}
+    lengths = {1: (0.35, 0.30, 0.25), 5: (0.40, 0.25, 0.20), 9: (0.45, 0.28, 0.20), 13: (0.42, 0.26, 0.19),
+               17: (0.33, 0.20, 0.17)}
+    spread = {1: 0.55, 5: 0.12, 9: 0.0, 13: -0.10, 17: -0.22}
+    curl = np.radians(25.)
+    for base, (bx, by) in bases.items():
+        p = np.array([bx, by])
+        ang = spread[base]                              # angle from straight down
+        if base == 1:
+            p = np.array([0.18, 0.15])
+        out[base, :2] = p if base != 1 else p
+        for k, seg in enumerate(lengths[base]):
+            ang_k = ang + (curl * (k + 1) if base != 1 else 0.15 * (k + 1))
+            p = p + seg * np.array([np.sin(ang_k) * (1 if base != 1 else 1), np.cos(ang_k)])
+            out[base + k + 1, :2] = p
+    out[:, :2] *= size
+    if mirrored:
+        out[:, 0] *= -1
+    return out
+
+
 def second_hand_distractor(pose, left, right, rng, drop: float = 0.6) -> tuple[np.ndarray, np.ndarray]:
     """Augmentation and control (v2): when one slot is (nearly) empty, fill it with a non-spelling hand like G5's
     (both hands in view on 94% of frames): the spelling hand's median shape, mirrored about the nose, lowered by
@@ -525,4 +553,4 @@ __all__ = ["TARGET_FPS", "FEATURE_DIM", "feature_dim", "feature_slices", "HAND_Z
            "thumb_midline_share", "canonical", "dominant_slot", "resample_landmarks",
            "from_holistic_array", "mirror_inputs", "present", "feature_dim_v2", "feature_slices_v2",
            "canonical_v2", "features_v2", "face_reference", "hand_noise", "articulation", "dominant_slot_v2",
-           "second_hand_distractor", "lowpass", "gaussian_sigma_frames"]
+           "second_hand_distractor", "lowpass", "gaussian_sigma_frames", "relaxed_rest_hand"]

@@ -307,13 +307,14 @@ class Corpus:
         # dev and test keep ONLY phrases never seen in training (by hash); training keeps every phrase (the
         # coordinator's decision: the same protection against memorised phrases, ~2.7x more training data). "Seen" means
         # any train-split candidate of the training source, before the clip filters (the conservative side).
-        train_prompts = {FSB.prompt_hash(rec["prompt"]) for _, _, rec, _, sp in candidates if sp == "train"} \
+        train_prompts = {FSB.phrase_key(rec["prompt"]) for _, _, rec, _, sp in candidates if sp == "train"} \
             if rules.heldout_phrase_unseen else set()
+        self.train_phrase_keys = train_prompts
         for s, i, rec, who, split in candidates:
             if split not in splits:
                 self.dropped["split"] += 1
                 continue
-            if split != "train" and train_prompts and FSB.prompt_hash(rec["prompt"]) in train_prompts:
+            if split != "train" and train_prompts and FSB.phrase_key(rec["prompt"]) in train_prompts:
                 self.dropped["heldout_phrase_seen_in_train"] += 1
                 continue
             ids, dropped = encode_prompt(rec["prompt"])
@@ -347,7 +348,7 @@ class Corpus:
         return rec, pose, left, right, self.shards[e.shard].times(e.clip)
 
     def features(self, e: Entry, use_z: bool = False, rng=None, aug: dict | None = None, control: str | None = None,
-                 stretch: float = 1.0):
+                 stretch: float = 1.0, truncate: bool = True):
         rec, pose, left, right, times = self.landmarks(e)
         if aug is not None and rng is not None and rng.random() < aug.get("p", 1.0):
             pose, left, right, stretch = augment(pose, left, right, rec["width"], rec["height"], aug, rng)
@@ -359,7 +360,7 @@ class Corpus:
         else:
             x, _ = FF.features(pose, left, right, rec["width"], rec["height"], rec["fps"], stretch=stretch, use_z=use_z,
                                times=times)
-        return x if self.keep_all else x[:self.max_frames]
+        return x if (self.keep_all or not truncate) else x[:self.max_frames]
 
     def input_dim(self, use_z: bool = False) -> int:
         return FF.feature_dim_v2(self.joints) if self.version == "v2" else FF.feature_dim(use_z)
@@ -481,9 +482,9 @@ def apply_control(name: str, pose, left, right, rng):
         right[:] = np.nan
         pose[:] = np.nan
     elif name in ("distractor", "distractor_raised"):
+        slot = _spelling_slot(left, right)             # decided BEFORE the distractor (after it, presence ties)
         left, right = FF.second_hand_distractor(pose, left, right, rng)
         if name == "distractor_raised":
-            slot = _spelling_slot(left, right)
             spell, other = (left, right) if slot == "left" else (right, left)
             # the still hand held clearly above the spelling hand: v1's height tie-break would take it
             lift = np.nanmedian(other[:, 0, 1]) - np.nanmedian(spell[:, 0, 1]) + 0.15
@@ -494,10 +495,13 @@ def apply_control(name: str, pose, left, right, rng):
         has = FF.present(hand)
         if has.any():
             local = hand[has] - hand[has][:, :1]
-            shape = np.median(local, axis=0) if name == "frozen_shape" else local.mean(axis=0)
             if name == "frozen_shape":
+                shape = np.median(local, axis=0)
                 new = hand[:, :1] + shape[None]                    # the real wrist path, one handshape
             else:
+                # an AUTHORED relaxed rest hand (not the clip's own shapes): fingers hanging down, loosely curled
+                size = float(np.median(np.linalg.norm(local[:, 9, :2], axis=1)))
+                shape = FF.relaxed_rest_hand(size, mirrored=bool(np.median(local[:, 5, 0] - local[:, 17, 0]) < 0))
                 low = np.nanmax(hand[has][:, 0, 1])                 # the lowest wrist position of the clip
                 wrist = np.array([np.nanmedian(hand[has][:, 0, 0]), low + 0.05, 0.], dtype=np.float32)
                 new = np.repeat((wrist + shape)[None], t, axis=0)
@@ -805,6 +809,11 @@ def cmd_train(args) -> int:
     store = r2_store() if not args.local_cache else None
     out = Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)
+    if d.get("features") == "v2" and not getattr(args, "prefix", None):
+        raise SystemExit("ALERT a v2 config: train it with scripts/fingerspelling_l1_v2.py (its rule, prefix and checks)")
+    if d.get("route") in ("A", "B") and not d.get("heldout_persons"):
+        raise SystemExit("ALERT v2 needs heldout_persons (FSboard validation/test persons): the retired test index is "
+                         "never read")
     run_prefix = f"{getattr(args, 'prefix', None) or RUN_PREFIX}/runs/{args.run}"
     if store is not None and store.list(run_prefix + "/"):
         raise SystemExit(f"ALERT {run_prefix} already holds objects: a run name is used once")
@@ -841,7 +850,10 @@ def cmd_train(args) -> int:
                     test_signers_checked_from_index=len(held_out), **(getattr(args, "extra_manifest", None) or {}))
     (out / "manifest.json").write_text(json.dumps(manifest, indent=1, sort_keys=True))
     (out / "train_tokens.json").write_text(json.dumps(train_tokens(corpus, train)))
-    (out / "train_prompt_hashes.json").write_text(json.dumps(sorted({FSB.prompt_hash(e.prompt) for e in train})))
+    # v2's phrase identity: the corpus's own train-split candidate keys (before the clip filters), the same set that
+    # decided which dev/test sequences are phrase-unseen
+    keys = sorted(getattr(corpus, "train_phrase_keys", set()) or {FSB.phrase_key(e.prompt) for e in train})
+    (out / "train_prompt_hashes.json").write_text(json.dumps(keys))
     log(f"clips train {len(train)} dev {len(dev)}; signers {json.dumps(signer_sets['signers'])}; dropped {json.dumps(corpus.dropped)}")
     if store is not None:
         put_or_fail(store, f"{run_prefix}/manifest.json", (out / "manifest.json").read_bytes())

@@ -552,3 +552,37 @@ from our extractor more than FSboard's release does (rule §6). A decision is ne
 
 **G0's absolute bound** uses only 0bea clips with a phrase unseen in training when ≥ 50 exist. By metadata: 434 of the
 760 same-clip pairs. The paired difference uses all clips.
+
+## 15. Re-review fixes on 1e429bb (2026-12-27)
+
+**Blockers:**
+- **B1, G4:** the rate is computed over the whole clip, the stretch is capped at 2.0, and clips are read windowed with
+  no truncation.
+- **B2, G0:** both bounds are computed on the phrase-unseen clips (428 by metadata), with one paired bootstrap.
+
+**Should-fix:**
+1. Student-t person bound for G1.
+2. Letters-only phrase key everywhere.
+3. The distractor slot is decided first.
+4. An authored rest hand.
+5. Unpaired FLEURS sentences fail reconciliation.
+6. `validate` reads once, writes a start marker and checks the manifest against the declaration.
+7. The extraction code is pinned, and G0 checks its extraction manifest.
+8. v1 `train` refuses v2 configs.
+9. Mutations N5, N12 and N20 are now caught.
+
+**Nits:**
+- The counts are reproducible with `scripts/fingerspelling_l1_v2_counts.py`.
+- One copy pairs once.
+- Route B uses the split file's held-out persons, never the test index.
+- Two disclosures added: FLEURS clustering, and G4b's forced deletions.
+
+**Route A now:**
+
+| Split | Sequences | Persons |
+|---|---|---|
+| Train | 74,117 | 94 |
+| Dev | 1,796 | 6 |
+| Test | 2,351 | 9 |
+
+**Low-pass:** p99 7.95 on the final training set gives a 12 Hz cutoff (unchanged).

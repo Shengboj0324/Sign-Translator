@@ -1,0 +1,47 @@
+{
+ "dropped": {
+  "ctc_infeasible": 3381,
+  "dev_phrase_seen_in_train": 6005,
+  "excluded_prompt": 150,
+  "excluded_signer": 4708,
+  "hand_frames_below_target": 927,
+  "hand_scarce": 19149,
+  "test_phrase_seen_in_train": 7554,
+  "too_long": 27
+ },
+ "g0": {
+  "bounds_on": "phrase_unseen",
+  "duplicates_paired_once": 0,
+  "participant": "112",
+  "phrase_unseen": 428,
+  "same_clip_pairs": 760,
+  "signer": "0bea"
+ },
+ "lowpass": {
+  "cutoff_hz": 11.925159461374855,
+  "declared_hz": 12.0,
+  "margin": 1.5,
+  "signed_chars_per_s": {
+   "p50": 3.4951456310679614,
+   "p90": 5.472972972972973,
+   "p99": 7.950106307583237,
+   "p99.9": 13.333333333333332
+  },
+  "training_clips": 74117
+ },
+ "phrase_identity": "fsboard.phrase_key (letters-only)",
+ "usable": {
+  "dev": {
+   "persons": 6,
+   "sequences": 1796
+  },
+  "test": {
+   "persons": 9,
+   "sequences": 2351
+  },
+  "train": {
+   "persons": 94,
+   "sequences": 74117
+  }
+ }
+}
