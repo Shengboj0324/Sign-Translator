@@ -100,7 +100,7 @@ def route_a_setup(tmp_path, n=40, test_fraction=0.3):
         smap[f"aslfs2023:{100 + k}"] = f"fsboard:{k:04x}"
     smap["aslfs2023:100"] = "fsboard:0ba8"                         # the parity person
     del smap["aslfs2023:101"]                                       # an unmapped participant
-    files = dict(signer_map=smap, exclude_signers=["fsboard:0ba8", "aslfs2023:101"],
+    files = dict(signer_map=smap, exclude_signers=["fsboard:0ba8", "fsboard:0bea", "aslfs2023:101"],
                  exclude_prompt_hashes=[FSB.prompt_hash("phrase 3")])
     for name, v in files.items():
         (tmp_path / f"{name}.json").write_text(json.dumps(v))
@@ -137,11 +137,13 @@ def test_route_a_requires_every_protection(tmp_path, missing):
         L1.Corpus([shard], {"train", "dev"}, d)
 
 
-def test_route_a_requires_the_parity_person_excluded(tmp_path):
+@pytest.mark.parametrize("kept", [["fsboard:0bea"], ["fsboard:0ba8"], []])
+def test_route_a_requires_the_parity_and_g0_persons_excluded(tmp_path, kept):
     shard, d = route_a_setup(tmp_path)
-    (tmp_path / "exclude_signers.json").write_text(json.dumps(["aslfs2023:101"]))            # M9: parity dropped
+    (tmp_path / "exclude_signers.json").write_text(json.dumps(["aslfs2023:101"] + kept))     # M9: one dropped
     with pytest.raises(ValueError, match="parity"):
         L1.Corpus([shard], {"train", "dev"}, d)
+    assert V2.G0_SIGNER == "0bea" and V2.G0_PARTICIPANT == "112" and "fsboard:0bea" in L1.PARITY_PERSONS
 
 
 def test_route_a_entry_assertions_catch_leaks(tmp_path):
@@ -444,3 +446,70 @@ def test_positive_check_unit():
     x[:5, sl["present"]] = 0
     x[:4, sl["present"]] = 1                                                     # 0.2 < 0.25
     assert not L1.positive_ok(x, [3, 4], C())
+
+
+# ---- centroid centring and the fixed low-pass ---------------------------------------------------------------------------
+
+def test_centroid_centring_confines_a_wrist_error():
+    p, l, r = normalise(*face_scene(seed=20), other_present=False)
+    x0, _ = FF.features_v2(p, l, r, W, H, 30.)
+    r2 = r.copy()
+    r2[:, 0, :2] += 0.01                                       # move only the wrist point
+    x1, _ = FF.features_v2(p, l, r2, W, H, 30.)
+    sl = FF.feature_slices_v2(21)
+    d = np.abs(x1[:, sl["hand"]] - x0[:, sl["hand"]]).reshape(len(x0), 21, 2)
+    # every other joint moves by only 1/21 of the wrist shift (in hand units); wrist-relative features moved them all
+    assert d[:, 1:].max() < 0.25 * d[:, 0].max()
+    loc = x0[:, sl["hand"]].reshape(len(x0), 21, 2)
+    np.testing.assert_allclose(loc.mean(axis=1), 0, atol=1e-5)             # centred on the joint centroid
+
+
+def test_lowpass_cutoff_sigma_and_behaviour():
+    sigma = FF.gaussian_sigma_frames(12.0)
+    assert sigma == pytest.approx(np.sqrt(np.log(2)) / (2 * np.pi * 12) * 30)
+    f = 12.0 / 30                                               # the response at the cutoff is 1/sqrt(2)
+    assert np.exp(-2 * np.pi ** 2 * sigma ** 2 * f ** 2) == pytest.approx(2 ** -0.5)
+    t = np.arange(120)
+    present = np.ones(120, dtype=bool)
+    slow = np.sin(2 * np.pi * 2 * t / 30)[:, None]               # 2 Hz: kept
+    fast = np.sin(2 * np.pi * 14 * t / 30)[:, None]              # 14 Hz: attenuated
+    assert np.abs(FF.lowpass(slow, present, 12.)[10:-10] - slow[10:-10]).max() < 0.02
+    assert np.abs(FF.lowpass(fast, present, 3.)).max() < 0.2
+    np.testing.assert_array_equal(FF.lowpass(fast, present, None), fast)
+
+
+def test_lowpass_keeps_missing_frames_missing_and_does_not_cross_long_gaps():
+    v = np.zeros((40, 1))
+    v[:15] = 1.
+    v[25:] = -1.
+    present = np.ones(40, dtype=bool)
+    present[15:25] = False                                       # a 10-frame gap: two runs, nothing crosses it
+    out = FF.lowpass(v, present, 3.)
+    np.testing.assert_allclose(out[:15], 1.)
+    np.testing.assert_allclose(out[25:], -1.)
+    np.testing.assert_array_equal(out[15:25], v[15:25])          # missing rows returned unchanged
+    present2 = np.ones(40, dtype=bool)
+    present2[20:22] = False                                      # a 2-frame gap is bridged for the filter only
+    v2 = np.zeros((40, 1))
+    v2[22:] = 1.
+    out2 = FF.lowpass(v2, present2, 3.)
+    assert 0 < out2[19, 0] < 1 and out2[20, 0] == v2[20, 0]
+    p, l, r = normalise(*face_scene(seed=21), other_present=False)
+    r[5:8] = np.nan
+    x, _ = FF.features_v2(p, l, r, W, H, 30., lowpass_hz=12.)
+    sl = FF.feature_slices_v2(21)
+    assert not x[5:8, sl["hand"]].any() and not x[5:8, sl["present"]].any()
+
+
+def test_every_reader_uses_the_same_lowpass(tmp_path):
+    cfg = json.loads((ROOT / "configs/fingerspelling/l1_v2_draft.json").read_text())
+    cfgb = json.loads((ROOT / "configs/fingerspelling/l1_v2b_draft.json").read_text())
+    assert cfg["data"]["lowpass_hz"] == cfgb["data"]["lowpass_hz"] == 12.0
+    _, d = route_a_setup(tmp_path)
+    d["lowpass_hz"] = 12.0
+    gate = FSB.pack_clips([synthetic_clip(1, 40, prompt="ab", signer="3", study="fleurs")], "fleurs-gate.arrow-00000-of-00001", "x")
+    fl = L1.Corpus([gate], {"gate"}, d, fixed_split="gate", keep_all=True)
+    assert fl.lowpass_hz == 12.0
+    rec, pose, left, right, times = fl.landmarks(fl.entries[0])
+    want, _ = FF.features_v2(pose, left, right, rec["width"], rec["height"], rec["fps"], times=times, lowpass_hz=12.)
+    np.testing.assert_array_equal(fl.features(fl.entries[0]), want)

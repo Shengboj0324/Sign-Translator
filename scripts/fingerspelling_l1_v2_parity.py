@@ -31,12 +31,13 @@ import fingerspelling_l1_v2 as V2  # noqa: E402
 from signtranslator.data_engineering import fingerspelling_features as FF  # noqa: E402
 
 SL = FF.feature_slices_v2(21)
+LOWPASS_HZ = None        # the diagnosis was run before the v2 low-pass and centroid centring were adopted
 
 
 def feats(side):
     pose, left, right, times, w, h = side
     fps = float(1 / np.median(np.diff(times))) if times is not None and len(times) > 1 else 30.
-    return FF.features_v2(pose, left, right, w, h, fps, times=times)
+    return FF.features_v2(pose, left, right, w, h, fps, times=times, lowpass_hz=LOWPASS_HZ)
 
 
 def best_offset(a, b, max_shift=60):

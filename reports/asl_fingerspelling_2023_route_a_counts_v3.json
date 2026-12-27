@@ -1,0 +1,27 @@
+{
+ "dropped": {
+  "ctc_infeasible": 2303,
+  "excluded_prompt": 150,
+  "excluded_signer": 4708,
+  "hand_frames_below_target": 569,
+  "hand_scarce": 12152,
+  "heldout_split_prompt": 48766,
+  "too_long": 24
+ },
+ "note": "Route A after every exclusion; the Corpus filters applied to the cache indexes (incl. hand frames >= ctc_min of the target).",
+ "split_files": "v2-split-v2 (G0 signer fsboard:0bea / participant 112 and diagnostic fsboard:0ba8 / 241 excluded)",
+ "usable": {
+  "dev": {
+   "persons": 7,
+   "sequences": 6264
+  },
+  "test": {
+   "persons": 11,
+   "sequences": 8557
+  },
+  "train": {
+   "persons": 75,
+   "sequences": 36672
+  }
+ }
+}

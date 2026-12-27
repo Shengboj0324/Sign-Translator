@@ -17,8 +17,10 @@
     "exclude_heldout_split_prompts": true,
     "route": "B",
     "exclude_persons": [
-      "fsboard:0ba8"
-    ]
+      "fsboard:0ba8",
+      "fsboard:0bea"
+    ],
+    "lowpass_hz": 12.0
   },
   "model": {
     "dim": 256,

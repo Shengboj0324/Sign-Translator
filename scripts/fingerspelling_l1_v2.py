@@ -48,11 +48,12 @@ from signtranslator.data_engineering import fsboard as FSB  # noqa: E402
 
 RUN_PREFIX = "training-runs/fingerspelling-l1-v2"
 RULE_FILE = ROOT / "reports" / "fingerspelling_instrument_rule_v2.md"
-SPLIT_PREFIX = "acquisition/2026-10-17-v1/asl-fingerspelling-2023-v1/v2-split-v1"
-#: SHA-256 of the Route A split files as written once to R2 (2026-12-27). identity.json is the R2 copy.
+SPLIT_PREFIX = "acquisition/2026-10-17-v1/asl-fingerspelling-2023-v1/v2-split-v2"
+#: SHA-256 of the Route A split files as written once to R2 (v2-split-v2, 2026-12-27: exclude_signers adds the G0
+#: signer fsboard:0bea and participant 112; the other files equal v2-split-v1). identity.json is the R2 copy.
 SPLIT_SHA256 = {
     "signer_map.json": "c1d624b8d31ccced58c4bc948c3c9166ec893f6bd56bef9c4314922956bb4fb7",
-    "exclude_signers.json": "b943a6d7d448ecb7937a33d02f3dca3b446707398c2bca8fae2e83157b227602",
+    "exclude_signers.json": "7af939f683a063a73ff93ed52b6b7ad7d60ea7c60f11b968e89dd7bdcc6e312e",
     "exclude_prompt_hashes.json": "bbc87d8e28b468747ec638536b42d3afcee9460d719f23cef81730b06ef194d1",
     "heldout_persons.json": "2c2de3a0597e1642efcc004a6b56ed065dd0271ea96dc6ea606e83baa4fe9522",
     "identity.json": "cbf99016eddb182987d015d15fab66f2f0a4a761b1dec013096813f672e7c964",
@@ -581,8 +582,17 @@ def cmd_validate(args) -> int:
 # ---- G0 parity and the 5(e) extractor check (the parity person fsboard:0ba8) -------------------------------------------------
 
 DEV_VIDEO_HOLISTIC = "acquisition/2026-10-17-v1/derived/fsboard-v1-devvideo-holistic-v1/"
+#: The declared G0 signer (the coordinator's rule, fixed 2026-12-27): of the two FSboard train-split signers with
+#: public videos other than the diagnostic 0ba8, the one with the most same-clip competition copies (from FSboard's
+#: metadata and the competition index only, no landmark or video opened): 0bea (participant 112): 760 of 768 videos,
+#: against 03ad (participant 223): 473 of 677. Its videos are fetched and extracted only by ``g0-prepare``, after
+#: declaration, for the declared G0 read.
+G0_SIGNER, G0_PARTICIPANT = "0bea", "112"
+DIAG_SIGNER, DIAG_PARTICIPANT = "0ba8", "241"
+G0_VIDEO_PREFIX = "acquisition/2026-10-17-v1/fsboard-v1-g0video/daun_v3-train/"
+G0_VIDEO_HOLISTIC = "acquisition/2026-10-17-v1/derived/fsboard-v1-g0video-holistic-v1/"
 FSBOARD_METADATA = "acquisition/2026-10-17-v1/fsboard-v1/daun_v3/metadata/daun_v3-train.json"
-PARITY_PARTICIPANT = "241"          # competition participant = fsboard:0ba8 (identity report)
+PARITY_PARTICIPANT = DIAG_PARTICIPANT
 
 
 def g0_stats(refs, ours, source, reps: int = 2000, seed: int = 0) -> dict:
@@ -610,7 +620,8 @@ def g0_read(model, store, d: dict, device: str) -> dict:
     """Read the parity person's clips both ways (ours vs the training source's copy), clip level; counts reported."""
     refs, ours, source, candidates, short = [], [], [], 0, 0
     joints = int(d.get("joints", 21))
-    for phrase, o, s in parity_pairs(store, d):
+    for phrase, o, s in parity_pairs(store, d, signer=G0_SIGNER, participant=G0_PARTICIPANT,
+                                     holistic_prefix=G0_VIDEO_HOLISTIC):
         candidates += 1
         if len(s[2]) < G0_SAME_CLIP_SHARE * len(o[2]):
             short += 1
@@ -618,7 +629,8 @@ def g0_read(model, store, d: dict, device: str) -> dict:
         xs = []
         for pose, left, right, times, w, h in (o, s):
             fps = float(1 / np.median(np.diff(times))) if times is not None and len(times) > 1 else 30.
-            x, _ = FF.features_v2(pose, left, right, w, h, fps, times=times, joints=joints)
+            x, _ = FF.features_v2(pose, left, right, w, h, fps, times=times, joints=joints,
+                                  lowpass_hz=d.get("lowpass_hz"))
             xs.append(greedy_from_log_probs(windowed_log_probs(model, x, device=device)) if len(x) else "")
         refs.append(phrase.lower())
         ours.append(xs[0])
@@ -632,12 +644,14 @@ def norm(p: str) -> str:
     return " ".join(str(p).lower().split())
 
 
-def parity_pairs(store, d: dict, limit: int | None = None):
+def parity_pairs(store, d: dict, limit: int | None = None, signer: str = DIAG_SIGNER,
+                 participant: str = DIAG_PARTICIPANT, holistic_prefix: str = DEV_VIDEO_HOLISTIC):
     """(prompt, ours (pose, left, right, times, w, h), source (pose, left, right, times, w, h)) for the parity person's
     videos whose phrase occurs exactly once among participant 241's competition sequences (Route A) or in the FSboard
     release (Route B, recovered). Ours = our extraction cut to the annotation window."""
     meta = {e["clipFilename"]: e for e in json.loads(store.get(FSBOARD_METADATA))}
-    names = sorted(k.rsplit("/", 1)[1] for k in store.list(DEV_VIDEO_HOLISTIC) if k.endswith(".npz"))
+    names = sorted(k.rsplit("/", 1)[1] for k in store.list(holistic_prefix) if k.endswith(".npz")
+                   and k.rsplit("/", 1)[1].startswith(signer + "_"))
     source = {}
     fsb_source = {}
     if d.get("route") != "A":            # Route B: the parity person's clips in FSboard's release, recovered to 7 joints
@@ -645,11 +659,11 @@ def parity_pairs(store, d: dict, limit: int | None = None):
             if not k.endswith(".npz"):
                 continue
             idx = FSB.read_index(store.get(k))["clips"]
-            if not any(r["signer_id"] == "0ba8" for r in idx):
+            if not any(r["signer_id"] == signer for r in idx):
                 continue
             shard = FSB.CachedShard.from_bytes(store.get(k))
             for i, r in enumerate(idx):
-                if r["signer_id"] == "0ba8":
+                if r["signer_id"] == signer:
                     parts = r["video_name"][:-4].split("_")
                     fsb_source[("_".join(parts[:4]), round(float(parts[4]) * 1000))] = (shard, i)
     if d.get("route") == "A":
@@ -657,11 +671,11 @@ def parity_pairs(store, d: dict, limit: int | None = None):
             if not k.endswith(".npz"):
                 continue
             idx = FSB.read_index(store.get(k))["clips"]
-            if not any(r["signer_id"] == PARITY_PARTICIPANT for r in idx):
+            if not any(r["signer_id"] == participant for r in idx):
                 continue
             shard = FSB.CachedShard.from_bytes(store.get(k))
             for i, r in enumerate(idx):
-                if r["signer_id"] == PARITY_PARTICIPANT:
+                if r["signer_id"] == participant:
                     source.setdefault(norm(r["prompt"]), []).append((shard, i))
     out = 0
     for n in names:
@@ -676,7 +690,7 @@ def parity_pairs(store, d: dict, limit: int | None = None):
             hits = [hit] if hit else []
         if len(hits) != 1:
             continue
-        z = np.load(io.BytesIO(store.get(DEV_VIDEO_HOLISTIC + n)))
+        z = np.load(io.BytesIO(store.get(holistic_prefix + n)))
         t = e["clipStartTimeS"] + np.asarray(z["times"], dtype=np.float64) - e["annotationStartTimeS"]
         keep = (t >= 0) & (t <= e["annotationEndTimeS"] - e["annotationStartTimeS"] + 1 / 60)
         p2, l2, r2 = FF.from_holistic_array(z["holistic"][keep])
@@ -745,6 +759,39 @@ def cmd_landmark_report(args) -> int:
     return 0
 
 
+def cmd_g0_prepare(args) -> int:
+    """After declaration only, on the Mac (Kaggle access): fetch the declared G0 signer's videos, write them once to
+    R2, extract them (legacy Holistic, display rotation applied) and write the extractions once to
+    :data:`G0_VIDEO_HOLISTIC`. Nothing else ever opens them."""
+    import subprocess
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from fingerspelling_landmarks import extract
+    declared_rule(declared_sha=args.declared_sha)
+    store = L1.r2_store()
+    meta = json.loads(store.get(FSBOARD_METADATA))
+    names = sorted(e["clipFilename"] for e in meta if e["signerId"] == G0_SIGNER)
+    work = Path(args.work_dir)
+    (work / "videos").mkdir(parents=True, exist_ok=True)
+    kaggle = Path.home() / ".venvs" / "sign-translator" / "bin" / "kaggle"
+    for n in names:
+        out = work / "holistic" / (n[:-4] + ".npz")
+        if store.exists(G0_VIDEO_HOLISTIC + out.name):
+            continue
+        got = work / "dl" / "daun_v3" / "video_clips" / "daun_v3-train" / n
+        subprocess.run([str(kaggle), "datasets", "download", "googleai/fsboard", "-f",
+                        f"daun_v3/video_clips/daun_v3-train/{n}", "-p", str(work / "dl"), "--force"],
+                       capture_output=True, text=True, timeout=1800)
+        if not got.exists():
+            log(f"ALERT {n}: not downloaded")
+            continue
+        L1.put_or_fail(store, G0_VIDEO_PREFIX + n, got.read_bytes())
+        extract([got], work / "holistic", workers=1, rotation="auto")
+        L1.put_or_fail(store, G0_VIDEO_HOLISTIC + out.name, out.read_bytes())
+        got.unlink()
+    log(f"g0-prepare done: {len(names)} videos of the G0 signer")
+    return 0
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="command", required=True)
@@ -764,6 +811,10 @@ def main(argv=None) -> int:
     c.add_argument("--run", required=True)
     c.add_argument("--declared-sha", required=True)
     c.set_defaults(func=cmd_start)
+    c = sub.add_parser("g0-prepare")
+    c.add_argument("--declared-sha", required=True)
+    c.add_argument("--work-dir", required=True)
+    c.set_defaults(func=cmd_g0_prepare)
     c = sub.add_parser("landmark-report")
     c.add_argument("--config", required=True)
     c.add_argument("--out", required=True)

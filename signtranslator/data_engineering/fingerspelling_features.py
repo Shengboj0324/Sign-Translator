@@ -292,7 +292,8 @@ def mirror_inputs(pose: np.ndarray, left: np.ndarray, right: np.ndarray):
 # - mirrors so the spelling hand's median wrist is on the image left of the nose (a right-handed signer seen
 #   unmirrored), label-free;
 # - has NO arm features (G3a: a letter must come from the hand) and zeroes every feature on frames without the hand;
-# - scales the hand by wrist -> index MCP (joint 5), available in every source and in the recovered release;
+# - centres the hand on its joints' centroid and scales it by the clip's median centroid size (both decided after the
+#   parity diagnosis: a wrist-point error no longer spreads to every joint);
 # - takes a joint subset ``joints`` (21 normally; 7 for the recovered-release fallback, applied to every source alike).
 
 V2_SCALE_POINT = 5
@@ -418,16 +419,67 @@ def canonical_v2(pose, left, right, width: float, height: float, joints: int = 2
         face = 0.5 * width
         centre = np.array([*(wrist_med if wrist_med is not None else (width / 2, height / 2)), 0.])
     reflect = np.array([-1. if mirrored else 1., 1.])
-    local = (hand - hand[:, :1]) * reflect
-    scale = np.linalg.norm(local[has, V2_SCALE_POINT], axis=1) if joints > V2_SCALE_POINT else np.zeros(0)
+    # hand shape CENTRED ON THE JOINT CENTROID (translation only; the coordinator's decision after the parity
+    # diagnosis): a wrist-point error no longer spreads to every joint. In-plane rotation is kept (H/U, P/K, G/Q).
+    local = (hand - hand.mean(axis=1, keepdims=True)) * reflect
+    # unit: the clip's median CENTROID SIZE (RMS distance of the joints from their centroid). It uses every joint, so a
+    # single point's error (the wrist's, in particular) barely moves it; translation- and rotation-invariant.
+    scale = np.sqrt(np.mean(np.sum(local[has] ** 2, axis=-1), axis=-1)) if has.any() else np.zeros(0)
     hand_scale = max(float(np.median(scale)), 1e-6) if len(scale) else 1.
     wrist = np.clip((hand[:, 0] - centre[:2]) / face * reflect, -V2_WRIST_CLIP, V2_WRIST_CLIP)
     return dict(hand=local / hand_scale, wrist=wrist, present=has, slot=slot, mirrored=mirrored, face_width=face,
                 hand_scale=hand_scale)
 
 
+LOWPASS_MAX_GAP = 2       # frames: a gap of <= 2 missing frames is bridged for filtering only (it stays missing)
+
+
+def gaussian_sigma_frames(cutoff_hz: float, fps: float = TARGET_FPS) -> float:
+    """sigma (frames) of the Gaussian whose response is -3 dB (1/sqrt 2) at ``cutoff_hz``:
+    exp(-2 pi^2 sigma^2 f^2) = 1/sqrt 2  ->  sigma = sqrt(ln 2) / (2 pi f) seconds."""
+    return float(np.sqrt(np.log(2.)) / (2 * np.pi * cutoff_hz) * fps)
+
+
+def lowpass(values: np.ndarray, present: np.ndarray, cutoff_hz: float | None, max_gap: int = LOWPASS_MAX_GAP,
+            fps: float = TARGET_FPS) -> np.ndarray:
+    """Zero-phase Gaussian low-pass of (T, D) ``values`` along time, inside runs of present frames. Gaps of at most
+    ``max_gap`` frames inside a run are bridged by linear interpolation **for the filter's input only**; longer gaps
+    split runs (nothing is carried across them). Missing frames stay missing (their rows are returned unchanged). At
+    run edges the kernel is renormalised over the frames it covers. ``cutoff_hz`` None: identity."""
+    v = np.array(values, dtype=np.float64)
+    if cutoff_hz is None or not present.any():
+        return v
+    sigma = gaussian_sigma_frames(cutoff_hz, fps)
+    radius = max(1, int(np.ceil(3 * sigma)))
+    k = np.exp(-0.5 * (np.arange(-radius, radius + 1) / sigma) ** 2)
+    idx = np.flatnonzero(present)
+    runs, start = [], idx[0]
+    for a, b in zip(idx[:-1], idx[1:]):
+        if b - a - 1 > max_gap:
+            runs.append((start, a))
+            start = b
+    runs.append((start, idx[-1]))
+    out = v.copy()
+    for lo, hi in runs:
+        seg_idx = np.arange(lo, hi + 1)
+        known = present[lo:hi + 1]
+        seg = np.empty((len(seg_idx), v.shape[1]))
+        for d in range(v.shape[1]):
+            seg[:, d] = np.interp(seg_idx, seg_idx[known], v[lo:hi + 1][known, d])
+        num = np.zeros_like(seg)
+        den = np.zeros(len(seg))
+        for off, w in zip(range(-radius, radius + 1), k):
+            src = np.arange(len(seg)) + off
+            ok = (src >= 0) & (src < len(seg))
+            num[ok] += w * seg[src[ok]]
+            den[ok] += w
+        filt = num / den[:, None]
+        out[lo:hi + 1][known] = filt[known]
+    return out
+
+
 def features_v2(pose, left, right, width: float, height: float, fps: float, stretch: float = 1.0, times=None,
-                joints: int = 21) -> tuple[np.ndarray, dict]:
+                joints: int = 21, lowpass_hz: float | None = None) -> tuple[np.ndarray, dict]:
     """(T', feature_dim_v2(joints)) float32 at TARGET_FPS: hand shape, face-relative wrist, present, velocities; every
     feature is 0 on frames without the spelling hand (so a clip with no hand is a constant input). Refuses FSboard's
     released layout (every reader of v2 features is covered; recover it first with ``fsboard.recover_released``)."""
@@ -442,6 +494,9 @@ def features_v2(pose, left, right, width: float, height: float, fps: float, stre
     has = c["present"]
     hand = np.where(has[:, None, None], np.nan_to_num(c["hand"]), 0.).reshape(t, 2 * joints)
     wrist = np.where(has[:, None], np.nan_to_num(c["wrist"]), 0.)
+    if lowpass_hz is not None and t:       # the one fixed temporal low-pass, identical for every v2 reader
+        hand = np.where(has[:, None], lowpass(hand, has, lowpass_hz), 0.)
+        wrist = np.where(has[:, None], lowpass(wrist, has, lowpass_hz), 0.)
     both = np.zeros(t, dtype=bool)
     both[1:] = has[1:] & has[:-1]
     dh, dw = np.zeros_like(hand), np.zeros_like(wrist)
@@ -470,4 +525,4 @@ __all__ = ["TARGET_FPS", "FEATURE_DIM", "feature_dim", "feature_slices", "HAND_Z
            "thumb_midline_share", "canonical", "dominant_slot", "resample_landmarks",
            "from_holistic_array", "mirror_inputs", "present", "feature_dim_v2", "feature_slices_v2",
            "canonical_v2", "features_v2", "face_reference", "hand_noise", "articulation", "dominant_slot_v2",
-           "second_hand_distractor"]
+           "second_hand_distractor", "lowpass", "gaussian_sigma_frames"]

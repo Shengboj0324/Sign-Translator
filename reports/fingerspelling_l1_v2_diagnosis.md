@@ -515,3 +515,22 @@ from our extractor more than FSboard's release does (rule §6). A decision is ne
 - **The raw landmark comparison** (0.144 / 0.41) is report only. `start` no longer consults it.
 - **Route C** (our extraction of FSboard train videos) is documented as the fallback if G0 fails, with its cost.
   FSboard's public release lacks those videos for 144 of 147 signers.
+
+## 13. Coordinator decisions after the parity diagnosis (2026-12-27)
+
+1. **Hand shape is centred on the joint centroid** (translation only). The unit is the clip's median centroid size.
+   Rotation is not normalised.
+2. **One fixed temporal low-pass, 12 Hz (−3 dB, Gaussian).**
+   - Derived from Route A training clip rates only: p99 7.94 signed characters/s, × 1.5 margin.
+   - It is applied identically by every v2 reader.
+   - At 30 fps it is nearly the identity, so jitter is left to G0.
+   - Gaps of ≤ 2 frames are bridged for the filter's input only; missing hands stay missing.
+3. **The G0 signer is now `fsboard:0bea`** (participant 112), chosen by a fixed rule: the most same-clip competition
+   copies among the train-split signers with public videos, other than 0ba8.
+   - Counts: 760 of 768, against 03ad's 473 of 677.
+   - 0ba8 is diagnostic only.
+   - Both are excluded from train, dev and test.
+   - The split files were rewritten write-once as `v2-split-v2` (`exclude_signers.json` SHA
+     `7af939f6…6e312e`).
+   - `g0-prepare` fetches and extracts 0bea's videos only after declaration.
+4. **Route A training size:** 36,672 sequences from 75 persons; dev 6,264 (7); test 8,557 (11).

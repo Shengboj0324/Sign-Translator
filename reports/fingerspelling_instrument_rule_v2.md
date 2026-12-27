@@ -33,8 +33,8 @@ Code digest: `<filled at declaration>`
 
 | Data | SHA-256 | R2 key or location |
 |---|---|---|
-| Route A split file `signer_map.json` | `c1d624b8d31ccced58c4bc948c3c9166ec893f6bd56bef9c4314922956bb4fb7` | `acquisition/2026-10-17-v1/asl-fingerspelling-2023-v1/v2-split-v1/` |
-| `exclude_signers.json` | `b943a6d7d448ecb7937a33d02f3dca3b446707398c2bca8fae2e83157b227602` | same |
+| Route A split file `signer_map.json` | `c1d624b8d31ccced58c4bc948c3c9166ec893f6bd56bef9c4314922956bb4fb7` | `acquisition/2026-10-17-v1/asl-fingerspelling-2023-v1/v2-split-v2/` |
+| `exclude_signers.json` (v2: adds the G0 signer `fsboard:0bea` and participant 112) | `7af939f683a063a73ff93ed52b6b7ad7d60ea7c60f11b968e89dd7bdcc6e312e` | same |
 | `exclude_prompt_hashes.json` | `bbc87d8e28b468747ec638536b42d3afcee9460d719f23cef81730b06ef194d1` | same |
 | `heldout_persons.json` | `2c2de3a0597e1642efcc004a6b56ed065dd0271ea96dc6ea606e83baa4fe9522` | same |
 | `identity.json` (the R2 copy) | `cbf99016eddb182987d015d15fab66f2f0a4a761b1dec013096813f672e7c964` | same |
@@ -124,19 +124,29 @@ P/K, H/G and A/Z.
 
 **Exclusions** (by the split files, mechanically, and asserted on the entries in `Corpus`):
 - The 3 unmapped participants (47, 92, 159).
-- The parity person `fsboard:0ba8` (participant 241, the 281 extractor-check videos).
+- **Two reference persons, who never train, dev or test:**
+  - `fsboard:0ba8` (participant 241). Its 281 videos were used for diagnosis and for the feature decisions, so it is
+    **diagnostic only** and is not the gate.
+  - **`fsboard:0bea` (participant 112), the declared G0 signer.**
+    - **How chosen** (the coordinator's rule, fixed 2026-12-27): of the FSboard train-split signers with public videos
+      other than 0ba8, take the one with the most same-clip competition copies. Counted from FSboard's metadata and
+      the competition index only: no landmark or video of either signer was opened.
+    - **Result:** 0bea, 760 of 768 videos, against 03ad (participant 223), 473 of 677.
+    - **Mapping verified:** 112 → 0bea, 1,760 of 1,939 sequences matched, no runner-up.
+    - **Access:** its videos are fetched and extracted only by `g0-prepare` after declaration, for the declared G0
+      read.
 - Prompts that FSboard uses only in validation or test (by hash; 151 sequences).
 - **Every dev and test phrase is excluded from training** by hash (decision on should-fix 1). Before this rule, 68.7% of
   dev and 73.0% of test sequences had a phrase that also occurs in training.
 
-**Route A requirements.** Route A **requires** `test_salt` and `test_fraction`, the split files, the parity person in
+**Route A requirements.** Route A **requires** `test_salt` and `test_fraction`, the split files, both reference persons (0ba8, 0bea) in
 the exclusions, `person_keys: global` and `exclude_heldout_split_prompts: true`. A missing one is a hard error.
 `Corpus` asserts that no train or dev entry belongs to:
 - a test person;
-- an excluded or parity person;
+- an excluded or reference person (0ba8, 0bea);
 - an unmapped participant.
 
-Mutation tests M2 (no test hash), M3 (no prompt exclusion), M9 (no parity person), and the dev/test-phrase and
+Mutation tests M2 (no test hash), M3 (no prompt exclusion), M9 (a reference person not excluded), and the dev/test-phrase and
 fixed-split mutations, all fail the suite.
 
 **Gate sets.** Corpora with a fixed split (FLEURS, G5) apply neither the exclusions nor the test hash; those govern the
@@ -147,22 +157,23 @@ CTC-infeasible at the clip's own speed; hand on < 25% of frames):
 
 | Split | Sequences | Persons |
 |---|---|---|
-| Train | **37,826** | 76 |
-| Dev | 6,355 | 7 |
-| Test | 8,619 | 11 |
+| Train | **36,672** | 75 |
+| Dev | 6,264 | 7 |
+| Test | 8,557 | 11 |
 
-**Dropped:**
+**Dropped** (`reports/asl_fingerspelling_2023_route_a_counts_v3.json`, with v2-split-v2):
 
 | Reason | Sequences |
 |---|---|
-| Dev/test phrases | 49,951 |
-| Hand-scarce | 12,165 |
-| Excluded signers | 2,769 |
-| CTC-infeasible | 2,305 |
-| FSboard held-out prompts | 151 |
+| Dev/test phrases | 48,766 |
+| Hand-scarce | 12,152 |
+| Excluded signers | 4,708 (incl. the G0 signer) |
+| CTC-infeasible | 2,303 |
+| Hand frames below the target | 569 |
+| FSboard held-out prompts | 150 |
 | Too long | 24 |
 
-**The phrase exclusion costs 57% of the training sequences.** The coordinator chose it, and it is disclosed here.
+**The phrase exclusion costs about 57% of the training sequences.** The coordinator chose it, and it is disclosed here.
 
 ## 2. Gates before L1 v2 may grade (all applied by `fingerspelling_l1_v2.gates_v2`; thresholds in `GATES_V2`, equal to this table)
 
@@ -174,8 +185,8 @@ CTC-infeasible at the clip's own speed; hand on < 25% of frames):
 | Gate | Measure | Threshold |
 |---|---|---|
 | G0a data layout (before training) | Training-source layout: `release_layout_share` | Route A ≤ 0.01 (passed on all 121 files); Route B recovered, a mixed layout refused |
-| **G0 extractor transfer** (after training, read by `validate`; it replaces and contains v1's 5(e)) | **Set:** the parity person `fsboard:0ba8`, excluded from training in both routes. Every one of the 281 dev videos already extracted by us (R2) whose recording also exists in the training source, read **both ways at clip level**: our extraction (cut to the annotation window) against the training source's copy (Route A: participant 241's sequence with the same phrase, unique within 241; Route B: the recovered FSboard release of the same clip). Clip level, so frame offsets and re-cuts do not matter. **Same clip:** a copy under half our clip's length is another cut or take; it is not read and is counted. **Measures:** letters-only CER of each side; **paired** bootstrap over clips (2,000 draws, seed 0, 95% percentile). Counts are reported (candidates, not-same-clip, read). | **CER(ours) − CER(source), upper bound ≤ 0.05**, **and CER(ours), upper bound ≤ 0.30** (G1's bound 0.25 + 0.05), **and ≥ 50 clips read**. A fail fails the instrument (`gates_v2`). |
-| G0r landmark comparison (report only) | Per-joint 2D median between the source copy and our extraction of the same clips (`landmark-report`) | **Report only.** Preview, Route A (`reports/fingerspelling_l1_v2_g0_parity_preview.json`): median 0.144 hand units, p90 0.41, on 109 aligned clips of 243 candidates. `start` does **not** consult it. |
+| **G0 extractor transfer** (after training, read by `validate`; it replaces and contains v1's 5(e)) | **Set:** the declared G0 signer `fsboard:0bea` (§1.2), excluded from training, dev and test in both routes (0ba8 is diagnostic only). Its 768 public videos are fetched and extracted by `g0-prepare` after declaration (legacy Holistic, display rotation; private R2 `…/fsboard-v1-g0video-holistic-v1/`). Every clip whose recording also exists in the training source is read **both ways at clip level**: our extraction (cut to the annotation window) against the training source's copy (Route A: participant 112's sequence with the same phrase, unique within 112; expected about 760 same-clip pairs by metadata; Route B: the recovered FSboard release of the same clip). Clip level, so frame offsets and re-cuts do not matter. **Same clip:** a copy under half our clip's length is another cut or take; it is not read and is counted. **Measures:** letters-only CER of each side; **paired** bootstrap over clips (2,000 draws, seed 0, 95% percentile). Counts are reported (candidates, not-same-clip, read). | **CER(ours) − CER(source), upper bound ≤ 0.05**, **and CER(ours), upper bound ≤ 0.30** (G1's bound 0.25 + 0.05), **and ≥ 50 clips read**. A fail fails the instrument (`gates_v2`). |
+| G0r landmark comparison (report only) | Per-joint 2D median between the source copy and our extraction of the same clips (`landmark-report`) | **Report only.** Preview on the diagnostic person 0ba8, Route A (`reports/fingerspelling_l1_v2_g0_parity_preview.json`): median 0.144 hand units, p90 0.41, on 109 aligned clips of 243 candidates. `start` does **not** consult it. |
 | G1 in domain | Letters-only CER, upper bound, on the route's in-domain test | ≤ 0.25. Also **reported on the fully phrase-unseen subset** (test prompts never in training; for Route A this is all of them by construction). |
 | G1b | All-character CER, upper bound | ≤ 0.30 (report) |
 | G2 per-letter reliability | Count ≥ 50, recall ≥ 0.80, precision ≥ 0.80 | Route A: ≥ 20 of 26 graded. Route B: ≥ 6 of its 8. |
@@ -248,8 +259,35 @@ publish no identities, and none is inferred.
 
 **Configuration:**
 - Route A config (Route B: its config).
-- Features v2 (face-referenced, no arm features, every feature 0 without the hand). Slot choice is **articulation
-  first** when both hands are present on ≥ 10% of frames, then presence, then height.
+- **Features v2:**
+  - Face-referenced, no arm features, every feature 0 without the hand.
+  - **Hand shape is centred on the joints' centroid** (translation only; the coordinator's decision after the parity
+    diagnosis), so a wrist-point error no longer spreads to every joint.
+  - The unit is the clip's median **centroid size**: the RMS distance of the joints from their centroid, using every
+    joint.
+  - **In-plane rotation is not normalised** (H/U, P/K, G/Q).
+  - Slot choice is **articulation first** when both hands are present on ≥ 10% of frames, then presence, then height.
+- **One fixed temporal low-pass** (`data.lowpass_hz` 12.0): a zero-phase Gaussian, −3 dB at 12 Hz (σ = 0.331 frames at
+  30 fps). It acts on the hand-shape and wrist features before the velocities, inside `features_v2`. It is applied
+  **identically** by every v2 reader: training, dev, the in-domain test, FLEURS, G5, G0, and the render reads, which
+  must pass the config's `lowpass_hz`.
+  - **Derivation, from Route A training statistics only** (not from any gap measured on 0ba8 or 0bea):
+    - The rate is signed characters per second over whole clip durations, for training-split clips passing the
+      corpus filters (74,214 clips): p50 3.5, p90 5.5, **p99 7.94**, p99.9 13.3. (The rate over hand-present time is
+      inflated by the competition copies' detection gaps, p99 36.7, so it is not used.)
+    - Each character is one handshape transition, so the fastest alternation is r/2 Hz.
+    - Keep twice that: r99 = 7.94 Hz.
+    - Multiply by a safety margin of 1.5, because clip durations include lead-in and lead-out, so they underestimate
+      the signing rate, and because natural signing is faster (G5's median is 7.1/s).
+    - Result: 11.9 → **12 Hz**.
+  - **Consequence, stated plainly:** at 30 fps (Nyquist 15 Hz) this filter is nearly the identity (about 1% weight on
+    each neighbour). The copies' extra jitter lies inside the band letters need, so it cannot be filtered out without
+    risking letters. G0 judges it.
+  - **Missing hands stay missing:**
+    - A gap of at most 2 frames inside a run is bridged by linear interpolation **for the filter's input only** (the
+      frames stay missing, with features 0).
+    - Longer gaps split runs, and nothing is carried across them.
+    - At run edges the kernel is renormalised.
 - Augmentation:
   - stretch 0.45–1.3; a speed-up too fast for CTC falls back to the clip's own speed;
   - hand noise ≤ 0.05 hand units (calibrated: resolution costs about 0.02);
@@ -312,11 +350,12 @@ As v1 §5, with these corrections:
     both ways with the trained model.
   - `start` does not consult the landmark bound.
   - If G0 fails, the instrument fails, and the fallback is Route C (§7).
-- **Data loss.** The phrase exclusion leaves 37,826 training sequences (76 persons), against v1's 112,937. Route A's
+- **Data loss.** The exclusions leave 36,672 training sequences (75 persons), against v1's 112,937. Route A's
   in-domain CER may rise.
 - **FLEURS scoring** is sentence-level with substring matching, so chance is generous. Hence the chance-relative bounds
   and the cross-document chance.
-- **One parity signer** carries G0 (about 109–240 clips, depending on how many copies are the same clip).
+- **One G0 signer** (0bea) carries G0: about 760 same-clip pairs expected from metadata. 0ba8 informed the feature
+  decisions and is therefore not used as a gate.
 - **Route B is partial by construction.**
 
 ## 7. Route C: fallback if G0 fails (documented, not started)
@@ -326,7 +365,7 @@ Holistic 0.10.14 with display rotation).
 
 **Availability (Kaggle listing, 2026-12-26).** The public FSboard release contains videos for:
 - the **test split** (12,529 clips, 118 GB): retired, never usable;
-- **3 train-split signers** (1,726 clips, 14 GB; one is the parity person 0ba8).
+- **3 train-split signers** (1,726 clips, 14 GB): 0ba8 (diagnostic), 0bea (the G0 signer) and 03ad.
 
 No video exists for the other 144 train signers or for the validation split. The 1.42 TB dataset is mostly landmark
 shards with face meshes. So Route C needs **FSboard's train videos from Google**: an owner request, and a message on

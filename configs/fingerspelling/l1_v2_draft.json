@@ -21,7 +21,8 @@
     "test_salt": "aslfs2023-test-v1:",
     "test_fraction": 0.1,
     "route": "A",
-    "exclude_heldout_split_prompts": true
+    "exclude_heldout_split_prompts": true,
+    "lowpass_hz": 12.0
   },
   "model": {
     "dim": 256,

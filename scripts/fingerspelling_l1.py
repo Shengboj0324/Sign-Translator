@@ -188,7 +188,9 @@ class Entry:
     frames: int       # at TARGET_FPS, from the nominal rate (an estimate used by filters and batching)
 
 
-PARITY_PERSONS = ("fsboard:0ba8",)       # the 281 extractor-check videos' signer: never trains in v2
+#: Persons who never train in v2: fsboard:0ba8 (the 281 diagnosis videos; diagnostic only, used for feature decisions)
+#: and fsboard:0bea (the declared G0 signer: the train-split signer with public videos and the most same-clip copies).
+PARITY_PERSONS = ("fsboard:0ba8", "fsboard:0bea")
 
 
 class RouteRules:
@@ -274,6 +276,7 @@ class Corpus:
         self.max_frames = data_cfg.get("max_frames", 768)
         self.keep_all = keep_all
         self.min_present_share = float(data_cfg.get("min_present_share", 0.25))
+        self.lowpass_hz = data_cfg.get("lowpass_hz")
         # v2 (DRAFT): "features": "v2" and the released-layout policy. v1 configs carry neither key and are unchanged.
         self.version = data_cfg.get("features", "v1")
         self.joints = int(data_cfg.get("joints", 21))
@@ -350,7 +353,7 @@ class Corpus:
             pose, left, right = apply_control(control, pose, left, right, rng or np.random.default_rng(0))
         if self.version == "v2":
             x, _ = FF.features_v2(pose, left, right, rec["width"], rec["height"], rec["fps"], stretch=stretch,
-                                  times=times, joints=self.joints)
+                                  times=times, joints=self.joints, lowpass_hz=self.lowpass_hz)
         else:
             x, _ = FF.features(pose, left, right, rec["width"], rec["height"], rec["fps"], stretch=stretch, use_z=use_z,
                                times=times)
