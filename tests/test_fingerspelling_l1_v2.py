@@ -105,7 +105,7 @@ def route_a_setup(tmp_path, n=40, test_fraction=0.3):
     for name, v in files.items():
         (tmp_path / f"{name}.json").write_text(json.dumps(v))
     d = dict(max_frames=768, min_present_share=0.25, features="v2", joints=21, release_layout="refuse", route="A",
-             person_keys="global", exclude_heldout_split_prompts=True, test_salt="t-salt:", test_fraction=test_fraction,
+             person_keys="global", heldout_phrase_unseen=True, test_salt="t-salt:", test_fraction=test_fraction,
              **{k: str(tmp_path / f"{k}.json") for k in files})
     return FSB.pack_clips(clips, "aslfs2023-train.arrow-00000-of-00001", "x"), d
 
@@ -123,10 +123,18 @@ def test_route_a_splits_and_protections(tmp_path):
     assert all(p.startswith("fsboard:") for p in people_tr)
     assert "phrase 3" not in {e.prompt for e in tr.entries + te.entries}                                     # M3
     assert tr.dropped["excluded_prompt"] > 0 and tr.dropped["excluded_signer"] == 2
-    # should-fix 1: no training phrase is a dev or test phrase
-    held = {FSB.prompt_hash(e.prompt) for e in te.entries} | {FSB.prompt_hash(e.prompt) for e in tr.entries if e.split == "dev"}
-    assert not any(FSB.prompt_hash(e.prompt) in held for e in tr.entries if e.split == "train")
-    assert tr.dropped["heldout_split_prompt"] > 0
+    # dev and test hold only phrases never seen in training; training keeps the shared phrases
+    trained = {FSB.prompt_hash(e.prompt) for e in tr.entries if e.split == "train"}
+    held = [e for e in te.entries] + [e for e in tr.entries if e.split == "dev"]
+    assert held and not any(FSB.prompt_hash(e.prompt) in trained for e in held)
+    assert te.dropped["heldout_phrase_seen_in_train"] > 0
+    # a phrase that a dev/test person also spelled stays in training (the old rule dropped it from training)
+    held_candidates = set()
+    for r in FSB.read_index(shard)["clips"]:
+        who = rules.person(r, FSB.record_key(r))
+        if who not in rules.excluded and FSB.record_key(r) not in rules.excluded and rules.split("train", who) != "train":
+            held_candidates.add(r["prompt"])
+    assert {e.prompt for e in tr.entries if e.split == "train"} & held_candidates
 
 
 @pytest.mark.parametrize("missing", ["test_salt", "test_fraction", "exclude_prompt_hashes", "signer_map", "exclude_signers"])
@@ -371,6 +379,15 @@ def test_g0_stats_paired_bootstrap():
     out = V2.g0_stats(refs, worse, refs, reps=200)
     assert out["cer_ours"] > out["cer_source"] == 0 and out["gap_hi"] >= out["gap"] > 0
     assert V2.g0_stats(["12"], ["1"], ["1"])["clips"] == 0                 # letters only
+    # the absolute bound reads only phrase-unseen clips when >= 50 exist; the paired gap always reads all clips
+    unseen = [k % 4 == 0 for k in range(80)]                                 # 20 unseen: too few -> all clips
+    assert V2.g0_stats(refs, worse, refs, unseen, reps=50)["abs_bound_on"] == "all"
+    refs2 = refs * 3
+    worse2 = ["kyoto", "paris", "berlin", "oslo"] * 15 + ["kyotx", "parxs", "bexlin", "osxo"] * 45
+    unseen2 = [k < 60 for k in range(240)]                                   # 60 unseen, all read perfectly
+    out = V2.g0_stats(refs2, worse2, refs2, unseen2, reps=200)
+    assert out["abs_bound_on"] == "phrase_unseen" and out["clips_phrase_unseen"] == 60
+    assert out["cer_ours_hi"] == 0 and out["gap_hi"] > 0 and out["clips"] == 240
 
 
 def test_parity_alignment_finds_the_offset_and_refuses_short_sources():

@@ -569,7 +569,7 @@ def cmd_validate(args) -> int:
     g5r = [L1.letters_only(e.prompt) for e in g5.entries]
     g5h = [L1.letters_only(x) for x in read_all(model, g5, g5.entries, args.device)]
     result["g5"] = L1.cluster_bootstrap([f"{e.shard}:{e.clip}" for e in g5.entries], g5r, g5h)
-    result["g0"] = g0_read(model, store, d, args.device)        # the downstream extractor-transfer gate (with 5(e))
+    result["g0"] = g0_read(model, store, d, args.device, train_prompts)   # downstream extractor transfer (with 5(e))
     result["gates"] = gates_v2(result, route)
     out = Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -595,28 +595,38 @@ FSBOARD_METADATA = "acquisition/2026-10-17-v1/fsboard-v1/daun_v3/metadata/daun_v
 PARITY_PARTICIPANT = DIAG_PARTICIPANT
 
 
-def g0_stats(refs, ours, source, reps: int = 2000, seed: int = 0) -> dict:
+def g0_stats(refs, ours, source, unseen=None, reps: int = 2000, seed: int = 0) -> dict:
     """The downstream extractor-transfer gate G0 on clip-level readings of the same recordings: letters-only CER of our
-    extraction and of the training source's copy, and a **paired** bootstrap over clips (95% percentile upper bounds of
-    CER(ours) and of CER(ours) - CER(source))."""
+    extraction and of the training source's copy.
+    - The paired difference uses **all** clips: a paired bootstrap over clips, 95% upper bound of CER(ours) - CER(source).
+    - The absolute bound uses only clips whose phrase is **unseen in training** (``unseen``: one bool per clip) when at
+      least G0_MIN_CLIPS such clips exist, else all clips (``abs_bound_on`` says which): 95% upper bound of CER(ours).
+    """
     from signtranslator.models.fingerspelling_ctc import edit_distance
     r = [letters_only(x) for x in refs]
     eo = np.array([edit_distance(a, letters_only(b)) for a, b in zip(r, ours)], dtype=float)
     es = np.array([edit_distance(a, letters_only(b)) for a, b in zip(r, source)], dtype=float)
     n = np.array([len(a) for a in r], dtype=float)
+    u = np.array(unseen if unseen is not None else [False] * len(r), dtype=bool)
     keep = n > 0
-    eo, es, n = eo[keep], es[keep], n[keep]
+    eo, es, n, u = eo[keep], es[keep], n[keep], u[keep]
     if not len(n):
         return dict(clips=0)
-    draws = np.random.default_rng(seed).integers(0, len(n), size=(reps, len(n)))
+    rng = np.random.default_rng(seed)
+    draws = rng.integers(0, len(n), size=(reps, len(n)))
     co = eo[draws].sum(1) / n[draws].sum(1)
     cs = es[draws].sum(1) / n[draws].sum(1)
-    return dict(clips=int(len(n)), letters=int(n.sum()), cer_ours=float(eo.sum() / n.sum()),
-                cer_source=float(es.sum() / n.sum()), gap=float((eo.sum() - es.sum()) / n.sum()),
-                gap_hi=float(np.percentile(co - cs, 97.5)), cer_ours_hi=float(np.percentile(co, 97.5)))
+    abs_on = "phrase_unseen" if u.sum() >= G0_MIN_CLIPS else "all"
+    ea, na = (eo[u], n[u]) if abs_on == "phrase_unseen" else (eo, n)
+    da = rng.integers(0, len(na), size=(reps, len(na)))
+    ca = ea[da].sum(1) / na[da].sum(1)
+    return dict(clips=int(len(n)), letters=int(n.sum()), clips_phrase_unseen=int(u.sum()), abs_bound_on=abs_on,
+                cer_ours=float(eo.sum() / n.sum()), cer_source=float(es.sum() / n.sum()),
+                gap=float((eo.sum() - es.sum()) / n.sum()), gap_hi=float(np.percentile(co - cs, 97.5)),
+                cer_ours_abs=float(ea.sum() / na.sum()), cer_ours_hi=float(np.percentile(ca, 97.5)))
 
 
-def g0_read(model, store, d: dict, device: str) -> dict:
+def g0_read(model, store, d: dict, device: str, train_prompts: set = frozenset()) -> dict:
     """Read the parity person's clips both ways (ours vs the training source's copy), clip level; counts reported."""
     refs, ours, source, candidates, short = [], [], [], 0, 0
     joints = int(d.get("joints", 21))
@@ -635,7 +645,8 @@ def g0_read(model, store, d: dict, device: str) -> dict:
         refs.append(phrase.lower())
         ours.append(xs[0])
         source.append(xs[1])
-    out = g0_stats(refs, ours, source)
+    unseen = [FSB.prompt_hash(r) not in train_prompts for r in refs]
+    out = g0_stats(refs, ours, source, unseen)
     out.update(candidate_pairs=candidates, not_same_clip=short, same_clip_rule=f"source >= {G0_SAME_CLIP_SHARE} x ours")
     return out
 

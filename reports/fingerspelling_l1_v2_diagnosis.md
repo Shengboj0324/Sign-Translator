@@ -534,3 +534,21 @@ from our extractor more than FSboard's release does (rule §6). A decision is ne
      `7af939f6…6e312e`).
    - `g0-prepare` fetches and extracts 0bea's videos only after declaration.
 4. **Route A training size:** 36,672 sequences from 75 persons; dev 6,264 (7); test 8,557 (11).
+
+## 14. Phrase rule reversed (coordinator, 2026-12-27)
+
+**The rule:**
+- Training keeps every phrase.
+- Dev and test, and therefore G1 and checkpoint choice, hold only sequences whose phrase never occurs in training (by
+  hash).
+
+**Route A** (`reports/asl_fingerspelling_2023_route_a_counts_v4.json`):
+
+| Split | Sequences | Persons |
+|---|---|---|
+| Train | 74,117 | 94 |
+| Dev | 1,845 | 6 |
+| Test | 2,393 | 9 |
+
+**G0's absolute bound** uses only 0bea clips with a phrase unseen in training when ≥ 50 exist. By metadata: 434 of the
+760 same-clip pairs. The paired difference uses all clips.

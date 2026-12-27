@@ -1,0 +1,33 @@
+{
+ "dropped": {
+  "ctc_infeasible": 3387,
+  "dev_phrase_seen_in_train": 5916,
+  "excluded_prompt": 150,
+  "excluded_signer": 4708,
+  "hand_frames_below_target": 928,
+  "hand_scarce": 19184,
+  "test_phrase_seen_in_train": 7510,
+  "too_long": 27
+ },
+ "g0_0bea": {
+  "abs_bound_on": "phrase_unseen",
+  "phrase_unseen_in_training": 434,
+  "same_clip_pairs_by_metadata": 760
+ },
+ "note": "Corpus filters applied to the cache indexes; G0 counts from FSboard metadata and the competition index only.",
+ "rule": "training keeps every phrase; dev/test keep only phrases never in the train-split candidates (by hash); v2-split-v2",
+ "usable": {
+  "dev": {
+   "persons": 6,
+   "sequences": 1845
+  },
+  "test": {
+   "persons": 9,
+   "sequences": 2393
+  },
+  "train": {
+   "persons": 94,
+   "sequences": 74117
+  }
+ }
+}

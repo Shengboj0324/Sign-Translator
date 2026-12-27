@@ -14,13 +14,13 @@
     "max_frames": 768,
     "min_present_share": 0.25,
     "person_keys": "global",
-    "exclude_heldout_split_prompts": true,
     "route": "B",
     "exclude_persons": [
       "fsboard:0ba8",
       "fsboard:0bea"
     ],
-    "lowpass_hz": 12.0
+    "lowpass_hz": 12.0,
+    "heldout_phrase_unseen": true
   },
   "model": {
     "dim": 256,

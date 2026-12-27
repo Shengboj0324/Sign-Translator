@@ -197,11 +197,11 @@ class RouteRules:
     """Who a record is and which split it falls in, for the training source (v1: neither keys nor exclusions)."""
 
     def __init__(self, route=None, excluded=(), person_map=None, global_keys=False, bad_prompts=(), test_salt=None,
-                 test_fraction=0., exclude_heldout_split_prompts=False):
+                 test_fraction=0., heldout_phrase_unseen=False):
         self.route, self.excluded, self.person_map = route, set(excluded), dict(person_map or {})
         self.global_keys, self.bad_prompts = global_keys, set(bad_prompts)
         self.test_salt, self.test_fraction = test_salt, float(test_fraction)
-        self.exclude_heldout_split_prompts = exclude_heldout_split_prompts
+        self.heldout_phrase_unseen = heldout_phrase_unseen
 
     def person(self, rec, key):
         if key in self.person_map:
@@ -232,8 +232,8 @@ def route_rules(d: dict) -> RouteRules:
                    if not d.get(k)]
         if missing:
             raise ValueError(f"route A needs {missing}")
-        if d.get("person_keys") != "global" or not d.get("exclude_heldout_split_prompts"):
-            raise ValueError("route A needs person_keys 'global' and exclude_heldout_split_prompts true")
+        if d.get("person_keys") != "global" or not d.get("heldout_phrase_unseen"):
+            raise ValueError("route A needs person_keys 'global' and heldout_phrase_unseen true")
     excluded = set(_read_json(d["exclude_signers"])) if d.get("exclude_signers") else set()
     excluded |= set(d.get("exclude_persons", ()))          # inline person keys (Route B: the parity person)
     if route in ("A", "B") and not set(PARITY_PERSONS) <= excluded:
@@ -243,7 +243,7 @@ def route_rules(d: dict) -> RouteRules:
                       global_keys=d.get("person_keys") == "global",
                       bad_prompts=_read_json(d["exclude_prompt_hashes"]) if d.get("exclude_prompt_hashes") else (),
                       test_salt=d.get("test_salt"), test_fraction=d.get("test_fraction", 0.),
-                      exclude_heldout_split_prompts=bool(d.get("exclude_heldout_split_prompts")))
+                      heldout_phrase_unseen=bool(d.get("heldout_phrase_unseen")))
 
 
 def assert_route_a_entries(entries, rules: RouteRules) -> None:
@@ -286,7 +286,7 @@ class Corpus:
         if self.release_layout == "recover" and self.joints > FSB.RELEASED_RECOVERABLE["right_hand"]:
             raise ValueError("recovering the release keeps hand joints 0-6 only: set joints <= 7")
         self.dropped = dict(split=0, too_long=0, ctc_infeasible=0, hand_scarce=0, empty_prompt=0, chars_dropped=0,
-                            excluded_signer=0, excluded_prompt=0, heldout_split_prompt=0)
+                            excluded_signer=0, excluded_prompt=0, heldout_phrase_seen_in_train=0)
         training_source = fixed_split is None
         rules = route_rules(data_cfg) if training_source else RouteRules()
         self.rules = rules
@@ -304,15 +304,17 @@ class Corpus:
                     continue
                 split = fixed_split or rules.split(rec["split"], who)
                 candidates.append((s, i, rec, who, split))
-        # every dev and test phrase is kept out of TRAINING (by hash), so dev/test read only phrases never trained on
-        heldout_prompts = {FSB.prompt_hash(rec["prompt"]) for _, _, rec, _, sp in candidates if sp != "train"} \
-            if rules.exclude_heldout_split_prompts else set()
+        # dev and test keep ONLY phrases never seen in training (by hash); training keeps every phrase (the
+        # coordinator's decision: the same protection against memorised phrases, ~2.7x more training data). "Seen" means
+        # any train-split candidate of the training source, before the clip filters (the conservative side).
+        train_prompts = {FSB.prompt_hash(rec["prompt"]) for _, _, rec, _, sp in candidates if sp == "train"} \
+            if rules.heldout_phrase_unseen else set()
         for s, i, rec, who, split in candidates:
             if split not in splits:
                 self.dropped["split"] += 1
                 continue
-            if split == "train" and heldout_prompts and FSB.prompt_hash(rec["prompt"]) in heldout_prompts:
-                self.dropped["heldout_split_prompt"] += 1
+            if split != "train" and train_prompts and FSB.prompt_hash(rec["prompt"]) in train_prompts:
+                self.dropped["heldout_phrase_seen_in_train"] += 1
                 continue
             ids, dropped = encode_prompt(rec["prompt"])
             self.dropped["chars_dropped"] += dropped

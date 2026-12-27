@@ -136,17 +136,22 @@ P/K, H/G and A/Z.
     - **Access:** its videos are fetched and extracted only by `g0-prepare` after declaration, for the declared G0
       read.
 - Prompts that FSboard uses only in validation or test (by hash; 151 sequences).
-- **Every dev and test phrase is excluded from training** by hash (decision on should-fix 1). Before this rule, 68.7% of
-  dev and 73.0% of test sequences had a phrase that also occurs in training.
+- **Dev and test hold only phrases never seen in training** (the coordinator's revised decision, 2026-12-27).
+  - Training keeps every phrase.
+  - A dev or test sequence whose phrase hash occurs among the training source's train-split candidates (before the
+    clip filters, the conservative side) is dropped from dev and test entirely. It is not reported as primary.
+  - So **G1, checkpoint choice and the in-domain test** read only phrase-unseen sequences. That is the same protection
+    against memorised phrases, with about 2× more training data than excluding the phrases from training.
+  - Before any phrase rule, 68.7% of dev and 73.0% of test sequences shared a phrase with training.
 
 **Route A requirements.** Route A **requires** `test_salt` and `test_fraction`, the split files, both reference persons (0ba8, 0bea) in
-the exclusions, `person_keys: global` and `exclude_heldout_split_prompts: true`. A missing one is a hard error.
+the exclusions, `person_keys: global` and `heldout_phrase_unseen: true`. A missing one is a hard error.
 `Corpus` asserts that no train or dev entry belongs to:
 - a test person;
 - an excluded or reference person (0ba8, 0bea);
 - an unmapped participant.
 
-Mutation tests M2 (no test hash), M3 (no prompt exclusion), M9 (a reference person not excluded), and the dev/test-phrase and
+Mutation tests M2 (no test hash), M3 (no prompt exclusion), M9 (a reference person not excluded), and the phrase-unseen dev/test and
 fixed-split mutations, all fail the suite.
 
 **Gate sets.** Corpora with a fixed split (FLEURS, G5) apply neither the exclusions nor the test hash; those govern the
@@ -157,23 +162,27 @@ CTC-infeasible at the clip's own speed; hand on < 25% of frames):
 
 | Split | Sequences | Persons |
 |---|---|---|
-| Train | **36,672** | 75 |
-| Dev | 6,264 | 7 |
-| Test | 8,557 | 11 |
+| Train | **74,117** | 94 |
+| Dev (phrase-unseen only) | 1,845 | 6 |
+| Test (phrase-unseen only) | 2,393 | 9 |
 
-**Dropped** (`reports/asl_fingerspelling_2023_route_a_counts_v3.json`, with v2-split-v2):
+Two test persons and one dev person have no phrase-unseen sequence left.
+
+**Dropped** (`reports/asl_fingerspelling_2023_route_a_counts_v4.json`, with v2-split-v2):
 
 | Reason | Sequences |
 |---|---|
-| Dev/test phrases | 48,766 |
-| Hand-scarce | 12,152 |
-| Excluded signers | 4,708 (incl. the G0 signer) |
-| CTC-infeasible | 2,303 |
-| Hand frames below the target | 569 |
+| Hand-scarce | 19,184 |
+| Test phrase seen in training | 7,510 |
+| Dev phrase seen in training | 5,916 |
+| Excluded signers | 4,708 (incl. both reference persons) |
+| CTC-infeasible | 3,387 |
+| Hand frames below the target | 928 |
 | FSboard held-out prompts | 150 |
-| Too long | 24 |
+| Too long | 27 |
 
-**The phrase exclusion costs about 57% of the training sequences.** The coordinator chose it, and it is disclosed here.
+**Training is about 2× larger** than under the earlier rule (36,672). Dev and test are smaller and phrase-unseen
+throughout.
 
 ## 2. Gates before L1 v2 may grade (all applied by `fingerspelling_l1_v2.gates_v2`; thresholds in `GATES_V2`, equal to this table)
 
@@ -185,9 +194,9 @@ CTC-infeasible at the clip's own speed; hand on < 25% of frames):
 | Gate | Measure | Threshold |
 |---|---|---|
 | G0a data layout (before training) | Training-source layout: `release_layout_share` | Route A ≤ 0.01 (passed on all 121 files); Route B recovered, a mixed layout refused |
-| **G0 extractor transfer** (after training, read by `validate`; it replaces and contains v1's 5(e)) | **Set:** the declared G0 signer `fsboard:0bea` (§1.2), excluded from training, dev and test in both routes (0ba8 is diagnostic only). Its 768 public videos are fetched and extracted by `g0-prepare` after declaration (legacy Holistic, display rotation; private R2 `…/fsboard-v1-g0video-holistic-v1/`). Every clip whose recording also exists in the training source is read **both ways at clip level**: our extraction (cut to the annotation window) against the training source's copy (Route A: participant 112's sequence with the same phrase, unique within 112; expected about 760 same-clip pairs by metadata; Route B: the recovered FSboard release of the same clip). Clip level, so frame offsets and re-cuts do not matter. **Same clip:** a copy under half our clip's length is another cut or take; it is not read and is counted. **Measures:** letters-only CER of each side; **paired** bootstrap over clips (2,000 draws, seed 0, 95% percentile). Counts are reported (candidates, not-same-clip, read). | **CER(ours) − CER(source), upper bound ≤ 0.05**, **and CER(ours), upper bound ≤ 0.30** (G1's bound 0.25 + 0.05), **and ≥ 50 clips read**. A fail fails the instrument (`gates_v2`). |
+| **G0 extractor transfer** (after training, read by `validate`; it replaces and contains v1's 5(e)) | **Set:** the declared G0 signer `fsboard:0bea` (§1.2), excluded from training, dev and test in both routes (0ba8 is diagnostic only). Its 768 public videos are fetched and extracted by `g0-prepare` after declaration (legacy Holistic, display rotation; private R2 `…/fsboard-v1-g0video-holistic-v1/`). Every clip whose recording also exists in the training source is read **both ways at clip level**: our extraction (cut to the annotation window) against the training source's copy (Route A: participant 112's sequence with the same phrase, unique within 112; expected about 760 same-clip pairs by metadata; Route B: the recovered FSboard release of the same clip). Clip level, so frame offsets and re-cuts do not matter. **Same clip:** a copy under half our clip's length is another cut or take; it is not read and is counted. **Measures:** letters-only CER of each side; **paired** bootstrap over clips (2,000 draws, seed 0, 95% percentile). Counts are reported (candidates, not-same-clip, read). | **CER(ours) − CER(source), upper bound ≤ 0.05**, paired over **all** clips read; **and CER(ours), upper bound ≤ 0.30** (G1's bound 0.25 + 0.05), computed **only on clips whose phrase is unseen in training** when ≥ 50 exist, else on all (`abs_bound_on` says which); **and ≥ 50 clips read**. Counts from metadata only, stated now: 760 same-clip pairs expected, of which **434 phrase-unseen**, so the absolute bound will use the unseen clips. A fail fails the instrument (`gates_v2`). |
 | G0r landmark comparison (report only) | Per-joint 2D median between the source copy and our extraction of the same clips (`landmark-report`) | **Report only.** Preview on the diagnostic person 0ba8, Route A (`reports/fingerspelling_l1_v2_g0_parity_preview.json`): median 0.144 hand units, p90 0.41, on 109 aligned clips of 243 candidates. `start` does **not** consult it. |
-| G1 in domain | Letters-only CER, upper bound, on the route's in-domain test | ≤ 0.25. Also **reported on the fully phrase-unseen subset** (test prompts never in training; for Route A this is all of them by construction). |
+| G1 in domain | Letters-only CER, upper bound, on the route's in-domain test | ≤ 0.25. The in-domain test holds only phrase-unseen sequences (§1.2), so G1 is phrase-unseen by construction. The subset is reported again from the run's stored train prompt hashes as a check. |
 | G1b | All-character CER, upper bound | ≤ 0.30 (report) |
 | G2 per-letter reliability | Count ≥ 50, recall ≥ 0.80, precision ≥ 0.80 | Route A: ≥ 20 of 26 graded. Route B: ≥ 6 of its 8. |
 | G3a no hand (structural) | Both hand slots removed | Letters per clip ≤ 0.5 and CER ≥ 0.95 |
@@ -350,8 +359,8 @@ As v1 §5, with these corrections:
     both ways with the trained model.
   - `start` does not consult the landmark bound.
   - If G0 fails, the instrument fails, and the fallback is Route C (§7).
-- **Data loss.** The exclusions leave 36,672 training sequences (75 persons), against v1's 112,937. Route A's
-  in-domain CER may rise.
+- **Smaller dev and test.** 1,845 and 2,393 phrase-unseen sequences (6 and 9 persons). G2's count ≥ 50 per letter
+  may leave rare letters (q, x, z) ungraded. Training: 74,117 sequences from 94 persons, against v1's 112,937.
 - **FLEURS scoring** is sentence-level with substring matching, so chance is generous. Hence the chance-relative bounds
   and the cross-document chance.
 - **One G0 signer** (0bea) carries G0: about 760 same-clip pairs expected from metadata. 0ba8 informed the feature
