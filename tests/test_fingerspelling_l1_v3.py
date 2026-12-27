@@ -808,3 +808,16 @@ def test_holds_use_a_frame_with_the_hand_present():
                        fixed_split="train")
     assert V3.held_peak_control(corpus, corpus.entries[0], spans) is None
     assert V3.held_item(corpus, corpus.entries[0], spans, 1, 3, 0.5, 0.0, np.random.default_rng(0))[1] is None
+
+
+def test_gi_crop_without_the_hand_is_counted_not_scored():
+    d = dict(max_frames=768, min_present_share=0.25, features="v2", joints=21, release_layout="refuse")
+    clip = synthetic_clip(0, 60, prompt="ab", signer="s", study="aslfs2023")
+    clip.right[:30] = np.nan                                   # the hand absent across a's limits (frames 0-29)
+    corpus = L1.Corpus([FSB.pack_clips([clip], "aslfs2023-train.arrow-00000-of-00001", "x")], {"gate"}, d,
+                       fixed_split="gate", keep_all=True)
+    e = corpus.entries[0]
+    spans = V3.uniform_spans(e.frames, 2)
+    outs = {V3.gi_crop(corpus, e, spans, np.random.default_rng(s))[1] if not isinstance(
+        V3.gi_crop(corpus, e, spans, np.random.default_rng(s)), str) else "no_hand" for s in range(20)}
+    assert outs == {"b", "no_hand"}
