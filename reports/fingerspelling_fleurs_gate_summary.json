@@ -1,0 +1,26 @@
+{
+ "any_hand_present_share_median": 0.9614325068870524,
+ "attribution": "FLEURS-ASL (Tanzer, arXiv 2408.13585; fingerspelling annotations arXiv 2408.07065), Google, licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/); evaluation only; landmarks extracted by this project, private.",
+ "extractor": "legacy MediaPipe Holistic 0.10.14, model_complexity 1 (rotation auto)",
+ "fps_median": 30.000000000000107,
+ "frames_total": 746610,
+ "fs_sentences_by_signer": {
+  "0": 270,
+  "1": 339,
+  "2": 160,
+  "3": 386,
+  "4": 118
+ },
+ "letters": 19322,
+ "seconds_total": 26231.67322499935,
+ "sentences_packed": 1749,
+ "sentences_planned": 1749,
+ "sentences_with_fs": 1273,
+ "sentences_without_fs": 476,
+ "signers": 5,
+ "skipped": {},
+ "target_fps": 30.0,
+ "terms": 2843,
+ "terms_two_plus_letters": 2818,
+ "use": "evaluation only; never training or checkpoint choice"
+}

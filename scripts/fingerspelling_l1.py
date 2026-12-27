@@ -84,8 +84,10 @@ def put_or_fail(store, key: str, payload: bytes) -> str:
     return status
 
 
-def cache_prefix(study: str, split: str) -> str:
-    return f"{FSB.FSBOARD_PREFIX}/{FSB.CACHE_VERSION}/{study}/{split}/"
+def cache_prefix(study: str, split: str, root: str | None = None) -> str:
+    """R2 prefix of a study's cache files; ``root`` (v2 Route A: the competition data's private prefix) overrides
+    FSboard's."""
+    return f"{root or FSB.FSBOARD_PREFIX}/{FSB.CACHE_VERSION}/{study}/{split}/"
 
 
 # ---- sources and cache ----------------------------------------------------------------------------------------------
@@ -209,7 +211,7 @@ class Corpus:
         if self.release_layout == "recover" and self.joints > FSB.RELEASED_RECOVERABLE["right_hand"]:
             raise ValueError("recovering the release keeps hand joints 0-6 only: set joints <= 7")
         self.dropped = dict(split=0, too_long=0, ctc_infeasible=0, hand_scarce=0, empty_prompt=0, chars_dropped=0,
-                            excluded_signer=0)
+                            excluded_signer=0, excluded_prompt=0)
         # Route A: signers that must never train (competition participants who are FSboard validation or test signers,
         # and held-out parity signers), by signer key; a JSON list in ``data.exclude_signers`` (a local file)
         excluded = set(json.loads(Path(data_cfg["exclude_signers"]).read_text())) if data_cfg.get("exclude_signers") else set()
@@ -218,6 +220,11 @@ class Corpus:
         # "global" uses ``fsboard:<signer_id>`` for FSboard records; ``data.signer_map`` (a local JSON file) maps any
         # other key to its person. Dev assignment and exclusion then act on the person.
         person_map = json.loads(Path(data_cfg["signer_map"]).read_text()) if data_cfg.get("signer_map") else {}
+        # Route A: prompts that FSboard placed only in its validation/test splits (MD5 of the normalised prompt) never
+        # train; and a declared person-disjoint in-domain test (``test_salt``, ``test_fraction``) split off train.
+        bad_prompts = set(json.loads(Path(data_cfg["exclude_prompt_hashes"]).read_text())) \
+            if data_cfg.get("exclude_prompt_hashes") else set()
+        test_salt, test_fraction = data_cfg.get("test_salt"), float(data_cfg.get("test_fraction", 0.))
         global_keys = data_cfg.get("person_keys") == "global"
 
         def person(rec, key):
@@ -232,7 +239,12 @@ class Corpus:
                 if key in excluded or who in excluded:
                     self.dropped["excluded_signer"] += 1
                     continue
+                if bad_prompts and FSB.prompt_hash(rec["prompt"]) in bad_prompts:
+                    self.dropped["excluded_prompt"] += 1
+                    continue
                 split = fixed_split or FSB.assign_split(rec["split"], who)
+                if test_salt and split != "test" and FSB.is_held_out(who, test_salt, test_fraction):
+                    split = "test"
                 if split not in splits:
                     self.dropped["split"] += 1
                     continue
@@ -433,6 +445,10 @@ class ClipDataset:
                 (c_lo, c_hi), (f_lo, f_hi) = w
                 return crop_features(x, f_lo, f_hi, self.corpus), e.ids[c_lo:c_hi + 1]
         x = self.corpus.features(e, use_z=self.use_z, rng=rng, aug=self.aug)
+        if self.corpus.version == "v2" and len(x) < ctc_min(e.ids):
+            # v2: a speed-up that leaves too few frames for CTC falls back to the clip's own speed (the clip is kept;
+            # v1 instead dropped every clip infeasible at the fastest stretch)
+            x = self.corpus.features(e, use_z=self.use_z)
         return x, e.ids
 
 
@@ -664,13 +680,13 @@ def near_miss_report(per_letter: dict, sets=NEAR_MISS_SETS) -> dict:
 
 # ---- train --------------------------------------------------------------------------------------------------------------
 
-def load_cache(store, studies, splits=("train",), allow_partial: bool = False):
+def load_cache(store, studies, splits=("train",), allow_partial: bool = False, root: str | None = None):
     """(payloads, manifest): every cache file of the studies' ``splits`` (each set complete unless ``allow_partial``),
     with SHA-256s. Only the listed splits are fetched."""
     keys = []
     for study in studies:
         for split in splits:
-            keys += [k for k in store.list(cache_prefix(study, split)) if k.endswith(".npz")]
+            keys += [k for k in store.list(cache_prefix(study, split, root)) if k.endswith(".npz")]
     names = [k.rsplit("/", 1)[-1][:-len(".npz")] for k in keys]
     sets = complete_sets(names) if names else {}
     if not allow_partial and not sets_complete(sets, studies, splits):
@@ -719,10 +735,15 @@ def cmd_train(args) -> int:
                                for f, b in zip(files, payloads)], sets={})
         held_out = set()
     else:
-        payloads, manifest = load_cache(store, d["studies"], ("train",), args.allow_partial)
-        held_out = held_out_signer_keys(store, d["studies"])
+        payloads, manifest = load_cache(store, d["studies"], ("train",), args.allow_partial, d.get("cache_root"))
+        if d.get("heldout_persons"):
+            # v2 Route A: FSboard validation and test persons (``fsboard:<id>``, from FSboard's metadata JSON)
+            held_out = set(json.loads(Path(d["heldout_persons"]).read_text()))
+        else:
+            held_out = held_out_signer_keys(store, d["studies"])
     log(f"cache: {len(payloads)} train shards loaded in {time.time() - t0:.0f} s")
-    corpus = Corpus(payloads, {"train", "dev"}, d, stretch_max=aug["stretch"][1], stretch_min=aug["stretch"][0])
+    corpus = Corpus(payloads, {"train", "dev"}, d, stretch_max=aug["stretch"][1],
+                    stretch_min=1.0 if d.get("features") == "v2" else aug["stretch"][0])
     del payloads
     train = [e for e in corpus.entries if e.split == "train"]
     dev = [e for e in corpus.entries if e.split == "dev"]

@@ -374,21 +374,23 @@ class FsboardIndex:
 
 
 def identity_verdict(votes: collections.Counter, sequences: int, min_votes: int = 10, min_ratio: float = 5.) -> dict:
-    """A participant is one FSboard signer when that signer holds >= ``min_votes`` matched sequences and at least
-    ``min_ratio`` x the runner-up; otherwise ``unmapped`` (excluded from v2 training, conservatively)."""
+    """``votes``: matched sequences per FSboard signer id (a person). A participant is one FSboard signer when that
+    signer holds >= ``min_votes`` matched sequences and at least ``min_ratio`` x the runner-up; otherwise ``unmapped``
+    (excluded from v2 training, conservatively)."""
     top = votes.most_common(2)
     if not top:
         return dict(status="unmapped", sequences=sequences, matched=0)
-    (sid, split), n = top[0]
+    sid, n = top[0]
     runner = top[1][1] if len(top) > 1 else 0
     ok = n >= min_votes and n >= min_ratio * max(runner, 1e-9)
-    return dict(status="mapped" if ok else "unmapped", signer_id=sid, fsboard_split=split, matched=n,
+    return dict(status="mapped" if ok else "unmapped", signer_id=sid, matched=n,
                 runner_up=runner, signers_voted=len(votes), sequences=sequences)
 
 
 def cmd_identity(args) -> int:
     fsb = FsboardIndex(sorted(Path(args.fsboard_cache_dir).glob("*.npz")))
     votes = collections.defaultdict(collections.Counter)
+    splits = collections.defaultdict(collections.Counter)
     seqs = collections.Counter()
     for p in sorted(Path(args.comp_cache_dir).glob("*.npz")):
         shard = FSB.CachedShard.from_bytes(p.read_bytes())
@@ -399,11 +401,41 @@ def cmd_identity(args) -> int:
             hit = fsb.best(rec["prompt"], left, right)
             if hit is not None:
                 r = fsb.recordings[hit[0]]
-                votes[pid][(r["signer_id"], r["split"])] += 1
+                votes[pid][r["signer_id"]] += 1               # by person: FSboard ids are global across studies
+                splits[pid][(r["study"], r["split"])] += 1
         print(p.name, flush=True)
     verdict = {pid: identity_verdict(votes.get(pid, collections.Counter()), seqs[pid]) for pid in sorted(seqs, key=int)}
+    for pid, v in verdict.items():
+        v["fsboard_study_splits"] = {f"{a}/{b}": n for (a, b), n in splits[pid].items()}
+    if args.fsboard_metadata:
+        # For participants with no landmark identity: where do their phrases occur in FSboard (metadata only)? Daun
+        # phrases (URLs, addresses, numbers, names) are near-unique, so a participant whose phrases sit almost all in
+        # one validation/test signer's metadata is that signer (evidence for the in-domain test, never for training).
+        recs = fsboard_records(args.fsboard_metadata)
+        where = collections.defaultdict(collections.Counter)
+        for r in recs:
+            where[norm_phrase(r["prompt"])][(r["signer_key"].split(":", 1)[1], r["split_used"])] += 1
+        prompts = collections.defaultdict(list)
+        for p in sorted(Path(args.comp_cache_dir).glob("*.npz")):
+            for r in FSB.read_index(p.read_bytes())["clips"]:
+                prompts[r["signer_id"]].append(r["prompt"])
+        for pid, v in verdict.items():
+            if v["status"] == "mapped":
+                continue
+            share = collections.Counter()
+            for ph in prompts[pid]:
+                hits = where.get(norm_phrase(ph))
+                if hits and len(hits) == 1:                   # a phrase signed by exactly one FSboard signer
+                    share[next(iter(hits))] += 1
+            top = share.most_common(2)
+            v["unique_phrase_evidence"] = dict(
+                phrases=len(prompts[pid]), unique_phrase_hits=int(sum(share.values())),
+                top=None if not top else dict(signer_id=top[0][0][0], split=top[0][0][1], hits=top[0][1]),
+                runner_up=top[1][1] if len(top) > 1 else 0)
     mapped = {p: v for p, v in verdict.items() if v["status"] == "mapped"}
     excluded = sorted((p for p, v in verdict.items() if v["status"] != "mapped"), key=int)
+    for v in mapped.values():                         # FSboard train files hold train and (hashed) dev keys only
+        v["fsboard_split"] = "train/dev"
     by_split = collections.Counter(v["fsboard_split"] for v in mapped.values())
     report = dict(
         competition_sequences=int(sum(seqs.values())), competition_participants=len(seqs),
@@ -433,6 +465,74 @@ def exclusion_list(report: dict) -> list[str]:
     return [FSB.signer_key(STUDY, p) for p in report["excluded_participants"]]
 
 
+TEST_SALT = "aslfs2023-test-v1:"
+TEST_FRACTION = 0.10
+PARITY_PERSONS = ("fsboard:0ba8",)      # the 281 dev-signer videos (extractor check, G0) must stay unseen
+
+
+def route_a_split(identity: dict, index_dir: Path, fsboard_metadata) -> dict:
+    """The Route A training files and counts: person map (participant -> FSboard id), excluded signers (unmapped and
+    the parity person), excluded prompts (FSboard validation/test-only phrases, as MD5 hashes), and per-split counts
+    under the same rules ``fingerspelling_l1.Corpus`` applies (dev: L1's hash on the person; test: TEST_SALT)."""
+    signer_map, excluded = {}, set(PARITY_PERSONS)
+    for pid, v in identity["participants"].items():
+        key = FSB.signer_key(STUDY, pid)
+        if v["status"] == "mapped":
+            signer_map[key] = f"fsboard:{v['signer_id']}"
+        else:
+            excluded.add(key)
+    heldout_phrases, heldout_persons = set(), set()
+    for r in fsboard_records(fsboard_metadata):
+        if r["split_used"] in ("validation", "test"):
+            heldout_phrases.add(FSB.prompt_hash(r["prompt"]))
+            heldout_persons.add("fsboard:" + r["signer_key"].split(":", 1)[1])
+    clash = sorted(set(signer_map.values()) & heldout_persons)
+    if clash:
+        raise SystemExit(f"ALERT participants map to FSboard validation/test persons: {clash}")
+    counts = collections.defaultdict(lambda: dict(sequences=0, persons=set()))
+    for p in sorted(Path(index_dir).glob("*.json")):
+        for r in json.loads(p.read_text())["clips"]:
+            key = FSB.signer_key(STUDY, r["signer_id"])
+            who = signer_map.get(key, key)
+            if key in excluded or who in excluded:
+                split = "excluded_signer"
+            elif FSB.prompt_hash(r["prompt"]) in heldout_phrases:
+                split = "excluded_prompt"
+            else:
+                split = FSB.assign_split("train", who)
+                if split != "test" and FSB.is_held_out(who, TEST_SALT, TEST_FRACTION):
+                    split = "test"
+            counts[split]["sequences"] += 1
+            counts[split]["persons"].add(who)
+    used = sorted(heldout_phrases)
+    return dict(signer_map=signer_map, exclude_signers=sorted(excluded), exclude_prompt_hashes=used,
+                heldout_persons=sorted(heldout_persons),
+                counts={k: dict(sequences=v["sequences"], persons=len(v["persons"])) for k, v in sorted(counts.items())},
+                test_salt=TEST_SALT, test_fraction=TEST_FRACTION, dev_salt=FSB.DEV_SALT, dev_fraction=FSB.DEV_FRACTION,
+                parity_persons=list(PARITY_PERSONS))
+
+
+def cmd_route_a(args) -> int:
+    identity = json.loads(Path(args.identity).read_text())
+    out = route_a_split(identity, Path(args.index_dir), args.fsboard_metadata)
+    work = Path(args.out_dir)
+    work.mkdir(parents=True, exist_ok=True)
+    for name in ("signer_map", "exclude_signers", "exclude_prompt_hashes", "heldout_persons"):
+        (work / f"{name}.json").write_text(json.dumps(out[name], indent=0, sort_keys=True))
+    summary = {k: out[k] for k in ("counts", "test_salt", "test_fraction", "dev_salt", "dev_fraction", "parity_persons")}
+    summary.update(exclude_signers=out["exclude_signers"], exclude_prompt_hashes=len(out["exclude_prompt_hashes"]),
+                   heldout_persons=len(out["heldout_persons"]),
+                   mapped_participants=len(out["signer_map"]), attribution=[ATTRIBUTION, FSB.ATTRIBUTION])
+    (work / "route_a_summary.json").write_text(json.dumps(summary, indent=1, sort_keys=True))
+    if args.upload:
+        s = store()
+        for name in ("signer_map", "exclude_signers", "exclude_prompt_hashes", "heldout_persons", "route_a_summary"):
+            print(name, FSB.put_once(s, f"{PREFIX}/v2-split-v1/{name}.json", (work / f"{name}.json").read_bytes()))
+        print("identity", FSB.put_once(s, f"{PREFIX}/v2-split-v1/identity.json", Path(args.identity).read_bytes()))
+    print(json.dumps(summary, indent=1, sort_keys=True))
+    return 0
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="command", required=True)
@@ -449,8 +549,16 @@ def main(argv=None) -> int:
     c = sub.add_parser("identity")
     c.add_argument("--comp-cache-dir", required=True)
     c.add_argument("--fsboard-cache-dir", required=True, help="FSboard TRAIN cache files only")
+    c.add_argument("--fsboard-metadata", nargs="*", help="FSboard metadata JSONs (unique-phrase evidence for unmapped)")
     c.add_argument("--out", required=True)
     c.set_defaults(func=cmd_identity)
+    c = sub.add_parser("route-a")
+    c.add_argument("--identity", required=True)
+    c.add_argument("--index-dir", required=True, help="converted cache index JSONs")
+    c.add_argument("--fsboard-metadata", nargs="+", required=True)
+    c.add_argument("--out-dir", required=True)
+    c.add_argument("--upload", action="store_true")
+    c.set_defaults(func=cmd_route_a)
     c = sub.add_parser("overlap")
     c.add_argument("--work-dir", required=True)
     c.add_argument("--fsboard-metadata", nargs="+", required=True, help="FSboard metadata/<study>-<split>.json files")

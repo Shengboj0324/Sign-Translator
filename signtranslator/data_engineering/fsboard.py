@@ -274,6 +274,17 @@ def is_dev_signer(key: str, fraction: float = DEV_FRACTION) -> bool:
     return h < fraction * 0x100000000
 
 
+def is_held_out(key: str, salt: str, fraction: float) -> bool:
+    """A declared hashed subset (any salt): SHA-256(salt + key)'s first 8 hex digits below ``fraction``."""
+    h = int(hashlib.sha256((salt + key).encode("utf-8")).hexdigest()[:8], 16)
+    return h < fraction * 0x100000000
+
+
+def prompt_hash(prompt: str) -> str:
+    """MD5 of the lower-cased, whitespace-normalised prompt (exclusion lists hold hashes, not phrases)."""
+    return hashlib.md5(" ".join(str(prompt).lower().split()).encode("utf-8"), usedforsecurity=False).hexdigest()
+
+
 def assign_split(dataset_split: str, key: str) -> str:
     """``train`` / ``dev`` / ``test`` from the dataset split and the :func:`signer_key`: the dataset's test stays test;
     train signers in the dev subset become dev."""
@@ -482,4 +493,4 @@ def require_true_layout(points: np.ndarray, what: str, limit: float = 0.01) -> N
 __all__ = ["FSBOARD_PREFIX", "CACHE_VERSION", "STUDIES", "ATTRIBUTION", "signer_key", "record_key", "read_index", "Clip", "CachedShard", "decode_example", "iter_shard",
            "parse_shard_name", "assign_split", "is_dev_signer", "check_signer_disjoint", "cache_key", "source_key",
            "pack_clips", "put_once", "summarise", "sequence_example_class", "clip_ident", "RELEASED_RECOVERABLE",
-           "released_windows", "release_layout_share", "recover_released", "require_true_layout"]
+           "released_windows", "release_layout_share", "recover_released", "require_true_layout", "is_held_out", "prompt_hash"]

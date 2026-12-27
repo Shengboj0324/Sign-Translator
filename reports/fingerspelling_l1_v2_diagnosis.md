@@ -445,3 +445,36 @@ The coordinator confirmed the defect independently on `cache-v1/daun_v3/train` s
 | — | G5 stays a secondary gate, with the disclosure | — |
 | — | Draft v2 rule written | `reports/fingerspelling_instrument_rule_v2.md` (not declared). It includes Route B's restricted letter list: A C G H K L P Q X Z, plus D conditionally. |
 | — | v2 code finished | `dominant_slot_v2` (articulation), `second_hand_distractor`, word-crop stage (`crop_window`, `crop_features`, the `align` command), no-hand empty-target clips |
+
+## 11. Follow-up on 2026-12-27 (UTC): FLEURS gate built, Route A data, identity
+
+**FLEURS-ASL-FS gate set** (`scripts/fingerspelling_fleurs_gate.py`; counts in
+`reports/fingerspelling_fleurs_gate_summary.json`; no model run):
+- **Content:**
+  - 1,749 sentences: 1,273 with fingerspelling, 476 without.
+  - 2,843 terms (2,818 of 2+ letters), 19,322 letters.
+  - 5 interpreters, 7.3 h, 746,610 frames at 30 fps.
+- **Extraction:** documents come at 60, 30 or 24 fps. A first pass read the 30 and 24 fps documents every second
+  frame (15 and 12 fps). Those 134 extractions were deleted and redone at full rate (`target_fps` 30).
+- **R2:** 495 videos (26.6 GB, write-once, ETag-verified), 495 extractions, and the gate set, all under
+  `acquisition/2026-10-17-v1/fleurs-asl-v1/`.
+
+**Route A data** (`scripts/asl_fingerspelling_2023.py`):
+- All 121 competition files converted: 120,165 sequences and 19.85M frames into a 3.77 GB private cache. **Every file
+  passed the true-layout guard.**
+- The raw metadata (CSV and JSON) is in R2.
+- The raw 189 GB parquet mirror is **not** made: the uplink is about 1.6 MB/s, which means about 33 h.
+
+**Identity and exclusions:**
+- 114 of 117 participants map one-to-one to FSboard train/dev persons.
+- No participant is an FSboard validation or test person.
+- 3 participants are unmapped and excluded.
+- 164 sequences that spell validation-or-test-only phrases are excluded by prompt hash.
+- The parity person 0ba8 is excluded.
+- Full counts are in the v2 rule draft §1.2.
+
+**New finding** (erratum, "signer identity across studies"):
+- FSboard signer ids are global: 147 ids = 147 signers.
+- 6 of v1's 12 dev keys trained under the other study.
+- The extractor-check signer 0ba8 was a v1 training signer.
+- v1's test split is unaffected.

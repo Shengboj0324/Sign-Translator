@@ -1,0 +1,1500 @@
+{
+ "attribution": [
+  "Google - American Sign Language Fingerspelling Recognition (Kaggle competition asl-fingerspelling, 2023), Google, competition data licensed under CC BY 4.0; raw data not redistributed (competition rules); repacked privately.",
+  "FSboard (Georg et al., arXiv 2407.15806), Copyright 2025 Google, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); landmarks used as released, re-packed into a cache."
+ ],
+ "competition_participants": 117,
+ "competition_sequences": 120165,
+ "distinct_fsboard_signers_mapped": 114,
+ "excluded_participants": [
+  "47",
+  "92",
+  "159"
+ ],
+ "excluded_sequences": 1585,
+ "fsboard_recordings_indexed": 126203,
+ "fsboard_signers_with_two_participants": [],
+ "mapped_participants_by_fsboard_split": {
+  "train/dev": 114
+ },
+ "method": "phrase + hand landmarks (joints 0, 4, 5 x/y quantised at 0.01, two shifted grids) against every FSboard train-file recording; a participant is mapped when one FSboard signer holds >= 10 matched sequences and >= 5x the runner-up. FSboard validation/test landmarks are never opened: every unmapped participant is excluded from v2 training (it may be a validation/test signer or a signer outside FSboard).",
+ "participants": {
+  "0": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 645,
+    "dmk_v3/train": 649
+   },
+   "matched": 1294,
+   "runner_up": 0,
+   "sequences": 1710,
+   "signer_id": "f066",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "1": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 62
+   },
+   "matched": 62,
+   "runner_up": 0,
+   "sequences": 679,
+   "signer_id": "0d7b",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "10": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 245
+   },
+   "matched": 245,
+   "runner_up": 0,
+   "sequences": 597,
+   "signer_id": "ca00",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "102": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 57
+   },
+   "matched": 57,
+   "runner_up": 0,
+   "sequences": 794,
+   "signer_id": "8f6f",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "105": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 837
+   },
+   "matched": 837,
+   "runner_up": 0,
+   "sequences": 1006,
+   "signer_id": "259b",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "107": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 760,
+    "dmk_v3/train": 845
+   },
+   "matched": 1605,
+   "runner_up": 0,
+   "sequences": 1915,
+   "signer_id": "a362",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "109": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 29,
+    "dmk_v3/train": 373
+   },
+   "matched": 402,
+   "runner_up": 0,
+   "sequences": 1761,
+   "signer_id": "2f35",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "111": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "dmk_v3/train": 787
+   },
+   "matched": 787,
+   "runner_up": 0,
+   "sequences": 943,
+   "signer_id": "a95b",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "112": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 815,
+    "dmk_v3/train": 945
+   },
+   "matched": 1760,
+   "runner_up": 0,
+   "sequences": 1939,
+   "signer_id": "0bea",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "113": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/dev": 259,
+    "dmk_v3/train": 50
+   },
+   "matched": 309,
+   "runner_up": 0,
+   "sequences": 750,
+   "signer_id": "711d",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "115": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 332
+   },
+   "matched": 332,
+   "runner_up": 0,
+   "sequences": 812,
+   "signer_id": "f608",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "117": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 6,
+    "dmk_v3/train": 223
+   },
+   "matched": 229,
+   "runner_up": 0,
+   "sequences": 643,
+   "signer_id": "e3c0",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "121": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 415,
+    "dmk_v3/train": 341
+   },
+   "matched": 756,
+   "runner_up": 0,
+   "sequences": 1592,
+   "signer_id": "f9ea",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "122": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "dmk_v3/train": 44
+   },
+   "matched": 44,
+   "runner_up": 0,
+   "sequences": 868,
+   "signer_id": "9d2b",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "125": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 128
+   },
+   "matched": 128,
+   "runner_up": 0,
+   "sequences": 648,
+   "signer_id": "c2fc",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "128": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 69,
+    "dmk_v3/train": 20
+   },
+   "matched": 89,
+   "runner_up": 0,
+   "sequences": 1533,
+   "signer_id": "1bd5",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "13": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 722,
+    "dmk_v3/train": 768
+   },
+   "matched": 1490,
+   "runner_up": 0,
+   "sequences": 1716,
+   "signer_id": "2ff7",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "135": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 839,
+    "dmk_v3/train": 282
+   },
+   "matched": 1121,
+   "runner_up": 0,
+   "sequences": 1161,
+   "signer_id": "3a6e",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "136": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 226,
+    "dmk_v3/train": 596
+   },
+   "matched": 822,
+   "runner_up": 0,
+   "sequences": 1784,
+   "signer_id": "4f1e",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "137": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "dmk_v3/train": 121
+   },
+   "matched": 121,
+   "runner_up": 0,
+   "sequences": 328,
+   "signer_id": "0a77",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "138": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 599
+   },
+   "matched": 599,
+   "runner_up": 0,
+   "sequences": 840,
+   "signer_id": "92b7",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "141": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 344,
+    "dmk_v3/train": 194
+   },
+   "matched": 538,
+   "runner_up": 0,
+   "sequences": 1769,
+   "signer_id": "1f86",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "143": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 446,
+    "dmk_v3/train": 273
+   },
+   "matched": 719,
+   "runner_up": 0,
+   "sequences": 1274,
+   "signer_id": "f760",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "145": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 604
+   },
+   "matched": 604,
+   "runner_up": 0,
+   "sequences": 869,
+   "signer_id": "fb10",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "147": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 369
+   },
+   "matched": 369,
+   "runner_up": 0,
+   "sequences": 541,
+   "signer_id": "51ee",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "148": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "dmk_v3/train": 46
+   },
+   "matched": 46,
+   "runner_up": 0,
+   "sequences": 604,
+   "signer_id": "b2d1",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "15": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 414,
+    "dmk_v3/train": 654
+   },
+   "matched": 1068,
+   "runner_up": 0,
+   "sequences": 1438,
+   "signer_id": "7f32",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "150": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "dmk_v3/train": 16
+   },
+   "matched": 16,
+   "runner_up": 0,
+   "sequences": 75,
+   "signer_id": "8c4d",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "151": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 467
+   },
+   "matched": 467,
+   "runner_up": 0,
+   "sequences": 769,
+   "signer_id": "f709",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "153": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 800
+   },
+   "matched": 800,
+   "runner_up": 0,
+   "sequences": 862,
+   "signer_id": "46e0",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "154": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 662
+   },
+   "matched": 662,
+   "runner_up": 0,
+   "sequences": 869,
+   "signer_id": "92c6",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "155": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "dmk_v3/train": 114
+   },
+   "matched": 114,
+   "runner_up": 0,
+   "sequences": 739,
+   "signer_id": "ed8e",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "157": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 349,
+    "dmk_v3/train": 520
+   },
+   "matched": 869,
+   "runner_up": 0,
+   "sequences": 1399,
+   "signer_id": "13e3",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "158": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 408,
+    "dmk_v3/train": 15
+   },
+   "matched": 422,
+   "runner_up": 1,
+   "sequences": 1310,
+   "signer_id": "fbb7",
+   "signers_voted": 2,
+   "status": "mapped"
+  },
+  "159": {
+   "fsboard_study_splits": {
+    "daun_v3/train": 3
+   },
+   "matched": 3,
+   "runner_up": 0,
+   "sequences": 9,
+   "signer_id": "b16e",
+   "signers_voted": 1,
+   "status": "unmapped",
+   "unique_phrase_evidence": {
+    "phrases": 9,
+    "runner_up": 0,
+    "top": {
+     "hits": 9,
+     "signer_id": "b16e",
+     "split": "train"
+    },
+    "unique_phrase_hits": 9
+   }
+  },
+  "160": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 196
+   },
+   "matched": 196,
+   "runner_up": 0,
+   "sequences": 446,
+   "signer_id": "7abf",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "161": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 753,
+    "dmk_v3/train": 983
+   },
+   "matched": 1736,
+   "runner_up": 0,
+   "sequences": 1803,
+   "signer_id": "8e3b",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "166": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "dmk_v3/train": 519
+   },
+   "matched": 519,
+   "runner_up": 0,
+   "sequences": 871,
+   "signer_id": "fede",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "168": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 52
+   },
+   "matched": 52,
+   "runner_up": 0,
+   "sequences": 617,
+   "signer_id": "eac7",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "169": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 242
+   },
+   "matched": 242,
+   "runner_up": 0,
+   "sequences": 563,
+   "signer_id": "d8ef",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "171": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 328
+   },
+   "matched": 328,
+   "runner_up": 0,
+   "sequences": 573,
+   "signer_id": "9e67",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "175": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "dmk_v3/train": 115
+   },
+   "matched": 115,
+   "runner_up": 0,
+   "sequences": 495,
+   "signer_id": "9ed9",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "176": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 269
+   },
+   "matched": 269,
+   "runner_up": 0,
+   "sequences": 445,
+   "signer_id": "b7fc",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "178": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/dev": 455
+   },
+   "matched": 455,
+   "runner_up": 0,
+   "sequences": 886,
+   "signer_id": "740f",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "18": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 308
+   },
+   "matched": 308,
+   "runner_up": 0,
+   "sequences": 623,
+   "signer_id": "d230",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "181": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 347,
+    "dmk_v3/train": 318
+   },
+   "matched": 665,
+   "runner_up": 0,
+   "sequences": 1673,
+   "signer_id": "f418",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "184": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "dmk_v3/train": 37
+   },
+   "matched": 37,
+   "runner_up": 0,
+   "sequences": 64,
+   "signer_id": "9ff4",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "186": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 219
+   },
+   "matched": 219,
+   "runner_up": 0,
+   "sequences": 515,
+   "signer_id": "c7d4",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "187": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 69
+   },
+   "matched": 69,
+   "runner_up": 0,
+   "sequences": 776,
+   "signer_id": "2a7a",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "188": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 866,
+    "dmk_v3/train": 925
+   },
+   "matched": 1791,
+   "runner_up": 0,
+   "sequences": 1883,
+   "signer_id": "a6ed",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "192": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 410
+   },
+   "matched": 410,
+   "runner_up": 0,
+   "sequences": 563,
+   "signer_id": "851d",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "195": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "dmk_v3/train": 791
+   },
+   "matched": 791,
+   "runner_up": 0,
+   "sequences": 903,
+   "signer_id": "a021",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "196": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 350,
+    "dmk_v3/dev": 649,
+    "dmk_v3/train": 1
+   },
+   "matched": 999,
+   "runner_up": 1,
+   "sequences": 1593,
+   "signer_id": "917d",
+   "signers_voted": 2,
+   "status": "mapped"
+  },
+  "2": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 749,
+    "dmk_v3/train": 986
+   },
+   "matched": 1735,
+   "runner_up": 0,
+   "sequences": 1871,
+   "signer_id": "c82a",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "20": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 355,
+    "dmk_v3/train": 370
+   },
+   "matched": 725,
+   "runner_up": 0,
+   "sequences": 1677,
+   "signer_id": "bd21",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "202": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/dev": 528
+   },
+   "matched": 528,
+   "runner_up": 0,
+   "sequences": 866,
+   "signer_id": "110f",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "203": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 133,
+    "dmk_v3/train": 5
+   },
+   "matched": 138,
+   "runner_up": 0,
+   "sequences": 479,
+   "signer_id": "3d12",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "207": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "dmk_v3/train": 228
+   },
+   "matched": 228,
+   "runner_up": 0,
+   "sequences": 469,
+   "signer_id": "5b63",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "21": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 292
+   },
+   "matched": 292,
+   "runner_up": 0,
+   "sequences": 854,
+   "signer_id": "c9de",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "213": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "dmk_v3/train": 286
+   },
+   "matched": 286,
+   "runner_up": 0,
+   "sequences": 787,
+   "signer_id": "99cb",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "216": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 584,
+    "dmk_v3/dev": 1
+   },
+   "matched": 584,
+   "runner_up": 1,
+   "sequences": 1767,
+   "signer_id": "812c",
+   "signers_voted": 2,
+   "status": "mapped"
+  },
+  "217": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 250,
+    "dmk_v3/train": 20
+   },
+   "matched": 270,
+   "runner_up": 0,
+   "sequences": 676,
+   "signer_id": "80fe",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "219": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 585,
+    "dmk_v3/train": 377
+   },
+   "matched": 962,
+   "runner_up": 0,
+   "sequences": 1719,
+   "signer_id": "a3e7",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "22": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "dmk_v3/dev": 501
+   },
+   "matched": 501,
+   "runner_up": 0,
+   "sequences": 916,
+   "signer_id": "d05c",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "221": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "dmk_v3/train": 540
+   },
+   "matched": 540,
+   "runner_up": 0,
+   "sequences": 593,
+   "signer_id": "5d33",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "223": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 175,
+    "dmk_v3/train": 284
+   },
+   "matched": 459,
+   "runner_up": 0,
+   "sequences": 1485,
+   "signer_id": "03ad",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "225": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 323
+   },
+   "matched": 323,
+   "runner_up": 0,
+   "sequences": 424,
+   "signer_id": "adfa",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "227": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 498,
+    "dmk_v3/train": 1094
+   },
+   "matched": 1592,
+   "runner_up": 0,
+   "sequences": 1741,
+   "signer_id": "494d",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "230": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 819
+   },
+   "matched": 819,
+   "runner_up": 0,
+   "sequences": 870,
+   "signer_id": "1c64",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "231": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 544
+   },
+   "matched": 544,
+   "runner_up": 0,
+   "sequences": 737,
+   "signer_id": "1f90",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "233": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 214
+   },
+   "matched": 214,
+   "runner_up": 0,
+   "sequences": 655,
+   "signer_id": "ef07",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "236": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 606
+   },
+   "matched": 606,
+   "runner_up": 0,
+   "sequences": 852,
+   "signer_id": "bf98",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "239": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 328,
+    "dmk_v3/train": 435
+   },
+   "matched": 763,
+   "runner_up": 0,
+   "sequences": 1803,
+   "signer_id": "39e5",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "24": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 410
+   },
+   "matched": 410,
+   "runner_up": 0,
+   "sequences": 749,
+   "signer_id": "bc24",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "240": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "dmk_v3/train": 361
+   },
+   "matched": 361,
+   "runner_up": 0,
+   "sequences": 671,
+   "signer_id": "3f8b",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "241": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/dev": 34,
+    "dmk_v3/train": 405
+   },
+   "matched": 439,
+   "runner_up": 0,
+   "sequences": 1184,
+   "signer_id": "0ba8",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "242": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 514,
+    "dmk_v3/train": 870
+   },
+   "matched": 1384,
+   "runner_up": 0,
+   "sequences": 1848,
+   "signer_id": "9b23",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "245": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "dmk_v3/train": 314
+   },
+   "matched": 314,
+   "runner_up": 0,
+   "sequences": 772,
+   "signer_id": "dbf9",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "246": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 390,
+    "dmk_v3/train": 331
+   },
+   "matched": 721,
+   "runner_up": 0,
+   "sequences": 1424,
+   "signer_id": "c0df",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "25": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 232
+   },
+   "matched": 232,
+   "runner_up": 0,
+   "sequences": 563,
+   "signer_id": "e98b",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "250": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "dmk_v3/train": 13
+   },
+   "matched": 13,
+   "runner_up": 0,
+   "sequences": 779,
+   "signer_id": "d478",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "251": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 366,
+    "dmk_v3/train": 479
+   },
+   "matched": 845,
+   "runner_up": 0,
+   "sequences": 1776,
+   "signer_id": "d3ab",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "253": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "dmk_v3/dev": 493
+   },
+   "matched": 493,
+   "runner_up": 0,
+   "sequences": 896,
+   "signer_id": "6b92",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "254": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 594,
+    "dmk_v3/train": 969
+   },
+   "matched": 1563,
+   "runner_up": 0,
+   "sequences": 1855,
+   "signer_id": "d69c",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "26": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "dmk_v3/dev": 348
+   },
+   "matched": 348,
+   "runner_up": 0,
+   "sequences": 956,
+   "signer_id": "e0f7",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "27": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 304,
+    "dmk_v3/train": 496
+   },
+   "matched": 800,
+   "runner_up": 0,
+   "sequences": 1193,
+   "signer_id": "163a",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "31": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "dmk_v3/train": 834
+   },
+   "matched": 834,
+   "runner_up": 0,
+   "sequences": 978,
+   "signer_id": "cf84",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "33": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 1,
+    "dmk_v3/train": 259
+   },
+   "matched": 260,
+   "runner_up": 0,
+   "sequences": 738,
+   "signer_id": "39a6",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "36": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 202
+   },
+   "matched": 202,
+   "runner_up": 0,
+   "sequences": 1535,
+   "signer_id": "e9e5",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "38": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 505,
+    "dmk_v3/train": 701
+   },
+   "matched": 1206,
+   "runner_up": 0,
+   "sequences": 1738,
+   "signer_id": "1f91",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "4": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 323
+   },
+   "matched": 323,
+   "runner_up": 0,
+   "sequences": 581,
+   "signer_id": "a72e",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "40": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 114,
+    "dmk_v3/train": 79
+   },
+   "matched": 193,
+   "runner_up": 0,
+   "sequences": 1026,
+   "signer_id": "fe96",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "43": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 97
+   },
+   "matched": 97,
+   "runner_up": 0,
+   "sequences": 783,
+   "signer_id": "e96d",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "47": {
+   "fsboard_study_splits": {},
+   "matched": 0,
+   "sequences": 860,
+   "status": "unmapped",
+   "unique_phrase_evidence": {
+    "phrases": 860,
+    "runner_up": 0,
+    "top": null,
+    "unique_phrase_hits": 0
+   }
+  },
+  "51": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "dmk_v3/train": 26
+   },
+   "matched": 26,
+   "runner_up": 0,
+   "sequences": 51,
+   "signer_id": "a3d4",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "53": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 637,
+    "dmk_v3/train": 601
+   },
+   "matched": 1238,
+   "runner_up": 0,
+   "sequences": 1783,
+   "signer_id": "19d3",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "54": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "dmk_v3/train": 479
+   },
+   "matched": 479,
+   "runner_up": 0,
+   "sequences": 898,
+   "signer_id": "4ddc",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "56": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/dev": 412,
+    "dmk_v3/train": 51
+   },
+   "matched": 463,
+   "runner_up": 0,
+   "sequences": 947,
+   "signer_id": "e4fa",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "59": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 161
+   },
+   "matched": 161,
+   "runner_up": 0,
+   "sequences": 866,
+   "signer_id": "6e0d",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "6": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 614,
+    "dmk_v3/train": 200
+   },
+   "matched": 814,
+   "runner_up": 0,
+   "sequences": 1275,
+   "signer_id": "4c3d",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "63": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 56,
+    "dmk_v3/train": 32
+   },
+   "matched": 88,
+   "runner_up": 0,
+   "sequences": 959,
+   "signer_id": "a442",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "68": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 105
+   },
+   "matched": 105,
+   "runner_up": 0,
+   "sequences": 860,
+   "signer_id": "bf49",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "70": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 761
+   },
+   "matched": 761,
+   "runner_up": 0,
+   "sequences": 863,
+   "signer_id": "bb26",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "71": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 38
+   },
+   "matched": 38,
+   "runner_up": 0,
+   "sequences": 418,
+   "signer_id": "7c12",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "72": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 226
+   },
+   "matched": 226,
+   "runner_up": 0,
+   "sequences": 665,
+   "signer_id": "ca14",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "73": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 392,
+    "dmk_v3/dev": 432
+   },
+   "matched": 824,
+   "runner_up": 0,
+   "sequences": 1699,
+   "signer_id": "51f5",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "74": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 609
+   },
+   "matched": 609,
+   "runner_up": 0,
+   "sequences": 822,
+   "signer_id": "fc15",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "76": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 568
+   },
+   "matched": 568,
+   "runner_up": 0,
+   "sequences": 813,
+   "signer_id": "c371",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "80": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/dev": 160
+   },
+   "matched": 160,
+   "runner_up": 0,
+   "sequences": 792,
+   "signer_id": "580e",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "81": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 128,
+    "dmk_v3/dev": 113,
+    "dmk_v3/train": 1
+   },
+   "matched": 241,
+   "runner_up": 1,
+   "sequences": 1275,
+   "signer_id": "1d72",
+   "signers_voted": 2,
+   "status": "mapped"
+  },
+  "88": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 162
+   },
+   "matched": 162,
+   "runner_up": 0,
+   "sequences": 856,
+   "signer_id": "196b",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "89": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 826,
+    "dmk_v3/train": 792
+   },
+   "matched": 1618,
+   "runner_up": 0,
+   "sequences": 1838,
+   "signer_id": "b718",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "9": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 379,
+    "dmk_v3/train": 984
+   },
+   "matched": 1363,
+   "runner_up": 0,
+   "sequences": 1546,
+   "signer_id": "ab12",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "92": {
+   "fsboard_study_splits": {
+    "daun_v3/train": 9
+   },
+   "matched": 9,
+   "runner_up": 0,
+   "sequences": 716,
+   "signer_id": "e2ca",
+   "signers_voted": 1,
+   "status": "unmapped",
+   "unique_phrase_evidence": {
+    "phrases": 716,
+    "runner_up": 1,
+    "top": {
+     "hits": 242,
+     "signer_id": "e2ca",
+     "split": "train"
+    },
+    "unique_phrase_hits": 244
+   }
+  },
+  "93": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 822,
+    "dmk_v3/train": 824
+   },
+   "matched": 1646,
+   "runner_up": 0,
+   "sequences": 1668,
+   "signer_id": "63a1",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "95": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "daun_v3/train": 616,
+    "dmk_v3/train": 608
+   },
+   "matched": 1224,
+   "runner_up": 0,
+   "sequences": 1647,
+   "signer_id": "675f",
+   "signers_voted": 1,
+   "status": "mapped"
+  },
+  "99": {
+   "fsboard_split": "train/dev",
+   "fsboard_study_splits": {
+    "dmk_v3/train": 69
+   },
+   "matched": 69,
+   "runner_up": 0,
+   "sequences": 924,
+   "signer_id": "6f68",
+   "signers_voted": 1,
+   "status": "mapped"
+  }
+ },
+ "participants_mapped": 114,
+ "participants_unmapped": 3,
+ "sequences_by_fsboard_split": {
+  "train/dev": 118580
+ }
+}

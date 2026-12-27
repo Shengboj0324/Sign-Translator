@@ -318,7 +318,10 @@ def test_draft_config_augmentation_and_align_run_end_to_end():
     import json as _json
     import torch
     cfg = _json.loads((L1.ROOT / "configs" / "fingerspelling" / "l1_v2_draft.json").read_text())
-    data_cfg = dict(cfg["data"], release_layout="recover", joints=7)
+    route_a_files = ("signer_map", "exclude_signers", "exclude_prompt_hashes", "heldout_persons", "cache_root")
+    data_cfg = {k: v for k, v in cfg["data"].items() if k not in route_a_files}
+    data_cfg.update(release_layout="recover", joints=7)              # Route B on a synthetic released shard
+    assert cfg["data"]["release_layout"] == "refuse" and cfg["data"]["person_keys"] == "global"   # Route A default
     corpus = L1.Corpus([released_shard()], {"train", "dev"}, data_cfg, stretch_max=cfg["augment"]["stretch"][1],
                        stretch_min=cfg["augment"]["stretch"][0])
     aug = dict(cfg["augment"], second_hand_p=1.0, crop_p=0.0)
@@ -423,9 +426,9 @@ def test_identity_index_maps_a_re_extracted_recording_and_not_a_stranger(tmp_pat
     assert hit is not None and index.recordings[hit[0]]["signer_id"] == "s1"
     assert index.best("phrase 2", clips[1].left, same) is None                   # landmarks of 1, phrase of 2
     assert index.best("phrase 1", clips[1].left, clips[3].right) is None         # phrase of 1, another recording
-    v = AF.identity_verdict(collections.Counter({("s1", "train"): 12, ("s2", "train"): 2}), 30)
+    v = AF.identity_verdict(collections.Counter({"s1": 12, "s2": 2}), 30)
     assert v["status"] == "mapped" and v["signer_id"] == "s1"
-    assert AF.identity_verdict(collections.Counter({("s1", "train"): 12, ("s2", "train"): 3}), 30)["status"] == "unmapped"
+    assert AF.identity_verdict(collections.Counter({"s1": 12, "s2": 3}), 30)["status"] == "unmapped"
     assert AF.identity_verdict(collections.Counter(), 30)["status"] == "unmapped"
     with pytest.raises(SystemExit):
         AF.FsboardIndex([tmp_path / "daun_v3-test.arrow-00000-of-00001.npz"])

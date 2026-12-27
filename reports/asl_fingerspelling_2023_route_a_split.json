@@ -1,0 +1,44 @@
+{
+ "attribution": [
+  "Google - American Sign Language Fingerspelling Recognition (Kaggle competition asl-fingerspelling, 2023), Google, competition data licensed under CC BY 4.0; raw data not redistributed (competition rules); repacked privately.",
+  "FSboard (Georg et al., arXiv 2407.15806), Copyright 2025 Google, licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); landmarks used as released, re-packed into a cache."
+ ],
+ "counts": {
+  "dev": {
+   "persons": 7,
+   "sequences": 8613
+  },
+  "excluded_prompt": {
+   "persons": 37,
+   "sequences": 151
+  },
+  "excluded_signer": {
+   "persons": 4,
+   "sequences": 2769
+  },
+  "test": {
+   "persons": 11,
+   "sequences": 10293
+  },
+  "train": {
+   "persons": 95,
+   "sequences": 98339
+  }
+ },
+ "dev_fraction": 0.08,
+ "dev_salt": "fsboard-dev-v1:",
+ "exclude_prompt_hashes": 18549,
+ "exclude_signers": [
+  "aslfs2023:159",
+  "aslfs2023:47",
+  "aslfs2023:92",
+  "fsboard:0ba8"
+ ],
+ "heldout_persons": 30,
+ "mapped_participants": 114,
+ "parity_persons": [
+  "fsboard:0ba8"
+ ],
+ "test_fraction": 0.1,
+ "test_salt": "aslfs2023-test-v1:"
+}
