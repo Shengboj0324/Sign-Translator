@@ -162,9 +162,15 @@ def kind_of(video_name: str) -> str:
     return parts[-2]
 
 
-def negdev_participant(person: str, salt: str, fraction: float) -> bool:
-    """A train-side ASL Citizen participant held out of training for checkpoint selection (dev false alarms)."""
-    return int(hashlib.sha256((salt + str(person)).encode()).hexdigest()[:8], 16) < fraction * 0x100000000
+def negdev_people(sets: dict, v3: dict) -> set:
+    """The negative-dev ASL Citizen participants, from the pins file (rule: the ``n`` train-side participants with the
+    lowest SHA-256(salt + participant), ``fingerspelling_l1_v3_sets.negdev_participants``); refuses fewer than the
+    config's ``negatives.dev_signers``."""
+    people = set((sets.get("negdev") or {}).get("participants") or ())
+    if len(people) < int(v3["negatives"]["dev_signers"]):
+        raise SystemExit(f"ALERT negative-dev has {len(people)} participants, the rule needs "
+                         f"{v3['negatives']['dev_signers']}")
+    return people
 
 
 # ---- features of arbitrary landmark arrays (crops, holds) -------------------------------------------------------------
@@ -221,13 +227,58 @@ def spelling_present(left, right) -> np.ndarray:
     return FF.present(hand)
 
 
-def held_index(rec, pose, left, right, times, span: dict) -> int | None:
-    """The raw frame to hold: the frame with the spelling hand present nearest the aligned peak + HOLD_OFFSET_FRAMES,
-    inside the token's neighbour-safe limits (the swapped style misses the hand on about half the frames; a missing
-    hand must never be held under a letter label). None if the hand is absent throughout the token's limits."""
+#: A hold is dropped when the nearest visible-hand frame is more than this many frames (at TARGET_FPS) from the
+#: aligned peak + HOLD_OFFSET_FRAMES (alignment probe: letter separability 0.755 at +1, 0.717 at +2, 0.588 at +3).
+HOLD_MAX_DISTANCE_FRAMES = 1
+
+
+def held_choice(rec, pose, left, right, times, span: dict) -> tuple[int | None, str]:
+    """(raw frame to hold, outcome): the frame with the spelling hand present nearest the aligned peak +
+    HOLD_OFFSET_FRAMES, inside the token's neighbour-safe limits (the swapped style misses the hand on about half the
+    frames; a missing hand is never held under a letter label). Outcome ``"offset<k>"`` (k = -1, 0, 1 frames) when
+    kept; ``"no_hand"`` when the hand is absent throughout the limits; ``"too_far"`` when the nearest visible frame is
+    more than HOLD_MAX_DISTANCE_FRAMES away (frame -> None)."""
     c = F3.clock(times, len(pose), rec["fps"])
-    return F3.present_frame_near(spelling_present(left, right), c, hold_frame(span) / FF.TARGET_FPS,
-                                 span["lo"] / FF.TARGET_FPS, span["hi"] / FF.TARGET_FPS)
+    target = hold_frame(span) / FF.TARGET_FPS
+    p = F3.present_frame_near(spelling_present(left, right), c, target, span["lo"] / FF.TARGET_FPS,
+                              span["hi"] / FF.TARGET_FPS)
+    if p is None:
+        return None, "no_hand"
+    off = (float(c[p]) - target) * FF.TARGET_FPS
+    if abs(off) > HOLD_MAX_DISTANCE_FRAMES + 1e-6:
+        return None, "too_far"
+    return p, f"offset{int(round(off)):+d}"
+
+
+def held_index(rec, pose, left, right, times, span: dict) -> int | None:
+    return held_choice(rec, pose, left, right, times, span)[0]
+
+
+def hold_outcomes(corpus, entries, alignment: dict) -> dict:
+    """Counts of :func:`held_choice` outcomes over every letter token of the aligned entries (report)."""
+    out = {}
+    for e in entries:
+        a = alignment.get(f"{e.shard}:{e.clip}")
+        if not a:
+            continue
+        rec, pose, left, right, times = clip_landmarks(corpus, e)
+        for k in letter_tokens(e):
+            _, why = held_choice(rec, pose, left, right, times, a["spans"][k])
+            out[why] = out.get(why, 0) + 1
+    kept = sum(v for k, v in out.items() if k.startswith("offset"))
+    return dict(sorted(out.items()), kept=kept, letters=sum(v for k, v in out.items()),
+                kept_share=kept / max(1, sum(out.values())))
+
+
+def held_example(corpus, e, spans, rng, held_cfg: dict, margins: tuple):
+    """(rec, landmarks or None, label ids): a held letter of a random letter token ``k``; the label is the token at
+    the held frame, ``e.ids[k]``, whose limits contain that frame."""
+    letters = letter_tokens(e)
+    k = letters[int(rng.integers(len(letters)))]
+    lo, hi = margins
+    rec, got = held_item(corpus, e, spans, k, int(rng.integers(lo, hi + 1)), float(rng.uniform(*held_cfg["seconds"])),
+                         float(rng.uniform(*held_cfg["noise_hand_units"])), rng)
+    return rec, got, e.ids[k:k + 1]
 
 
 def held_item(corpus, e, spans, k: int, m: int, hold_s: float, noise: float, rng):
@@ -336,6 +387,10 @@ def cmd_align(args) -> int:
     model = load_v2_checkpoint(store, args.device)
     t0 = time.time()
     res = align_entries(model, corpus, train, args.device)
+    cap = float(cfg["v3"]["alignment"]["max_reading_cer"])
+    usable = [e for e in train if (a := res["entries"].get(f"{e.shard}:{e.clip}")) and a["reading_cer"] <= cap]
+    res["hold_outcomes"] = hold_outcomes(corpus, usable, res["entries"])
+    log(f"hold outcomes over usable training letters: {json.dumps(res['hold_outcomes'])}")
     payload = dict(run=args.run, rule_sha256=sha, code_digest=code_digest(), v2_checkpoint_sha256=V2_CHECKPOINT_SHA256,
                    cache_digest=cache_digest(manifest), split="train", clips=len(train), **res,
                    written_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
@@ -350,11 +405,14 @@ def cmd_align(args) -> int:
 # ---- training items -------------------------------------------------------------------------------------------------
 
 class Negatives:
-    """The training negative sets, split into signing and rest items, with the negative-dev participants removed."""
+    """The training negative sets: signing items, and rest items **with the spelling hand visible in this (swapped)
+    extraction** (a hand-less rest segment only repeats the no-hand share); the negative-dev participants' items leave
+    training and are kept apart: ``dev`` (their lexical clips, which select the checkpoint) and ``dev_rest`` (their
+    visible-hand rest segments, tracked). How2Sign is never negative-dev."""
 
-    def __init__(self, payloads_by_set: dict, d: dict, v3: dict):
-        self.corpora, self.items, self.dev = {}, dict(neg_sign=[], neg_sign_h2s=[], neg_rest=[]), []
-        salt, frac = v3["negatives"]["dev_salt"], float(v3["negatives"]["dev_fraction"])
+    def __init__(self, payloads_by_set: dict, d: dict, v3: dict, dev_people: set):
+        self.corpora, self.items = {}, dict(neg_sign=[], neg_sign_h2s=[], neg_rest=[])
+        self.dev, self.dev_rest, self.rest_without_hand = [], [], 0
         for name, payloads in sorted(payloads_by_set.items()):
             corpus = L1.Corpus(payloads, {"train"}, d, fixed_split="train", keep_all=True)
             self.corpora[name] = corpus
@@ -362,14 +420,20 @@ class Negatives:
             for e in corpus.entries:
                 rec = corpus.shards[e.shard].index["clips"][e.clip]
                 kind = kind_of(rec["video_name"])
-                if not h2s and negdev_participant(e.signer, salt, frac):
-                    self.dev.append((name, e))
+                if not h2s and kind != "whole":
+                    _, _, left, right = corpus.shards[e.shard].clip(e.clip)
+                    if not spelling_present(left, right).any():
+                        self.rest_without_hand += 1
+                        continue
+                if not h2s and e.signer in dev_people:
+                    (self.dev if kind == "whole" else self.dev_rest).append((name, e))
                     continue
                 key = "neg_sign_h2s" if h2s else ("neg_sign" if kind == "whole" else "neg_rest")
                 self.items[key].append((name, e))
 
     def counts(self) -> dict:
-        return dict({k: len(v) for k, v in self.items.items()}, dev=len(self.dev))
+        return dict({k: len(v) for k, v in self.items.items()}, dev=len(self.dev), dev_rest=len(self.dev_rest),
+                    rest_without_hand_dropped=self.rest_without_hand)
 
 
 class V3Items:
@@ -444,12 +508,7 @@ class V3Items:
                                      int(rng.integers(lo, hi + 1)))
                 ids = e.ids[i0:j0 + 1]
             else:
-                h = self.v3["held"]
-                letters = letter_tokens(e)
-                t_k = letters[int(rng.integers(len(letters)))]
-                rec, got = held_item(self.corpus, e, spans, t_k, int(rng.integers(lo, hi + 1)),
-                                     float(rng.uniform(*h["seconds"])), float(rng.uniform(*h["noise_hand_units"])), rng)
-                ids = e.ids[t_k:t_k + 1]
+                rec, got, ids = held_example(self.corpus, e, spans, rng, self.v3["held"], (lo, hi))
             if got is None:
                 return np.zeros((1, FF.feature_dim_v2(self.corpus.joints)), dtype=np.float32), [], L1.CHECK_LABEL_DROPPED
             pose, left, right, times = got
@@ -488,15 +547,25 @@ def letters_per_item(readings) -> float:
     return float(np.mean([len(L1.letters_only(r)) for r in readings])) if readings else float("nan")
 
 
+def dev_false_alarms(model, negatives, items, device: str) -> float:
+    """Letters per item over negative-dev items (pooled across their sets)."""
+    from signtranslator.models import fingerspelling_ctc  # noqa: F401  (torch present)
+    letters, n = 0, 0
+    for name in sorted({nm for nm, _ in items}):
+        ents = [e for nm, e in items if nm == name]
+        letters += sum(len(L1.letters_only(r)) for r in L1.read(model, negatives.corpora[name], ents, False, device))
+        n += len(ents)
+    return letters / n if n else float("nan")
+
+
 def select_checkpoint(history: list[dict], max_fa: float) -> int | None:
-    """The dev-best epoch: lowest dev CER among evaluated epochs whose dev false alarms (letters per negative-dev item)
-    are at most ``max_fa``; if none qualifies, the lowest false-alarm epoch (ties: lower CER, then earlier)."""
+    """The dev-best epoch: lowest dev CER among evaluated epochs whose dev false alarms (letters per negative-dev
+    LEXICAL clip) are at most ``max_fa`` (ties: earlier). None when no epoch qualifies: the run FAILS (no fallback)."""
     evals = [h for h in history if "dev_cer" in h]
-    if not evals:
+    ok = [h for h in evals if h["dev_false_alarm"] == h["dev_false_alarm"] and h["dev_false_alarm"] <= max_fa]
+    if not ok:
         return None
-    ok = [h for h in evals if h["dev_false_alarm"] <= max_fa]
-    pick = min(ok, key=lambda h: (h["dev_cer"], h["epoch"])) if ok else \
-        min(evals, key=lambda h: (h["dev_false_alarm"], h["dev_cer"], h["epoch"]))
+    pick = min(ok, key=lambda h: (h["dev_cer"], h["epoch"]))
     return int(pick["epoch"]) + 1
 
 
@@ -535,7 +604,8 @@ def cmd_train(args) -> int:
         raise SystemExit("ALERT train, dev and test signers are not disjoint")
     alignment, alignment_sha = load_alignment(store, args.run, manifest)
     sets = sets_manifest()
-    negatives = Negatives({n.split("/")[0]: load_set(store, n, sets) for n in v3["negatives"]["train_sets"]}, d, v3)
+    negatives = Negatives({n.split("/")[0]: load_set(store, n, sets) for n in v3["negatives"]["train_sets"]}, d, v3,
+                          negdev_people(sets, v3))
     log(f"loaded in {time.time() - t0:.0f} s: train {len(train)} dev {len(dev)}; negatives {negatives.counts()}")
     data = V3Items(corpus, train, alignment, negatives, aug, v3, tr["seed"])
     check_pools(data, len(train), v3["mix"])
@@ -569,7 +639,6 @@ def cmd_train(args) -> int:
     step, history, infeasible, last_lr, checks = 0, [], 0, None, {}
     kinds_seen = {}
     amp = device.startswith("cuda")
-    dev_neg = negatives.dev
     for epoch in range(tr["epochs"]):
         data.new_epoch(epoch, np.random.default_rng((tr["seed"], epoch)))
         for kind, _ in data.plan:
@@ -605,10 +674,10 @@ def cmd_train(args) -> int:
         if (epoch + 1) % tr["eval_every_epochs"] == 0 or last:
             hyps = L1.read(model, corpus, dev, False, device)
             dev_cer = M.cer([e.prompt for e in dev], hyps)
-            fa = [letters_per_item(L1.read(model, negatives.corpora[n], [e for nn, e in dev_neg if nn == n], False,
-                                           device)) for n in sorted({n for n, _ in dev_neg})]
-            dev_fa = float(np.nanmean(fa)) if fa else float("nan")
-            history.append(dict(step=step, epoch=epoch, dev_cer=dev_cer, dev_false_alarm=dev_fa, elapsed=spent))
+            dev_fa = dev_false_alarms(model, negatives, negatives.dev, device)
+            dev_rest = dev_false_alarms(model, negatives, negatives.dev_rest, device)
+            history.append(dict(step=step, epoch=epoch, dev_cer=dev_cer, dev_false_alarm=dev_fa,
+                                dev_rest_false_alarm=dev_rest, elapsed=spent))
             ck = dict(model=model.state_dict(), config=model.config.to_dict(), use_z=False, epoch=epoch, step=step,
                       dev_cer=dev_cer, dev_false_alarm=dev_fa, run=args.run, data_attribution=FSB.ATTRIBUTION,
                       manifest_sha256=hashlib.sha256((out / "manifest.json").read_bytes()).hexdigest())
@@ -622,10 +691,15 @@ def cmd_train(args) -> int:
     best = select_checkpoint(history, float(v3["selection"]["max_dev_false_alarm_letters"]))
     summary = dict(run=args.run, positive_check=checks, best_epoch=best, steps=step, elapsed=time.time() - started,
                    ctc_impossible_items=infeasible, final_lr=last_lr, peak_lr=tr["lr"], items_per_kind=kinds_seen,
-                   selection=v3["selection"], data_attribution=FSB.ATTRIBUTION)
+                   selection=v3["selection"], data_attribution=FSB.ATTRIBUTION,
+                   status="selected" if best is not None else
+                   "FAILED: no evaluated epoch has dev lexical false alarms within the bound")
     (out / "best.json").write_text(json.dumps(summary, indent=1))
     L1.put_or_fail(store, f"{run_prefix}/metrics.jsonl", (out / "metrics.jsonl").read_bytes())
     L1.put_or_fail(store, f"{run_prefix}/best.json", (out / "best.json").read_bytes())
+    if best is None:
+        raise SystemExit("ALERT the run FAILED its checkpoint rule: no epoch within the dev false-alarm bound "
+                         "(best.json records it; preflight refuses this run)")
     log(f"train done: {step} steps, selected epoch {best}")
     return 0
 
@@ -677,7 +751,7 @@ def cmd_smoke(args) -> int:
         if hashlib.sha256(b).hexdigest() != s["sha256"]:
             raise SystemExit(f"ALERT {s['key']} differs from its pin")
         neg[n.split("/")[0]] = [b]
-    negatives = Negatives(neg, d, cfg["v3"])
+    negatives = Negatives(neg, d, cfg["v3"], negdev_people(sets, cfg["v3"]))
     data = V3Items(corpus, train, alignment, negatives, cfg["augment"], cfg["v3"], 0)
     sm = cfg["smoke"]
     model = L1.build_model(sm["model"], False, d["max_frames"], corpus.input_dim(False)).to(args.device)
@@ -716,9 +790,10 @@ GATES_V3 = dict(
     g3c_min_cer=0.80, g3c_chance_margin=0.10, g3e_max_rise=0.05,
     g3f_rest_max_letters=0.5, g3g_frozen_max_letters=1.2,
     g4_max_rise=0.10, g4_min_clips=100, g4b_max_rise=0.10,
-    gi_min_lower=0.80, gi_min_clips=200,
-    gx_min_lower=0.60, gx_min_exactly_one=0.85, gx_clips=93,
-    gf_rest_max_letters=0.1, gf_lex_max_letters=0.3, gf_min_items=1000, style_pair_max_rise=0.1)
+    gi_min_lower=0.80, gi_min_clips=200, usable_min_share=0.70,
+    gx_min_lower=0.60, gx_min_exactly_one=0.85, gx_clips=93, gx_min_source_accuracy=0.5,
+    gf_rest_max_letters=0.1, gf_lex_max_letters=0.3, gf_min_items=1000, style_pair_max_rise=0.1,
+    gf_lex_visible_max_letters=0.3, gf_lex_visible_min_items=1500)
 
 
 def gates_v3(result: dict, g: dict = GATES_V3) -> dict:
@@ -748,6 +823,11 @@ def gates_v3(result: dict, g: dict = GATES_V3) -> dict:
 
     def le(v, bound):
         return v is not None and v == v and v <= bound
+
+    def ge(v, bound):
+        return v is not None and v == v and v >= bound
+    at = result.get("alignment_test") or {}
+    usable_ok = at.get("clips", 0) > 0 and at.get("usable", 0) >= g["usable_min_share"] * at["clips"]
     passed = dict(
         G1=lo_hi <= g["g1_letters_hi"],
         G2=len(graded) >= g["g2_min_graded"],
@@ -755,9 +835,9 @@ def gates_v3(result: dict, g: dict = GATES_V3) -> dict:
         and le(g0.get("cer_ours_hi"), g["g1_letters_hi"] + g["g0_abs_margin"]),
         G3a=le(ctl("no_hand", "letters_per_clip"), g["g3a_max_letters"]) and (ctl("no_hand", "cer") or 0) >= g["g3a_min_cer"],
         G3a_constant=le(ctl("constant", "letters_per_clip"), g["g3a_constant_max_letters"]),
-        G3b_held=held.get("clips", 0) >= g["g3b_held_min_clips"]
-        and le(held.get("letters_per_clip"), g["g3b_held_max_letters"])
-        and (held.get("correct_share") or 0) >= g["g3b_held_min_correct"],
+        G3b_held=usable_ok and held.get("clips", 0) >= g["g3b_held_min_clips"]
+        and le(((held.get("person_t") or {}).get("letters_per_clip") or {}).get("hi"), g["g3b_held_max_letters"])
+        and ge(((held.get("person_t") or {}).get("correct_share") or {}).get("lo"), g["g3b_held_min_correct"]),
         G3c=ctl("shuffled", "cer") is not None and ctl("shuffled", "cer") >= g["g3c_min_cer"]
         and ctl("shuffled", "cer") >= result["chance_cer"] - g["g3c_chance_margin"],
         G3e=all(le(ctl(n, "cer"), base + g["g3e_max_rise"]) for n in ("distractor", "distractor_raised")),
@@ -766,9 +846,14 @@ def gates_v3(result: dict, g: dict = GATES_V3) -> dict:
         G4=(result.get("slow_rate") or {}).get("clips", 0) >= g["g4_min_clips"]
         and le(result["slow_rate"]["cer"], result["slow_rate"]["cer_unstretched_same_clips"] + g["g4_max_rise"]),
         G4b=le((result.get("fast_rate") or {}).get("cer"), base + g["g4b_max_rise"]),
-        GI=gi.get("clips", 0) >= g["gi_min_clips"] and (gi.get("wilson_lower") or 0) >= g["gi_min_lower"],
+        GI=usable_ok and gi.get("clips", 0) >= g["gi_min_clips"]
+        and ge(((gi.get("person_t") or {}).get("accuracy") or {}).get("lo"), g["gi_min_lower"]),
         GX=gx.get("clips") == g["gx_clips"] and (gx.get("wilson_lower") or 0) >= g["gx_min_lower"]
-        and (gx.get("exactly_one_share") or 0) >= g["gx_min_exactly_one"],
+        and (gx.get("exactly_one_share") or 0) >= g["gx_min_exactly_one"]
+        and all(ge(((gx.get("by_source") or {}).get(src) or {}).get("accuracy"), g["gx_min_source_accuracy"])
+                for src in ("asllvd", "wlasl")),
+        GF_lex_visible=fa_n("aslc_lex_visible", "clean") >= g["gf_lex_visible_min_items"]
+        and le(fa("aslc_lex_visible", "clean"), g["gf_lex_visible_max_letters"]),
         GF_rest=fa_n("aslc_rest", "clean") >= g["gf_min_items"] and le(fa("aslc_rest", "clean"), g["gf_rest_max_letters"]),
         GF_lex=fa_n("aslc_lex", "clean") >= g["gf_min_items"] and le(fa("aslc_lex", "clean"), g["gf_lex_max_letters"]),
         style_pair=all(fa(n, "clean") is not None and fa(n, "swap") is not None
@@ -779,16 +864,19 @@ def gates_v3(result: dict, g: dict = GATES_V3) -> dict:
 
 # ---- validation reads ------------------------------------------------------------------------------------------------
 
-def held_peak_control(corpus, e, spans):
-    """G3b': every frame replaced by the raw frame chosen by :func:`held_index` for the clip's middle letter (the hand
-    present, nearest the v2-aligned peak + HOLD_OFFSET_FRAMES); None when the hand is absent throughout its limits."""
+def held_peak_control(corpus, e, spans, outcomes: dict | None = None):
+    """G3b': every frame replaced by the raw frame chosen by :func:`held_choice` for the clip's middle letter (the hand
+    present, nearest the v2-aligned peak + HOLD_OFFSET_FRAMES, at most HOLD_MAX_DISTANCE_FRAMES away); None when no
+    such frame exists (the outcome is counted in ``outcomes``)."""
     text = token_text(e)
     letters = letter_tokens(e)
     if not letters:
         return None
     k = letters[len(letters) // 2]
     rec, pose, left, right, times = clip_landmarks(corpus, e)
-    p = held_index(rec, pose, left, right, times, spans[k])
+    p, why = held_choice(rec, pose, left, right, times, spans[k])
+    if outcomes is not None:
+        outcomes[why] = outcomes.get(why, 0) + 1
     if p is None:
         return None
     t = len(pose)
@@ -813,6 +901,44 @@ def gi_crop(corpus, e, spans, rng):
     return features_of(corpus, rec, pose, left, right, times), text[k]
 
 
+def gi_and_held(model, corpus, entries, aligned: dict, device: str, seed: int = 20261227) -> tuple[dict, dict]:
+    """GI (one seeded crop per clip) and G3b' (the held middle letter) on ``entries``, with person-level Student-t
+    bounds (persons are the gates' units, as in G1); Wilson bounds and exactly-one shares are reported (point
+    estimates by design for G3b')."""
+    rng = np.random.default_rng(seed)
+    gi_x, gi_t, gi_p, hp_x, hp_t, hp_p = [], [], [], [], [], []
+    skipped, outcomes = dict(gi_no_letter=0, gi_no_hand=0), {}
+    for e in entries:
+        spans = aligned[f"{e.shard}:{e.clip}"]["spans"]
+        got = gi_crop(corpus, e, spans, rng)
+        if got is None:
+            skipped["gi_no_letter"] += 1
+        elif isinstance(got, str):
+            skipped["gi_no_hand"] += 1
+        else:
+            gi_x.append(got[0])
+            gi_t.append(got[1])
+            gi_p.append(e.signer)
+        got = held_peak_control(corpus, e, spans, outcomes)
+        if got is not None:
+            hp_x.append(got[0])
+            hp_t.append(got[1])
+            hp_p.append(e.signer)
+    gr = read_features(model, gi_x, device)
+    gi = letter_reads(gr, gi_t)
+    gi["person_t"] = dict(accuracy=person_bounds(gi_p, [L1.letters_only(r) == t for r, t in zip(gr, gi_t)]))
+    gi["skipped"] = skipped
+    hr = read_features(model, hp_x, device)
+    hp = letter_reads(hr, hp_t)
+    lo = [L1.letters_only(r) for r in hr]
+    held = dict(clips=hp["clips"], correct_share=hp["accuracy"],
+                letters_per_clip=float(np.mean([len(r) for r in lo])) if lo else None,
+                exactly_one_share=hp["exactly_one_share"], hold_outcomes=outcomes,
+                person_t=dict(letters_per_clip=person_bounds(hp_p, [len(r) for r in lo]),
+                              correct_share=person_bounds(hp_p, [r == t for r, t in zip(lo, hp_t)])))
+    return gi, held
+
+
 def read_features(model, xs: list, device: str) -> list[str]:
     """Readings of feature arrays (windowed when longer than V2.WINDOW)."""
     short = {k: x for k, x in enumerate(xs) if len(x) and len(x) <= V2.WINDOW}
@@ -823,6 +949,25 @@ def read_features(model, xs: list, device: str) -> list[str]:
     for k, r in V2.batched_short_reads(model, short, device).items():
         out[k] = r
     return out
+
+
+def t_lower(values, conf: float = 0.975) -> dict:
+    """Student-t lower bound of the mean of per-person values (as V2.t_upper, the other side)."""
+    up = V2.t_upper(values, conf)
+    if up.get("hi") is None:
+        return dict(up, lo=None)
+    return dict(up, lo=2 * up["mean"] - up["hi"])
+
+
+def person_bounds(persons, values) -> dict:
+    """Per-person means of ``values`` and their Student-t interval (lo, hi) over persons."""
+    by = {}
+    for p, v in zip(persons, values):
+        by.setdefault(p, []).append(float(v))
+    means = [float(np.mean(v)) for _, v in sorted(by.items())]
+    t = t_lower(means)
+    return dict(persons=len(by), mean=t.get("mean"), lo=t.get("lo"), hi=t.get("hi"),
+                per_person={p: dict(mean=float(np.mean(v)), n=len(v)) for p, v in sorted(by.items())})
 
 
 def letter_reads(readings, truth) -> dict:
@@ -859,10 +1004,35 @@ REST_KINDS = ("rest-start", "rest-end")
 #: Citizen rest segments show no hand at all (webcam framing: 3% presence at the end, 18% at the start), so GF-rest
 #: gates the segments with the hand visible on at least one clean frame (the same segments in both styles); all
 #: segments are reported.
-GF_GROUPS = (("aslc_gate", (("aslc_rest", REST_KINDS, True), ("aslc_rest_all_report", REST_KINDS, False),
-                            ("aslc_lex", ("whole",), False))),
-             ("aslc_gate_lettershape", (("aslc_lettershape_report", ("whole",), False),)),
-             ("h2s_report_c04", (("h2s_c04_report", ("whole",), False),)))
+GF_GROUPS = (("aslc_gate", (("aslc_rest", REST_KINDS, "any_visible"), ("aslc_rest_all_report", REST_KINDS, None),
+                            ("aslc_lex", ("whole",), None), ("aslc_lex_visible", ("whole",), "lex_visible"))),
+             ("aslc_gate_lettershape", (("aslc_lettershape_report", ("whole",), None),)),
+             ("h2s_report_c04", (("h2s_c04_report", ("whole",), None),)))
+#: GF-lex-visible: lexical gate clips whose spelling hand, in the CLEAN extraction, is present on at least
+#: LEX_VISIBLE_SHARE of the frames between its first and last visible frame, and on at least LEX_VISIBLE_MIN_FRAMES
+#: frames (fixed from landmark counts only: 1,529 of 1,944 clips; whole-clip presence >= 0.8 would keep 5, because
+#: ASL Citizen's webcam framing loses the hands at rest at both ends of every clip).
+LEX_VISIBLE_SHARE, LEX_VISIBLE_MIN_FRAMES = 0.8, 15
+
+
+def visibility(left, right) -> tuple[float, int]:
+    """(presence share between the first and last visible frame, visible frames) of the spelling hand."""
+    p = spelling_present(left, right)
+    idx = np.flatnonzero(p)
+    if not len(idx):
+        return 0.0, 0
+    return float(p[idx[0]:idx[-1] + 1].mean()), int(p.sum())
+
+
+def passes(rule: str | None, left, right) -> bool:
+    if rule is None:
+        return True
+    share, frames = visibility(left, right)
+    if rule == "any_visible":
+        return frames > 0
+    if rule == "lex_visible":
+        return share >= LEX_VISIBLE_SHARE and frames >= LEX_VISIBLE_MIN_FRAMES
+    raise ValueError(rule)
 
 
 def item_key(video_name: str) -> str:
@@ -878,17 +1048,18 @@ def gf_reads(model, store, d, device, sets) -> dict:
     for base, groups in GF_GROUPS:
         corpora = {style: gate_corpus(load_set(store, f"{base}/{style}", sets), d) for style in ("clean", "swap")}
         clean = corpora["clean"]
-        visible = set()
+        keep = {rule: set() for _, _, rule in groups if rule}          # decided on the CLEAN extraction, by item
         for e in clean.entries:
             rec, _, left, right = clean.shards[e.shard].clip(e.clip)
-            if spelling_present(left, right).any():
-                visible.add(item_key(rec["video_name"]))
+            for rule in keep:
+                if passes(rule, left, right):
+                    keep[rule].add(item_key(rec["video_name"]))
         for style, corpus in corpora.items():
-            for name, kinds, need_visible in groups:
+            for name, kinds, rule in groups:
                 ents = []
                 for e in corpus.entries:
                     vn = corpus.shards[e.shard].index["clips"][e.clip]["video_name"]
-                    if kind_of(vn) in kinds and (not need_visible or item_key(vn) in visible):
+                    if kind_of(vn) in kinds and (rule is None or item_key(vn) in keep[rule]):
                         ents.append(e)
                 out.setdefault(name, {})[style] = false_alarms(model, corpus, ents, device)
     return out
@@ -907,6 +1078,9 @@ def gx_read(model, store, d, device, sets) -> dict:
         ks = [k for k, e in enumerate(corpus.entries) if corpus.shards[e.shard].index["clips"][e.clip]["study"] == src]
         r = letter_reads([readings[k] for k in ks], [truth[k] for k in ks])
         res["by_source"][src] = {k: r[k] for k in ("clips", "correct", "accuracy", "exactly_one_share")}
+    signers = [corpus.shards[e.shard].index["clips"][e.clip]["signer_id"] for e in corpus.entries]
+    ok = [L1.letters_only(r) == t for r, t in zip(readings, truth)]
+    res["signer_clustered_report"] = person_bounds(signers, ok)     # 5 signers: report (wide by construction)
     return res
 
 
@@ -1045,34 +1219,13 @@ def cmd_validate(args) -> int:
     del v2model
     cap = float(cfg["v3"]["alignment"]["max_reading_cer"])
     usable = [e for e in test if (a := aligned["entries"].get(f"{e.shard}:{e.clip}")) and a["reading_cer"] <= cap]
-    rng = np.random.default_rng(20261227)
-    gi_x, gi_t, hp_x, hp_t = [], [], [], []
-    skipped = dict(gi_no_letter=0, gi_no_hand=0, held_no_hand=0)
-    for e in usable:
-        spans = aligned["entries"][f"{e.shard}:{e.clip}"]["spans"]
-        got = gi_crop(corpus, e, spans, rng)
-        if got is None:
-            skipped["gi_no_letter"] += 1
-        elif got == "no_hand":
-            skipped["gi_no_hand"] += 1
-        else:
-            gi_x.append(got[0])
-            gi_t.append(got[1])
-        got = held_peak_control(corpus, e, spans)
-        if got is None:
-            skipped["held_no_hand"] += 1
-        else:
-            hp_x.append(got[0])
-            hp_t.append(got[1])
     result["alignment_test"] = dict(clips=len(test), aligned=len(aligned["entries"]), usable=len(usable),
-                                    unalignable=aligned["unalignable"], max_reading_cer=cap, skipped=skipped)
-    result["gi"] = letter_reads(read_features(model, gi_x, args.device), gi_t)
-    hp_r = read_features(model, hp_x, args.device)
-    hp = letter_reads(hp_r, hp_t)
-    hp_lo = [L1.letters_only(r) for r in hp_r]
-    result["held_peak"] = dict(clips=hp["clips"], correct_share=hp["accuracy"],
-                               letters_per_clip=float(np.mean([len(r) for r in hp_lo])) if hp_lo else None,
-                               exactly_one_share=hp["exactly_one_share"])
+                                    usable_share=len(usable) / max(1, len(test)), unalignable=aligned["unalignable"],
+                                    max_reading_cer=cap)
+    result["gi"], result["held_peak"] = gi_and_held(model, corpus, usable, aligned["entries"], args.device)
+    # report only: GI on every alignable test clip (no reading filter)
+    alignable = [e for e in test if f"{e.shard}:{e.clip}" in aligned["entries"]]
+    result["gi_all_alignable_report"] = gi_and_held(model, corpus, alignable, aligned["entries"], args.device)[0]
     result["gx"] = gx_read(model, store, d, args.device, sets)
     result["gf"] = gf_reads(model, store, d, args.device, sets)
     result["g0"] = V2.g0_read(model, store, d, args.device, train_prompts)

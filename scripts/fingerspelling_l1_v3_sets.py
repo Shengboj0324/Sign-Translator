@@ -186,7 +186,29 @@ def cmd_select(args) -> int:
 # ---- build ---------------------------------------------------------------------------------------------------------------
 
 STYLES = dict(aslc_train=("swap",), h2s_train_c02=("swap",), aslc_gate=("swap", "clean"),
-              aslc_gate_lettershape=("swap", "clean"), h2s_report_c04=("swap", "clean"))
+              aslc_gate_lettershape=("swap", "clean"), h2s_report_c04=("swap", "clean"),
+              aslc_train_check=("clean",))
+#: A data-only check set: 400 TRAIN-SIDE ASL Citizen clips (a seeded subset of aslc_train) extracted clean, so the
+#: style statistics and the GF-rest definition can be redone on train-side signers (paired with their swapped
+#: aslc_train extraction). Never trained on, never a gate. Selection: :func:`check_selection`.
+CHECK_N, CHECK_SEED = 400, SEED + 5
+#: Negative-dev: the NEGDEV_N train-side ASL Citizen participants with the lowest SHA-256(NEGDEV_SALT + participant);
+#: their items leave training and select the checkpoint (pinned in the pins file; the shards are unchanged).
+NEGDEV_SALT, NEGDEV_N = "l1v3-negdev-v2:", 6
+PINS_VERSION = "l1v3-sets-pins-v1"
+
+
+def check_selection(train_items: list[dict], n: int = CHECK_N, seed: int = CHECK_SEED) -> list[dict]:
+    rng = np.random.default_rng(seed)
+    pick = sorted(rng.choice(len(train_items), size=min(n, len(train_items)), replace=False).tolist())
+    return [train_items[i] for i in pick]
+
+
+def negdev_participants(train_items: list[dict], n: int = NEGDEV_N, salt: str = NEGDEV_SALT) -> list[str]:
+    """Person keys (``aslc:<participant>``, as the corpus names them) of the negative-dev participants."""
+    people = sorted({r["participant"] for r in train_items})
+    ranked = sorted(people, key=lambda p: hashlib.sha256((salt + p).encode()).hexdigest())
+    return sorted(f"aslc:{p}" for p in ranked[:n])
 
 
 def r2():
@@ -226,6 +248,19 @@ def pack_negatives(paths, set_name: str, style: str, study: str, out_name: str) 
                                   fps=fps, width=w, height=hh, study=study, split="train", pose=pose, left=left,
                                   right=right, timestamps=np.round((tx - tx[0]) * 1e6).astype(np.int64)))
     return FSB.pack_clips(clips, out_name, f"{set_name}:{style}")
+
+
+def cmd_select_check(args) -> int:
+    """Write aslc_train_check.json (the rule's 400-clip train-side subset) next to the selection, and to R2 once."""
+    from signtranslator.data_engineering import fsboard as FSB
+    from signtranslator.data.text_motion_dataset import R2Store
+    d = Path(args.selection)
+    items = check_selection(json.loads((d / "aslc_train.json").read_text()))
+    b = json.dumps(items, indent=0, sort_keys=True).encode()
+    (d / "aslc_train_check.json").write_bytes(b)
+    print(FSB.put_once(R2Store(os.environ), f"{args.prefix}/selection/aslc_train_check.json", b),
+          hashlib.sha256(b).hexdigest(), len(items))
+    return 0
 
 
 def cmd_build(args) -> int:
@@ -444,7 +479,14 @@ def cmd_pin(args) -> int:
     from signtranslator.data_engineering import fsboard as FSB
     s3, bucket = r2()
     sel = json.loads((Path(args.selection) / "summary.json").read_text())
-    out = dict(prefix=args.prefix, selection_sha256=sel["selection_sha256"], sets={}, clips={})
+    train_items = json.loads((Path(args.selection) / "aslc_train.json").read_text())
+    check_bytes = (Path(args.selection) / "aslc_train_check.json").read_bytes()
+    if json.loads(check_bytes) != check_selection(train_items):
+        raise SystemExit("ALERT aslc_train_check.json is not the rule's subset of aslc_train")
+    sel["counts"]["aslc_train_check"] = len(json.loads(check_bytes))
+    out = dict(version=PINS_VERSION, prefix=args.prefix, selection_sha256=dict(
+        sel["selection_sha256"], aslc_train_check=hashlib.sha256(check_bytes).hexdigest()), sets={}, clips={},
+        negdev=dict(salt=NEGDEV_SALT, n=NEGDEV_N, participants=negdev_participants(train_items)))
     for name, styles in sorted(STYLES.items()):
         for style in styles:
             keys = []
@@ -477,7 +519,12 @@ def cmd_pin(args) -> int:
             out[tag] = dict(key=keys[0], sha256=hashlib.sha256(b).hexdigest(), clips=len(FSB.read_index(b)["clips"]))
         elif tag == "gx":
             raise SystemExit("ALERT GX is not built")
-    Path(args.out).write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
+    text = (json.dumps(out, indent=1, sort_keys=True) + "\n").encode()
+    from signtranslator.data.text_motion_dataset import R2Store
+    key = f"{args.prefix}/pins/{PINS_VERSION}.json"                 # write-once, versioned
+    if FSB.put_once(R2Store(os.environ), key, text) == "exists_different":
+        raise SystemExit(f"ALERT {key} exists with other pins: bump PINS_VERSION, never overwrite")
+    Path(args.out).write_bytes(text)
     print(json.dumps(dict(out["clips"], gx=out["gx"]["clips"], flores2m=(out.get("flores2m") or {}).get("clips"))))
     return 0
 
@@ -515,6 +562,10 @@ def main(argv=None) -> int:
     c.add_argument("--chunk", type=int, default=8)
     c.add_argument("--prefix", default=PREFIX)
     c.set_defaults(func=cmd_build_flores2m)
+    c = sub.add_parser("select-check")
+    c.add_argument("--selection", required=True)
+    c.add_argument("--prefix", default=PREFIX)
+    c.set_defaults(func=cmd_select_check)
     c = sub.add_parser("pin")
     c.add_argument("--selection", required=True)
     c.add_argument("--out", default=str(ROOT / "reports" / "fingerspelling_l1_v3_sets.json"))

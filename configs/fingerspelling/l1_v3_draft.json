@@ -117,11 +117,11 @@
         "aslc_train/swap",
         "h2s_train_c02/swap"
       ],
-      "dev_salt": "l1v3-negdev-v1:",
-      "dev_fraction": 0.1
+      "dev_signers": 6
     },
     "selection": {
-      "max_dev_false_alarm_letters": 0.2
+      "max_dev_false_alarm_letters": 0.3,
+      "measure": "letters per negative-dev LEXICAL clip (6 train-side ASL Citizen participants, pinned); no epoch within the bound -> the run fails"
     }
   }
 }
