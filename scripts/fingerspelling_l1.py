@@ -233,8 +233,9 @@ def route_rules(d: dict) -> RouteRules:
         if d.get("person_keys") != "global" or not d.get("exclude_heldout_split_prompts"):
             raise ValueError("route A needs person_keys 'global' and exclude_heldout_split_prompts true")
     excluded = set(_read_json(d["exclude_signers"])) if d.get("exclude_signers") else set()
-    if route == "A" and not set(PARITY_PERSONS) <= excluded:
-        raise ValueError(f"route A must exclude the parity persons {PARITY_PERSONS}")
+    excluded |= set(d.get("exclude_persons", ()))          # inline person keys (Route B: the parity person)
+    if route in ("A", "B") and not set(PARITY_PERSONS) <= excluded:
+        raise ValueError(f"route {route} must exclude the parity persons {PARITY_PERSONS}")
     return RouteRules(route=route, excluded=excluded,
                       person_map=_read_json(d["signer_map"]) if d.get("signer_map") else {},
                       global_keys=d.get("person_keys") == "global",

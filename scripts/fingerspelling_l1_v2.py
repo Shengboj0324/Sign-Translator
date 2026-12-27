@@ -164,8 +164,6 @@ def cmd_smoke(args) -> int:
 def cmd_start(args) -> int:
     sha = declared_rule(declared_sha=args.declared_sha)
     store = L1.r2_store()
-    if not store.exists(G0_KEY) or json.loads(store.get(G0_KEY)).get("passed") is not True:
-        raise SystemExit("ALERT G0 parity is missing or failed: no start marker")
     payload = json.dumps(dict(run=args.run, git=L1.git_commit(), config=str(args.config), rule_sha256=sha,
                               code_digest=code_digest(),
                               config_sha256=hashlib.sha256(Path(args.config).read_bytes()).hexdigest(),
@@ -339,6 +337,10 @@ def fleurs_sentences(corpus: L1.Corpus) -> list[dict]:
 
 # ---- gates ----------------------------------------------------------------------------------------------------------------
 
+#: G0, the downstream extractor-transfer gate (rule section 2): clip-level, on the parity person (fsboard:0ba8).
+G0_SAME_CLIP_SHARE = 0.5         # a source copy shorter than half our clip is another cut or take: not the same clip
+G0_MIN_CLIPS = 50
+
 #: Route B's restricted letters (rule section 1.1), derived from the joints the code reads (0-6).
 ROUTE_B_LETTERS = tuple("aghklpqz")
 ROUTE_B_CONDITIONAL = ("d",)
@@ -350,7 +352,7 @@ GATES_V2 = dict(
     g4_max_rise=0.10, g4_min_clips=100, g4b_max_rise=0.10,
     g5f_margin_over_g1=0.20, g5f_below_chance=0.40, g5f_interpreter_below_chance=0.30,
     g5f_false_alarm_letters_per_s=0.10, g5f_false_alarm_sentence_share=0.25, g5f_min_letters=5000,
-    g5_margin=0.15, g5_min_letters=300, extractor_gap=0.05)
+    g5_margin=0.15, g5_min_letters=300, g0_max_gap=0.05, g0_abs_margin=0.05, g0_min_clips=G0_MIN_CLIPS)
 
 
 def graded_letters(per_letter: dict, g: dict, route: str) -> list[str]:
@@ -397,8 +399,9 @@ def gates_v2(result: dict, route: str, g: dict = GATES_V2) -> dict:
         and f["false_alarm_sentence_share"] <= g["g5f_false_alarm_sentence_share"]
         and all(v["term_cer"] <= v["chance"] - g["g5f_interpreter_below_chance"] for v in f["per_interpreter"].values()),
         G5=bool(g5) and g5.get("characters", 0) >= g["g5_min_letters"] and g5["hi"] <= lo["hi"] + g["g5_margin"],
-        extractor_check=(result.get("extractor_check") or {}).get("gap") is not None
-        and abs(result["extractor_check"]["gap"]) <= g["extractor_gap"])
+        G0=(result.get("g0") or {}).get("clips", 0) >= g["g0_min_clips"]
+        and result["g0"]["gap_hi"] <= g["g0_max_gap"]
+        and result["g0"]["cer_ours_hi"] <= g["g1_letters_hi"] + g["g0_abs_margin"])
     return dict(passed=passed, all_passed=all(passed.values()), graded_letters=graded, route=route)
 
 
@@ -510,8 +513,7 @@ def cmd_validate(args) -> int:
     g5r = [L1.letters_only(e.prompt) for e in g5.entries]
     g5h = [L1.letters_only(x) for x in read_all(model, g5, g5.entries, args.device)]
     result["g5"] = L1.cluster_bootstrap([f"{e.shard}:{e.clip}" for e in g5.entries], g5r, g5h)
-    key = f"{run_prefix}/prerequisites/extractor-check.json"
-    result["extractor_check"] = json.loads(store.get(key)) if store.exists(key) else None
+    result["g0"] = g0_read(model, store, d, args.device)        # the downstream extractor-transfer gate (with 5(e))
     result["gates"] = gates_v2(result, route)
     out = Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -526,7 +528,49 @@ def cmd_validate(args) -> int:
 DEV_VIDEO_HOLISTIC = "acquisition/2026-10-17-v1/derived/fsboard-v1-devvideo-holistic-v1/"
 FSBOARD_METADATA = "acquisition/2026-10-17-v1/fsboard-v1/daun_v3/metadata/daun_v3-train.json"
 PARITY_PARTICIPANT = "241"          # competition participant = fsboard:0ba8 (identity report)
-G0_KEY = f"{RUN_PREFIX}/prerequisites/g0-parity.json"
+
+
+def g0_stats(refs, ours, source, reps: int = 2000, seed: int = 0) -> dict:
+    """The downstream extractor-transfer gate G0 on clip-level readings of the same recordings: letters-only CER of our
+    extraction and of the training source's copy, and a **paired** bootstrap over clips (95% percentile upper bounds of
+    CER(ours) and of CER(ours) - CER(source))."""
+    from signtranslator.models.fingerspelling_ctc import edit_distance
+    r = [letters_only(x) for x in refs]
+    eo = np.array([edit_distance(a, letters_only(b)) for a, b in zip(r, ours)], dtype=float)
+    es = np.array([edit_distance(a, letters_only(b)) for a, b in zip(r, source)], dtype=float)
+    n = np.array([len(a) for a in r], dtype=float)
+    keep = n > 0
+    eo, es, n = eo[keep], es[keep], n[keep]
+    if not len(n):
+        return dict(clips=0)
+    draws = np.random.default_rng(seed).integers(0, len(n), size=(reps, len(n)))
+    co = eo[draws].sum(1) / n[draws].sum(1)
+    cs = es[draws].sum(1) / n[draws].sum(1)
+    return dict(clips=int(len(n)), letters=int(n.sum()), cer_ours=float(eo.sum() / n.sum()),
+                cer_source=float(es.sum() / n.sum()), gap=float((eo.sum() - es.sum()) / n.sum()),
+                gap_hi=float(np.percentile(co - cs, 97.5)), cer_ours_hi=float(np.percentile(co, 97.5)))
+
+
+def g0_read(model, store, d: dict, device: str) -> dict:
+    """Read the parity person's clips both ways (ours vs the training source's copy), clip level; counts reported."""
+    refs, ours, source, candidates, short = [], [], [], 0, 0
+    joints = int(d.get("joints", 21))
+    for phrase, o, s in parity_pairs(store, d):
+        candidates += 1
+        if len(s[2]) < G0_SAME_CLIP_SHARE * len(o[2]):
+            short += 1
+            continue
+        xs = []
+        for pose, left, right, times, w, h in (o, s):
+            fps = float(1 / np.median(np.diff(times))) if times is not None and len(times) > 1 else 30.
+            x, _ = FF.features_v2(pose, left, right, w, h, fps, times=times, joints=joints)
+            xs.append(greedy_from_log_probs(windowed_log_probs(model, x, device=device)) if len(x) else "")
+        refs.append(phrase.lower())
+        ours.append(xs[0])
+        source.append(xs[1])
+    out = g0_stats(refs, ours, source)
+    out.update(candidate_pairs=candidates, not_same_clip=short, same_clip_rule=f"source >= {G0_SAME_CLIP_SHARE} x ours")
+    return out
 
 
 def norm(p: str) -> str:
@@ -540,6 +584,19 @@ def parity_pairs(store, d: dict, limit: int | None = None):
     meta = {e["clipFilename"]: e for e in json.loads(store.get(FSBOARD_METADATA))}
     names = sorted(k.rsplit("/", 1)[1] for k in store.list(DEV_VIDEO_HOLISTIC) if k.endswith(".npz"))
     source = {}
+    fsb_source = {}
+    if d.get("route") != "A":            # Route B: the parity person's clips in FSboard's release, recovered to 7 joints
+        for k in sorted(store.list(L1.cache_prefix("daun_v3", "train"))):
+            if not k.endswith(".npz"):
+                continue
+            idx = FSB.read_index(store.get(k))["clips"]
+            if not any(r["signer_id"] == "0ba8" for r in idx):
+                continue
+            shard = FSB.CachedShard.from_bytes(store.get(k))
+            for i, r in enumerate(idx):
+                if r["signer_id"] == "0ba8":
+                    parts = r["video_name"][:-4].split("_")
+                    fsb_source[("_".join(parts[:4]), round(float(parts[4]) * 1000))] = (shard, i)
     if d.get("route") == "A":
         for k in sorted(store.list(L1.cache_prefix(d["studies"][0], "train", d.get("cache_root")))):
             if not k.endswith(".npz"):
@@ -556,20 +613,24 @@ def parity_pairs(store, d: dict, limit: int | None = None):
         e = meta.get(n[:-4] + ".mp4")
         if e is None:
             continue
-        hits = source.get(norm(e["phrase"]), []) if d.get("route") == "A" else []
-        if d.get("route") == "A" and len(hits) != 1:
+        if d.get("route") == "A":
+            hits = source.get(norm(e["phrase"]), [])
+        else:
+            parts = n[:-4].split("_")
+            hit = fsb_source.get(("_".join(parts[:4]), int(parts[4])))
+            hits = [hit] if hit else []
+        if len(hits) != 1:
             continue
         z = np.load(io.BytesIO(store.get(DEV_VIDEO_HOLISTIC + n)))
         t = e["clipStartTimeS"] + np.asarray(z["times"], dtype=np.float64) - e["annotationStartTimeS"]
         keep = (t >= 0) & (t <= e["annotationEndTimeS"] - e["annotationStartTimeS"] + 1 / 60)
         p2, l2, r2 = FF.from_holistic_array(z["holistic"][keep])
         w, h = (int(v) for v in z["size"])
-        if d.get("route") == "A":
-            shard, i = hits[0]
-            rec, sp, sl, sr = shard.clip(i)
-            src = (sp, sl, sr, shard.times(i), rec["width"], rec["height"])
-        else:
-            continue                     # Route B pairs come from the FSboard release (cache index by video name)
+        shard, i = hits[0]
+        rec, sp, sl, sr = shard.clip(i)
+        if d.get("route") != "A":
+            sp, sl, sr = L1.release_policy(sp, sl, sr, "recover")
+        src = (sp, sl, sr, shard.times(i), rec["width"], rec["height"])
         yield e["phrase"], (p2, l2, r2, t[keep], w, h), src
         out += 1
         if limit and out >= limit:
@@ -606,7 +667,9 @@ def aligned_joint_error(ours, src, joints: int = 21, max_shift: int = 60):
     return None if best is None else dict(shift=best[1], joint_error=[float(v) for v in best[2]])
 
 
-def cmd_g0_parity(args) -> int:
+def cmd_landmark_report(args) -> int:
+    """REPORT ONLY (the coordinator's decision, 2026-12-27): per-joint landmark differences between the training
+    source's copies and our extraction of the parity person's clips. Not a gate; G0 is downstream (:func:`g0_stats`)."""
     cfg = L1.load_config(args.config)
     d = dict(cfg["data"])
     store = L1.r2_store()
@@ -620,13 +683,9 @@ def cmd_g0_parity(args) -> int:
                   median=None if med is None else float(np.median(med)),
                   p90=None if not len(errs) else float(np.percentile(errs[:, 1:], 90)),
                   shift_median=float(np.median([r["shift"] for r in rows])) if rows else None,
-                  thresholds=dict(median=0.06, p90=0.15))
-    report["passed"] = bool(rows) and report["median"] <= 0.06 and report["p90"] <= 0.15
+                  status="report only (G0 is the downstream extractor-transfer gate)")
     text = json.dumps(report, indent=1, sort_keys=True)
     Path(args.out).write_text(text + "\n")
-    if args.store:
-        declared_rule(declared_sha=args.declared_sha)
-        L1.put_or_fail(store, G0_KEY, text.encode())
     print(text)
     return 0
 
@@ -650,13 +709,11 @@ def main(argv=None) -> int:
     c.add_argument("--run", required=True)
     c.add_argument("--declared-sha", required=True)
     c.set_defaults(func=cmd_start)
-    c = sub.add_parser("g0-parity")
+    c = sub.add_parser("landmark-report")
     c.add_argument("--config", required=True)
     c.add_argument("--out", required=True)
     c.add_argument("--limit", type=int)
-    c.add_argument("--store", action="store_true", help="write the result once to R2 (needs the declared rule)")
-    c.add_argument("--declared-sha")
-    c.set_defaults(func=cmd_g0_parity)
+    c.set_defaults(func=cmd_landmark_report)
     for name, fn in (("train", cmd_train), ("validate", cmd_validate)):
         c = sub.add_parser(name)
         c.add_argument("--config", required=True)

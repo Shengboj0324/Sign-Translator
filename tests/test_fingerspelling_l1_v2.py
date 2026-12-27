@@ -262,7 +262,8 @@ def good_result():
                 slow_rate=dict(clips=200, cer=0.12, cer_unstretched_same_clips=0.10), fast_rate=dict(cer=0.15),
                 fleurs=dict(letters=6000, hi=0.30, chance=0.80, false_alarm_letters_per_s=0.05,
                             false_alarm_sentence_share=0.1, per_interpreter={"0": dict(term_cer=0.3, chance=0.8)}),
-                g5=dict(characters=4000, hi=0.25), extractor_check=dict(gap=0.02))
+                g5=dict(characters=4000, hi=0.25),
+                g0=dict(clips=200, gap_hi=0.03, cer_ours_hi=0.20, cer_ours=0.15, cer_source=0.14))
 
 
 @pytest.mark.parametrize("path,value,gate", [
@@ -271,7 +272,8 @@ def good_result():
     (("controls", "distractor_raised", "cer"), 0.2, "G3e"), (("controls", "rest_hand", "letters_per_clip"), 0.6, "G3f"),
     (("controls", "frozen_shape", "letters_share"), 0.3, "G3g"), (("fast_rate", "cer"), 0.25, "G4b"),
     (("fleurs", "false_alarm_letters_per_s"), 0.2, "G5F"), (("fleurs", "false_alarm_sentence_share"), 0.3, "G5F"),
-    (("fleurs", "hi"), 0.45, "G5F"), (("g5", "hi"), 0.4, "G5"), (("extractor_check", "gap"), 0.06, "extractor_check")])
+    (("fleurs", "hi"), 0.45, "G5F"), (("g5", "hi"), 0.4, "G5"), (("g0", "gap_hi"), 0.06, "G0"),
+    (("g0", "cer_ours_hi"), 0.31, "G0"), (("g0", "clips"), 49, "G0")])
 def test_gates_v2_each_criterion(path, value, gate):
     r = good_result()
     assert V2.gates_v2(r, "A")["all_passed"]
@@ -286,15 +288,19 @@ def test_gates_v2_each_criterion(path, value, gate):
 def test_gates_v2_missing_inputs_fail_and_route_b_letters():
     r = good_result()
     r["fleurs"] = None
-    r["extractor_check"] = None
+    r["g0"] = None
     out = V2.gates_v2(r, "A")
-    assert not out["passed"]["G5F"] and not out["passed"]["extractor_check"]
+    assert not out["passed"]["G5F"] and not out["passed"]["G0"] and not out["all_passed"]
     r = good_result()
     r["fleurs"]["per_interpreter"]["1"] = dict(term_cer=0.6, chance=0.8)
     assert not V2.gates_v2(r, "A")["passed"]["G5F"]
     r = good_result()
     b = V2.gates_v2(r, "B")
     assert set(b["graded_letters"]) == set("aghklpqzd") and b["passed"]["G2"]
+    cfg = json.loads((ROOT / "configs/fingerspelling/l1_v2b_draft.json").read_text())
+    assert "fsboard:0ba8" in cfg["data"]["exclude_persons"]
+    with pytest.raises(ValueError, match="parity"):
+        L1.route_rules(dict(cfg["data"], exclude_persons=[]))
     for c in "aghkl":
         r["per_letter"][c]["recall"] = 0.5
     assert not V2.gates_v2(r, "B")["passed"]["G2"]
@@ -323,16 +329,27 @@ class FakeStore:
         return self.objects[key]
 
 
-def test_start_requires_a_passed_g0(monkeypatch, tmp_path):
+def test_start_does_not_consult_the_raw_landmark_bound(monkeypatch):
     import argparse
+    written = {}
+
+    class Store(FakeStore):
+        pass
     monkeypatch.setattr(V2, "declared_rule", lambda **kw: "f" * 64)
+    monkeypatch.setattr(V2.L1, "r2_store", lambda: Store())
+    monkeypatch.setattr(V2.L1, "put_or_fail", lambda store, key, payload: written.setdefault(key, payload) and "written")
     args = argparse.Namespace(config=str(ROOT / "configs/fingerspelling/l1_v2_draft.json"), run="r", declared_sha="f" * 64)
-    monkeypatch.setattr(V2.L1, "r2_store", lambda: FakeStore())
-    with pytest.raises(SystemExit, match="G0"):
-        V2.cmd_start(args)
-    monkeypatch.setattr(V2.L1, "r2_store", lambda: FakeStore({V2.G0_KEY: json.dumps(dict(passed=False)).encode()}))
-    with pytest.raises(SystemExit, match="G0"):
-        V2.cmd_start(args)
+    assert V2.cmd_start(args) == 0 and f"{V2.RUN_PREFIX}/started/r.json" in written
+
+
+def test_g0_stats_paired_bootstrap():
+    refs = ["kyoto", "paris", "berlin", "oslo"] * 20
+    good = V2.g0_stats(refs, refs, refs, reps=200)
+    assert good["clips"] == 80 and good["cer_ours"] == 0 and good["gap_hi"] == 0 and good["cer_ours_hi"] == 0
+    worse = ["kyotx", "paris", "berlin", "osl"] * 20
+    out = V2.g0_stats(refs, worse, refs, reps=200)
+    assert out["cer_ours"] > out["cer_source"] == 0 and out["gap_hi"] >= out["gap"] > 0
+    assert V2.g0_stats(["12"], ["1"], ["1"])["clips"] == 0                 # letters only
 
 
 def test_parity_alignment_finds_the_offset_and_refuses_short_sources():

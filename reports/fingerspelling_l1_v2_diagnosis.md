@@ -506,3 +506,12 @@ All blockers and should-fix items are addressed on the branch. Details are in th
 
 **New finding:** Route A's G0 parity preview fails (0.144 hand units against 0.06). The competition landmarks differ
 from our extractor more than FSboard's release does (rule §6). A decision is needed before declaration.
+
+**G0 redefined** (coordinator's decision, 2026-12-27):
+- **The new G0** is a downstream extractor-transfer gate, read by `validate`. On the parity person's clips, the model
+  reads our extraction and the training source's copy of the same recordings at clip level.
+- **Gate:** paired-bootstrap upper bound of CER(ours) − CER(source) ≤ 0.05, upper bound of CER(ours) ≤ 0.30, and at
+  least 50 clips.
+- **The raw landmark comparison** (0.144 / 0.41) is report only. `start` no longer consults it.
+- **Route C** (our extraction of FSboard train videos) is documented as the fallback if G0 fails, with its cost.
+  FSboard's public release lacks those videos for 144 of 147 signers.

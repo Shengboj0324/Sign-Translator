@@ -15,7 +15,10 @@
     "min_present_share": 0.25,
     "person_keys": "global",
     "exclude_heldout_split_prompts": true,
-    "route": "B"
+    "route": "B",
+    "exclude_persons": [
+      "fsboard:0ba8"
+    ]
   },
   "model": {
     "dim": 256,

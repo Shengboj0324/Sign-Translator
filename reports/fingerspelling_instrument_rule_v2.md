@@ -173,7 +173,9 @@ CTC-infeasible at the clip's own speed; hand on < 25% of frames):
 
 | Gate | Measure | Threshold |
 |---|---|---|
-| G0 data (before training) | (i) Training-source layout: `release_layout_share`. (ii) Landmark parity on the parity person's videos: training-source copies of the same recordings (Route A: participant 241's sequences, paired by unique phrase, aligned by the best integer offset ≤ 60 frames, ≥ 30 overlapping frames; a copy under half our clip is not paired) against our extraction. Metric: per-joint 2D median, hand units (wrist to index MCP). (`g0-parity`) | (i) Route A ≤ 0.01 (passed on all 121 files); Route B recovered, mixed refused. (ii) Median ≤ 0.06 and p90 ≤ 0.15. Stored once at `training-runs/fingerspelling-l1-v2/prerequisites/g0-parity.json`; **`start` refuses unless it exists with `passed: true`**. **Preview: fails (0.144 / 0.41); see §6.** |
+| G0a data layout (before training) | Training-source layout: `release_layout_share` | Route A ≤ 0.01 (passed on all 121 files); Route B recovered, a mixed layout refused |
+| **G0 extractor transfer** (after training, read by `validate`; it replaces and contains v1's 5(e)) | **Set:** the parity person `fsboard:0ba8`, excluded from training in both routes. Every one of the 281 dev videos already extracted by us (R2) whose recording also exists in the training source, read **both ways at clip level**: our extraction (cut to the annotation window) against the training source's copy (Route A: participant 241's sequence with the same phrase, unique within 241; Route B: the recovered FSboard release of the same clip). Clip level, so frame offsets and re-cuts do not matter. **Same clip:** a copy under half our clip's length is another cut or take; it is not read and is counted. **Measures:** letters-only CER of each side; **paired** bootstrap over clips (2,000 draws, seed 0, 95% percentile). Counts are reported (candidates, not-same-clip, read). | **CER(ours) − CER(source), upper bound ≤ 0.05**, **and CER(ours), upper bound ≤ 0.30** (G1's bound 0.25 + 0.05), **and ≥ 50 clips read**. A fail fails the instrument (`gates_v2`). |
+| G0r landmark comparison (report only) | Per-joint 2D median between the source copy and our extraction of the same clips (`landmark-report`) | **Report only.** Preview, Route A (`reports/fingerspelling_l1_v2_g0_parity_preview.json`): median 0.144 hand units, p90 0.41, on 109 aligned clips of 243 candidates. `start` does **not** consult it. |
 | G1 in domain | Letters-only CER, upper bound, on the route's in-domain test | ≤ 0.25. Also **reported on the fully phrase-unseen subset** (test prompts never in training; for Route A this is all of them by construction). |
 | G1b | All-character CER, upper bound | ≤ 0.30 (report) |
 | G2 per-letter reliability | Count ≥ 50, recall ≥ 0.80, precision ≥ 0.80 | Route A: ≥ 20 of 26 graded. Route B: ≥ 6 of its 8. |
@@ -189,7 +191,7 @@ CTC-infeasible at the clip's own speed; hand on < 25% of frames):
 | G4c word cuts | Single words cut at the model's own CTC peaks + 3 frames | Report only |
 | **G5F FLEURS-ASL-FS** (primary; §3) | Term CER (letters only), sentences resampled; chance; false alarms; per interpreter | Upper bound ≤ G1 hi + 0.20 **and** ≤ chance − 0.40. False alarms ≤ 0.10 letters/s on the 476 sentences without fingerspelling, **and** ≤ 25% of them with any letter. Every interpreter's term CER ≤ that interpreter's chance − 0.30. ≥ 5,000 letters scored. |
 | G5 ASLLRP (secondary, disclosed) | Letters-only CER, spans resampled | Upper bound ≤ G1 hi + 0.15. **Disclosure:** v1 read it once on the defective layout; its pooled statistics shaped v2's speed, cut and second-hand design. |
-| 5(e) extractor check | `prerequisites/extractor-check.json` under the **v2** run: v2's CER on the 281 `0ba8` clips, training-source landmarks against our extraction | \|gap\| ≤ 0.05; a missing file fails |
+| 5(e) extractor check | Contained in G0 (the same comparison as v1's 5(e), on the training source's own copies of the clips) | As G0 |
 | G6 render parity, G7 invariance | As v1; G7 includes the v2 tests (mirror, label swap, left-handed, canvas, recovered = true on 7 joints, second hand at 0.5/0.7/0.79 presence) | Pass |
 
 **About G3a and G3a′.** Both are byte-identical to the no-hand negatives v2 trains on. They are kept as declared
@@ -260,36 +262,48 @@ are G4c, report only.
 As v1 §5, with these corrections:
 - **5(d):** the degrade target is the true hand size, measured on Route A's training landmarks before declaration (or
   684 px, one signer, for Route B; disclosed).
-- **5(e):** stored under the v2 run.
+- **5(e):** contained in G0 (computed by `validate`).
 - **Route B:** a render with each unseen finger (middle, ring, little) set wrong must read **the same** as the authored
   render. This documents its blindness.
 
 ## 6. Doubts
 
-- **Route A's G0 fails in preview** (`reports/fingerspelling_l1_v2_g0_parity_preview.json`; data only, no model).
-  - **Setup:** the parity person's dev videos, through our extractor, against participant 241's competition copies of
-    the same recordings.
-    - 243 candidate pairs by unique phrase.
-    - 134 not paired: the competition copy is under half our clip (re-cut or another take), or the overlap is under
-      30 frames.
-    - 109 paired; the best integer offset has a median of 6 frames, and offsets up to about 30 were seen.
-  - **Result:** per-joint median **0.144** hand units, p90 **0.41**, against the bounds 0.06 and 0.15.
-    - In v1's units (joints 1–6, wrist to middle MCP): 0.10–0.23.
-    - The FSboard release against ours, with exact timestamps, gave 0.02–0.04.
-  - **What it is not:**
-    - Not a mirror (mirroring raises the error).
-    - Not a fixed canvas transform (per-axis affine fits vary by clip: y scale 0.97–1.10).
-    - Not frame timing alone (choosing the best frame within ±3 per frame still leaves 0.11–0.15).
-  - **What it is:** the competition landmarks come from an extraction that differs from ours more than FSboard's
-    release does.
-  - **Consequence:** under this rule, Route A cannot pass G0, so `start` refuses (implemented and tested).
-  - **The coordinator decides:** keep the bound and stop Route A, redefine G0 for untimestamped sources, or narrow the
-    gap (e.g. noise augmentation sized to the measured difference, with G0 then judged on the features). That decision
-    must come before any declaration.
-
+- **The raw landmark comparison is report only.** On the same recordings, the competition landmarks differ from our
+  extraction by a median 0.144 hand units (p90 0.41). Neither mirroring, a fixed canvas transform nor frame timing
+  explains it.
+  - By the coordinator's decision (2026-12-27), the question is answered **downstream**: G0 reads the same recordings
+    both ways with the trained model.
+  - `start` does not consult the landmark bound.
+  - If G0 fails, the instrument fails, and the fallback is Route C (§7).
 - **Data loss.** The phrase exclusion leaves 37,826 training sequences (76 persons), against v1's 112,937. Route A's
   in-domain CER may rise.
 - **FLEURS scoring** is sentence-level with substring matching, so chance is generous. Hence the chance-relative bounds
   and the cross-document chance.
-- **One parity signer** carries G0 and 5(e).
+- **One parity signer** carries G0 (about 109–240 clips, depending on how many copies are the same clip).
 - **Route B is partial by construction.**
+
+## 7. Route C: fallback if G0 fails (documented, not started)
+
+**What it is.** Train on **our** extraction of FSboard videos, so training and every read use one extractor (legacy
+Holistic 0.10.14 with display rotation).
+
+**Availability (Kaggle listing, 2026-12-26).** The public FSboard release contains videos for:
+- the **test split** (12,529 clips, 118 GB): retired, never usable;
+- **3 train-split signers** (1,726 clips, 14 GB; one is the parity person 0ba8).
+
+No video exists for the other 144 train signers or for the validation split. The 1.42 TB dataset is mostly landmark
+shards with face meshes. So Route C needs **FSboard's train videos from Google**: an owner request, and a message on
+the owner's behalf. With the public videos alone, it has 2 usable training signers, which is too few.
+
+**Cost if the train videos were obtained** (estimates):
+- **Size:** about 151k clips and 266 h. About 1.4 TB of video at the measured ~9.7 MB per clip.
+- **Extraction:** 28.7M frames at 30 fps. Measured: about 18 frames/s per worker on 1836×3264 phone video (20 s for 361
+  frames), so about 440 worker-hours.
+  - On one 32-vCPU CPU pod (28 workers): about 16 h of extraction, plus about 4 h of download at ~100 MB/s and the
+    upload of about 25 GB of landmarks.
+  - About 20 h in all, at an estimated $0.5–1.0/h for a 32-vCPU CPU pod (to be confirmed from the catalogue before
+    launch): **about $10–20**.
+  - Two pods in parallel halve the time at the same cost. Both stay within the $6/h total.
+- **Then:** the v2 training run as in §4 (≤ $5.5), with G0 becoming a check of a single extractor.
+
+The identity map, person keys, exclusions and test hashing carry over unchanged, keyed by FSboard ids.
