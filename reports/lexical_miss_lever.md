@@ -76,7 +76,7 @@ The top (i) lemmas are share, need, interpreter, different, access, own, event a
 **The (ii) tokens:** issue, call, mean, coronavirus, officer, forward, data, dementia, pandemic, virus. All are generator entries that gate v1 never measured, because G0 needs a recogniser label (ASL Citizen glosses).
 
 **Flagged:**
-- `content_words`' capital rule calls some title words names ("American", "Conference" in a title).
+- `content_words`' capital rule calls some title words names ("American", "Conference" in a title). This is a known limitation: on natural, 117 of the 730 v_name tokens sit in title-case captions, where every capitalised word counts as a name (`vocab_miss_inventory.title_case`, reported per set in the inventory). The rule itself is the evaluator diagnostics' and is unchanged.
 - "need" sits in (i), not in L. The modality mapping M owns modal words, and L never touches them or their inflections (section 2).
 
 ## 2. Task 2: lever L (built)
@@ -180,6 +180,14 @@ Percentages are shares of all content tokens.
 **A retrain is out of scope here (frozen d2 and W14b).** Its ceiling on natural is +9.2 points of planned coverage with data we hold. That is about the same size as L, which needs no retrain.
 
 ## 6. Task 3: the declared read for L (planned; NOT declared, NOT launched)
+
+> **Superseded by the draft rule `reports/lexical_miss_rule.md` (2026-12-27), built in `scripts/lexical_miss_read.py`.** The real dry run on R2 changed several figures below:
+> - at most 3 per video (2 yields only 1,715 sentences);
+> - L changes 939 of 2,000 (47.0%);
+> - the extra cache needs 201 entries;
+> - R+P+Lf is read on 204 sentences, 3,143 reads per draw.
+>
+> The power was rerun at full resolution, 1,000 × 1,000 (`reports/lexical_miss_power.json`): at 2,000 natural sentences the joint pass is 0.940 at V's spread and 0.767 at 2 × M. The cost is now about $97–121 (worst case $182). The rule's figures govern. The table below is the earlier 300-read scratch estimate, kept for the record.
 
 Same design as the meaning pack read (`reports/meaning_pack_rule.md`), on top of RC0 v4.
 

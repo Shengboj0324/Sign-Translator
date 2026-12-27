@@ -28,7 +28,7 @@ target disciplines (``any``; ``fix``: the current fix targets only), sentences c
 
     python scripts/vocab_miss_inventory.py inventory --cache-dir C --data-dir D --output-file reports/vocab_miss_inventory.json \
         --report-file reports/vocab_miss_inventory.md
-    python scripts/vocab_miss_inventory.py power --output-file reports/lexical_miss_power.json [--reps 300 --boot 500]
+    python scripts/vocab_miss_inventory.py signer-check --data-dir D --output-file reports/concept_map_signer_check.md
 
 ``C``: a folder holding the meaning pack read's ``set-natural.json``, ``set-changed.json``, ``set-names.json``, ``set-clock.json`` and
 ``entries.json`` (``evaluator_diagnostics.py fetch`` writes them, among the draws this script never opens). ``D``: the pinned files
@@ -197,6 +197,23 @@ def categorise(u: dict, mapped: dict | None, res: dict, glosses: dict) -> dict:
     return dict(category="vi_unavailable")
 
 
+TITLE_CASE_SHARE = .6        # a caption whose non-initial words of two letters or more are capitalised at least this often reads as a title
+TITLE_CASE_MIN_WORDS = 3
+
+
+def title_case(text: str) -> bool:
+    """A caption written in title case ("Deaf Youth Conference Opens In Texas"): at least ``TITLE_CASE_MIN_WORDS`` non-initial alphabetic words
+    of two letters or more, at least ``TITLE_CASE_SHARE`` of them capitalised (not all in capitals: ``content_words`` already disables names
+    there). ``content_words``' name rule calls every capitalised word of such a caption a name, so its v_name count is an over-count; this
+    flags it (report only; the rule itself is unchanged)."""
+    import re
+    words = [m.group(0) for m in re.finditer(r"[A-Za-z]+", text or "")][1:]
+    words = [w for w in words if len(w) > 1 and w.lower() not in CW.FUNCTION_WORDS]
+    if len(words) < TITLE_CASE_MIN_WORDS or sum(w.isupper() for w in words) * 2 > len(words):
+        return False
+    return sum(w[0].isupper() for w in words) >= TITLE_CASE_SHARE * len(words)
+
+
 def positions(rows) -> list[dict]:
     import evaluator_diagnostics as ED
     return ED.signed_positions(rows)
@@ -208,6 +225,7 @@ def analyse(texts: list[str], res: dict, lexicon: dict, glosses: dict) -> tuple[
     top = collections.defaultdict(collections.Counter)
     failed, srcs, outside_fix = collections.Counter(), collections.Counter(), collections.Counter()
     maps = collections.defaultdict(collections.Counter)
+    titled, titled_top = 0, collections.Counter()
     arms = {"any": collections.Counter(), "fix": collections.Counter()}
     total = base_signed = 0
     for text in texts:
@@ -239,6 +257,9 @@ def analyse(texts: list[str], res: dict, lexicon: dict, glosses: dict) -> tuple[
                       if p["signed"] and p.get("via") in L.VIAS else None)
             cat_ = categorise(u, mapped, res, glosses)
             cat = cat_["category"]
+            if cat == "v_name" and title_case(text):
+                titled += 1
+                titled_top[u["lemma"]] += 1
             tokens[cat] += 1
             classes[(cat, u["cls"])] += 1
             top[cat][u["lemma"]] += 1
@@ -273,6 +294,8 @@ def analyse(texts: list[str], res: dict, lexicon: dict, glosses: dict) -> tuple[
             top=[[l, c, sents[(cat, l)]] for l, c in top[cat].most_common(TOP)])
     inv["categories"]["i_gate_rejected"]["failed_checks"] = dict(failed.most_common())
     inv["categories"]["iii_lexical_only"]["sources"] = dict(srcs.most_common())
+    inv["categories"]["v_name"]["in_title_case_captions"] = titled
+    inv["categories"]["v_name"]["title_case_top"] = [[l, c] for l, c in titled_top.most_common(TOP)]
     for cat in ("L_irregular", "iv_concept"):
         inv["categories"][cat]["outside_fix_targets"] = outside_fix[cat]
         inv["categories"][cat]["mappings"] = [[m, c] for m, c in maps[cat].most_common(TOP)]
@@ -350,10 +373,18 @@ def report(payload: dict) -> str:
                          "mappings: " + ", ".join(f"{m} {n}" for m, n in c["mappings"][:15]) + ".")
         g = inv["categories"]["i_gate_rejected"]
         lines.append("- i_gate_rejected, failed gate checks: " + ", ".join(f"{k} {v}" for k, v in g["failed_checks"].items()) + ".")
+        v = inv["categories"]["v_name"]
+        lines.append(f"- v_name: {v['in_title_case_captions']} of {v['tokens']} tokens sit in title-case captions, where the capital rule calls every "
+                     "capitalised word a name (an over-count; known limitation): " + ", ".join(f"{l} {n}" for l, n in v["title_case_top"][:12]) + ".")
         s = inv["categories"]["iii_lexical_only"]
         lines.append("- iii_lexical_only, sources holding the gloss (a token may count under several): "
                      + ", ".join(f"{k} {v}" for k, v in s["sources"].items()) + ".\n")
     lines.append("## Definitions\n")
+    lines.append("- **Known limitation, names.** `content_words`' name rule is a capital rule: in a caption written in title case (\"Deaf Youth "
+                 "Conference Opens\") every capitalised word counts as a name, so v_name over-counts (American, Conference, National). "
+                 "The count inside title-case captions is reported per set above (`title_case`: at least 60% of at least three non-initial "
+                 "words capitalised). The rule is the evaluator diagnostics' and is left unchanged; L's own name guard is stricter only in "
+                 "skipping those words too (they stay unsigned).")
     lines.append("- Content tokens and classes: `signtranslator/eval/content_words.py` (context free; names by capitals). Signed: a kept row "
                  "covers the token.\n- Category order: L_irregular, iv_concept, v_name, i_gate_rejected, ii_generator_ungated, iii_lexical_only, "
                  "vi_unavailable (module docstring).\n- Nothing here reads an instrument: the figures are text and plan counts only.")
@@ -389,30 +420,95 @@ def run_inventory(args) -> int:
     return 0
 
 
-# ---- power for the planned read (reports/lexical_miss_lever.md section 6) -----------------------------------------------------------
+# ---- the signer check of the concept map (reports/concept_map_signer_check.md) ---------------------------------------------------------
 
-POWER_NATURAL = (1600, 2000, 2400)
-POWER_CHANGED_SHARE = .505           # the natural set's share L changes (section 1: 404 of 800)
+SIGNER_CHECK_TOP = 50
+#: mappings flagged for a signer's attention: (table word, entry) -> why
+BORDERLINE = {
+    ("let", "allow"): "named in the lever's report: \"let\" is often grammatical (let me show you); ALLOW asserts permission",
+    ("sure", "really"): "named: \"make sure\" is a fixed phrase (ASL often signs CHECK or MAKE-SURE); REALLY/TRUE covers \"sure\" as certain",
+    ("hand", "hands"): "named: the vocabulary's HANDS clip may be a two-handed form; \"hand\" (one hand, or \"hand it over\") differs",
+    ("done", "finish"): "named: FINISH also marks completed aspect; right for \"once that's done\", odd for \"well done\"",
+    ("real", "really"): "flagged here: adjective (\"a real problem\") signed with the intensifier/true sign",
+    ("true", "really"): "flagged here: TRUE and REALLY are one sign in many dialects, but the clip may be the intensifier reading",
+    ("already", "finish"): "flagged here: FINISH as perfective marker; position in the sentence matters",
+    ("whole", "all"): "flagged here: ASL WHOLE/ALL are distinct signs in some dialects",
+    ("extra", "add"): "flagged here: noun/adjective \"extra\" signed with the verb ADD",
+    ("heat", "hot"): "flagged here: verb \"heat\" (heat the pan) signed with the adjective HOT",
+    ("lower", "low"): "flagged here: verb \"lower\" signed with the adjective LOW",
+    ("age", "old"): "flagged here: ASL AGE is commonly the OLD sign; check the clip's form",
+    ("hire", "invite"): "flagged here: HIRE and INVITE share a sign; confirm the clip reads as hiring in context",
+    ("life", "live"): "flagged here: LIFE and LIVE share a sign; confirm",
+    ("probably", "maybe"): "flagged here: certainty shifts (probably > maybe)",
+}
 
 
-def run_power(args) -> int:
-    """``meaning_pack_read.simulate`` (the meaning pack read's planning model, decided as its verdict decides) for a natural set of n
-    sentences of which ``POWER_CHANGED_SHARE`` change, the changed subset being those changed natural sentences; spreads: V's (word changes,
-    the planning figure), 1.5 x V's and twice M's (the meaning pack read's headline stress); truth 0 and -0.01 nats."""
-    import meaning_pack_read as MPR
-    fig = MPR.planning_sd()
-    scale = fig["specific_sd"] / fig["v_sentence_sd"]
-    out = {}
-    for n in POWER_NATURAL:
-        for name, sd in (("v", fig["v_sentence_sd"]), ("v_x1.5", 1.5 * fig["v_sentence_sd"]), ("m_x2", 2 * fig["sentence_sd"])):
-            for truth in (0., -.01):
-                key = f"natural{n}-{name}-truth{truth:g}"
-                r = MPR.simulate(sentences=n, changed_share=POWER_CHANGED_SHARE, changed=int(round(POWER_CHANGED_SHARE * n)), truth=truth,
-                                 sd=sd, draw_sd=fig["draw_sd"], spec_sd=sd * scale, reps=args.reps, boot=args.boot)
-                out[key] = {x: r[x] for x in ("p1", "changed_guard", "specific_guard", "joint", "level", "se")}
-                print(key, out[key], flush=True)
-    Path(args.output_file).write_text(json.dumps(dict(kind=f"{PROBE}-power", note=NOT_DECIDED, figures=fig, changed_share=POWER_CHANGED_SHARE,
-                                                      reps=args.reps, boot=args.boot, results=out), indent=1, sort_keys=True) + "\n")
+def evidence_text(ev: dict) -> str:
+    """The lexical evidence of one table entry, short: ASL-LEX entries and fields listing the word, Signbank glosses listing it."""
+    lex = sorted({x.split(":")[1] for x in ev["translation"] if x.startswith("asl-lex-2.0:")})
+    ecv = sorted({x.split(":", 1)[1] for x in ev["translation"] if x.startswith("asl-signbank-ecv:")})
+    parts = ([f"ASL-LEX 2.0 {', '.join(lex)} (translations)"] if lex else []) + ([f"ASL Signbank {', '.join(ecv)} (keywords)"] if ecv else [])
+    return "; ".join(parts)
+
+
+def signer_check(texts: list[str], res: dict) -> list[dict]:
+    """The concept map's mappings by How2Sign train frequency (tokens L maps through the map under ``any``), the top ``SIGNER_CHECK_TOP``,
+    each with its surface forms, evidence and flag; plus every flagged mapping wherever it ranks."""
+    table = json.loads((ROOT / "signtranslator/generation/concept_map_v1.json").read_bytes())["entries"]
+    count, surface = collections.Counter(), collections.defaultdict(collections.Counter)
+    for text in texts:
+        for r in selection(text, res, ARM, targets="any"):
+            if r.get("via") == "concept":
+                count[(r["form"], r["entry"])] += 1
+                surface[(r["form"], r["entry"])][r["source"]] += 1
+    ranked = [k for k, _ in count.most_common()]
+    chosen = ranked[:SIGNER_CHECK_TOP] + [k for k in ranked[SIGNER_CHECK_TOP:] if k in BORDERLINE]
+    out = []
+    for rank, k in enumerate(ranked, 1):
+        if k not in chosen:
+            continue
+        w, e = k
+        t = table[w]
+        out.append(dict(rank=rank, word=w, entry=e, tokens=count[k], surface=[f"{s} {n}" for s, n in surface[k].most_common(4)],
+                        evidence=evidence_text(t["evidence"]), own_sign=t.get("own_sign") or [], note=t.get("note", ""),
+                        borderline=BORDERLINE.get(k), fix_target=e in res["union"]["fix_targets"] or e in res["admitted"]))
+    return out
+
+
+def signer_check_report(rows: list[dict], sentences: int) -> str:
+    lines = ["# Concept map v1: signer check of the most frequent mappings\n",
+             "**For a Deaf or fluent ASL reviewer.** Lever L (`signtranslator/generation/lexical_miss.py`, a draft: nothing is switched on) signs an "
+             "English word the vocabulary lacks with an existing sign that a lexical database lists for that word. Please judge each row: in "
+             "everyday English use of the word, would this sign carry the meaning? Mark **yes**, **no** or **unsure**, and add a comment "
+             "(for example, a better sign, or the contexts where it fails).\n",
+             f"Rows: the {SIGNER_CHECK_TOP} mappings used most often on How2Sign train captions of signers c02 and c04 ({sentences:,} distinct "
+             "captions; text only, no reader or recogniser output), then every flagged mapping further down the ranking. Generated by "
+             "`scripts/vocab_miss_inventory.py signer-check`.\n",
+             "Columns: **word** (the English word in the concept map; the forms met in the captions, with counts); **sign** (the vocabulary "
+             "clip's gloss); **tokens** (times L uses this mapping on those captions); **evidence** (the database entries that list the word "
+             "for this sign); **own sign** (the database also has a separate sign for the word, which the vocabulary lacks); **flag** "
+             "(borderline, why).\n",
+             "| # | word (forms seen) | sign | tokens | evidence | own sign | flag | yes / no / unsure | comment |",
+             "|---:|---|---|---:|---|---|---|---|---|"]
+    for r in rows:
+        flag = f"**borderline**: {r['borderline']}" if r["borderline"] else ""
+        lines.append(f"| {r['rank']} | {r['word']} ({', '.join(r['surface'])}) | {r['entry'].upper()} | {r['tokens']} | {r['evidence']} | "
+                     f"{', '.join(x.upper() for x in r['own_sign'])} | {flag} |  |  |")
+    lines += ["", "Notes:",
+              "- Each sign is the vocabulary's own clip (W14b's generated sign for that gloss). It may be another variant than the database's sign.",
+              "- A no or unsure on any row removes that mapping before the declared read (`concept_map_curation_v1.json` gets a new version), and "
+              "the change is recorded; no instrument result is used to choose.",
+              "- The irregular table (said: SAY, children: CHILD) is grammatical and not listed here."]
+    return "\n".join(lines) + "\n"
+
+
+def run_signer_check(args) -> int:
+    raw, _ = read_files(Path(args.data_dir))
+    res = resources(raw)
+    texts = h2s_texts(raw)
+    rows = signer_check(texts, res)
+    Path(args.output_file).write_text(signer_check_report(rows, len(texts)))
+    print(json.dumps(dict(rows=len(rows), flagged=sum(bool(r["borderline"]) for r in rows))), flush=True)
     return 0
 
 
@@ -425,12 +521,11 @@ def main(argv=None) -> int:
     i.add_argument("--output-file", required=True)
     i.add_argument("--report-file")
     i.add_argument("--limit", type=int, default=0, help="first N texts per set (a quick check, never the report)")
-    w = sub.add_parser("power")
-    w.add_argument("--output-file", required=True)
-    w.add_argument("--reps", type=int, default=300)
-    w.add_argument("--boot", type=int, default=500)
+    sc = sub.add_parser("signer-check")
+    sc.add_argument("--data-dir", required=True)
+    sc.add_argument("--output-file", required=True)
     args = p.parse_args(argv)
-    return dict(inventory=run_inventory, power=run_power)[args.cmd](args)
+    return dict(inventory=run_inventory, **{"signer-check": run_signer_check})[args.cmd](args)
 
 
 if __name__ == "__main__":

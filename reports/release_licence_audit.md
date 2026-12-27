@@ -94,6 +94,15 @@ The official arm, as pinned in `runpod/fleet/round20_phase_b.sh` and the plan (l
 
 **The R2 prefix is not evidence.** Every mix lives under `acquisition/2026-10-17-v1/youtube-asl-v1/…`, a naming accident of round 3. The contents are what count, and they are counted above per corpus.
 
+## 2a. Draft lever L: the concept map (added 2026-12-27; not on the inference path until a declared read adopts it)
+
+| # | Item, its role | File (pin) | Built from | Licence of that data | Ships in How2Sign + ASLLRP? |
+|---|---|---|---|---|---|
+| 12 | **Concept map v1**: 992 English words mapped to existing vocabulary entries (lever L, `signtranslator/generation/lexical_miss.py`); with its candidate list and curation | `signtranslator/generation/concept_map_v1.json` (`5a24ca16…`), `concept_map_candidates_v1.json`, `concept_map_curation_v1.json`; builder `scripts/build_concept_map.py` | **ASL-LEX 2.0** `signdata.csv` (`080ecc3d…`): EntryID, LemmaID, SignBankLemmaID, the English translation fields. **ASL Signbank public ECV** (`asl.ecv`, `7f51c84d…`, snapshot 2026-10-18): glosses and their English keywords. The r10 vocabulary and gate v1 (entries only). The files hold glosses, English translation words and source IDs; no video | **ASL-LEX 2.0: CC BY-NC 4.0** (site footer; the download page body says CC BY 4.0: the stricter reading applies until resolved). Attribution: Sevcikova Sehyr et al. 2021 (JDSDE), Caselli et al. 2017 (BRM). **ASL Signbank ECV: aslsignbank.com terms** (the site's content is CC BY-NC-SA per `docs/RESEARCH_CONTRACTS.md`'s source table; the ECV snapshot's terms are not separately stated) | **Not as is for a commercial release.** A non-commercial research release can carry it with attribution (and, for the Signbank-derived entries, share-alike). For any other release: rebuild the table from ASL-LEX only after confirming its CC BY reading, or get Signbank's written permission, or re-derive the mappings by hand from a permissively licensed source. The irregular table (`IRREGULAR` in `lexical_miss.py`) is hand-written English grammar: **Yes** |
+
+- Not shipped today: L is a draft and no configuration switches it on. A configuration that adopts it (RC0 candidate v5) must carry this row into its model card.
+- The miss inventory (`reports/vocab_miss_inventory.json`) also lists glosses from Sem-Lex, WLASL, ASL Citizen and the ASLLRP Sign Bank (counts and top words only). It is a report and not on any inference path.
+
 ## 3. What each block costs to replace
 
 Hours are L40S hours at the wall clock the stored logs show:

@@ -1,0 +1,398 @@
+{
+ "set": {
+  "sha256": "e091dd491893ac703d32852eadd1d42807de19252dfe9fdde21c706e91f248ff",
+  "sentences": 2000,
+  "videos": 779,
+  "per_video": 3
+ },
+ "pool": {
+  "rows": 98420,
+  "video_excluded": 71289,
+  "empty": 3,
+  "duplicate": 2093,
+  "excluded_text": 5183,
+  "length": 692,
+  "pool": 19160,
+  "by_source": {
+   "r10": 285,
+   "r14b": 323,
+   "r19": 406,
+   "stem": 1,
+   "g4": 0,
+   "flores-dev": 0,
+   "flores-devtest": 0,
+   "d20": 2,
+   "c20": 2,
+   "rater-draw": 0,
+   "stacked-set": 0,
+   "modality-set": 600,
+   "timed-natural": 800,
+   "timed-changed": 370,
+   "tstar-natural": 800,
+   "tstar-changed": 300,
+   "tstar-capped": 100,
+   "mp-natural": 800,
+   "mp-changed": 831,
+   "mp-names": 150,
+   "mp-clock": 22
+  },
+  "read_clip": 0
+ },
+ "base": {
+  "timing": "tstar",
+  "rc0": "rc0-candidate-v4",
+  "candidate_v4_sha256": "26539f4c7313dd884a51cdfa1827fa1a6d3466a38b7894e5cc3f20df31346b6b",
+  "tstar_verdict": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/timing-floor-cap-read/verdict.json",
+   "sha256": "2a86ab5669fe62e800573e7e5f936937a478f7bc496bfe5403c338b05a80ecfe"
+  },
+  "meaning_pack_verdict": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/meaning-pack-read/verdict.json",
+   "sha256": "47a4347e0e225da94cdea6094e7b0da397f82574b9f4034ca6d532b0b8b6c1bf"
+  }
+ },
+ "disjoint": {
+  "d20": {
+   "texts": 0,
+   "clips": 0,
+   "set_texts": 499,
+   "set_clips": 0
+  },
+  "c20": {
+   "texts": 0,
+   "clips": 0,
+   "set_texts": 997,
+   "set_clips": 0
+  },
+  "rater-draw": {
+   "texts": 0,
+   "clips": 0,
+   "set_texts": 260,
+   "set_clips": 0
+  },
+  "stacked-set": {
+   "texts": 0,
+   "clips": 0,
+   "set_texts": 359,
+   "set_clips": 0
+  },
+  "modality-set": {
+   "texts": 0,
+   "clips": 0,
+   "set_texts": 600,
+   "set_clips": 600
+  },
+  "timed-natural": {
+   "texts": 0,
+   "clips": 0,
+   "set_texts": 800,
+   "set_clips": 800
+  },
+  "timed-changed": {
+   "texts": 0,
+   "clips": 0,
+   "set_texts": 370,
+   "set_clips": 370
+  },
+  "tstar-natural": {
+   "texts": 0,
+   "clips": 0,
+   "set_texts": 800,
+   "set_clips": 800
+  },
+  "tstar-changed": {
+   "texts": 0,
+   "clips": 0,
+   "set_texts": 300,
+   "set_clips": 300
+  },
+  "tstar-capped": {
+   "texts": 0,
+   "clips": 0,
+   "set_texts": 100,
+   "set_clips": 100
+  },
+  "mp-natural": {
+   "texts": 0,
+   "clips": 0,
+   "set_texts": 800,
+   "set_clips": 800
+  },
+  "mp-changed": {
+   "texts": 0,
+   "clips": 0,
+   "set_texts": 831,
+   "set_clips": 831
+  },
+  "mp-names": {
+   "texts": 0,
+   "clips": 0,
+   "set_texts": 150,
+   "set_clips": 150
+  },
+  "mp-clock": {
+   "texts": 0,
+   "clips": 0,
+   "set_texts": 22,
+   "set_clips": 22
+  }
+ },
+ "natural_changed": 939,
+ "natural_fixed_changed": 561,
+ "changed_subset": 939,
+ "preconditions": {
+  "length": {
+   "arm": 0.001,
+   "base": 0.001,
+   "extra_max": 0.01,
+   "sentences": 2000,
+   "passes": true
+  },
+  "meaning": {
+   "changed_subset": {
+    "arm": {
+     "sentences": 939,
+     "untraced": 0,
+     "critical": 1536,
+     "missing": 319,
+     "uncertain": 732,
+     "complete_share": 0.792318,
+     "incomplete_sentences": 230,
+     "conflicts": 0,
+     "by_type": {
+      "modality": {
+       "critical": 152,
+       "missing": 24,
+       "uncertain": 18
+      },
+      "named_entity": {
+       "critical": 917,
+       "missing": 152,
+       "uncertain": 709
+      },
+      "negation": {
+       "critical": 129,
+       "missing": 1,
+       "uncertain": 1
+      },
+      "number": {
+       "critical": 269,
+       "missing": 124,
+       "uncertain": 2
+      },
+      "question": {
+       "critical": 21,
+       "missing": 9,
+       "uncertain": 2
+      },
+      "unit": {
+       "critical": 48,
+       "missing": 9,
+       "uncertain": 0
+      }
+     }
+    },
+    "base": {
+     "sentences": 939,
+     "untraced": 0,
+     "critical": 1536,
+     "missing": 320,
+     "uncertain": 732,
+     "complete_share": 0.791667,
+     "incomplete_sentences": 230,
+     "conflicts": 0,
+     "by_type": {
+      "modality": {
+       "critical": 152,
+       "missing": 24,
+       "uncertain": 18
+      },
+      "named_entity": {
+       "critical": 917,
+       "missing": 152,
+       "uncertain": 709
+      },
+      "negation": {
+       "critical": 129,
+       "missing": 1,
+       "uncertain": 1
+      },
+      "number": {
+       "critical": 269,
+       "missing": 124,
+       "uncertain": 2
+      },
+      "question": {
+       "critical": 21,
+       "missing": 9,
+       "uncertain": 2
+      },
+      "unit": {
+       "critical": 48,
+       "missing": 10,
+       "uncertain": 0
+      }
+     }
+    },
+    "regressions": 0,
+    "regressed": 0,
+    "not_lower": true
+   },
+   "natural": {
+    "arm": {
+     "sentences": 2000,
+     "untraced": 0,
+     "critical": 3040,
+     "missing": 675,
+     "uncertain": 1402,
+     "complete_share": 0.777961,
+     "incomplete_sentences": 488,
+     "conflicts": 0,
+     "by_type": {
+      "modality": {
+       "critical": 285,
+       "missing": 38,
+       "uncertain": 34
+      },
+      "named_entity": {
+       "critical": 1786,
+       "missing": 310,
+       "uncertain": 1361
+      },
+      "negation": {
+       "critical": 200,
+       "missing": 1,
+       "uncertain": 1
+      },
+      "number": {
+       "critical": 563,
+       "missing": 252,
+       "uncertain": 2
+      },
+      "question": {
+       "critical": 99,
+       "missing": 49,
+       "uncertain": 2
+      },
+      "suggestion": {
+       "critical": 2,
+       "missing": 0,
+       "uncertain": 2
+      },
+      "unit": {
+       "critical": 105,
+       "missing": 25,
+       "uncertain": 0
+      }
+     }
+    },
+    "base": {
+     "sentences": 2000,
+     "untraced": 0,
+     "critical": 3040,
+     "missing": 676,
+     "uncertain": 1402,
+     "complete_share": 0.777632,
+     "incomplete_sentences": 488,
+     "conflicts": 0,
+     "by_type": {
+      "modality": {
+       "critical": 285,
+       "missing": 38,
+       "uncertain": 34
+      },
+      "named_entity": {
+       "critical": 1786,
+       "missing": 310,
+       "uncertain": 1361
+      },
+      "negation": {
+       "critical": 200,
+       "missing": 1,
+       "uncertain": 1
+      },
+      "number": {
+       "critical": 563,
+       "missing": 252,
+       "uncertain": 2
+      },
+      "question": {
+       "critical": 99,
+       "missing": 49,
+       "uncertain": 2
+      },
+      "suggestion": {
+       "critical": 2,
+       "missing": 0,
+       "uncertain": 2
+      },
+      "unit": {
+       "critical": 105,
+       "missing": 26,
+       "uncertain": 0
+      }
+     }
+    },
+    "regressions": 0,
+    "regressed": 0,
+    "not_lower": true
+   },
+   "passes": true
+  },
+  "coverage": {
+   "natural": {
+    "content": 15055,
+    "base_share": 0.5272,
+    "arm_share": 0.622584,
+    "fixed_share": 0.573032,
+    "sentences_unsigning": 0,
+    "improves": true
+   },
+   "changed_subset": {
+    "content": 8624,
+    "base_share": 0.4782,
+    "arm_share": 0.644712,
+    "fixed_share": 0.55821,
+    "sentences_unsigning": 0,
+    "improves": true
+   },
+   "passes": true
+  }
+ },
+ "natural_long_share": {
+  "R+P": 0.001,
+  "R+P+L": 0.001,
+  "R+P+Lf": 0.001
+ },
+ "natural_density": {
+  "R+P": 1.1749,
+  "R+P+L": 1.1645,
+  "R+P+Lf": 1.1723
+ },
+ "predicted_wrist_raw_pooled": -0.0128,
+ "signs_per_sentence": {
+  "R+P": 6.566,
+  "R+P+L": 7.285,
+  "R+P+Lf": 6.912
+ },
+ "frames_mean": {
+  "R+P": 134.04,
+  "R+P+L": 153.34,
+  "R+P+Lf": 143.2
+ },
+ "entries": 1117,
+ "extra": 201,
+ "letters_needed": [],
+ "reads_per_draw": {
+  "R+P": 2000,
+  "R+P+L": 939,
+  "R+P+Lf": 204
+ },
+ "reads_total": 3143,
+ "timing_misses": 0,
+ "official_order_dropped": 4,
+ "disjoint_all_zero": true,
+ "stacked_caches_complete": 32,
+ "timed_caches_pinned": 32,
+ "rc0_sha256": "b142e5a446517d6e0359f2c2374f421d9546fa55536e18137cfe7c1c3b5d3772"
+}
