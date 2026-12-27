@@ -1,0 +1,15 @@
+{
+ "clip": "an FSboard dev-signer (0ba8, diagnostic) video, 181 frames",
+ "identical_all_553_points": true,
+ "right_hand_presence": 0.0055248618784530384,
+ "runner": "fingerspelling_extractor_variants.py (branch fingerspelling-extractor-match-search) variant colour=bgr",
+ "sha256_runner_holistic": "b59eb7763775358c9b05674c0eab3d872f6d3342075e85c6fb92fd3a078428ee",
+ "sha256_v3_holistic": "b59eb7763775358c9b05674c0eab3d872f6d3342075e85c6fb92fd3a078428ee",
+ "shape": [
+  181,
+  553,
+  3
+ ],
+ "times_identical": true,
+ "v3": "legacy_holistic_v3.py swap_rb=true"
+}
