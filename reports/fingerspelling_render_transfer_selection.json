@@ -1,0 +1,1681 @@
+{
+ "calibration": [
+  {
+   "clip": 430,
+   "fps": 30.0,
+   "frames": 144,
+   "person": "fsboard:d3ab",
+   "shard": "aslfs2023-train.arrow-00013-of-00121",
+   "video_name": "aslfs2023:1026896003"
+  },
+  {
+   "clip": 47,
+   "fps": 30.0,
+   "frames": 161,
+   "person": "fsboard:a6ed",
+   "shard": "aslfs2023-train.arrow-00018-of-00121",
+   "video_name": "aslfs2023:855287231"
+  },
+  {
+   "clip": 376,
+   "fps": 30.0,
+   "frames": 125,
+   "person": "fsboard:a6ed",
+   "shard": "aslfs2023-train.arrow-00001-of-00121",
+   "video_name": "aslfs2023:945874929"
+  },
+  {
+   "clip": 615,
+   "fps": 30.0,
+   "frames": 177,
+   "person": "fsboard:494d",
+   "shard": "aslfs2023-train.arrow-00014-of-00121",
+   "video_name": "aslfs2023:795929784"
+  },
+  {
+   "clip": 142,
+   "fps": 30.0,
+   "frames": 113,
+   "person": "fsboard:a021",
+   "shard": "aslfs2023-train.arrow-00001-of-00121",
+   "video_name": "aslfs2023:936192887"
+  },
+  {
+   "clip": 303,
+   "fps": 30.0,
+   "frames": 179,
+   "person": "fsboard:b718",
+   "shard": "aslfs2023-train.arrow-00012-of-00121",
+   "video_name": "aslfs2023:1589934701"
+  },
+  {
+   "clip": 725,
+   "fps": 30.0,
+   "frames": 161,
+   "person": "fsboard:cf84",
+   "shard": "aslfs2023-train.arrow-00000-of-00121",
+   "video_name": "aslfs2023:1646775016"
+  },
+  {
+   "clip": 268,
+   "fps": 30.0,
+   "frames": 179,
+   "person": "fsboard:2ff7",
+   "shard": "aslfs2023-train.arrow-00013-of-00121",
+   "video_name": "aslfs2023:1020650306"
+  }
+ ],
+ "gate": [
+  {
+   "clip": 161,
+   "fps": 30.0,
+   "frames": 159,
+   "person": "fsboard:9b23",
+   "shard": "aslfs2023-train.arrow-00014-of-00121",
+   "video_name": "aslfs2023:777371230"
+  },
+  {
+   "clip": 797,
+   "fps": 30.0,
+   "frames": 159,
+   "person": "fsboard:b718",
+   "shard": "aslfs2023-train.arrow-00014-of-00121",
+   "video_name": "aslfs2023:803450363"
+  },
+  {
+   "clip": 196,
+   "fps": 30.0,
+   "frames": 201,
+   "person": "fsboard:812c",
+   "shard": "aslfs2023-train.arrow-00007-of-00121",
+   "video_name": "aslfs2023:1463652915"
+  },
+  {
+   "clip": 971,
+   "fps": 30.0,
+   "frames": 105,
+   "person": "fsboard:a95b",
+   "shard": "aslfs2023-train.arrow-00000-of-00121",
+   "video_name": "aslfs2023:1656878555"
+  },
+  {
+   "clip": 839,
+   "fps": 30.0,
+   "frames": 134,
+   "person": "fsboard:ab12",
+   "shard": "aslfs2023-train.arrow-00001-of-00121",
+   "video_name": "aslfs2023:963721144"
+  },
+  {
+   "clip": 312,
+   "fps": 30.0,
+   "frames": 102,
+   "person": "fsboard:f9ea",
+   "shard": "aslfs2023-train.arrow-00013-of-00121",
+   "video_name": "aslfs2023:1022071995"
+  },
+  {
+   "clip": 893,
+   "fps": 30.0,
+   "frames": 148,
+   "person": "fsboard:a6ed",
+   "shard": "aslfs2023-train.arrow-00007-of-00121",
+   "video_name": "aslfs2023:1491330082"
+  },
+  {
+   "clip": 341,
+   "fps": 30.0,
+   "frames": 124,
+   "person": "fsboard:fe96",
+   "shard": "aslfs2023-train.arrow-00017-of-00121",
+   "video_name": "aslfs2023:505116936"
+  },
+  {
+   "clip": 569,
+   "fps": 30.0,
+   "frames": 132,
+   "person": "fsboard:a6ed",
+   "shard": "aslfs2023-train.arrow-00001-of-00121",
+   "video_name": "aslfs2023:953791179"
+  },
+  {
+   "clip": 192,
+   "fps": 30.0,
+   "frames": 220,
+   "person": "fsboard:2f35",
+   "shard": "aslfs2023-train.arrow-00012-of-00121",
+   "video_name": "aslfs2023:1585416934"
+  },
+  {
+   "clip": 35,
+   "fps": 30.0,
+   "frames": 229,
+   "person": "fsboard:19d3",
+   "shard": "aslfs2023-train.arrow-00014-of-00121",
+   "video_name": "aslfs2023:771877627"
+  },
+  {
+   "clip": 197,
+   "fps": 30.0,
+   "frames": 176,
+   "person": "fsboard:ab12",
+   "shard": "aslfs2023-train.arrow-00015-of-00121",
+   "video_name": "aslfs2023:2114271650"
+  },
+  {
+   "clip": 278,
+   "fps": 30.0,
+   "frames": 140,
+   "person": "fsboard:494d",
+   "shard": "aslfs2023-train.arrow-00008-of-00121",
+   "video_name": "aslfs2023:982193523"
+  },
+  {
+   "clip": 654,
+   "fps": 30.0,
+   "frames": 191,
+   "person": "fsboard:d69c",
+   "shard": "aslfs2023-train.arrow-00004-of-00121",
+   "video_name": "aslfs2023:596896667"
+  },
+  {
+   "clip": 222,
+   "fps": 30.0,
+   "frames": 136,
+   "person": "fsboard:fede",
+   "shard": "aslfs2023-train.arrow-00009-of-00121",
+   "video_name": "aslfs2023:620321810"
+  },
+  {
+   "clip": 823,
+   "fps": 30.0,
+   "frames": 162,
+   "person": "fsboard:6b92",
+   "shard": "aslfs2023-train.arrow-00017-of-00121",
+   "video_name": "aslfs2023:524003860"
+  },
+  {
+   "clip": 828,
+   "fps": 30.0,
+   "frames": 99,
+   "person": "fsboard:494d",
+   "shard": "aslfs2023-train.arrow-00004-of-00121",
+   "video_name": "aslfs2023:604217338"
+  },
+  {
+   "clip": 614,
+   "fps": 30.0,
+   "frames": 130,
+   "person": "fsboard:494d",
+   "shard": "aslfs2023-train.arrow-00005-of-00121",
+   "video_name": "aslfs2023:555320353"
+  },
+  {
+   "clip": 688,
+   "fps": 30.0,
+   "frames": 121,
+   "person": "fsboard:51f5",
+   "shard": "aslfs2023-train.arrow-00019-of-00121",
+   "video_name": "aslfs2023:398619596"
+  },
+  {
+   "clip": 896,
+   "fps": 30.0,
+   "frames": 166,
+   "person": "fsboard:dbf9",
+   "shard": "aslfs2023-train.arrow-00012-of-00121",
+   "video_name": "aslfs2023:1613017854"
+  },
+  {
+   "clip": 183,
+   "fps": 30.0,
+   "frames": 188,
+   "person": "fsboard:99cb",
+   "shard": "aslfs2023-train.arrow-00012-of-00121",
+   "video_name": "aslfs2023:1585092402"
+  },
+  {
+   "clip": 458,
+   "fps": 30.0,
+   "frames": 217,
+   "person": "fsboard:d69c",
+   "shard": "aslfs2023-train.arrow-00015-of-00121",
+   "video_name": "aslfs2023:2125380509"
+  },
+  {
+   "clip": 62,
+   "fps": 30.0,
+   "frames": 79,
+   "person": "fsboard:6f68",
+   "shard": "aslfs2023-train.arrow-00002-of-00121",
+   "video_name": "aslfs2023:1660312721"
+  },
+  {
+   "clip": 448,
+   "fps": 30.0,
+   "frames": 103,
+   "person": "fsboard:a6ed",
+   "shard": "aslfs2023-train.arrow-00012-of-00121",
+   "video_name": "aslfs2023:1595302645"
+  },
+  {
+   "clip": 199,
+   "fps": 30.0,
+   "frames": 100,
+   "person": "fsboard:6f68",
+   "shard": "aslfs2023-train.arrow-00016-of-00121",
+   "video_name": "aslfs2023:1140411988"
+  },
+  {
+   "clip": 953,
+   "fps": 30.0,
+   "frames": 129,
+   "person": "fsboard:f9ea",
+   "shard": "aslfs2023-train.arrow-00010-of-00121",
+   "video_name": "aslfs2023:1736724663"
+  },
+  {
+   "clip": 602,
+   "fps": 30.0,
+   "frames": 204,
+   "person": "fsboard:dbf9",
+   "shard": "aslfs2023-train.arrow-00005-of-00121",
+   "video_name": "aslfs2023:554435118"
+  },
+  {
+   "clip": 681,
+   "fps": 30.0,
+   "frames": 132,
+   "person": "fsboard:494d",
+   "shard": "aslfs2023-train.arrow-00001-of-00121",
+   "video_name": "aslfs2023:958036904"
+  },
+  {
+   "clip": 849,
+   "fps": 30.0,
+   "frames": 119,
+   "person": "fsboard:a021",
+   "shard": "aslfs2023-train.arrow-00017-of-00121",
+   "video_name": "aslfs2023:524770067"
+  },
+  {
+   "clip": 981,
+   "fps": 30.0,
+   "frames": 119,
+   "person": "fsboard:494d",
+   "shard": "aslfs2023-train.arrow-00004-of-00121",
+   "video_name": "aslfs2023:609523268"
+  },
+  {
+   "clip": 154,
+   "fps": 30.0,
+   "frames": 214,
+   "person": "fsboard:cf84",
+   "shard": "aslfs2023-train.arrow-00005-of-00121",
+   "video_name": "aslfs2023:537762279"
+  },
+  {
+   "clip": 214,
+   "fps": 30.0,
+   "frames": 161,
+   "person": "fsboard:a6ed",
+   "shard": "aslfs2023-train.arrow-00013-of-00121",
+   "video_name": "aslfs2023:1018737879"
+  },
+  {
+   "clip": 497,
+   "fps": 30.0,
+   "frames": 208,
+   "person": "fsboard:2f35",
+   "shard": "aslfs2023-train.arrow-00017-of-00121",
+   "video_name": "aslfs2023:511306814"
+  },
+  {
+   "clip": 849,
+   "fps": 30.0,
+   "frames": 110,
+   "person": "fsboard:f9ea",
+   "shard": "aslfs2023-train.arrow-00005-of-00121",
+   "video_name": "aslfs2023:565503749"
+  },
+  {
+   "clip": 255,
+   "fps": 30.0,
+   "frames": 169,
+   "person": "fsboard:5d33",
+   "shard": "aslfs2023-train.arrow-00006-of-00121",
+   "video_name": "aslfs2023:422250844"
+  },
+  {
+   "clip": 707,
+   "fps": 30.0,
+   "frames": 139,
+   "person": "fsboard:494d",
+   "shard": "aslfs2023-train.arrow-00013-of-00121",
+   "video_name": "aslfs2023:1039289102"
+  },
+  {
+   "clip": 850,
+   "fps": 30.0,
+   "frames": 160,
+   "person": "fsboard:bd21",
+   "shard": "aslfs2023-train.arrow-00011-of-00121",
+   "video_name": "aslfs2023:2015901613"
+  },
+  {
+   "clip": 418,
+   "fps": 30.0,
+   "frames": 176,
+   "person": "fsboard:13e3",
+   "shard": "aslfs2023-train.arrow-00004-of-00121",
+   "video_name": "aslfs2023:587859456"
+  },
+  {
+   "clip": 362,
+   "fps": 30.0,
+   "frames": 197,
+   "person": "fsboard:cf84",
+   "shard": "aslfs2023-train.arrow-00009-of-00121",
+   "video_name": "aslfs2023:626322004"
+  },
+  {
+   "clip": 354,
+   "fps": 30.0,
+   "frames": 136,
+   "person": "fsboard:494d",
+   "shard": "aslfs2023-train.arrow-00013-of-00121",
+   "video_name": "aslfs2023:1023833753"
+  },
+  {
+   "clip": 107,
+   "fps": 30.0,
+   "frames": 150,
+   "person": "fsboard:3f8b",
+   "shard": "aslfs2023-train.arrow-00007-of-00121",
+   "video_name": "aslfs2023:1459701789"
+  },
+  {
+   "clip": 91,
+   "fps": 30.0,
+   "frames": 142,
+   "person": "fsboard:d69c",
+   "shard": "aslfs2023-train.arrow-00016-of-00121",
+   "video_name": "aslfs2023:1136350965"
+  },
+  {
+   "clip": 136,
+   "fps": 30.0,
+   "frames": 116,
+   "person": "fsboard:494d",
+   "shard": "aslfs2023-train.arrow-00018-of-00121",
+   "video_name": "aslfs2023:858698469"
+  },
+  {
+   "clip": 444,
+   "fps": 30.0,
+   "frames": 183,
+   "person": "fsboard:1f86",
+   "shard": "aslfs2023-train.arrow-00003-of-00121",
+   "video_name": "aslfs2023:61951994"
+  },
+  {
+   "clip": 282,
+   "fps": 30.0,
+   "frames": 207,
+   "person": "fsboard:7f32",
+   "shard": "aslfs2023-train.arrow-00015-of-00121",
+   "video_name": "aslfs2023:2118071770"
+  },
+  {
+   "clip": 826,
+   "fps": 30.0,
+   "frames": 133,
+   "person": "fsboard:19d3",
+   "shard": "aslfs2023-train.arrow-00014-of-00121",
+   "video_name": "aslfs2023:804420537"
+  },
+  {
+   "clip": 280,
+   "fps": 30.0,
+   "frames": 144,
+   "person": "fsboard:a6ed",
+   "shard": "aslfs2023-train.arrow-00013-of-00121",
+   "video_name": "aslfs2023:1021005261"
+  },
+  {
+   "clip": 842,
+   "fps": 30.0,
+   "frames": 175,
+   "person": "fsboard:494d",
+   "shard": "aslfs2023-train.arrow-00010-of-00121",
+   "video_name": "aslfs2023:1731970269"
+  },
+  {
+   "clip": 870,
+   "fps": 30.0,
+   "frames": 179,
+   "person": "fsboard:d69c",
+   "shard": "aslfs2023-train.arrow-00004-of-00121",
+   "video_name": "aslfs2023:605233454"
+  },
+  {
+   "clip": 294,
+   "fps": 30.0,
+   "frames": 211,
+   "person": "fsboard:fe96",
+   "shard": "aslfs2023-train.arrow-00001-of-00121",
+   "video_name": "aslfs2023:942508763"
+  },
+  {
+   "clip": 508,
+   "fps": 30.0,
+   "frames": 134,
+   "person": "fsboard:ab12",
+   "shard": "aslfs2023-train.arrow-00009-of-00121",
+   "video_name": "aslfs2023:632252162"
+  },
+  {
+   "clip": 160,
+   "fps": 30.0,
+   "frames": 162,
+   "person": "fsboard:917d",
+   "shard": "aslfs2023-train.arrow-00016-of-00121",
+   "video_name": "aslfs2023:1139204041"
+  },
+  {
+   "clip": 379,
+   "fps": 30.0,
+   "frames": 159,
+   "person": "fsboard:7f32",
+   "shard": "aslfs2023-train.arrow-00018-of-00121",
+   "video_name": "aslfs2023:868081562"
+  },
+  {
+   "clip": 306,
+   "fps": 30.0,
+   "frames": 176,
+   "person": "fsboard:cf84",
+   "shard": "aslfs2023-train.arrow-00006-of-00121",
+   "video_name": "aslfs2023:424372540"
+  },
+  {
+   "clip": 740,
+   "fps": 30.0,
+   "frames": 198,
+   "person": "fsboard:cf84",
+   "shard": "aslfs2023-train.arrow-00007-of-00121",
+   "video_name": "aslfs2023:1485604098"
+  },
+  {
+   "clip": 722,
+   "fps": 30.0,
+   "frames": 211,
+   "person": "fsboard:c0df",
+   "shard": "aslfs2023-train.arrow-00008-of-00121",
+   "video_name": "aslfs2023:1000694213"
+  },
+  {
+   "clip": 616,
+   "fps": 30.0,
+   "frames": 229,
+   "person": "fsboard:2ff7",
+   "shard": "aslfs2023-train.arrow-00018-of-00121",
+   "video_name": "aslfs2023:877229962"
+  },
+  {
+   "clip": 587,
+   "fps": 30.0,
+   "frames": 104,
+   "person": "fsboard:a95b",
+   "shard": "aslfs2023-train.arrow-00006-of-00121",
+   "video_name": "aslfs2023:435320477"
+  },
+  {
+   "clip": 873,
+   "fps": 30.0,
+   "frames": 123,
+   "person": "fsboard:d3ab",
+   "shard": "aslfs2023-train.arrow-00011-of-00121",
+   "video_name": "aslfs2023:2016876915"
+  },
+  {
+   "clip": 390,
+   "fps": 30.0,
+   "frames": 187,
+   "person": "fsboard:f760",
+   "shard": "aslfs2023-train.arrow-00005-of-00121",
+   "video_name": "aslfs2023:546352336"
+  },
+  {
+   "clip": 877,
+   "fps": 30.0,
+   "frames": 148,
+   "person": "fsboard:3f8b",
+   "shard": "aslfs2023-train.arrow-00015-of-00121",
+   "video_name": "aslfs2023:2144073199"
+  },
+  {
+   "clip": 370,
+   "fps": 30.0,
+   "frames": 104,
+   "person": "fsboard:fede",
+   "shard": "aslfs2023-train.arrow-00016-of-00121",
+   "video_name": "aslfs2023:1147951583"
+  },
+  {
+   "clip": 551,
+   "fps": 30.0,
+   "frames": 204,
+   "person": "fsboard:3a6e",
+   "shard": "aslfs2023-train.arrow-00013-of-00121",
+   "video_name": "aslfs2023:1032991657"
+  },
+  {
+   "clip": 867,
+   "fps": 30.0,
+   "frames": 179,
+   "person": "fsboard:13e3",
+   "shard": "aslfs2023-train.arrow-00017-of-00121",
+   "video_name": "aslfs2023:525456951"
+  },
+  {
+   "clip": 117,
+   "fps": 30.0,
+   "frames": 170,
+   "person": "fsboard:fede",
+   "shard": "aslfs2023-train.arrow-00015-of-00121",
+   "video_name": "aslfs2023:2110650230"
+  },
+  {
+   "clip": 831,
+   "fps": 30.0,
+   "frames": 155,
+   "person": "fsboard:9ed9",
+   "shard": "aslfs2023-train.arrow-00014-of-00121",
+   "video_name": "aslfs2023:804567517"
+  },
+  {
+   "clip": 651,
+   "fps": 30.0,
+   "frames": 138,
+   "person": "fsboard:fe96",
+   "shard": "aslfs2023-train.arrow-00008-of-00121",
+   "video_name": "aslfs2023:997408449"
+  },
+  {
+   "clip": 29,
+   "fps": 30.0,
+   "frames": 145,
+   "person": "fsboard:fe96",
+   "shard": "aslfs2023-train.arrow-00007-of-00121",
+   "video_name": "aslfs2023:1456836767"
+  },
+  {
+   "clip": 143,
+   "fps": 30.0,
+   "frames": 176,
+   "person": "fsboard:99cb",
+   "shard": "aslfs2023-train.arrow-00018-of-00121",
+   "video_name": "aslfs2023:859190189"
+  },
+  {
+   "clip": 64,
+   "fps": 30.0,
+   "frames": 142,
+   "person": "fsboard:bd21",
+   "shard": "aslfs2023-train.arrow-00018-of-00121",
+   "video_name": "aslfs2023:855771892"
+  },
+  {
+   "clip": 834,
+   "fps": 30.0,
+   "frames": 113,
+   "person": "fsboard:6b92",
+   "shard": "aslfs2023-train.arrow-00017-of-00121",
+   "video_name": "aslfs2023:524144090"
+  },
+  {
+   "clip": 708,
+   "fps": 30.0,
+   "frames": 117,
+   "person": "fsboard:917d",
+   "shard": "aslfs2023-train.arrow-00019-of-00121",
+   "video_name": "aslfs2023:399209656"
+  },
+  {
+   "clip": 278,
+   "fps": 30.0,
+   "frames": 119,
+   "person": "fsboard:ab12",
+   "shard": "aslfs2023-train.arrow-00004-of-00121",
+   "video_name": "aslfs2023:581943355"
+  },
+  {
+   "clip": 7,
+   "fps": 30.0,
+   "frames": 109,
+   "person": "fsboard:494d",
+   "shard": "aslfs2023-train.arrow-00013-of-00121",
+   "video_name": "aslfs2023:1011586253"
+  },
+  {
+   "clip": 865,
+   "fps": 30.0,
+   "frames": 217,
+   "person": "fsboard:812c",
+   "shard": "aslfs2023-train.arrow-00000-of-00121",
+   "video_name": "aslfs2023:1652577017"
+  },
+  {
+   "clip": 921,
+   "fps": 30.0,
+   "frames": 155,
+   "person": "fsboard:cf84",
+   "shard": "aslfs2023-train.arrow-00014-of-00121",
+   "video_name": "aslfs2023:808197632"
+  },
+  {
+   "clip": 507,
+   "fps": 30.0,
+   "frames": 129,
+   "person": "fsboard:6b92",
+   "shard": "aslfs2023-train.arrow-00001-of-00121",
+   "video_name": "aslfs2023:951131213"
+  },
+  {
+   "clip": 217,
+   "fps": 30.0,
+   "frames": 95,
+   "person": "fsboard:d3ab",
+   "shard": "aslfs2023-train.arrow-00006-of-00121",
+   "video_name": "aslfs2023:420801398"
+  },
+  {
+   "clip": 183,
+   "fps": 30.0,
+   "frames": 181,
+   "person": "fsboard:5d33",
+   "shard": "aslfs2023-train.arrow-00003-of-00121",
+   "video_name": "aslfs2023:51037646"
+  },
+  {
+   "clip": 219,
+   "fps": 30.0,
+   "frames": 238,
+   "person": "fsboard:e3c0",
+   "shard": "aslfs2023-train.arrow-00007-of-00121",
+   "video_name": "aslfs2023:1464565142"
+  },
+  {
+   "clip": 724,
+   "fps": 30.0,
+   "frames": 201,
+   "person": "fsboard:e0f7",
+   "shard": "aslfs2023-train.arrow-00016-of-00121",
+   "video_name": "aslfs2023:1162858784"
+  },
+  {
+   "clip": 268,
+   "fps": 30.0,
+   "frames": 134,
+   "person": "fsboard:494d",
+   "shard": "aslfs2023-train.arrow-00019-of-00121",
+   "video_name": "aslfs2023:380176376"
+  },
+  {
+   "clip": 454,
+   "fps": 30.0,
+   "frames": 160,
+   "person": "fsboard:fbb7",
+   "shard": "aslfs2023-train.arrow-00003-of-00121",
+   "video_name": "aslfs2023:62406289"
+  },
+  {
+   "clip": 813,
+   "fps": 30.0,
+   "frames": 122,
+   "person": "fsboard:ab12",
+   "shard": "aslfs2023-train.arrow-00000-of-00121",
+   "video_name": "aslfs2023:1650055456"
+  },
+  {
+   "clip": 426,
+   "fps": 30.0,
+   "frames": 204,
+   "person": "fsboard:d69c",
+   "shard": "aslfs2023-train.arrow-00007-of-00121",
+   "video_name": "aslfs2023:1473526461"
+  },
+  {
+   "clip": 25,
+   "fps": 30.0,
+   "frames": 185,
+   "person": "fsboard:b718",
+   "shard": "aslfs2023-train.arrow-00016-of-00121",
+   "video_name": "aslfs2023:1133835124"
+  },
+  {
+   "clip": 535,
+   "fps": 30.0,
+   "frames": 179,
+   "person": "fsboard:e0f7",
+   "shard": "aslfs2023-train.arrow-00018-of-00121",
+   "video_name": "aslfs2023:874101298"
+  },
+  {
+   "clip": 145,
+   "fps": 30.0,
+   "frames": 225,
+   "person": "fsboard:4ddc",
+   "shard": "aslfs2023-train.arrow-00009-of-00121",
+   "video_name": "aslfs2023:616004361"
+  },
+  {
+   "clip": 54,
+   "fps": 30.0,
+   "frames": 166,
+   "person": "fsboard:cf84",
+   "shard": "aslfs2023-train.arrow-00013-of-00121",
+   "video_name": "aslfs2023:1013405192"
+  },
+  {
+   "clip": 4,
+   "fps": 30.0,
+   "frames": 236,
+   "person": "fsboard:d69c",
+   "shard": "aslfs2023-train.arrow-00002-of-00121",
+   "video_name": "aslfs2023:1658186932"
+  },
+  {
+   "clip": 426,
+   "fps": 30.0,
+   "frames": 203,
+   "person": "fsboard:0a77",
+   "shard": "aslfs2023-train.arrow-00008-of-00121",
+   "video_name": "aslfs2023:988509763"
+  },
+  {
+   "clip": 528,
+   "fps": 30.0,
+   "frames": 79,
+   "person": "fsboard:d3ab",
+   "shard": "aslfs2023-train.arrow-00009-of-00121",
+   "video_name": "aslfs2023:632928468"
+  },
+  {
+   "clip": 841,
+   "fps": 30.0,
+   "frames": 185,
+   "person": "fsboard:b718",
+   "shard": "aslfs2023-train.arrow-00000-of-00121",
+   "video_name": "aslfs2023:1651496838"
+  },
+  {
+   "clip": 90,
+   "fps": 30.0,
+   "frames": 153,
+   "person": "fsboard:494d",
+   "shard": "aslfs2023-train.arrow-00017-of-00121",
+   "video_name": "aslfs2023:495893570"
+  },
+  {
+   "clip": 388,
+   "fps": 30.0,
+   "frames": 226,
+   "person": "fsboard:a362",
+   "shard": "aslfs2023-train.arrow-00002-of-00121",
+   "video_name": "aslfs2023:1674296754"
+  },
+  {
+   "clip": 344,
+   "fps": 30.0,
+   "frames": 178,
+   "person": "fsboard:2ff7",
+   "shard": "aslfs2023-train.arrow-00000-of-00121",
+   "video_name": "aslfs2023:1631477964"
+  },
+  {
+   "clip": 746,
+   "fps": 30.0,
+   "frames": 202,
+   "person": "fsboard:3a6e",
+   "shard": "aslfs2023-train.arrow-00003-of-00121",
+   "video_name": "aslfs2023:73828331"
+  },
+  {
+   "clip": 710,
+   "fps": 30.0,
+   "frames": 69,
+   "person": "fsboard:51f5",
+   "shard": "aslfs2023-train.arrow-00009-of-00121",
+   "video_name": "aslfs2023:639539903"
+  },
+  {
+   "clip": 722,
+   "fps": 30.0,
+   "frames": 184,
+   "person": "fsboard:3a6e",
+   "shard": "aslfs2023-train.arrow-00018-of-00121",
+   "video_name": "aslfs2023:881622168"
+  },
+  {
+   "clip": 612,
+   "fps": 30.0,
+   "frames": 165,
+   "person": "fsboard:bd21",
+   "shard": "aslfs2023-train.arrow-00011-of-00121",
+   "video_name": "aslfs2023:2006984598"
+  },
+  {
+   "clip": 839,
+   "fps": 30.0,
+   "frames": 108,
+   "person": "fsboard:19d3",
+   "shard": "aslfs2023-train.arrow-00009-of-00121",
+   "video_name": "aslfs2023:645367679"
+  },
+  {
+   "clip": 577,
+   "fps": 30.0,
+   "frames": 178,
+   "person": "fsboard:3f8b",
+   "shard": "aslfs2023-train.arrow-00009-of-00121",
+   "video_name": "aslfs2023:634744149"
+  },
+  {
+   "clip": 939,
+   "fps": 30.0,
+   "frames": 150,
+   "person": "fsboard:b718",
+   "shard": "aslfs2023-train.arrow-00012-of-00121",
+   "video_name": "aslfs2023:1615157440"
+  },
+  {
+   "clip": 683,
+   "fps": 30.0,
+   "frames": 176,
+   "person": "fsboard:7f32",
+   "shard": "aslfs2023-train.arrow-00012-of-00121",
+   "video_name": "aslfs2023:1604784214"
+  },
+  {
+   "clip": 682,
+   "fps": 30.0,
+   "frames": 152,
+   "person": "fsboard:ab12",
+   "shard": "aslfs2023-train.arrow-00014-of-00121",
+   "video_name": "aslfs2023:798330673"
+  },
+  {
+   "clip": 991,
+   "fps": 30.0,
+   "frames": 178,
+   "person": "fsboard:e0f7",
+   "shard": "aslfs2023-train.arrow-00016-of-00121",
+   "video_name": "aslfs2023:1172555136"
+  },
+  {
+   "clip": 986,
+   "fps": 30.0,
+   "frames": 160,
+   "person": "fsboard:1f91",
+   "shard": "aslfs2023-train.arrow-00013-of-00121",
+   "video_name": "aslfs2023:1050925206"
+  },
+  {
+   "clip": 623,
+   "fps": 30.0,
+   "frames": 148,
+   "person": "fsboard:6b92",
+   "shard": "aslfs2023-train.arrow-00003-of-00121",
+   "video_name": "aslfs2023:68894439"
+  },
+  {
+   "clip": 647,
+   "fps": 30.0,
+   "frames": 148,
+   "person": "fsboard:2f35",
+   "shard": "aslfs2023-train.arrow-00011-of-00121",
+   "video_name": "aslfs2023:2008375231"
+  },
+  {
+   "clip": 617,
+   "fps": 30.0,
+   "frames": 161,
+   "person": "fsboard:812c",
+   "shard": "aslfs2023-train.arrow-00004-of-00121",
+   "video_name": "aslfs2023:595307835"
+  },
+  {
+   "clip": 939,
+   "fps": 30.0,
+   "frames": 171,
+   "person": "fsboard:3f8b",
+   "shard": "aslfs2023-train.arrow-00003-of-00121",
+   "video_name": "aslfs2023:81430147"
+  },
+  {
+   "clip": 766,
+   "fps": 30.0,
+   "frames": 146,
+   "person": "fsboard:f9ea",
+   "shard": "aslfs2023-train.arrow-00005-of-00121",
+   "video_name": "aslfs2023:561959463"
+  },
+  {
+   "clip": 72,
+   "fps": 30.0,
+   "frames": 213,
+   "person": "fsboard:cf84",
+   "shard": "aslfs2023-train.arrow-00009-of-00121",
+   "video_name": "aslfs2023:613380636"
+  },
+  {
+   "clip": 765,
+   "fps": 30.0,
+   "frames": 143,
+   "person": "fsboard:4ddc",
+   "shard": "aslfs2023-train.arrow-00016-of-00121",
+   "video_name": "aslfs2023:1164114116"
+  },
+  {
+   "clip": 78,
+   "fps": 30.0,
+   "frames": 136,
+   "person": "fsboard:cf84",
+   "shard": "aslfs2023-train.arrow-00009-of-00121",
+   "video_name": "aslfs2023:613591977"
+  },
+  {
+   "clip": 502,
+   "fps": 30.0,
+   "frames": 151,
+   "person": "fsboard:19d3",
+   "shard": "aslfs2023-train.arrow-00010-of-00121",
+   "video_name": "aslfs2023:1717739920"
+  },
+  {
+   "clip": 656,
+   "fps": 30.0,
+   "frames": 140,
+   "person": "fsboard:51f5",
+   "shard": "aslfs2023-train.arrow-00008-of-00121",
+   "video_name": "aslfs2023:997592107"
+  },
+  {
+   "clip": 169,
+   "fps": 30.0,
+   "frames": 204,
+   "person": "fsboard:7f32",
+   "shard": "aslfs2023-train.arrow-00012-of-00121",
+   "video_name": "aslfs2023:1584289050"
+  },
+  {
+   "clip": 388,
+   "fps": 30.0,
+   "frames": 115,
+   "person": "fsboard:1f91",
+   "shard": "aslfs2023-train.arrow-00017-of-00121",
+   "video_name": "aslfs2023:506734499"
+  },
+  {
+   "clip": 339,
+   "fps": 30.0,
+   "frames": 152,
+   "person": "fsboard:494d",
+   "shard": "aslfs2023-train.arrow-00004-of-00121",
+   "video_name": "aslfs2023:584620544"
+  },
+  {
+   "clip": 538,
+   "fps": 30.0,
+   "frames": 96,
+   "person": "fsboard:f9ea",
+   "shard": "aslfs2023-train.arrow-00019-of-00121",
+   "video_name": "aslfs2023:392416158"
+  },
+  {
+   "clip": 814,
+   "fps": 30.0,
+   "frames": 100,
+   "person": "fsboard:494d",
+   "shard": "aslfs2023-train.arrow-00006-of-00121",
+   "video_name": "aslfs2023:443931751"
+  },
+  {
+   "clip": 573,
+   "fps": 30.0,
+   "frames": 159,
+   "person": "fsboard:13e3",
+   "shard": "aslfs2023-train.arrow-00007-of-00121",
+   "video_name": "aslfs2023:1479245222"
+  },
+  {
+   "clip": 69,
+   "fps": 30.0,
+   "frames": 224,
+   "person": "fsboard:9b23",
+   "shard": "aslfs2023-train.arrow-00001-of-00121",
+   "video_name": "aslfs2023:933432683"
+  },
+  {
+   "clip": 857,
+   "fps": 30.0,
+   "frames": 166,
+   "person": "fsboard:fede",
+   "shard": "aslfs2023-train.arrow-00006-of-00121",
+   "video_name": "aslfs2023:445666133"
+  },
+  {
+   "clip": 223,
+   "fps": 30.0,
+   "frames": 194,
+   "person": "fsboard:e0f7",
+   "shard": "aslfs2023-train.arrow-00009-of-00121",
+   "video_name": "aslfs2023:620404910"
+  },
+  {
+   "clip": 936,
+   "fps": 30.0,
+   "frames": 215,
+   "person": "fsboard:9b23",
+   "shard": "aslfs2023-train.arrow-00005-of-00121",
+   "video_name": "aslfs2023:568723039"
+  },
+  {
+   "clip": 675,
+   "fps": 30.0,
+   "frames": 208,
+   "person": "fsboard:1f86",
+   "shard": "aslfs2023-train.arrow-00007-of-00121",
+   "video_name": "aslfs2023:1483342406"
+  },
+  {
+   "clip": 172,
+   "fps": 30.0,
+   "frames": 121,
+   "person": "fsboard:a95b",
+   "shard": "aslfs2023-train.arrow-00014-of-00121",
+   "video_name": "aslfs2023:777814461"
+  },
+  {
+   "clip": 373,
+   "fps": 30.0,
+   "frames": 174,
+   "person": "fsboard:a021",
+   "shard": "aslfs2023-train.arrow-00017-of-00121",
+   "video_name": "aslfs2023:505980176"
+  },
+  {
+   "clip": 283,
+   "fps": 30.0,
+   "frames": 140,
+   "person": "fsboard:19d3",
+   "shard": "aslfs2023-train.arrow-00010-of-00121",
+   "video_name": "aslfs2023:1709836263"
+  },
+  {
+   "clip": 178,
+   "fps": 30.0,
+   "frames": 111,
+   "person": "fsboard:f9ea",
+   "shard": "aslfs2023-train.arrow-00011-of-00121",
+   "video_name": "aslfs2023:1990474357"
+  },
+  {
+   "clip": 167,
+   "fps": 30.0,
+   "frames": 86,
+   "person": "fsboard:a95b",
+   "shard": "aslfs2023-train.arrow-00012-of-00121",
+   "video_name": "aslfs2023:1584135900"
+  },
+  {
+   "clip": 434,
+   "fps": 30.0,
+   "frames": 194,
+   "person": "fsboard:e0f7",
+   "shard": "aslfs2023-train.arrow-00003-of-00121",
+   "video_name": "aslfs2023:61371497"
+  },
+  {
+   "clip": 104,
+   "fps": 30.0,
+   "frames": 189,
+   "person": "fsboard:ab12",
+   "shard": "aslfs2023-train.arrow-00012-of-00121",
+   "video_name": "aslfs2023:1581769666"
+  },
+  {
+   "clip": 911,
+   "fps": 30.0,
+   "frames": 168,
+   "person": "fsboard:19d3",
+   "shard": "aslfs2023-train.arrow-00000-of-00121",
+   "video_name": "aslfs2023:1654663606"
+  },
+  {
+   "clip": 952,
+   "fps": 30.0,
+   "frames": 85,
+   "person": "fsboard:a95b",
+   "shard": "aslfs2023-train.arrow-00011-of-00121",
+   "video_name": "aslfs2023:2020242088"
+  },
+  {
+   "clip": 423,
+   "fps": 30.0,
+   "frames": 222,
+   "person": "fsboard:1f91",
+   "shard": "aslfs2023-train.arrow-00000-of-00121",
+   "video_name": "aslfs2023:1634742310"
+  },
+  {
+   "clip": 711,
+   "fps": 30.0,
+   "frames": 179,
+   "person": "fsboard:1f86",
+   "shard": "aslfs2023-train.arrow-00005-of-00121",
+   "video_name": "aslfs2023:559636353"
+  },
+  {
+   "clip": 189,
+   "fps": 30.0,
+   "frames": 206,
+   "person": "fsboard:cf84",
+   "shard": "aslfs2023-train.arrow-00000-of-00121",
+   "video_name": "aslfs2023:1625339882"
+  },
+  {
+   "clip": 743,
+   "fps": 30.0,
+   "frames": 220,
+   "person": "fsboard:fbb7",
+   "shard": "aslfs2023-train.arrow-00017-of-00121",
+   "video_name": "aslfs2023:520380166"
+  },
+  {
+   "clip": 897,
+   "fps": 30.0,
+   "frames": 127,
+   "person": "fsboard:494d",
+   "shard": "aslfs2023-train.arrow-00019-of-00121",
+   "video_name": "aslfs2023:407277207"
+  },
+  {
+   "clip": 235,
+   "fps": 30.0,
+   "frames": 151,
+   "person": "fsboard:a021",
+   "shard": "aslfs2023-train.arrow-00011-of-00121",
+   "video_name": "aslfs2023:1992475964"
+  },
+  {
+   "clip": 5,
+   "fps": 30.0,
+   "frames": 170,
+   "person": "fsboard:a021",
+   "shard": "aslfs2023-train.arrow-00015-of-00121",
+   "video_name": "aslfs2023:2106177994"
+  },
+  {
+   "clip": 913,
+   "fps": 30.0,
+   "frames": 181,
+   "person": "fsboard:fe96",
+   "shard": "aslfs2023-train.arrow-00003-of-00121",
+   "video_name": "aslfs2023:80402818"
+  },
+  {
+   "clip": 573,
+   "fps": 30.0,
+   "frames": 115,
+   "person": "fsboard:03ad",
+   "shard": "aslfs2023-train.arrow-00001-of-00121",
+   "video_name": "aslfs2023:954000476"
+  },
+  {
+   "clip": 661,
+   "fps": 30.0,
+   "frames": 155,
+   "person": "fsboard:3a6e",
+   "shard": "aslfs2023-train.arrow-00000-of-00121",
+   "video_name": "aslfs2023:1644126192"
+  },
+  {
+   "clip": 660,
+   "fps": 30.0,
+   "frames": 217,
+   "person": "fsboard:99cb",
+   "shard": "aslfs2023-train.arrow-00017-of-00121",
+   "video_name": "aslfs2023:517521059"
+  },
+  {
+   "clip": 269,
+   "fps": 30.0,
+   "frames": 114,
+   "person": "fsboard:19d3",
+   "shard": "aslfs2023-train.arrow-00013-of-00121",
+   "video_name": "aslfs2023:1020650614"
+  },
+  {
+   "clip": 6,
+   "fps": 30.0,
+   "frames": 69,
+   "person": "fsboard:d3ab",
+   "shard": "aslfs2023-train.arrow-00002-of-00121",
+   "video_name": "aslfs2023:1658263036"
+  },
+  {
+   "clip": 159,
+   "fps": 30.0,
+   "frames": 179,
+   "person": "fsboard:f760",
+   "shard": "aslfs2023-train.arrow-00010-of-00121",
+   "video_name": "aslfs2023:1705205958"
+  },
+  {
+   "clip": 73,
+   "fps": 30.0,
+   "frames": 142,
+   "person": "fsboard:a6ed",
+   "shard": "aslfs2023-train.arrow-00015-of-00121",
+   "video_name": "aslfs2023:2109273852"
+  },
+  {
+   "clip": 535,
+   "fps": 30.0,
+   "frames": 129,
+   "person": "fsboard:39a6",
+   "shard": "aslfs2023-train.arrow-00014-of-00121",
+   "video_name": "aslfs2023:792461417"
+  },
+  {
+   "clip": 501,
+   "fps": 30.0,
+   "frames": 205,
+   "person": "fsboard:e0f7",
+   "shard": "aslfs2023-train.arrow-00002-of-00121",
+   "video_name": "aslfs2023:1679522365"
+  },
+  {
+   "clip": 727,
+   "fps": 30.0,
+   "frames": 97,
+   "person": "fsboard:6f68",
+   "shard": "aslfs2023-train.arrow-00004-of-00121",
+   "video_name": "aslfs2023:600195285"
+  },
+  {
+   "clip": 857,
+   "fps": 30.0,
+   "frames": 117,
+   "person": "fsboard:6b92",
+   "shard": "aslfs2023-train.arrow-00010-of-00121",
+   "video_name": "aslfs2023:1732671468"
+  },
+  {
+   "clip": 123,
+   "fps": 30.0,
+   "frames": 156,
+   "person": "fsboard:7f32",
+   "shard": "aslfs2023-train.arrow-00012-of-00121",
+   "video_name": "aslfs2023:1582443092"
+  },
+  {
+   "clip": 847,
+   "fps": 30.0,
+   "frames": 216,
+   "person": "fsboard:2ff7",
+   "shard": "aslfs2023-train.arrow-00019-of-00121",
+   "video_name": "aslfs2023:405106186"
+  },
+  {
+   "clip": 486,
+   "fps": 30.0,
+   "frames": 107,
+   "person": "fsboard:494d",
+   "shard": "aslfs2023-train.arrow-00001-of-00121",
+   "video_name": "aslfs2023:950190650"
+  },
+  {
+   "clip": 766,
+   "fps": 30.0,
+   "frames": 222,
+   "person": "fsboard:d69c",
+   "shard": "aslfs2023-train.arrow-00010-of-00121",
+   "video_name": "aslfs2023:1728494635"
+  },
+  {
+   "clip": 291,
+   "fps": 30.0,
+   "frames": 133,
+   "person": "fsboard:a021",
+   "shard": "aslfs2023-train.arrow-00011-of-00121",
+   "video_name": "aslfs2023:1994529039"
+  },
+  {
+   "clip": 251,
+   "fps": 30.0,
+   "frames": 180,
+   "person": "fsboard:c0df",
+   "shard": "aslfs2023-train.arrow-00005-of-00121",
+   "video_name": "aslfs2023:541482406"
+  },
+  {
+   "clip": 476,
+   "fps": 30.0,
+   "frames": 159,
+   "person": "fsboard:cf84",
+   "shard": "aslfs2023-train.arrow-00010-of-00121",
+   "video_name": "aslfs2023:1716831292"
+  },
+  {
+   "clip": 306,
+   "fps": 30.0,
+   "frames": 124,
+   "person": "fsboard:a95b",
+   "shard": "aslfs2023-train.arrow-00009-of-00121",
+   "video_name": "aslfs2023:623893030"
+  },
+  {
+   "clip": 961,
+   "fps": 30.0,
+   "frames": 164,
+   "person": "fsboard:19d3",
+   "shard": "aslfs2023-train.arrow-00012-of-00121",
+   "video_name": "aslfs2023:1615995415"
+  },
+  {
+   "clip": 0,
+   "fps": 30.0,
+   "frames": 174,
+   "person": "fsboard:d69c",
+   "shard": "aslfs2023-train.arrow-00010-of-00121",
+   "video_name": "aslfs2023:1699585499"
+  },
+  {
+   "clip": 565,
+   "fps": 30.0,
+   "frames": 175,
+   "person": "fsboard:a021",
+   "shard": "aslfs2023-train.arrow-00001-of-00121",
+   "video_name": "aslfs2023:953545842"
+  },
+  {
+   "clip": 396,
+   "fps": 30.0,
+   "frames": 151,
+   "person": "fsboard:bd21",
+   "shard": "aslfs2023-train.arrow-00015-of-00121",
+   "video_name": "aslfs2023:2122759738"
+  },
+  {
+   "clip": 234,
+   "fps": 30.0,
+   "frames": 235,
+   "person": "fsboard:03ad",
+   "shard": "aslfs2023-train.arrow-00004-of-00121",
+   "video_name": "aslfs2023:580405977"
+  },
+  {
+   "clip": 480,
+   "fps": 30.0,
+   "frames": 222,
+   "person": "fsboard:9b23",
+   "shard": "aslfs2023-train.arrow-00016-of-00121",
+   "video_name": "aslfs2023:1152520118"
+  },
+  {
+   "clip": 745,
+   "fps": 30.0,
+   "frames": 152,
+   "person": "fsboard:a3e7",
+   "shard": "aslfs2023-train.arrow-00014-of-00121",
+   "video_name": "aslfs2023:801076611"
+  },
+  {
+   "clip": 998,
+   "fps": 30.0,
+   "frames": 132,
+   "person": "fsboard:a95b",
+   "shard": "aslfs2023-train.arrow-00002-of-00121",
+   "video_name": "aslfs2023:1699475947"
+  },
+  {
+   "clip": 528,
+   "fps": 30.0,
+   "frames": 100,
+   "person": "fsboard:3f8b",
+   "shard": "aslfs2023-train.arrow-00011-of-00121",
+   "video_name": "aslfs2023:2003983496"
+  },
+  {
+   "clip": 919,
+   "fps": 30.0,
+   "frames": 139,
+   "person": "fsboard:494d",
+   "shard": "aslfs2023-train.arrow-00016-of-00121",
+   "video_name": "aslfs2023:1169907510"
+  },
+  {
+   "clip": 63,
+   "fps": 30.0,
+   "frames": 221,
+   "person": "fsboard:a3e7",
+   "shard": "aslfs2023-train.arrow-00001-of-00121",
+   "video_name": "aslfs2023:933232980"
+  },
+  {
+   "clip": 92,
+   "fps": 30.0,
+   "frames": 207,
+   "person": "fsboard:2f35",
+   "shard": "aslfs2023-train.arrow-00019-of-00121",
+   "video_name": "aslfs2023:373523421"
+  },
+  {
+   "clip": 283,
+   "fps": 30.0,
+   "frames": 181,
+   "person": "fsboard:6b92",
+   "shard": "aslfs2023-train.arrow-00000-of-00121",
+   "video_name": "aslfs2023:1629050699"
+  },
+  {
+   "clip": 995,
+   "fps": 30.0,
+   "frames": 170,
+   "person": "fsboard:a6ed",
+   "shard": "aslfs2023-train.arrow-00003-of-00121",
+   "video_name": "aslfs2023:83353360"
+  },
+  {
+   "clip": 742,
+   "fps": 30.0,
+   "frames": 151,
+   "person": "fsboard:13e3",
+   "shard": "aslfs2023-train.arrow-00004-of-00121",
+   "video_name": "aslfs2023:600819314"
+  },
+  {
+   "clip": 961,
+   "fps": 30.0,
+   "frames": 190,
+   "person": "fsboard:19d3",
+   "shard": "aslfs2023-train.arrow-00019-of-00121",
+   "video_name": "aslfs2023:409662332"
+  },
+  {
+   "clip": 269,
+   "fps": 30.0,
+   "frames": 118,
+   "person": "fsboard:a6ed",
+   "shard": "aslfs2023-train.arrow-00009-of-00121",
+   "video_name": "aslfs2023:622266801"
+  },
+  {
+   "clip": 229,
+   "fps": 30.0,
+   "frames": 190,
+   "person": "fsboard:bd21",
+   "shard": "aslfs2023-train.arrow-00009-of-00121",
+   "video_name": "aslfs2023:620781844"
+  },
+  {
+   "clip": 761,
+   "fps": 30.0,
+   "frames": 154,
+   "person": "fsboard:d69c",
+   "shard": "aslfs2023-train.arrow-00015-of-00121",
+   "video_name": "aslfs2023:2139077343"
+  },
+  {
+   "clip": 715,
+   "fps": 30.0,
+   "frames": 162,
+   "person": "fsboard:f9ea",
+   "shard": "aslfs2023-train.arrow-00007-of-00121",
+   "video_name": "aslfs2023:1484799019"
+  },
+  {
+   "clip": 118,
+   "fps": 30.0,
+   "frames": 101,
+   "person": "fsboard:2ff7",
+   "shard": "aslfs2023-train.arrow-00007-of-00121",
+   "video_name": "aslfs2023:1460078349"
+  },
+  {
+   "clip": 568,
+   "fps": 30.0,
+   "frames": 118,
+   "person": "fsboard:494d",
+   "shard": "aslfs2023-train.arrow-00019-of-00121",
+   "video_name": "aslfs2023:393656905"
+  },
+  {
+   "clip": 165,
+   "fps": 30.0,
+   "frames": 208,
+   "person": "fsboard:fbb7",
+   "shard": "aslfs2023-train.arrow-00009-of-00121",
+   "video_name": "aslfs2023:617371358"
+  },
+  {
+   "clip": 357,
+   "fps": 30.0,
+   "frames": 151,
+   "person": "fsboard:dbf9",
+   "shard": "aslfs2023-train.arrow-00017-of-00121",
+   "video_name": "aslfs2023:505612794"
+  },
+  {
+   "clip": 360,
+   "fps": 30.0,
+   "frames": 152,
+   "person": "fsboard:ab12",
+   "shard": "aslfs2023-train.arrow-00017-of-00121",
+   "video_name": "aslfs2023:505660171"
+  },
+  {
+   "clip": 800,
+   "fps": 30.0,
+   "frames": 205,
+   "person": "fsboard:9b23",
+   "shard": "aslfs2023-train.arrow-00001-of-00121",
+   "video_name": "aslfs2023:962300333"
+  },
+  {
+   "clip": 872,
+   "fps": 30.0,
+   "frames": 208,
+   "person": "fsboard:39a6",
+   "shard": "aslfs2023-train.arrow-00017-of-00121",
+   "video_name": "aslfs2023:525650564"
+  },
+  {
+   "clip": 113,
+   "fps": 30.0,
+   "frames": 183,
+   "person": "fsboard:ab12",
+   "shard": "aslfs2023-train.arrow-00019-of-00121",
+   "video_name": "aslfs2023:374433868"
+  },
+  {
+   "clip": 705,
+   "fps": 30.0,
+   "frames": 94,
+   "person": "fsboard:19d3",
+   "shard": "aslfs2023-train.arrow-00006-of-00121",
+   "video_name": "aslfs2023:440228298"
+  },
+  {
+   "clip": 957,
+   "fps": 30.0,
+   "frames": 137,
+   "person": "fsboard:19d3",
+   "shard": "aslfs2023-train.arrow-00013-of-00121",
+   "video_name": "aslfs2023:1049789902"
+  },
+  {
+   "clip": 746,
+   "fps": 30.0,
+   "frames": 225,
+   "person": "fsboard:f066",
+   "shard": "aslfs2023-train.arrow-00015-of-00121",
+   "video_name": "aslfs2023:2138719815"
+  },
+  {
+   "clip": 432,
+   "fps": 30.0,
+   "frames": 143,
+   "person": "fsboard:ab12",
+   "shard": "aslfs2023-train.arrow-00004-of-00121",
+   "video_name": "aslfs2023:588283633"
+  },
+  {
+   "clip": 791,
+   "fps": 30.0,
+   "frames": 172,
+   "person": "fsboard:e0f7",
+   "shard": "aslfs2023-train.arrow-00008-of-00121",
+   "video_name": "aslfs2023:1003949283"
+  },
+  {
+   "clip": 887,
+   "fps": 30.0,
+   "frames": 179,
+   "person": "fsboard:1f86",
+   "shard": "aslfs2023-train.arrow-00001-of-00121",
+   "video_name": "aslfs2023:965792386"
+  },
+  {
+   "clip": 674,
+   "fps": 30.0,
+   "frames": 133,
+   "person": "fsboard:494d",
+   "shard": "aslfs2023-train.arrow-00016-of-00121",
+   "video_name": "aslfs2023:1160587936"
+  },
+  {
+   "clip": 733,
+   "fps": 30.0,
+   "frames": 162,
+   "person": "fsboard:9b23",
+   "shard": "aslfs2023-train.arrow-00001-of-00121",
+   "video_name": "aslfs2023:959750224"
+  }
+ ],
+ "rule": {
+  "min_letters": 3,
+  "min_spelling_hand_presence": 0.5,
+  "salt": "l1v3r-transfer-v1:",
+  "seconds": [
+   1.5,
+   8.0
+  ],
+  "shards": "aslfs2023 train cache 00000-00019",
+  "split": "Route A train"
+ }
+}

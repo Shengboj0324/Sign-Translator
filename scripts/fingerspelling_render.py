@@ -42,6 +42,56 @@ sys.path.insert(0, str(ROOT / "scripts"))
 CROP_SOURCE_UNITS = 2.6          # close-up side, rig source units (decimetres): the hand plus a margin
 CROP_PIXELS = 384
 
+# ---- the phone-selfie grading camera (L1 v3-R) -----------------------------------------------------------------------
+#: Framing targets measured on FSboard TRAINING clips (competition train split, 3 cache shards, 3,000 clips, all
+#: 1080x1920 portrait; medians, landmarks only; reports/fingerspelling_selfie_camera.json). No gate set was used.
+SELFIE_TARGET = dict(aspect=9 / 16, nose_x=0.570, nose_y=0.458, face_width_over_width=0.274,
+                     shoulder_y=0.660, hand_over_face=0.464)
+#: Render size: portrait 9:16. 720 px wide keeps the spelling hand near 90 px (03ad reads at 43-88 px:
+#: reports/fingerspelling_l1_v3_silence_diagnosis.md).
+SELFIE_SIZE = (720, 1280)
+
+
+def selfie_camera(face_centre, face_width: float, distance: float, target: dict = SELFIE_TARGET,
+                  size=SELFIE_SIZE) -> dict:
+    """A perspective camera looking along -z (source units) whose image puts a face of ``face_width`` source units
+    centred at ``face_centre`` (source x, y, z) at the target's nose position and face width, from ``distance`` in
+    front of the face. Horizontal field of view follows from the face width; the camera is shifted, not turned."""
+    import math
+    width, height = size
+    half = face_width / (2. * target["face_width_over_width"] * distance)          # tan(hfov / 2)
+    focal_px = (width / 2.) / half
+    cx = face_centre[0] - (target["nose_x"] - 0.5) * width / focal_px * distance
+    cy = face_centre[1] + (target["nose_y"] - 0.5) * height / focal_px * distance
+    return dict(kind="phone-selfie perspective", width=width, height=height, lens_mm=18. / half,
+                hfov_deg=math.degrees(2 * math.atan(half)), focal_px=focal_px,
+                location_source=[float(cx), float(cy), float(face_centre[2] + distance)], distance=float(distance),
+                face_centre_source=[float(v) for v in face_centre], face_width_source=float(face_width), target=target)
+
+
+def project_selfie(points, camera: dict):
+    """(column, row) pixels of source points through :func:`selfie_camera` (pinhole, looking along -z)."""
+    import numpy as np
+    p = np.asarray(points, dtype=np.float64)
+    cx, cy, cz = camera["location_source"]
+    depth = cz - p[..., 2]
+    col = camera["width"] / 2. + (p[..., 0] - cx) / depth * camera["focal_px"]
+    row = camera["height"] / 2. - (p[..., 1] - cy) / depth * camera["focal_px"]
+    return np.stack((col, row), axis=-1)
+
+
+def add_selfie_camera(bundle: Path, camera: dict) -> str:
+    """Rewrite a render bundle with the selfie camera (the ``camera.selfie`` entry render_avatar's Blender side reads);
+    returns the new bundle's SHA-256."""
+    import numpy as np
+    with np.load(bundle, allow_pickle=False) as z:
+        arrays = {k: z[k] for k in z.files}
+    arrays["camera.selfie"] = np.array(json.dumps(camera, sort_keys=True))
+    bundle.unlink()
+    with bundle.open("xb") as stream:
+        np.savez(stream, **arrays)
+    return hashlib.sha256(bundle.read_bytes()).hexdigest()
+
 
 def _rig_bits():
     from render_avatar import INTAKE

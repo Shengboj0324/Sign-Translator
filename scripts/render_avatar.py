@@ -191,6 +191,17 @@ def render_inside_blender(bundle: Path, out_dir: Path, resolution: int, first_on
     camera_data.clip_start, camera_data.clip_end = 0.01, 1000.
     camera = bpy.data.objects.new("front", camera_data)
     camera.location = (float(x), -40., float(y))                    # in front of the signer (+z source)
+    if "camera.selfie" in archive.files:
+        # an optional phone-selfie perspective camera (scripts/fingerspelling_render.py SELFIE preset); absent from
+        # every other bundle, whose render is unchanged
+        selfie = json.loads(str(archive["camera.selfie"]))
+        camera_data.type = "PERSP"
+        camera_data.sensor_fit = "HORIZONTAL"
+        camera_data.sensor_width = 36.
+        camera_data.lens = float(selfie["lens_mm"])
+        cx, cy, cz = selfie["location_source"]
+        camera.location = (float(cx), -float(cz), float(cy))        # source (x, y, z) -> Blender (x, -z, y)
+        scene.render.resolution_x, scene.render.resolution_y = int(selfie["width"]), int(selfie["height"])
     camera.rotation_euler = (1.5707963267948966, 0.0, 0.0)          # look along +Y (Blender) = -z source
     scene.collection.objects.link(camera)
     scene.camera = camera
