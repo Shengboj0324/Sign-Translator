@@ -1,0 +1,87 @@
+{
+ "about": "L1 v3 style check (data only; no model): does the swapped extraction of the negatives carry the positives' tracking\nstyle? Spelling-hand presence and frame-to-frame jitter, as the extractor-match search measured them\n(``reports/fingerspelling_extractor_match_search.md``: on the same 0ba8 clips, presence 0.98 clean vs 0.49 swapped vs\n0.53 for the competition copy; jitter step 0.030 clean vs 0.082 swapped vs 0.083 copy).",
+ "match_search_same_positives": {
+  "jitter_clean": 0.03,
+  "jitter_copy": 0.083,
+  "jitter_swapped": 0.082,
+  "presence_clean": 0.98,
+  "presence_copy": 0.53,
+  "presence_swapped": 0.49
+ },
+ "negatives_clean": {
+  "clips": 400,
+  "jitter_clips": 390,
+  "jitter_median": 0.09613096266269612,
+  "presence_mean": 0.38398465295116835
+ },
+ "negatives_swapped": {
+  "clips": 400,
+  "jitter_clips": 337,
+  "jitter_median": 0.0893216616769611,
+  "presence_mean": 0.2574766699031407
+ },
+ "note": "no model is run; landmarks are summarised only (presence, jitter, visibility), never read; 42 TRAIN-SIDE signers (400 clean check clips)",
+ "paired": {
+  "clips": 400,
+  "jitter_pairs": 331,
+  "jitter_ratio_swapped_over_clean_median": 0.9446469907518565,
+  "positives_ratio_in_match_search": {
+   "jitter": 2.7333333333333334,
+   "presence": 0.5
+  },
+  "presence_ratio_swapped_over_clean_median": 0.7058823529411764
+ },
+ "positives_competition_train": {
+  "clips": 2000,
+  "jitter_clips": 1791,
+  "jitter_median": 0.08836761715401345,
+  "presence_mean": 0.5667331834508794
+ },
+ "reading": "42 train-side signers, 400 clips extracted clean for this check only, paired with their swapped training extraction. Swapped negatives' jitter 0.089 equals the positives' 0.088 (clean 0.096; paired ratio 0.94). Swapping lowers presence (paired ratio 0.71; positives 0.50 on 0ba8). Presence differs by content: clean 0.38, swapped 0.26, positives 0.57. Rest segments: the hand is visible on any frame in 13.5% of rest-end and 51.6% of rest-start segments (clean); swapped 8.8% and 41.6%. This is the basis of GF-rest's visible-hand definition and of the visible-hand rest negatives. It agrees with the gate signers' figures (reports/fingerspelling_l1_v3_style_check.json: 13.7% and 54.4% clean), which are kept as a disclosed earlier basis.",
+ "rest_and_visibility": {
+  "clean": {
+   "rest-end": {
+    "any_visible_share": 0.13533834586466165,
+    "items": 399,
+    "lex_visible_share": 0.010025062656641603,
+    "presence_mean": 0.043955125910013125
+   },
+   "rest-start": {
+    "any_visible_share": 0.5162907268170426,
+    "items": 399,
+    "lex_visible_share": 0.012531328320802004,
+    "presence_mean": 0.19929585869435493
+   },
+   "whole": {
+    "any_visible_share": 0.9975,
+    "items": 400,
+    "lex_visible_share": 0.7075,
+    "presence_mean": 0.38398465295116835
+   }
+  },
+  "swapped": {
+   "rest-end": {
+    "any_visible_share": 0.08771929824561403,
+    "items": 399,
+    "lex_visible_share": 0.002506265664160401,
+    "presence_mean": 0.024418188327962765
+   },
+   "rest-start": {
+    "any_visible_share": 0.41604010025062654,
+    "items": 399,
+    "lex_visible_share": 0.005012531328320802,
+    "presence_mean": 0.12327246688148943
+   },
+   "whole": {
+    "any_visible_share": 0.985,
+    "items": 400,
+    "lex_visible_share": 0.415,
+    "presence_mean": 0.2574766699031407
+   }
+  }
+ },
+ "sets": [
+  "aslc_train_check/clean",
+  "aslc_train/swap"
+ ]
+}

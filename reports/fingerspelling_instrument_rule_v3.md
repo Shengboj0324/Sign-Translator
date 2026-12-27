@@ -228,7 +228,13 @@ participant).
 would mostly repeat G3a (no hand).
 - **Evidence from the 42 train-side signers** (`reports/fingerspelling_l1_v3_style_check_trainside.json`; 400
   train-side clips extracted clean for this check only, paired with their swapped training extraction):
-  TRAINSIDE_REST_NUMBERS.
+
+  - **Clean:** the spelling hand is present on 4.4% of rest-end frames and 19.9% of rest-start frames. Only 13.5% of
+    rest-end and 51.6% of rest-start segments show the hand on any frame.
+  - **Swapped:** 8.8% and 41.6% of segments.
+  - **Lexical clips:** presence is 0.38 clean against 0.26 swapped (paired ratio 0.71). Jitter is 0.096 clean against
+    0.089 swapped; the positives are at 0.57 presence and 0.088 jitter.
+  - **Visible span:** 70.8% of clips pass the GF-lex-visible span rule clean (gate signers: 78.7%).
 - **Disclosed:** the definition was first drawn up from the gate signers' landmark presence (3% of rest-end and 18% of
   rest-start frames, clean). The train-side figures above replace that as its basis, and the definition is unchanged.
 - No model read either set.
