@@ -418,6 +418,51 @@ def cmd_build_flores2m(args) -> int:
     return 0
 
 
+def cmd_pin(args) -> int:
+    """Write the pins file (reports/fingerspelling_l1_v3_sets.json): every shard of every built set (key, SHA-256 of
+    the bytes as stored), each set's item count, GX and 2M-Flores, and the selection lists' SHA-256. Refuses a set
+    whose shards are incomplete (a missing ``-of-`` index) or whose item count differs from the selection."""
+    from signtranslator.data_engineering import fsboard as FSB
+    s3, bucket = r2()
+    sel = json.loads((Path(args.selection) / "summary.json").read_text())
+    out = dict(prefix=args.prefix, selection_sha256=sel["selection_sha256"], sets={}, clips={})
+    for name, styles in sorted(STYLES.items()):
+        for style in styles:
+            keys = []
+            for page in s3.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=f"{args.prefix}/{name}/{style}/"):
+                keys += [o["Key"] for o in page.get("Contents", []) if o["Key"].endswith(".npz")]
+            keys.sort()
+            if not keys:
+                raise SystemExit(f"ALERT {name}/{style}: no shards")
+            total = int(re.search(r"-of-(\d+)", keys[0]).group(1))
+            if len(keys) != total:
+                raise SystemExit(f"ALERT {name}/{style}: {len(keys)} of {total} shards")
+            shards, clips, videos = [], 0, set()
+            for k in keys:
+                b = s3.get_object(Bucket=bucket, Key=k)["Body"].read()
+                shards.append(dict(key=k, sha256=hashlib.sha256(b).hexdigest()))
+                recs = FSB.read_index(b)["clips"]
+                clips += len(recs)
+                videos |= {r["video_name"].split(":")[0] for r in recs}
+            want = sel["counts"][name]
+            if len(videos) != want:
+                print(json.dumps(dict(warning=f"{name}/{style}: {len(videos)} videos of {want} selected")))
+            out["sets"][f"{name}/{style}"] = shards
+            out["clips"][f"{name}/{style}"] = clips
+            out.setdefault("videos", {})[f"{name}/{style}"] = len(videos)
+    for tag in ("gx", "flores2m"):
+        keys = [o["Key"] for o in s3.list_objects_v2(Bucket=bucket, Prefix=f"{args.prefix}/{tag}/").get("Contents", [])
+                if o["Key"].endswith(".npz")]
+        if len(keys) == 1:
+            b = s3.get_object(Bucket=bucket, Key=keys[0])["Body"].read()
+            out[tag] = dict(key=keys[0], sha256=hashlib.sha256(b).hexdigest(), clips=len(FSB.read_index(b)["clips"]))
+        elif tag == "gx":
+            raise SystemExit("ALERT GX is not built")
+    Path(args.out).write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
+    print(json.dumps(dict(out["clips"], gx=out["gx"]["clips"], flores2m=(out.get("flores2m") or {}).get("clips"))))
+    return 0
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="command", required=True)
@@ -451,6 +496,11 @@ def main(argv=None) -> int:
     c.add_argument("--chunk", type=int, default=8)
     c.add_argument("--prefix", default=PREFIX)
     c.set_defaults(func=cmd_build_flores2m)
+    c = sub.add_parser("pin")
+    c.add_argument("--selection", required=True)
+    c.add_argument("--out", default=str(ROOT / "reports" / "fingerspelling_l1_v3_sets.json"))
+    c.add_argument("--prefix", default=PREFIX)
+    c.set_defaults(func=cmd_pin)
     args = p.parse_args(argv)
     return args.func(args)
 

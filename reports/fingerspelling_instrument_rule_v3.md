@@ -1,0 +1,262 @@
+# Instrument L1 v3 (fingerspelling letter reader): rule and read
+
+**Status: DRAFT** (not declared; nothing trained or read under it).
+- Written 2026-12-27, after v2's declared read failed (`training-runs/fingerspelling-l1-v2/runs/l1v2-a/validation/validation.json`,
+  SHA-256 `897320ac3b0c44ccf45c6ed6f751bb8aba225a9c51e5ada47c6e14139c333435`).
+- **Design:** `reports/fingerspelling_l1_v3_design.md`. The scope was approved by the coordinator on 2026-12-27.
+
+**Declaration.** The rule is declared by:
+1. changing the status line to `Status: DECLARED <date -u>`;
+2. filling the code pin below with `python scripts/fingerspelling_l1_v3.py code-digest`.
+
+The rule's SHA-256 is then passed to the job as `FSL3_DECLARED`. Every v3 command that starts, aligns, trains or reads
+checks three things:
+- the rule is declared;
+- its SHA-256 equals `--declared-sha`;
+- its code pin equals the digest of the files that run.
+
+`CODE_FILES` in `fingerspelling_l1_v3.py` covers:
+- the v3, v2 and v1 commands;
+- the v3 library, features, FSboard reader and model;
+- the v3 set builder and extractor;
+- the G0 video list;
+- the **set pins file** `reports/fingerspelling_l1_v3_sets.json`;
+- the **GX selection**;
+- the v3 and v2 configs.
+
+The pin therefore also fixes every negative and gate shard by SHA-256.
+
+**Separate from v1 and v2:**
+- Rule file `reports/fingerspelling_instrument_rule_v3.md`.
+- Prefix `training-runs/fingerspelling-l1-v3/`.
+- Command `scripts/fingerspelling_l1_v3.py`.
+- Job `runpod/fleet/fingerspelling_l1_v3.sh`.
+
+v2's rule, code and run stay frozen:
+- v3 imports v2's module for its shared readers and gates, and pins its bytes.
+- v2's declared rule cannot unlock a v3 command, because it pins other code. This is tested.
+
+Code digest: `<filled at declaration>`
+
+## 0. Scope: what v3 certifies, and what it cannot
+
+**Scope: a known-span letter reader for isolated and slow fingerspelling.** A v3 grade says:
+- a reader trained on real signers reads these letters off a span whose start and end are known (we render it);
+- it reads one letter on a hold;
+- it reads strings at 2.4–4.5 letters/s;
+- it emits nothing from the rest pose and the transitions at the span edges.
+
+**What v3 cannot claim:**
+- **Understanding inside running signing stays with the human raters.** v3 does not say that the avatar's
+  fingerspelling would be understood inside running signing.
+- It does not say that a span would be noticed as fingerspelling among lexical signs.
+- It does not say that natural-speed spelling (G5's median of about 10 letters/s) is read.
+- Open-signing false alarms (How2Sign c04) and natural-speed cross-domain reading (FLEURS, G5, 2M-Flores) are
+  **reported, never claimed**.
+
+## 1. Data and licences
+
+| Source | Use | Licence and house-rule basis | Where |
+|---|---|---|---|
+| 2023 competition landmarks (FSboard participants; Route A, v2's split files `v2-split-v2`, SHA-pinned) | Positives (full clips, crops, held letters); G1, G2, GI, G3, G4 test persons (the same as v2's) | CC BY 4.0, attribute Google; competition rules accepted; private R2 only, never published | `asl-fingerspelling-2023-v1/` |
+| **ASL Citizen** (Microsoft Research) | Training negatives from the **80% train-side signers**: 10,000 lexical clips plus their start and end rest segments. Gates GF-rest and GF-lex use the **20% held-out signers** | Licence: "non-commercial, non-revenue generating, research purposes". **House rule: allowed for recognition and instrument use: research-only, internal, private R2, weights never published.** The release audit already marks the instrument's weights as not publicly releasable | zip `asl-citizen-v1/ASL_Citizen.zip`; sets under `derived/l1v3-sets-v1/` |
+| How2Sign (CC BY-NC 4.0) | **c02:** 3,000 filtered sentences, training negatives. **c04:** 340 filtered sentences, **report only** (GF-open) | House rule (round-14 hygiene): train reads of components c02 and c04 only; never c00 or the validation/test signers | `how2sign-public/train_rgb_front_clips.zip` |
+| ASLLVD citation letters (inside ASLLRP DAI 2) | **GX** gate only (72 clips, 4 signers) | ASLLRP terms: research use only, no redistribution; no clip or word is ever published | `asllrp-dai2-v1/asllvd-citation/` |
+| WLASL v0.3 letter glosses | **GX** gate only (21 clips, 1 signer) | C-UDA 1.0, computational use only; private store | `wlasl-v0.3/zips/` |
+| FLEURS-ASL (CC BY-SA 4.0), G5 (ASLLRP) | **Report only.** Both were read by v2: disclosed | As v2 | v2's pins |
+| 2M-Flores-ASL (CC BY-SA 4.0) | **Report only:** 112 sentences with 236 spelled words plus 112 without, one interpreter | CC BY-SA 4.0; private store | `derived/l1v3-sets-v1/flores2m/` |
+
+**Kaggle `asl-signs` hook (not used in v3).** Google ISLR 2023 (PopSign recordings) would be the best-matched negatives:
+phone selfie capture, probably the competition's own swapped landmark style. v3 is built **without** it. To add it later:
+1. the owner accepts the competition's rules;
+2. the licence is read and recorded;
+3. the style is verified by the extractor-match method on the held PopSign game videos;
+4. the landmarks are packed as a set `asl_signs_train/swap` (names `<id>:whole:swap`) and pinned in the sets file;
+5. `asl_signs_train/swap` is added to `v3.negatives.train_sets` and a `neg_sign_*` share to `v3.mix`.
+
+That is a new config, digest and rule version (v3.1). It is not a change to a declared v3.
+
+### 1.1 Set selection (metadata only; `scripts/fingerspelling_l1_v3_sets.py select`)
+
+**Counts and SHAs:** `reports/fingerspelling_l1_v3_sets_selection.json`.
+**Lists:** private in R2 at `derived/l1v3-sets-v1/selection/`. They name research-only items.
+
+**ASL Citizen signers:**
+- Split 80/20 by SHA-256(`l1v3-aslc-signers-v1:` + participant).
+- **42 train-side and 10 gate signers.** No signer is on both sides (tested).
+
+**A clip is a lexical negative unless any of these holds** (`lexical_class`):
+- its ASL-LEX 2.0 record is a fingerspelled loan sign;
+- its base gloss (variant digit removed):
+  - is a single letter;
+  - holds `#`;
+  - starts with `FS`;
+  - is a number word;
+  - holds a digit;
+- it has no ASL-LEX record.
+
+**Letter-handshape report subset:** initialized signs and lexical class Name, from gate signers only, flagged and never
+trained on.
+
+**Draws:**
+- Training: 10,000 clips, at most 300 per signer.
+- Gate: 1,944 lexical clips (at most 250 per signer) and 400 letter-handshape clips.
+
+**Rest segments:**
+- The first and last 15 frames of each ASL Citizen clip (`rest-start`, `rest-end`).
+- Halved for clips under 30 frames; none under 4.
+
+**How2Sign:**
+- Sentences of the frozen fold plan's component that are in the realigned train csv.
+- Their English must pass `no_name_or_number`:
+  - no digit;
+  - no capitalised word after the first, except "I";
+  - no acronym;
+  - no title.
+- **c02:** 3,000 drawn from 23,456 candidates.
+- **c04:** all 340.
+
+### 1.2 Extraction styles (the tracking-style trap)
+
+The positives were made by legacy Holistic with **red and blue swapped**
+(`reports/fingerspelling_extractor_match_search.md`).
+
+**Swapped extraction:**
+- Every **training** negative is extracted with the same pipeline:
+  - `scripts/legacy_holistic_v3.py`, `swap_rb`;
+  - byte-identical to the match-search BGR runner on a real clip, all 553 points;
+  - `reports/fingerspelling_l1_v3_extractor_equivalence.json`, tested.
+- Tracking style therefore carries no class information.
+
+**Both styles:**
+- Every **gate** set (ASL Citizen gate signers, letter-handshape, How2Sign c04) is extracted **both** clean and swapped.
+- The style-pair gate bounds how much worse the clean style is.
+
+**Clean only:**
+- GX and 2M-Flores are clean, the grader's style.
+
+**Pinning:** every shard is pinned in `reports/fingerspelling_l1_v3_sets.json`. Each is checked by SHA-256 when it is
+loaded (`load_set`) and in preflight.
+
+## 2. Training (declared values; `configs/fingerspelling/l1_v3_draft.json`)
+
+**Model, features, optimiser, augmentation:** as v2.
+- **Model:** a conformer of dim 256 with 8 layers, under CTC.
+- **Features:** v2's features with the 12 Hz low-pass.
+- **Run:** 120 epochs, 5 h budget, seed 20261227.
+- **No-hand share:** v2's per-item no-hand probability (0.05) is replaced by the mix's no-hand share.
+
+**Forced alignment (`align`):**
+- **Checkpoint:** the frozen v2 checkpoint, l1v2-a epoch 116, SHA-256
+  `516d83b39456fe7c9f21021847af7d58cd803ce57d9c7a9fc5d98acba069b777`.
+- **What it aligns:** the known prompts of the **training** clips only, as the CTC Viterbi path (`forced_align`, tested
+  against brute force).
+- **Spans:** per token, its emission frames, its peak, and its neighbour-safe limits (midpoints between neighbouring
+  emissions).
+- **Filter:** only clips whose v2 greedy reading has CER ≤ 0.2 against the prompt are used for crops and holds.
+- **Storage:** written once to `training-runs/fingerspelling-l1-v3/alignment/<run>.json.gz`, bound to the cache by a
+  digest. Its SHA goes in the run manifest.
+
+**Items per epoch** (`epoch_plan`). The total is training clips / 0.55.
+
+| Share | Kind | Target |
+|---|---|---|
+| 55% | every full training clip once (augmented, v2's positive check) | its prompt |
+| 15% | crop: 1–6 letters of one word (single letter with p = 0.4), 3–10 frames of natural margin, never past a neighbour's limit | those letters |
+| 10% | held letter: the letter's segment with its peak frame held 0.4–1.2 s; per-frame hand noise of 0.005–0.03 hand units; hands dropped at the clip's own missing rate (keeps the tracking style) | that one letter |
+| 9% | ASL Citizen lexical clip (train-side signers, swapped) | empty |
+| 3% | How2Sign c02 sentence (swapped; a random 768-frame window when longer) | empty |
+| 5% | ASL Citizen rest segment (swapped) | empty |
+| 3% | a training clip with both hands removed | empty |
+
+**Loss:** CTC summed over the batch, divided by (target tokens + empty-target items).
+
+**Negative dev:** about 10% of the train-side ASL Citizen signers, by SHA-256(`l1v3-negdev-v1:` + signer). Their
+items are left out of training.
+
+**Checkpoint selection:**
+- Every 2 epochs the run records dev CER (v2's dev persons) and dev false alarms (letters per negative-dev item).
+- The selected epoch has the lowest dev CER among epochs with dev false alarms ≤ 0.2.
+- If none qualifies, it is the lowest false-alarm epoch (`select_checkpoint`, tested).
+
+## 3. Gates (all applied by `fingerspelling_l1_v3.gates_v3`; thresholds in `GATES_V3`, equal to this table)
+
+| Gate | Set | Measure | Bound |
+|---|---|---|---|
+| G1 | Route A test persons (as v2; **not fresh**: v2 read them), letters only | Student-t upper bound over per-person CER | ≤ 0.25 |
+| G2 | As v2 | letters with ≥ 50 occurrences and recall and precision ≥ 0.80 | ≥ 20 letters |
+| G0 | 0bea extractor transfer (as v2) | clips ≥ 50; gap upper bound ≤ 0.05; ours upper bound ≤ 0.30 | as v2 |
+| G3a / G3a′ | no hand / constant (as v2) | letters per clip | ≤ 0.5 (and CER ≥ 0.95) / ≤ 0.2 |
+| **G3b′ held letter** | each usable test clip: every frame replaced by the raw frame nearest the v2-aligned peak of its middle letter | letters per clip; share reading exactly that letter | ≤ 1.2 and ≥ 0.70, on ≥ 200 clips |
+| G3c | shuffled (as v2) | CER | ≥ 0.80 and ≥ chance − 0.10 |
+| G3e | distractor, raised distractor (as v2) | CER rise | ≤ 0.05 |
+| G3f | authored rest hand (as v2; never trained) | letters per clip | ≤ 0.5 |
+| **G3g′ frozen shape** | as v2 | **letters per clip** | **≤ 1.2** (a frozen shape is at most one letter) |
+| G4 / G4b | slow (≥ 1.25×, capped at 2×) / 2× fast (as v2) | CER rise | ≤ 0.10 (G4 on ≥ 100 clips) |
+| **GI isolated letters, in domain** | one letter per usable test clip (seeded), cropped with 3–10 frames of margin inside its limits | exactly that letter | Wilson 95% lower bound ≥ 0.80, on ≥ 200 crops |
+| **GX isolated letters, cross domain (fresh)** | ASLLVD 72 + WLASL 21 (`reports/fingerspelling_l1_v3_gx_selection.md`; selection committed before any GX video was opened); clean extraction; read whole | exactly that letter; exactly one letter emitted | **all 93 read**; Wilson lower bound ≥ 0.60 (66 of 93 or more); exactly one ≥ 0.85 |
+| **GF-rest (fresh)** | rest segments of the 10 held-out ASL Citizen signers' gate clips, **clean** | letters per segment | ≤ 0.1, on ≥ 1,000 segments |
+| **GF-lex (fresh)** | the 1,944 lexical gate clips, **clean** | letters per clip | ≤ 0.3, on ≥ 1,000 clips |
+| **Style pair** | GF-rest and GF-lex, clean minus swapped | letters per item | ≤ 0.1 for each |
+| Report | letter-handshape signs (both styles); How2Sign c04 (both styles: letters/s, share emitting); FLEURS and G5 (**seen by v2**); 2M-Flores (fresh, report); v2's `still` control | — | no verdict |
+
+**"Usable" test clips:** test clips whose v2 forced alignment exists and whose v2 reading has CER ≤ 0.2.
+- This is a **localisation filter**: it biases GI and G3b′ towards clips v2 reads well, and is disclosed.
+- The frozen v2 checkpoint only **locates** letters. It never reads a gate.
+
+**Fixed before any read:** every bound, minimum count and set. A missing input fails its gate.
+
+## 4. Order and once-only discipline
+
+**Train phase** (`runpod/fleet/fingerspelling_l1_v3.sh`), each step stopping the job on failure:
+1. rule declared and SHA equal, code digest equal;
+2. `fetch-split` (v2's split files, SHA-pinned);
+3. smoke on CPU and GPU: every item kind built, loss falls;
+4. start marker (write-once);
+5. `align` (write-once);
+6. `train` (write-once run prefix; manifest with rule SHA, code digest, split SHAs, alignment SHA, negative shards).
+
+**Validate phase:**
+1. `preflight` runs every metadata and SHA check:
+   - run checkpoint;
+   - frozen v2 checkpoint;
+   - every gate set's shards and item counts;
+   - GX against its committed selection (counts per study and letter);
+   - 2M-Flores;
+   - FLEURS and G5 pins and FLEURS reconciliation;
+   - the G0 manifest.
+2. Only then is the **once-only** `validation/started.json` written.
+3. The read follows.
+
+A second validate refuses.
+
+## 5. Cost
+
+One L40S at $1.09/h:
+- smoke 10 min;
+- align about 20 min;
+- train at most 5 h;
+- validate about 2 h.
+
+That is at most 8 h, or about **$8.7 at most** (expected $5–7). The set extraction ran on the Mac (free).
+
+## 6. Disclosures and doubts
+
+**Seen sets and data limits:**
+- **Test persons are v2's.** G1, G2 and G4 are not fresh. GI and G3b′ are new measures on the same persons.
+- **FLEURS and G5 were read by v2,** and v3 was designed knowing their failure modes. They are report only.
+- **GX is small** (93 clips, 5 signers, WLASL one signer with 21 letters). Its lower bound is wide: it confirms the
+  scope; it is not a precision estimate.
+
+**Unknown or risky data:**
+- **Signer overlap** across ASL Citizen, How2Sign, FLEURS, ASLLRP and the competition is unknown.
+- **How2Sign c02 negatives may contain unmarked fingerspelling,** despite the text filter. They make up a 3% share, and
+  c04 is report only.
+- **ASL Citizen rest segments** (15 frames at each end) may include sign onset or offset. They are still not
+  fingerspelling.
+
+**Implementation choices:**
+- **Held letters and crops come from v2's alignment.** Where v2 misaligns, a crop can hold part of a neighbouring
+  letter's handshape. The neighbour-safe limits keep every other token's *emission* out.
+- **GX's ASLLVD window** was amended before any video was opened: the held videos are per-sign clips, so each is read
+  whole.

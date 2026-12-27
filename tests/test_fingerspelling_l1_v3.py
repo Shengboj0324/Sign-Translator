@@ -1,6 +1,7 @@
 """L1 v3: extractor option, negative-set rules, synthetic positives, gates (DRAFT; v2 frozen)."""
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -51,3 +52,514 @@ def test_range_file_reads_a_zip_member():
     z = zipfile.ZipFile(rf)
     assert z.read("a/b.txt") == b"hello" * 1000 and z.read("c.bin") == bytes(range(256)) * 50
     assert all(e - s < 512 for s, e in calls)
+
+
+# ---- library: forced alignment, spans, crops, holds, mix, Wilson ------------------------------------------------------
+
+import itertools  # noqa: E402
+
+import torch  # noqa: E402
+
+from scripts import fingerspelling_l1 as L1  # noqa: E402
+from scripts import fingerspelling_l1_v2 as V2  # noqa: E402
+from scripts import fingerspelling_l1_v3 as V3  # noqa: E402
+from scripts import fingerspelling_l1_v3_sets as S3  # noqa: E402
+from signtranslator.data_engineering import fingerspelling_features as FF  # noqa: E402
+from signtranslator.data_engineering import fingerspelling_v3 as F3  # noqa: E402
+from signtranslator.data_engineering import fsboard as FSB  # noqa: E402
+from tests.test_fingerspelling_l1 import synthetic_clip  # noqa: E402
+
+
+def brute_force(lp, ids):
+    best = None
+    t_len, v = lp.shape
+    for path in itertools.product(range(v), repeat=t_len):
+        seq, prev = [], 0
+        for k in path:
+            if k != prev and k != 0:
+                seq.append(k)
+            prev = k
+        if seq == list(ids):
+            sc = sum(lp[t, k] for t, k in enumerate(path))
+            if best is None or sc > best:
+                best = sc
+    return best
+
+
+@pytest.mark.parametrize("seed,ids", [(0, [1, 2]), (1, [2, 2]), (2, [1, 3, 1]), (3, [3]), (4, [1, 1, 2])])
+def test_forced_alignment_is_the_best_path(seed, ids):
+    rng = np.random.default_rng(seed)
+    lp = np.log(rng.dirichlet(np.ones(4) * 0.5, size=7))
+    path = F3.forced_align(lp, ids)
+    states = path
+    # rebuild the label path from the token states (blank -> 0) and score it
+    labels = [0 if k < 0 else ids[k] for k in states]
+    score = sum(lp[t, k] for t, k in enumerate(labels))
+    assert score == pytest.approx(brute_force(lp, ids))
+    seq, prev_state = [], None
+    for k in states:
+        if k >= 0 and k != prev_state:
+            seq.append(ids[k])
+        prev_state = k
+    assert seq == ids                                    # every token emitted once, in order
+
+
+def test_forced_alignment_refuses_too_few_frames_and_handles_empty():
+    lp = np.log(np.full((2, 4), 0.25))
+    assert F3.forced_align(lp, [1, 1]) is None           # needs 3 frames (a blank between equal tokens)
+    assert F3.forced_align(lp, []) == [-1, -1]
+
+
+def test_token_spans_and_crop_windows_never_hold_a_neighbours_emission():
+    rng = np.random.default_rng(5)
+    for _ in range(50):
+        n = int(rng.integers(1, 6))
+        ids = [int(i) for i in rng.integers(1, 6, size=n)]
+        lp = np.log(rng.dirichlet(np.ones(7), size=40))
+        path = F3.forced_align(lp, ids)
+        spans = F3.token_spans(path, lp, ids)
+        for k, s in enumerate(spans):
+            assert s["lo"] <= s["first"] <= s["peak"] <= s["last"] <= s["hi"]
+            if k:
+                assert spans[k - 1]["hi"] < s["lo"]                       # limits are disjoint
+        i = int(rng.integers(n))
+        j = int(rng.integers(i, n))
+        a, b = F3.crop_window(spans, i, j, 10, 10)
+        emitted = {path[t] for t in range(a, b + 1) if path[t] >= 0}
+        assert emitted == set(range(i, j + 1))
+
+
+def test_pick_crop_stays_inside_one_word():
+    rng = np.random.default_rng(0)
+    text = "ab cdef 12 ghi"
+    runs = F3.word_runs(text)
+    assert runs == [(0, 2), (3, 7), (11, 14)]
+    singles = 0
+    for _ in range(500):
+        i, j = F3.pick_crop(text, rng, max_letters=6, p_single=0.4)
+        assert any(a <= i <= j < b for a, b in runs)
+        singles += i == j
+    assert 0.3 < singles / 500 < 0.6
+    assert F3.pick_crop("12 34", rng) is None
+
+
+def test_held_letter_layout_noise_and_drops():
+    rng = np.random.default_rng(0)
+    t = 30
+    pose = rng.normal(size=(t, 25, 3)).astype(np.float32)
+    left = np.full((t, 21, 3), np.nan, dtype=np.float32)
+    right = rng.normal(size=(t, 21, 3)).astype(np.float32) * 0.01 + 0.5
+    times = np.arange(t) / 30.
+    p, lft, r, tt = F3.held_letter(pose, left, right, times, 30., 0.1, 0.5, 0.8, 0.5, rng, noise_sd=0.02)
+    before = int(np.sum((times >= 0.1 - 1e-6) & (times <= 0.5 + 1e-6)))
+    after = int(np.sum((times > 0.5 + 1e-6) & (times <= 0.8 + 1e-6)))
+    assert len(p) == before + 15 + after and np.all(np.diff(tt) > 0)
+    held = r[before:before + 15]
+    assert not np.allclose(held[0], held[1])                                 # per-frame noise
+    assert np.allclose(np.nanmean(held, axis=0), right[15], atol=0.02)
+    _, _, r2, _ = F3.held_letter(pose, left, right, times, 30., 0.1, 0.5, 0.8, 0.5, rng, drop_p=1.0)
+    assert np.isnan(r2[before:before + 15]).all() and np.isfinite(r2[:before]).all()
+
+
+def test_crop_landmarks_window():
+    t = 20
+    a = np.arange(t, dtype=np.float32)[:, None, None] * np.ones((t, 3, 3), dtype=np.float32)
+    got = F3.crop_landmarks(a, a, a, np.arange(t) / 10., 10., 0.5, 1.0)
+    assert got[0][:, 0, 0].tolist() == [5, 6, 7, 8, 9, 10] and got[3][0] == 0
+    assert F3.crop_landmarks(a, a, a, None, 10., 0.5, 0.52) is None
+
+
+def test_epoch_plan_counts_and_determinism():
+    shares = dict(full=0.55, crop=0.15, held=0.10, neg_sign=0.09, neg_sign_h2s=0.03, neg_rest=0.05, no_hand=0.03)
+    pools = dict(crop=80, held=80, neg_sign=7, neg_sign_h2s=3, neg_rest=20, no_hand=100)
+    plan = F3.epoch_plan(100, pools, shares, np.random.default_rng(1))
+    total = 100 / 0.55
+    counts = {}
+    for k, i in plan:
+        counts[k] = counts.get(k, 0) + 1
+        assert 0 <= i < (100 if k == "full" else pools[k])
+    assert counts["full"] == 100
+    for k, s in shares.items():
+        if k != "full":
+            assert counts[k] == round(total * s)
+    assert sorted(i for k, i in plan if k == "full") == list(range(100))
+    assert plan == F3.epoch_plan(100, pools, shares, np.random.default_rng(1))
+    # a small pool is cycled through whole permutations, never one index far more often than another
+    neg = [i for k, i in plan if k == "neg_sign"]
+    assert max(neg.count(i) for i in range(7)) - min(neg.count(i) for i in range(7)) <= 1
+    assert "neg_rest" not in {k for k, _ in F3.epoch_plan(100, dict(pools, neg_rest=0), shares, np.random.default_rng(1))}
+    with pytest.raises(ValueError):
+        F3.epoch_plan(100, pools, dict(shares, full=0.5), np.random.default_rng(1))
+
+
+def test_wilson_bound_and_gx_threshold():
+    assert F3.wilson_lower(66, 93) >= 0.60 > F3.wilson_lower(65, 93)
+    assert F3.min_successes(93, 0.60) == 66
+    assert F3.wilson_lower(0, 0) == 0.0
+    # textbook value: 8 of 10 -> 0.4902
+    assert F3.wilson_lower(8, 10) == pytest.approx(0.4902, abs=1e-3)
+
+
+# ---- v3 command pieces ------------------------------------------------------------------------------------------------
+
+def test_kind_of_and_negdev():
+    assert V3.kind_of("123-APPLE:rest-start:swap") == "rest-start"
+    assert V3.kind_of("a:b:whole:clean") == "whole"
+    with pytest.raises(ValueError):
+        V3.kind_of("APPLE.mp4")
+    picks = [V3.negdev_participant(f"aslc:P{k}", "s:", 0.1) for k in range(2000)]
+    assert 0.07 < np.mean(picks) < 0.13
+    assert picks == [V3.negdev_participant(f"aslc:P{k}", "s:", 0.1) for k in range(2000)]
+
+
+def test_select_checkpoint_rule():
+    h = [dict(epoch=1, dev_cer=0.10, dev_false_alarm=0.5), dict(epoch=3, dev_cer=0.12, dev_false_alarm=0.1),
+         dict(epoch=5, dev_cer=0.11, dev_false_alarm=0.2), dict(step=9, loss=1.0)]
+    assert V3.select_checkpoint(h, 0.2) == 6                 # epoch index 5 -> checkpoint epoch-006
+    assert V3.select_checkpoint(h, 0.05) == 4                # none qualifies: the lowest false-alarm epoch
+    assert V3.select_checkpoint([], 0.2) is None
+
+
+def test_ctc_loss_v3_weighs_empty_targets_as_one_token():
+    lp = torch.log_softmax(torch.zeros(2, 5, 6), -1)
+    lens = torch.tensor([5, 5])
+    a = V3.ctc_loss_v3(lp, lens, [[], []])
+    one = V3.ctc_loss_v3(lp[:1], lens[:1], [[]])
+    assert float(a) == pytest.approx(float(one))              # mean per empty item, not a sum
+    mixed = V3.ctc_loss_v3(lp, lens, [[1, 2], []])
+    full = torch.nn.functional.ctc_loss(lp.transpose(0, 1), torch.tensor([1, 2]), lens, torch.tensor([2, 0]),
+                                        reduction="sum", zero_infinity=True)
+    assert float(mixed) == pytest.approx(float(full) / 3)
+
+
+def test_letter_reads():
+    r = V3.letter_reads(["a", "ab", "", "c", "b"], ["a", "a", "b", "c", "b"])
+    assert r["correct"] == 3 and r["clips"] == 5 and r["exactly_one_share"] == pytest.approx(0.6)
+    assert r["per_letter"]["a"] == dict(correct=1, clips=2)
+
+
+def good_v3():
+    letters = {c: dict(count=100, recall=0.9, precision=0.9) for c in "abcdefghijklmnopqrstuvwxyz"}
+    ctl = dict(no_hand=dict(cer=1.0, letters_per_clip=0.1), constant=dict(cer=1., letters_per_clip=0.0),
+               still=dict(cer=0.9, letters_per_clip=3.0), shuffled=dict(cer=1.1), distractor=dict(cer=0.11),
+               distractor_raised=dict(cer=0.12), rest_hand=dict(letters_per_clip=0.2),
+               frozen_shape=dict(letters_per_clip=1.0))
+    fa = lambda v: dict(clean=dict(items=1500, letters_per_item=v), swap=dict(items=1500, letters_per_item=v))  # noqa
+    return dict(letters_only=dict(person_t=dict(hi=0.15)), in_domain=dict(cer=0.10), per_letter=letters,
+                controls=ctl, chance_cer=1.0, slow_rate=dict(clips=200, cer=0.12, cer_unstretched_same_clips=0.10),
+                fast_rate=dict(cer=0.15), held_peak=dict(clips=500, letters_per_clip=1.0, correct_share=0.8),
+                gi=dict(clips=900, wilson_lower=0.85), gx=dict(clips=93, wilson_lower=0.65, exactly_one_share=0.9),
+                gf=dict(aslc_rest=fa(0.05), aslc_lex=fa(0.2)),
+                g0=dict(clips_in_bounds=120, gap_hi=0.03, cer_ours_hi=0.20))
+
+
+@pytest.mark.parametrize("path,value,gate", [
+    (("letters_only", "person_t", "hi"), 0.3, "G1"), (("controls", "no_hand", "letters_per_clip"), 0.6, "G3a"),
+    (("controls", "constant", "letters_per_clip"), 0.3, "G3a_constant"),
+    (("held_peak", "letters_per_clip"), 1.3, "G3b_held"), (("held_peak", "correct_share"), 0.69, "G3b_held"),
+    (("held_peak", "clips"), 199, "G3b_held"), (("controls", "shuffled", "cer"), 0.7, "G3c"),
+    (("controls", "distractor", "cer"), 0.2, "G3e"), (("controls", "rest_hand", "letters_per_clip"), 0.6, "G3f"),
+    (("controls", "frozen_shape", "letters_per_clip"), 1.3, "G3g_frozen"), (("fast_rate", "cer"), 0.25, "G4b"),
+    (("slow_rate", "cer"), 0.25, "G4"), (("slow_rate", "clips"), 99, "G4"),
+    (("gi", "wilson_lower"), 0.79, "GI"), (("gi", "clips"), 199, "GI"),
+    (("gx", "wilson_lower"), 0.59, "GX"), (("gx", "exactly_one_share"), 0.84, "GX"), (("gx", "clips"), 92, "GX"),
+    (("gf", "aslc_rest", "clean", "letters_per_item"), 0.11, "GF_rest"),
+    (("gf", "aslc_rest", "clean", "items"), 999, "GF_rest"),
+    (("gf", "aslc_lex", "clean", "letters_per_item"), 0.31, "GF_lex"),
+    (("gf", "aslc_lex", "swap", "letters_per_item"), 0.05, "style_pair"),
+    (("g0", "gap_hi"), 0.06, "G0"), (("g0", "cer_ours_hi"), 0.31, "G0"), (("g0", "clips_in_bounds"), 49, "G0")])
+def test_gates_v3_each_criterion(path, value, gate):
+    r = good_v3()
+    assert V3.gates_v3(r)["all_passed"], V3.gates_v3(r)["passed"]
+    node = r
+    for k in path[:-1]:
+        node = node[k]
+    node[path[-1]] = value
+    out = V3.gates_v3(r)
+    assert not out["passed"][gate] and not out["all_passed"]
+
+
+def test_gates_v3_missing_inputs_fail_and_reports_carry_no_verdict():
+    r = good_v3()
+    for k in ("gi", "gx", "gf", "g0", "held_peak"):
+        r[k] = None
+    out = V3.gates_v3(r)
+    for g in ("GI", "GX", "GF_rest", "GF_lex", "style_pair", "G0", "G3b_held"):
+        assert not out["passed"][g]
+    r = good_v3()
+    r["gf"]["aslc_lex"]["clean"]["letters_per_item"] = float("nan")
+    assert not V3.gates_v3(r)["passed"]["GF_lex"]
+    r = good_v3()
+    r["report_fleurs"] = dict(term_cer=0.9)
+    r["report_g5"] = dict(hi=0.9)
+    r["controls"]["still"]["letters_per_clip"] = 9.0                      # v2's still control: report only in v3
+    assert V3.gates_v3(r)["all_passed"]
+    assert not {"G5", "G5F"} & set(V3.gates_v3(r)["passed"])
+
+
+def test_g3_v3_bounds_are_the_design():
+    g = V3.GATES_V3
+    assert (g["g3b_held_max_letters"], g["g3g_frozen_max_letters"], g["gx_min_lower"], g["gi_min_lower"]) == (1.2, 1.2, 0.6, 0.8)
+    assert (g["gf_rest_max_letters"], g["gf_lex_max_letters"], g["style_pair_max_rise"]) == (0.1, 0.3, 0.1)
+
+
+# ---- declaration, separation, pins ------------------------------------------------------------------------------------
+
+def test_v3_needs_its_own_declared_rule(tmp_path):
+    assert V3.RULE_FILE != V2.RULE_FILE and V3.RUN_PREFIX != V2.RUN_PREFIX
+    with pytest.raises(SystemExit, match="missing|not declared"):
+        V3.declared_rule(tmp_path / "none.md")
+    rule = tmp_path / "r.md"
+    rule.write_text("Status: DRAFT\n")
+    with pytest.raises(SystemExit, match="not declared"):
+        V3.declared_rule(rule)
+    rule.write_text(f"Status: DECLARED\nCode digest: `{'0' * 64}`\n")
+    with pytest.raises(SystemExit, match="Code digest"):
+        V3.declared_rule(rule)
+    rule.write_text(f"Status: DECLARED\nCode digest: `{V3.code_digest()}`\n")
+    sha = hashlib.sha256(rule.read_bytes()).hexdigest()
+    assert V3.declared_rule(rule, sha) == sha
+    with pytest.raises(SystemExit, match="SHA-256"):
+        V3.declared_rule(rule, "f" * 64)
+    with pytest.raises(SystemExit):                       # v2's declared rule pins v2's code, not v3's
+        V3.declared_rule(V2.RULE_FILE)
+
+
+def test_code_files_exist_and_pin_v2_and_the_sets():
+    for f in V3.CODE_FILES:
+        assert (ROOT / f).exists(), f
+    for f in ("scripts/fingerspelling_l1_v2.py", "reports/fingerspelling_l1_v3_sets.json",
+              "reports/fingerspelling_l1_v3_gx_selection.json", "signtranslator/data_engineering/fingerspelling_v3.py"):
+        assert f in V3.CODE_FILES
+
+
+class Store:
+    def __init__(self, objects=None):
+        self.objects = dict(objects or {})
+
+    def exists(self, key):
+        return key in self.objects
+
+    def get(self, key):
+        return self.objects[key]
+
+    def list(self, prefix):
+        return [k for k in self.objects if k.startswith(prefix)]
+
+
+def test_load_set_checks_every_shard(tmp_path):
+    a, b = b"one", b"two"
+    man = dict(sets={"x/swap": [dict(key="k1", sha256=hashlib.sha256(a).hexdigest()),
+                                dict(key="k2", sha256=hashlib.sha256(b).hexdigest())]})
+    assert V3.load_set(Store(dict(k1=a, k2=b)), "x/swap", man) == [a, b]
+    with pytest.raises(SystemExit, match="pin"):
+        V3.load_set(Store(dict(k1=a, k2=b"tampered")), "x/swap", man)
+    with pytest.raises(SystemExit, match="not pinned"):
+        V3.load_set(Store(), "y/swap", man)
+
+
+def test_preflight_refuses_before_any_read():
+    run = f"{V3.RUN_PREFIX}/runs/r"
+    with pytest.raises(SystemExit, match="best.json"):
+        V3.preflight(Store(), {}, run)
+    objs = {f"{run}/best.json": json.dumps(dict(best_epoch=3)).encode()}
+    with pytest.raises(SystemExit, match="checkpoint"):
+        V3.preflight(Store(objs), {}, run)
+    objs[f"{run}/checkpoints/epoch-003.pt"] = b"x"
+    objs[V3.V2_CHECKPOINT_KEY] = b"not the v2 checkpoint"
+    with pytest.raises(SystemExit, match="v2 checkpoint"):
+        V3.preflight(Store(objs), {}, run)
+
+
+def test_validate_runs_preflight_before_the_once_only_marker(monkeypatch):
+    import argparse
+    written = []
+    monkeypatch.setattr(V3, "declared_rule", lambda **kw: "r" * 64)
+    monkeypatch.setattr(V3.V2, "localise", lambda cfg, split_dir: dict(route="A"))
+    monkeypatch.setattr(V3.L1, "load_config", lambda path: dict(data={}))
+    monkeypatch.setattr(V3, "check_run", lambda *a, **k: None)
+    monkeypatch.setattr(V3.L1, "r2_store", lambda: Store({f"{V3.RUN_PREFIX}/runs/r1/manifest.json": b"{}"}))
+    monkeypatch.setattr(V3.L1, "put_or_fail", lambda store, key, payload: written.append(key) or "written")
+
+    def refuse(*a, **k):
+        raise SystemExit("ALERT preflight: refused")
+    monkeypatch.setattr(V3, "preflight", refuse)
+    args = argparse.Namespace(config="c", run="r1", declared_sha="r" * 64, split_dir="s", device="cpu", out_dir="o")
+    with pytest.raises(SystemExit, match="preflight"):
+        V3.cmd_validate(args)
+    assert not written
+
+
+def test_validate_reads_once(monkeypatch):
+    import argparse
+    monkeypatch.setattr(V3, "declared_rule", lambda **kw: "r" * 64)
+    monkeypatch.setattr(V3.V2, "localise", lambda cfg, split_dir: {})
+    monkeypatch.setattr(V3.L1, "load_config", lambda path: dict(data={}))
+    monkeypatch.setattr(V3.L1, "r2_store", lambda: Store({f"{V3.RUN_PREFIX}/runs/r1/validation/started.json": b"{}"}))
+    args = argparse.Namespace(config="c", run="r1", declared_sha="r" * 64, split_dir="s", device="cpu", out_dir="o")
+    with pytest.raises(SystemExit, match="once"):
+        V3.cmd_validate(args)
+
+
+def test_preflight_checks_gx_against_the_committed_selection(monkeypatch, tmp_path):
+    clips = [synthetic_clip(k, 20, prompt="a", signer="s", study="asllvd", split="gate") for k in range(3)]
+    gx = FSB.pack_clips(clips, "l1v3gx-gate.arrow-00000-of-00001", "x")
+    run = f"{V3.RUN_PREFIX}/runs/r"
+    v2ck = b"v2"
+    monkeypatch.setattr(V3, "V2_CHECKPOINT_SHA256", hashlib.sha256(v2ck).hexdigest())
+    sets = dict(sets={}, gx=dict(key="gx", sha256=hashlib.sha256(gx).hexdigest()))
+    monkeypatch.setattr(V3, "sets_manifest", lambda path=None: sets)
+    objs = {f"{run}/best.json": json.dumps(dict(best_epoch=3)).encode(), f"{run}/checkpoints/epoch-003.pt": b"x",
+            V3.V2_CHECKPOINT_KEY: v2ck, "gx": gx}
+    with pytest.raises(SystemExit, match="committed selection"):
+        V3.preflight(Store(objs), {}, run)
+
+
+def test_job_order():
+    job = (ROOT / "runpod" / "fleet" / "fingerspelling_l1_v3.sh").read_text()
+    assert "reports/fingerspelling_instrument_rule_v3.md" in job and "fingerspelling_l1_v2.sh" not in job
+    assert job.index("fetch-split") < job.index("smoke --config") < job.index("start --config") \
+        < job.index("align --config") < job.index("train --config")
+    assert job.index("preflight --config") < job.index("validate --config")
+    assert job.index("code-digest") < job.index("fetch-split")
+
+
+# ---- the item mix end to end on synthetic corpora --------------------------------------------------------------------
+
+def v3_cfg():
+    return json.loads((ROOT / "configs" / "fingerspelling" / "l1_v3_draft.json").read_text())
+
+
+def synthetic_negatives(n=6):
+    clips = []
+    for k in range(n):
+        for kind in ("whole", "rest-start", "rest-end"):
+            c = synthetic_clip(100 + k, 40 if kind == "whole" else 15, prompt="", signer=f"P{k}", study="aslc")
+            c.video_name = f"{k}-SIGN:{kind}:swap"
+            clips.append(c)
+    return FSB.pack_clips(clips, "l1v3aslctrain-train.arrow-00000-of-00001", "x")
+
+
+def test_v3_items_build_every_kind_with_the_right_targets():
+    cfg = v3_cfg()
+    d = dict(max_frames=768, min_present_share=0.25, features="v2", joints=21, release_layout="refuse",
+             lowpass_hz=12.0)
+    clips = [synthetic_clip(k, 60, prompt=["abc de", "fgh", "ij k"][k % 3], signer=f"s{k}", study="aslfs2023")
+             for k in range(12)]
+    corpus = L1.Corpus([FSB.pack_clips(clips, "aslfs2023-train.arrow-00000-of-00001", "x")], {"train", "dev"}, d,
+                       fixed_split="train")
+    train = corpus.entries
+    alignment = {f"{e.shard}:{e.clip}": dict(spans=V3.uniform_spans(e.frames, len(e.ids)), frames=e.frames,
+                                             reading_cer=0.0) for e in train}
+    v3 = dict(cfg["v3"], negatives=dict(cfg["v3"]["negatives"], dev_fraction=0.0))
+    neg = V3.Negatives(dict(aslc_train=[synthetic_negatives()], h2s_train_c02=[synthetic_negatives(2)]), d, v3)
+    assert neg.counts() == dict(neg_sign=6, neg_sign_h2s=6, neg_rest=12, dev=0)
+    items = V3.V3Items(corpus, train, alignment, neg, cfg["augment"], v3, 0)
+    items.new_epoch(0, np.random.default_rng(0))
+    seen = {}
+    for k in range(len(items)):
+        kind, i = items.plan[k]
+        x, ids, flag = items[k]
+        assert x.shape[1] == FF.feature_dim_v2(21) and len(x) <= d["max_frames"]
+        text = "".join(V3.L1.encode_prompt(ch)[0] and ch for ch in "")
+        if kind in ("neg_sign", "neg_sign_h2s", "neg_rest", "no_hand"):
+            assert ids == []
+        elif kind == "held" and flag != L1.CHECK_LABEL_DROPPED:
+            assert len(ids) == 1
+        elif kind == "crop" and flag != L1.CHECK_LABEL_DROPPED:
+            prompt = train[items.aligned[i]].ids
+            assert 1 <= len(ids) <= 6 and any(prompt[a:a + len(ids)] == ids for a in range(len(prompt)))
+        seen[kind] = seen.get(kind, 0) + 1
+        del text
+    assert set(seen) == set(F3.KINDS)
+    assert seen["full"] == len(train)
+
+
+def test_negdev_items_leave_training():
+    cfg = v3_cfg()
+    d = dict(max_frames=768, min_present_share=0.25, features="v2", joints=21, release_layout="refuse")
+    v3 = dict(cfg["v3"], negatives=dict(cfg["v3"]["negatives"], dev_fraction=1.0))
+    neg = V3.Negatives(dict(aslc_train=[synthetic_negatives()], h2s_train_c02=[synthetic_negatives(2)]), d, v3)
+    assert neg.counts()["neg_sign"] == 0 and neg.counts()["neg_rest"] == 0 and neg.counts()["dev"] == 18
+    assert neg.counts()["neg_sign_h2s"] == 6                    # How2Sign is never in the negative dev set
+
+
+def test_held_peak_control_holds_the_middle_letter_peak():
+    d = dict(max_frames=768, min_present_share=0.25, features="v2", joints=21, release_layout="refuse")
+    clips = [synthetic_clip(0, 60, prompt="abc", signer="s", study="aslfs2023")]
+    corpus = L1.Corpus([FSB.pack_clips(clips, "aslfs2023-train.arrow-00000-of-00001", "x")], {"train"}, d,
+                       fixed_split="train")
+    e = corpus.entries[0]
+    spans = V3.uniform_spans(e.frames, 3)
+    x, letter = V3.held_peak_control(corpus, e, spans)
+    assert letter == "b" and len(x) == e.frames
+    sl = FF.feature_slices_v2(21)
+    assert np.allclose(x[:, sl["hand"]], x[0, sl["hand"]], atol=1e-5) and np.allclose(x[:, sl["hand_velocity"]], 0, atol=1e-5)
+
+
+# ---- set selection rules ---------------------------------------------------------------------------------------------
+
+def test_lexical_class_rules():
+    lex = {"A1": {"FingerspelledLoanSign.2.0": "0", "Initialized.2.0": "0", "LexicalClass": "Noun"},
+           "A2": {"FingerspelledLoanSign.2.0": "1", "Initialized.2.0": "0", "LexicalClass": "Noun"},
+           "A3": {"FingerspelledLoanSign.2.0": "0", "Initialized.2.0": "1", "LexicalClass": "Verb"},
+           "A4": {"FingerspelledLoanSign.2.0": "0", "Initialized.2.0": "0", "LexicalClass": "Name"}}
+    row = lambda g, c: {"Gloss": g, "ASL-LEX Code": c}  # noqa: E731
+    assert S3.lexical_class(row("APPLE", "A1"), lex) == "lexical"
+    assert S3.lexical_class(row("SOCCER2", "A1"), lex) == "lexical"          # a variant digit is not a number
+    assert S3.lexical_class(row("JOB", "A2"), lex) == "excluded"             # fingerspelled loan sign
+    assert S3.lexical_class(row("FAMILY", "A3"), lex) == "lettershape"       # initialized
+    assert S3.lexical_class(row("BOSTON", "A4"), lex) == "lettershape"       # a name
+    for g in ("A", "B1", "#JOB", "FSJOB", "TWO", "TWENTY1", "HUNDRED"):
+        assert S3.lexical_class(row(g, "A1"), lex) == "excluded", g
+    assert S3.lexical_class(row("APPLE", "missing"), lex) == "excluded"
+
+
+@pytest.mark.parametrize("text,ok", [("how are you today", True), ("I think it is fine", True),
+                                     ("we went to Boston", False), ("call the FBI", False), ("it costs 5 dollars", False),
+                                     ("ask dr. smith", False), ("Today is good", True), ("I'm here", True)])
+def test_no_name_or_number(text, ok):
+    assert S3.no_name_or_number(text) is ok
+
+
+def test_signer_split_and_rest_cuts():
+    picks = [S3.gate_participant(f"P{k}") for k in range(52)]
+    assert picks == [S3.gate_participant(f"P{k}") for k in range(52)] and 0 < sum(picks) < 52
+    h = np.zeros((40, 553, 3), dtype=np.float32)
+    t = np.arange(40) / 30.
+    cuts = S3.cut_rest(h, t)
+    assert [c[0] for c in cuts] == ["rest-start", "rest-end"] and all(len(c[1]) == 15 for c in cuts)
+    assert np.allclose(cuts[1][2], t[25:])
+    assert len(S3.cut_rest(h[:20], t[:20])[0][1]) == 10 and S3.cut_rest(h[:3], t[:3]) == []
+
+
+def test_select_keeps_gate_signers_out_of_training():
+    lex = {"A1": {"FingerspelledLoanSign.2.0": "0", "Initialized.2.0": "0", "LexicalClass": "Noun"}}
+    rows = [{"Participant ID": f"P{p}", "Video file": f"{p}-{k}.mp4", "Gloss": "APPLE", "ASL-LEX Code": "A1"}
+            for p in range(52) for k in range(5)]
+    h2s = [dict(SENTENCE_NAME=f"s{k}", SENTENCE="how are you") for k in range(10)]
+    comp = {f"s{k}": ("c02" if k < 6 else "c04" if k < 8 else "c00") for k in range(10)}
+    out = S3.select(rows, lex, h2s, comp)
+    train = {r["participant"] for r in out["sets"]["aslc_train"]}
+    gate = {r["participant"] for r in out["sets"]["aslc_gate"]}
+    assert train and gate and not train & gate
+    assert all(S3.gate_participant(p) for p in gate) and not any(S3.gate_participant(p) for p in train)
+    assert len(out["sets"]["h2s_train_c02"]) == 6 and len(out["sets"]["h2s_report_c04"]) == 2
+
+
+def test_flores2m_selection_from_glosses():
+    recs = [dict(sign=f"2m:dev/dev_{k}_0", source=dict(gloss=("NAME V-A-L-V-E here" if k < 3 else "no spelling here"),
+                                                        URL=f"u{k // 2}"), continuous=dict(seconds=10.))
+            for k in range(10)]
+    rows = S3.flores2m_select(dict(records=recs))
+    assert len(rows) == 6 and sum(1 for r in rows if r["terms"]) == 3
+    assert [r["terms"] for r in rows if r["terms"]][0] == ["valve"]
+
+
+def test_gx_records_follow_the_committed_rule():
+    asllvd = dict(records=[dict(gloss=dict(label=lab), source=dict(camera=cam), sign=f"s{k}", performer_sha256="p" * 64)
+                           for k, (lab, cam) in enumerate([("A", 1), ("B", 2), ("AB", 1), ("c", 1)])])
+    wlasl = dict(records=[dict(gloss=dict(label=lab), sign=f"w{k}", performer_sha256="q" * 64,
+                               source=dict(zip_key="z", member=f"m{k}")) for k, lab in enumerate(["a", "A", "ab"])])
+    rows = S3.gx_records(asllvd, wlasl)
+    assert [(r["study"], r["letter"]) for r in rows] == [("asllvd", "a"), ("wlasl", "a")]

@@ -362,8 +362,12 @@ class V3Items:
         if kind in ("full", "no_hand"):
             return self.train[i].frames
         if kind in ("crop", "held"):
+            # an estimate for batching (a crop never exceeds its clip; a hold adds at most held.seconds[1])
             e = self.train[self.aligned[i]]
-            return min(e.frames, 120) if kind == "crop" else min(e.frames, 60) + 36
+            per_token = e.frames / max(1, len(e.ids))
+            if kind == "crop":
+                return min(e.frames, int(self.v3["crop"]["max_letters"] * per_token) + 20)
+            return min(e.frames, int(3 * per_token) + 20) + int(self.v3["held"]["seconds"][1] * FF.TARGET_FPS) + 1
         name, e = self.negatives.items[kind][i]
         return min(e.frames, self.corpus.max_frames)
 
@@ -971,8 +975,9 @@ def cmd_validate(args) -> int:
     result["alignment_test"] = dict(clips=len(test), aligned=len(aligned["entries"]), usable=len(usable),
                                     unalignable=aligned["unalignable"], max_reading_cer=cap)
     result["gi"] = letter_reads(read_features(model, gi_x, args.device), gi_t)
-    hp = letter_reads(read_features(model, hp_x, args.device), hp_t)
-    hp_lo = [L1.letters_only(r) for r in read_features(model, hp_x, args.device)]
+    hp_r = read_features(model, hp_x, args.device)
+    hp = letter_reads(hp_r, hp_t)
+    hp_lo = [L1.letters_only(r) for r in hp_r]
     result["held_peak"] = dict(clips=hp["clips"], correct_share=hp["accuracy"],
                                letters_per_clip=float(np.mean([len(r) for r in hp_lo])) if hp_lo else None,
                                exactly_one_share=hp["exactly_one_share"])
