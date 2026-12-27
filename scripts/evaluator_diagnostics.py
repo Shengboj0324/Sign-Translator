@@ -33,8 +33,9 @@ private store only (``--store-key``), never to the repository.
 sentences x ``CONTROL_DRAWS`` (fixed below), the base form R is composed again from the stored word caches by the read's own engine
 (``meaning_pack_read.compose_at`` + finger filter E at the stored frames), then:
 - ``normal``: as composed (checked against the stored cores, windows, frames and six wrist readings);
-- ``reversed``: the same entries in reverse order at the same frame count; each sign keeps its clip and its core length (checked), only the
-  sequence (and so the bridges between neighbours) changes;
+- ``reversed``: the same material and the same frame plan with the sequence reversed: each sign keeps its clip, core window and core
+  frames, the joins keep their frame counts in mirrored order (checked); only the order (and so which signs each bridge joins) changes
+  (``compose_normal_and_reversed``);
 - ``hands_masked``: both hands channels held at the dataset's neutral pose (``sensitivity_ladder.neutral_fingers``: d2's identity decode of
   a blank clip, identity rotations), the body channel (arms, wrist rotations) and every other channel kept (checked).
 Each is read by v1: the hypothesis, own and deranged reference likelihood per token (the stored derangement). The blank's likelihood is the
@@ -103,6 +104,7 @@ CONTROLS = ("normal", "reversed", "hands_masked")
 SMOKE_DRAW, SMOKE_SENTENCES = 201, 3
 WRIST_TOLERANCE = 1e-6
 LIKELIHOOD_TOLERANCE = 1e-3
+MAX_EXCLUDED = .05               # a draw with more sentences failing the composition checks than this share stops (no read)
 SMOKE_MIN_IDENTICAL = .67        # the smoke: at least 2 of 3 normal hypotheses equal to the stored ones (batching may move a beam)
 BLANK_BATCH = 32
 
@@ -859,8 +861,43 @@ def same_wrist(a: dict, b: dict) -> float:
     return worst
 
 
+def compose_normal_and_reversed(b: dict, res: dict, states: dict, words, groups, frames: int, *, margin: float, sample_id: str):
+    """(normal state, its plan and windows, reversed state, its plan and windows), from one material.
+
+    Normal is ``meaning_pack_read.compose_at`` step for step (the read's engine: ``round15_stage2.plan_words``, ``cached_material``,
+    ``render_form`` sign-fitted at exactly ``frames``). Reversed takes the SAME material and the SAME frame plan and only reverses the
+    sequence: the pieces in reverse order (``parts_from_pieces``: each word keeps its clip and core window; the lead becomes the last word's
+    approach, the trail the first word's return), the plan's cores and gaps reversed, rendered by ``compositional.render`` as
+    ``render_form`` renders. Re-planning the reversed word list instead (as the first job did) re-apportions the leftover frames: the
+    sign-fitted plan's largest-remainder rounding breaks ties by position (``compositional_grammar.allocate``), so a few cores moved by one
+    frame; that was a timing change, not only an order change."""
+    from functools import partial
+    import round15_stage2 as r2
+    from round20_lib import cached_material
+    from signtranslator.generation.compositional import CORE_RULE, parts_from_pieces, render
+    from signtranslator.generation import timed_vocabulary as TVL
+    if any(g is not None for g in groups):
+        raise ValueError("a spelled word: the reversal control takes plain signs only")
+    planned = r2.plan_words(list(words), b["plan_model"], res["vocab"])
+    job = dict(mode="core_crossfade", words=list(words), generate=planned["generate"], targets=planned["targets"],
+               weights=planned["weights"], block="matched")
+    cores = partial(r2.sign_core, fractions=b["fractions"], margin=margin, tighten=False)
+    material = cached_material(job, states, cores=cores, rule=dict(CORE_RULE, margin=margin))
+    state, fp = r2.render_form(material, job, frames / TVL.FPS, b["model"], timing="sign-fitted", total_fit="pad", sample_id=sample_id)
+    if fp["frames"] != frames or len(state.timestamps) != frames:
+        raise SystemExit(f"composed {fp['frames']} frames, not the planned {frames}")
+    n = len(words)
+    rev_plan = dict(fp, cores=list(fp["cores"])[::-1], gaps=list(fp["gaps"])[::-1])
+    rev_parts = parts_from_pieces(material["pieces"], list(range(n))[::-1])
+    rev = render(rev_parts, rev_plan, sample_id=sample_id)
+    windows = [len(c.timestamps) for c in material["parts"]["cores"]]
+    return (state, dict(frames=fp["frames"], cores=[int(x) for x in fp["cores"]], gaps=[int(x) for x in fp["gaps"]], windows=windows),
+            rev, dict(frames=len(rev.timestamps), cores=[int(x) for x in rev_plan["cores"]], gaps=[int(x) for x in rev_plan["gaps"]],
+                      windows=[len(c.timestamps) for c in rev_parts["cores"]]))
+
+
 def compose_controls(b: dict, res: dict, states: dict, sentence: dict, index: int, plan: dict, tokenizer, stored: dict) -> tuple[dict, dict]:
-    """({control: state}, checks) for one sentence: normal as the read composed it, reversed, hands masked."""
+    """({control: state}, checks) for one sentence: normal as the read composed it, reversed (order only), hands masked."""
     import round15_compose_eval as CE
     import sensitivity_ladder as SL
     import stacked_read as S
@@ -869,9 +906,8 @@ def compose_controls(b: dict, res: dict, states: dict, sentence: dict, index: in
     margin = float(plan["base_options"][plan["base_options"].index("--core-margin") + 1])
     hz, order = plan["finger"]
     sid = f"round15-eval-{S.VARIANT}@predicted:{index}"
-    normal, fp = MPR.compose_at(b, res, states, x["words"], x["groups"], x["frames"], margin=margin, sample_id=sid)
+    normal, fp, rev, rp = compose_normal_and_reversed(b, res, states, x["words"], x["groups"], x["frames"], margin=margin, sample_id=sid)
     normal = finger_filter_state(normal, hz, order=order)
-    rev, rp = MPR.compose_at(b, res, states, list(x["words"])[::-1], list(x["groups"])[::-1], x["frames"], margin=margin, sample_id=sid)
     rev = finger_filter_state(rev, hz, order=order)
     masked = SL.neutral_fingers(normal, tokenizer)
     checks = dict(
@@ -879,7 +915,8 @@ def compose_controls(b: dict, res: dict, states: dict, sentence: dict, index: in
         normal_frames=fp["frames"] == stored["frames"] == x["frames"],
         normal_wrist_max_diff=same_wrist(CE.span_readings(normal), stored["wrist"]),
         reversed_frames=rp["frames"] == fp["frames"] and len(rev.timestamps) == len(normal.timestamps),
-        reversed_cores=rp["cores"] == fp["cores"][::-1], reversed_windows=rp["windows"] == fp["windows"][::-1],
+        reversed_cores=rp["cores"] == fp["cores"][::-1] and rp["gaps"] == fp["gaps"][::-1],
+        reversed_windows=rp["windows"] == fp["windows"][::-1],
         masked_kept=all(np.array_equal(masked.channels[n].values, normal.channels[n].values)
                         and np.array_equal(masked.channels[n].valid, normal.channels[n].valid)
                         for n in normal.channels if n not in ("left_hand", "right_hand")),
@@ -956,19 +993,33 @@ def run_controls_run(args) -> int:
     states = load_states(store, keys, needed)
     tokenizer = L.load_tokenizer(store)
     forms = {c: [] for c in CONTROLS}
-    checks, failures = [], []
+    subset, checks, failures, kept = list(idx), [], [], []
     for i in idx:
         stored = shard["rows"][i]["forms"]["R"]
-        made, ch = compose_controls(b, res, states, entries["sentences"][i], i, plan, tokenizer, stored)
+        try:
+            made, ch = compose_controls(b, res, states, entries["sentences"][i], i, plan, tokenizer, stored)
+        except ValueError as error:                        # a sentence the controls cannot be built for: excluded, recorded
+            failures.append(dict(index=i, id=entries["sentences"][i]["id"], failed=[f"not built: {error}"]))
+            continue
+        bad = check_failures(ch)
+        if bad:                                            # excluded from every control of this draw, recorded with its checks
+            failures.append(dict(index=i, id=entries["sentences"][i]["id"], failed=bad, checks=ch))
+            continue
         for c in CONTROLS:
             forms[c].append(made[c])
         checks.append(ch)
-        bad = check_failures(ch)
-        if bad:
-            failures.append(dict(index=i, failed=bad))
-    print(json.dumps(dict(draw=k, composed=len(idx), check_failures=len(failures))), flush=True)
-    if failures and not args.keep_going:
-        raise SystemExit(f"draw {k}: {len(failures)} sentences fail the composition checks (first: {failures[0]['failed']})")
+        kept.append(i)
+    print(json.dumps(dict(draw=k, composed=len(idx), excluded=len(failures), kept=len(kept))), flush=True)
+    for f in failures:
+        print(json.dumps(dict(draw=k, excluded=f["index"], failed=f["failed"])), flush=True)
+    if len(failures) > MAX_EXCLUDED * len(idx):
+        raise SystemExit(f"draw {k}: {len(failures)} of {len(idx)} sentences fail the composition checks, over the {MAX_EXCLUDED:.0%} the job "
+                         f"accepts (first: {failures[0]['failed']})")
+    if args.compose_only:
+        body = dict(kind=f"{PROBE}-compose-check", draw=k, subset=idx, kept=kept, excluded=failures, code_digest=code_digest())
+        write_once(Path(args.output_dir) / f"compose-check-draw{k}.json", body)
+        return 0
+    idx = kept
     records = MPR.load_records(store)
     if [r["id"] for r in records] != [s["id"] for s in entries["sentences"]]:
         raise SystemExit("the pinned sets are not the entry list's sentences")
@@ -991,8 +1042,9 @@ def run_controls_run(args) -> int:
     worst = float(max(r["normal_own_diff"] for r in rows))
     payload = dict(kind=f"{PROBE}-controls-draw", report_only=True, not_decided=NOT_DECIDED, draw=k, smoke=args.smoke, controls=list(CONTROLS),
                    entries_sha256=shard["entries_sha256"], plan_sha256=shard["plan_sha256"], caches={p: list(v) for p, v in keys.items()},
-                   subset=idx, rows=rows, reproduction=dict(hypotheses_identical=round(identical, 4), own_max_abs_diff=worst),
-                   check_failures=failures, code_digest=code_digest(), environment=environment())
+                   subset=subset,
+                   read=idx, rows=rows, reproduction=dict(hypotheses_identical=round(identical, 4), own_max_abs_diff=worst),
+                   excluded=failures, code_digest=code_digest(), environment=environment())
     out = Path(args.output_dir)
     write_once(out / f"controls-draw{k}.json", payload)
     print(json.dumps(dict(draw=k, sentences=len(rows), hypotheses_identical=round(identical, 3), own_max_abs_diff=round(worst, 6))), flush=True)
@@ -1042,9 +1094,12 @@ def controls_summary(shards: dict, records_by_index: dict, lexicon: dict, *, boo
     import modality_read as M
     from sentence_exposure_diagnostic import bleu_from_stats, bleu_stats
     draws = sorted(shards)
-    idx = shards[draws[0]]["subset"]
-    if any(shards[k]["subset"] != idx for k in draws):
-        raise SystemExit("the draws read other subsets")
+    if any(shards[k]["subset"] != shards[draws[0]]["subset"] for k in draws):
+        raise SystemExit("the draws were given other subsets")
+    read = [{r["index"] for r in shards[k]["rows"]} for k in draws]
+    idx = sorted(set.intersection(*read))              # a sentence excluded in any draw is left out of every draw (reported)
+    excluded = sorted(set(shards[draws[0]]["subset"]) - set(idx))
+    shards = {k: dict(shards[k], rows=[r for i in idx for r in shards[k]["rows"] if r["index"] == i]) for k in draws}
     videos = [records_by_index[i]["video"] for i in idx]
     texts = [records_by_index[i]["text"] for i in idx]
     draws_rs, w = M.resamples(len(draws), videos, boot)
@@ -1056,7 +1111,9 @@ def controls_summary(shards: dict, records_by_index: dict, lexicon: dict, *, boo
     units = []
     for t in texts:
         units.append([u for u in CW.classify(t, lexicon) if u["cls"] in CW.CONTENT_CLASSES])
-    out = dict(draws=draws, sentences=len(idx), videos=len(set(videos)), controls={})
+    out = dict(draws=draws, sentences=len(idx), videos=len(set(videos)), controls={},
+               excluded=dict(sentences=excluded, by_draw={str(k): [dict(index=f["index"], failed=f["failed"]) for f in shards[k].get("excluded", [])]
+                                                         for k in draws}))
     rec = {}
     for c in CONTROLS:
         hyps = [[r["forms"][c]["hypothesis"] for r in shards[k]["rows"]] for k in draws]
@@ -1147,7 +1204,8 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("controls-subset"); s.add_argument("--output-file"); s.set_defaults(fn=run_controls_subset)
     s = sub.add_parser("controls-run")
     s.add_argument("--draw", type=int); s.add_argument("--output-dir", required=True); s.add_argument("--smoke", action="store_true")
-    s.add_argument("--device", default="cuda"); s.add_argument("--limit", type=int); s.add_argument("--keep-going", action="store_true")
+    s.add_argument("--device", default="cuda"); s.add_argument("--limit", type=int)
+    s.add_argument("--compose-only", action="store_true", help="composition and its checks only (no v1): a local dry run")
     s.set_defaults(fn=run_controls_run)
     s = sub.add_parser("controls-blanks"); s.add_argument("--output-file", required=True); s.add_argument("--device", default="cuda")
     s.add_argument("--limit", type=int); s.set_defaults(fn=run_controls_blanks)
