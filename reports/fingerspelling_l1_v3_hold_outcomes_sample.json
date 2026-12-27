@@ -1,0 +1,13 @@
+{
+ "data": "competition TRAINING clips only: the first 2 cache shards, 1,180 usable clips (v2 reading CER <= 0.2); frozen v2 checkpoint l1v2-a epoch 116; no gate, dev or test data",
+ "rule": "hold the visible-hand frame nearest peak + 1 inside the letter's limits, at most 1 frame away (HOLD_MAX_DISTANCE_FRAMES); offsets in frames at 30 fps",
+ "letters": 28569,
+ "kept": 21903,
+ "kept_share": 0.7667,
+ "offset-1": 429,
+ "offset+0": 19959,
+ "offset+1": 1515,
+ "dropped_too_far": 3387,
+ "dropped_no_hand": 3279,
+ "note": "the full-training distribution is recomputed and stored by align (alignment file, hold_outcomes); this sample is for review before declaration"
+}
