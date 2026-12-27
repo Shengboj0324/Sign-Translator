@@ -1,6 +1,6 @@
 # Instrument L1 v3 (fingerspelling letter reader): rule and read
 
-**Status: DRAFT** (not declared; nothing trained or read under it).
+**Status: DECLARED 2026-12-27 12:57 UTC** (after an independent review and two re-checks; nothing trained or read under it before this line).
 - Written 2026-12-27, after v2's declared read failed (`training-runs/fingerspelling-l1-v2/runs/l1v2-a/validation/validation.json`,
   SHA-256 `897320ac3b0c44ccf45c6ed6f751bb8aba225a9c51e5ada47c6e14139c333435`).
 - **Design:** `reports/fingerspelling_l1_v3_design.md`. The scope was approved by the coordinator on 2026-12-27.
@@ -36,7 +36,7 @@ v2's rule, code and run stay frozen:
 - v3 imports v2's module for its shared readers and gates, and pins its bytes.
 - v2's declared rule cannot unlock a v3 command, because it pins other code. This is tested.
 
-Code digest: `<filled at declaration>`
+Code digest: `87044e09c5671e3ef582e66c97ceae96460d5040f16d53e306e4b0ab892925a5`
 
 ## 0. Scope: what v3 certifies, and what it cannot
 
@@ -59,7 +59,7 @@ Code digest: `<filled at declaration>`
 | Source | Use | Licence and house-rule basis | Where |
 |---|---|---|---|
 | 2023 competition landmarks (FSboard participants; Route A, v2's split files `v2-split-v2`, SHA-pinned) | Positives (full clips, crops, held letters); G1, G2, GI, G3, G4 test persons (the same as v2's) | CC BY 4.0, attribute Google; competition rules accepted; private R2 only, never published | `asl-fingerspelling-2023-v1/` |
-| **ASL Citizen** (Microsoft Research) | Training negatives from the **80% train-side signers**: 10,000 lexical clips plus their start and end rest segments. Gates GF-rest and GF-lex use the **20% held-out signers** | Licence: "non-commercial, non-revenue generating, research purposes". **House rule: allowed for recognition and instrument use: research-only, internal, private R2, weights never published.** The release audit already marks the instrument's weights as not publicly releasable | zip `asl-citizen-v1/ASL_Citizen.zip`; sets under `derived/l1v3-sets-v1/` |
+| **ASL Citizen** (Microsoft Research) | Training negatives from the **80% train-side signers**: 10,000 lexical clips plus their start and end rest segments, of which training keeps only the rest segments with the hand visible in the swapped extraction (counts in section 2). Gates GF-rest and GF-lex use the **20% held-out signers** | Licence: "non-commercial, non-revenue generating, research purposes". **House rule: allowed for recognition and instrument use: research-only, internal, private R2, weights never published.** The release audit already marks the instrument's weights as not publicly releasable | zip `asl-citizen-v1/ASL_Citizen.zip`; sets under `derived/l1v3-sets-v1/` |
 | How2Sign (CC BY-NC 4.0) | **c02:** 3,000 filtered sentences, training negatives. **c04:** 340 filtered sentences, **report only** (GF-open) | House rule (round-14 hygiene): train reads of components c02 and c04 only; never c00 or the validation/test signers | `how2sign-public/train_rgb_front_clips.zip` |
 | ASLLVD citation letters (inside ASLLRP DAI 2) | **GX** gate only (72 clips, 4 signers) | ASLLRP terms: research use only, no redistribution; no clip or word is ever published | `asllrp-dai2-v1/asllvd-citation/` |
 | WLASL v0.3 letter glosses | **GX** gate only (21 clips, 1 signer) | C-UDA 1.0, computational use only; private store | `wlasl-v0.3/zips/` |
