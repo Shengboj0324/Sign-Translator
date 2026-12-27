@@ -1,11 +1,8 @@
 # Lexical-miss read: rule
 
-**DRAFT: not yet declared.** Written 2026-12-27 (UTC) for independent review. Nothing has been launched, and no instrument has read any of this rule's sentences. Declaring it means:
-- replace this paragraph with a `**Declared YYYY-MM-DD HH:MM UTC**` line (read `date -u` first);
-- commit;
-- give the job the file's SHA-256 as `LM_DECLARED`.
+**Declared 2026-12-27 04:05 UTC** (after an independent review and two re-reviews; nothing launched and no instrument had read any of this rule's sentences before this line). The job is given this file's SHA-256 as `LM_DECLARED`.
 
-The job refuses a declared read unless the file passes `lexical_miss_read.check_declared` (no "draft" in its first 4,000 bytes; the SHA-256 the job is given).
+The job refuses a declared read unless the file passes `lexical_miss_read.check_declared` (its opening 4,000 bytes carry the declaration and no unfinished-status marker; the SHA-256 the job is given).
 
 Eval only: nothing trains. The only generation is the word cache of the 219 entries the stacked read's and the timed read's stored caches do not hold. It uses the official recipe at the same draws and seeds.
 

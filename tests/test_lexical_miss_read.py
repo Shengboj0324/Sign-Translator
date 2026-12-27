@@ -338,11 +338,17 @@ def test_content_word_recall_is_report_only_and_paired():
 
 # ---- the rule and the job --------------------------------------------------------------------------------------------------------
 
-def test_the_rule_is_a_draft_until_declared_and_names_the_codes_constants():
+def test_the_rule_is_declared_and_names_the_codes_constants(tmp_path):
     text = X.RULE.read_text()
-    assert "DRAFT" in text.upper()[:4000]
+    assert "DRAFT" not in text.upper()[:4000] and "**Declared 2026-12-27 04:05 UTC**" in text
+    sha = hashlib.sha256(X.RULE.read_bytes()).hexdigest()
+    assert X.check_declared(sha, rule=X.RULE) == sha                  # declared 2026-12-27 04:05 UTC
     with pytest.raises(SystemExit):
-        X.check_declared(hashlib.sha256(X.RULE.read_bytes()).hexdigest())
+        X.check_declared("0" * 64, rule=X.RULE)
+    draft = tmp_path / "rule.md"
+    draft.write_text("**DRAFT: not yet declared.**\n" + text)
+    with pytest.raises(SystemExit):
+        X.check_declared(hashlib.sha256(draft.read_bytes()).hexdigest(), rule=draft)
     for value in (X.SET_SHA, f"{X.SET_SENTENCES:,}", "−0.015", "−0.03", "−0.50", "−0.02", "10,000"):
         assert value in text, value
     assert f"at most {X.PER_VIDEO} per video" in text
