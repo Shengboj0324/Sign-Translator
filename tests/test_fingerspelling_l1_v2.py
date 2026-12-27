@@ -205,11 +205,30 @@ def test_split_pins(tmp_path):
         V2.check_split_dir(tmp_path, pins)
 
 
-def test_substring_distance_and_term_errors():
-    assert V2.substring_distance("kyoto", "xxkyotoyy") == 0
-    assert V2.substring_distance("kyoto", "xxkyxtoyy") == 1
-    assert V2.substring_distance("ab", "") == 2
-    assert V2.term_errors(["New York", "a", "AI"], "zznewyorkzzai") == (0, 9)       # one-letter terms are skipped
+def test_ordered_term_alignment():
+    assert V2.term_errors(["Anna", "Anna"], "ANNA") == (4, 8)                  # one reading credits one term only
+    assert V2.term_errors(["Kyoto", "Paris"], "xxkyotoyyparisz") == (0, 10)    # free gaps, start and end
+    assert V2.term_errors(["Paris", "Kyoto"], "kyotoparis")[0] >= 5            # order swap penalised
+    assert V2.term_errors(["New York", "a", "AI"], "zznewyorkzzai") == (0, 9)  # one-letter terms skipped
+    assert V2.term_errors(["kyoto"], "kyxto") == (1, 5) and V2.term_errors(["ab"], "") == (2, 2)
+    assert sum(V2.ordered_alignment(["anna", "anna"], "annaanna")) == 0
+
+
+def test_junk_padding_does_not_beat_chance():
+    """Long random readings: the term CER is no better than chance computed by the same scorer, so G5F (term CER
+    <= chance - 0.40) cannot pass on junk."""
+    rng = np.random.default_rng(0)
+    words = ["kyoto", "paris", "berlin", "lagos", "quito", "hanoi", "dakar", "oslo"]
+    sent, reads = [], []
+    for k in range(60):
+        sent.append(dict(terms=[words[k % 8], words[(k + 3) % 8]], seconds=5., signer=str(k % 2),
+                         document=f"d{k // 3}", id=f"s{k}"))
+        reads.append("".join(rng.choice(list("abcdefghijklmnopqrstuvwxyz"), size=150)))
+    out = V2.fleurs_scores(sent, reads, reps=50)
+    assert out["term_cer"] >= out["chance"] - 0.05
+    r = good_result()
+    r["fleurs"].update(hi=out["hi"], chance=out["chance"], letters=6000)
+    assert not V2.gates_v2(r, "A")["passed"]["G5F"]
 
 
 def test_chance_pairs_cross_documents_within_interpreter():
@@ -260,7 +279,7 @@ def good_result():
                rest_hand=dict(letters_per_clip=0.2), frozen_shape=dict(letters_share=0.1))
     return dict(letters_only=dict(hi=0.15), in_domain=dict(cer=0.10), per_letter=letters, controls=ctl, chance_cer=1.0,
                 slow_rate=dict(clips=200, cer=0.12, cer_unstretched_same_clips=0.10), fast_rate=dict(cer=0.15),
-                fleurs=dict(letters=6000, hi=0.30, chance=0.80, false_alarm_letters_per_s=0.05,
+                fleurs=dict(letters=6000, hi=0.30, chance=0.80, false_alarm_letters_per_s=0.05, reconciliation=dict(ok=True),
                             false_alarm_sentence_share=0.1, per_interpreter={"0": dict(term_cer=0.3, chance=0.8)}),
                 g5=dict(characters=4000, hi=0.25),
                 g0=dict(clips=200, gap_hi=0.03, cer_ours_hi=0.20, cer_ours=0.15, cer_source=0.14))
@@ -360,3 +379,68 @@ def test_parity_alignment_finds_the_offset_and_refuses_short_sources():
     out = V2.aligned_joint_error(ours, src)
     assert out["shift"] == 7 and max(out["joint_error"]) < 0.01
     assert V2.aligned_joint_error(ours, (p[:40], l[:40], r[:40], None, W, H)) is None
+
+
+def test_fleurs_reconciliation_is_exact():
+    counts = dict(sentences=3, negatives=1, terms_two_plus=2)
+    sent = [dict(terms=["kyoto"]), dict(terms=["paris", "a"]), dict(terms=[])]
+    assert V2.fleurs_reconcile(sent, ["", "", ""], counts)["ok"]
+    assert not V2.fleurs_reconcile(sent[:2], ["", ""], counts)["ok"]                 # a missing sentence
+    assert not V2.fleurs_reconcile(sent, ["", None, ""], counts)["ok"]              # an unread sentence
+    assert not V2.fleurs_reconcile(sent + [dict(terms=[])], [""] * 4, counts)["ok"]  # an extra one
+    assert V2.FLEURS_COUNTS == dict(sentences=1749, negatives=476, terms_two_plus=2818)
+    summary = json.loads((ROOT / "reports/fingerspelling_fleurs_gate_summary.json").read_text())
+    assert hashlib.sha256((ROOT / "reports/fingerspelling_fleurs_gate_summary.json").read_bytes()).hexdigest() == V2.FLEURS_SUMMARY_SHA256
+    assert (summary["sentences_packed"], summary["sentences_without_fs"], summary["terms_two_plus_letters"]) == (1749, 476, 2818)
+    r = good_result()
+    r["fleurs"]["reconciliation"] = dict(ok=False)
+    assert not V2.gates_v2(r, "A")["passed"]["G5F"]
+
+
+def test_post_augmentation_positive_check_stress():
+    """Low-visibility clips (hand on ~30% of frames) under maximal hand dropout, noise, speed-up and the distractor:
+    no example keeps a label on an input without the spelling hand; reverts and dropped labels are counted."""
+    clips = []
+    for k in range(12):
+        c = synthetic_clip(k, 60, prompt="abcd" if k % 2 else "xy", signer=f"s{k}", study="dmk_v3")
+        c.pose[:, 7, :2], c.pose[:, 8, :2] = (610 / W, 690 / H), (470 / W, 690 / H)
+        c.right[np.random.default_rng(k).random(60) > 0.3] = np.nan          # hand on ~30% of frames
+        c.left = np.full_like(c.left, np.nan)
+        clips.append(c)
+    shard = FSB.pack_clips(clips, "dmk_v3-train.arrow-00000-of-00001", "x")
+    d = dict(max_frames=768, min_present_share=0.25, features="v2", joints=21, release_layout="refuse",
+             person_keys="global")
+    corpus = L1.Corpus([shard], {"train", "dev"}, d)
+    assert corpus.entries
+    aug = dict(p=1.0, scale=[0.85, 1.15], rotate_degrees=12., shift=0.05, stretch=[0.45, 0.5], hand_drop_spans=8,
+               hand_drop_max_frames=20, jitter=0., hand_noise=0.05, second_hand_p=1.0, no_hand_negative_p=0.)
+    sl = FF.feature_slices_v2(21)
+    flags = []
+    for epoch in range(5):
+        data = L1.ClipDataset(corpus, corpus.entries, False, aug, epoch)
+        for k in range(len(data)):
+            x, ids, flag = data[k]
+            flags.append(flag)
+            hand_zero = not x[:, sl["hand"]].any()
+            present = x[:, sl["present"]][:, 0] > 0
+            if ids:
+                assert not hand_zero and present.sum() >= L1.ctc_min(ids) and present.mean() >= 0.25
+            if hand_zero:
+                assert ids == []
+    assert L1.CHECK_REVERTED in flags                                          # the check fired and reverted
+    counts = L1.collate([data[k] for k in range(len(data))])[3]
+    assert set(counts) == {"reverted", "label_dropped"}
+
+
+def test_positive_check_unit():
+    class C:
+        version, joints, min_present_share = "v2", 21, 0.25
+    sl = FF.feature_slices_v2(21)
+    x = np.zeros((20, FF.feature_dim_v2(21)), dtype=np.float32)
+    assert L1.positive_ok(x, [], C()) and not L1.positive_ok(x, [3, 4], C())
+    x[:5, sl["present"]] = 1                                                     # 5 of 20 = 0.25, >= ctc_min 2
+    assert L1.positive_ok(x, [3, 4], C())
+    assert not L1.positive_ok(x, [3, 4, 5, 6, 7, 8], C())                       # 5 < 6 frames
+    x[:5, sl["present"]] = 0
+    x[:4, sl["present"]] = 1                                                     # 0.2 < 0.25
+    assert not L1.positive_ok(x, [3, 4], C())

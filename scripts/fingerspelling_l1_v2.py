@@ -59,6 +59,10 @@ SPLIT_SHA256 = {
 }
 FLEURS_KEY = "acquisition/2026-10-17-v1/fleurs-asl-v1/derived/fingerspelling-gate-v1/sentences.npz"
 FLEURS_SHA256 = "614156047dea674391a3c58b72a94b93e3c82d8814bd2c0c8ea8e172e7cd0162"
+#: Exact counts of the FLEURS gate set, from its summary (reports/fingerspelling_fleurs_gate_summary.json, SHA-256
+#: 0128ebcdf3822ebb4dc21820aab035915a81dd31514e4dc0b599c4cb7fe4adb5): a read that does not reconcile to them gives no verdict (G5F fails).
+FLEURS_SUMMARY_SHA256 = "0128ebcdf3822ebb4dc21820aab035915a81dd31514e4dc0b599c4cb7fe4adb5"
+FLEURS_COUNTS = dict(sentences=1749, negatives=476, terms_two_plus=2818)
 G5_SHA256 = "85c311eb92d33ca2479bc25f5a3739a33382a864f1ed38b93f5a04ff37d677dd"
 #: The declared code path: the files whose bytes the rule's ``Code digest`` pins.
 CODE_FILES = ("scripts/fingerspelling_l1_v2.py", "scripts/fingerspelling_l1.py",
@@ -240,29 +244,65 @@ def letters_only(text: str) -> str:
     return "".join(c for c in str(text).lower() if "a" <= c <= "z")
 
 
-def substring_distance(term: str, reading: str) -> int:
-    """Minimum edit distance between ``term`` and any substring of ``reading`` (free start and end in the reading)."""
-    n, m = len(term), len(reading)
-    prev = np.zeros(m + 1, dtype=np.int64)              # row 0: empty term matches anywhere at cost 0
-    for i in range(1, n + 1):
-        cur = np.empty(m + 1, dtype=np.int64)
-        cur[0] = i
-        for j in range(1, m + 1):
-            cur[j] = min(prev[j - 1] + (term[i - 1] != reading[j - 1]), prev[j] + 1, cur[j - 1] + 1)
-        prev = cur
-    return int(prev.min())
+def ordered_alignment(terms, reading: str) -> list[int]:
+    """Per-term edit errors of an **ordered, non-overlapping** alignment of the terms (in their order) to the reading:
+    one DP over the terms in sequence, each term consuming its own span of the reading, spans in order and disjoint,
+    free gaps between spans and free start and end. A reading can therefore credit a term only once, and a term later
+    in the sentence only after an earlier one (so "anna" against [anna, anna] scores 0 + 4)."""
+    r = reading
+    m = len(r)
+    if not terms:
+        return []
+    mats, starts, pointers = [], [], []
+    prev_end = None
+    for k, t in enumerate(terms):
+        n = len(t)
+        if prev_end is None:
+            start = np.zeros(m + 1, dtype=np.int64)                  # free start
+            ptr = np.arange(m + 1)
+        else:                                                         # free gap: best end of the previous term <= j
+            start = np.minimum.accumulate(prev_end)
+            ptr = np.zeros(m + 1, dtype=np.int64)
+            best = 0
+            for j in range(m + 1):
+                if prev_end[j] < prev_end[best]:
+                    best = j
+                ptr[j] = best
+        M = np.empty((n + 1, m + 1), dtype=np.int64)
+        M[0] = start
+        for i in range(1, n + 1):
+            M[i, 0] = M[i - 1, 0] + 1
+            ti = t[i - 1]
+            for j in range(1, m + 1):
+                M[i, j] = min(M[i - 1, j - 1] + (ti != r[j - 1]), M[i - 1, j] + 1, M[i, j - 1] + 1)
+        mats.append(M)
+        starts.append(start)
+        pointers.append(ptr)
+        prev_end = M[n]
+    errs = [0] * len(terms)
+    j = int(np.argmin(prev_end))                                      # free end
+    for k in range(len(terms) - 1, -1, -1):
+        M, n = mats[k], len(terms[k])
+        i, jj = n, j
+        while i > 0:
+            if jj > 0 and M[i, jj] == M[i - 1, jj - 1] + (terms[k][i - 1] != r[jj - 1]):
+                i, jj = i - 1, jj - 1
+            elif M[i, jj] == M[i - 1, jj] + 1:
+                i -= 1
+            else:
+                jj -= 1
+        errs[k] = int(M[n, j] - M[0, jj])
+        j = int(pointers[k][jj])
+    return errs
 
 
 def term_errors(terms, reading: str) -> tuple[int, int]:
-    """(errors, letters) of a sentence's terms of 2+ letters against its reading."""
-    r = letters_only(reading)
-    errs = n = 0
-    for t in terms:
-        t = letters_only(t)
-        if len(t) >= 2:
-            errs += substring_distance(t, r)
-            n += len(t)
-    return errs, n
+    """(errors, letters) of a sentence's terms of 2+ letters (letters only, in order) against its letters-only reading,
+    by :func:`ordered_alignment`."""
+    ts = [letters_only(t) for t in terms]
+    ts = [t for t in ts if len(t) >= 2]
+    errs = ordered_alignment(ts, letters_only(reading))
+    return int(sum(errs)), int(sum(len(t) for t in ts))
 
 
 def chance_pairs(sentences: list[dict]) -> list[int]:
@@ -319,9 +359,22 @@ def fleurs_scores(sentences: list[dict], readings: list[str], reps: int = 2000, 
                 lo=float(np.percentile(boot, 2.5)) if rows else None,
                 chance=float(sum(r[3] for r in rows) / max(1, sum(r[4] for r in rows))),
                 sequence_cer=seq_e / max(1, seq_n), sentences_with_fs=len(fs), letters=int(lens.sum()),
+                terms_scored=int(sum(1 for k in fs for t in sentences[k]["terms"] if len(letters_only(t)) >= 2)),
                 false_alarm_letters_per_s=float(sum(emitted) / max(seconds, 1e-9)),
                 false_alarm_sentence_share=float(np.mean([n > 0 for n in emitted])) if emitted else None,
                 sentences_without_fs=len(nofs), per_interpreter=per)
+
+
+def fleurs_reconcile(sentences: list[dict], readings: list, counts: dict = FLEURS_COUNTS) -> dict:
+    """Exact reconciliation of a FLEURS read: every sentence read once, the negatives and the multi-letter terms all
+    present. Any shortfall or excess -> ``ok`` False (G5F then fails; no partial verdict)."""
+    got = dict(sentences=len(sentences), negatives=sum(1 for s in sentences if not s["terms"]),
+               terms_two_plus=sum(1 for s in sentences for t in s["terms"] if len(letters_only(t)) >= 2),
+               readings=sum(1 for r in readings if r is not None))
+    problems = {k: dict(expected=v, got=got[k]) for k, v in counts.items() if got[k] != v}
+    if got["readings"] != counts["sentences"]:
+        problems["readings"] = dict(expected=counts["sentences"], got=got["readings"])
+    return dict(ok=not problems, counts=got, problems=problems)
 
 
 def fleurs_sentences(corpus: L1.Corpus) -> list[dict]:
@@ -392,7 +445,8 @@ def gates_v2(result: dict, route: str, g: dict = GATES_V2) -> dict:
             and result["slow_rate"]["cer"] <= result["slow_rate"]["cer_unstretched_same_clips"] + g["g4_max_rise"]),
         G4b=result.get("fast_rate", {}).get("cer") is not None
         and result["fast_rate"]["cer"] <= base + g["g4b_max_rise"],
-        G5F=bool(f) and f.get("letters", 0) >= g["g5f_min_letters"] and f.get("hi") is not None
+        G5F=bool(f) and (f.get("reconciliation") or {}).get("ok") is True
+        and f.get("letters", 0) >= g["g5f_min_letters"] and f.get("hi") is not None
         and f["hi"] <= lo["hi"] + g["g5f_margin_over_g1"] and f["hi"] <= f["chance"] - g["g5f_below_chance"]
         and f["false_alarm_letters_per_s"] <= g["g5f_false_alarm_letters_per_s"]
         and f["false_alarm_sentence_share"] is not None
@@ -505,7 +559,8 @@ def cmd_validate(args) -> int:
         raise SystemExit("ALERT the FLEURS gate set differs from its pin")
     fl = L1.Corpus([fb], {"gate"}, d, fixed_split="gate", keep_all=True)
     sentences = fleurs_sentences(fl)
-    result["fleurs"] = fleurs_scores(sentences, read_all(model, fl, fl.entries, args.device))
+    readings = read_all(model, fl, fl.entries, args.device)
+    result["fleurs"] = dict(fleurs_scores(sentences, readings), reconciliation=fleurs_reconcile(sentences, readings))
     gb = store.get(L1.G5_KEY)
     if hashlib.sha256(gb).hexdigest() != G5_SHA256:
         raise SystemExit("ALERT the G5 set differs from its pin")

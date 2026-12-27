@@ -215,7 +215,7 @@ def test_no_hand_negatives_have_empty_targets_and_constant_input():
     corpus = L1.Corpus([released_shard()], {"train", "dev"}, dict(V2_DATA, release_layout="recover", joints=7))
     aug = dict(p=0., no_hand_negative_p=1.0)
     data = L1.ClipDataset(corpus, corpus.entries, False, aug, 0)
-    x, ids = data[0]
+    x, ids = data[0][:2]
     assert ids == [] and not x.any()
     data = L1.ClipDataset(corpus, corpus.entries, False, dict(p=0., no_hand_negative_p=0.), 0)
     assert data[0][1] == corpus.entries[0].ids
@@ -290,11 +290,11 @@ def test_route_b_draft_config_augmentation_runs_end_to_end():
     corpus = L1.Corpus([released_shard()], {"train", "dev"}, cfg["data"], stretch_max=cfg["augment"]["stretch"][1])
     data = L1.ClipDataset(corpus, corpus.entries, False, dict(cfg["augment"], second_hand_p=1.0), 3)
     for k in range(len(data)):
-        x, ids = data[k]
+        x, ids = data[k][:2]
         assert x.shape[1] == corpus.input_dim() == 33 and np.isfinite(x).all()
     torch.manual_seed(0)
     model = L1.build_model(cfg["smoke"]["model"], False, 768, corpus.input_dim())
-    x, lens, ids = L1.collate([data[k] for k in range(len(data))])
+    x, lens, ids = L1.collate([data[k] for k in range(len(data))])[:3]
     assert torch.isfinite(L1_ctc_loss(model, x, lens, ids))
 
 

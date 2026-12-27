@@ -273,6 +273,7 @@ class Corpus:
         self.entries: list[Entry] = []
         self.max_frames = data_cfg.get("max_frames", 768)
         self.keep_all = keep_all
+        self.min_present_share = float(data_cfg.get("min_present_share", 0.25))
         # v2 (DRAFT): "features": "v2" and the released-layout policy. v1 configs carry neither key and are unchanged.
         self.version = data_cfg.get("features", "v1")
         self.joints = int(data_cfg.get("joints", 21))
@@ -325,6 +326,10 @@ class Corpus:
                     continue
                 if max(rec["left_frames"], rec["right_frames"]) < min_present * rec["frames"]:
                     self.dropped["hand_scarce"] += 1
+                    continue
+                if self.version == "v2" and max(rec["left_frames"], rec["right_frames"]) * FF.TARGET_FPS / max(
+                        rec["fps"], 1e-9) < ctc_min(ids):
+                    self.dropped["hand_frames_below_target"] = self.dropped.get("hand_frames_below_target", 0) + 1
                     continue
             self.entries.append(Entry(s, i, split, who, rec["prompt"].lower(), ids, frames))
         if training_source and rules.route == "A":
@@ -536,25 +541,54 @@ class ClipDataset:
     def __getitem__(self, k):
         rng = np.random.default_rng((self.seed, self.epoch, k)) if self.aug is not None else None
         e = self.entries[k]
+        v2 = self.corpus.version == "v2"
         if rng is not None and rng.random() < self.aug.get("no_hand_negative_p", 0.):
             # v2 (G3a): the clip with both hands removed must read as nothing (an empty CTC target: all blank)
-            return self.corpus.features(e, use_z=self.use_z, control="no_hand", rng=rng), []
+            x = self.corpus.features(e, use_z=self.use_z, control="no_hand", rng=rng)
+            return (x, [], CHECK_OK) if v2 else (x, [])
         x = self.corpus.features(e, use_z=self.use_z, rng=rng, aug=self.aug)
-        if self.corpus.version == "v2" and len(x) < ctc_min(e.ids):
-            # v2: a speed-up that leaves too few frames for CTC falls back to the clip's own speed (the clip is kept;
-            # v1 instead dropped every clip infeasible at the fastest stretch)
-            x = self.corpus.features(e, use_z=self.use_z)
-        return x, e.ids
+        if not v2:
+            return x, e.ids
+        # v2 post-augmentation positive check: a labelled example must still show the spelling hand; otherwise the
+        # clean example is used, and if even that fails the label is dropped (never a label on a hand-free input)
+        if positive_ok(x, e.ids, self.corpus):
+            return x, e.ids, CHECK_OK
+        x = self.corpus.features(e, use_z=self.use_z)
+        if positive_ok(x, e.ids, self.corpus):
+            return x, e.ids, CHECK_REVERTED
+        return self.corpus.features(e, use_z=self.use_z, control="no_hand"), [], CHECK_LABEL_DROPPED
+
+
+#: v2's post-augmentation positive check (rule section 4). A labelled example must hold the spelling hand on at least
+#: the training presence floor (``data.min_present_share``, 0.25: the clip filter's own floor) of its frames AND on at
+#: least ``ctc_min_frames(target)`` frames: CTC needs one frame per emitted token plus one blank between equal
+#: neighbours, and a letter cannot be read off a frame without the hand.
+CHECK_OK, CHECK_REVERTED, CHECK_LABEL_DROPPED = 0, 1, 2
+
+
+def positive_ok(x: np.ndarray, ids, corpus) -> bool:
+    if not ids:
+        return True
+    sl = FF.feature_slices_v2(corpus.joints) if corpus.version == "v2" else FF.feature_slices(False)
+    present = x[:, sl["present"]][:, 0] > 0
+    return (len(x) >= ctc_min(ids) and present.sum() >= ctc_min(ids)
+            and present.mean() >= corpus.min_present_share)
 
 
 def collate(items):
+    """(features, lengths, targets) for 2-tuples; v2 items carry a third element (the positive-check outcome) and the
+    batch then also returns its counts (reverted, label dropped)."""
     import torch
-    lengths = [len(x) for x, _ in items]
+    lengths = [len(it[0]) for it in items]
     t = max(lengths)
     out = np.zeros((len(items), t, items[0][0].shape[1]), dtype=np.float32)
-    for b, (x, _) in enumerate(items):
-        out[b, :len(x)] = x
-    return torch.from_numpy(out), torch.tensor(lengths), [ids for _, ids in items]
+    for b, it in enumerate(items):
+        out[b, :len(it[0])] = it[0]
+    batch = (torch.from_numpy(out), torch.tensor(lengths), [it[1] for it in items])
+    if len(items[0]) > 2:
+        flags = [it[2] for it in items]
+        batch += (dict(reverted=flags.count(CHECK_REVERTED), label_dropped=flags.count(CHECK_LABEL_DROPPED)),)
+    return batch
 
 
 def loader(dataset, batches, workers: int):
@@ -824,13 +858,18 @@ def cmd_train(args) -> int:
     budget = tr["budget_hours"] * 3600
     started = time.time()
     step, best, history, infeasible, last_lr = 0, None, [], 0, None
+    checks = {}
     amp = device.startswith("cuda")
     for epoch in range(tr["epochs"]):
         data.epoch = epoch
         batches = make_batches(lengths, tr["frames_per_batch"], rng)
         model.train()
         frames = 0
-        for x, lens, ids in loader(data, batches, tr["workers"]):
+        for batch in loader(data, batches, tr["workers"]):
+            x, lens, ids = batch[0], batch[1], batch[2]
+            if len(batch) > 3:
+                for key, n in batch[3].items():
+                    checks[key] = checks.get(key, 0) + int(n)
             progress = max(step / max(1, total), (time.time() - started) / budget)
             last_lr = M.lr_at(step, progress, tr["warmup_steps"], tr["lr"])
             for g in opt.param_groups:
@@ -873,7 +912,7 @@ def cmd_train(args) -> int:
         if last:
             break
     (out / "metrics.jsonl").write_text("".join(json.dumps(h) + "\n" for h in history))
-    summary = dict(run=args.run, best_epoch=best[1] if best else None, steps=step, elapsed=time.time() - started,
+    summary = dict(run=args.run, positive_check=checks, best_epoch=best[1] if best else None, steps=step, elapsed=time.time() - started,
                    ctc_impossible_items=infeasible, final_lr=last_lr, peak_lr=tr["lr"], data_attribution=FSB.ATTRIBUTION)
     (out / "best.json").write_text(json.dumps(summary, indent=1))
     if store is not None:
@@ -927,7 +966,7 @@ def cmd_smoke(args) -> int:
     losses = []
     for step in range(sm["steps"]):
         model.train()
-        x, lens, ids = collate(items)
+        x, lens, ids = collate(items)[:3]
         loss = M.ctc_loss(model(x.to(args.device), lens.to(args.device)), lens.to(args.device), ids)
         opt.zero_grad()
         loss.backward()

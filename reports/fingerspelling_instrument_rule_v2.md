@@ -219,13 +219,27 @@ neither the training exclusions nor the test hash apply.
 
 **Scoring:**
 - **Letters only.** Digits, spaces and punctuation are dropped from both references and readings.
-- **Term CER:** each term of 2+ letters against the best-matching substring of the sentence's reading (free start and
-  end), summed over terms and divided by the terms' letters.
-- **Chance:** the same terms scored against the reading of another sentence by the **same interpreter** from a
-  **different document**. The pairing is deterministic: the next such sentence in (interpreter, document, id) order.
+- **Term CER, an ordered non-overlapping alignment** (owner-approved, replacing independent substring matching):
+  - The sentence's terms of 2+ letters, **in order**, are aligned to the letters-only reading by one DP.
+  - Each term consumes its own disjoint span; spans are in order; gaps between spans and the start and end are free.
+  - Per-term errors come from the alignment. A reading credits a term once: "anna" against [anna, anna] scores 4 of 8.
+  - A swapped order is penalised.
+  - Long junk readings score no better than chance computed by the same scorer (tested).
+- **Chance**, by the same ordered scorer: the same terms scored against the reading of another sentence by the **same
+  interpreter** from a **different document**. The pairing is deterministic: the next such sentence in (interpreter, document, id) order.
 - **Sequence CER** (report): the concatenated terms against all of the reading's letters.
 - **False alarms:** letters per second over the 476 sentences without fingerspelling, and the share of them with any
   letter.
+
+**Exact reconciliation.** `validate` gives a FLEURS verdict only if the read reconciles exactly to the gate set's
+pinned counts:
+- 1,749 sentences, each read once;
+- 476 without fingerspelling;
+- 2,818 terms of 2+ letters.
+
+The counts come from `reports/fingerspelling_fleurs_gate_summary.json`, SHA-256
+`0128ebcdf3822ebb4dc21820aab035915a81dd31514e4dc0b599c4cb7fe4adb5`. Any shortfall or excess fails G5F; there is no
+partial verdict.
 
 **Disclosure:** whether FLEURS's 5 interpreters overlap FSboard or competition signers is **unknown**. The datasets
 publish no identities, and none is inferred.
@@ -244,6 +258,21 @@ publish no identities, and none is inferred.
   - v1's similarity transform and hand-drop spans.
 - Conformer and CTC as v1.
 - Dev: L1's dev hash on the person. Checkpoint: the dev-best epoch.
+
+**Post-augmentation positive check** (owner-approved):
+- **The check:** after every augmentation (similarity transform, hand-drop spans, noise, speed, distractor), a labelled
+  example must still hold the spelling hand on:
+  - ≥ the training presence floor, `min_present_share` 0.25 (the clip filter's own floor), of its frames; **and**
+  - ≥ `ctc_min_frames(target)` frames. CTC needs one frame per emitted token plus a blank between equal neighbours,
+    and a letter cannot be read without the hand, so N = 1 hand frame per token.
+- **Otherwise** the clean example is used. If even that fails, the label is dropped and the hands removed: no label
+  ever sits on a hand-free input.
+- **Counting:** reverts and dropped labels are counted per batch and stored in the run's `best.json`
+  (`positive_check`).
+- **Pre-filter:** v2 drops clips whose index shows fewer hand frames than the target needs
+  (`hand_frames_below_target`).
+- **Test:** a stress test (hand on ~30% of frames, 8 drop spans of up to 20 frames, 2× speed, noise, distractor)
+  asserts zero labelled examples with all-zero hand features.
 
 **The word-crop stage is dropped from v2** (decision on should-fix 7). Its code is out of the training path; word cuts
 are G4c, report only.
@@ -268,6 +297,14 @@ As v1 §5, with these corrections:
 
 ## 6. Doubts
 
+- **Parity on the input features** (`reports/fingerspelling_l1_v2_parity_diagnosis.md`, data only).
+  - The feature gap is not small: about 45% of the letter-to-letter scale at the best offset.
+  - It is structural, with three sources:
+    - **detection sparsity:** the competition copies hold the hand on 55% of frames against our 90%;
+    - **per-frame jitter**, which DTW reduces by 40%;
+    - **wrist anchoring.**
+  - After a per-frame similarity fit, the handshapes agree to 0.038 per joint.
+  - G0 decides. Options (centroid centring) are listed there for a decision before declaration; none is adopted.
 - **The raw landmark comparison is report only.** On the same recordings, the competition landmarks differ from our
   extraction by a median 0.144 hand units (p90 0.41). Neither mirroring, a fixed canvas transform nor frame timing
   explains it.
@@ -293,7 +330,7 @@ Holistic 0.10.14 with display rotation).
 
 No video exists for the other 144 train signers or for the validation split. The 1.42 TB dataset is mostly landmark
 shards with face meshes. So Route C needs **FSboard's train videos from Google**: an owner request, and a message on
-the owner's behalf. With the public videos alone, it has 2 usable training signers, which is too few.
+the owner's behalf. The owner is considering that request (2026-12-27); nothing has been sent. With the public videos alone, it has 2 usable training signers, which is too few.
 
 **Cost if the train videos were obtained** (estimates):
 - **Size:** about 151k clips and 266 h. About 1.4 TB of video at the measured ~9.7 MB per clip.
