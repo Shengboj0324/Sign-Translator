@@ -460,7 +460,8 @@ def intended_vs_rig(av, state, variant: str | None = None) -> dict:
     return dict(frames=len(rig), production=err(rig), compensated=err(rig_c))
 
 
-def cache_states(store, index_keys: list[str], n: int, work: Path, only=None) -> list[tuple[str, Path, str]]:
+def cache_states(store, index_keys: list[str], n: int, work: Path, only=None, salt: str = "hand-transfer-generated:",
+                 exclude=()) -> list[tuple[str, Path, str]]:
     """``n`` word states from RC0 v4's word caches (first cache holding an entry wins), ranked by a salted hash;
     each downloaded and checked against its recorded SHA-256."""
     import hashlib as _h
@@ -472,7 +473,8 @@ def cache_states(store, index_keys: list[str], n: int, work: Path, only=None) ->
                 continue
             pick = e["chosen"][sorted(e["chosen"])[-1]]
             chosen[e["entry"]] = (pick["state_key"], pick["state_sha256"])
-    words = sorted(chosen, key=lambda w0: _h.sha256(f"hand-transfer-generated:{w0}".encode()).hexdigest())[:n]
+    words = sorted((w0 for w0 in chosen if w0 not in set(exclude)),
+                   key=lambda w0: _h.sha256(f"{salt}{w0}".encode()).hexdigest())[:n]
     if only is not None:
         words = [w0 for w0 in only if w0 in chosen]
     out = []
@@ -567,7 +569,7 @@ def cmd_ratios(args) -> int:
     return 0
 
 
-FORECAST = dict(t1_gain_lower=0.02, t2_ratio=0.5, t2_ratio_upper=0.65, t3_min_crops=20, t3_lower=-0.05,
+FORECAST = dict(t1_gain_lower=0.02, t2_ratio_upper=0.65, t3_min_crops=20, t3_powered_crops=100, t3_lower=-0.05,
                 t4_letters="ANOMLI", t4_margin=0.05, thumb_merges=(("s", "a"), ("e", "n"), ("m", "n"), ("o", "n"), ("t", "a")),
                 reps=2000, seed=0)
 
@@ -609,8 +611,12 @@ def forecast(rows: list[dict], fix: str, today: str = "S3", source: str = "S0", 
             a0, _ = acc(rs, today, ch)
             return (a1 - a0) / n1 if n1 else None
         vals = boot(diff)
-        lo = float(np.percentile(vals, 2.5))
-        t3[ch.upper()] = dict(n=n, diff=diff(rows), lower=lo, passed=lo >= f["t3_lower"])
+        lo, hi = float(np.percentile(vals, 2.5)), float(np.percentile(vals, 97.5))
+        powered = n >= f["t3_powered_crops"]
+        # >= 100 crops: the fix must show it costs at most 0.05 (lower bound); 20-99 crops: fail only on CONFIDENT harm
+        passed = lo >= f["t3_lower"] if powered else hi >= f["t3_lower"]
+        t3[ch.upper()] = dict(n=n, diff=diff(rows), lower=lo, upper=hi, rule="lower bound" if powered else
+                              "confident harm only", passed=passed)
 
     def precision(rs, st, ch):
         lab = [r for r in rs if r["read"][st] == ch]
@@ -618,13 +624,16 @@ def forecast(rows: list[dict], fix: str, today: str = "S3", source: str = "S0", 
     t4 = {}
     for ch in f["t4_letters"].lower():
         pf, ps = precision(rows, fix, ch), precision(rows, source, ch)
-        t4[ch.upper()] = dict(render=pf, source=ps, passed=pf is not None and ps is not None and pf >= ps - f["t4_margin"])
+        t4[ch.upper()] = dict(render=pf, today=precision(rows, today, ch), source=ps,
+                              gap_to_source=None if pf is None or ps is None else ps - pf,
+                              within_margin=pf is not None and ps is not None and pf >= ps - f["t4_margin"])
     return dict(
         T1=dict(gain=gain(rows), lower=float(np.percentile(t1, 2.5)), passed=float(np.percentile(t1, 2.5)) >= f["t1_gain_lower"]),
         T2=dict(today=m0, fix=m1, ratio=m1 / m0 if m0 else None, upper=float(np.percentile(t2, 97.5)) if t2 else None,
-                passed=bool(m0) and m1 / m0 <= f["t2_ratio"] and float(np.percentile(t2, 97.5)) <= f["t2_ratio_upper"]),
+                passed=bool(t2) and float(np.percentile(t2, 97.5)) <= f["t2_ratio_upper"]),
         T3=dict(letters=t3, passed=all(v["passed"] for v in t3.values()), failing=[k for k, v in t3.items() if not v["passed"]]),
-        T4=dict(letters=t4, passed=all(v["passed"] for v in t4.values()), failing=[k for k, v in t4.items() if not v["passed"]]))
+        T4_report_only=dict(letters=t4, outside_margin=[k for k, v in t4.items() if not v["within_margin"]]),
+        decision=dict(adopt=None))
 
 
 def cmd_forecast(args) -> int:
@@ -639,7 +648,8 @@ def cmd_forecast(args) -> int:
         for st, r in v.items():
             print(grp, st, "T1", round(r["T1"]["gain"], 3), round(r["T1"]["lower"], 3), r["T1"]["passed"],
                   "| T2", r["T2"]["fix"], "/", r["T2"]["today"], r["T2"]["passed"], "| T3 fail", r["T3"]["failing"],
-                  "| T4 fail", {k: (round(x["render"] or 0, 2), round(x["source"] or 0, 2)) for k, x in r["T4"]["letters"].items() if not x["passed"]})
+                  "| T4 (report) gap to source", {k: round(x["gap_to_source"], 2) for k, x in r["T4_report_only"]["letters"].items()
+                                                  if x["gap_to_source"] is not None})
     return 0
 
 

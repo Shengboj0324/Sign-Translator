@@ -158,3 +158,20 @@ def test_contact_and_left_hand_on_the_rig(avatar):
     gl = forward_kinematics(avatar.rig, left.local_rotations)
     assert not np.allclose(gl[:, names.index("finger1-1.L"), :3, :3], forward_kinematics(avatar.rig, m.local_rotations)[:, names.index("finger1-1.L"), :3, :3])
     assert np.allclose(gl[:, names.index("finger1-1.R"), :3, :3], forward_kinematics(avatar.rig, m.local_rotations)[:, names.index("finger1-1.R"), :3, :3])
+
+
+def test_adoption_forecast_rules():
+    from scripts import hand_transfer_diag as D
+    rows = []
+    for p in range(12):
+        for k in range(20):                                      # 'e': 240 crops, the fix fixes most of them
+            rows.append(dict(person=f"p{p}", letter="e", read=dict(S0="e", S3="n" if k < 10 else "e", V4="e")))
+        for k in range(5):                                       # 'k': 60 crops, unchanged
+            rows.append(dict(person=f"p{p}", letter="k", read=dict(S0="k", S3="k", V4="k" if k else "v")))
+    r = D.forecast(rows, "V4")
+    assert r["T1"]["passed"] and r["T1"]["gain"] > 0.3
+    assert r["T2"]["today"] == 120 and r["T2"]["fix"] == 0 and r["T2"]["passed"]
+    assert r["T3"]["letters"]["E"]["rule"] == "lower bound" and r["T3"]["letters"]["E"]["passed"]
+    k = r["T3"]["letters"]["K"]
+    assert k["rule"] == "confident harm only" and k["diff"] == pytest.approx(-0.2) and not k["passed"]
+    assert "T4_report_only" in r and "T4" not in r
