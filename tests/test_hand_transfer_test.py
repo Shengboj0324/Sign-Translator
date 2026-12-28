@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import hashlib
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -102,9 +104,25 @@ def test_declared_rule_refuses_a_draft(tmp_path):
         H.declared_rule(hashlib.sha256(draft.read_bytes()).hexdigest(), draft)
 
 
-def test_the_rule_is_declared_2026_12_28_1404():
-    sha = hashlib.sha256(H.RULE_FILE.read_bytes()).hexdigest()
-    H.declared_rule(sha)                                            # declared 2026-12-28 14:04 UTC
+#: The commit the declared run executed (the rule's declaration commit); the merge into main afterwards brought main's
+#: alphabet v3 (signtranslator/generation/fingerspelling.py, scripts/fingerspelling_render.py), so the live tree no
+#: longer hashes to the pinned digest, by design: the finished run cannot be repeated on changed code.
+DECLARED_COMMIT = "0addc30"
+
+
+def test_the_rule_is_declared_2026_12_28_1404(tmp_path):
+    import re
+    import subprocess
+    text = H.RULE_FILE.read_text()
+    assert "Status: DECLARED 2026-12-28 14:04 UTC" in text
+    assert hashlib.sha256(H.RULE_FILE.read_bytes()).hexdigest() == "406eabaa74ca804893cd6b92d0ef2f4c0b937d4c513bdd684d14808c05945b03"
+    pinned = re.search(r"Code digest:\s*`([0-9a-f]{64})`", text).group(1)
+    root = Path(H.ROOT)
+    for f in H.CODE_FILES:                                         # the code exactly as the declared run executed it
+        blob = subprocess.run(["git", "show", f"{DECLARED_COMMIT}:{f}"], cwd=root, capture_output=True, check=True).stdout
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / f).write_bytes(blob)
+    assert H.code_digest(tmp_path) == pinned
     with pytest.raises(SystemExit, match="differs"):
         H.declared_rule("0" * 64)
 
