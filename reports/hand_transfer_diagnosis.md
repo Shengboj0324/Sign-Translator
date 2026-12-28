@@ -140,3 +140,65 @@ improved first.
 
 **Cost:** Mac only, $0. Two arms of 300 clips at about 25 s per clip with 4 workers is about 4–5 hours. The FSboard
 add-on needs about 1,700 videos fetched (about 15 GB, streamed to private R2) and extracted, roughly 3 more hours.
+
+## Round 2 (same day): whole-thumb chain, proportions, spread-preserving knuckle arch
+
+**Reporting split.** Every number is reported twice:
+- **fit persons:** the 14 diagnostic persons the palm model and the bone ratios were fitted on. 12 of them gave 1,198
+  crops.
+- **non-fit persons:** the 60 rt-v1/rt-v2 development persons, 2,891 crops. They were never in any fit.
+
+**Bone ratios.** MediaPipe's median bone proportions (`reports/hand_transfer_bone_ratios.json`, fit persons) against
+the rig's:
+- the rig's finger proximal bones are much shorter (index 0.26 against 0.41; middle 0.33 against 0.45);
+- the rig's thumb metacarpal is shorter (0.27 against 0.39).
+
+**Variants** (`hand_transfer.compensate_hand`; results in `reports/hand_transfer_variants_*.json`; final code in
+`..._final.json`):
+
+| Variant | Accuracy, non-fit (today 0.781) | Accuracy, fit (today 0.724) | Thumb merges, non-fit (fit) | Letters losing > 0.05, non-fit | Precision A / N / O / M, non-fit |
+|---|---|---|---|---|---|
+| thumb base only | 0.829 | 0.794 | 5/56 (7/19) | A, K, T, Y | 0.96 / 0.94 / 0.77 / 0.83 |
+| V1 whole thumb chain | 0.831 | 0.782 | 9/56 (7/19) | K | 0.92 / 0.94 / 0.81 / 0.82 |
+| V2 V1 + positional fingers (MediaPipe lengths) | 0.822 | 0.782 | 9/56 (4/19) | A, K, Y | 0.97 / 0.91 / 0.80 / 0.72 |
+| **V4 V1 + knuckle arch, spread kept exactly** | **0.834** | **0.786** | **7/56 (7/19)** | **K −0.09 (33 crops)** | 0.94 / 0.94 / **0.80** / **0.82** |
+| V5 thumb base + arch | 0.834 | 0.789 | 4/56 (7/19) | A, K, T, Y | 0.96 / 0.95 / 0.77 / 0.83 |
+| V8 V4 at half blend | 0.819 | 0.763 | 26/56 | K | 0.88 / 0.89 / 0.73 / 0.71 |
+| V9 V4 with the rig's thumb lengths | 0.832 | 0.786 | 5/56 | A, K, Y | 0.95 / 0.94 / 0.76 / 0.80 |
+
+- **Preserving the knuckle spread** (a point on the metacarpal's reach sphere at the knuckle's own palm-frame x)
+  removed the U → V/W regression: U no longer drops.
+- **Positional fingers with MediaPipe lengths did not help** Y → I or E → O.
+- **E → O remains** the largest merge (32 non-fit, 24 fit).
+
+**Forecast against the proposed bounds** (dev):
+- **T1, accuracy gain:** passes, +0.053 non-fit and +0.063 fit.
+- **T2, thumb merges:** passes, at 7/56 against the bound of half.
+- **T3, no harm:** fails on non-fit K, −0.09 on 33 crops (3 crops), and passes on fit.
+- **T4, precision ≥ 0.85:** fails on O (0.80 non-fit, 0.68 fit, mostly E read as O) and on M (0.82 non-fit).
+
+**No variant meets the forecast**, so no declared-test rule draft is written.
+
+**Still open:**
+- E → O: E's fingertips rest on the thumb, O's meet it. A contact-aware fingertip/thumb target is the next variant.
+- K (3 crops).
+- D (0.3–0.5 in every variant).
+- Y → I.
+
+## Generated signing, 100 RC0 v4 word states (salted sample from candidate v4's word caches)
+
+| Group | Thumb tip, today (median / p90) | Thumb tip, V4 (median / p90) |
+|---|---|---|
+| RC0 v4 generated words (100) | 0.213 / 0.280 | 0.081 / 0.130 |
+| real development clips (40) | 0.168 / 0.218 | 0.019 / 0.055 |
+
+Generated words carry a larger thumb displacement than real clips, and V4 removes about 62% of it, against 89% on real
+clips.
+
+**Before/after renders** (V4 before the exact-spread change; product camera, 768 px): words "children", "later" and
+"guitar" in `renders/hand-transfer-dev/<word>/` (today, fix, side-by-side, INDEX.json each), with
+`renders/hand-transfer-dev/INDEX.json` and a dominant-hand contact sheet at
+`renders/hand-transfer-dev/contact-sheets/children-dominant-hand-today-vs-fix.png`.
+- The thumb sits lower and extends from the palm's side.
+- No mesh artefacts were seen.
+- **Only the dominant (right) hand is compensated:** the palm model is a right-hand model.

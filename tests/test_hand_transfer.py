@@ -80,3 +80,43 @@ def test_compensation_places_given_offsets_and_keeps_finger_directions(avatar):
         assert np.allclose(g0[:, i, :3, :3], g2[:, i, :3, :3], atol=1e-9)
     assert np.allclose(h2[:, 1], h0[:, 1]) and np.allclose(h2[:, 9], h0[:, 9])   # thumb base, middle knuckle fixed
     assert m2.options["palm_compensation"]["points"] == [5, 13, 17]
+
+
+def test_bone_ratios_on_a_scaled_hand():
+    rng = np.random.default_rng(4)
+    h = _hand(rng, 30)
+    r1 = HT.bone_ratios([h])
+    r2 = HT.bone_ratios([5. * h])
+    assert r1.shape == (20,) and np.allclose(r1, r2) and abs(r1[8] - 1.) < 1e-9          # bone 0->9 is the unit
+
+
+def test_compensate_hand_variants(avatar):
+    from signtranslator.avatar_render.motion_quality import forward_kinematics
+    from signtranslator.avatar_render.retarget import retarget_state
+    from signtranslator.generation import fingerspelling as fs
+    rng = np.random.default_rng(5)
+    model = HT.fit_palm_model([_hand(rng, 300)], alpha=1.)
+    ratios = HT.bone_ratios([_hand(rng, 50)])
+    state = fs.spell("SEAT").state
+    m = retarget_state(avatar.rig, avatar.binding, state, allow_inferred=True, face_units=avatar.face_units)
+    names = list(avatar.rig.bone_names)
+    g0 = forward_kinematics(avatar.rig, m.local_rotations)
+    with pytest.raises(ValueError):
+        HT.compensate_hand(avatar.rig, m, model, None, thumb="chain")
+    m1 = HT.compensate_hand(avatar.rig, m, model, ratios, thumb="chain", knuckles="yz")
+    g1 = forward_kinematics(avatar.rig, m1.local_rotations)
+    for bone in ("finger2-2.R", "finger3-1.R", "finger5-3.R"):                    # finger directions kept
+        i = names.index(bone)
+        assert np.allclose(g0[:, i, :3, :3], g1[:, i, :3, :3], atol=1e-9)
+    assert not np.allclose(g0[:, names.index("finger1-1.R"), :3, :3], g1[:, names.index("finger1-1.R"), :3, :3])
+    frame = m.canonical.world["RightHand"]
+    wrist = g0[:, names.index("wrist.R"), :3, 3]
+    x0 = np.einsum("tji,tj->ti", frame, g0[:, names.index("finger2-1.R"), :3, 3] - wrist)[:, 0]
+    x1 = np.einsum("tji,tj->ti", frame, g1[:, names.index("finger2-1.R"), :3, 3] - wrist)[:, 0]
+    y0 = np.einsum("tji,tj->ti", frame, g0[:, names.index("finger2-1.R"), :3, 3] - wrist)[:, 1]
+    y1 = np.einsum("tji,tj->ti", frame, g1[:, names.index("finger2-1.R"), :3, 3] - wrist)[:, 1]
+    assert np.abs(y1 - y0).max() > 1e-4                                         # the knuckle moved ...
+    assert np.abs(x1 - x0).max() < 1e-6                                         # ... but not sideways (spread kept)
+    m2 = HT.compensate_hand(avatar.rig, m, model, ratios, thumb=None, fingers=None, knuckles=None)
+    assert np.allclose(m2.local_rotations, m.local_rotations)                  # nothing requested: unchanged
+    assert m1.options["hand_compensation"]["knuckles"] == "yz"

@@ -74,6 +74,18 @@ def _avatar():
 
 
 PALM_MODEL_FILE = ROOT / "reports" / "hand_transfer_palm_model.json"
+RATIOS_FILE = ROOT / "reports" / "hand_transfer_bone_ratios.json"
+#: Whole-hand variants (hand_transfer.compensate_hand options).
+VARIANTS = {"V1": dict(thumb="chain"), "V2": dict(thumb="chain", fingers="position"),
+            "V3": dict(thumb="chain", fingers="position", knuckles="yz"), "V4": dict(thumb="chain", knuckles="yz"),
+            "V5": dict(thumb="base", knuckles="yz"), "V6": dict(thumb="base", fingers="position"),
+            "V8": dict(thumb="chain", knuckles="yz", blend=0.5), "V9": dict(thumb="chain", knuckles="yz", thumb_lengths="rig"),
+            "V10": dict(thumb="chain", knuckles="yz", blend=0.75), "V11": dict(thumb="chain", fingers="position", knuckles="yz",
+                                                                                blend=0.75)}
+
+
+def bone_ratios():
+    return np.asarray(json.loads(RATIOS_FILE.read_text())["ratios"])
 _MODEL = None
 
 
@@ -139,6 +151,20 @@ def stage_hands(job: dict) -> dict:
         out["S3n"] = placed(rig_hand(av, state, correction=False))
     if "S4" in stages:
         out["S4"] = placed(rig_hand(av, state, fix="model"))
+    vs = [v for v in stages if v in VARIANTS]
+    if vs:
+        from signtranslator.avatar_render import hand_transfer as HT
+        from signtranslator.avatar_render.collision import apply_correction
+        from signtranslator.avatar_render.motion_filter import FILTER_V1, fill_gaps, filter_state
+        from signtranslator.avatar_render.motion_quality import forward_kinematics
+        from signtranslator.avatar_render.retarget import retarget_state
+        filled, _ = fill_gaps(state)
+        base_motion = retarget_state(av.rig, av.binding, filter_state(filled, FILTER_V1), allow_inferred=True,
+                                     face_units=av.face_units)
+        for v in vs:
+            m = HT.compensate_hand(av.rig, base_motion, palm_model(), bone_ratios(), **VARIANTS[v])
+            m, _ = apply_correction(av.rig, av.field, m)
+            out[v] = placed(av.hand_points(forward_kinematics(av.rig, m.local_rotations), "Right"))
     if "S4t" in stages:
         out["S4t"] = placed(rig_hand(av, state, fix="thumb"))
     if "S4d" in stages:
@@ -204,6 +230,42 @@ def shape_error(a: np.ndarray, b: np.ndarray) -> dict:
     return {k: float(np.median(e[:, j])) for k, j in TIPS.items()} | dict(all=float(np.median(e)))
 
 
+def stage_stats(rows: list[dict]) -> dict:
+    per = {}
+    for ch in "abcdefghijklmnopqrstuvwxyz":
+        mine = [r for r in rows if r["letter"] == ch]
+        lab = [r for r in rows if r["read"] == ch]
+        per[ch.upper()] = dict(n=len(mine), acc=(sum(r["read"] == ch for r in mine) / len(mine)) if mine else None,
+                               labelled=len(lab), precision=(sum(r["letter"] == ch for r in lab) / len(lab)) if lab else None)
+    return dict(n=len(rows), accuracy=float(np.mean([r["read"] == r["letter"] for r in rows])), per_letter=per,
+                merges={f"{a}->{b}": sum(1 for r in rows if r["letter"] == a and r["read"] == b) for a, b in MERGES})
+
+
+def diag_entries(c, n: int):
+    """The fit persons' (14 diagnostic) eligible clips, rt-v2's rule, ranked by a salted hash."""
+    import hashlib as _h
+    import fingerspelling_l1 as L1
+    from signtranslator.data_engineering import fingerspelling_features as FF
+    persons = set(json.loads((ROOT / "reports" / "fingerspelling_render_transfer_persons_v2.json").read_text())["diagnostic"])
+    ranked = sorted((e for e in c.entries if e.split == "train" and e.signer in persons
+                     and len(L1.letters_only(e.prompt)) >= 3),
+                    key=lambda e: _h.sha256(f"hand-transfer-fit-eval:{e.shard}:{e.clip}".encode()).hexdigest())
+    out = []
+    for e in ranked:
+        rec = c.shards[e.shard].index["clips"][e.clip]
+        sec = (rec["frames"] - 1) / rec["fps"] if rec["fps"] else 0.
+        if not 1.5 <= sec <= 8.0:
+            continue
+        _, _, left, right = c.shards[e.shard].clip(e.clip)
+        hand = left if FF.dominant_slot_v2(np.asarray(left), np.asarray(right)) == "left" else right
+        if float(FF.present(np.asarray(hand)).mean()) < 0.85:
+            continue
+        out.append(e)
+        if len(out) >= n:
+            break
+    return out
+
+
 def cmd_run(args) -> int:
     import fingerspelling_l1 as L1
     import fingerspelling_l1_v3 as V3
@@ -217,11 +279,15 @@ def cmd_run(args) -> int:
     v2 = V3.load_v2_checkpoint(store, "cpu")
     rng = np.random.default_rng(SEED)
     crops, errors = [], collections.defaultdict(list)
-    for version in ("v1", "v2"):
-        T.configure(version)
-        sel = json.loads(T.SELECTION_FILE.read_text())["gate"][: args.clips]
+    for version in args.sets.split(","):
+        T.configure("v2" if version == "diag" else version)
         c, names, d = T.corpus(Path(args.split_dir))
-        entries = [T.find(c, names, i) for i in sel]
+        if version == "diag":
+            entries = diag_entries(c, args.clips)
+            sel = [dict(video_name=c.shards[e.shard].index["clips"][e.clip]["video_name"]) for e in entries]
+        else:
+            sel = json.loads(T.SELECTION_FILE.read_text())["gate"][: args.clips]
+            entries = [T.find(c, names, i) for i in sel]
         aligned = V3.align_entries(v2, c, entries, "cpu")["entries"]
         jobs, metas = [], []
         for item, e in zip(sel, entries):
@@ -261,14 +327,24 @@ def cmd_run(args) -> int:
                     xs[st] = FF.features_v2(*cr[:3], rec["width"], rec["height"], float(rec["fps"]), times=cr[3],
                                             lowpass_hz=d.get("lowpass_hz"))[0]
                 if len(xs) == len(stages):
-                    crops.append(dict(person=e.signer, letter=text[k], set=version, x=xs))
+                    crops.append(dict(person=e.signer, letter=text[k], set=version,
+                                      group="fit" if version == "diag" else "nonfit", x=xs))
         del c
         print(version, len(crops), flush=True)
     for st in stages:
         reads = V3.read_features(v3, [cr["x"][st] for cr in crops], "cpu")
         for cr, rd in zip(crops, reads):
             cr.setdefault("read", {})[st] = L1.letters_only(rd)
-    out = dict(clips_per_set=args.clips, crops=len(crops), persons=len({c0["person"] for c0 in crops}), stages={})
+    out = dict(clips_per_set=args.clips, sets=args.sets, crops=len(crops), persons=len({c0["person"] for c0 in crops}),
+               groups={g: dict(crops=sum(c0["group"] == g for c0 in crops),
+                               persons=len({c0["person"] for c0 in crops if c0["group"] == g})) for g in ("fit", "nonfit")},
+               stages={}, by_group={})
+    for grp in ("fit", "nonfit", "all"):
+        sub = [c0 for c0 in crops if grp == "all" or c0["group"] == grp]
+        if not sub:
+            continue
+        out["by_group"][grp] = {st: stage_stats([dict(letter=c0["letter"], read=c0["read"][st]) for c0 in sub])
+                                for st in stages}
     for st in stages:
         rows = [dict(letter=c0["letter"], read=c0["read"][st]) for c0 in crops]
         per = {}
@@ -338,7 +414,7 @@ def cmd_fit(args) -> int:
     return 0
 
 
-def intended_vs_rig(av, state) -> dict:
+def intended_vs_rig(av, state, variant: str | None = None) -> dict:
     """Per frame, the right hand the state's rotations describe on a MediaPipe-like palm (the palm model's predicted
     offsets, rig bone lengths) against the rig's production hand and the palm-compensated hand: 3D tip errors in
     wrist -> middle-MCP units (no reading)."""
@@ -350,7 +426,10 @@ def intended_vs_rig(av, state) -> dict:
     filtered = filter_state(filled, FILTER_V1)
     motion = retarget_state(av.rig, av.binding, filtered, allow_inferred=True, face_units=av.face_units)
     model = palm_model()
-    comp = HT.compensate_palm(av.rig, motion, model, points=(1,))     # the candidate: thumb base only
+    if variant is None:
+        comp = HT.compensate_palm(av.rig, motion, model, points=(1,))     # the first candidate: thumb base only
+    else:
+        comp = HT.compensate_hand(av.rig, motion, model, bone_ratios(), **VARIANTS[variant])
     rig = av.hand_points(forward_kinematics(av.rig, motion.local_rotations), "Right")
     rig_c = av.hand_points(forward_kinematics(av.rig, comp.local_rotations), "Right")
     _, _, rh = rest_landmarks(av.rig)
@@ -364,10 +443,12 @@ def intended_vs_rig(av, state) -> dict:
     hand[:, 9] = rig[:, 0] + frame[:, :, 1] * l09
     for k, pnt in enumerate(HT.TARGET_POINTS):
         hand[:, pnt] = rig[:, 0] + np.einsum("tij,tj->ti", frame, offs[:, k]) * l09
+    ratio = dict(zip(HT.BONES, bone_ratios())) if variant is not None else None
     for finger, chain in zip(("Thumb", "Index", "Middle", "Ring", "Pinky"), CHAINS):
         for seg, (a, b) in enumerate(zip(chain[:-1], chain[1:]), 1):
             j = f"RightHand{finger}{seg}"
-            hand[:, b] = hand[:, a] + (w[j] @ CANONICAL_REST[j]) * np.linalg.norm(rest[b] - rest[a])
+            length = ratio[(a, b)] * l09 if ratio else np.linalg.norm(rest[b] - rest[a])
+            hand[:, b] = hand[:, a] + (w[j] @ CANONICAL_REST[j]) * length
     unit = np.linalg.norm(hand[:, 9] - hand[:, 0], axis=-1)[:, None]
 
     def err(x):
@@ -377,17 +458,55 @@ def intended_vs_rig(av, state) -> dict:
     return dict(frames=len(rig), production=err(rig), compensated=err(rig_c))
 
 
+def cache_states(store, index_keys: list[str], n: int, work: Path, only=None) -> list[tuple[str, Path, str]]:
+    """``n`` word states from RC0 v4's word caches (first cache holding an entry wins), ranked by a salted hash;
+    each downloaded and checked against its recorded SHA-256."""
+    import hashlib as _h
+    chosen = {}
+    for key in index_keys:
+        idx = json.loads(store.get(key))
+        for e in idx["entries"]:
+            if e["entry"] in chosen or not e.get("chosen"):
+                continue
+            pick = e["chosen"][sorted(e["chosen"])[-1]]
+            chosen[e["entry"]] = (pick["state_key"], pick["state_sha256"])
+    words = sorted(chosen, key=lambda w0: _h.sha256(f"hand-transfer-generated:{w0}".encode()).hexdigest())[:n]
+    if only is not None:
+        words = [w0 for w0 in only if w0 in chosen]
+    out = []
+    work.mkdir(parents=True, exist_ok=True)
+    for w0 in words:
+        key, sha = chosen[w0]
+        blob = store.get(key)
+        if _h.sha256(blob).hexdigest() != sha:
+            raise SystemExit(f"ALERT {key}: SHA-256 differs from the cache index")
+        path = work / (_h.sha256(w0.encode()).hexdigest()[:16] + ".npz")
+        path.write_bytes(blob)
+        out.append((w0, path, sha))
+    return out
+
+
+RC0_V4_CACHES = ("acquisition/2026-10-17-v1/youtube-asl-v1/round20/phase-a/cache-w14b-r10/index.json",
+                 "acquisition/2026-10-17-v1/youtube-asl-v1/round20/phase-b/cache-w14b-gains-val1000-n16/index.json")
+
+
 def cmd_generated(args) -> int:
     """Generated RC0 v4 states (and, for scale, real development states) through intended_vs_rig."""
     import hashlib as _h
     import fingerspelling_render_transfer as T
     from signtranslator.pose.multichannel import MultichannelMotion
+    import fingerspelling_l1 as L1
     av, _ = _avatar()
     rows = {}
-    for path in sorted(Path(args.states).glob("*/candidate-v4/avatar.state.npz")):
-        sha = _h.sha256(path.read_bytes()).hexdigest()
-        state = MultichannelMotion.load(path, expected_sha256=sha)
-        rows[path.parent.parent.name] = dict(sha256=sha, **intended_vs_rig(av, state))
+    if args.words:
+        for word, path, sha in cache_states(L1.r2_store(), list(RC0_V4_CACHES), args.words, Path(args.work_dir)):
+            state = MultichannelMotion.load(path, expected_sha256=sha)
+            rows[word] = dict(sha256=sha, **intended_vs_rig(av, state, args.variant))
+    else:
+        for path in sorted(Path(args.states).glob("*/candidate-v4/avatar.state.npz")):
+            sha = _h.sha256(path.read_bytes()).hexdigest()
+            state = MultichannelMotion.load(path, expected_sha256=sha)
+            rows[path.parent.parent.name] = dict(sha256=sha, **intended_vs_rig(av, state, args.variant))
     real = []
     T.configure("v2")
     sel = json.loads(T.SELECTION_FILE.read_text())["gate"][: args.real]
@@ -397,18 +516,52 @@ def cmd_generated(args) -> int:
         rec, pose, left, right = c.shards[e.shard].clip(e.clip)
         times = c.shards[e.shard].times(e.clip)
         state, _ = T.source_state(rec, pose, left, right, times, "real")
-        real.append(intended_vs_rig(av, state))
+        real.append(intended_vs_rig(av, state, args.variant))
 
     def pool(rs, key, field):
         return float(np.median([r[key][field] for r in rs]))
     summary = {grp: {key: {f: pool(rs, key, f) for f in ("thumb", "index", "middle", "ring", "pinky", "thumb_tip_p90", "all")}
                      for key in ("production", "compensated")}
                for grp, rs in (("generated_rc0_v4", list(rows.values())), ("real_rt_v2_dev", real))}
-    out = dict(generated=rows, real_clips=len(real), summary=summary,
+    out = dict(generated=rows, real_clips=len(real), summary=summary, variant=args.variant or "thumb base (compensate_palm)",
+               source="RC0 v4 word caches (candidate_v4.json words.caches), salted sample" if args.words else "RC0 v4 demo states",
                note="3D tip error of the rig hand against the hand the state's rotations describe on a MediaPipe-like palm "
                     "(palm model offsets, rig bone lengths), wrist -> middle-MCP units; real clips are development (rt-v2)")
     Path(args.out).write_text(json.dumps(out, indent=1, default=float) + "\n")
     print(json.dumps(summary))
+    return 0
+
+
+def cmd_ratios(args) -> int:
+    """MediaPipe's median bone proportions on the fit (14 diagnostic) persons' present source-hand frames."""
+    import fingerspelling_render_transfer as T
+    from signtranslator.avatar_render import hand_transfer as HT
+    from signtranslator.data_engineering import fingerspelling_features as FF
+    persons = json.loads((ROOT / "reports" / "fingerspelling_render_transfer_persons_v2.json").read_text())["diagnostic"]
+    T.configure("v2")
+    c, names, d = T.corpus(Path(args.split_dir))
+    hands, count = [], collections.Counter()
+    for e in c.entries:
+        if e.split != "train" or e.signer not in persons or count[e.signer] >= args.per_person:
+            continue
+        rec, pose, left, right = c.shards[e.shard].clip(e.clip)
+        cc = FF.canonical_v2(np.asarray(pose), np.asarray(left), np.asarray(right), rec["width"], rec["height"])
+        raw = np.asarray(left if cc["slot"] == "left" else right)
+        present = np.isfinite(raw).all(axis=(1, 2))
+        if present.mean() < 0.85:
+            continue
+        try:
+            local, _, _ = T.source_hand(rec, pose, left, right)
+        except ValueError:
+            continue
+        hands.append(local[present])
+        count[e.signer] += 1
+    r = HT.bone_ratios(hands)
+    av, rig_r = _avatar()
+    RATIOS_FILE.write_text(json.dumps(dict(ratios=r.tolist(), bones=[list(b) for b in HT.BONES], rig_ratios=rig_r.tolist(),
+                                           persons=len(count), clips=len(hands), fit_on="the 14 diagnostic persons"),
+                                      indent=1) + "\n")
+    print(json.dumps(dict(ratios=np.round(r, 3).tolist(), rig=np.round(rig_r, 3).tolist())))
     return 0
 
 
@@ -421,13 +574,21 @@ def main(argv=None) -> int:
     c.add_argument("--clips", type=int, default=100)
     c.add_argument("--workers", type=int, default=4)
     c.add_argument("--stages", default="S0,S1,S2,S2t,S3,S3n,S3t")
+    c.add_argument("--sets", default="v1,v2")
     c.set_defaults(func=cmd_run)
     c = sub.add_parser("generated")
-    c.add_argument("--states", required=True)
+    c.add_argument("--states")
+    c.add_argument("--words", type=int, default=0)
+    c.add_argument("--work-dir")
+    c.add_argument("--variant")
     c.add_argument("--split-dir", required=True)
     c.add_argument("--real", type=int, default=40)
     c.add_argument("--out", required=True)
     c.set_defaults(func=cmd_generated)
+    c = sub.add_parser("ratios")
+    c.add_argument("--split-dir", required=True)
+    c.add_argument("--per-person", type=int, default=40)
+    c.set_defaults(func=cmd_ratios)
     c = sub.add_parser("fit")
     c.add_argument("--split-dir", required=True)
     c.add_argument("--per-person", type=int, default=40)

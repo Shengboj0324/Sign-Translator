@@ -168,3 +168,162 @@ def compensate_palm(rig, retargeted, model: PalmModel, side: str = "Right", offs
 
 __all__ = ["PalmModel", "fit_palm_model", "compensate_palm", "features_from_points", "features_from_canonical",
            "targets_from_points", "palm_frame", "VERSION"]
+
+
+# ---- whole-hand variant: thumb chain, positional fingers, spacing-preserving knuckle arch --------------------------
+
+#: The 20 hand bones (MediaPipe point pairs), in chain order.
+BONES = ((0, 1), (1, 2), (2, 3), (3, 4), (0, 5), (5, 6), (6, 7), (7, 8), (0, 9), (9, 10), (10, 11), (11, 12),
+         (0, 13), (13, 14), (14, 15), (15, 16), (0, 17), (17, 18), (18, 19), (19, 20))
+FINGERS = ("Thumb", "Index", "Middle", "Ring", "Pinky")
+CHAIN_POINTS = ((1, 2, 3, 4), (5, 6, 7, 8), (9, 10, 11, 12), (13, 14, 15, 16), (17, 18, 19, 20))
+METACARPAL = {"Index": "metacarpal1", "Middle": "metacarpal2", "Ring": "metacarpal3", "Pinky": "metacarpal4"}
+
+
+def bone_ratios(hands: list[np.ndarray]) -> np.ndarray:
+    """(20,) median bone length / wrist -> middle-MCP length over every valid frame (MediaPipe's proportions)."""
+    rows = []
+    for h in hands:
+        h = np.asarray(h, dtype=np.float64)
+        ok = np.isfinite(h).all(axis=(1, 2))
+        h = h[ok]
+        unit = np.linalg.norm(h[:, 9] - h[:, 0], axis=-1)
+        rows.append(np.stack([np.linalg.norm(h[:, b] - h[:, a], axis=-1) / unit for a, b in BONES], 1))
+    return np.median(np.concatenate(rows), axis=0)
+
+
+def compensate_hand(rig, retargeted, model: PalmModel, ratios: np.ndarray | None = None, *, side: str = "Right",
+                    thumb: str | None = "chain", fingers: str | None = None, knuckles: str | None = None,
+                    blend: float = 1.0, thumb_lengths: str = "mediapipe"):
+    """Place the hand's joints where the state's bone directions put them on a MediaPipe-like hand.
+
+    - ``thumb="chain"``: the thumb base at the model's predicted palm offset, then MCP, IP and tip along the state's
+      thumb directions with MediaPipe's proportions (``ratios``); the rig's thumb metacarpal, proximal and distal bones
+      are aimed at those points in turn (the rig's CMC stays anatomical). ``"base"``: only the metacarpal (as
+      :func:`compensate_palm` with points=(1,)).
+    - ``fingers="position"``: each finger's PIP, DIP and tip targets follow the state's directions from the knuckle
+      with MediaPipe's proportions, and the finger bones are aimed at them in turn.
+    - ``knuckles="yz"``: index, ring and pinky knuckles move to the model's predicted arch (palm-frame y and z) while
+      keeping the rig's own spread (x), so the spacing between fingers is unchanged; ``"xyz"``: all three axes.
+    - ``blend``: the share of the predicted palm offsets used (1 = all; 0.5 halfway between the rig's own palm and
+      the prediction).
+    - ``thumb_lengths``: ``"mediapipe"`` (``ratios``) or ``"rig"`` (the rig's own thumb bone lengths) for the chain.
+    """
+    from ..data_engineering.landmark_kinematics import swing
+    from .motion_quality import forward_kinematics
+    from .retarget import CANONICAL_REST
+    if (thumb == "chain" or fingers == "position") and ratios is None:
+        raise ValueError("the chain and position variants need MediaPipe bone ratios")
+    s = side[0]
+    names = list(rig.bone_names)
+    index = {n: i for i, n in enumerate(names)}
+    parents = rig.parents
+    rest = rig.rest_globals.detach().cpu().numpy()
+    canonical = retargeted.canonical
+    w = canonical.world
+    frame = w[f"{side}Hand"]
+    T = len(frame)
+    g = forward_kinematics(rig, retargeted.local_rotations)
+    R = {i: g[:, i, :3, :3].copy() for i in range(len(names))}
+    P = {i: g[:, i, :3, 3].copy() for i in range(len(names))}
+    wrist = P[index[f"wrist.{s}"]]
+    l09 = np.linalg.norm(rest[index[f"finger3-1.{s}"], :3, 3] - rest[index[f"wrist.{s}"], :3, 3])
+    offsets = model.predict(features_from_canonical(canonical, side)).reshape(T, len(TARGET_POINTS), 3)
+    if blend != 1.0:
+        rig_pts = [index[f"finger1-1.{s}"], index[f"finger2-1.{s}"], index[f"finger4-1.{s}"], index[f"finger5-1.{s}"]]
+        own = np.stack([np.einsum("tji,tj->ti", frame, P[i] - P[index[f"wrist.{s}"]]) for i in rig_pts], 1) / l09
+        offsets = own + blend * (offsets - own)
+    direction = {f: [_unit(w[f"{side}Hand{f}{k}"] @ CANONICAL_REST[f"{side}Hand{f}{k}"]) for k in (1, 2, 3)]
+                 for f in FINGERS}
+    changed = set()
+
+    def child_offset(i, c):
+        return rest[i, :3, :3].T @ (rest[c, :3, 3] - rest[i, :3, 3])
+
+    def aim(i, vec_local, target):
+        cur = _unit(np.einsum("tij,j->ti", R[i], vec_local))
+        rot, ok = swing(cur, _unit(target - P[i]))
+        R[i] = np.where(ok[:, None, None], rot @ R[i], R[i])
+        changed.add(i)
+
+    def place_children(i, chain):
+        """Positions of the chain bones after bone i changed (their own rotations unchanged unless aimed later)."""
+        for a, b in zip(chain[:-1], chain[1:]):
+            P[b] = P[a] + np.einsum("tij,j->ti", R[a], child_offset(a, b))
+
+    def to_palm(v):
+        return wrist + np.einsum("tij,tj->ti", frame, v) * l09
+
+    # knuckles (finger metacarpals), before the finger chains hang from them
+    if knuckles:
+        for k, point in enumerate(TARGET_POINTS):
+            if point == 1:
+                continue
+            finger = {5: "Index", 13: "Ring", 17: "Pinky"}[point]
+            mc, f1 = index[f"{METACARPAL[finger]}.{s}"], index[f"finger{FINGERS.index(finger) + 1}-1.{s}"]
+            want = offsets[:, k].copy()
+            if knuckles == "yz":
+                # keep the knuckle's spread exactly: of the points the metacarpal can reach (a sphere about its head)
+                # with the knuckle's current palm-frame x, take the one nearest the predicted arch (y, z)
+                cur = np.einsum("tji,tj->ti", frame, P[f1] - wrist) / l09
+                centre = np.einsum("tji,tj->ti", frame, P[mc] - wrist) / l09
+                radius = np.linalg.norm(child_offset(mc, f1)) / l09
+                ring = radius ** 2 - (cur[:, 0] - centre[:, 0]) ** 2
+                yz = want[:, 1:] - centre[:, 1:]
+                yz = yz / np.maximum(np.linalg.norm(yz, axis=-1, keepdims=True), 1e-12)
+                reach = np.concatenate([cur[:, :1], centre[:, 1:] + np.sqrt(np.maximum(ring, 0.))[:, None] * yz], 1)
+                want = np.where((ring > 0)[:, None], reach, cur)
+            aim(mc, child_offset(mc, f1), to_palm(want))
+            P[f1] = P[mc] + np.einsum("tij,j->ti", R[mc], child_offset(mc, f1))
+            chain = [index[f"finger{FINGERS.index(finger) + 1}-{q}.{s}"] for q in (1, 2, 3)]
+            place_children(chain[0], chain)
+    # finger chains
+    ratio = dict(zip(BONES, ratios)) if ratios is not None else {}
+    for f_i, finger in enumerate(FINGERS):
+        chain = [index[f"finger{f_i + 1}-{q}.{s}"] for q in (1, 2, 3)]
+        pts = CHAIN_POINTS[f_i]
+        if finger == "Thumb":
+            if thumb is None:
+                continue
+            base = to_palm(offsets[:, 0])
+            if thumb == "base":
+                length = np.linalg.norm(rest[chain[1], :3, 3] - rest[chain[0], :3, 3])
+                aim(chain[0], child_offset(chain[0], chain[1]), base + direction["Thumb"][0] * length)
+                place_children(chain[0], chain)
+                continue
+            targets = [base]
+            for k in range(3):
+                if thumb_lengths == "rig":
+                    a = chain[k]
+                    length = (np.linalg.norm(rest[chain[k + 1], :3, 3] - rest[a, :3, 3]) if k < 2 else
+                              np.linalg.norm(rest[a, :3, 1]) * 0.2)
+                else:
+                    length = ratio[(pts[k], pts[k + 1])] * l09
+                targets.append(targets[-1] + direction["Thumb"][k] * length)
+        else:
+            if fingers != "position":
+                continue
+            targets = [P[chain[0]]]
+            for k in range(3):
+                targets.append(targets[-1] + direction[finger][k] * ratio[(pts[k], pts[k + 1])] * l09)
+        for k in range(3):
+            i = chain[k]
+            vec = child_offset(i, chain[k + 1]) if k < 2 else np.array([0., 1., 0.])
+            aim(i, vec, targets[k + 1])
+            if k < 2:
+                P[chain[k + 1]] = P[i] + np.einsum("tij,j->ti", R[i], child_offset(i, chain[k + 1]))
+    # locals for every bone whose world rotation or whose parent's rotation changed
+    local = retargeted.local_rotations.copy()
+    target_globals = retargeted.target_globals.copy()
+    affected = set(changed) | {c for c, p in enumerate(parents) if p in changed}
+    for i in sorted(affected):
+        p = parents[i]
+        rel = rest[p, :3, :3].T @ rest[i, :3, :3]
+        local[:, i] = np.swapaxes(R[p] @ rel, -1, -2) @ R[i]
+        if i in changed:
+            target_globals[:, i] = R[i]
+    options = dict(retargeted.options, hand_compensation=dict(version="hand-v2", model_sha256=model.sha256(),
+                                                              thumb=thumb, fingers=fingers, knuckles=knuckles,
+                                                              blend=blend, thumb_lengths=thumb_lengths,
+                                                              ratios=None if ratios is None else [round(float(r), 6) for r in ratios]))
+    return replace(retargeted, local_rotations=local, target_globals=target_globals, options=options)
