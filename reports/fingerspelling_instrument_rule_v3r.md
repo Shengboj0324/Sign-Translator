@@ -83,12 +83,36 @@ thresholds):
   units.
 - **v2, report:** L1 0.072, L2 0.078.
 
-**Consequence: v3-R is not declarable on this RT result.** The thresholds are not moved after the read. Remedies,
+**Consequence: v3-R was not declarable on the rt-v1 result.** The thresholds are not moved after the read. Remedies,
 each needing a **fresh RT draw** (a new salt), because these 200 clips have now been read:
 - reduce the retargeting loss: the 40% interpolated source frames, rig finger limits, hand proportions;
 - or redefine RT so that it isolates the reader on the render, for example by a rig-oracle-to-render gap only.
 
 Either is the coordinator's decision.
+
+**rt-v2 read** (`reports/fingerspelling_render_transfer_result_v2.json`; R2
+`training-runs/fingerspelling-l1-v3/render-transfer/rt-v2/result.json`, SHA-256 `643bbd18…`; 2026-12-28 04:31 UTC,
+once):
+
+| Code | Result | Bound | Verdict |
+|---|---|---|---|
+| RT-n | 200 of 200 read, 0 failed | ≥ 180 | pass |
+| RT-abs | render CER 0.099, upper bound 0.146 | ≤ 0.25 | pass |
+| RT-gap | gap 0.090, upper bound 0.130 | ≤ 0.15 | **pass** |
+| RT-silence | 1% | ≤ 5% | pass |
+
+**All four RT gates pass on rt-v2:**
+- **Clips:** 200, from 28 persons.
+- **The three readings:**
+  - L0 (source) 0.009;
+  - L1 (rig oracle) 0.095;
+  - L2 (render) 0.099.
+- **The render and extraction add 0.004** over the rig oracle. The loss is still the avatar's hand transfer (proportions
+  and IK), not the reader.
+- **Hand-shape error:** 0.200 against the render and 0.201 against the oracle, in hand units.
+- **v2, report:** L2 0.076, gap upper bound 0.101.
+
+**rt-v1's failure stays disclosed alongside.**
 
 **rt-v2: a fresh draw, thresholds byte-identical** (`GATE` is the same line at 50f3fb4 and at HEAD;
 `reports/fingerspelling_render_transfer_gate_v2.md`, commit be608b2).
