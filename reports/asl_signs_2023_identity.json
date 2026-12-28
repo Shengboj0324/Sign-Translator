@@ -1,0 +1,206 @@
+{
+ "asl_signs": {
+  "16069": {
+   "clips": 60,
+   "flagged": false,
+   "nearest": "fsboard:92c6",
+   "nearest_distance": 7.911826509672661,
+   "nearest_held_out": "fsboard:92c6",
+   "nearest_held_out_distance": 7.911826509672661,
+   "nearest_status": "held_out"
+  },
+  "18796": {
+   "clips": 60,
+   "flagged": false,
+   "nearest": "fsboard:92c6",
+   "nearest_distance": 6.422423155043259,
+   "nearest_held_out": "fsboard:92c6",
+   "nearest_held_out_distance": 6.422423155043259,
+   "nearest_status": "held_out"
+  },
+  "2044": {
+   "clips": 60,
+   "flagged": false,
+   "nearest": "fsboard:3a6e",
+   "nearest_distance": 4.896832536627947,
+   "nearest_held_out": "fsboard:92c6",
+   "nearest_held_out_distance": 6.097829824833385,
+   "nearest_status": "train"
+  },
+  "22343": {
+   "clips": 60,
+   "flagged": false,
+   "nearest": "fsboard:3a6e",
+   "nearest_distance": 6.198943519630543,
+   "nearest_held_out": "fsboard:92c6",
+   "nearest_held_out_distance": 6.256487085232499,
+   "nearest_status": "train"
+  },
+  "25571": {
+   "clips": 60,
+   "flagged": false,
+   "nearest": "fsboard:13e3",
+   "nearest_distance": 5.964847866901106,
+   "nearest_held_out": "fsboard:163a",
+   "nearest_held_out_distance": 6.7177994646764345,
+   "nearest_status": "train"
+  },
+  "26734": {
+   "clips": 60,
+   "flagged": false,
+   "nearest": "fsboard:13e3",
+   "nearest_distance": 6.394170032737988,
+   "nearest_held_out": "fsboard:163a",
+   "nearest_held_out_distance": 6.451122877386171,
+   "nearest_status": "train"
+  },
+  "27610": {
+   "clips": 60,
+   "flagged": false,
+   "nearest": "fsboard:3a6e",
+   "nearest_distance": 4.355253510015647,
+   "nearest_held_out": "fsboard:fb10",
+   "nearest_held_out_distance": 5.201974624260986,
+   "nearest_status": "train"
+  },
+  "28656": {
+   "clips": 60,
+   "flagged": false,
+   "nearest": "fsboard:13e3",
+   "nearest_distance": 6.413730420462102,
+   "nearest_held_out": "fsboard:163a",
+   "nearest_held_out_distance": 6.884075391978611,
+   "nearest_status": "train"
+  },
+  "29302": {
+   "clips": 60,
+   "flagged": false,
+   "nearest": "fsboard:bd21",
+   "nearest_distance": 6.006949411169276,
+   "nearest_held_out": "fsboard:8f6f",
+   "nearest_held_out_distance": 6.688684969204398,
+   "nearest_status": "train"
+  },
+  "30680": {
+   "clips": 60,
+   "flagged": false,
+   "nearest": "fsboard:fb10",
+   "nearest_distance": 5.617342527199735,
+   "nearest_held_out": "fsboard:fb10",
+   "nearest_held_out_distance": 5.617342527199735,
+   "nearest_status": "held_out"
+  },
+  "32319": {
+   "clips": 60,
+   "flagged": false,
+   "nearest": "fsboard:1f90",
+   "nearest_distance": 8.154267859633315,
+   "nearest_held_out": "fsboard:92c6",
+   "nearest_held_out_distance": 8.389714232421552,
+   "nearest_status": "train"
+  },
+  "34503": {
+   "clips": 60,
+   "flagged": false,
+   "nearest": "fsboard:740f",
+   "nearest_distance": 5.081060787761415,
+   "nearest_held_out": "fsboard:163a",
+   "nearest_held_out_distance": 5.138057950632585,
+   "nearest_status": "train"
+  },
+  "36257": {
+   "clips": 60,
+   "flagged": false,
+   "nearest": "fsboard:494d",
+   "nearest_distance": 4.9411666693656,
+   "nearest_held_out": "fsboard:163a",
+   "nearest_held_out_distance": 5.7201190943230165,
+   "nearest_status": "train"
+  },
+  "37055": {
+   "clips": 60,
+   "flagged": false,
+   "nearest": "fsboard:3a6e",
+   "nearest_distance": 3.707635997305962,
+   "nearest_held_out": "fsboard:fb10",
+   "nearest_held_out_distance": 5.428297065881617,
+   "nearest_status": "train"
+  },
+  "37779": {
+   "clips": 60,
+   "flagged": false,
+   "nearest": "fsboard:13e3",
+   "nearest_distance": 6.566095881251321,
+   "nearest_held_out": "fsboard:92c6",
+   "nearest_held_out_distance": 7.475856428287047,
+   "nearest_status": "train"
+  },
+  "4718": {
+   "clips": 60,
+   "flagged": false,
+   "nearest": "fsboard:bd21",
+   "nearest_distance": 8.723182963265028,
+   "nearest_held_out": "fsboard:8f6f",
+   "nearest_held_out_distance": 9.835918872465639,
+   "nearest_status": "train"
+  },
+  "49445": {
+   "clips": 60,
+   "flagged": false,
+   "nearest": "fsboard:13e3",
+   "nearest_distance": 4.473041349538966,
+   "nearest_held_out": "fsboard:d05c",
+   "nearest_held_out_distance": 5.495716317836451,
+   "nearest_status": "train"
+  },
+  "53618": {
+   "clips": 60,
+   "flagged": false,
+   "nearest": "fsboard:d3ab",
+   "nearest_distance": 4.278721580484802,
+   "nearest_held_out": "fsboard:92c6",
+   "nearest_held_out_distance": 5.3958367415922925,
+   "nearest_status": "train"
+  },
+  "55372": {
+   "clips": 60,
+   "flagged": false,
+   "nearest": "fsboard:ed8e",
+   "nearest_distance": 8.887217591804136,
+   "nearest_held_out": "fsboard:163a",
+   "nearest_held_out_distance": 8.920434905993568,
+   "nearest_status": "train"
+  },
+  "61333": {
+   "clips": 60,
+   "flagged": false,
+   "nearest": "fsboard:163a",
+   "nearest_distance": 6.550911060462127,
+   "nearest_held_out": "fsboard:163a",
+   "nearest_held_out_distance": 6.550911060462127,
+   "nearest_status": "held_out"
+  },
+  "62590": {
+   "clips": 60,
+   "flagged": false,
+   "nearest": "fsboard:259b",
+   "nearest_distance": 4.748599427977255,
+   "nearest_held_out": "fsboard:b2d1",
+   "nearest_held_out_distance": 6.691981759119325,
+   "nearest_status": "train"
+  }
+ },
+ "different_person_distance": {
+  "p5": 3.8758146227146444,
+  "p50": 6.328623277356876
+ },
+ "flagged": [],
+ "held_out_persons": 13,
+ "method": "    asl_signs_2023_identity.py --split-dir DIR --out reports/asl_signs_2023_identity.json\n",
+ "note": "aspect assumption for asl-signs: 480 x 640 (estimated); the face ratios use pose points only",
+ "persons": 114,
+ "same_person_split_distance": {
+  "p50": 1.9949530477128103,
+  "p95": 3.3381024509354185
+ }
+}
