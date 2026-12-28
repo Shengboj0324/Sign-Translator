@@ -258,3 +258,42 @@ def test_blend_zero_leaves_the_knuckles_where_they_are(avatar):
     i = names.index("finger2-1.R")
     assert np.allclose(g0[:, i, :3, 3], g[:, i, :3, 3], atol=1e-6)
     assert not np.allclose(g1[:, i, :3, 3], g[:, i, :3, 3], atol=1e-4)
+
+
+def test_thumb_chain_lengths_follow_the_bone_ratios(avatar):
+    from signtranslator.avatar_render.motion_quality import forward_kinematics
+    from signtranslator.avatar_render.retarget import retarget_state
+    from signtranslator.generation import fingerspelling as fs
+    rng = np.random.default_rng(10)
+    model = HT.fit_palm_model([_hand(rng, 300)], alpha=1.)
+    ratios = HT.bone_ratios([_hand(rng, 50)])
+    longer = ratios.copy()
+    longer[1:4] *= 1.5                                        # the thumb's three bones
+    m = retarget_state(avatar.rig, avatar.binding, fs.spell("SO").state, allow_inferred=True, face_units=avatar.face_units)
+    a = HT.compensate_hand(avatar.rig, m, model, ratios, thumb="chain")
+    b = HT.compensate_hand(avatar.rig, m, model, longer, thumb="chain")
+    i = list(avatar.rig.bone_names).index("finger1-1.R")
+    ga, gb = (forward_kinematics(avatar.rig, x.local_rotations) for x in (a, b))
+    assert not np.allclose(ga[:, i, :3, :3], gb[:, i, :3, :3], atol=1e-6)
+    assert b.options["hand_compensation"]["ratios"][1] == pytest.approx(round(float(longer[1]), 6))
+
+
+def test_wrapper_v4_changes_both_hands(avatar):
+    from scripts import render_avatar_ht as RH
+    from signtranslator.avatar_render import retarget
+    from signtranslator.avatar_render.motion_quality import forward_kinematics
+    from signtranslator.generation import fingerspelling as fs
+    original = retarget.retarget_state
+    state = fs.spell("SO").state
+    base = original(avatar.rig, avatar.binding, state, allow_inferred=True, face_units=avatar.face_units)
+    try:
+        RH.install("v4")
+        v4 = retarget.retarget_state(avatar.rig, avatar.binding, state, allow_inferred=True, face_units=avatar.face_units)
+    finally:
+        retarget.retarget_state = original
+    names = list(avatar.rig.bone_names)
+    g0, g1 = (forward_kinematics(avatar.rig, x.local_rotations) for x in (base, v4))
+    for bone in ("finger1-1.R", "finger1-1.L"):
+        i = names.index(bone)
+        assert not np.allclose(g0[:, i, :3, :3], g1[:, i, :3, :3], atol=1e-6), bone
+    assert RH.record("v4")["sides"] == ["Right", "Left"]

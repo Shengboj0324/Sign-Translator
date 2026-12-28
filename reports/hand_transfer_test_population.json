@@ -35,6 +35,6 @@
   "route_a_dev": 7,
   "participant_47": 1,
   "fsboard_holdout": 2,
-  "earlier_reads": "Route A test persons: source-level reads by v2/v3 declared validations (G1/G1b, G2, G3a/G3a', G3b/G3b', G3c, G3e, G4/G4b, GI); Route A dev persons: v2/v3 checkpoint choice (dev CER); participant 47 and the FSboard hold-out: never read; no transfer read of any of them"
+  "earlier_reads": "Route A test persons: v2's and v3's declared validations: G1/G1b, G2, G3a/G3a′, G3b/G3b′, G3c, G3e, G4/G4b, GI — source-level reads of their real landmarks, including the controls built from them. Route A dev persons: v2/v3 checkpoint choice only (dev CER), neutral between the two arms. Competition participant 47: excluded from v2 training as unmapped; never trained on or read. FSboard fa10: absent from the competition data; never used. FSboard e2ca: very likely competition participant 92 (excluded from training as unmapped), never trained on or read; taken from the FSboard extraction, participant 92 not drawn. None of these persons has had any transfer read (no rendering of their motion, no render-path crop)."
  }
 }

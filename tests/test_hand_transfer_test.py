@@ -183,6 +183,7 @@ def test_marker_is_written_before_any_render(monkeypatch, tmp_path):
     import fingerspelling_l1 as L1
     order = []
     monkeypatch.setattr(H, "declared_rule", lambda sha: None)
+    monkeypatch.setattr(H, "verify_holdout", lambda store: order.append("verify") or {})
     monkeypatch.setattr(L1, "r2_store", lambda: type("S", (), {"get": lambda self, k: b"{}"})())
     draw = tmp_path / "draw.json"
     draw.write_text('{"clips": [{"video_name": "v", "source": "cache"}], "runs": true}')
@@ -199,4 +200,69 @@ def test_marker_is_written_before_any_render(monkeypatch, tmp_path):
     args = type("A", (), dict(declared_sha="x", work_dir=str(tmp_path), workers=1, resume=False, blender="b"))()
     with pytest.raises(RuntimeError, match="stop"):
         H.run_declared(args)
-    assert order.index("marker") < order.index("render")
+    assert order.index("verify") < order.index("marker") < order.index("render")
+
+
+def test_t2_decides_on_the_upper_bound_not_the_mean():
+    rows = []
+    for p in range(4):                                       # mean difference well below the bound, but noisy
+        drop = 1.0 if p < 2 else 0.0
+        for k in range(10):
+            today = "a" if k < 5 else "s"                    # today: S read as A on half of the crops
+            fix = "s" if (drop and k < 5) else today
+            rows.append(dict(person=f"p{p}", letter="s", read=dict(source="s", today=today, fix=fix)))
+    d = H.decide(rows)
+    assert d["T2"]["mean"] < d["T2"]["bound"]                # the mean alone would pass
+    assert d["T2"]["upper"] > d["T2"]["bound"] and not d["T2"]["passed"]
+
+
+def test_holm_gets_the_family_alpha(monkeypatch):
+    seen = {}
+    real = H.holm
+    monkeypatch.setattr(H, "holm", lambda p, alpha: seen.setdefault("alpha", alpha) and real(p, alpha))
+    H.decide(_rows())
+    assert seen["alpha"] == H.BOUNDS["alpha"] == 0.025
+
+
+def test_eligibility_threshold_is_exactly_085():
+    assert H.eligible_clip("abc", 3.0, 0.85) and not H.eligible_clip("abc", 3.0, 0.849)
+    assert not H.eligible_clip("ab", 3.0, 1.0) and not H.eligible_clip("abc", 1.4, 1.0) and not H.eligible_clip("abc", 8.1, 1.0)
+
+
+def test_holdout_verification_checks_count_size_and_md5(monkeypatch, tmp_path):
+    import hashlib
+    import json as _json
+    import fsboard_holdout as FH
+    lst = tmp_path / "list.json"
+    rows = [dict(signer="fa10", study="dmk_v3", name=f"v{i}.mp4", bytes=100 + i, md5=f"{i:032x}", phrase_sha256="0") for i in range(3)]
+    lst.write_text(_json.dumps(dict(rows=rows)))
+    monkeypatch.setattr(FH, "LIST_FILE", lst)
+    good = dict(videos=3, files={r["name"]: {} for r in rows}, list_sha256=hashlib.sha256(lst.read_bytes()).hexdigest())
+
+    class Store:
+        def __init__(self, m):
+            self.m = m
+
+        def get(self, key):
+            return _json.dumps(self.m).encode()
+    heads = {FH.VIDEO_PREFIX + r["name"]: dict(ContentLength=r["bytes"], ETag=f'"{r["md5"]}"') for r in rows}
+    head = lambda key: heads.get(key, dict(ContentLength=0, ETag='""'))      # noqa: E731
+    assert H.verify_holdout(Store(good), head)["verified"]
+    with pytest.raises(SystemExit, match="every video"):
+        H.verify_holdout(Store(dict(good, videos=2)), head)
+    with pytest.raises(SystemExit, match="another list"):
+        H.verify_holdout(Store(dict(good, list_sha256="0" * 64)), head)
+    heads[FH.VIDEO_PREFIX + "v1.mp4"]["ETag"] = '"ffff"'
+    with pytest.raises(SystemExit, match="size or MD5"):
+        H.verify_holdout(Store(good), head)
+
+
+def test_declared_rule_pins_the_avatar_digest(monkeypatch, tmp_path):
+    import hashlib
+    import rc_translate
+    rule = tmp_path / "rule.md"
+    rule.write_text(f"Status: DECLARED\nCode digest: `{H.code_digest()}`\n")
+    monkeypatch.setattr(rc_translate, "avatar_code_digest", lambda: "0" * 64)
+    with pytest.raises(SystemExit, match="avatar"):
+        H.declared_rule(hashlib.sha256(rule.read_bytes()).hexdigest(), rule)
+    assert H.AVATAR_CODE_DIGEST.startswith("5ea19db3")

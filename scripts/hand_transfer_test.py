@@ -57,6 +57,10 @@ BOUNDS = dict(alpha=0.025, t1_lower=0.02, t2_fraction=0.35, t3_min_crops=20, t3_
               thumb_merges=(("s", "a"), ("e", "n"), ("m", "n"), ("o", "n"), ("t", "a")), t4_letters="ANOMLI",
               t4_margin=0.05)
 SEED = 20261231
+#: RC0's configured avatar code digest (rc_translate.avatar_code_digest: render_avatar.py and the whole avatar closure,
+#: including rigged, dqs, makehuman_*, state_rig, canonical_skeleton, multichannel and rotations). The run refuses
+#: unless the renderer here hashes to it.
+AVATAR_CODE_DIGEST = "5ea19db370026a160479e92528543e839eb7f0bc209c30fe402c85fc5cb6ce64"
 #: The executed closure of the declared run (the decision, the fix, the reader and alignment, features, the rig path,
 #: the extractor, the render path and its wrappers, the configs and split checks, the pinned JSON files).
 CODE_FILES = (
@@ -79,6 +83,7 @@ CODE_FILES = (
     "signtranslator/avatar_render/makehuman.py",
     # render and extraction
     "scripts/render_pool.py", "scripts/render_avatar.py", "scripts/render_avatar_selfie.py", "scripts/render_avatar_ht.py",
+    "scripts/fingerspelling_render_transfer_diag.py", "scripts/fingerspelling_landmarks.py",
     "scripts/fingerspelling_render.py", "reports/fingerspelling_selfie_camera.json",
     "scripts/legacy_holistic_v3.py", "scripts/fingerspelling_landmarks_v3.py",
     # data: configs, split, hold-out
@@ -238,6 +243,35 @@ def cmd_simulate(args) -> int:
 
 # ---- draw (no reader) ---------------------------------------------------------------------------------------------
 
+def eligible_clip(prompt: str, seconds: float, presence: float) -> bool:
+    """rt-v2's eligibility: at least 3 letters, 1.5-8 s, the spelling hand present on at least 85% of frames."""
+    import fingerspelling_l1 as L1
+    return (len(L1.letters_only(prompt)) >= ELIGIBLE["min_letters"] and ELIGIBLE["seconds"][0] <= seconds <= ELIGIBLE["seconds"][1]
+            and presence >= ELIGIBLE["min_presence"])
+
+
+def verify_holdout(store, s3_head=None) -> dict:
+    """The FSboard hold-out is complete and intact: the MANIFEST lists every video of the committed list; each stored
+    video has the list's size and MD5 (the R2 ETag of a single-part upload) and its extraction exists."""
+    import fsboard_holdout as FH
+    rows = json.loads(FH.LIST_FILE.read_text())["rows"]
+    manifest = json.loads(store.get(FH.PREFIX + "MANIFEST.json"))
+    if manifest.get("videos") != len(rows) or set(manifest.get("files", {})) != {r["name"] for r in rows}:
+        raise SystemExit("ALERT the FSboard hold-out manifest does not list every video of the committed list")
+    if manifest.get("list_sha256") != hashlib.sha256(FH.LIST_FILE.read_bytes()).hexdigest():
+        raise SystemExit("ALERT the hold-out manifest was written for another list")
+    head = s3_head or (lambda key: store.s3.head_object(Bucket=store.bucket, Key=key))
+    bad = []
+    for r in rows:
+        v = head(FH.VIDEO_PREFIX + r["name"])
+        if int(v["ContentLength"]) != r["bytes"] or v["ETag"].strip('"') != r["md5"]:
+            bad.append(r["name"])
+        head(FH.HOLISTIC_PREFIX + r["name"][:-4] + ".npz")
+    if bad:
+        raise SystemExit(f"ALERT {len(bad)} hold-out videos differ from the list (size or MD5): {bad[:5]}")
+    return dict(videos=len(rows), verified=True)
+
+
 def rank(name: str) -> str:
     return hashlib.sha256(f"{SALT}{name}".encode()).hexdigest()
 
@@ -265,11 +299,11 @@ def cache_pool(split_dir: Path):
             if not (split in ("test", "dev") or who in CACHE_PERSONS_EXTRA):
                 continue
             sec = (rec["frames"] - 1) / rec["fps"] if rec["fps"] else 0.
-            if len(L1.letters_only(rec["prompt"])) < ELIGIBLE["min_letters"] or not ELIGIBLE["seconds"][0] <= sec <= ELIGIBLE["seconds"][1]:
+            if not eligible_clip(rec["prompt"], sec, 1.0):              # letters and length first (cheap)
                 continue
             _, _, left, right = sh.clip(i)
             hand = left if FF.dominant_slot_v2(np.asarray(left), np.asarray(right)) == "left" else right
-            if float(FF.present(np.asarray(hand)).mean()) < ELIGIBLE["min_presence"]:
+            if not eligible_clip(rec["prompt"], sec, float(FF.present(np.asarray(hand)).mean())):
                 continue
             out.append(dict(source="cache", shard=k.rsplit("/", 1)[-1][:-4], clip=i, video_name=rec["video_name"],
                             person=who, route_split=split))
@@ -280,11 +314,11 @@ def cache_pool(split_dir: Path):
 def fsboard_pool(store):
     """The FSboard hold-out clips (our extraction), with eligibility from the extraction (no reader)."""
     import fsboard_holdout as FH
-    import fingerspelling_l1 as L1
     from signtranslator.data_engineering import fingerspelling_features as FF
     manifest = json.loads(store.get(FH.PREFIX + "MANIFEST.json"))
     if manifest.get("videos") != len(json.loads(FH.LIST_FILE.read_text())["rows"]):
         raise SystemExit("ALERT the FSboard hold-out manifest is incomplete")
+    del manifest
     phrases = fsboard_phrases(store)
     out = []
     for r in json.loads(FH.LIST_FILE.read_text())["rows"]:
@@ -293,10 +327,8 @@ def fsboard_pool(store):
             raise SystemExit(f"ALERT {r['name']}: phrase differs from the committed list")
         pose, left, right, _, _, times = fsboard_arrays(store, r["name"])
         sec = float(times[-1] - times[0]) if len(times) > 1 else 0.
-        if len(L1.letters_only(phrase)) < ELIGIBLE["min_letters"] or not ELIGIBLE["seconds"][0] <= sec <= ELIGIBLE["seconds"][1]:
-            continue
         hand = left if FF.dominant_slot_v2(np.asarray(left), np.asarray(right)) == "left" else right
-        if float(FF.present(np.asarray(hand)).mean()) < ELIGIBLE["min_presence"]:
+        if not eligible_clip(phrase, sec, float(FF.present(np.asarray(hand)).mean())):
             continue
         out.append(dict(source="fsboard", name=r["name"], video_name=r["name"], person=f"fsboard:{r['signer']}"))
     return out
@@ -362,6 +394,9 @@ def declared_rule(declared_sha: str, path: Path = RULE_FILE) -> None:
     m = re.search(r"Code digest:\s*`([0-9a-f]{64})`", text)
     if not m or m.group(1) != code_digest():
         raise SystemExit("ALERT the rule does not pin this code (code digest)")
+    import rc_translate
+    if rc_translate.avatar_code_digest() != AVATAR_CODE_DIGEST:
+        raise SystemExit("ALERT the avatar renderer's code differs from RC0's configured avatar code digest")
     d = re.search(r"Draw SHA-256:\s*`([0-9a-f]{64})`", text)
     if not d or d.group(1) != hashlib.sha256(DRAW_FILE.read_bytes()).hexdigest():
         raise SystemExit("ALERT the rule does not pin this draw (draw SHA-256)")
@@ -477,7 +512,7 @@ def run_declared(args) -> dict:
     from signtranslator.data_engineering import fingerspelling_v3 as F3
     declared_rule(args.declared_sha)
     store = L1.r2_store()
-    json.loads(store.get("acquisition/2026-10-17-v1/fsboard-holdout-v1/MANIFEST.json"))     # hold-out complete
+    verify_holdout(store)                                                     # hold-out complete and intact
     drawn = json.loads(DRAW_FILE.read_text())["clips"]
     T.once_marker(store, f"{PREFIX}/started.json", dict(rule_sha256=args.declared_sha, code_digest=code_digest(),
                                                         draw_sha256=hashlib.sha256(DRAW_FILE.read_bytes()).hexdigest()),

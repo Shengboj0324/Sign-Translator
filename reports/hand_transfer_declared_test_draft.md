@@ -31,11 +31,16 @@ work has read?
 
 | Item | Value |
 |---|---|
-| Code | `signtranslator/hand_transfer/compensation.py`, inside the code digest. It sits **outside** the avatar package. |
+| Code | `signtranslator/hand_transfer/compensation.py`, SHA-256 `a2771685bd24064ce19f7e4380afffb45e18a10ba1571aff930f9874e99eb845`, pinned through the code digest. It sits **outside** the avatar package. |
 | Variant | **V4**: `compensate_hand(thumb="chain", knuckles="yz")`, right hand, then left (mirrored model) |
 | Palm model | `reports/hand_transfer_palm_model.json`, model SHA-256 `ffb871dbba0e2bd6fa6e4382448ebcd936d26bf03affe81e7f396aae492ffcc1` |
 | Bone ratios | `reports/hand_transfer_bone_ratios.json` |
 | Unchanged | fill, FILTER_V1, retarget, collision correction, the pinned selfie camera, the clean extractor, frozen v3 (decides), frozen v2 (alignment and second reader) |
+
+**The move changed the file's bytes but not its logic.** Moving the fix out of the avatar package (c80ab45) changed
+only its relative imports: `.retarget` and `.motion_quality` became `..avatar_render.retarget` and
+`..avatar_render.motion_quality`, five lines in all. The logic is byte-for-byte the V4 that was frozen. The file's new
+SHA-256 (`a2771685…`) is what the code digest pins.
 
 **Implementation and the avatar code digest:**
 - **Render wrapper:** `scripts/render_avatar_ht.py --hand-transfer {off,v4}`, default off.
@@ -51,8 +56,16 @@ work has read?
   - It now lives in `scripts/render_avatar_selfie.py`, a Blender-side entry that runs `render_inside_blender`
     unchanged plus one guarded block.
   - The selfie renders (render transfer, grading) use it. A smoke render gives 720×1280.
+  - **The block is inserted identically for both arms.** Today and fix render through the same Blender entry and the
+    same camera, and differ only in the retargeted motion.
   - At merge time, the default renders' closure needs no re-pin.
-- **The declared run's code digest** (`hand_transfer_test.CODE_FILES`) covers the full executed closure:
+- **The avatar closure is pinned.** `declared_rule` also requires `rc_translate.avatar_code_digest()` to equal RC0's
+  `5ea19db370026a160479e92528543e839eb7f0bc209c30fe402c85fc5cb6ce64`. That covers `render_avatar.py` and the whole
+  avatar closure: rigged, dqs, makehuman_*, state_rig, canonical_skeleton, multichannel and rotations.
+- **The hold-out is verified before the marker:** the MANIFEST must list every video of the committed list, and each
+  stored video must match the list's size and MD5 (`verify_holdout`).
+- **The declared run's code digest** (`hand_transfer_test.CODE_FILES`) covers the full executed closure, including
+  `fingerspelling_render_transfer_diag.py` and `fingerspelling_landmarks.py`:
   - the decision, draw and run code;
   - the fix with its palm model and ratios;
   - the readers and alignment (`fingerspelling_l1*.py`, `fingerspelling_v3.py`, `fingerspelling_ctc.py`, the v3r

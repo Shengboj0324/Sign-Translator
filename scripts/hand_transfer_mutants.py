@@ -30,6 +30,15 @@ MUTANTS = {
     "M12 ratios outside the digest": (TEST, '"reports/hand_transfer_palm_model.json", "reports/hand_transfer_bone_ratios.json",',
                                       '"reports/hand_transfer_palm_model.json",'),
     "M13 harm threshold sign": (TEST, "t3_harm=-0.05", "t3_harm=0.05"),
+    "H4 thumb chain ignores the bone ratios": (FIX, "length = ratio[(pts[k], pts[k + 1])] * l09", "length = 0.3 * l09"),
+    "N5 T2 on the mean": (TEST, 't2["passed"] = t2["upper"] is not None and t2["upper"] <= t2["bound"]',
+                         't2["passed"] = t2["mean"] is not None and t2["mean"] <= t2["bound"]'),
+    "N12 wrapper v4 on one hand only": ("scripts/render_avatar_ht.py", '    for side in ("Right", "Left"):', '    for side in ("Right",):'),
+    "N15 manifest count unchecked": (TEST, 'if manifest.get("videos") != len(rows) or set(manifest.get("files", {})) != {r["name"] for r in rows}:',
+                                     'if False:'),
+    "N16 presence threshold 0.80": (TEST, "min_presence=0.85)", "min_presence=0.80)"),
+    "N17 Holm at alpha 0.05": (TEST, 'rejected = holm(pvals, b["alpha"])', 'rejected = holm(pvals, 0.05)'),
+    "M15 avatar digest unchecked": (TEST, "    if rc_translate.avatar_code_digest() != AVATAR_CODE_DIGEST:", "    if False:"),
     "M14 off is not identity": (None, None, None),
 }
 
