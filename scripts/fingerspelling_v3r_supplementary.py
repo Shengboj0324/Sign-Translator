@@ -413,7 +413,7 @@ def cmd_smooth_v2(args) -> int:
         name = s["item"]["video_name"].replace("/", "_")
         xs["ref"].append(feats(work / T.WORK_SUBDIR / name))
         for arm in ("A", "B"):
-            folder = work / "smoothness-v2" / (arm if sigma > 0 else "A")        # sigma 0: B is A (not re-rendered)
+            folder = work / "smoothness-v2" / (arm if sigma > 0 else "A") / name   # sigma 0: B is A (not re-rendered)
             xs[arm].append(feats(folder))
             xs[f"{arm}_oracle"].append(feats(folder, oracle=True))
         refs.append(L1.letters_only(s["e"].prompt))
