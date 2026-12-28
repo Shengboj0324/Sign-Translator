@@ -14,7 +14,7 @@
    "b16e": 9
   },
   "clips_fs": 1736,
-  "status": "FSboard train split, absent from the competition data (so never in our cache), never used; landmarks in FSboard's release are the broken layout, so videos would be fetched and extracted with our extractor (as G0)",
+  "status": "FSboard train split; fa10 is absent from the competition data; CORRECTION (reviewer, 2026-12-28): e2ca is very likely competition participant 92 (242 of 244 unique-phrase hits), which our cache holds but which was excluded from training as unmapped and never read; one source per person: e2ca is taken from the FSboard extraction and participant 92 is not drawn",
   "licence": "FSboard, CC BY 4.0 (attribute Google / Georg et al.)"
  },
  "route_a_dev": {
@@ -30,5 +30,6 @@
   "persons": 5,
   "status": "mapped to FSboard validation/test or parity: never usable"
  },
- "supplemental": "the competition's supplemental_landmarks are already inside the 121-shard cache (53 of its files) and its participants are among the 117; it is not a separate population"
+ "supplemental": "the competition's supplemental_landmarks are already inside the 121-shard cache (53 of its files) and its participants are among the 117; it is not a separate population",
+ "correction": "the earlier claim that e2ca is absent from the competition data was wrong (see fsboard_train_not_in_competition.status)"
 }

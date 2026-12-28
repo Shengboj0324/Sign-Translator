@@ -106,7 +106,7 @@ of generated words very likely see the same merges.
 | Population | Persons | Clips | Status | Licence |
 |---|---|---|---|---|
 | **Route A test persons** | 11 | 10,304 (6,495 with ≥ 3 letters and 1.5–8 s) | never trained on by v3 or used in transfer work; read once at source level by v3's G1 | Kaggle competition data, CC BY 4.0 under the competition rules (private, no raw redistribution, attribute Google) |
-| **FSboard train signers absent from the competition** | 2 usable (e2ca, fa10); b16e has 9 clips | 1,736 fingerspelling clips | never used; need video download and our extraction, as in G0 | FSboard, CC BY 4.0 |
+| **FSboard train signers not mapped to the competition data** (CORRECTION: e2ca is very likely competition participant 92, excluded from training and never read; fa10 is absent) | 2 usable (e2ca, fa10); b16e has 9 clips | 1,736 fingerspelling clips | never used; need video download and our extraction, as in G0 | FSboard, CC BY 4.0 |
 
 **Not usable:**
 - The competition's supplemental set: already in our cache, and its participants are among the 117.

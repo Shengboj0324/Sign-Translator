@@ -3,8 +3,9 @@
     fsboard_holdout.py list  --metadata-dir DIR                      (-> reports/fsboard_holdout_v1_list.json)
     fsboard_holdout.py fetch --metadata-dir DIR --work-dir DIR [--threads 3]
 
-Persons: FSboard train-split signers absent from the 2023 competition data (so never in our cache) and never used:
-e2ca (daun_v3, 775 fingerspelling clips) and fa10 (dmk_v3, 952). FSboard is Copyright 2025 Google, CC BY 4.0
+Persons: FSboard train-split signers not mapped to the 2023 competition data, never used: e2ca (daun_v3, 775
+fingerspelling clips; CORRECTION: very likely competition participant 92, excluded from training as unmapped and never
+read) and fa10 (dmk_v3, 952; absent from the competition data). FSboard is Copyright 2025 Google, CC BY 4.0
 (https://creativecommons.org/licenses/by/4.0/; attribution: FSboard, Georg et al., arXiv 2407.15806). Stored only in the
 private prefix below; nothing is published.
 

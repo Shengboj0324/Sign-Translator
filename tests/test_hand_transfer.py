@@ -175,3 +175,43 @@ def test_adoption_forecast_rules():
     k = r["T3"]["letters"]["K"]
     assert k["rule"] == "confident harm only" and k["diff"] == pytest.approx(-0.2) and not k["passed"]
     assert "T4_report_only" in r and "T4" not in r
+
+
+def test_render_option_off_is_byte_identical(avatar, tmp_path):
+    import hashlib
+    from scripts import render_avatar as ra
+    from signtranslator.avatar_render.retarget import retarget_state
+    from signtranslator.generation import fingerspelling as fs
+    assert ra.render_options_for() == ra.DEFAULT_OPTIONS == ra.render_options_for(hand_transfer="off")
+    assert ra.render_options_for(hand_transfer="v4")["hand_transfer"]["mode"] == "v4"
+    m = retarget_state(avatar.rig, avatar.binding, fs.spell("SO").state, allow_inferred=True, face_units=avatar.face_units)
+    assert ra.apply_hand_transfer(avatar.rig, m, "off") is m
+    with pytest.raises(ValueError):
+        ra.apply_hand_transfer(avatar.rig, m, "v9")
+
+    def bundle(motion, name):
+        path = tmp_path / name
+        ra.pose_and_bundle(avatar.rig, motion, avatar.attachments, path, deleted_vertices=avatar.wardrobe.body_deleted_vertices,
+                           skin_uvs=avatar.uvs, skin_texture=avatar.wardrobe.skin_texture, extra=dict(source="test"))
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    plain = bundle(m, "plain.npz")
+    assert bundle(ra.apply_hand_transfer(avatar.rig, m, "off"), "off.npz") == plain
+    assert bundle(ra.apply_hand_transfer(avatar.rig, m, "v4"), "v4.npz") != plain
+
+
+def test_fit_leaves_the_intercept_unpenalised():
+    rng = np.random.default_rng(8)
+    hands = [_hand(rng, 300)]
+    model = HT.fit_palm_model(hands, alpha=1e6)                      # heavy ridge: slopes ~ 0, intercept = mean
+    x = HT.features_from_points(hands[0])[0]
+    y = HT.targets_from_points(hands[0])
+    assert np.allclose(model.predict(x).mean(0), y.mean(0), atol=1e-3)
+
+
+def test_thumb_chain_moves_the_thumb_tip_towards_the_described_hand(avatar):
+    from scripts import hand_transfer_diag as D
+    from signtranslator.generation import fingerspelling as fs
+    import scripts.hand_transfer_diag as DD
+    DD._AV = avatar
+    r = D.intended_vs_rig(avatar, fs.spell("SEAT").state, "V1")
+    assert r["compensated"]["thumb"] < 0.5 * r["production"]["thumb"]

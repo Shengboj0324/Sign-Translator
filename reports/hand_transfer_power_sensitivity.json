@@ -1,0 +1,48 @@
+{
+ "nonfit_persons_with_4plus_clips": {
+  "sims": 500,
+  "persons_per_draw": 16,
+  "clips_per_person": 20,
+  "dev_persons": 16,
+  "adoption_probability": 0.924,
+  "pass_rates": {
+   "T1": 0.926,
+   "T2": 0.998,
+   "T3": 1.0,
+   "V2": 1.0
+  },
+  "harm_declared_rates": {},
+  "persons": 16
+ },
+ "any_persons_with_4plus_clips": {
+  "sims": 500,
+  "persons_per_draw": 21,
+  "clips_per_person": 20,
+  "dev_persons": 24,
+  "adoption_probability": 0.964,
+  "pass_rates": {
+   "T1": 0.998,
+   "T2": 0.966,
+   "T3": 1.0,
+   "V2": 1.0
+  },
+  "harm_declared_rates": {},
+  "persons": 24
+ },
+ "nonfit_all_persons": {
+  "sims": 500,
+  "persons_per_draw": 21,
+  "clips_per_person": 20,
+  "dev_persons": 60,
+  "adoption_probability": 0.084,
+  "pass_rates": {
+   "T1": 0.362,
+   "T2": 0.22,
+   "T3": 1.0,
+   "V2": 1.0
+  },
+  "harm_declared_rates": {},
+  "persons": 60
+ },
+ "note": "sensitivity only (reported, not used to set any bound); the pre-specified simulation is reports/hand_transfer_power_simulation.json"
+}

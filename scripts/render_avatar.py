@@ -69,13 +69,43 @@ DEFAULT_OPTIONS = dict(face_baseline="clip_median", hinge_twist=True, drive_legs
 
 
 def render_options_for(*, face_baseline: str = "clip_median", hinge_twist: bool = True, drive_legs: bool = False,
-                   lossless: bool = False, face_baseline_file_sha256: str | None = None) -> dict:
+                   lossless: bool = False, face_baseline_file_sha256: str | None = None, hand_transfer: str = "off") -> dict:
     """The options a render's settings hash covers, as :func:`main` builds them: :data:`DEFAULT_OPTIONS` by default, and the
     face baseline file's SHA-256 only when one is given (so a render without one hashes as it always did)."""
     out = dict(face_baseline=face_baseline, hinge_twist=hinge_twist, drive_legs=drive_legs, lossless=lossless)
     if face_baseline_file_sha256 is not None:
         out["face_baseline_file_sha256"] = face_baseline_file_sha256
+    if hand_transfer != "off":                       # opt-in (development): absent when off, so the hash is unchanged
+        out["hand_transfer"] = hand_transfer_record(hand_transfer)
     return out
+
+
+#: Opt-in hand-transfer compensation (development; reports/hand_transfer_diagnosis.md). "off" (the default) leaves the
+#: retargeted motion untouched (the same object: the bundle is byte-identical); "v4" applies
+#: signtranslator.avatar_render.hand_transfer.compensate_hand(thumb="chain", knuckles="yz") to the right hand, then the
+#: left, with the palm model and MediaPipe bone ratios pinned below.
+HAND_TRANSFER_MODES = ("off", "v4")
+HAND_TRANSFER_FILES = dict(code="signtranslator/avatar_render/hand_transfer.py", palm_model="reports/hand_transfer_palm_model.json",
+                           ratios="reports/hand_transfer_bone_ratios.json")
+
+
+def hand_transfer_record(mode: str) -> dict:
+    return dict(mode=mode, **{k: hashlib.sha256((ROOT / f).read_bytes()).hexdigest() for k, f in HAND_TRANSFER_FILES.items()})
+
+
+def apply_hand_transfer(rig, retargeted, mode: str = "off"):
+    """The retargeted motion with the opt-in hand-transfer compensation; ``mode="off"`` returns it unchanged."""
+    if mode == "off":
+        return retargeted
+    if mode != "v4":
+        raise ValueError(f"unknown hand-transfer mode {mode!r}")
+    import numpy as np
+    from signtranslator.avatar_render.hand_transfer import PalmModel, compensate_hand
+    model = PalmModel.from_json(json.loads((ROOT / HAND_TRANSFER_FILES["palm_model"]).read_text())["model"])
+    ratios = np.asarray(json.loads((ROOT / HAND_TRANSFER_FILES["ratios"]).read_text())["ratios"])
+    for side in ("Right", "Left"):
+        retargeted = compensate_hand(rig, retargeted, model, ratios, side=side, thumb="chain", knuckles="yz")
+    return retargeted
 ACCEPTANCE = {"upper_arm": 5., "forearm": 5., "finger": 10., "thumb": 10.}
 
 
@@ -611,6 +641,8 @@ def main(argv=None) -> int:
     parser.add_argument("--out-dir", type=Path, required=True, help="new directory")
     parser.add_argument("--blender", type=Path, default=DEFAULT_BLENDER)
     parser.add_argument("--resolution", type=int, default=768)
+    parser.add_argument("--hand-transfer", choices=HAND_TRANSFER_MODES, default="off",
+                        help="opt-in hand-transfer compensation (development; off renders exactly as before)")
     parser.add_argument("--start-seconds", type=float)
     parser.add_argument("--max-seconds", type=float)
     parser.add_argument("--face-baseline", choices=("clip_median", "none"), default="clip_median")
@@ -637,7 +669,8 @@ def main(argv=None) -> int:
         args.face_baseline_medians = {str(k): float(v) for k, v in json.loads(raw).items()}
         baseline_sha = hashlib.sha256(raw).hexdigest()
     render_options = render_options_for(face_baseline=args.face_baseline, hinge_twist=not args.no_hinge_twist, drive_legs=args.drive_legs,
-                                        lossless=args.lossless, face_baseline_file_sha256=baseline_sha)
+                                        lossless=args.lossless, face_baseline_file_sha256=baseline_sha,
+                                        hand_transfer=args.hand_transfer)
     start = settings_payload(args.resolution, blender=args.blender, options=render_options)
     code_at_start = code_commit()
     frozen = Path(tempfile.mkdtemp(prefix="render-frozen-"))
@@ -692,7 +725,7 @@ def _render(args, render_options: dict, settings_at_start: str, code_at_start: d
     filtered = filter_state(filled, FILTER_V1)
     fps = 1. / float(np.median(np.diff(state.timestamps))) if len(state.timestamps) > 1 else 24.
     before_filter = retarget_state(rig, binding, filled, **retarget_options)
-    uncorrected = retarget_state(rig, binding, filtered, **retarget_options)
+    uncorrected = apply_hand_transfer(rig, retarget_state(rig, binding, filtered, **retarget_options), args.hand_transfer)
     retargeted, collision = apply_correction(rig, build_field(rig, drawn=wardrobe.attachments), uncorrected)
     # Checks read the retarget of the filtered state on the frames valid as stored; fills are never scored.
     checked = replace(uncorrected, canonical=replace(uncorrected.canonical, raw_valid=stored.raw_valid, chain_valid=stored.chain_valid))

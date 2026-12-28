@@ -328,7 +328,7 @@ def cmd_run(args) -> int:
                     xs[st] = FF.features_v2(*cr[:3], rec["width"], rec["height"], float(rec["fps"]), times=cr[3],
                                             lowpass_hz=d.get("lowpass_hz"))[0]
                 if len(xs) == len(stages):
-                    crops.append(dict(person=e.signer, letter=text[k], set=version,
+                    crops.append(dict(person=e.signer, letter=text[k], set=version, clip=f"{version}:{e.shard}:{e.clip}",
                                       group="fit" if version == "diag" else "nonfit", x=xs))
         del c
         print(version, len(crops), flush=True)
@@ -336,6 +336,10 @@ def cmd_run(args) -> int:
         reads = V3.read_features(v3, [cr["x"][st] for cr in crops], "cpu")
         for cr, rd in zip(crops, reads):
             cr.setdefault("read", {})[st] = L1.letters_only(rd)
+        if args.second_reader:
+            reads2 = V3.read_features(v2, [cr["x"][st] for cr in crops], "cpu")
+            for cr, rd in zip(crops, reads2):
+                cr.setdefault("read_v2", {})[st] = L1.letters_only(rd)
     out = dict(clips_per_set=args.clips, sets=args.sets, crops=len(crops), persons=len({c0["person"] for c0 in crops}),
                groups={g: dict(crops=sum(c0["group"] == g for c0 in crops),
                                persons=len({c0["person"] for c0 in crops if c0["group"] == g})) for g in ("fit", "nonfit")},
@@ -360,7 +364,8 @@ def cmd_run(args) -> int:
                                  empty=float(np.mean([not r["read"] for r in rows])), per_letter=per, merges=merges,
                                  shape_error={k: float(np.median([e0[k] for e0 in err if k in e0])) for k in
                                               (*TIPS, "all")} if err else None)
-    out["per_crop"] = [dict(person=c0["person"], letter=c0["letter"], group=c0["group"], read=c0["read"]) for c0 in crops]
+    out["per_crop"] = [dict(person=c0["person"], letter=c0["letter"], group=c0["group"], clip=c0["clip"], read=c0["read"],
+                            **({"read_v2": c0["read_v2"]} if "read_v2" in c0 else {})) for c0 in crops]
     Path(args.out).write_text(json.dumps(out, indent=1, default=float) + "\n")
     for st in stages:
         s = out["stages"][st]
@@ -416,7 +421,7 @@ def cmd_fit(args) -> int:
     return 0
 
 
-def intended_vs_rig(av, state, variant: str | None = None) -> dict:
+def intended_vs_rig(av, state, variant: str | None = None, side: str = "Right", both_hands: bool = False) -> dict:
     """Per frame, the right hand the state's rotations describe on a MediaPipe-like palm (the palm model's predicted
     offsets, rig bone lengths) against the rig's production hand and the palm-compensated hand: 3D tip errors in
     wrist -> middle-MCP units (no reading)."""
@@ -431,15 +436,18 @@ def intended_vs_rig(av, state, variant: str | None = None) -> dict:
     if variant is None:
         comp = HT.compensate_palm(av.rig, motion, model, points=(1,))     # the first candidate: thumb base only
     else:
-        comp = HT.compensate_hand(av.rig, motion, model, bone_ratios(), **VARIANTS[variant])
-    rig = av.hand_points(forward_kinematics(av.rig, motion.local_rotations), "Right")
-    rig_c = av.hand_points(forward_kinematics(av.rig, comp.local_rotations), "Right")
+        comp = motion
+        for sd in (("Right", "Left") if both_hands else (side,)):
+            comp = HT.compensate_hand(av.rig, comp, model, bone_ratios(), side=sd, **VARIANTS[variant])
+    rig = av.hand_points(forward_kinematics(av.rig, motion.local_rotations), side)
+    rig_c = av.hand_points(forward_kinematics(av.rig, comp.local_rotations), side)
     _, _, rh = rest_landmarks(av.rig)
-    rest = rh["Right"][0][0]
+    rest = rh[side][0][0]
     w = motion.canonical.world
-    frame = w["RightHand"]
+    frame = w[f"{side}Hand"]
     l09 = np.linalg.norm(rest[9] - rest[0])
-    offs = model.predict(HT.features_from_canonical(motion.canonical)).reshape(len(frame), 4, 3)
+    offs = (model.predict(HT.features_from_canonical(motion.canonical, side)).reshape(len(frame), 4, 3)
+            * (np.array([1., 1., -1.]) if side == "Left" else 1.))           # the mirrored model for a left hand
     hand = np.zeros_like(rig)
     hand[:, 0] = rig[:, 0]
     hand[:, 9] = rig[:, 0] + frame[:, :, 1] * l09
@@ -448,7 +456,7 @@ def intended_vs_rig(av, state, variant: str | None = None) -> dict:
     ratio = dict(zip(HT.BONES, bone_ratios())) if variant is not None else None
     for finger, chain in zip(("Thumb", "Index", "Middle", "Ring", "Pinky"), CHAINS):
         for seg, (a, b) in enumerate(zip(chain[:-1], chain[1:]), 1):
-            j = f"RightHand{finger}{seg}"
+            j = f"{side}Hand{finger}{seg}"
             length = ratio[(a, b)] * l09 if ratio else np.linalg.norm(rest[b] - rest[a])
             hand[:, b] = hand[:, a] + (w[j] @ CANONICAL_REST[j]) * length
     unit = np.linalg.norm(hand[:, 9] - hand[:, 0], axis=-1)[:, None]
@@ -663,6 +671,7 @@ def main(argv=None) -> int:
     c.add_argument("--workers", type=int, default=4)
     c.add_argument("--stages", default="S0,S1,S2,S2t,S3,S3n,S3t")
     c.add_argument("--sets", default="v1,v2")
+    c.add_argument("--second-reader", action="store_true")
     c.set_defaults(func=cmd_run)
     c = sub.add_parser("generated")
     c.add_argument("--states")

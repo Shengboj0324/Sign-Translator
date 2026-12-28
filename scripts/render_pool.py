@@ -70,7 +70,11 @@ def render_job(job: dict) -> dict:
     t0 = time.time()
     try:
         av = _avatar()
-        motion, collision = av.motion(job["state"], motion_filter=job.get("motion_filter", True))
+        if job.get("arm") in ("today", "fix"):                 # the hand-transfer adoption test's two arms
+            import hand_transfer_test as HTT
+            motion, collision = HTT.arm_motion(av, job["state"], job["arm"])
+        else:
+            motion, collision = av.motion(job["state"], motion_filter=job.get("motion_filter", True))
         rendered = av.render(motion, job["camera"], out_dir, Path(job["blender"]), job["times"])
         if job.get("extract", True):
             T.extract([out_dir / "render.mp4"], out_dir / "hol", workers=1)
