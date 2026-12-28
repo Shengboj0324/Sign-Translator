@@ -1,6 +1,9 @@
 # Instrument L1 v3-R: the frozen v3 reader as a grader of selfie-framed avatar renders (rule draft)
 
-**Status: DRAFT** (not declared).
+**Status: DRAFT, NOT DECLARABLE for authored letters** (2026-12-28).
+- **The confirmatory read** (`reports/fingerspelling_v3r_confirm.md`, pre-registered at 62344ea) left **6** graded
+  letters: **B F H I T W**. Its stop condition is fewer than 8.
+- **Per the stop rule,** v3-R is not declared for authored letters, and the work stops here.
 - Written 2026-12-27.
 - **Basis:** `reports/fingerspelling_l1_v3_silence_diagnosis.md` and the coordinator's decision (same day) to grade
   through a phone-selfie camera.
@@ -345,6 +348,47 @@ clips' source landmarks were smoothed with no render.
 |---|---|---|---|
 | frozen CER 0.154 − unfrozen CER 0.128, 60 clips, 19 persons | 0.025, upper bound 0.036 | ≤ 0.10 | pass |
 | empty frozen readings | 1.7% | ≤ 5% | pass |
+
+### 2.2c Confirmatory read on rt-v1's renders: fewer than 8 letters remain, so the work stops
+
+- **Pre-registration:** `reports/fingerspelling_v3r_confirm.md` (62344ea). Result `reports/fingerspelling_v3r_confirm.json`,
+  write-once in R2.
+- **Material:** every letter token of the 200 rt-v1 gate renders, from 44 persons never crop-read. Nothing new was
+  rendered.
+- **Crops:** 3,230. 1,515 were skipped because the source window had the hand on fewer than 85% of frames, and 7 for a
+  missing hand.
+- **Accuracy:** source crops read 0.916, render crops 0.739.
+- **Rule:** at least 8 crops, accuracy at least 0.70, Wilson lower bound at least 0.60, and precision at least 0.80
+  over all crops.
+
+| Letter | Crops | Persons | Render accuracy | Wilson lower | Precision (labelled) | Most often emitted for | Verdict |
+|---|---|---|---|---|---|---|---|
+| A | 247 | 38 | 0.91 | 0.86 | 0.78 (289) | S×38, E×6, T×6 | NO GRADE |
+| B | 47 | 19 | 0.83 | 0.70 | 0.95 (41) | C×1, R×1 | stays graded |
+| C | 91 | 28 | 0.74 | 0.64 | 0.79 (85) | E×10, R×3, B×1 | NO GRADE |
+| F | 82 | 35 | 0.98 | 0.92 | 0.91 (88) | N×3, E×2, O×2 | stays graded |
+| G | 75 | 26 | 0.89 | 0.80 | 0.74 (90) | L×5, D×4, N×2 | NO GRADE |
+| H | 121 | 31 | 0.88 | 0.81 | 0.86 (123) | R×5, T×3, E×2 | stays graded |
+| I | 259 | 41 | 0.85 | 0.80 | 0.87 (253) | Y×16, O×5, A×2 | stays graded |
+| L | 145 | 36 | 0.85 | 0.78 | 0.75 (163) | D×32, K×2, O×2 | NO GRADE |
+| N | 191 | 40 | 0.86 | 0.80 | 0.57 (289) | E×45, M×27, O×15 | NO GRADE |
+| S | 221 | 39 | 0.67 | 0.60 | 0.96 (153) | E×3, A×1, I×1 | NO GRADE |
+| T | 273 | 41 | 0.86 | 0.81 | 0.87 (270) | I×6, D×5, N×5 | stays graded |
+| V | 39 | 21 | 0.87 | 0.73 | 0.76 (45) | E×3, U×3, W×3 | NO GRADE |
+| W | 53 | 26 | 0.79 | 0.67 | 0.95 (44) | C×1, T×1 | stays graded |
+| Y | 81 | 30 | 0.70 | 0.60 | 0.78 (73) | I×11, A×2, J×1 | NO GRADE |
+| Z | 2 | 2 | 1.00 | 0.34 | 0.13 (15) | D×8, X×3, T×2 | NO GRADE |
+
+**Why the letters fail:** most fail on **specificity**. The render path turns other letters into them:
+- N for E (45), M (27) and O (15);
+- A for S (38);
+- L for D (32);
+- I and Y for each other;
+- G for L and D;
+- Z for D.
+
+S fails on accuracy, because it reads as A. The GI-R and GI-R2 subset was chosen on the failed gate's own data, and on
+fresh crops it does not hold up.
 
 ### 2.3 Failed and out of scope (disclosed)
 

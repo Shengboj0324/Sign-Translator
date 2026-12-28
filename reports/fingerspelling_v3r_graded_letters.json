@@ -1,5 +1,5 @@
 {
- "source": "GI-R (2035c4b) + GI-R2 (reports/fingerspelling_v3r_gi_r2.json)",
+ "source": "GI-R (2035c4b) + GI-R2 (reports/fingerspelling_v3r_gi_r2.json) + confirmatory rt-v1 read (reports/fingerspelling_v3r_confirm.json)",
  "rule": {
   "min_crops": 8,
   "min_accuracy": 0.7,
@@ -15,10 +15,10 @@
    8.0
   ]
  },
- "graded_letters": "ABCFGHILNSTVWYZ",
+ "graded_letters": "BFHITW",
  "letters": {
   "A": {
-   "graded": true,
+   "graded": false,
    "crops": 15,
    "render_correct": 15,
    "accuracy": 1.0,
@@ -31,7 +31,15 @@
     "crops": 0,
     "render_correct": 0
    },
-   "reason": null
+   "reason": "NO GRADE (low accuracy / low specificity, confirmatory read)",
+   "confirmatory": {
+    "graded": false,
+    "crops": 247,
+    "accuracy": 0.9068825910931174,
+    "wilson_lower": 0.8641530901767048,
+    "precision": 0.7750865051903114,
+    "persons": 38
+   }
   },
   "B": {
    "graded": true,
@@ -49,10 +57,18 @@
     "render_correct": 11,
     "persons": 4
    },
-   "reason": null
+   "reason": null,
+   "confirmatory": {
+    "graded": true,
+    "crops": 47,
+    "accuracy": 0.8297872340425532,
+    "wilson_lower": 0.6985994892711488,
+    "precision": 0.9512195121951219,
+    "persons": 19
+   }
   },
   "C": {
-   "graded": true,
+   "graded": false,
    "crops": 11,
    "render_correct": 9,
    "accuracy": 0.8181818181818182,
@@ -65,7 +81,15 @@
     "crops": 0,
     "render_correct": 0
    },
-   "reason": null
+   "reason": "NO GRADE (low accuracy / low specificity, confirmatory read)",
+   "confirmatory": {
+    "graded": false,
+    "crops": 91,
+    "accuracy": 0.7362637362637363,
+    "wilson_lower": 0.6374922768443272,
+    "precision": 0.788235294117647,
+    "persons": 28
+   }
   },
   "D": {
    "graded": false,
@@ -91,10 +115,18 @@
     "render_correct": 11,
     "persons": 5
    },
-   "reason": null
+   "reason": null,
+   "confirmatory": {
+    "graded": true,
+    "crops": 82,
+    "accuracy": 0.975609756097561,
+    "wilson_lower": 0.915364580909926,
+    "precision": 0.9090909090909091,
+    "persons": 35
+   }
   },
   "G": {
-   "graded": true,
+   "graded": false,
    "crops": 14,
    "render_correct": 13,
    "accuracy": 0.9285714285714286,
@@ -109,7 +141,15 @@
     "render_correct": 6,
     "persons": 4
    },
-   "reason": null
+   "reason": "NO GRADE (low accuracy / low specificity, confirmatory read)",
+   "confirmatory": {
+    "graded": false,
+    "crops": 75,
+    "accuracy": 0.8933333333333333,
+    "wilson_lower": 0.8033843735268642,
+    "precision": 0.7444444444444445,
+    "persons": 26
+   }
   },
   "H": {
    "graded": true,
@@ -127,7 +167,15 @@
     "render_correct": 9,
     "persons": 7
    },
-   "reason": null
+   "reason": null,
+   "confirmatory": {
+    "graded": true,
+    "crops": 121,
+    "accuracy": 0.8760330578512396,
+    "wilson_lower": 0.8055069201274051,
+    "precision": 0.8617886178861789,
+    "persons": 31
+   }
   },
   "I": {
    "graded": true,
@@ -143,7 +191,15 @@
     "crops": 0,
     "render_correct": 0
    },
-   "reason": null
+   "reason": null,
+   "confirmatory": {
+    "graded": true,
+    "crops": 259,
+    "accuracy": 0.8494208494208494,
+    "wilson_lower": 0.8007765329866876,
+    "precision": 0.8695652173913043,
+    "persons": 41
+   }
   },
   "J": {
    "graded": false,
@@ -182,7 +238,7 @@
    "reason": "NO GRADE (render-path evidence insufficient)"
   },
   "L": {
-   "graded": true,
+   "graded": false,
    "crops": 13,
    "render_correct": 13,
    "accuracy": 1.0,
@@ -195,7 +251,15 @@
     "crops": 0,
     "render_correct": 0
    },
-   "reason": null
+   "reason": "NO GRADE (low accuracy / low specificity, confirmatory read)",
+   "confirmatory": {
+    "graded": false,
+    "crops": 145,
+    "accuracy": 0.8482758620689655,
+    "wilson_lower": 0.7809546377328629,
+    "precision": 0.754601226993865,
+    "persons": 36
+   }
   },
   "M": {
    "graded": false,
@@ -216,7 +280,7 @@
    "reason": "NO GRADE (render-path evidence insufficient)"
   },
   "N": {
-   "graded": true,
+   "graded": false,
    "crops": 13,
    "render_correct": 12,
    "accuracy": 0.9230769230769231,
@@ -229,7 +293,15 @@
     "crops": 0,
     "render_correct": 0
    },
-   "reason": null
+   "reason": "NO GRADE (low accuracy / low specificity, confirmatory read)",
+   "confirmatory": {
+    "graded": false,
+    "crops": 191,
+    "accuracy": 0.8586387434554974,
+    "wilson_lower": 0.8021393166431919,
+    "precision": 0.5674740484429066,
+    "persons": 40
+   }
   },
   "O": {
    "graded": false,
@@ -276,7 +348,7 @@
    "reason": "NO GRADE (render path, GI-R)"
   },
   "S": {
-   "graded": true,
+   "graded": false,
    "crops": 14,
    "render_correct": 12,
    "accuracy": 0.8571428571428571,
@@ -289,7 +361,15 @@
     "crops": 0,
     "render_correct": 0
    },
-   "reason": null
+   "reason": "NO GRADE (low accuracy / low specificity, confirmatory read)",
+   "confirmatory": {
+    "graded": false,
+    "crops": 221,
+    "accuracy": 0.665158371040724,
+    "wilson_lower": 0.6005840981468162,
+    "precision": 0.9607843137254902,
+    "persons": 39
+   }
   },
   "T": {
    "graded": true,
@@ -305,7 +385,15 @@
     "crops": 0,
     "render_correct": 0
    },
-   "reason": null
+   "reason": null,
+   "confirmatory": {
+    "graded": true,
+    "crops": 273,
+    "accuracy": 0.8608058608058609,
+    "wilson_lower": 0.8147170058242057,
+    "precision": 0.8703703703703703,
+    "persons": 41
+   }
   },
   "U": {
    "graded": false,
@@ -326,7 +414,7 @@
    "reason": "NO GRADE (render-path evidence insufficient)"
   },
   "V": {
-   "graded": true,
+   "graded": false,
    "crops": 10,
    "render_correct": 8,
    "accuracy": 0.8,
@@ -341,7 +429,15 @@
     "render_correct": 6,
     "persons": 2
    },
-   "reason": null
+   "reason": "NO GRADE (low accuracy / low specificity, confirmatory read)",
+   "confirmatory": {
+    "graded": false,
+    "crops": 39,
+    "accuracy": 0.8717948717948718,
+    "wilson_lower": 0.7329395096236953,
+    "precision": 0.7555555555555555,
+    "persons": 21
+   }
   },
   "W": {
    "graded": true,
@@ -359,7 +455,15 @@
     "render_correct": 9,
     "persons": 5
    },
-   "reason": null
+   "reason": null,
+   "confirmatory": {
+    "graded": true,
+    "crops": 53,
+    "accuracy": 0.7924528301886793,
+    "wilson_lower": 0.6654199754433079,
+    "precision": 0.9545454545454546,
+    "persons": 26
+   }
   },
   "X": {
    "graded": false,
@@ -380,7 +484,7 @@
    "reason": "NO GRADE (render-path evidence insufficient)"
   },
   "Y": {
-   "graded": true,
+   "graded": false,
    "crops": 25,
    "render_correct": 20,
    "accuracy": 0.8,
@@ -395,10 +499,18 @@
     "render_correct": 15,
     "persons": 5
    },
-   "reason": null
+   "reason": "NO GRADE (low accuracy / low specificity, confirmatory read)",
+   "confirmatory": {
+    "graded": false,
+    "crops": 81,
+    "accuracy": 0.7037037037037037,
+    "wilson_lower": 0.5968782993287417,
+    "precision": 0.7808219178082192,
+    "persons": 30
+   }
   },
   "Z": {
-   "graded": true,
+   "graded": false,
    "crops": 8,
    "render_correct": 7,
    "accuracy": 0.875,
@@ -413,7 +525,29 @@
     "render_correct": 4,
     "persons": 2
    },
-   "reason": null
+   "reason": "NO GRADE (low accuracy / low specificity, confirmatory read)",
+   "confirmatory": {
+    "graded": false,
+    "crops": 2,
+    "accuracy": 1.0,
+    "wilson_lower": 0.3423719528896193,
+    "precision": 0.13333333333333333,
+    "persons": 2
+   }
   }
+ },
+ "confirm_rule": {
+  "min_crops": 8,
+  "wilson_lower_min": 0.6,
+  "accuracy_min": 0.7,
+  "precision_min": 0.8,
+  "z": 1.96,
+  "seed": 20261230,
+  "margins": [
+   3,
+   10
+  ],
+  "misread_cer": 0.2,
+  "min_window_presence": 0.85
  }
 }
