@@ -158,6 +158,33 @@ The source is `validation.json` SHA-256 `df36f7c0…`. Each gate passed there. T
 | GI (isolated in-domain letters) | 0.894 accuracy; person lower bound ≥ 0.80 |
 | GF-rest, GF-lex, GF-lex-visible, style pair | false alarms of 0.005 or fewer letters per item |
 
+### 2.2b Supplementary reads on the rt-v2 material
+
+The bounds were pre-registered in `reports/fingerspelling_v3r_supplementary.md` (2badfac) before either read, and each
+read ran once.
+
+**GI-R: isolated letters cut from the rt-v2 renders.** Result: `reports/fingerspelling_v3r_gi_r.json` (2035c4b).
+
+| Measure | Result | Bound | Verdict |
+|---|---|---|---|
+| crops read | 197 (28 persons; 3 skipped as v2 misreads) | ≥ 150 | pass |
+| render-crop accuracy, person-t lower bound | 0.746 (mean 0.812) | ≥ 0.70 | pass |
+| paired gap (source crops 0.975 − render crops 0.812) | 0.162, upper bound 0.230 | ≤ 0.15 | **FAIL** |
+
+**Where the render loses letters** (diagnostic, `reports/fingerspelling_v3r_gi_r_rows.json`): 35 letters read on the
+source but not on the render.
+- **E:** 9 of 18 lost, read as N, O or M.
+- **R:** 5 of 13 lost; 4 read as U, so the crossed fingers do not survive the rig.
+- **O:** 4 of 9 lost.
+- **D:** 4 of 6 lost.
+- **The rest:** one or two each.
+
+**Consequence for grading:** for E, R, O and D a NOT READABLE verdict on an authored render cannot be pinned on the
+authored handshape. The render path loses real E, R, O and D too. These four letters are reported with a **render-path
+caveat**. Whole words keep their RT error floor.
+
+**Smoothness control:** `<result pending at the time of writing>`.
+
 ### 2.3 Failed and out of scope (disclosed)
 
 | Set | v3 result | Why it is out of v3-R's scope |
@@ -216,7 +243,8 @@ The values are written in the spec.
 - **The render-transfer `read`** refuses frames that are not the camera's (`selfie_scope_check`).
 
 **What a verdict means:** RT passing is the reader's error floor (render CER 0.099).
-- A NOT READABLE letter points at the authored handshape.
+- A NOT READABLE letter points at the authored handshape, except for E, R, O and D. GI-R (§2.2b) shows the render path
+  itself loses those four, so for them the result carries a render-path caveat.
 - A READABLE letter reads in the reader's own domain only (§0).
 
 ## 4. Disclosures

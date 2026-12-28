@@ -56,6 +56,7 @@ def test_verdicts_pass_and_each_control_fails():
     spec = G.make_spec()
     v = G.verdicts(fake_readings(spec), spec)
     assert not v["void"] and v["controls_passed"] and v["summary"]["readable"] == 26
+    assert [c for c, x in v["letters"].items() if x["render_path_caveat"]] == ["D", "E", "O", "R"]
     assert v["words"]["cer"] == 0 and v["words"]["exact_share"] == 1
     r = fake_readings(spec, lambda c: "n" if c == "M" else c.lower())               # M reads as its near-miss N
     v = G.verdicts(r, spec)

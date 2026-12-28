@@ -56,6 +56,9 @@ WORDS = ("MAN", "NAME", "SEAT", "TASTE", "EAST", "RIVER", "SURE", "VERY", "KEVIN
 NEAR_MISS = (("M", "N"), ("A", "S"), ("A", "T"), ("A", "E"), ("S", "T"), ("S", "E"), ("T", "E"), ("U", "V"),
              ("U", "R"), ("V", "R"), ("K", "V"), ("G", "Q"), ("H", "U"), ("P", "K"))
 FLIPS = (("H", "U"), ("U", "H"), ("P", "K"), ("K", "P"), ("G", "Q"), ("Q", "G"))   # (handshape of, orientation of)
+#: Letters the render path itself loses (GI-R, 2035c4b: E 9/18, R 5/13, O 4/9, D 4/6 of real letters lost on the
+#: render): their NOT READABLE verdicts carry a render-path caveat (fixed before any authored render is read).
+RENDER_PATH_CAVEAT = "DEOR"
 K_VARIANTS = 5
 SEEDS = dict(dev=20261228, final=20261229)
 #: Variant ranges (within the camera's calibration: distances 4.1-5.3 dm were rendered in calibration; offsets are a
@@ -259,7 +262,8 @@ def verdicts(readings: dict, spec: dict) -> dict:
     graded = [r for v in list(letters.values()) + list(words.values()) for r in v]
     silence = float(np.mean([not r for r in graded])) if graded else 1.
     out = dict(silence_share=silence, void=silence > b["max_silence_share"])
-    out["letters"] = {c: dict(readings=v, verdict=letter_verdict(v, c, b)) for c, v in sorted(letters.items())}
+    out["letters"] = {c: dict(readings=v, verdict=letter_verdict(v, c, b), render_path_caveat=c in RENDER_PATH_CAVEAT)
+                      for c, v in sorted(letters.items())}
     out["words"] = dict(per_word={w: v for w, v in sorted(words.items())}, **word_stats(words))
     nm = {}
     for x, y in spec["near_miss"]:
