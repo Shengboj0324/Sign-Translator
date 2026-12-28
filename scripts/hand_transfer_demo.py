@@ -49,7 +49,7 @@ def main(argv=None) -> int:
     import fingerspelling_l1 as L1
     import hand_transfer_diag as D
     from render_avatar import archive_render, read_png
-    from signtranslator.avatar_render import hand_transfer as HT
+    from signtranslator.hand_transfer import compensation as HT
     from signtranslator.avatar_render.collision import apply_correction
     from signtranslator.avatar_render.motion_filter import FILTER_V1, fill_gaps, filter_state
     from signtranslator.avatar_render.retarget import retarget_state

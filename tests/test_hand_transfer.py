@@ -1,10 +1,12 @@
 """Palm-offset compensation (development option): features, fit, model round trip, and the rig-level placement."""
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 
-from signtranslator.avatar_render import hand_transfer as HT
+from signtranslator.hand_transfer import compensation as HT
 
 
 def _hand(rng, t=50):
@@ -178,16 +180,20 @@ def test_adoption_forecast_rules():
 
 
 def test_render_option_off_is_byte_identical(avatar, tmp_path):
+    """The v4 render path is scripts/render_avatar_ht.py; render_avatar.py has no hand-transfer code. Off: the
+    retarget is untouched (same function, same object) and the rig input bundle is byte-identical."""
     import hashlib
     from scripts import render_avatar as ra
-    from signtranslator.avatar_render.retarget import retarget_state
+    from scripts import render_avatar_ht as RH
+    from signtranslator.avatar_render import retarget
     from signtranslator.generation import fingerspelling as fs
-    assert ra.render_options_for() == ra.DEFAULT_OPTIONS == ra.render_options_for(hand_transfer="off")
-    assert ra.render_options_for(hand_transfer="v4")["hand_transfer"]["mode"] == "v4"
-    m = retarget_state(avatar.rig, avatar.binding, fs.spell("SO").state, allow_inferred=True, face_units=avatar.face_units)
-    assert ra.apply_hand_transfer(avatar.rig, m, "off") is m
+    assert "hand_transfer" not in (Path(ra.__file__)).read_text()
+    original = retarget.retarget_state
+    assert RH.install("off") is original and retarget.retarget_state is original
+    m = original(avatar.rig, avatar.binding, fs.spell("SO").state, allow_inferred=True, face_units=avatar.face_units)
+    assert RH.compensate(avatar.rig, m, "off") is m
     with pytest.raises(ValueError):
-        ra.apply_hand_transfer(avatar.rig, m, "v9")
+        RH.compensate(avatar.rig, m, "v9")
 
     def bundle(motion, name):
         path = tmp_path / name
@@ -195,9 +201,16 @@ def test_render_option_off_is_byte_identical(avatar, tmp_path):
                            skin_uvs=avatar.uvs, skin_texture=avatar.wardrobe.skin_texture, extra=dict(source="test"))
         return hashlib.sha256(path.read_bytes()).hexdigest()
     plain = bundle(m, "plain.npz")
-    assert bundle(ra.apply_hand_transfer(avatar.rig, m, "off"), "off.npz") == plain
-    assert bundle(ra.apply_hand_transfer(avatar.rig, m, "v4"), "v4.npz") != plain
-
+    assert bundle(RH.compensate(avatar.rig, m, "off"), "off.npz") == plain
+    try:                                                     # v4 wraps retarget_state for the process, and differs
+        RH.install("v4")
+        m4 = retarget.retarget_state(avatar.rig, avatar.binding, fs.spell("SO").state, allow_inferred=True,
+                                     face_units=avatar.face_units)
+        assert m4.options["hand_compensation"]["side"] == "Left"
+        assert bundle(m4, "v4.npz") != plain
+    finally:
+        retarget.retarget_state = original
+    assert RH.record("v4")["mode"] == "v4" and len(RH.record("v4")["code"]) == 64
 
 def test_fit_leaves_the_intercept_unpenalised():
     rng = np.random.default_rng(8)
@@ -215,3 +228,33 @@ def test_thumb_chain_moves_the_thumb_tip_towards_the_described_hand(avatar):
     DD._AV = avatar
     r = D.intended_vs_rig(avatar, fs.spell("SEAT").state, "V1")
     assert r["compensated"]["thumb"] < 0.5 * r["production"]["thumb"]
+
+
+def test_today_arm_is_the_production_motion_and_fix_covers_both_hands(avatar):
+    from scripts import hand_transfer_test as HTT
+    from signtranslator.generation import fingerspelling as fs
+    import scripts.hand_transfer_diag as DD
+    state = fs.spell("SO").state
+    today, _ = HTT.arm_motion(avatar, state, "today")
+    production, _ = avatar.motion(state)
+    assert np.array_equal(today.local_rotations, production.local_rotations)
+    fix, _ = HTT.arm_motion(avatar, state, "fix")
+    assert fix.options["hand_compensation"]["side"] == "Left"            # the last pass: the left hand
+    assert not np.array_equal(fix.local_rotations, production.local_rotations)
+    del DD
+
+
+def test_blend_zero_leaves_the_knuckles_where_they_are(avatar):
+    from signtranslator.avatar_render.motion_quality import forward_kinematics
+    from signtranslator.avatar_render.retarget import retarget_state
+    from signtranslator.generation import fingerspelling as fs
+    rng = np.random.default_rng(9)
+    model = HT.fit_palm_model([_hand(rng, 300)], alpha=1.)
+    m = retarget_state(avatar.rig, avatar.binding, fs.spell("SO").state, allow_inferred=True, face_units=avatar.face_units)
+    m0 = HT.compensate_hand(avatar.rig, m, model, None, thumb=None, knuckles="xyz", blend=0.)
+    m1 = HT.compensate_hand(avatar.rig, m, model, None, thumb=None, knuckles="xyz", blend=1.)
+    names = list(avatar.rig.bone_names)
+    g, g0, g1 = (forward_kinematics(avatar.rig, x.local_rotations) for x in (m, m0, m1))
+    i = names.index("finger2-1.R")
+    assert np.allclose(g0[:, i, :3, 3], g[:, i, :3, 3], atol=1e-6)
+    assert not np.allclose(g1[:, i, :3, 3], g[:, i, :3, 3], atol=1e-4)

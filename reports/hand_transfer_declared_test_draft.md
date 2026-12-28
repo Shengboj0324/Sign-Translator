@@ -4,6 +4,8 @@ Status: DRAFT (2026-12-28)
 
 Code digest: `<filled at declaration: python scripts/hand_transfer_test.py code-digest>`
 
+Draw SHA-256: `<filled at declaration: sha256 of reports/hand_transfer_test_draw.json>`
+
 ## 0. What adoption means, and V4's scope
 
 **Question.** Is the frozen fix V4 better than today's hand transfer, with no confident harm, on people no part of this
@@ -16,7 +18,7 @@ work has read?
 
 **V4's scope:**
 - **Covered:** retargeted motion, real (landmark-derived states) and generated (RC0 v4 states). The option is
-  `render_avatar.py --hand-transfer v4`, off by default.
+  `scripts/render_avatar_ht.py --hand-transfer v4`, off by default.
 - **Not covered:** authored fingerspelling, which is posed directly from authored hand points with the rig's own
   geometry. V4 is not applied to it and makes no claim about it.
 
@@ -29,24 +31,42 @@ work has read?
 
 | Item | Value |
 |---|---|
-| Code | `signtranslator/avatar_render/hand_transfer.py`, inside the code digest |
+| Code | `signtranslator/hand_transfer/compensation.py`, inside the code digest. It sits **outside** the avatar package. |
 | Variant | **V4**: `compensate_hand(thumb="chain", knuckles="yz")`, right hand, then left (mirrored model) |
 | Palm model | `reports/hand_transfer_palm_model.json`, model SHA-256 `ffb871dbba0e2bd6fa6e4382448ebcd936d26bf03affe81e7f396aae492ffcc1` |
 | Bone ratios | `reports/hand_transfer_bone_ratios.json` |
 | Unchanged | fill, FILTER_V1, retarget, collision correction, the pinned selfie camera, the clean extractor, frozen v3 (decides), frozen v2 (alignment and second reader) |
 
-**Implementation:**
-- `render_avatar.py --hand-transfer {off,v4}`, default off.
-- **Off:** the retargeted motion is returned as the same object. The rig input bundle is byte-identical (tested), and
-  the settings hash is unchanged.
-- **RC0 v4's 177 pinned files are untouched** (checked against `configs/rc0/candidate_v4_code_pins.json`).
-- The declared run's code is `scripts/hand_transfer_test.py`. Its code digest covers:
-  - the fix, the diagnostic and decision code, the render pool, the transfer path and `render_avatar.py`;
-  - the palm model and ratios JSON;
+**Implementation and the avatar code digest:**
+- **Render wrapper:** `scripts/render_avatar_ht.py --hand-transfer {off,v4}`, default off.
+  - It calls `render_avatar.main` unchanged.
+  - For v4 it wraps `retarget_state` in its own process only.
+  - It records the mode and the SHA-256 of the code, palm model and ratios in a `hand_transfer.json` sidecar.
+- **Off:** the retarget is untouched, giving the same object and a byte-identical rig input bundle (tested).
+- **`render_avatar.py` and the avatar package are byte-identical to `main`.**
+  - The avatar code digest is `5ea19db3…`, equal to RC0's configured `avatar.code_digest`.
+  - `tests/test_rc_translate*.py` pass on this branch.
+  - RC0 v4's 177 pinned files are untouched (checked against `configs/rc0/candidate_v4_code_pins.json`).
+- **The selfie-camera edit, which v3-R made inside `render_avatar.py` (digest `8328d227…`), is moved out too.**
+  - It now lives in `scripts/render_avatar_selfie.py`, a Blender-side entry that runs `render_inside_blender`
+    unchanged plus one guarded block.
+  - The selfie renders (render transfer, grading) use it. A smoke render gives 720×1280.
+  - At merge time, the default renders' closure needs no re-pin.
+- **The declared run's code digest** (`hand_transfer_test.CODE_FILES`) covers the full executed closure:
+  - the decision, draw and run code;
+  - the fix with its palm model and ratios;
+  - the readers and alignment (`fingerspelling_l1*.py`, `fingerspelling_v3.py`, `fingerspelling_ctc.py`, the v3r
+    grade loader);
+  - features and the cache;
+  - the source → state → rig path (`fingerspelling_render_transfer.py`, `fingerspelling.py`, `video_landmarks.py`,
+    `landmark_kinematics.py`, `retarget.py`, `motion_filter.py`, `collision.py`, `motion_quality.py`, `makehuman.py`);
+  - the render pool and wrappers;
+  - the extractor (`legacy_holistic_v3.py`, `fingerspelling_landmarks_v3.py`);
   - the camera JSON;
-  - the hold-out list.
+  - the L1 v3 config and the Route A split file;
+  - the hold-out fetch and its list.
 
-## 2. Data: about 21 persons, none read by any transfer read
+## 2. Data: about 19–21 persons, none read by any transfer read
 
 **Pool.** One source per person.
 
@@ -68,7 +88,17 @@ It never runs a reader.
 - **Per person:** 20 clips, ranked by SHA-256 of `"hand-transfer-adoption-v1:" + video name + ":" + clip`.
 - **Eligibility:** rt-v2's rule (spelling hand present on at least 85% of frames, at least 3 letters, 1.5–8 s),
   read from landmarks only.
-- **Size:** about 420 clips, so about 840 renders.
+- **Fixed rule:**
+  - A person with **fewer than 10 eligible clips is dropped.**
+  - The test runs only if **at least 18 persons** remain; otherwise **it does not run**. `declared_rule` refuses
+    too.
+- **Size:** about 380–420 clips, so about 760–840 renders.
+- **Cache persons, drawn now** (`reports/hand_transfer_test_draw_cache.json`; landmark presence only, no reader):
+  - **17 persons have eligible clips**, with 21 to 818 each, so none is dropped.
+  - **One Route A test person (b2d1) and one Route A dev person have no eligible clip** and drop out.
+- **FSboard part:** fa10 and e2ca are added when the hold-out MANIFEST exists. That gives **19** persons if both
+  reach 10 eligible clips.
+- **The complete draw file's SHA-256 is pinned above** at declaration.
 
 ## 3. Procedure (`hand_transfer_test.py run`, after declaration)
 
@@ -118,8 +148,18 @@ Every bound is one-sided at 97.5%. **Adopt only if T1, T2, T3 and V2 all pass.**
 - **These bounds were set after those development results were seen.** That covers T3's form, T4's demotion to
   report-only, the Student-t design and the pool. T1 and T2's intent was set earlier, but their exact form here is new.
 - **The draw is unread by any transfer read.** Earlier source-level reads of the test and dev persons are listed in §2.
-- **Development power simulation** (`reports/hand_transfer_power_simulation.json`; the bounds were **not** tuned to
-  it):
+- **Power.**
+  - **The reviewer's variance-components estimate is about 0.6–0.7 adoption probability** (T1 about 64%, T2 about
+    99%).
+  - It assumes that the rig-oracle effect measured on development crops carries over to rendered crops. RT showed
+    render and oracle agree within 0.004 CER.
+- **T3 can catch only large harm.** With about 19 persons a letter's change must be clearly below −0.05 to be
+  declared harm. **D, M and T**, the letters with the weakest development bounds, are reported prominently
+  with their bounds.
+- **T2 is measured against a mean over persons.** Its bound uses today's mean per-person thumb-merge rate, counted over
+  all of a person's crops. A person with no S, E, M, O or T crop contributes a rate of 0.
+- **Our own development power simulation** (`reports/hand_transfer_power_simulation.json`; the bounds were **not**
+  tuned to it):
   - **Method:** random draws of 21 of the 72 development persons with crops, each person's clips resampled to 20, and
     the decision above.
   - **Adoption probability: 10.5%.** T1 passed 48%, T2 19%, T3 100%, V2 100%.
@@ -135,3 +175,5 @@ Every bound is one-sided at 97.5%. **Adopt only if T1, T2, T3 and V2 all pass.**
 
     Power depends mainly on how much real data each person brings.
 - **The forecast is uncertain**, and the test may reject V4.
+- **Avatar code digest:** see §1. The renderer and its closure are byte-identical to `main`. The hand-transfer and
+  selfie code sit outside the closure.

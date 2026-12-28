@@ -62,8 +62,12 @@ def test_t2_bound_scales_with_todays_rate():
 
 def test_draw_is_deterministic_and_capped():
     pool = [dict(source="cache", shard="s", clip=i, video_name=f"v{i}", person=f"p{i % 3}") for i in range(90)]
+    pool += [dict(source="cache", shard="s", clip=100 + i, video_name=f"w{i}", person="few") for i in range(9)]
     a, b = H.draw(pool), H.draw(list(reversed(pool)))
     assert a == b and a["persons"] == 3 and all(v == 20 for v in a["per_person"].values()) and len(a["clips"]) == 60
+    assert a["dropped"] == ["few"] and a["eligible_per_person"]["few"] == 9 and a["runs"] is False   # 3 < 18 persons
+    many = [dict(source="cache", shard="s", clip=i, video_name=f"v{i}", person=f"p{i % 18}") for i in range(18 * 10)]
+    assert H.draw(many)["runs"] is True and H.draw(many[:-1])["runs"] is False                     # one person at 9
 
 
 def test_pool_constants_dedupe_e2ca():
@@ -72,7 +76,7 @@ def test_pool_constants_dedupe_e2ca():
 
 
 def test_code_digest_covers_the_decision_and_the_fix(tmp_path):
-    for f in ("signtranslator/avatar_render/hand_transfer.py", "scripts/hand_transfer_test.py", "scripts/hand_transfer_diag.py",
+    for f in ("signtranslator/hand_transfer/compensation.py", "scripts/hand_transfer_test.py", "scripts/hand_transfer_diag.py",
               "reports/hand_transfer_palm_model.json", "reports/hand_transfer_bone_ratios.json",
               "reports/fingerspelling_selfie_camera.json", "scripts/render_pool.py", "scripts/render_avatar.py"):
         assert f in H.CODE_FILES
@@ -125,3 +129,74 @@ def test_anatomy_report_counts_violations_and_collisions():
     bent[:, 12, 0] = bent[:, 8, 0] = 0.1                                  # and two tips on top of each other
     r2 = H.anatomy_report(bent, rest)
     assert r2["joint_limit_violations"] >= 5 and r2["collision_frames"] == 5
+
+
+def test_persons_weigh_equally_and_only_listed_merges_count():
+    rows = []
+    for k in range(200):                                      # p0: many crops, no gain
+        rows.append(dict(person="p0", letter="a", read=dict(source="a", today="a", fix="a")))
+    for p in range(1, 4):                                     # three small persons: +0.5 gain each
+        for k in range(4):
+            rows.append(dict(person=f"p{p}", letter="a", read=dict(source="a", today="x" if k < 2 else "a", fix="a")))
+    d = H.decide(rows)
+    assert d["T1"]["mean"] == pytest.approx((0 + 0.5 * 3) / 4)              # per-person mean, not pooled (0.029)
+    rows2 = [dict(person=f"p{p}", letter="e", read=dict(source="e", today="o", fix="o")) for p in range(5)]
+    assert H.decide(rows2)["T2"]["mean_rate_today"] == 0                     # E -> O is not a thumb merge
+    rows3 = [dict(person=f"p{p}", letter="s", read=dict(source="s", today="a", fix="s")) for p in range(5)]
+    assert H.decide(rows3)["T2"]["mean_rate_today"] == pytest.approx(1.)
+
+
+def test_t3_family_starts_at_20_crops():
+    def rows(n):
+        return [dict(person=f"p{k % 5}", letter="b", read=dict(source="b", today="b", fix="x" if k % 2 else "b"))
+                for k in range(n)]
+    assert "B" not in H.decide(rows(19))["T3"]["letters"]
+    d = H.decide(rows(20))
+    assert "B" in d["T3"]["letters"] and d["T3"]["family"] == 1
+
+
+def test_missing_second_reader_does_not_block_and_declared_checks(tmp_path, monkeypatch):
+    rows = [dict(r, read=r["read"]) for r in _rows()]
+    for r in rows:
+        r.pop("read_v2")
+    d = H.decide(rows)
+    assert d["V2"]["passed"] is None and d["adopt"]
+    import hashlib
+    rule = tmp_path / "rule.md"
+    rule.write_text("Status: DECLARED\nCode digest: `" + "0" * 64 + "`\n")
+    with pytest.raises(SystemExit, match="code digest"):
+        H.declared_rule(hashlib.sha256(rule.read_bytes()).hexdigest(), rule)
+    draw = tmp_path / "draw.json"
+    draw.write_text('{"runs": false}')
+    monkeypatch.setattr(H, "DRAW_FILE", draw)
+    rule.write_text(f"Status: DECLARED\nCode digest: `{H.code_digest()}`\nDraw SHA-256: `{'1' * 64}`\n")
+    with pytest.raises(SystemExit, match="draw SHA"):
+        H.declared_rule(hashlib.sha256(rule.read_bytes()).hexdigest(), rule)
+    rule.write_text(f"Status: DECLARED\nCode digest: `{H.code_digest()}`\nDraw SHA-256: `{hashlib.sha256(draw.read_bytes()).hexdigest()}`\n")
+    with pytest.raises(SystemExit, match="does not run"):
+        H.declared_rule(hashlib.sha256(rule.read_bytes()).hexdigest(), rule)
+
+
+def test_marker_is_written_before_any_render(monkeypatch, tmp_path):
+    import fingerspelling_render_transfer as T
+    import render_pool
+    import fingerspelling_l1 as L1
+    order = []
+    monkeypatch.setattr(H, "declared_rule", lambda sha: None)
+    monkeypatch.setattr(L1, "r2_store", lambda: type("S", (), {"get": lambda self, k: b"{}"})())
+    draw = tmp_path / "draw.json"
+    draw.write_text('{"clips": [{"video_name": "v", "source": "cache"}], "runs": true}')
+    monkeypatch.setattr(H, "DRAW_FILE", draw)
+    monkeypatch.setattr(H, "load_source", lambda store, item, shards: order.append("load") or ({}, None, None, None, [0., 1.], "ab"))
+    monkeypatch.setattr(T, "source_state", lambda *a, **k: (object(), {}))
+    monkeypatch.setattr(T, "once_marker", lambda *a, **k: order.append("marker"))
+
+    def stop(jobs, workers, log=None):
+        order.append("render")
+        assert {j["arm"] for j in jobs} == {"today", "fix"}
+        raise RuntimeError("stop")
+    monkeypatch.setattr(render_pool, "run", stop)
+    args = type("A", (), dict(declared_sha="x", work_dir=str(tmp_path), workers=1, resume=False, blender="b"))()
+    with pytest.raises(RuntimeError, match="stop"):
+        H.run_declared(args)
+    assert order.index("marker") < order.index("render")

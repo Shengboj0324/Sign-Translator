@@ -41,6 +41,9 @@ DRAW_FILE = ROOT / "reports" / "hand_transfer_test_draw.json"
 PREFIX = "training-runs/hand-transfer/adoption-v1"
 SALT = "hand-transfer-adoption-v1:"
 CLIPS_PER_PERSON = 20
+#: Fixed before the draw: a person with fewer eligible clips is dropped; the test runs only if enough persons remain.
+MIN_ELIGIBLE_CLIPS = 10
+MIN_PERSONS = 18
 ELIGIBLE = dict(min_letters=3, seconds=(1.5, 8.0), min_presence=0.85)
 #: Pool: the 11 Route A test persons, the 7 Route A dev persons, competition participant 47, and the FSboard hold-out
 #: signers fa10 and e2ca. e2ca is very likely competition participant 92 (the reviewer's check: 242 of 244 unique-phrase
@@ -54,11 +57,34 @@ BOUNDS = dict(alpha=0.025, t1_lower=0.02, t2_fraction=0.35, t3_min_crops=20, t3_
               thumb_merges=(("s", "a"), ("e", "n"), ("m", "n"), ("o", "n"), ("t", "a")), t4_letters="ANOMLI",
               t4_margin=0.05)
 SEED = 20261231
-CODE_FILES = ("scripts/hand_transfer_test.py", "signtranslator/avatar_render/hand_transfer.py",
-              "scripts/hand_transfer_diag.py", "scripts/render_pool.py", "scripts/fingerspelling_render_transfer.py",
-              "scripts/render_avatar.py", "scripts/fsboard_holdout.py",
-              "reports/hand_transfer_palm_model.json", "reports/hand_transfer_bone_ratios.json",
-              "reports/fingerspelling_selfie_camera.json", "reports/fsboard_holdout_v1_list.json")
+#: The executed closure of the declared run (the decision, the fix, the reader and alignment, features, the rig path,
+#: the extractor, the render path and its wrappers, the configs and split checks, the pinned JSON files).
+CODE_FILES = (
+    # decision, draw, run
+    "scripts/hand_transfer_test.py", "scripts/hand_transfer_diag.py",
+    # the fix
+    "signtranslator/hand_transfer/__init__.py", "signtranslator/hand_transfer/compensation.py",
+    "reports/hand_transfer_palm_model.json", "reports/hand_transfer_bone_ratios.json",
+    # readers, alignment, crops
+    "scripts/fingerspelling_l1.py", "scripts/fingerspelling_l1_v2.py", "scripts/fingerspelling_l1_v3.py",
+    "scripts/fingerspelling_v3r_grade.py", "signtranslator/data_engineering/fingerspelling_v3.py",
+    "signtranslator/models/fingerspelling_ctc.py",
+    # features and the cache
+    "signtranslator/data_engineering/fingerspelling_features.py", "signtranslator/data_engineering/fsboard.py",
+    # source -> state -> rig
+    "scripts/fingerspelling_render_transfer.py", "signtranslator/generation/fingerspelling.py",
+    "signtranslator/data_engineering/video_landmarks.py", "signtranslator/data_engineering/landmark_kinematics.py",
+    "signtranslator/avatar_render/retarget.py", "signtranslator/avatar_render/motion_filter.py",
+    "signtranslator/avatar_render/collision.py", "signtranslator/avatar_render/motion_quality.py",
+    "signtranslator/avatar_render/makehuman.py",
+    # render and extraction
+    "scripts/render_pool.py", "scripts/render_avatar.py", "scripts/render_avatar_selfie.py", "scripts/render_avatar_ht.py",
+    "scripts/fingerspelling_render.py", "reports/fingerspelling_selfie_camera.json",
+    "scripts/legacy_holistic_v3.py", "scripts/fingerspelling_landmarks_v3.py",
+    # data: configs, split, hold-out
+    "configs/fingerspelling/l1_v3_draft.json", "reports/asl_fingerspelling_2023_route_a_split.json",
+    "scripts/fsboard_holdout.py", "reports/fsboard_holdout_v1_list.json",
+)
 
 
 def code_digest(root: Path = ROOT, files=CODE_FILES) -> str:
@@ -136,7 +162,8 @@ def decide(rows: list[dict], fix: str = "fix", today: str = "today", source: str
     for k in letters:
         letters[k].update(harm_p=pvals[k], harm_declared=rejected[k])
     t3 = dict(letters=letters, harm=[k for k, v in rejected.items() if v], passed=not any(rejected.values()),
-              family=len([p for p in pvals.values() if p is not None]))
+              family=len([p for p in pvals.values() if p is not None]),
+              prominent={k: letters.get(k) for k in "DMT"})          # the weakest letters on development data
     out = dict(persons=len(persons), crops=len(rows), T1=t1, T2=t2, T3=t3)
     if all("read_v2" in r for r in rows):
         g2 = [acc(by[p], fix, "read_v2") - acc(by[p], today, "read_v2") for p in persons]
@@ -295,44 +322,56 @@ def fsboard_phrases(store) -> dict:
     return out
 
 
-def draw(pool: list[dict]) -> dict:
-    """``CLIPS_PER_PERSON`` clips per person, ranked by the salted hash (deterministic)."""
+def draw(pool: list[dict], expected_persons: int | None = None) -> dict:
+    """``CLIPS_PER_PERSON`` clips per person, ranked by the salted hash (deterministic); persons with fewer than
+    ``MIN_ELIGIBLE_CLIPS`` eligible clips are dropped; the test may run only with at least ``MIN_PERSONS`` left."""
     by = collections.defaultdict(list)
     for c in pool:
         by[c["person"]].append(c)
+    eligible = {p: len(v) for p, v in sorted(by.items())}
+    kept = [p for p in sorted(by) if eligible[p] >= MIN_ELIGIBLE_CLIPS]
     picked = []
-    for p in sorted(by):
+    for p in kept:
         picked += sorted(by[p], key=lambda c: rank(f"{c['video_name']}:{c.get('clip', '')}"))[:CLIPS_PER_PERSON]
-    return dict(salt=SALT, clips_per_person=CLIPS_PER_PERSON, eligibility=ELIGIBLE, persons=len(by),
-                per_person={p: min(len(v), CLIPS_PER_PERSON) for p, v in sorted(by.items())}, clips=picked)
+    return dict(salt=SALT, clips_per_person=CLIPS_PER_PERSON, eligibility=ELIGIBLE, min_eligible_clips=MIN_ELIGIBLE_CLIPS,
+                min_persons=MIN_PERSONS, eligible_per_person=eligible, dropped=[p for p in sorted(by) if p not in kept],
+                persons=len(kept), runs=len(kept) >= MIN_PERSONS,
+                per_person={p: min(eligible[p], CLIPS_PER_PERSON) for p in kept}, clips=picked)
 
 
 def cmd_draw(args) -> int:
     import fingerspelling_l1 as L1
     pool = cache_pool(Path(args.split_dir)) + (fsboard_pool(L1.r2_store()) if not args.cache_only else [])
     out = draw(pool)
-    DRAW_FILE.write_text(json.dumps(out, indent=1) + "\n")
+    out["part"] = "cache persons only (the FSboard hold-out is drawn once its MANIFEST exists)" if args.cache_only else "complete"
+    target = DRAW_FILE.with_name("hand_transfer_test_draw_cache.json") if args.cache_only else DRAW_FILE
+    target.write_text(json.dumps(out, indent=1) + "\n")
     print(json.dumps({k: v for k, v in out.items() if k != "clips"}))
     return 0
 
 
 # ---- the declared run ------------------------------------------------------------------------------------------------
 
-def declared_rule(declared_sha: str) -> None:
-    text = RULE_FILE.read_text()
+def declared_rule(declared_sha: str, path: Path = RULE_FILE) -> None:
+    text = Path(path).read_text()
     if "Status: DECLARED" not in text:
         raise SystemExit("ALERT the adoption rule is not declared")
-    if hashlib.sha256(RULE_FILE.read_bytes()).hexdigest() != declared_sha:
+    if hashlib.sha256(Path(path).read_bytes()).hexdigest() != declared_sha:
         raise SystemExit("ALERT the rule's SHA-256 differs from --declared-sha")
     import re
     m = re.search(r"Code digest:\s*`([0-9a-f]{64})`", text)
     if not m or m.group(1) != code_digest():
         raise SystemExit("ALERT the rule does not pin this code (code digest)")
+    d = re.search(r"Draw SHA-256:\s*`([0-9a-f]{64})`", text)
+    if not d or d.group(1) != hashlib.sha256(DRAW_FILE.read_bytes()).hexdigest():
+        raise SystemExit("ALERT the rule does not pin this draw (draw SHA-256)")
+    if not json.loads(DRAW_FILE.read_text()).get("runs"):
+        raise SystemExit("ALERT the draw left fewer than the minimum persons: the test does not run")
 
 
 def arm_motion(av, state, arm: str):
     """The retargeted motion of one arm (production path; the fix applied to both hands for FIX)."""
-    from signtranslator.avatar_render import hand_transfer as HT
+    from signtranslator.hand_transfer import compensation as HT
     import hand_transfer_diag as D
     from signtranslator.avatar_render.motion_filter import FILTER_V1, fill_gaps, filter_state
     from signtranslator.avatar_render.collision import apply_correction

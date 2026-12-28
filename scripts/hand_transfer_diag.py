@@ -93,7 +93,7 @@ _MODEL = None
 def palm_model():
     global _MODEL
     if _MODEL is None:
-        from signtranslator.avatar_render.hand_transfer import PalmModel
+        from signtranslator.hand_transfer.compensation import PalmModel
         _MODEL = PalmModel.from_json(json.loads(PALM_MODEL_FILE.read_text())["model"])
     return _MODEL
 
@@ -108,7 +108,7 @@ def rig_hand(av, state, *, correction: bool = True, fix: str | None = None, sour
     filtered = filter_state(filled, FILTER_V1)
     motion = retarget_state(av.rig, av.binding, filtered, allow_inferred=True, face_units=av.face_units)
     if fix is not None:
-        from signtranslator.avatar_render import hand_transfer as HT
+        from signtranslator.hand_transfer import compensation as HT
         if fix == "model":
             motion = HT.compensate_palm(av.rig, motion, palm_model())
         elif fix == "thumb":                      # the thumb base only
@@ -154,7 +154,7 @@ def stage_hands(job: dict) -> dict:
         out["S4"] = placed(rig_hand(av, state, fix="model"))
     vs = [v for v in stages if v in VARIANTS]
     if vs:
-        from signtranslator.avatar_render import hand_transfer as HT
+        from signtranslator.hand_transfer import compensation as HT
         from signtranslator.avatar_render.collision import apply_correction
         from signtranslator.avatar_render.motion_filter import FILTER_V1, fill_gaps, filter_state
         from signtranslator.avatar_render.motion_quality import forward_kinematics
@@ -377,7 +377,7 @@ def cmd_fit(args) -> int:
     """Fit the palm-offset model on the 14 DIAGNOSTIC persons' clips (never in rt-v1/rt-v2/GI-R2/confirmatory/test):
     present frames of the source spelling hand, as render_transfer.source_hand builds it (y-up, mirrored right)."""
     import fingerspelling_render_transfer as T
-    from signtranslator.avatar_render import hand_transfer as HT
+    from signtranslator.hand_transfer import compensation as HT
     from signtranslator.data_engineering import fingerspelling_features as FF
     persons = json.loads((ROOT / "reports" / "fingerspelling_render_transfer_persons_v2.json").read_text())["diagnostic"]
     T.configure("v2")
@@ -425,7 +425,7 @@ def intended_vs_rig(av, state, variant: str | None = None, side: str = "Right", 
     """Per frame, the right hand the state's rotations describe on a MediaPipe-like palm (the palm model's predicted
     offsets, rig bone lengths) against the rig's production hand and the palm-compensated hand: 3D tip errors in
     wrist -> middle-MCP units (no reading)."""
-    from signtranslator.avatar_render import hand_transfer as HT
+    from signtranslator.hand_transfer import compensation as HT
     from signtranslator.avatar_render.motion_filter import FILTER_V1, fill_gaps, filter_state
     from signtranslator.avatar_render.motion_quality import forward_kinematics
     from signtranslator.avatar_render.retarget import CANONICAL_REST, rest_landmarks, retarget_state
@@ -547,7 +547,7 @@ def cmd_generated(args) -> int:
 def cmd_ratios(args) -> int:
     """MediaPipe's median bone proportions on the fit (14 diagnostic) persons' present source-hand frames."""
     import fingerspelling_render_transfer as T
-    from signtranslator.avatar_render import hand_transfer as HT
+    from signtranslator.hand_transfer import compensation as HT
     from signtranslator.data_engineering import fingerspelling_features as FF
     persons = json.loads((ROOT / "reports" / "fingerspelling_render_transfer_persons_v2.json").read_text())["diagnostic"]
     T.configure("v2")

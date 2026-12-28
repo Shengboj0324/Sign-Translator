@@ -281,7 +281,8 @@ class Avatar:
         bundle_sha256 = add_selfie_camera(out_dir / "bundle.npz", camera)
         with np.load(out_dir / "bundle.npz", allow_pickle=False) as z:          # what Blender will read, kept as proof
             (out_dir / "camera.json").write_text(str(z["camera.selfie"]))
-        run_blender(blender, out_dir / "bundle.npz", out_dir / "frames", camera["width"], out_dir / "blender.log")
+        run_blender(blender, out_dir / "bundle.npz", out_dir / "frames", camera["width"], out_dir / "blender.log",
+                    script=ROOT / "scripts" / "render_avatar_selfie.py")        # the selfie camera, render_avatar.py unchanged
         images = [read_png(out_dir / "frames" / f"frame-{i:06d}.png") for i in range(len(times))]
         encode_timestamped_video(images, np.asarray(times, dtype=np.float64) - float(times[0]), out_dir / "render.mp4",
                                  quality="constant")

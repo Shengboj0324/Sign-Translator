@@ -33,10 +33,20 @@ def test_the_grading_camera_file_is_the_preset_and_portrait():
 
 
 def test_render_avatar_uses_the_selfie_camera_only_when_the_bundle_carries_it():
+    """The selfie camera lives in scripts/render_avatar_selfie.py (render_avatar.py stays byte-identical to RC0's
+    renderer): its patched function is render_inside_blender plus one guarded block after the camera placement."""
+    import inspect
+    from scripts import render_avatar as ra
+    from scripts import render_avatar_selfie as S
     src = (ROOT / "scripts" / "render_avatar.py").read_text()
-    block = src[src.index('if "camera.selfie" in archive.files:'):src.index("scene.collection.objects.link(camera)")]
-    assert 'camera_data.type = "PERSP"' in block and "resolution_x" in block
-    before = src[:src.index('if "camera.selfie" in archive.files:')]
+    assert 'camera.selfie' not in src
+    patched_fn = S.selfie_render_function()
+    assert patched_fn.__name__ == "render_inside_blender"
+    original = inspect.getsource(ra.render_inside_blender)
+    assert original.count(S.ANCHOR) == 1
+    block = S.SELFIE_BLOCK
+    assert 'if "camera.selfie" in archive.files:' in block and 'camera_data.type = "PERSP"' in block and "resolution_x" in block
+    before = original[:original.index(S.ANCHOR)]
     assert 'camera_data.type = "ORTHO"' in before and "camera_data.ortho_scale = settings[\"frame_span\"]" in before
 
 

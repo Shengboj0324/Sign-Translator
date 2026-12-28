@@ -7,16 +7,6 @@
   "status": "held out from v3 training; read once at source level by v3's declared validation (G1); never used in any transfer work",
   "licence": "Kaggle asl-fingerspelling competition data, CC BY 4.0 under the competition rules (private R2 only, no raw redistribution, attribute Google)"
  },
- "fsboard_train_not_in_competition": {
-  "signers": {
-   "e2ca": 775,
-   "fa10": 952,
-   "b16e": 9
-  },
-  "clips_fs": 1736,
-  "status": "FSboard train split; fa10 is absent from the competition data; CORRECTION (reviewer, 2026-12-28): e2ca is very likely competition participant 92 (242 of 244 unique-phrase hits), which our cache holds but which was excluded from training as unmapped and never read; one source per person: e2ca is taken from the FSboard extraction and participant 92 is not drawn",
-  "licence": "FSboard, CC BY 4.0 (attribute Google / Georg et al.)"
- },
  "route_a_dev": {
   "persons": 7,
   "clips": 8613,
@@ -31,5 +21,20 @@
   "status": "mapped to FSboard validation/test or parity: never usable"
  },
  "supplemental": "the competition's supplemental_landmarks are already inside the 121-shard cache (53 of its files) and its participants are among the 117; it is not a separate population",
- "correction": "the earlier claim that e2ca is absent from the competition data was wrong (see fsboard_train_not_in_competition.status)"
+ "fsboard_holdout": {
+  "signers": {
+   "fa10": 952,
+   "e2ca": 775
+  },
+  "clips_fs": 1727,
+  "status": "FSboard train-split signers that the competition-to-FSboard mapping did not map. fa10 is absent from the competition data. e2ca is very likely competition participant 92 (reviewer's check: 242 of 244 unique-phrase hits), whose landmarks are in our cache but which was excluded from training as unmapped and never read. One source per person: e2ca is taken from our extraction of the FSboard videos and participant 92 is never drawn. b16e (9 clips) is not used.",
+  "licence": "FSboard, Copyright 2025 Google, CC BY 4.0 (attribute); videos and extractions in the private prefix only"
+ },
+ "adoption_pool": {
+  "route_a_test": 11,
+  "route_a_dev": 7,
+  "participant_47": 1,
+  "fsboard_holdout": 2,
+  "earlier_reads": "Route A test persons: source-level reads by v2/v3 declared validations (G1/G1b, G2, G3a/G3a', G3b/G3b', G3c, G3e, G4/G4b, GI); Route A dev persons: v2/v3 checkpoint choice (dev CER); participant 47 and the FSboard hold-out: never read; no transfer read of any of them"
+ }
 }

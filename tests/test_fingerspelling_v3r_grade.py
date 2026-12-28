@@ -13,9 +13,15 @@ from scripts import fingerspelling_render_transfer as T
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def _committed_spec():
+    """The committed spec v3 (15 graded letters, frozen before the confirmatory read closed v3-R)."""
+    return json.loads(G.SPEC_FILE.read_text())
+
+
 def test_spec_is_deterministic_and_committed():
-    assert json.loads(G.SPEC_FILE.read_text()) == json.loads(json.dumps(G.make_spec(), sort_keys=True))
-    spec = G.make_spec()
+    committed = _committed_spec()
+    assert committed == json.loads(json.dumps(G.make_spec(committed["ungraded"]), sort_keys=True))
+    spec = G.make_spec(committed["ungraded"])
     ids = [i["id"] for i in spec["items"]]
     assert len([i for i in ids if i.startswith("letter:")]) == 26 and "word:JAZZ" in ids and "lead-only" in ids
     for phase in ("dev", "final"):
@@ -53,7 +59,7 @@ def fake_readings(spec, letter_reading=lambda c: c.lower()):
 
 
 def test_verdicts_pass_and_each_control_fails():
-    spec = G.make_spec()
+    spec = G.make_spec(_committed_spec()["ungraded"])
     v = G.verdicts(fake_readings(spec), spec)
     assert not v["void"] and v["controls_passed"] and v["summary"]["readable"] == 15
     assert "".join(c for c, x in v["letters"].items() if not x["graded"]) == "DEJKMOPQRUX"
@@ -89,7 +95,7 @@ def test_verdicts_pass_and_each_control_fails():
 
 
 def test_silence_voids_the_grade():
-    spec = G.make_spec()
+    spec = G.make_spec(_committed_spec()["ungraded"])
     r = fake_readings(spec)
     for c in "ABCF":                                         # 4 of 31 graded items silent: 20 of 155 readings
         r[f"letter:{c}"] = [""] * 5
@@ -134,7 +140,7 @@ def test_transfer_read_refuses_non_selfie_frames(tmp_path):
 
 
 def test_item_states_build_for_every_kind():
-    spec = G.make_spec()
+    spec = G.make_spec(_committed_spec()["ungraded"])
     v = spec["variants"]["dev"]
     for item in spec["items"]:
         if item["kind"] == "letter" and item["text"] not in "AJ":

@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-FIX = "signtranslator/avatar_render/hand_transfer.py"
+FIX = "signtranslator/hand_transfer/compensation.py"
 TEST = "scripts/hand_transfer_test.py"
 MUTANTS = {
     "M1 left mirror removed": (FIX, '_MIRROR_Z = np.array([1., 1., -1.])', '_MIRROR_Z = np.array([1., 1., 1.])'),
@@ -38,7 +38,7 @@ def main() -> int:
     results = {}
     for name, (path, old, new) in MUTANTS.items():
         if path is None:
-            path, old, new = "scripts/render_avatar.py", '    if mode == "off":\n        return retargeted\n', '    if mode == "off":\n        from copy import copy\n        return copy(retargeted)\n'
+            path, old, new = "scripts/render_avatar_ht.py", '    if mode == "off":\n        return retargeted\n', '    if mode == "off":\n        from copy import copy\n        return copy(retargeted)\n'
         f = ROOT / path
         original = f.read_text()
         if original.count(old) != 1:

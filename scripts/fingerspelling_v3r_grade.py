@@ -119,9 +119,11 @@ def items() -> list[dict]:
     return out
 
 
-def make_spec() -> dict:
+def make_spec(ungraded: dict | None = None) -> dict:
+    """The grading spec; ``ungraded`` (letter -> reason) defaults to the current graded-letters file. v3-R is closed
+    (not declarable): the committed spec v3 froze the 15-letter list GI-R2 gave, before the confirmatory read."""
     its = items()
-    ung = ungraded_letters()
+    ung = ungraded_letters() if ungraded is None else dict(sorted(ungraded.items()))
     return dict(version="l1v3r-grading-spec-v3", items=its, excluded_letters="".join(ung), ungraded=ung,
                 graded_letters="".join(c for c in LETTERS if c not in ung),
                 graded_words=[w for w in WORDS if not set(w) & set(ung)], k_variants=K_VARIANTS, ranges=RANGES, bounds=BOUNDS,

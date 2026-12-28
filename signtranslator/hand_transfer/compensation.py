@@ -126,7 +126,7 @@ def fit_palm_model(hands: list[np.ndarray], alpha: float = 1.0) -> PalmModel:
 
 def features_from_canonical(canonical, side: str = "Right") -> np.ndarray:
     """(T, 21) the same features from a retargeted motion's canonical worlds (what a state carries)."""
-    from .retarget import CANONICAL_REST
+    from ..avatar_render.retarget import CANONICAL_REST
     frame = canonical.world[f"{side}Hand"]
     dirs = np.stack([canonical.world[f"{side}Hand{j}"] @ CANONICAL_REST[f"{side}Hand{j}"] for j in FEATURE_JOINTS], 1)
     return (np.einsum("tji,tkj->tki", frame, dirs) * _side_flip(side)).reshape(len(frame), -1)
@@ -138,8 +138,8 @@ def compensate_palm(rig, retargeted, model: PalmModel, side: str = "Right", offs
     gives). Only the moved bones' and their direct children's local rotations change; every finger bone keeps its
     world rotation."""
     from ..data_engineering.landmark_kinematics import swing
-    from .motion_quality import forward_kinematics
-    from .retarget import CANONICAL_REST
+    from ..avatar_render.motion_quality import forward_kinematics
+    from ..avatar_render.retarget import CANONICAL_REST
     s = side[0]
     names = list(rig.bone_names)
     index = {n: i for i, n in enumerate(names)}
@@ -233,8 +233,8 @@ def compensate_hand(rig, retargeted, model: PalmModel, ratios: np.ndarray | None
     - ``side``: "Right" or "Left" (the right-hand model mirrored).
     """
     from ..data_engineering.landmark_kinematics import swing
-    from .motion_quality import forward_kinematics
-    from .retarget import CANONICAL_REST
+    from ..avatar_render.motion_quality import forward_kinematics
+    from ..avatar_render.retarget import CANONICAL_REST
     if (thumb == "chain" or fingers == "position") and ratios is None:
         raise ValueError("the chain and position variants need MediaPipe bone ratios")
     s = side[0]
