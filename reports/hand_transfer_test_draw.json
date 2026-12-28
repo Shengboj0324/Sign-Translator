@@ -1,0 +1,2900 @@
+{
+ "salt": "hand-transfer-adoption-v1:",
+ "clips_per_person": 20,
+ "eligibility": {
+  "min_letters": 3,
+  "seconds": [
+   1.5,
+   8.0
+  ],
+  "min_presence": 0.85
+ },
+ "min_eligible_clips": 10,
+ "min_persons": 18,
+ "eligible_per_person": {
+  "aslfs2023:47": 82,
+  "fsboard:163a": 265,
+  "fsboard:1bd5": 21,
+  "fsboard:39e5": 349,
+  "fsboard:4f1e": 330,
+  "fsboard:675f": 657,
+  "fsboard:7abf": 33,
+  "fsboard:8e3b": 818,
+  "fsboard:8f6f": 101,
+  "fsboard:92c6": 125,
+  "fsboard:a442": 42,
+  "fsboard:adfa": 59,
+  "fsboard:c7d4": 35,
+  "fsboard:c82a": 690,
+  "fsboard:d05c": 50,
+  "fsboard:f608": 83,
+  "fsboard:fa10": 288,
+  "fsboard:fb10": 181
+ },
+ "dropped": [],
+ "persons": 18,
+ "runs": true,
+ "per_person": {
+  "aslfs2023:47": 20,
+  "fsboard:163a": 20,
+  "fsboard:1bd5": 20,
+  "fsboard:39e5": 20,
+  "fsboard:4f1e": 20,
+  "fsboard:675f": 20,
+  "fsboard:7abf": 20,
+  "fsboard:8e3b": 20,
+  "fsboard:8f6f": 20,
+  "fsboard:92c6": 20,
+  "fsboard:a442": 20,
+  "fsboard:adfa": 20,
+  "fsboard:c7d4": 20,
+  "fsboard:c82a": 20,
+  "fsboard:d05c": 20,
+  "fsboard:f608": 20,
+  "fsboard:fa10": 20,
+  "fsboard:fb10": 20
+ },
+ "clips": [
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00024-of-00121",
+   "clip": 142,
+   "video_name": "aslfs2023:2028740355",
+   "person": "aslfs2023:47",
+   "route_split": "excluded"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00019-of-00121",
+   "clip": 769,
+   "video_name": "aslfs2023:401639647",
+   "person": "aslfs2023:47",
+   "route_split": "excluded"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00026-of-00121",
+   "clip": 114,
+   "video_name": "aslfs2023:1218367458",
+   "person": "aslfs2023:47",
+   "route_split": "excluded"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00004-of-00121",
+   "clip": 749,
+   "video_name": "aslfs2023:600935701",
+   "person": "aslfs2023:47",
+   "route_split": "excluded"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00007-of-00121",
+   "clip": 862,
+   "video_name": "aslfs2023:1490099803",
+   "person": "aslfs2023:47",
+   "route_split": "excluded"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00047-of-00121",
+   "clip": 172,
+   "video_name": "aslfs2023:1502854476",
+   "person": "aslfs2023:47",
+   "route_split": "excluded"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00000-of-00121",
+   "clip": 131,
+   "video_name": "aslfs2023:1622844514",
+   "person": "aslfs2023:47",
+   "route_split": "excluded"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00033-of-00121",
+   "clip": 446,
+   "video_name": "aslfs2023:224269372",
+   "person": "aslfs2023:47",
+   "route_split": "excluded"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00030-of-00121",
+   "clip": 517,
+   "video_name": "aslfs2023:1558463638",
+   "person": "aslfs2023:47",
+   "route_split": "excluded"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00051-of-00121",
+   "clip": 704,
+   "video_name": "aslfs2023:1969608176",
+   "person": "aslfs2023:47",
+   "route_split": "excluded"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00020-of-00121",
+   "clip": 156,
+   "video_name": "aslfs2023:1907198519",
+   "person": "aslfs2023:47",
+   "route_split": "excluded"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00009-of-00121",
+   "clip": 995,
+   "video_name": "aslfs2023:651291772",
+   "person": "aslfs2023:47",
+   "route_split": "excluded"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00018-of-00121",
+   "clip": 13,
+   "video_name": "aslfs2023:853807424",
+   "person": "aslfs2023:47",
+   "route_split": "excluded"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00018-of-00121",
+   "clip": 924,
+   "video_name": "aslfs2023:889237033",
+   "person": "aslfs2023:47",
+   "route_split": "excluded"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00029-of-00121",
+   "clip": 659,
+   "video_name": "aslfs2023:1118280356",
+   "person": "aslfs2023:47",
+   "route_split": "excluded"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00045-of-00121",
+   "clip": 668,
+   "video_name": "aslfs2023:2092976836",
+   "person": "aslfs2023:47",
+   "route_split": "excluded"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00030-of-00121",
+   "clip": 268,
+   "video_name": "aslfs2023:1546662913",
+   "person": "aslfs2023:47",
+   "route_split": "excluded"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00051-of-00121",
+   "clip": 226,
+   "video_name": "aslfs2023:1949785851",
+   "person": "aslfs2023:47",
+   "route_split": "excluded"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00052-of-00121",
+   "clip": 440,
+   "video_name": "aslfs2023:184785344",
+   "person": "aslfs2023:47",
+   "route_split": "excluded"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00012-of-00121",
+   "clip": 65,
+   "video_name": "aslfs2023:1580500411",
+   "person": "aslfs2023:47",
+   "route_split": "excluded"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00043-of-00121",
+   "clip": 85,
+   "video_name": "aslfs2023:1420382952",
+   "person": "fsboard:163a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00014-of-00121",
+   "clip": 213,
+   "video_name": "aslfs2023:779787084",
+   "person": "fsboard:163a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00006-of-00121",
+   "clip": 356,
+   "video_name": "aslfs2023:426549504",
+   "person": "fsboard:163a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00014-of-00121",
+   "clip": 466,
+   "video_name": "aslfs2023:790328500",
+   "person": "fsboard:163a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00014-of-00121",
+   "clip": 505,
+   "video_name": "aslfs2023:791850192",
+   "person": "fsboard:163a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00057-of-00121",
+   "clip": 366,
+   "video_name": "aslfs2023:1221155803",
+   "person": "fsboard:163a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00048-of-00121",
+   "clip": 405,
+   "video_name": "aslfs2023:747731958",
+   "person": "fsboard:163a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00034-of-00121",
+   "clip": 858,
+   "video_name": "aslfs2023:1207704700",
+   "person": "fsboard:163a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00021-of-00121",
+   "clip": 229,
+   "video_name": "aslfs2023:9099161",
+   "person": "fsboard:163a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00039-of-00121",
+   "clip": 772,
+   "video_name": "aslfs2023:1324823458",
+   "person": "fsboard:163a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00043-of-00121",
+   "clip": 92,
+   "video_name": "aslfs2023:1420505552",
+   "person": "fsboard:163a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00032-of-00121",
+   "clip": 514,
+   "video_name": "aslfs2023:1840101466",
+   "person": "fsboard:163a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00070-of-00121",
+   "clip": 114,
+   "video_name": "aslfs2023:1531005640",
+   "person": "fsboard:163a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00043-of-00121",
+   "clip": 870,
+   "video_name": "aslfs2023:1450053239",
+   "person": "fsboard:163a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00110-of-00121",
+   "clip": 434,
+   "video_name": "aslfs2023:13475547",
+   "person": "fsboard:163a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00007-of-00121",
+   "clip": 735,
+   "video_name": "aslfs2023:1485393876",
+   "person": "fsboard:163a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00043-of-00121",
+   "clip": 282,
+   "video_name": "aslfs2023:1427210599",
+   "person": "fsboard:163a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00023-of-00121",
+   "clip": 717,
+   "video_name": "aslfs2023:720557084",
+   "person": "fsboard:163a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00013-of-00121",
+   "clip": 162,
+   "video_name": "aslfs2023:1017218584",
+   "person": "fsboard:163a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00015-of-00121",
+   "clip": 790,
+   "video_name": "aslfs2023:2140473043",
+   "person": "fsboard:163a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00080-of-00121",
+   "clip": 929,
+   "video_name": "aslfs2023:1270329500",
+   "person": "fsboard:1bd5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00087-of-00121",
+   "clip": 929,
+   "video_name": "aslfs2023:631803428",
+   "person": "fsboard:1bd5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00012-of-00121",
+   "clip": 19,
+   "video_name": "aslfs2023:1578657540",
+   "person": "fsboard:1bd5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00043-of-00121",
+   "clip": 990,
+   "video_name": "aslfs2023:1455280969",
+   "person": "fsboard:1bd5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00064-of-00121",
+   "clip": 768,
+   "video_name": "aslfs2023:282168432",
+   "person": "fsboard:1bd5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00066-of-00121",
+   "clip": 408,
+   "video_name": "aslfs2023:1925559123",
+   "person": "fsboard:1bd5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00077-of-00121",
+   "clip": 154,
+   "video_name": "aslfs2023:1342276771",
+   "person": "fsboard:1bd5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00094-of-00121",
+   "clip": 311,
+   "video_name": "aslfs2023:1954815462",
+   "person": "fsboard:1bd5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00068-of-00121",
+   "clip": 153,
+   "video_name": "aslfs2023:2013281135",
+   "person": "fsboard:1bd5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00105-of-00121",
+   "clip": 714,
+   "video_name": "aslfs2023:787288731",
+   "person": "fsboard:1bd5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00051-of-00121",
+   "clip": 598,
+   "video_name": "aslfs2023:1965420344",
+   "person": "fsboard:1bd5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00083-of-00121",
+   "clip": 34,
+   "video_name": "aslfs2023:2107061900",
+   "person": "fsboard:1bd5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00094-of-00121",
+   "clip": 629,
+   "video_name": "aslfs2023:1963820474",
+   "person": "fsboard:1bd5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00067-of-00121",
+   "clip": 828,
+   "video_name": "aslfs2023:254124678",
+   "person": "fsboard:1bd5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00050-of-00121",
+   "clip": 189,
+   "video_name": "aslfs2023:1260854186",
+   "person": "fsboard:1bd5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00087-of-00121",
+   "clip": 45,
+   "video_name": "aslfs2023:605010188",
+   "person": "fsboard:1bd5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00098-of-00121",
+   "clip": 761,
+   "video_name": "aslfs2023:918507269",
+   "person": "fsboard:1bd5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00116-of-00121",
+   "clip": 900,
+   "video_name": "aslfs2023:1715627758",
+   "person": "fsboard:1bd5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00098-of-00121",
+   "clip": 819,
+   "video_name": "aslfs2023:920094698",
+   "person": "fsboard:1bd5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00060-of-00121",
+   "clip": 882,
+   "video_name": "aslfs2023:600589283",
+   "person": "fsboard:1bd5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00097-of-00121",
+   "clip": 491,
+   "video_name": "aslfs2023:1510930078",
+   "person": "fsboard:39e5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00037-of-00121",
+   "clip": 990,
+   "video_name": "aslfs2023:1900644569",
+   "person": "fsboard:39e5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00112-of-00121",
+   "clip": 346,
+   "video_name": "aslfs2023:523281770",
+   "person": "fsboard:39e5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00051-of-00121",
+   "clip": 125,
+   "video_name": "aslfs2023:1945327377",
+   "person": "fsboard:39e5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00027-of-00121",
+   "clip": 439,
+   "video_name": "aslfs2023:829908270",
+   "person": "fsboard:39e5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00034-of-00121",
+   "clip": 211,
+   "video_name": "aslfs2023:1182576868",
+   "person": "fsboard:39e5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00032-of-00121",
+   "clip": 848,
+   "video_name": "aslfs2023:1854043708",
+   "person": "fsboard:39e5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00077-of-00121",
+   "clip": 138,
+   "video_name": "aslfs2023:1341591812",
+   "person": "fsboard:39e5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00024-of-00121",
+   "clip": 860,
+   "video_name": "aslfs2023:2059356832",
+   "person": "fsboard:39e5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00000-of-00121",
+   "clip": 700,
+   "video_name": "aslfs2023:1645701835",
+   "person": "fsboard:39e5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00084-of-00121",
+   "clip": 213,
+   "video_name": "aslfs2023:865927640",
+   "person": "fsboard:39e5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00067-of-00121",
+   "clip": 475,
+   "video_name": "aslfs2023:243568800",
+   "person": "fsboard:39e5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00027-of-00121",
+   "clip": 176,
+   "video_name": "aslfs2023:818858990",
+   "person": "fsboard:39e5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00048-of-00121",
+   "clip": 300,
+   "video_name": "aslfs2023:743918102",
+   "person": "fsboard:39e5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00001-of-00121",
+   "clip": 470,
+   "video_name": "aslfs2023:949171614",
+   "person": "fsboard:39e5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00035-of-00121",
+   "clip": 825,
+   "video_name": "aslfs2023:923888745",
+   "person": "fsboard:39e5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00089-of-00121",
+   "clip": 877,
+   "video_name": "aslfs2023:1619525941",
+   "person": "fsboard:39e5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00014-of-00121",
+   "clip": 279,
+   "video_name": "aslfs2023:782199796",
+   "person": "fsboard:39e5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00034-of-00121",
+   "clip": 593,
+   "video_name": "aslfs2023:1197856369",
+   "person": "fsboard:39e5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00016-of-00121",
+   "clip": 791,
+   "video_name": "aslfs2023:1165028672",
+   "person": "fsboard:39e5",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00020-of-00121",
+   "clip": 236,
+   "video_name": "aslfs2023:1909677457",
+   "person": "fsboard:4f1e",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00033-of-00121",
+   "clip": 436,
+   "video_name": "aslfs2023:223714905",
+   "person": "fsboard:4f1e",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00023-of-00121",
+   "clip": 91,
+   "video_name": "aslfs2023:694762161",
+   "person": "fsboard:4f1e",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00105-of-00121",
+   "clip": 21,
+   "video_name": "aslfs2023:766225420",
+   "person": "fsboard:4f1e",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00036-of-00121",
+   "clip": 548,
+   "video_name": "aslfs2023:270890308",
+   "person": "fsboard:4f1e",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00120-of-00121",
+   "clip": 158,
+   "video_name": "aslfs2023:1756791546",
+   "person": "fsboard:4f1e",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00033-of-00121",
+   "clip": 61,
+   "video_name": "aslfs2023:209691822",
+   "person": "fsboard:4f1e",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00068-of-00121",
+   "clip": 548,
+   "video_name": "aslfs2023:2026377538",
+   "person": "fsboard:4f1e",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00029-of-00121",
+   "clip": 116,
+   "video_name": "aslfs2023:1096307539",
+   "person": "fsboard:4f1e",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00078-of-00121",
+   "clip": 196,
+   "video_name": "aslfs2023:487001309",
+   "person": "fsboard:4f1e",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00032-of-00121",
+   "clip": 917,
+   "video_name": "aslfs2023:1856524847",
+   "person": "fsboard:4f1e",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00047-of-00121",
+   "clip": 382,
+   "video_name": "aslfs2023:1510886000",
+   "person": "fsboard:4f1e",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00029-of-00121",
+   "clip": 60,
+   "video_name": "aslfs2023:1093527923",
+   "person": "fsboard:4f1e",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00004-of-00121",
+   "clip": 826,
+   "video_name": "aslfs2023:604169868",
+   "person": "fsboard:4f1e",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00047-of-00121",
+   "clip": 813,
+   "video_name": "aslfs2023:1527942590",
+   "person": "fsboard:4f1e",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00013-of-00121",
+   "clip": 568,
+   "video_name": "aslfs2023:1033605662",
+   "person": "fsboard:4f1e",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00042-of-00121",
+   "clip": 623,
+   "video_name": "aslfs2023:475714624",
+   "person": "fsboard:4f1e",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00023-of-00121",
+   "clip": 782,
+   "video_name": "aslfs2023:723241053",
+   "person": "fsboard:4f1e",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00100-of-00121",
+   "clip": 766,
+   "video_name": "aslfs2023:1139724136",
+   "person": "fsboard:4f1e",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00102-of-00121",
+   "clip": 194,
+   "video_name": "aslfs2023:2144750278",
+   "person": "fsboard:4f1e",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00063-of-00121",
+   "clip": 284,
+   "video_name": "aslfs2023:1407883730",
+   "person": "fsboard:675f",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00093-of-00121",
+   "clip": 210,
+   "video_name": "aslfs2023:72629975",
+   "person": "fsboard:675f",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00094-of-00121",
+   "clip": 482,
+   "video_name": "aslfs2023:1959394893",
+   "person": "fsboard:675f",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00110-of-00121",
+   "clip": 905,
+   "video_name": "aslfs2023:30351716",
+   "person": "fsboard:675f",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00011-of-00121",
+   "clip": 214,
+   "video_name": "aslfs2023:1991724501",
+   "person": "fsboard:675f",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00046-of-00121",
+   "clip": 950,
+   "video_name": "aslfs2023:689522560",
+   "person": "fsboard:675f",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00042-of-00121",
+   "clip": 86,
+   "video_name": "aslfs2023:455104232",
+   "person": "fsboard:675f",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00045-of-00121",
+   "clip": 992,
+   "video_name": "aslfs2023:2105677508",
+   "person": "fsboard:675f",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00051-of-00121",
+   "clip": 602,
+   "video_name": "aslfs2023:1965514749",
+   "person": "fsboard:675f",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00119-of-00121",
+   "clip": 631,
+   "video_name": "aslfs2023:846651849",
+   "person": "fsboard:675f",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00060-of-00121",
+   "clip": 90,
+   "video_name": "aslfs2023:576355104",
+   "person": "fsboard:675f",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00038-of-00121",
+   "clip": 129,
+   "video_name": "aslfs2023:333854367",
+   "person": "fsboard:675f",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00083-of-00121",
+   "clip": 618,
+   "video_name": "aslfs2023:2125515985",
+   "person": "fsboard:675f",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00073-of-00121",
+   "clip": 346,
+   "video_name": "aslfs2023:334198111",
+   "person": "fsboard:675f",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00024-of-00121",
+   "clip": 820,
+   "video_name": "aslfs2023:2057645214",
+   "person": "fsboard:675f",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00003-of-00121",
+   "clip": 859,
+   "video_name": "aslfs2023:78097204",
+   "person": "fsboard:675f",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00058-of-00121",
+   "clip": 478,
+   "video_name": "aslfs2023:557300960",
+   "person": "fsboard:675f",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00025-of-00121",
+   "clip": 211,
+   "video_name": "aslfs2023:1059457213",
+   "person": "fsboard:675f",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00088-of-00121",
+   "clip": 910,
+   "video_name": "aslfs2023:1017512586",
+   "person": "fsboard:675f",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00040-of-00121",
+   "clip": 152,
+   "video_name": "aslfs2023:90283374",
+   "person": "fsboard:675f",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00058-of-00121",
+   "clip": 574,
+   "video_name": "aslfs2023:559932296",
+   "person": "fsboard:7abf",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00094-of-00121",
+   "clip": 556,
+   "video_name": "aslfs2023:1961686229",
+   "person": "fsboard:7abf",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00097-of-00121",
+   "clip": 148,
+   "video_name": "aslfs2023:1499371197",
+   "person": "fsboard:7abf",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00095-of-00121",
+   "clip": 546,
+   "video_name": "aslfs2023:372967047",
+   "person": "fsboard:7abf",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00078-of-00121",
+   "clip": 471,
+   "video_name": "aslfs2023:494737545",
+   "person": "fsboard:7abf",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00114-of-00121",
+   "clip": 175,
+   "video_name": "aslfs2023:1277685861",
+   "person": "fsboard:7abf",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00083-of-00121",
+   "clip": 309,
+   "video_name": "aslfs2023:2115692272",
+   "person": "fsboard:7abf",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00070-of-00121",
+   "clip": 592,
+   "video_name": "aslfs2023:1546416413",
+   "person": "fsboard:7abf",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00063-of-00121",
+   "clip": 597,
+   "video_name": "aslfs2023:1418013448",
+   "person": "fsboard:7abf",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00120-of-00121",
+   "clip": 376,
+   "video_name": "aslfs2023:1764053394",
+   "person": "fsboard:7abf",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00101-of-00121",
+   "clip": 668,
+   "video_name": "aslfs2023:689921893",
+   "person": "fsboard:7abf",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00085-of-00121",
+   "clip": 434,
+   "video_name": "aslfs2023:1160415434",
+   "person": "fsboard:7abf",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00078-of-00121",
+   "clip": 187,
+   "video_name": "aslfs2023:486776577",
+   "person": "fsboard:7abf",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00101-of-00121",
+   "clip": 632,
+   "video_name": "aslfs2023:688437997",
+   "person": "fsboard:7abf",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00108-of-00121",
+   "clip": 901,
+   "video_name": "aslfs2023:1845245878",
+   "person": "fsboard:7abf",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00064-of-00121",
+   "clip": 75,
+   "video_name": "aslfs2023:262285873",
+   "person": "fsboard:7abf",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00069-of-00121",
+   "clip": 351,
+   "video_name": "aslfs2023:1032569780",
+   "person": "fsboard:7abf",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00069-of-00121",
+   "clip": 948,
+   "video_name": "aslfs2023:1052169785",
+   "person": "fsboard:7abf",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00106-of-00121",
+   "clip": 771,
+   "video_name": "aslfs2023:1905046414",
+   "person": "fsboard:7abf",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00088-of-00121",
+   "clip": 711,
+   "video_name": "aslfs2023:1011412390",
+   "person": "fsboard:7abf",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00006-of-00121",
+   "clip": 142,
+   "video_name": "aslfs2023:417183772",
+   "person": "fsboard:8e3b",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00042-of-00121",
+   "clip": 296,
+   "video_name": "aslfs2023:463002260",
+   "person": "fsboard:8e3b",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00019-of-00121",
+   "clip": 57,
+   "video_name": "aslfs2023:371995195",
+   "person": "fsboard:8e3b",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00042-of-00121",
+   "clip": 88,
+   "video_name": "aslfs2023:455261820",
+   "person": "fsboard:8e3b",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00000-of-00121",
+   "clip": 940,
+   "video_name": "aslfs2023:1655752083",
+   "person": "fsboard:8e3b",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00010-of-00121",
+   "clip": 497,
+   "video_name": "aslfs2023:1717604223",
+   "person": "fsboard:8e3b",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00030-of-00121",
+   "clip": 658,
+   "video_name": "aslfs2023:1563794945",
+   "person": "fsboard:8e3b",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00026-of-00121",
+   "clip": 179,
+   "video_name": "aslfs2023:1221072584",
+   "person": "fsboard:8e3b",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00042-of-00121",
+   "clip": 673,
+   "video_name": "aslfs2023:478238522",
+   "person": "fsboard:8e3b",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00084-of-00121",
+   "clip": 87,
+   "video_name": "aslfs2023:861330196",
+   "person": "fsboard:8e3b",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00100-of-00121",
+   "clip": 30,
+   "video_name": "aslfs2023:1117991253",
+   "person": "fsboard:8e3b",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00045-of-00121",
+   "clip": 611,
+   "video_name": "aslfs2023:2091199126",
+   "person": "fsboard:8e3b",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00040-of-00121",
+   "clip": 820,
+   "video_name": "aslfs2023:117997433",
+   "person": "fsboard:8e3b",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00076-of-00121",
+   "clip": 996,
+   "video_name": "aslfs2023:1494341583",
+   "person": "fsboard:8e3b",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00028-of-00121",
+   "clip": 411,
+   "video_name": "aslfs2023:1754656381",
+   "person": "fsboard:8e3b",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00023-of-00121",
+   "clip": 944,
+   "video_name": "aslfs2023:728485191",
+   "person": "fsboard:8e3b",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00065-of-00121",
+   "clip": 619,
+   "video_name": "aslfs2023:2093887546",
+   "person": "fsboard:8e3b",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00025-of-00121",
+   "clip": 972,
+   "video_name": "aslfs2023:1089714158",
+   "person": "fsboard:8e3b",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00031-of-00121",
+   "clip": 959,
+   "video_name": "aslfs2023:1373923979",
+   "person": "fsboard:8e3b",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00024-of-00121",
+   "clip": 390,
+   "video_name": "aslfs2023:2038447413",
+   "person": "fsboard:8e3b",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00057-of-00121",
+   "clip": 885,
+   "video_name": "aslfs2023:1236996760",
+   "person": "fsboard:8f6f",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00085-of-00121",
+   "clip": 287,
+   "video_name": "aslfs2023:1155736970",
+   "person": "fsboard:8f6f",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00100-of-00121",
+   "clip": 137,
+   "video_name": "aslfs2023:1120814267",
+   "person": "fsboard:8f6f",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00098-of-00121",
+   "clip": 908,
+   "video_name": "aslfs2023:922871796",
+   "person": "fsboard:8f6f",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00116-of-00121",
+   "clip": 103,
+   "video_name": "aslfs2023:1689780229",
+   "person": "fsboard:8f6f",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00088-of-00121",
+   "clip": 289,
+   "video_name": "aslfs2023:998442933",
+   "person": "fsboard:8f6f",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00113-of-00121",
+   "clip": 721,
+   "video_name": "aslfs2023:756663914",
+   "person": "fsboard:8f6f",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00053-of-00121",
+   "clip": 805,
+   "video_name": "aslfs2023:2002381505",
+   "person": "fsboard:8f6f",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00117-of-00121",
+   "clip": 294,
+   "video_name": "aslfs2023:298887814",
+   "person": "fsboard:8f6f",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00059-of-00121",
+   "clip": 23,
+   "video_name": "aslfs2023:133165671",
+   "person": "fsboard:8f6f",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00083-of-00121",
+   "clip": 397,
+   "video_name": "aslfs2023:2118496866",
+   "person": "fsboard:8f6f",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00064-of-00121",
+   "clip": 387,
+   "video_name": "aslfs2023:271307423",
+   "person": "fsboard:8f6f",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00115-of-00121",
+   "clip": 848,
+   "video_name": "aslfs2023:1681472632",
+   "person": "fsboard:8f6f",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00075-of-00121",
+   "clip": 385,
+   "video_name": "aslfs2023:399756427",
+   "person": "fsboard:8f6f",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00103-of-00121",
+   "clip": 990,
+   "video_name": "aslfs2023:66005249",
+   "person": "fsboard:8f6f",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00116-of-00121",
+   "clip": 408,
+   "video_name": "aslfs2023:1698667915",
+   "person": "fsboard:8f6f",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00119-of-00121",
+   "clip": 66,
+   "video_name": "aslfs2023:828861168",
+   "person": "fsboard:8f6f",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00069-of-00121",
+   "clip": 241,
+   "video_name": "aslfs2023:1028527506",
+   "person": "fsboard:8f6f",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00092-of-00121",
+   "clip": 116,
+   "video_name": "aslfs2023:1371965235",
+   "person": "fsboard:8f6f",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00119-of-00121",
+   "clip": 652,
+   "video_name": "aslfs2023:847305506",
+   "person": "fsboard:8f6f",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00114-of-00121",
+   "clip": 44,
+   "video_name": "aslfs2023:1273434273",
+   "person": "fsboard:92c6",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00061-of-00121",
+   "clip": 102,
+   "video_name": "aslfs2023:200934637",
+   "person": "fsboard:92c6",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00111-of-00121",
+   "clip": 883,
+   "video_name": "aslfs2023:985542784",
+   "person": "fsboard:92c6",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00097-of-00121",
+   "clip": 476,
+   "video_name": "aslfs2023:1510489519",
+   "person": "fsboard:92c6",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00070-of-00121",
+   "clip": 425,
+   "video_name": "aslfs2023:1540890697",
+   "person": "fsboard:92c6",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00060-of-00121",
+   "clip": 384,
+   "video_name": "aslfs2023:584770013",
+   "person": "fsboard:92c6",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00110-of-00121",
+   "clip": 614,
+   "video_name": "aslfs2023:20006817",
+   "person": "fsboard:92c6",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00073-of-00121",
+   "clip": 846,
+   "video_name": "aslfs2023:351149413",
+   "person": "fsboard:92c6",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00069-of-00121",
+   "clip": 856,
+   "video_name": "aslfs2023:1049090938",
+   "person": "fsboard:92c6",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00109-of-00121",
+   "clip": 809,
+   "video_name": "aslfs2023:1458051912",
+   "person": "fsboard:92c6",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00055-of-00121",
+   "clip": 771,
+   "video_name": "aslfs2023:1809193730",
+   "person": "fsboard:92c6",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00119-of-00121",
+   "clip": 238,
+   "video_name": "aslfs2023:833557397",
+   "person": "fsboard:92c6",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00088-of-00121",
+   "clip": 673,
+   "video_name": "aslfs2023:1010363886",
+   "person": "fsboard:92c6",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00099-of-00121",
+   "clip": 784,
+   "video_name": "aslfs2023:1078760767",
+   "person": "fsboard:92c6",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00072-of-00121",
+   "clip": 136,
+   "video_name": "aslfs2023:799668365",
+   "person": "fsboard:92c6",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00080-of-00121",
+   "clip": 236,
+   "video_name": "aslfs2023:1248640147",
+   "person": "fsboard:92c6",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00076-of-00121",
+   "clip": 507,
+   "video_name": "aslfs2023:1479515861",
+   "person": "fsboard:92c6",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00119-of-00121",
+   "clip": 569,
+   "video_name": "aslfs2023:844358905",
+   "person": "fsboard:92c6",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00060-of-00121",
+   "clip": 639,
+   "video_name": "aslfs2023:592475142",
+   "person": "fsboard:92c6",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00115-of-00121",
+   "clip": 273,
+   "video_name": "aslfs2023:1663752015",
+   "person": "fsboard:92c6",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00017-of-00121",
+   "clip": 785,
+   "video_name": "aslfs2023:522142907",
+   "person": "fsboard:a442",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00012-of-00121",
+   "clip": 796,
+   "video_name": "aslfs2023:1609272984",
+   "person": "fsboard:a442",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00031-of-00121",
+   "clip": 410,
+   "video_name": "aslfs2023:1351557694",
+   "person": "fsboard:a442",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00007-of-00121",
+   "clip": 22,
+   "video_name": "aslfs2023:1456539077",
+   "person": "fsboard:a442",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00009-of-00121",
+   "clip": 430,
+   "video_name": "aslfs2023:628886921",
+   "person": "fsboard:a442",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00037-of-00121",
+   "clip": 299,
+   "video_name": "aslfs2023:1872520194",
+   "person": "fsboard:a442",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00029-of-00121",
+   "clip": 401,
+   "video_name": "aslfs2023:1108564879",
+   "person": "fsboard:a442",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00007-of-00121",
+   "clip": 37,
+   "video_name": "aslfs2023:1457222686",
+   "person": "fsboard:a442",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00037-of-00121",
+   "clip": 392,
+   "video_name": "aslfs2023:1876122680",
+   "person": "fsboard:a442",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00037-of-00121",
+   "clip": 971,
+   "video_name": "aslfs2023:1899682475",
+   "person": "fsboard:a442",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00010-of-00121",
+   "clip": 655,
+   "video_name": "aslfs2023:1723442987",
+   "person": "fsboard:a442",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00008-of-00121",
+   "clip": 664,
+   "video_name": "aslfs2023:997719219",
+   "person": "fsboard:a442",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00042-of-00121",
+   "clip": 881,
+   "video_name": "aslfs2023:487814776",
+   "person": "fsboard:a442",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00018-of-00121",
+   "clip": 719,
+   "video_name": "aslfs2023:881481440",
+   "person": "fsboard:a442",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00038-of-00121",
+   "clip": 534,
+   "video_name": "aslfs2023:350836988",
+   "person": "fsboard:a442",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00021-of-00121",
+   "clip": 56,
+   "video_name": "aslfs2023:2602174",
+   "person": "fsboard:a442",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00024-of-00121",
+   "clip": 90,
+   "video_name": "aslfs2023:2026802893",
+   "person": "fsboard:a442",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00038-of-00121",
+   "clip": 253,
+   "video_name": "aslfs2023:338610453",
+   "person": "fsboard:a442",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00020-of-00121",
+   "clip": 620,
+   "video_name": "aslfs2023:1924826117",
+   "person": "fsboard:a442",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00011-of-00121",
+   "clip": 301,
+   "video_name": "aslfs2023:1994886928",
+   "person": "fsboard:a442",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00116-of-00121",
+   "clip": 933,
+   "video_name": "aslfs2023:1716639753",
+   "person": "fsboard:adfa",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00109-of-00121",
+   "clip": 20,
+   "video_name": "aslfs2023:1431733332",
+   "person": "fsboard:adfa",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00091-of-00121",
+   "clip": 243,
+   "video_name": "aslfs2023:1186464677",
+   "person": "fsboard:adfa",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00097-of-00121",
+   "clip": 287,
+   "video_name": "aslfs2023:1504258516",
+   "person": "fsboard:adfa",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00079-of-00121",
+   "clip": 50,
+   "video_name": "aslfs2023:1306337800",
+   "person": "fsboard:adfa",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00096-of-00121",
+   "clip": 967,
+   "video_name": "aslfs2023:2072520792",
+   "person": "fsboard:adfa",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00104-of-00121",
+   "clip": 914,
+   "video_name": "aslfs2023:665207126",
+   "person": "fsboard:adfa",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00065-of-00121",
+   "clip": 852,
+   "video_name": "aslfs2023:2101070129",
+   "person": "fsboard:adfa",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00053-of-00121",
+   "clip": 516,
+   "video_name": "aslfs2023:1992426818",
+   "person": "fsboard:adfa",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00059-of-00121",
+   "clip": 611,
+   "video_name": "aslfs2023:152902406",
+   "person": "fsboard:adfa",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00066-of-00121",
+   "clip": 288,
+   "video_name": "aslfs2023:1921763867",
+   "person": "fsboard:adfa",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00075-of-00121",
+   "clip": 248,
+   "video_name": "aslfs2023:395665028",
+   "person": "fsboard:adfa",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00055-of-00121",
+   "clip": 582,
+   "video_name": "aslfs2023:1802798043",
+   "person": "fsboard:adfa",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00086-of-00121",
+   "clip": 440,
+   "video_name": "aslfs2023:1574586181",
+   "person": "fsboard:adfa",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00079-of-00121",
+   "clip": 659,
+   "video_name": "aslfs2023:1325711212",
+   "person": "fsboard:adfa",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00072-of-00121",
+   "clip": 387,
+   "video_name": "aslfs2023:807973874",
+   "person": "fsboard:adfa",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00088-of-00121",
+   "clip": 869,
+   "video_name": "aslfs2023:1016198694",
+   "person": "fsboard:adfa",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00118-of-00121",
+   "clip": 844,
+   "video_name": "aslfs2023:192966692",
+   "person": "fsboard:adfa",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00088-of-00121",
+   "clip": 507,
+   "video_name": "aslfs2023:1005127933",
+   "person": "fsboard:adfa",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00101-of-00121",
+   "clip": 79,
+   "video_name": "aslfs2023:669993341",
+   "person": "fsboard:adfa",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00111-of-00121",
+   "clip": 716,
+   "video_name": "aslfs2023:979918132",
+   "person": "fsboard:c7d4",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00119-of-00121",
+   "clip": 873,
+   "video_name": "aslfs2023:854298025",
+   "person": "fsboard:c7d4",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00078-of-00121",
+   "clip": 355,
+   "video_name": "aslfs2023:491038485",
+   "person": "fsboard:c7d4",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00109-of-00121",
+   "clip": 850,
+   "video_name": "aslfs2023:1459231465",
+   "person": "fsboard:c7d4",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00084-of-00121",
+   "clip": 775,
+   "video_name": "aslfs2023:884285213",
+   "person": "fsboard:c7d4",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00100-of-00121",
+   "clip": 535,
+   "video_name": "aslfs2023:1132267381",
+   "person": "fsboard:c7d4",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00096-of-00121",
+   "clip": 312,
+   "video_name": "aslfs2023:2052100986",
+   "person": "fsboard:c7d4",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00101-of-00121",
+   "clip": 84,
+   "video_name": "aslfs2023:670191170",
+   "person": "fsboard:c7d4",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00112-of-00121",
+   "clip": 213,
+   "video_name": "aslfs2023:518982907",
+   "person": "fsboard:c7d4",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00066-of-00121",
+   "clip": 658,
+   "video_name": "aslfs2023:1933188609",
+   "person": "fsboard:c7d4",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00094-of-00121",
+   "clip": 363,
+   "video_name": "aslfs2023:1956322785",
+   "person": "fsboard:c7d4",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00085-of-00121",
+   "clip": 309,
+   "video_name": "aslfs2023:1156166104",
+   "person": "fsboard:c7d4",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00072-of-00121",
+   "clip": 59,
+   "video_name": "aslfs2023:797737430",
+   "person": "fsboard:c7d4",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00061-of-00121",
+   "clip": 687,
+   "video_name": "aslfs2023:218954749",
+   "person": "fsboard:c7d4",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00094-of-00121",
+   "clip": 793,
+   "video_name": "aslfs2023:1968695812",
+   "person": "fsboard:c7d4",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00107-of-00121",
+   "clip": 178,
+   "video_name": "aslfs2023:424115499",
+   "person": "fsboard:c7d4",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00084-of-00121",
+   "clip": 828,
+   "video_name": "aslfs2023:886163811",
+   "person": "fsboard:c7d4",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00113-of-00121",
+   "clip": 715,
+   "video_name": "aslfs2023:756538384",
+   "person": "fsboard:c7d4",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00098-of-00121",
+   "clip": 870,
+   "video_name": "aslfs2023:921636696",
+   "person": "fsboard:c7d4",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00063-of-00121",
+   "clip": 286,
+   "video_name": "aslfs2023:1407919593",
+   "person": "fsboard:c7d4",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00032-of-00121",
+   "clip": 21,
+   "video_name": "aslfs2023:1819034343",
+   "person": "fsboard:c82a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00005-of-00121",
+   "clip": 848,
+   "video_name": "aslfs2023:565488367",
+   "person": "fsboard:c82a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00047-of-00121",
+   "clip": 338,
+   "video_name": "aslfs2023:1509419599",
+   "person": "fsboard:c82a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00073-of-00121",
+   "clip": 690,
+   "video_name": "aslfs2023:345990598",
+   "person": "fsboard:c82a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00039-of-00121",
+   "clip": 193,
+   "video_name": "aslfs2023:1301681717",
+   "person": "fsboard:c82a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00079-of-00121",
+   "clip": 601,
+   "video_name": "aslfs2023:1323993808",
+   "person": "fsboard:c82a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00000-of-00121",
+   "clip": 410,
+   "video_name": "aslfs2023:1634403768",
+   "person": "fsboard:c82a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00031-of-00121",
+   "clip": 5,
+   "video_name": "aslfs2023:1334907916",
+   "person": "fsboard:c82a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00000-of-00121",
+   "clip": 163,
+   "video_name": "aslfs2023:1623962991",
+   "person": "fsboard:c82a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00048-of-00121",
+   "clip": 531,
+   "video_name": "aslfs2023:753050138",
+   "person": "fsboard:c82a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00048-of-00121",
+   "clip": 348,
+   "video_name": "aslfs2023:745613474",
+   "person": "fsboard:c82a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00084-of-00121",
+   "clip": 642,
+   "video_name": "aslfs2023:880171675",
+   "person": "fsboard:c82a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00021-of-00121",
+   "clip": 877,
+   "video_name": "aslfs2023:37759748",
+   "person": "fsboard:c82a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00065-of-00121",
+   "clip": 593,
+   "video_name": "aslfs2023:2093087538",
+   "person": "fsboard:c82a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00033-of-00121",
+   "clip": 616,
+   "video_name": "aslfs2023:231322813",
+   "person": "fsboard:c82a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00029-of-00121",
+   "clip": 280,
+   "video_name": "aslfs2023:1103133260",
+   "person": "fsboard:c82a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00002-of-00121",
+   "clip": 163,
+   "video_name": "aslfs2023:1665163359",
+   "person": "fsboard:c82a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00004-of-00121",
+   "clip": 994,
+   "video_name": "aslfs2023:609936182",
+   "person": "fsboard:c82a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00117-of-00121",
+   "clip": 261,
+   "video_name": "aslfs2023:297935041",
+   "person": "fsboard:c82a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00029-of-00121",
+   "clip": 403,
+   "video_name": "aslfs2023:1108729178",
+   "person": "fsboard:c82a",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00044-of-00121",
+   "clip": 55,
+   "video_name": "aslfs2023:1779800161",
+   "person": "fsboard:d05c",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00009-of-00121",
+   "clip": 301,
+   "video_name": "aslfs2023:623568459",
+   "person": "fsboard:d05c",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00023-of-00121",
+   "clip": 334,
+   "video_name": "aslfs2023:703564893",
+   "person": "fsboard:d05c",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00019-of-00121",
+   "clip": 180,
+   "video_name": "aslfs2023:376867889",
+   "person": "fsboard:d05c",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00029-of-00121",
+   "clip": 321,
+   "video_name": "aslfs2023:1104186708",
+   "person": "fsboard:d05c",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00050-of-00121",
+   "clip": 820,
+   "video_name": "aslfs2023:1285734405",
+   "person": "fsboard:d05c",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00011-of-00121",
+   "clip": 824,
+   "video_name": "aslfs2023:2015228437",
+   "person": "fsboard:d05c",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00010-of-00121",
+   "clip": 328,
+   "video_name": "aslfs2023:1711203583",
+   "person": "fsboard:d05c",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00039-of-00121",
+   "clip": 843,
+   "video_name": "aslfs2023:1328390918",
+   "person": "fsboard:d05c",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00026-of-00121",
+   "clip": 721,
+   "video_name": "aslfs2023:1241996684",
+   "person": "fsboard:d05c",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00040-of-00121",
+   "clip": 527,
+   "video_name": "aslfs2023:106078663",
+   "person": "fsboard:d05c",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00002-of-00121",
+   "clip": 148,
+   "video_name": "aslfs2023:1664561322",
+   "person": "fsboard:d05c",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00049-of-00121",
+   "clip": 683,
+   "video_name": "aslfs2023:316348533",
+   "person": "fsboard:d05c",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00048-of-00121",
+   "clip": 923,
+   "video_name": "aslfs2023:767780262",
+   "person": "fsboard:d05c",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00015-of-00121",
+   "clip": 349,
+   "video_name": "aslfs2023:2121079283",
+   "person": "fsboard:d05c",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00045-of-00121",
+   "clip": 423,
+   "video_name": "aslfs2023:2083820122",
+   "person": "fsboard:d05c",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00023-of-00121",
+   "clip": 140,
+   "video_name": "aslfs2023:696582815",
+   "person": "fsboard:d05c",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00022-of-00121",
+   "clip": 65,
+   "video_name": "aslfs2023:127630074",
+   "person": "fsboard:d05c",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00019-of-00121",
+   "clip": 391,
+   "video_name": "aslfs2023:386078325",
+   "person": "fsboard:d05c",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00018-of-00121",
+   "clip": 409,
+   "video_name": "aslfs2023:868963192",
+   "person": "fsboard:d05c",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00067-of-00121",
+   "clip": 93,
+   "video_name": "aslfs2023:231154190",
+   "person": "fsboard:f608",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00117-of-00121",
+   "clip": 707,
+   "video_name": "aslfs2023:313619598",
+   "person": "fsboard:f608",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00099-of-00121",
+   "clip": 543,
+   "video_name": "aslfs2023:1071846535",
+   "person": "fsboard:f608",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00071-of-00121",
+   "clip": 336,
+   "video_name": "aslfs2023:1095541238",
+   "person": "fsboard:f608",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00109-of-00121",
+   "clip": 488,
+   "video_name": "aslfs2023:1447245859",
+   "person": "fsboard:f608",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00101-of-00121",
+   "clip": 923,
+   "video_name": "aslfs2023:697247626",
+   "person": "fsboard:f608",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00103-of-00121",
+   "clip": 585,
+   "video_name": "aslfs2023:52447168",
+   "person": "fsboard:f608",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00103-of-00121",
+   "clip": 951,
+   "video_name": "aslfs2023:64460312",
+   "person": "fsboard:f608",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00062-of-00121",
+   "clip": 922,
+   "video_name": "aslfs2023:478872933",
+   "person": "fsboard:f608",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00061-of-00121",
+   "clip": 265,
+   "video_name": "aslfs2023:205697301",
+   "person": "fsboard:f608",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00080-of-00121",
+   "clip": 233,
+   "video_name": "aslfs2023:1248519914",
+   "person": "fsboard:f608",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00058-of-00121",
+   "clip": 209,
+   "video_name": "aslfs2023:549549523",
+   "person": "fsboard:f608",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00106-of-00121",
+   "clip": 274,
+   "video_name": "aslfs2023:1889882539",
+   "person": "fsboard:f608",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00107-of-00121",
+   "clip": 90,
+   "video_name": "aslfs2023:422013411",
+   "person": "fsboard:f608",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00055-of-00121",
+   "clip": 278,
+   "video_name": "aslfs2023:1793511472",
+   "person": "fsboard:f608",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00072-of-00121",
+   "clip": 13,
+   "video_name": "aslfs2023:796525897",
+   "person": "fsboard:f608",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00083-of-00121",
+   "clip": 58,
+   "video_name": "aslfs2023:2107778335",
+   "person": "fsboard:f608",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00058-of-00121",
+   "clip": 853,
+   "video_name": "aslfs2023:568569108",
+   "person": "fsboard:f608",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00098-of-00121",
+   "clip": 249,
+   "video_name": "aslfs2023:900731817",
+   "person": "fsboard:f608",
+   "route_split": "dev"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00059-of-00121",
+   "clip": 897,
+   "video_name": "aslfs2023:162051271",
+   "person": "fsboard:f608",
+   "route_split": "dev"
+  },
+  {
+   "source": "fsboard",
+   "name": "fa10_168_20220706_082543_738967_744844.mp4",
+   "video_name": "fa10_168_20220706_082543_738967_744844.mp4",
+   "person": "fsboard:fa10"
+  },
+  {
+   "source": "fsboard",
+   "name": "fa10_168_20220706_082543_828750_834744.mp4",
+   "video_name": "fa10_168_20220706_082543_828750_834744.mp4",
+   "person": "fsboard:fa10"
+  },
+  {
+   "source": "fsboard",
+   "name": "fa10_490_20220708_054113_229722_234633.mp4",
+   "video_name": "fa10_490_20220708_054113_229722_234633.mp4",
+   "person": "fsboard:fa10"
+  },
+  {
+   "source": "fsboard",
+   "name": "fa10_1_20220706_065140_784375_790056.mp4",
+   "video_name": "fa10_1_20220706_065140_784375_790056.mp4",
+   "person": "fsboard:fa10"
+  },
+  {
+   "source": "fsboard",
+   "name": "fa10_168_20220706_082543_256233_261222.mp4",
+   "video_name": "fa10_168_20220706_082543_256233_261222.mp4",
+   "person": "fsboard:fa10"
+  },
+  {
+   "source": "fsboard",
+   "name": "fa10_168_20220706_082543_472733_478733.mp4",
+   "video_name": "fa10_168_20220706_082543_472733_478733.mp4",
+   "person": "fsboard:fa10"
+  },
+  {
+   "source": "fsboard",
+   "name": "fa10_1_20220706_065140_402722_408733.mp4",
+   "video_name": "fa10_1_20220706_065140_402722_408733.mp4",
+   "person": "fsboard:fa10"
+  },
+  {
+   "source": "fsboard",
+   "name": "fa10_846_20220709_075212_464800_471178.mp4",
+   "video_name": "fa10_846_20220709_075212_464800_471178.mp4",
+   "person": "fsboard:fa10"
+  },
+  {
+   "source": "fsboard",
+   "name": "fa10_490_20220708_054113_172522_176100.mp4",
+   "video_name": "fa10_490_20220708_054113_172522_176100.mp4",
+   "person": "fsboard:fa10"
+  },
+  {
+   "source": "fsboard",
+   "name": "fa10_736_20220708_114434_286933_292989.mp4",
+   "video_name": "fa10_736_20220708_114434_286933_292989.mp4",
+   "person": "fsboard:fa10"
+  },
+  {
+   "source": "fsboard",
+   "name": "fa10_846_20220709_075212_589867_596533.mp4",
+   "video_name": "fa10_846_20220709_075212_589867_596533.mp4",
+   "person": "fsboard:fa10"
+  },
+  {
+   "source": "fsboard",
+   "name": "fa10_168_20220706_082543_129911_133656.mp4",
+   "video_name": "fa10_168_20220706_082543_129911_133656.mp4",
+   "person": "fsboard:fa10"
+  },
+  {
+   "source": "fsboard",
+   "name": "fa10_608_20220708_074448_752211_757633.mp4",
+   "video_name": "fa10_608_20220708_074448_752211_757633.mp4",
+   "person": "fsboard:fa10"
+  },
+  {
+   "source": "fsboard",
+   "name": "fa10_846_20220709_075212_893933_900756.mp4",
+   "video_name": "fa10_846_20220709_075212_893933_900756.mp4",
+   "person": "fsboard:fa10"
+  },
+  {
+   "source": "fsboard",
+   "name": "fa10_168_20220706_082543_321800_326333.mp4",
+   "video_name": "fa10_168_20220706_082543_321800_326333.mp4",
+   "person": "fsboard:fa10"
+  },
+  {
+   "source": "fsboard",
+   "name": "fa10_168_20220706_082543_124211_128444.mp4",
+   "video_name": "fa10_168_20220706_082543_124211_128444.mp4",
+   "person": "fsboard:fa10"
+  },
+  {
+   "source": "fsboard",
+   "name": "fa10_490_20220708_054113_312078_316633.mp4",
+   "video_name": "fa10_490_20220708_054113_312078_316633.mp4",
+   "person": "fsboard:fa10"
+  },
+  {
+   "source": "fsboard",
+   "name": "fa10_608_20220708_074448_117756_122933.mp4",
+   "video_name": "fa10_608_20220708_074448_117756_122933.mp4",
+   "person": "fsboard:fa10"
+  },
+  {
+   "source": "fsboard",
+   "name": "fa10_608_20220708_074448_173222_179383.mp4",
+   "video_name": "fa10_608_20220708_074448_173222_179383.mp4",
+   "person": "fsboard:fa10"
+  },
+  {
+   "source": "fsboard",
+   "name": "fa10_490_20220708_054113_158989_164800.mp4",
+   "video_name": "fa10_490_20220708_054113_158989_164800.mp4",
+   "person": "fsboard:fa10"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00074-of-00121",
+   "clip": 752,
+   "video_name": "aslfs2023:950565995",
+   "person": "fsboard:fb10",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00119-of-00121",
+   "clip": 659,
+   "video_name": "aslfs2023:847555529",
+   "person": "fsboard:fb10",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00087-of-00121",
+   "clip": 764,
+   "video_name": "aslfs2023:626994808",
+   "person": "fsboard:fb10",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00071-of-00121",
+   "clip": 784,
+   "video_name": "aslfs2023:1109823747",
+   "person": "fsboard:fb10",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00053-of-00121",
+   "clip": 750,
+   "video_name": "aslfs2023:2000718842",
+   "person": "fsboard:fb10",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00075-of-00121",
+   "clip": 646,
+   "video_name": "aslfs2023:408606052",
+   "person": "fsboard:fb10",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00117-of-00121",
+   "clip": 61,
+   "video_name": "aslfs2023:291538288",
+   "person": "fsboard:fb10",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00112-of-00121",
+   "clip": 255,
+   "video_name": "aslfs2023:520570055",
+   "person": "fsboard:fb10",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00076-of-00121",
+   "clip": 144,
+   "video_name": "aslfs2023:1468435645",
+   "person": "fsboard:fb10",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00061-of-00121",
+   "clip": 829,
+   "video_name": "aslfs2023:223089408",
+   "person": "fsboard:fb10",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00103-of-00121",
+   "clip": 566,
+   "video_name": "aslfs2023:51430052",
+   "person": "fsboard:fb10",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00093-of-00121",
+   "clip": 792,
+   "video_name": "aslfs2023:91786391",
+   "person": "fsboard:fb10",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00073-of-00121",
+   "clip": 72,
+   "video_name": "aslfs2023:325270027",
+   "person": "fsboard:fb10",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00098-of-00121",
+   "clip": 488,
+   "video_name": "aslfs2023:909007352",
+   "person": "fsboard:fb10",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00079-of-00121",
+   "clip": 522,
+   "video_name": "aslfs2023:1321817402",
+   "person": "fsboard:fb10",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00071-of-00121",
+   "clip": 898,
+   "video_name": "aslfs2023:1113630055",
+   "person": "fsboard:fb10",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00077-of-00121",
+   "clip": 662,
+   "video_name": "aslfs2023:1358599312",
+   "person": "fsboard:fb10",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00092-of-00121",
+   "clip": 221,
+   "video_name": "aslfs2023:1375189473",
+   "person": "fsboard:fb10",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00071-of-00121",
+   "clip": 521,
+   "video_name": "aslfs2023:1101765965",
+   "person": "fsboard:fb10",
+   "route_split": "test"
+  },
+  {
+   "source": "cache",
+   "shard": "aslfs2023-train.arrow-00092-of-00121",
+   "clip": 200,
+   "video_name": "aslfs2023:1374718884",
+   "person": "fsboard:fb10",
+   "route_split": "test"
+  }
+ ],
+ "part": "complete"
+}

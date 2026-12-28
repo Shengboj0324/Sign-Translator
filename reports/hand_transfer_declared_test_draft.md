@@ -2,9 +2,9 @@
 
 Status: DRAFT (2026-12-28)
 
-Code digest: `<filled at declaration: python scripts/hand_transfer_test.py code-digest>`
+Code digest: `3fad3958a21d6427e1a1be8c48c7948260b322490605e81b15a93f8211e11a75`
 
-Draw SHA-256: `<filled at declaration: sha256 of reports/hand_transfer_test_draw.json>`
+Draw SHA-256: `67f4af849da3473da29d7912dd44934b04ae454ae377cdf32eaf0007808c686e`
 
 ## 0. What adoption means, and V4's scope
 
@@ -79,7 +79,7 @@ SHA-256 (`a2771685…`) is what the code digest pins.
   - the L1 v3 config and the Route A split file;
   - the hold-out fetch and its list.
 
-## 2. Data: about 19–21 persons, none read by any transfer read
+## 2. Data: 18 persons, none read by any transfer read
 
 **Pool.** One source per person.
 
@@ -105,13 +105,23 @@ It never runs a reader.
   - A person with **fewer than 10 eligible clips is dropped.**
   - The test runs only if **at least 18 persons** remain; otherwise **it does not run**. `declared_rule` refuses
     too.
-- **Size:** about 380–420 clips, so about 760–840 renders.
+- **Size:** 360 clips, so 720 renders.
 - **Cache persons, drawn now** (`reports/hand_transfer_test_draw_cache.json`; landmark presence only, no reader):
   - **17 persons have eligible clips**, with 21 to 818 each, so none is dropped.
   - **One Route A test person (b2d1) and one Route A dev person have no eligible clip** and drop out.
-- **FSboard part:** fa10 and e2ca are added when the hold-out MANIFEST exists. That gives **19** persons if both
-  reach 10 eligible clips.
-- **The complete draw file's SHA-256 is pinned above** at declaration.
+- **Hold-out verified** (2026-12-28, `verify_holdout`):
+  - the MANIFEST lists all 1,727 videos of the committed list (list SHA `60f2b014…`);
+  - every stored video matches the list's size and MD5, and every extraction exists.
+- **Complete draw** (`reports/hand_transfer_test_draw.json`; landmark presence and length only, no reader):
+  - **18 persons**, which meets the minimum of 18, so the test **runs**;
+  - 360 clips, 20 per person;
+  - the cache part is identical to the earlier cache-only draw.
+- **fa10** has 288 eligible clips.
+- **e2ca has no eligible clip** and drops out:
+  - FSboard's clips carry rest margins, so in a check of 120 of its clips, 117 were longer than 8 s and 115 had hand
+    presence below 0.85;
+  - median length 12.5 s, median presence 0.61.
+- **The draw file's SHA-256 is pinned above.**
 
 ## 3. Procedure (`hand_transfer_test.py run`, after declaration)
 
@@ -166,7 +176,8 @@ Every bound is one-sided at 97.5%. **Adopt only if T1, T2, T3 and V2 all pass.**
     99%).
   - It assumes that the rig-oracle effect measured on development crops carries over to rendered crops. RT showed
     render and oracle agree within 0.004 CER.
-- **T3 can catch only large harm.** With about 19 persons a letter's change must be clearly below −0.05 to be
+  - Both that estimate and our simulation assumed about 21 persons. **The draw has 18,** so power is somewhat lower.
+- **T3 can catch only large harm.** With 18 persons a letter's change must be clearly below −0.05 to be
   declared harm. **D, M and T**, the letters with the weakest development bounds, are reported prominently
   with their bounds.
 - **T2 is measured against a mean over persons.** Its bound uses today's mean per-person thumb-merge rate, counted over
