@@ -1,0 +1,148 @@
+{
+ "bounds": {
+  "gi_r_lower_min": 0.7,
+  "gi_r_gap_hi_max": 0.15,
+  "gi_r_min_crops": 150,
+  "smooth_gap_hi_max": 0.1,
+  "smooth_max_empty": 0.05
+ },
+ "crops": 197,
+ "skipped": {
+  "unaligned": 0,
+  "misread": 3,
+  "no_letter": 0,
+  "no_hand": 0
+ },
+ "persons": 28,
+ "source_accuracy": 0.9746192893401016,
+ "render_accuracy": 0.8121827411167513,
+ "render_empty_share": 0.030456852791878174,
+ "render_person_t": {
+  "persons": 28,
+  "mean": 0.8197937144365716,
+  "lo": 0.7462243250627014,
+  "hi": 0.8933631038104417,
+  "per_person": {
+   "fsboard:1d72": {
+    "mean": 0.5714285714285714,
+    "n": 7
+   },
+   "fsboard:1f90": {
+    "mean": 0.7333333333333333,
+    "n": 15
+   },
+   "fsboard:259b": {
+    "mean": 1.0,
+    "n": 6
+   },
+   "fsboard:3d12": {
+    "mean": 1.0,
+    "n": 1
+   },
+   "fsboard:5b63": {
+    "mean": 0.6666666666666666,
+    "n": 3
+   },
+   "fsboard:63a1": {
+    "mean": 0.8918918918918919,
+    "n": 37
+   },
+   "fsboard:6e0d": {
+    "mean": 0.5,
+    "n": 2
+   },
+   "fsboard:711d": {
+    "mean": 1.0,
+    "n": 6
+   },
+   "fsboard:740f": {
+    "mean": 1.0,
+    "n": 2
+   },
+   "fsboard:80fe": {
+    "mean": 0.8461538461538461,
+    "n": 13
+   },
+   "fsboard:92b7": {
+    "mean": 0.7692307692307693,
+    "n": 13
+   },
+   "fsboard:9d2b": {
+    "mean": 1.0,
+    "n": 1
+   },
+   "fsboard:9e67": {
+    "mean": 1.0,
+    "n": 1
+   },
+   "fsboard:9ff4": {
+    "mean": 0.8333333333333334,
+    "n": 6
+   },
+   "fsboard:a72e": {
+    "mean": 0.8571428571428571,
+    "n": 7
+   },
+   "fsboard:bb26": {
+    "mean": 0.85,
+    "n": 20
+   },
+   "fsboard:bf98": {
+    "mean": 0.6,
+    "n": 15
+   },
+   "fsboard:c2fc": {
+    "mean": 1.0,
+    "n": 1
+   },
+   "fsboard:c371": {
+    "mean": 0.8461538461538461,
+    "n": 13
+   },
+   "fsboard:c9de": {
+    "mean": 0.5,
+    "n": 2
+   },
+   "fsboard:ca00": {
+    "mean": 0.6,
+    "n": 5
+   },
+   "fsboard:d230": {
+    "mean": 0.5,
+    "n": 2
+   },
+   "fsboard:e4fa": {
+    "mean": 1.0,
+    "n": 1
+   },
+   "fsboard:e96d": {
+    "mean": 1.0,
+    "n": 3
+   },
+   "fsboard:ed8e": {
+    "mean": 1.0,
+    "n": 3
+   },
+   "fsboard:f418": {
+    "mean": 0.8888888888888888,
+    "n": 9
+   },
+   "fsboard:f709": {
+    "mean": 0.5,
+    "n": 2
+   },
+   "fsboard:fc15": {
+    "mean": 1.0,
+    "n": 1
+   }
+  }
+ },
+ "gap": 0.1624365482233503,
+ "gap_hi": 0.2302758097165991,
+ "passed": {
+  "crops": true,
+  "lower": true,
+  "gap": false
+ },
+ "all_passed": false
+}
