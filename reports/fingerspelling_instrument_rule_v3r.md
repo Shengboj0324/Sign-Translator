@@ -6,11 +6,29 @@
   through a phone-selfie camera.
 - **No retraining:** v3-R is v3's checkpoint, unchanged.
 
+**Headline.** The render-transfer gate passed on its **second attempt**.
+- **rt-v1** (any spelling-hand presence ≥ 0.5) failed RT-gap: upper bound 0.1526 against 0.15.
+- **rt-v2** passed after the source population was **restricted** to well-tracked clips (presence ≥ 85%). That choice
+  was made on diagnostic persons only.
+- **At a two-attempt level** (Bonferroni, the 98.75% bootstrap bound), rt-v2's gap upper bound is **0.138**: still
+  within 0.15. Information only; the declared bound stays 0.15 at 97.5%.
+
 **Declaration.** The rule is declared by:
 1. changing the status line to `Status: DECLARED <date -u>`;
-2. filling the pins below.
+2. filling the code pin below with `python scripts/fingerspelling_v3r_grade.py code-digest`.
 
-The grader refuses unless the checkpoint, camera and extractor match them.
+The `grade` command refuses unless:
+- the rule is declared and its SHA equals `--declared-sha`;
+- the code digest equals the pin;
+- the camera, Blender version and EEVEE settings equal their pins below;
+- the v3 checkpoint's SHA equals its pin.
+
+Code digest: `<filled at declaration>` (draft value 2026-12-28: `6029e049e121ec7ae83bf8ab68dde252fe9a0d1a2583621d90386e71f295e3d2`)
+
+Render pins (checked by `grade`):
+- camera_sha256: `c4743e429f2dc0b19d63f4f233011c3c6475c059fab3cbd94b826914a62af285`
+- blender_version: `Blender 5.3.0 | build hash: 02f0899d78e3`
+- eevee_settings_sha256: `73d60a3169d87228a11c0547fa6713aab450258319d110536b9a60836f6cc3d4`
 
 ## 0. Scope: what v3-R grades, and what it cannot
 
@@ -35,7 +53,7 @@ filmed the way those signers were filmed.
 | What | Pin |
 |---|---|
 | Reader | `training-runs/fingerspelling-l1-v3/runs/l1v3-a/checkpoints/epoch-106.pt`, SHA-256 `6ff25828430c2ed9b0162fbaeee4127f9c063406eda2455631b38a1d69b3bd84` (v3 declared at d7e6e41; rule SHA `30012020…`; code digest `87044e09…`) |
-| Grading camera | `reports/fingerspelling_selfie_camera.json` (SHA-256 at declaration): 720×1280 portrait, perspective with a 50.3° horizontal field of view, 5.3 dm from the face, the spelling hand where FSboard's right-hand training clips have it (centroid at 0.32, 0.62 of the frame), face width 0.242 of the frame width |
+| Grading camera | `reports/fingerspelling_selfie_camera.json`; the camera object's SHA-256 is `c4743e42…` (`fingerspelling_v3r_grade.camera_sha256`): 720×1280 portrait, perspective with a 50.3° horizontal field of view, 5.3 dm from the face, the spelling hand where FSboard's right-hand training clips have it (centroid at 0.32, 0.62 of the frame), face width 0.242 of the frame width |
 | Render path | `scripts/render_avatar.py` (fill, filter, retarget, collision correction; EEVEE), with the camera entry `camera.selfie`. Bundles without the entry render exactly as before (tested) |
 | Extractor | `scripts/legacy_holistic_v3.py`, clean (no colour swap), rotation auto, 30 fps |
 | Features and reading | v2's features with the 12 Hz low-pass; greedy CTC read of the whole span (`fingerspelling_l1_v3.read_features`) |
@@ -148,19 +166,58 @@ The source is `validation.json` SHA-256 `df36f7c0…`. Each gate passed there. T
 | FLEURS (studio interpreters), 2M-Flores | silent (term CER 0.98 and 0.99; no emissions) | Studio capture and running signing |
 | G5 (ASLLRP spans) | CER 0.71 | Studio capture at about 10 letters/s |
 
-## 3. Grading procedure (for the authored alphabet)
+## 3. Grading procedure (pre-registered: `reports/fingerspelling_v3r_grading_spec.json`, SHA-256 `b2cf0058…`, inside the code digest)
 
-1. Render each graded item (a single letter with its lead-in, hold and return; a word at the authored rate) through
-   the grading camera, with the production path.
-2. Re-extract it with the clean extractor, and read the whole item once with the frozen checkpoint.
-3. **Score:**
-   - **letters:** the letters-only reading equals the letter (as GI);
-   - **words:** exact match, and CER.
+**Command:** `scripts/fingerspelling_v3r_grade.py grade --phase dev|final --declared-sha SHA`.
 
-   The reading, CER and an empty-reading flag are stored per item.
-4. **The verdict on a letter** uses the RT result as its error floor. A letter that fails while the RT gate passed
-   points at the authored handshape, not at the reader. A letter that passes says it reads in the reader's own domain
-   only (§0).
+**Items** (59):
+- the 26 letters, each its own word: lead-in, hold, return;
+- 24 words covering the confusable sets M/N, A/S/T/E, U/V/R, K/V, G/Q, H/U, P/K and J/Z words: MAN, NAME, SEAT, TASTE,
+  EAST, RIVER, SURE, VERY, KEVIN, QUEEN, GIG, HUGH, PACK, PUNK, JAZZ, JOHN, ZOE, JUMP, ZIP, LIZZY, BOB, MARY, TOM,
+  ALEX;
+- discrimination controls (below).
+
+**Render variants:** k = 5 per item and phase. Each variant draws:
+- the letter-slot time scale, 0.9–1.25;
+- the lead-in and return length, 0.30–0.50 s;
+- a camera offset of ±0.06 dm sideways and vertically, and ±0.2 dm in distance (calibration rendered 4.1–5.3 dm).
+
+The values are written in the spec.
+- **DEV** (seed 20261228) is for development and is repeatable: each run writes a new timestamped result.
+- **FINAL** (seed 20261229) is a separate variant set, read **once** per authored-alphabet version:
+  - a once-only marker `…/grades/<alphabet spec>/final/started.json` is written **before any FINAL render**;
+  - the result is write-once.
+
+**Verdicts, applied mechanically by `verdicts()`:**
+- **Letter:**
+  - **READABLE** when at least 4 of 5 readings are exactly that one letter;
+  - **NO GRADE (out of domain)** when more than 1 of 5 readings is empty;
+  - **NOT READABLE** otherwise.
+  - An empty reading is never counted as a handshape failure.
+- **Words:**
+  - the exact-match share and CER;
+  - the corpus CER with a 97.5% bound from a bootstrap over variants;
+  - empty readings are excluded as no-grade.
+- **Void:** the whole grade is void when empty readings exceed **10%** of all letter and word readings.
+
+**Discrimination controls (pre-registered bounds):**
+- **Near-miss:** for each pair (M/N, A/S, A/T, A/E, S/T, S/E, T/E, U/V, U/R, V/R, K/V, G/Q, H/U, P/K), in both
+  directions, X's render may read exactly as Y on at most 1 of 5.
+- **Orientation flips** (H as U, U as H, P as K, K as P, G as Q, Q as G): the letter's handshape in the other
+  letter's orientation may read as the handshape's letter on at most 1 of 5.
+- **Frozen J and Z** (the handshape without its stroke): may read as J or Z on at most 1 of 5.
+- **Lead-in and return only** (the rest handshape at the spelling placement): silent on at least 4 of 5.
+- **Precision:** per emitted letter over the 26 letter items, at least 0.80 where the letter was emitted at least 5
+  times.
+
+**Scope in code:**
+- **`grade`** refuses any render whose bundle lacks the pinned selfie camera, whose camera differs, or whose extracted
+  frame is not 720×1280 (`check_selfie`).
+- **The render-transfer `read`** refuses frames that are not the camera's (`selfie_scope_check`).
+
+**What a verdict means:** RT passing is the reader's error floor (render CER 0.099).
+- A NOT READABLE letter points at the authored handshape.
+- A READABLE letter reads in the reader's own domain only (§0).
 
 ## 4. Disclosures
 

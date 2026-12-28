@@ -25,6 +25,7 @@ import io
 import json
 from pathlib import Path
 import sys
+import time
 
 import numpy as np
 
@@ -274,6 +275,8 @@ class Avatar:
             deleted_vertices=self.wardrobe.body_deleted_vertices, skin_uvs=self.uvs,
             skin_texture=self.wardrobe.skin_texture, extra=dict(source="render-transfer gate (training clip)"))
         add_selfie_camera(out_dir / "bundle.npz", camera)
+        with np.load(out_dir / "bundle.npz", allow_pickle=False) as z:          # what Blender will read, kept as proof
+            (out_dir / "camera.json").write_text(str(z["camera.selfie"]))
         run_blender(blender, out_dir / "bundle.npz", out_dir / "frames", camera["width"], out_dir / "blender.log")
         images = [read_png(out_dir / "frames" / f"frame-{i:06d}.png") for i in range(len(times))]
         encode_timestamped_video(images, np.asarray(times, dtype=np.float64) - float(times[0]), out_dir / "render.mp4",
@@ -402,7 +405,28 @@ def cmd_verify(args) -> int:
 
 # ---- render ----------------------------------------------------------------------------------------------------------
 
+MARKER_PREFIX = "training-runs/fingerspelling-l1-v3/render-transfer"
+
+
+def render_marker(store, version: str, resume: bool) -> str:
+    """A render-transfer draw is rendered once: a write-once marker BEFORE any render (future versions; rt-v1 and rt-v2
+    predate it). ``--resume`` continues a started draw (the marker stays); a new draw without it is refused."""
+    import fingerspelling_l1 as L1
+    key = f"{MARKER_PREFIX}/{version}/render-started.json"
+    if store.exists(key):
+        if not resume:
+            raise SystemExit(f"ALERT {key} exists: this draw was already started (use --resume to continue it)")
+        return key
+    payload = json.dumps(dict(version=version, selection_sha256=hashlib.sha256(SELECTION_FILE.read_bytes()).hexdigest(),
+                              started_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))).encode()
+    L1.put_or_fail(store, key, payload)
+    return key
+
+
 def cmd_render(args) -> int:
+    import fingerspelling_l1 as L1
+    if args.version not in ("v1", "v2"):                     # every draw after rt-v2 writes its marker first
+        render_marker(L1.r2_store(), args.version, args.resume)
     sel = json.loads(SELECTION_FILE.read_text())
     camera = json.loads(CAMERA_FILE.read_text())["camera"]
     c, names, _ = corpus(Path(args.split_dir))
@@ -461,6 +485,21 @@ def shape_error(src_left, src_right, dst_left, dst_right, w0, h0, w1, h1):
     return float(np.median(np.linalg.norm(ha - hb, axis=-1).mean(-1)))
 
 
+def selfie_scope_check(render_dir: Path, size) -> None:
+    """Refuse a render outside v3-R's scope: the extracted frame must be the grading camera's (720 x 1280), and when
+    the render kept its camera (every render since rt-v2's read), that camera must be the pinned one up to a variant
+    offset."""
+    camera = json.loads(CAMERA_FILE.read_text())["camera"]
+    if tuple(int(v) for v in size) != (camera["width"], camera["height"]):
+        raise SystemExit(f"ALERT {render_dir.name}: frame {tuple(size)} is not the selfie camera's: out of v3-R's scope")
+    f = render_dir / "camera.json"
+    if f.exists():
+        got = json.loads(f.read_text())
+        for k in ("kind", "width", "height", "lens_mm", "focal_px"):
+            if got.get(k) != camera.get(k):
+                raise SystemExit(f"ALERT {render_dir.name}: camera {k} differs from the pinned grading camera")
+
+
 def paired_bootstrap(clusters, refs, h0, h2, reps=2000, seed=0) -> dict:
     """Corpus CER of the render readings and the paired gap (render - source), percentile intervals resampling
     persons with replacement."""
@@ -479,7 +518,8 @@ def paired_bootstrap(clusters, refs, h0, h2, reps=2000, seed=0) -> dict:
     cer2, gap = s[:, 1] / s[:, 2], (s[:, 1] - s[:, 0]) / s[:, 2]
     tot = arr.sum(0)
     return dict(persons=len(keys), cer_source=tot[0] / tot[2], cer_render=tot[1] / tot[2], gap=(tot[1] - tot[0]) / tot[2],
-                cer_render_hi=float(np.percentile(cer2, 97.5)), gap_hi=float(np.percentile(gap, 97.5)))
+                cer_render_hi=float(np.percentile(cer2, 97.5)), gap_hi=float(np.percentile(gap, 97.5)),
+                gap_hi_two_attempts=float(np.percentile(gap, 98.75)))     # info: a Bonferroni level for 2 draws
 
 
 def cmd_read(args) -> int:
@@ -509,6 +549,7 @@ def cmd_read(args) -> int:
         rec, pose, left, right = c.shards[e.shard].clip(e.clip)
         x0 = c.features(e)
         p2, l2, r2, w2, h2, t2 = hol_arrays(hol[0])
+        selfie_scope_check(dd, (w2, h2))
         fps2 = float(1 / np.median(np.diff(t2)))
         x2, _ = FF.features_v2(p2, l2, r2, w2, h2, fps2, times=t2, lowpass_hz=d.get("lowpass_hz"))
         o = np.load(dd / "oracle.npz")
@@ -574,6 +615,7 @@ def main(argv=None) -> int:
         c.add_argument("--blender", default="/Applications/Blender.app/Contents/MacOS/Blender")
         c.set_defaults(func=fn)
         c.add_argument("--version", choices=sorted(VERSIONS), default="v1")
+        c.add_argument("--resume", action="store_true")
     args = p.parse_args(argv)
     configure(args.version)
     return args.func(args)
