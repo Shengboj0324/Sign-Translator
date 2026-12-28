@@ -20,7 +20,11 @@
 - **v3-R grades 15 letters: A B C F G H I L N S T V W Y Z** (§0, §2.2b).
 - **smoothness-v1 FAILED** (§2.2b), and the reason is understood: its smoothing width was about one letter at 2.7
   letters/s.
-- **smoothness-v2 passed** (gap upper bound 0.046 against 0.10), but its sigma rule gave 0, so it tested stretching only (§2.2b). Declaration waits on independent re-review.
+- **smoothness-v2 passed** (gap upper bound 0.046 against 0.10), but its sigma rule gave 0, so it tested stretching
+  only (§2.2b).
+- **The frozen-hold control passed** (gap upper bound 0.036 against 0.10; 1.7% empty). It tested perfectly still
+  authored-length holds.
+- **Declaration waits on independent re-review.**
 
 **Declaration.** The rule is declared by:
 1. changing the status line to `Status: DECLARED <date -u>`;
@@ -32,7 +36,7 @@ The `grade` command refuses unless:
 - the camera, Blender version and EEVEE settings equal their pins below;
 - the v3 checkpoint's SHA equals its pin.
 
-Code digest: `<filled at declaration>` (draft value 2026-12-28: `974868c8a18af771b85eb9c6feccaf5ec5b1f8961474964abbfcaa3bb2196f62`)
+Code digest: `<filled at declaration>` (draft value 2026-12-28: `095cb7953e1b351e1dfa5298d74b757e19740c81b0829ccad35f838c486ba66e`)
 
 Render pins (checked by `grade`):
 - camera_sha256: `c4743e429f2dc0b19d63f4f233011c3c6475c059fab3cbd94b826914a62af285`
@@ -326,8 +330,21 @@ clips' source landmarks were smoothed with no render.
 **What stays untested:** the one smoothness difference the statistics do find is **stillness during holds**.
 - Authored holds are perfectly still: hold step 0.000, against 0.077 for the sources.
 - No Gaussian width reproduces that: sigma 8 only reaches 0.042.
-- No control here shows that the reader reads perfectly frozen holds as well as tracked ones. The v3 training set's
-  held-letter frames (G3b′, 0.886 correct on held letters) are the nearest evidence.
+- **The frozen-hold control below closes this.**
+
+**Frozen-hold control: PASS.**
+- **Pre-registration:** `reports/fingerspelling_v3r_gaps.md` (1393025). Result `reports/fingerspelling_v3r_frozen_hold.json`,
+  write-once in R2.
+- **Sources:** the 60 smoothness-v2 stretched sources.
+- **Freezing:** each letter's v2-aligned hold became its middle frame, held exactly still for the authored hold
+  duration (0.09 s, plus 0.10 for a word's first letter, plus 0.20 for its last). J and Z were not frozen. The median
+  was 14 holds per clip.
+- **Comparison:** paired against the same clips' stretched, unfrozen readings.
+
+| Measure | Result | Bound | Verdict |
+|---|---|---|---|
+| frozen CER 0.154 − unfrozen CER 0.128, 60 clips, 19 persons | 0.025, upper bound 0.036 | ≤ 0.10 | pass |
+| empty frozen readings | 1.7% | ≤ 5% | pass |
 
 ### 2.3 Failed and out of scope (disclosed)
 
