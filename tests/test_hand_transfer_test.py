@@ -1,6 +1,8 @@
 """Hand-transfer adoption test: decision statistics, draw, digest coverage (no Blender, no reader)."""
 from __future__ import annotations
 
+import hashlib
+
 import numpy as np
 import pytest
 
@@ -93,8 +95,17 @@ def test_code_digest_covers_the_decision_and_the_fix(tmp_path):
     assert H.code_digest(tmp_path) != d0
 
 
-def test_declared_rule_refuses_a_draft():
+def test_declared_rule_refuses_a_draft(tmp_path):
+    draft = tmp_path / "rule.md"
+    draft.write_text(H.RULE_FILE.read_text().replace("Status: DECLARED", "Status: DRAFT"))
     with pytest.raises(SystemExit, match="not declared"):
+        H.declared_rule(hashlib.sha256(draft.read_bytes()).hexdigest(), draft)
+
+
+def test_the_rule_is_declared_2026_12_28_1404():
+    sha = hashlib.sha256(H.RULE_FILE.read_bytes()).hexdigest()
+    H.declared_rule(sha)                                            # declared 2026-12-28 14:04 UTC
+    with pytest.raises(SystemExit, match="differs"):
         H.declared_rule("0" * 64)
 
 

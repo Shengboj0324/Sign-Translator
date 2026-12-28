@@ -1,6 +1,6 @@
-# Hand-transfer ADOPTION test: rule DRAFT (not declared; for independent review)
+# Hand-transfer ADOPTION test: rule
 
-Status: DRAFT (2026-12-28)
+Status: DECLARED 2026-12-28 14:04 UTC (after an independent review, two re-reviews and a final check; no reader had read the test population's transfer before this line)
 
 Code digest: `3fad3958a21d6427e1a1be8c48c7948260b322490605e81b15a93f8211e11a75`
 
