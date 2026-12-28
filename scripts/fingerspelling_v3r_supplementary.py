@@ -109,12 +109,11 @@ def cmd_gi_r(args) -> int:
             continue
         k = letters[int(rng.integers(len(letters)))]
         m_left, m_right = int(rng.integers(3, 11)), int(rng.integers(3, 11))
-        lo, hi = __import__("signtranslator.data_engineering.fingerspelling_v3", fromlist=["crop_window"]).crop_window(
-            a["spans"], k, k, m_left, m_right)
+        from signtranslator.data_engineering import fingerspelling_v3 as F3
+        lo, hi = F3.crop_window(a["spans"], k, k, m_left, m_right)
         rec, pose, left, right = c.shards[e.shard].clip(e.clip)
         times = c.shards[e.shard].times(e.clip)
         t0, t1 = lo / FF.TARGET_FPS, hi / FF.TARGET_FPS
-        from signtranslator.data_engineering import fingerspelling_v3 as F3
         src = F3.crop_landmarks(np.asarray(pose), np.asarray(left), np.asarray(right), times, rec["fps"], t0, t1)
         dd = Path(args.work_dir) / T.WORK_SUBDIR / item["video_name"].replace("/", "_")
         p2, l2, r2, w2, h2, tr = T.hol_arrays(sorted((dd / "hol").glob("*.npz"))[0])
@@ -124,8 +123,9 @@ def cmd_gi_r(args) -> int:
             skipped["no_hand"] += 1
             continue
         xs = []
-        for (pp, ll, rr, tt), (w, h) in ((src, (rec["width"], rec["height"])), (ren, (w2, h2))):
-            x, _ = FF.features_v2(pp, ll, rr, w, h, 30., times=tt, lowpass_hz=d.get("lowpass_hz"))
+        for (pp, ll, rr, tt), (w, h, f) in ((src, (rec["width"], rec["height"], float(rec["fps"]))),
+                                            (ren, (w2, h2, float(1 / np.median(np.diff(tr)))))):
+            x, _ = FF.features_v2(pp, ll, rr, w, h, f, times=tt, lowpass_hz=d.get("lowpass_hz"))
             xs.append(x)
         rows.append(dict(person=e.signer, letter=V3.token_text(e)[k], x=xs))
     reads = V3.read_features(v3, [x for r in rows for x in r["x"]], "cpu")
