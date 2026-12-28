@@ -140,3 +140,18 @@ def test_declared_rule_needs_pins(tmp_path):
     f.write_text(f"Status: DECLARED\nCode digest: `{G.code_digest()}`\n")
     with pytest.raises(SystemExit, match="blender_version"):
         G.declared_rule(hashlib.sha256(f.read_bytes()).hexdigest(), f)
+
+
+def test_supplementary_bounds_match_the_preregistration_and_sigma_rule():
+    from scripts import fingerspelling_v3r_supplementary as S
+    text = (ROOT / "reports" / "fingerspelling_v3r_supplementary.md").read_text()
+    for needle in ("≥ 150", "≥ 0.70", "≤ 0.15", "≤ 0.10", "≤ 5%"):
+        assert needle in text
+    assert S.BOUNDS == dict(gi_r_lower_min=0.70, gi_r_gap_hi_max=0.15, gi_r_min_crops=150,
+                            smooth_gap_hi_max=0.10, smooth_max_empty=0.05)
+    rng = np.random.default_rng(0)
+    smooth = np.cumsum(rng.normal(0, .001, (90, 21, 3)), axis=0) + rng.normal(0, .05, (1, 21, 3))
+    noisy = smooth + rng.normal(0, .004, smooth.shape)
+    out = S.authored_sigma([noisy], [smooth[::5]])
+    assert out["source_step"] > out["authored_step"] and out["sigma_frames"] > 0
+    assert out["grid"][str(out["sigma_frames"])] <= out["authored_step"]

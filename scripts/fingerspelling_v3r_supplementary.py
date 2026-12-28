@@ -129,9 +129,10 @@ def cmd_gi_r(args) -> int:
             xs.append(x)
         rows.append(dict(person=e.signer, letter=V3.token_text(e)[k], x=xs))
     reads = V3.read_features(v3, [x for r in rows for x in r["x"]], "cpu")
-    persons, ok_src, ok_ren, emp = [], [], [], []
+    persons, ok_src, ok_ren, emp, per_crop = [], [], [], [], []
     for i, r in enumerate(rows):
         s, q = L1.letters_only(reads[2 * i]), L1.letters_only(reads[2 * i + 1])
+        per_crop.append(dict(person=r["person"], letter=r["letter"], source=s, render=q))
         persons.append(r["person"])
         ok_src.append(s == r["letter"])
         ok_ren.append(q == r["letter"])
@@ -156,6 +157,8 @@ def cmd_gi_r(args) -> int:
                          lower=(pt.get("lo") or 0) >= BOUNDS["gi_r_lower_min"],
                          gap=out["gap_hi"] <= BOUNDS["gi_r_gap_hi_max"])
     out["all_passed"] = all(out["passed"].values())
+    if args.rows_out:                   # diagnostic only (the verdict is the first read's, committed at 2035c4b)
+        Path(args.rows_out).write_text(json.dumps(per_crop, indent=0) + "\n")
     Path(args.out).write_text(json.dumps(out, indent=1, default=float) + "\n")
     print(json.dumps({k: out[k] for k in ("crops", "source_accuracy", "render_accuracy", "gap", "gap_hi", "passed")},
                      default=float), json.dumps(pt.get("lo")))
@@ -220,6 +223,7 @@ def main(argv=None) -> int:
         c.add_argument("--split-dir", required=True)
         c.add_argument("--work-dir")
         c.add_argument("--out", required=True)
+        c.add_argument("--rows-out")
         c.add_argument("--blender", default="/Applications/Blender.app/Contents/MacOS/Blender")
         c.set_defaults(func=fn)
     args = p.parse_args(argv)
