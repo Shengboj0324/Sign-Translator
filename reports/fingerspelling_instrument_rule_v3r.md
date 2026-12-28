@@ -17,8 +17,7 @@
   - These four are **excluded**, so v3-R's scope is **narrowed to the remaining 22 letters** (§0, §2.2b).
 - **smoothness-v1 FAILED** (§2.2b), and the reason is understood: its smoothing width was about one letter at 2.7
   letters/s.
-- **Declaration waits on smoothness-v2** (pre-registered in `reports/fingerspelling_v3r_smoothness_v2.md`).
-  - If smoothness-v2 fails, v3-R is **not declared** for authored letters.
+- **smoothness-v2 passed** (gap upper bound 0.046 against 0.10), but its sigma rule gave 0, so it tested stretching only (§2.2b). Declaration waits on independent re-review.
 
 **Declaration.** The rule is declared by:
 1. changing the status line to `Status: DECLARED <date -u>`;
@@ -262,8 +261,33 @@ clips' source landmarks were smoothed with no render.
 - **What the control does and does not show:**
   - The reader is **not shown** to read smooth hand motion. That stays **open**.
   - The reader **is** robust to smoothing up to sigma 2 on source landmarks.
-  - A control that separates the two would first stretch each source to the authored letter rate and then match the
-    step. It is **not run**: running it needs a fresh pre-registration and the reviewer's decision.
+  - smoothness-v2 (below) separates the two.
+
+**Smoothness control v2: PASS, but it tested stretching only.**
+- **Pre-registered** in `reports/fingerspelling_v3r_smoothness_v2.md` (694aa07). The sigma was fixed by its rule before
+  any render (8dd6a5e). The result is `reports/fingerspelling_v3r_smoothness_v2.json`, also write-once in R2.
+- **Sources:** each clip's v2-aligned spelled span was stretched to the authored rate, 2.18 letters/s. The sources ran at
+  a median 3.61 letters/s, so the median stretch was 1.65 (range 1.04–4.0).
+- **The sigma rule gave 0.** The stretched sources' median jerk ratio (1.24) is already below the authored 1.54: authored
+  transitions are sharper than real ones. So arm B is arm A, and nothing was smoothed.
+- **Run log:** the first run crashed on a path bug after all 60 renders and before the model read any feature. The read
+  was resumed once with the renders reused (fix: a4b2ce3).
+
+| Measure | Result | Bound | Verdict |
+|---|---|---|---|
+| B (= A, stretched) render CER − rt-v2 render CER, 60 clips, 19 persons | 0.029, upper bound 0.046 (0.048 at the two-attempt level) | ≤ 0.10 | pass |
+| empty readings of B | 0% | ≤ 5% | pass |
+
+**Information:**
+- stretched render CER 0.128 against 0.100;
+- rig oracle 0.120;
+- B − A is 0 by construction.
+
+**What stays untested:** the one smoothness difference the statistics do find is **stillness during holds**.
+- Authored holds are perfectly still: hold step 0.000, against 0.077 for the sources.
+- No Gaussian width reproduces that: sigma 8 only reaches 0.042.
+- No control here shows that the reader reads perfectly frozen holds as well as tracked ones. The v3 training set's
+  held-letter frames (G3b′, 0.886 correct on held letters) are the nearest evidence.
 
 ### 2.3 Failed and out of scope (disclosed)
 
