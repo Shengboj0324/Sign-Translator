@@ -51,3 +51,19 @@ def test_word_positions():
     assert pos == {0: (True, False), 1: (False, True), 3: (True, False), 4: (False, True)}
     assert GP.authored_hold_seconds(False, False) == 0.09
     assert abs(GP.authored_hold_seconds(True, False) - .19) < 1e-9 and abs(GP.authored_hold_seconds(False, True) - .29) < 1e-9
+
+
+def test_wilson_and_confirm_rule():
+    assert abs(GP.wilson_lower(8, 8) - 0.6756) < 1e-3
+    assert abs(GP.wilson_lower(7, 10) - 0.3968) < 1e-3
+    assert GP.wilson_lower(0, 0) is None
+    rows = ([dict(person=f"p{i % 3}", letter="a", render="a") for i in range(20)]
+            + [dict(person="p9", letter="m", render="n") for _ in range(4)]
+            + [dict(person="p8", letter="n", render="n") for _ in range(12)])
+    t = GP.letter_table(rows, "amn")
+    assert t["A"]["precision"] == 1 and t["N"]["labelled"] == 16 and t["N"]["precision"] == 0.75
+    assert t["M"]["confused_as"] == {"n": 4} and t["N"]["emitted_for"] == {"m": 4}
+    d = GP.confirm_rule(t, "AN")
+    assert d["A"]["graded"] and not d["N"]["graded"]                 # N: precision 0.75 < 0.80
+    t["A"]["crops"] = 7
+    assert not GP.confirm_rule(t, "A")["A"]["graded"]

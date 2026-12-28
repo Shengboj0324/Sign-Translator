@@ -363,6 +363,135 @@ def cmd_frozen(args) -> int:
     return 0
 
 
+# ---- confirmatory read on rt-v1's renders (pre-registered: reports/fingerspelling_v3r_confirm.md) ------------------
+
+CONFIRM = dict(min_crops=8, wilson_lower_min=0.60, accuracy_min=0.70, precision_min=0.80, z=1.96, seed=20261230,
+               margins=(3, 10), misread_cer=0.2, min_window_presence=0.85)
+CONFIRM_NO_GRADE = "NO GRADE (low accuracy / low specificity, confirmatory read)"
+
+
+def wilson_lower(k: int, n: int, z: float = CONFIRM["z"]) -> float | None:
+    if n == 0:
+        return None
+    p = k / n
+    return float((p + z * z / (2 * n) - z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n))) / (1 + z * z / n))
+
+
+def letter_table(rows: list[dict], letters: str = "abcdefghijklmnopqrstuvwxyz") -> dict:
+    """Per letter: crops, render correct, accuracy and its Wilson lower bound, persons, and render-path precision (of
+    crops whose render reading is exactly that one letter, the share truly that letter), over ALL crops."""
+    out = {}
+    for c in letters:
+        mine = [r for r in rows if r["letter"] == c]
+        labelled = [r for r in rows if r["render"] == c]
+        k = sum(r["render"] == c for r in mine)
+        out[c.upper()] = dict(crops=len(mine), render_correct=k, accuracy=k / len(mine) if mine else None,
+                              wilson_lower=wilson_lower(k, len(mine)), persons=len({r["person"] for r in mine}),
+                              labelled=len(labelled), precision=(sum(r["letter"] == c for r in labelled) / len(labelled)
+                                                                 if labelled else None),
+                              confused_as={x: n for x, n in collections.Counter(r["render"] for r in mine if r["render"] != c).most_common()},
+                              emitted_for={x: n for x, n in collections.Counter(r["letter"] for r in labelled if r["letter"] != c).most_common()})
+    return out
+
+
+def confirm_rule(table: dict, graded_before: str) -> dict:
+    """A letter graded before stays graded only if: >= 8 crops, Wilson lower >= 0.60, accuracy >= 0.70, precision >= 0.80."""
+    out = {}
+    for c in graded_before:
+        t = table[c]
+        ok = (t["crops"] >= CONFIRM["min_crops"] and t["accuracy"] is not None and t["accuracy"] >= CONFIRM["accuracy_min"]
+              and t["wilson_lower"] >= CONFIRM["wilson_lower_min"] and t["precision"] is not None
+              and t["precision"] >= CONFIRM["precision_min"])
+        out[c] = dict(graded=bool(ok), **{k: t[k] for k in ("crops", "accuracy", "wilson_lower", "precision", "persons")})
+    return out
+
+
+def cmd_confirm(args) -> int:
+    import fingerspelling_l1 as L1
+    import fingerspelling_l1_v3 as V3
+    import fingerspelling_render_transfer as T
+    import fingerspelling_v3r_grade as G
+    from signtranslator.data_engineering import fingerspelling_features as FF
+    from signtranslator.data_engineering import fingerspelling_v3 as F3
+    store = L1.r2_store()
+    prereg = ROOT / "reports" / "fingerspelling_v3r_confirm.md"
+    T.once_marker(store, f"{PREFIX}/confirm-rt-v1/read-started.json",
+                  dict(prereg_sha256=hashlib.sha256(prereg.read_bytes()).hexdigest(),
+                       graded_before_sha256=hashlib.sha256(GRADED_FILE.read_bytes()).hexdigest()))   # BEFORE any read
+    graded_before = json.loads(GRADED_FILE.read_text())["graded_letters"]
+    T.configure("v1")
+    sel = json.loads(T.SELECTION_FILE.read_text())
+    c, names, d = T.corpus(Path(args.split_dir))
+    entries = [T.find(c, names, i) for i in sel["gate"]]
+    v2 = V3.load_v2_checkpoint(store, "cpu")
+    aligned = V3.align_entries(v2, c, entries, "cpu")["entries"]
+    v3 = G.load_reader(store)
+    rng = np.random.default_rng(CONFIRM["seed"])
+    rows, skipped = [], collections.Counter()
+    for item, e in zip(sel["gate"], entries):
+        a = aligned.get(f"{e.shard}:{e.clip}")
+        dd = Path(args.work_dir) / T.WORK_SUBDIR / item["video_name"].replace("/", "_")
+        if a is None:
+            skipped["unaligned"] += 1
+            continue
+        if a["reading_cer"] > CONFIRM["misread_cer"]:
+            skipped["misread"] += 1
+            continue
+        hol = sorted((dd / "hol").glob("*.npz")) if (dd / "hol").exists() else []
+        if not hol:
+            skipped["render_missing"] += 1
+            continue
+        rec, pose, left, right = c.shards[e.shard].clip(e.clip)
+        times = c.shards[e.shard].times(e.clip)
+        slot = FF.canonical_v2(np.asarray(pose), np.asarray(left), np.asarray(right), rec["width"], rec["height"])["slot"]
+        p2, l2, r2, w2, h2, tr = T.hol_arrays(hol[0])
+        T.selfie_scope_check(dd, (w2, h2))
+        text = V3.token_text(e)
+        for k in V3.letter_tokens(e):                        # every letter token of the clip
+            m_left, m_right = (int(rng.integers(CONFIRM["margins"][0], CONFIRM["margins"][1] + 1)) for _ in range(2))
+            lo, hi = F3.crop_window(a["spans"], k, k, m_left, m_right)
+            t0, t1 = lo / FF.TARGET_FPS, hi / FF.TARGET_FPS
+            src = F3.crop_landmarks(np.asarray(pose), np.asarray(left), np.asarray(right), times, rec["fps"], t0, t1)
+            ren = F3.crop_landmarks(p2, l2, r2, tr, float(1 / np.median(np.diff(tr))), t0, t1)
+            if src is None or ren is None:
+                skipped["no_hand"] += 1
+                continue
+            hand = src[1] if slot == "left" else src[2]
+            if float(FF.present(np.asarray(hand)).mean()) < CONFIRM["min_window_presence"]:
+                skipped["source_window_presence"] += 1
+                continue
+            xs = []
+            for (pp, ll, rr, tt), (w, h, f) in ((src, (rec["width"], rec["height"], float(rec["fps"]))),
+                                                (ren, (w2, h2, float(1 / np.median(np.diff(tr)))))):
+                xs.append(FF.features_v2(pp, ll, rr, w, h, f, times=tt, lowpass_hz=d.get("lowpass_hz"))[0])
+            rows.append(dict(person=e.signer, letter=text[k], video_name=item["video_name"], x=xs))
+    reads = V3.read_features(v3, [x for r in rows for x in r["x"]], "cpu")
+    per_crop = [dict(person=r["person"], letter=r["letter"], video_name=r["video_name"],
+                     source=L1.letters_only(reads[2 * i]), render=L1.letters_only(reads[2 * i + 1]))
+                for i, r in enumerate(rows)]
+    table = letter_table(per_crop)
+    decision = confirm_rule(table, graded_before)
+    final = "".join(ch for ch, v in decision.items() if v["graded"])
+    out = dict(prereg="reports/fingerspelling_v3r_confirm.md", rule=CONFIRM, graded_before=graded_before,
+               crops=len(per_crop), persons=len({r["person"] for r in per_crop}), skipped=dict(skipped),
+               render_accuracy=float(np.mean([r["render"] == r["letter"] for r in per_crop])),
+               source_accuracy=float(np.mean([r["source"] == r["letter"] for r in per_crop])),
+               table=table, decision=decision, graded_letters=final, stop=len(final) < 8, per_crop=per_crop)
+    blob = json.dumps(out, indent=1, sort_keys=True, default=float).encode()
+    L1.put_or_fail(store, f"{PREFIX}/confirm-rt-v1/result.json", blob)
+    (ROOT / "reports" / "fingerspelling_v3r_confirm.json").write_bytes(blob + b"\n")
+    g = json.loads(GRADED_FILE.read_text())
+    for ch, v in decision.items():
+        g["letters"][ch]["confirmatory"] = v
+        if not v["graded"]:
+            g["letters"][ch].update(graded=False, reason=CONFIRM_NO_GRADE)
+    g.update(graded_letters=final, source=g["source"] + " + confirmatory rt-v1 read (reports/fingerspelling_v3r_confirm.json)",
+             confirm_rule=CONFIRM)
+    GRADED_FILE.write_text(json.dumps(g, indent=1, default=float) + "\n")
+    print(json.dumps(dict(graded_letters=final, crops=len(per_crop), skipped=dict(skipped), decision=decision), default=float))
+    return 0
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="command", required=True)
@@ -373,6 +502,10 @@ def main(argv=None) -> int:
     c = sub.add_parser("select-gi2")
     c.add_argument("--scan", required=True)
     c.set_defaults(func=cmd_select_gi2)
+    c = sub.add_parser("confirm")
+    c.add_argument("--split-dir", required=True)
+    c.add_argument("--work-dir", required=True)
+    c.set_defaults(func=cmd_confirm)
     for name, fn in (("gi2", cmd_gi2), ("frozen", cmd_frozen)):
         c = sub.add_parser(name)
         c.add_argument("--split-dir", required=True)
