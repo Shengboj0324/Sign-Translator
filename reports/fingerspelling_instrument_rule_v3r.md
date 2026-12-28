@@ -12,6 +12,13 @@
   was made on diagnostic persons only.
 - **At a two-attempt level** (Bonferroni, the 98.75% bootstrap bound), rt-v2's gap upper bound is **0.138**: still
   within 0.15. Information only; the declared bound stays 0.15 at 97.5%.
+- **GI-R FAILED its pre-registered gap bound** (upper bound 0.230 against 0.15; no bound moved).
+  - The render path loses real D, E, O and R.
+  - These four are **excluded**, so v3-R's scope is **narrowed to the remaining 22 letters** (§0, §2.2b).
+- **smoothness-v1 FAILED** (§2.2b), and the reason is understood: its smoothing width was about one letter at 2.7
+  letters/s.
+- **Declaration waits on smoothness-v2** (pre-registered in `reports/fingerspelling_v3r_smoothness_v2.md`).
+  - If smoothness-v2 fails, v3-R is **not declared** for authored letters.
 
 **Declaration.** The rule is declared by:
 1. changing the status line to `Status: DECLARED <date -u>`;
@@ -37,6 +44,15 @@ Render pins (checked by `grade`):
 
 **What a v3-R grade says:** a reader trained on real phone-selfie signers reads these letters off the avatar's hand,
 filmed the way those signers were filmed.
+
+**Letters graded: 22.** These are A B C F G H I J K L M N P Q S T U V W X Y Z.
+- **D, E, O and R are excluded.** They get "NO GRADE (render path, GI-R)" and are report-only.
+- **Also report-only:**
+  - every word containing one of them;
+  - every control whose verdict needs one of them to read as itself.
+- **Why:** GI-R showed that the render path loses these letters on real hands. It failed its gap bound, and a caveat
+  is not enough.
+- **The exclusion list is fixed from GI-R alone,** before any authored render was read.
 
 **What it cannot claim:**
 - **It cannot grade full-body or studio-framed renders.**
@@ -179,9 +195,46 @@ source but not on the render.
 - **D:** 4 of 6 lost.
 - **The rest:** one or two each.
 
-**Consequence for grading:** for E, R, O and D a NOT READABLE verdict on an authored render cannot be pinned on the
-authored handshape. The render path loses real E, R, O and D too. These four letters are reported with a **render-path
-caveat**. Whole words keep their RT error floor.
+**Consequence: GI-R FAILED; no bound moved.** D, E, O and R are **excluded** from graded verdicts (the reviewer's
+decision; §0). A NOT READABLE verdict on them could not be pinned on the authored handshape.
+
+**GI-R per letter for the 22 kept letters:** `reports/fingerspelling_v3r_gi_r_kept_letters.json`. Small counts are
+part of the record.
+
+| Letter | Crops | Source correct | Render correct | Render accuracy |
+|---|---|---|---|---|
+| A | 15 | 14 | 15 | 1.00 |
+| B | 7 | 6 | 6 | 0.86 |
+| C | 11 | 11 | 9 | 0.82 |
+| F | 3 | 3 | 3 | 1.00 |
+| G | 7 | 7 | 7 | 1.00 |
+| H | 4 | 4 | 3 | 0.75 |
+| I | 9 | 8 | 7 | 0.78 |
+| J | 2 | 2 | 2 | 1.00 |
+| K | 3 | 3 | 2 | 0.67 |
+| L | 13 | 13 | 13 | 1.00 |
+| M | 7 | 7 | 6 | 0.86 |
+| N | 13 | 13 | 12 | 0.92 |
+| P | 5 | 5 | 4 | 0.80 |
+| Q | 0 | 0 | 0 | — |
+| S | 14 | 14 | 12 | 0.86 |
+| T | 16 | 16 | 15 | 0.94 |
+| U | 3 | 2 | 3 | 1.00 |
+| V | 2 | 2 | 2 | 1.00 |
+| W | 7 | 7 | 7 | 1.00 |
+| X | 2 | 2 | 0 | 0.00 |
+| Y | 5 | 4 | 5 | 1.00 |
+| Z | 3 | 3 | 3 | 1.00 |
+| **22 kept, pooled** | 151 | 146 | 136 | 0.901 |
+
+**Kept letters that rest on few crops:**
+- **Q** had **no** GI-R crop.
+- **J, V and X** had 2 each. **X read 0 of 2** on the render (both read correctly on the source).
+- **F, K, U and Z** had 3 each.
+- **H** had 4.
+
+For these letters GI-R gives no real evidence about the render path. Their graded verdicts rest on the RT gate's floor
+alone.
 
 **Smoothness control: FAIL.** The sigma was fixed by its rule at a476122: 5.0 frames, matching the authored per-frame
 shape-step of 0.022. Result: `reports/fingerspelling_v3r_smoothness.json`.
@@ -220,15 +273,20 @@ clips' source landmarks were smoothed with no render.
 | FLEURS (studio interpreters), 2M-Flores | silent (term CER 0.98 and 0.99; no emissions) | Studio capture and running signing |
 | G5 (ASLLRP spans) | CER 0.71 | Studio capture at about 10 letters/s |
 
-## 3. Grading procedure (pre-registered: `reports/fingerspelling_v3r_grading_spec.json`, SHA-256 `b2cf0058…`, inside the code digest)
+## 3. Grading procedure (pre-registered: `reports/fingerspelling_v3r_grading_spec.json`, SHA-256 `af6a0ca4…`, spec version 2, inside the code digest)
 
 **Command:** `scripts/fingerspelling_v3r_grade.py grade --phase dev|final --declared-sha SHA`.
 
-**Items** (59):
-- the 26 letters, each its own word: lead-in, hold, return;
-- 24 words covering the confusable sets M/N, A/S/T/E, U/V/R, K/V, G/Q, H/U, P/K and J/Z words: MAN, NAME, SEAT, TASTE,
-  EAST, RIVER, SURE, VERY, KEVIN, QUEEN, GIG, HUGH, PACK, PUNK, JAZZ, JOHN, ZOE, JUMP, ZIP, LIZZY, BOB, MARY, TOM,
-  ALEX;
+**Items** (71):
+- the 26 letters, each its own word: lead-in, hold, return. 22 are graded; D, E, O and R are report-only.
+- 36 words:
+  - **The first 24** were registered in version 1: MAN, NAME, SEAT, TASTE, EAST, RIVER, SURE, VERY, KEVIN, QUEEN,
+    GIG, HUGH, PACK, PUNK, JAZZ, JOHN, ZOE, JUMP, ZIP, LIZZY, BOB, MARY, TOM, ALEX.
+  - **12 were added with the exclusion,** before any authored read, so that the graded words still cover the kept
+    confusable sets M/N, A/S/T, U/V, K/V, H/U, G/Q and J/Z: SAM, STAN, MATT, NINA, IVAN, KATY, HULK, QUIZ, JILL, LUCY,
+    PAUL, ANITA.
+  - **Graded:** the 21 words with none of D, E, O or R.
+  - **Report-only:** the other 15.
 - discrimination controls (below).
 
 **Render variants:** k = 5 per item and phase. Each variant draws:
@@ -252,17 +310,24 @@ The values are written in the spec.
   - the exact-match share and CER;
   - the corpus CER with a 97.5% bound from a bootstrap over variants;
   - empty readings are excluded as no-grade.
-- **Void:** the whole grade is void when empty readings exceed **10%** of all letter and word readings.
+- **Excluded letters (D, E, O, R):** verdict "NO GRADE (render path, GI-R)". What the rule would have said is
+  reported only.
+- **Void:** the whole grade is void when empty readings exceed **10%**, either of the graded letter and word readings
+  or of all letter and word readings.
 
 **Discrimination controls (pre-registered bounds):**
 - **Near-miss:** for each pair (M/N, A/S, A/T, A/E, S/T, S/E, T/E, U/V, U/R, V/R, K/V, G/Q, H/U, P/K), in both
   directions, X's render may read exactly as Y on at most 1 of 5.
+  - A direction is **report-only when X is excluded** (for example R→U, E→A): X's render would first have to read as
+    itself.
+  - Directions **into** an excluded letter stay graded (for example U→R, A→E).
+- **Excluded false alarms:** a kept letter's render may read as D, E, O or R on at most 1 of 5.
 - **Orientation flips** (H as U, U as H, P as K, K as P, G as Q, Q as G): the letter's handshape in the other
   letter's orientation may read as the handshape's letter on at most 1 of 5.
 - **Frozen J and Z** (the handshape without its stroke): may read as J or Z on at most 1 of 5.
 - **Lead-in and return only** (the rest handshape at the spelling placement): silent on at least 4 of 5.
-- **Precision:** per emitted letter over the 26 letter items, at least 0.80 where the letter was emitted at least 5
-  times.
+- **Precision:** per kept emitted letter, over the 22 kept letters' items, at least 0.80 where the letter was emitted
+  at least 5 times. Precision over all 26 items is reported only.
 
 **Scope in code:**
 - **`grade`** refuses any render whose bundle lacks the pinned selfie camera, whose camera differs, or whose extracted
@@ -270,8 +335,9 @@ The values are written in the spec.
 - **The render-transfer `read`** refuses frames that are not the camera's (`selfie_scope_check`).
 
 **What a verdict means:** RT passing is the reader's error floor (render CER 0.099).
-- A NOT READABLE letter points at the authored handshape, except for E, R, O and D. GI-R (§2.2b) shows the render path
-  itself loses those four, so for them the result carries a render-path caveat.
+- A NOT READABLE verdict on one of the 22 graded letters points at the authored handshape. Weaker evidence where GI-R had
+  few crops (§2.2b).
+- D, E, O and R are not graded (§0).
 - A READABLE letter reads in the reader's own domain only (§0).
 
 ## 4. Disclosures

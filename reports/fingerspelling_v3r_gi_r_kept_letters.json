@@ -1,0 +1,112 @@
+{
+ "A": {
+  "crops": 15,
+  "source_correct": 14,
+  "render_correct": 15
+ },
+ "B": {
+  "crops": 7,
+  "source_correct": 6,
+  "render_correct": 6
+ },
+ "C": {
+  "crops": 11,
+  "source_correct": 11,
+  "render_correct": 9
+ },
+ "F": {
+  "crops": 3,
+  "source_correct": 3,
+  "render_correct": 3
+ },
+ "G": {
+  "crops": 7,
+  "source_correct": 7,
+  "render_correct": 7
+ },
+ "H": {
+  "crops": 4,
+  "source_correct": 4,
+  "render_correct": 3
+ },
+ "I": {
+  "crops": 9,
+  "source_correct": 8,
+  "render_correct": 7
+ },
+ "J": {
+  "crops": 2,
+  "source_correct": 2,
+  "render_correct": 2
+ },
+ "K": {
+  "crops": 3,
+  "source_correct": 3,
+  "render_correct": 2
+ },
+ "L": {
+  "crops": 13,
+  "source_correct": 13,
+  "render_correct": 13
+ },
+ "M": {
+  "crops": 7,
+  "source_correct": 7,
+  "render_correct": 6
+ },
+ "N": {
+  "crops": 13,
+  "source_correct": 13,
+  "render_correct": 12
+ },
+ "P": {
+  "crops": 5,
+  "source_correct": 5,
+  "render_correct": 4
+ },
+ "Q": {
+  "crops": 0,
+  "source_correct": 0,
+  "render_correct": 0
+ },
+ "S": {
+  "crops": 14,
+  "source_correct": 14,
+  "render_correct": 12
+ },
+ "T": {
+  "crops": 16,
+  "source_correct": 16,
+  "render_correct": 15
+ },
+ "U": {
+  "crops": 3,
+  "source_correct": 2,
+  "render_correct": 3
+ },
+ "V": {
+  "crops": 2,
+  "source_correct": 2,
+  "render_correct": 2
+ },
+ "W": {
+  "crops": 7,
+  "source_correct": 7,
+  "render_correct": 7
+ },
+ "X": {
+  "crops": 2,
+  "source_correct": 2,
+  "render_correct": 0
+ },
+ "Y": {
+  "crops": 5,
+  "source_correct": 4,
+  "render_correct": 5
+ },
+ "Z": {
+  "crops": 3,
+  "source_correct": 3,
+  "render_correct": 3
+ }
+}

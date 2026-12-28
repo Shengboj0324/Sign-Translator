@@ -52,13 +52,20 @@ CODE_FILES = ("scripts/fingerspelling_v3r_grade.py", "scripts/render_avatar.py",
 LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 #: Words: the confusable sets of the instrument (M/N, A/S/T/E, U/V/R, K/V, G/Q, H/U, P/K) and J/Z words.
 WORDS = ("MAN", "NAME", "SEAT", "TASTE", "EAST", "RIVER", "SURE", "VERY", "KEVIN", "QUEEN", "GIG", "HUGH", "PACK",
-         "PUNK", "JAZZ", "JOHN", "ZOE", "JUMP", "ZIP", "LIZZY", "BOB", "MARY", "TOM", "ALEX")
+         "PUNK", "JAZZ", "JOHN", "ZOE", "JUMP", "ZIP", "LIZZY", "BOB", "MARY", "TOM", "ALEX",
+         # added with the D/E/O/R exclusion (before any authored read) so that graded words (none of D, E, O, R) cover
+         # the kept confusable sets: M/N, A/S/T, U/V, K/V, H/U, G/Q, J/Z
+         "SAM", "STAN", "MATT", "NINA", "IVAN", "KATY", "HULK", "QUIZ", "JILL", "LUCY", "PAUL", "ANITA")
 NEAR_MISS = (("M", "N"), ("A", "S"), ("A", "T"), ("A", "E"), ("S", "T"), ("S", "E"), ("T", "E"), ("U", "V"),
              ("U", "R"), ("V", "R"), ("K", "V"), ("G", "Q"), ("H", "U"), ("P", "K"))
 FLIPS = (("H", "U"), ("U", "H"), ("P", "K"), ("K", "P"), ("G", "Q"), ("Q", "G"))   # (handshape of, orientation of)
-#: Letters the render path itself loses (GI-R, 2035c4b: E 9/18, R 5/13, O 4/9, D 4/6 of real letters lost on the
-#: render): their NOT READABLE verdicts carry a render-path caveat (fixed before any authored render is read).
-RENDER_PATH_CAVEAT = "DEOR"
+#: EXCLUDED from graded verdicts (coordinator's decision after GI-R FAILED its gap bound, 2035c4b; fixed from GI-R
+#: alone before any authored render is read): the render path itself loses these letters on real hands (E 9/18,
+#: R 5/13 mostly to U, O 4/9, D 4/6). They get "NO GRADE (render path, GI-R)" and are report-only; so is every word
+#: containing one, and every control whose verdict needs one of them read as itself. Controls that another pose must
+#: NOT read as them stay graded.
+EXCLUDED = "DEOR"
+EXCLUDED_VERDICT = "NO GRADE (render path, GI-R)"
 K_VARIANTS = 5
 SEEDS = dict(dev=20261228, final=20261229)
 #: Variant ranges (within the camera's calibration: distances 4.1-5.3 dm were rendered in calibration; offsets are a
@@ -98,7 +105,9 @@ def items() -> list[dict]:
 
 def make_spec() -> dict:
     its = items()
-    return dict(version="l1v3r-grading-spec-v1", items=its, k_variants=K_VARIANTS, ranges=RANGES, bounds=BOUNDS,
+    return dict(version="l1v3r-grading-spec-v2", items=its, excluded_letters=EXCLUDED,
+                graded_letters="".join(c for c in LETTERS if c not in EXCLUDED),
+                graded_words=[w for w in WORDS if not set(w) & set(EXCLUDED)], k_variants=K_VARIANTS, ranges=RANGES, bounds=BOUNDS,
                 near_miss=NEAR_MISS, flips=FLIPS, seeds=SEEDS,
                 variants={phase: dict(zip([i["id"] for i in its], variants(phase, len(its)))) for phase in SEEDS},
                 verdicts=dict(
@@ -106,8 +115,13 @@ def make_spec() -> dict:
                            "more than letter_max_empty readings are empty; otherwise NOT READABLE",
                     word="exact-match share over k and CER; corpus CER with a bootstrap over variants (2000 draws, "
                          "97.5% upper bound); empty readings counted as no-grade, not errors",
-                    void="the whole grade is VOID when empty readings exceed max_silence_share of all letter and "
-                         "word readings (out of the reader's domain)"))
+                    void="the whole grade is VOID when empty readings exceed max_silence_share of the graded letter "
+                         "and word readings, or of all letter and word readings (out of the reader's domain)",
+                    excluded="D, E, O, R: NO GRADE (render path, GI-R), report-only; words containing them are "
+                             "report-only; near-miss X->Y is report-only when X is excluded (its render must read as "
+                             "itself first); a kept letter's render read as an excluded letter on more than "
+                             "near_miss_max_confusions of k is a graded failure; precision is graded over the kept "
+                             "letters' items"))
 
 
 def cmd_make_spec(args) -> int:
@@ -254,26 +268,46 @@ def word_stats(rows: dict, reps: int = 2000, seed: int = 0) -> dict:
 
 
 def verdicts(readings: dict, spec: dict) -> dict:
-    """readings: item id -> list of k letters-only readings. Every verdict of the spec, mechanically."""
+    """readings: item id -> list of k letters-only readings. Every verdict of the spec, mechanically; excluded letters
+    (spec["excluded_letters"]) are report-only."""
     b = spec["bounds"]
+    ex = set(spec["excluded_letters"])
     its = {i["id"]: i for i in spec["items"]}
     letters = {i["text"]: readings[i["id"]] for i in its.values() if i["kind"] == "letter"}
     words = {i["text"]: readings[i["id"]] for i in its.values() if i["kind"] == "word"}
-    graded = [r for v in list(letters.values()) + list(words.values()) for r in v]
-    silence = float(np.mean([not r for r in graded])) if graded else 1.
-    out = dict(silence_share=silence, void=silence > b["max_silence_share"])
-    out["letters"] = {c: dict(readings=v, verdict=letter_verdict(v, c, b), render_path_caveat=c in RENDER_PATH_CAVEAT)
-                      for c, v in sorted(letters.items())}
-    out["words"] = dict(per_word={w: v for w, v in sorted(words.items())}, **word_stats(words))
+    kept = {c: v for c, v in letters.items() if c not in ex}
+    graded_words = {w: v for w, v in words.items() if not set(w) & ex}
+    other_words = {w: v for w, v in words.items() if set(w) & ex}
+    silence_of = lambda groups: float(np.mean([not r for g in groups for v in g.values() for r in v]))  # noqa: E731
+    silence = silence_of([kept, graded_words])
+    silence_all = silence_of([letters, words])
+    out = dict(silence_share=silence, silence_share_all_items=silence_all,
+               void=max(silence, silence_all) > b["max_silence_share"])
+    out["letters"] = {}
+    for c, v in sorted(letters.items()):
+        if c in ex:
+            out["letters"][c] = dict(readings=v, verdict=EXCLUDED_VERDICT, graded=False,
+                                     report_only_verdict=letter_verdict(v, c, b))
+        else:
+            out["letters"][c] = dict(readings=v, verdict=letter_verdict(v, c, b), graded=True)
+    out["words"] = dict(per_word={w: v for w, v in sorted(graded_words.items())}, **word_stats(graded_words))
+    out["words_report_only"] = dict(per_word={w: v for w, v in sorted(other_words.items())}, **word_stats(other_words))
     nm = {}
     for x, y in spec["near_miss"]:
         for a, c in ((x, y), (y, x)):
             conf = sum(1 for r in letters[a] if r == c.lower())
-            nm[f"{a}->{c}"] = dict(confusions=conf, passed=conf <= b["near_miss_max_confusions"])
+            graded = a not in ex
+            nm[f"{a}->{c}"] = dict(confusions=conf, graded=graded,
+                                   passed=conf <= b["near_miss_max_confusions"] if graded else None)
     out["near_miss"] = nm
+    out["excluded_false_alarms"] = {}
+    for c, v in sorted(kept.items()):
+        hits = sum(1 for r in v if r in {e.lower() for e in ex})
+        out["excluded_false_alarms"][c] = dict(reads_as_excluded=hits, passed=hits <= b["near_miss_max_confusions"])
     out["flips"] = {}
     for i in its.values():
         if i["kind"] == "flip":
+            assert not {i["text"], i["orientation_of"]} & ex
             hits = sum(1 for r in readings[i["id"]] if r == i["text"].lower())
             out["flips"][i["id"]] = dict(readings=readings[i["id"]], intended_reads=hits,
                                          passed=hits <= b["flip_max_intended"])
@@ -284,26 +318,31 @@ def verdicts(readings: dict, spec: dict) -> dict:
         if i["kind"] == "lead_only":
             silent = sum(1 for r in readings[i["id"]] if not r)
             out["lead_only"] = dict(readings=readings[i["id"]], silent=silent, passed=silent >= b["lead_only_min_silent"])
-    emitted, correct = {}, {}
-    for i in its.values():                       # precision over the single-letter items, whose label is unambiguous
-        if i["kind"] != "letter":
-            continue
-        for r in readings[i["id"]]:
-            if len(r) == 1:
-                emitted[r] = emitted.get(r, 0) + 1
-                if i["kind"] == "letter" and r == i["text"].lower():
-                    correct[r] = correct.get(r, 0) + 1
-    out["precision"] = {c: dict(readings=n, precision=correct.get(c, 0) / n,
-                                passed=n < b["precision_min_readings"] or correct.get(c, 0) / n >= b["precision_min"])
-                        for c, n in sorted(emitted.items())}
-    out["controls_passed"] = (all(v["passed"] for v in out["near_miss"].values())
+
+    def precision(items: dict) -> dict:
+        emitted, correct = {}, {}
+        for c0, v in items.items():
+            for r in v:
+                if len(r) == 1:
+                    emitted[r] = emitted.get(r, 0) + 1
+                    correct[r] = correct.get(r, 0) + (r == c0.lower())
+        return {c: dict(readings=n, precision=correct[c] / n,
+                        passed=n < b["precision_min_readings"] or correct[c] / n >= b["precision_min"])
+                for c, n in sorted(emitted.items())}
+    out["precision"] = {c: v for c, v in precision(kept).items() if c.upper() not in ex}   # graded
+    out["precision_report_only_all_items"] = precision(letters)
+    out["controls_passed"] = (all(v["passed"] for v in out["near_miss"].values() if v["graded"])
+                              and all(v["passed"] for v in out["excluded_false_alarms"].values())
                               and all(v["passed"] for v in out["flips"].values())
                               and all(v["passed"] for v in out.get("frozen", {}).values())
                               and out.get("lead_only", {}).get("passed", False)
                               and all(v["passed"] for v in out["precision"].values()))
-    out["summary"] = dict(readable=sum(v["verdict"] == "READABLE" for v in out["letters"].values()),
-                          not_readable=sum(v["verdict"] == "NOT READABLE" for v in out["letters"].values()),
-                          no_grade=sum(v["verdict"] == "NO GRADE" for v in out["letters"].values()))
+    graded_letters = [v for v in out["letters"].values() if v["graded"]]
+    out["summary"] = dict(graded_letters=len(graded_letters), excluded=sorted(ex),
+                          readable=sum(v["verdict"] == "READABLE" for v in graded_letters),
+                          not_readable=sum(v["verdict"] == "NOT READABLE" for v in graded_letters),
+                          no_grade=sum(v["verdict"] == "NO GRADE" for v in graded_letters),
+                          graded_words=len(graded_words))
     return out
 
 

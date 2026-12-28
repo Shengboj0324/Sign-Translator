@@ -55,9 +55,21 @@ def fake_readings(spec, letter_reading=lambda c: c.lower()):
 def test_verdicts_pass_and_each_control_fails():
     spec = G.make_spec()
     v = G.verdicts(fake_readings(spec), spec)
-    assert not v["void"] and v["controls_passed"] and v["summary"]["readable"] == 26
-    assert [c for c, x in v["letters"].items() if x["render_path_caveat"]] == ["D", "E", "O", "R"]
+    assert not v["void"] and v["controls_passed"] and v["summary"]["readable"] == 22
+    assert [c for c, x in v["letters"].items() if not x["graded"]] == ["D", "E", "O", "R"]
+    assert all(v["letters"][c]["verdict"] == "NO GRADE (render path, GI-R)" for c in "DEOR")
+    assert v["summary"]["graded_words"] == 21 and "MARY" in v["words_report_only"]["per_word"]
     assert v["words"]["cer"] == 0 and v["words"]["exact_share"] == 1
+    r = fake_readings(spec, lambda c: "u" if c == "R" else c.lower())               # R -> U: report-only
+    v = G.verdicts(r, spec)
+    assert v["controls_passed"] and v["near_miss"]["R->U"]["graded"] is False and v["summary"]["not_readable"] == 0
+    assert v["letters"]["R"]["report_only_verdict"] == "NOT READABLE"
+    r = fake_readings(spec, lambda c: "r" if c == "U" else c.lower())               # U -> R: graded
+    v = G.verdicts(r, spec)
+    assert not v["near_miss"]["U->R"]["passed"] and not v["excluded_false_alarms"]["U"]["passed"]
+    assert not v["controls_passed"]
+    r = fake_readings(spec, lambda c: "e" if c == "C" else c.lower())               # a kept letter read as E: graded
+    assert not G.verdicts(r, spec)["excluded_false_alarms"]["C"]["passed"]
     r = fake_readings(spec, lambda c: "n" if c == "M" else c.lower())               # M reads as its near-miss N
     v = G.verdicts(r, spec)
     assert not v["near_miss"]["M->N"]["passed"] and not v["controls_passed"] and v["letters"]["M"]["verdict"] == "NOT READABLE"
@@ -76,11 +88,18 @@ def test_verdicts_pass_and_each_control_fails():
 def test_silence_voids_the_grade():
     spec = G.make_spec()
     r = fake_readings(spec)
-    for c in "ABCDEFG":                                       # 7 of 50 graded items silent: 35 of 250 readings = 14%
+    for c in "ABCFGH":                                       # 6 of 43 graded items silent: 30 of 215 readings
         r[f"letter:{c}"] = [""] * 5
     v = G.verdicts(r, spec)
     assert v["void"] and v["letters"]["A"]["verdict"] == "NO GRADE"
-    assert v["silence_share"] == pytest.approx(35 / 250)
+    assert v["silence_share"] == pytest.approx(30 / 215)
+    r = fake_readings(spec)
+    for c in "DEOR":                                         # excluded letters silent: void through the all-items share
+        r[f"letter:{c}"] = [""] * 5
+    for w in ("MARY", "TOM", "BOB"):
+        r[f"word:{w}"] = [""] * 5
+    v = G.verdicts(r, spec)
+    assert v["silence_share"] == 0 and v["silence_share_all_items"] == pytest.approx(35 / 310) and v["void"]
 
 
 def test_word_stats_bootstrap_and_empty_excluded():
