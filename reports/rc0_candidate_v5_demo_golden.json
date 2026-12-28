@@ -1,0 +1,1526 @@
+{
+ "all_bases_v4": true,
+ "code_pinned": true,
+ "config": {
+  "name": "rc0-candidate-v5",
+  "sha256": "36b4009632ec1388dbc82d9d774515cdfb0f56caf0af589a21d5322e254578de"
+ },
+ "kind": "rc0-candidate-v5-demo-golden",
+ "l_changed": 6,
+ "no_critical_lost": true,
+ "note": "text only: words and frames of candidate v4 and v5 (v5 loaded with allow_candidate, not switched on); nothing composed or rendered; no instrument read",
+ "rows": [
+  {
+   "base_is_v4": true,
+   "content_words": {
+    "R+P": {
+     "content": 1,
+     "signed": 1
+    },
+    "R+P+L": {
+     "content": 1,
+     "signed": 1
+    }
+   },
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "id": "v1-01",
+   "l_changes": false,
+   "official_frames": 42,
+   "source": "RC0 demo (rc0_demo.V1_PAIRS)",
+   "text": "I don't have any money.",
+   "v4": {
+    "frames": 63,
+    "words": [
+     "not",
+     "any",
+     "money"
+    ]
+   },
+   "v5": {
+    "frames": 63,
+    "mapped": [],
+    "words": [
+     "not",
+     "any",
+     "money"
+    ]
+   }
+  },
+  {
+   "base_is_v4": true,
+   "content_words": {
+    "R+P": {
+     "content": 2,
+     "signed": 1
+    },
+    "R+P+L": {
+     "content": 2,
+     "signed": 1
+    }
+   },
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "id": "v1-02",
+   "l_changes": false,
+   "official_frames": 42,
+   "source": "RC0 demo (rc0_demo.V1_PAIRS)",
+   "text": "Please don't touch the stove.",
+   "v4": {
+    "frames": 68,
+    "words": [
+     "please",
+     "not",
+     "touch"
+    ]
+   },
+   "v5": {
+    "frames": 68,
+    "mapped": [],
+    "words": [
+     "please",
+     "not",
+     "touch"
+    ]
+   }
+  },
+  {
+   "base_is_v4": true,
+   "content_words": {
+    "R+P": {
+     "content": 3,
+     "signed": 3
+    },
+    "R+P+L": {
+     "content": 3,
+     "signed": 3
+    }
+   },
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [
+      {
+       "concept": "ability",
+       "modal": "can't",
+       "state": "realized"
+      }
+     ],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [
+      {
+       "concept": "ability",
+       "modal": "can't",
+       "state": "realized"
+      }
+     ],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "id": "v1-03",
+   "l_changes": false,
+   "official_frames": 60,
+   "source": "RC0 demo (rc0_demo.V1_PAIRS)",
+   "text": "She can't come to the party tonight.",
+   "v4": {
+    "frames": 86,
+    "words": [
+     "she",
+     "cannot",
+     "come",
+     "party",
+     "tonight"
+    ]
+   },
+   "v5": {
+    "frames": 86,
+    "mapped": [],
+    "words": [
+     "she",
+     "cannot",
+     "come",
+     "party",
+     "tonight"
+    ]
+   }
+  },
+  {
+   "base_is_v4": true,
+   "content_words": {
+    "R+P": {
+     "content": 3,
+     "signed": 3
+    },
+    "R+P+L": {
+     "content": 3,
+     "signed": 3
+    }
+   },
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [
+      {
+       "concept": "ability",
+       "modal": "can",
+       "state": "realized"
+      }
+     ],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [
+      {
+       "concept": "ability",
+       "modal": "can",
+       "state": "realized"
+      }
+     ],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "id": "v1-04",
+   "l_changes": false,
+   "official_frames": 60,
+   "source": "RC0 demo (rc0_demo.V1_PAIRS)",
+   "text": "Where can I buy a train ticket?",
+   "v4": {
+    "frames": 73,
+    "words": [
+     "where",
+     "can",
+     "buy",
+     "train",
+     "ticket"
+    ]
+   },
+   "v5": {
+    "frames": 73,
+    "mapped": [],
+    "words": [
+     "where",
+     "can",
+     "buy",
+     "train",
+     "ticket"
+    ]
+   }
+  },
+  {
+   "base_is_v4": true,
+   "content_words": {
+    "R+P": {
+     "content": 3,
+     "signed": 3
+    },
+    "R+P+L": {
+     "content": 3,
+     "signed": 3
+    }
+   },
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "id": "v1-05",
+   "l_changes": false,
+   "official_frames": 51,
+   "source": "RC0 demo (rc0_demo.V1_PAIRS)",
+   "text": "Is the store open on Sunday?",
+   "v4": {
+    "frames": 51,
+    "words": [
+     "store",
+     "open",
+     "on",
+     "sunday"
+    ]
+   },
+   "v5": {
+    "frames": 51,
+    "mapped": [],
+    "words": [
+     "store",
+     "open",
+     "on",
+     "sunday"
+    ]
+   }
+  },
+  {
+   "base_is_v4": true,
+   "content_words": {
+    "R+P": {
+     "content": 3,
+     "signed": 2
+    },
+    "R+P+L": {
+     "content": 3,
+     "signed": 2
+    }
+   },
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "id": "v1-06",
+   "l_changes": false,
+   "official_frames": 33,
+   "source": "RC0 demo (rc0_demo.V1_PAIRS)",
+   "text": "I need 3 apples.",
+   "v4": {
+    "frames": 58,
+    "words": [
+     "three",
+     "apple"
+    ]
+   },
+   "v5": {
+    "frames": 58,
+    "mapped": [],
+    "words": [
+     "three",
+     "apple"
+    ]
+   }
+  },
+  {
+   "base_is_v4": true,
+   "content_words": {
+    "R+P": {
+     "content": 4,
+     "signed": 3
+    },
+    "R+P+L": {
+     "content": 4,
+     "signed": 3
+    }
+   },
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [
+      {
+       "hi": 5,
+       "id": "m1",
+       "lo": 5,
+       "state": "missing",
+       "subtype": "unit",
+       "text": "o'clock",
+       "type": "number"
+      }
+     ],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "incomplete",
+     "summary": "INCOMPLETE: unit 'o'clock' missing"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [
+      {
+       "hi": 5,
+       "id": "m1",
+       "lo": 5,
+       "state": "missing",
+       "subtype": "unit",
+       "text": "o'clock",
+       "type": "number"
+      }
+     ],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "incomplete",
+     "summary": "INCOMPLETE: unit 'o'clock' missing"
+    }
+   },
+   "id": "v1-07",
+   "l_changes": false,
+   "official_frames": 51,
+   "source": "RC0 demo (rc0_demo.V1_PAIRS)",
+   "text": "The bus leaves at 7 o'clock.",
+   "v4": {
+    "frames": 77,
+    "words": [
+     "bus",
+     "leave",
+     "seven"
+    ]
+   },
+   "v5": {
+    "frames": 77,
+    "mapped": [],
+    "words": [
+     "bus",
+     "leave",
+     "seven"
+    ]
+   }
+  },
+  {
+   "base_is_v4": true,
+   "content_words": {
+    "R+P": {
+     "content": 2,
+     "signed": 2
+    },
+    "R+P+L": {
+     "content": 2,
+     "signed": 2
+    }
+   },
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [
+      {
+       "hi": 3,
+       "id": "m2",
+       "lo": 2,
+       "state": "uncertain",
+       "subtype": "obligation",
+       "text": "have to",
+       "type": "modality"
+      }
+     ],
+     "modality": [
+      {
+       "concept": "obligation",
+       "modal": "have to",
+       "state": "uncertain"
+      }
+     ],
+     "status": "uncertain",
+     "summary": "UNCERTAIN: modality 'have to' uncertain"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [
+      {
+       "hi": 3,
+       "id": "m2",
+       "lo": 2,
+       "state": "uncertain",
+       "subtype": "obligation",
+       "text": "have to",
+       "type": "modality"
+      }
+     ],
+     "modality": [
+      {
+       "concept": "obligation",
+       "modal": "have to",
+       "state": "uncertain"
+      }
+     ],
+     "status": "uncertain",
+     "summary": "UNCERTAIN: modality 'have to' uncertain"
+    }
+   },
+   "id": "v1-08",
+   "l_changes": false,
+   "official_frames": 69,
+   "source": "RC0 demo (rc0_demo.V1_PAIRS)",
+   "text": "We will have to wait for an hour.",
+   "v4": {
+    "frames": 104,
+    "words": [
+     "we",
+     "future",
+     "must",
+     "wait",
+     "for",
+     "hour"
+    ]
+   },
+   "v5": {
+    "frames": 104,
+    "mapped": [],
+    "words": [
+     "we",
+     "future",
+     "must",
+     "wait",
+     "for",
+     "hour"
+    ]
+   }
+  },
+  {
+   "base_is_v4": true,
+   "content_words": {
+    "R+P": {
+     "content": 1,
+     "signed": 1
+    },
+    "R+P+L": {
+     "content": 1,
+     "signed": 1
+    }
+   },
+   "guard_v1": {
+    "after": {
+     "conflicts": 1,
+     "critical_missing": [
+      {
+       "hi": 2,
+       "id": "m0",
+       "lo": 0,
+       "state": "missing",
+       "subtype": "suggestion",
+       "text": "why don't you",
+       "type": "question"
+      }
+     ],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "incomplete",
+     "summary": "INCOMPLETE: question 'why don't you' missing; negation added from 'don't' (suggestion)"
+    },
+    "before": {
+     "conflicts": 1,
+     "critical_missing": [
+      {
+       "hi": 2,
+       "id": "m0",
+       "lo": 0,
+       "state": "missing",
+       "subtype": "suggestion",
+       "text": "why don't you",
+       "type": "question"
+      }
+     ],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "incomplete",
+     "summary": "INCOMPLETE: question 'why don't you' missing; negation added from 'don't' (suggestion)"
+    }
+   },
+   "id": "v1-09",
+   "l_changes": false,
+   "official_frames": 42,
+   "source": "RC0 demo (rc0_demo.V1_PAIRS)",
+   "text": "Why don't you sit down?",
+   "v4": {
+    "frames": 58,
+    "words": [
+     "why",
+     "not",
+     "sit",
+     "down"
+    ]
+   },
+   "v5": {
+    "frames": 58,
+    "mapped": [],
+    "words": [
+     "why",
+     "not",
+     "sit",
+     "down"
+    ]
+   }
+  },
+  {
+   "base_is_v4": true,
+   "content_words": {
+    "R+P": {
+     "content": 3,
+     "signed": 2
+    },
+    "R+P+L": {
+     "content": 3,
+     "signed": 2
+    }
+   },
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "id": "v1-10",
+   "l_changes": false,
+   "official_frames": 42,
+   "source": "RC0 demo (rc0_demo.V1_PAIRS)",
+   "text": "My brother lives in Chicago.",
+   "v4": {
+    "frames": 58,
+    "words": [
+     "my",
+     "brother",
+     "live",
+     "in"
+    ]
+   },
+   "v5": {
+    "frames": 58,
+    "mapped": [],
+    "words": [
+     "my",
+     "brother",
+     "live",
+     "in"
+    ]
+   }
+  },
+  {
+   "base_is_v4": true,
+   "content_words": {
+    "R+P": {
+     "content": 4,
+     "signed": 3
+    },
+    "R+P+L": {
+     "content": 4,
+     "signed": 3
+    }
+   },
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "id": "d20-1",
+   "l_changes": false,
+   "official_frames": 51,
+   "source": "configs/rc0/demo_set.json (How2Sign val (D20))",
+   "text": "I recommend maybe use a clip.",
+   "v4": {
+    "frames": 51,
+    "words": [
+     "recommend",
+     "maybe",
+     "use"
+    ]
+   },
+   "v5": {
+    "frames": 51,
+    "mapped": [],
+    "words": [
+     "recommend",
+     "maybe",
+     "use"
+    ]
+   }
+  },
+  {
+   "base_is_v4": true,
+   "content_words": {
+    "R+P": {
+     "content": 4,
+     "signed": 3
+    },
+    "R+P+L": {
+     "content": 4,
+     "signed": 3
+    }
+   },
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "id": "d20-2",
+   "l_changes": false,
+   "official_frames": 51,
+   "source": "configs/rc0/demo_set.json (How2Sign val (D20))",
+   "text": "It grows in nice close bunches.",
+   "v4": {
+    "frames": 61,
+    "words": [
+     "grow",
+     "in",
+     "nice",
+     "close"
+    ]
+   },
+   "v5": {
+    "frames": 61,
+    "mapped": [],
+    "words": [
+     "grow",
+     "in",
+     "nice",
+     "close"
+    ]
+   }
+  },
+  {
+   "base_is_v4": true,
+   "content_words": {
+    "R+P": {
+     "content": 4,
+     "signed": 3
+    },
+    "R+P+L": {
+     "content": 4,
+     "signed": 3
+    }
+   },
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "id": "d20-3",
+   "l_changes": false,
+   "official_frames": 60,
+   "source": "configs/rc0/demo_set.json (How2Sign val (D20))",
+   "text": "Make believe you have a jump rope.\"",
+   "v4": {
+    "frames": 60,
+    "words": [
+     "make",
+     "jump",
+     "rope"
+    ]
+   },
+   "v5": {
+    "frames": 60,
+    "mapped": [],
+    "words": [
+     "make",
+     "jump",
+     "rope"
+    ]
+   }
+  },
+  {
+   "base_is_v4": true,
+   "content_words": {
+    "R+P": {
+     "content": 2,
+     "signed": 2
+    },
+    "R+P+L": {
+     "content": 2,
+     "signed": 2
+    }
+   },
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "id": "d20-4",
+   "l_changes": false,
+   "official_frames": 51,
+   "source": "configs/rc0/demo_set.json (How2Sign val (D20))",
+   "text": "So, you get that look there.",
+   "v4": {
+    "frames": 52,
+    "words": [
+     "get",
+     "that",
+     "look",
+     "there"
+    ]
+   },
+   "v5": {
+    "frames": 52,
+    "mapped": [],
+    "words": [
+     "get",
+     "that",
+     "look",
+     "there"
+    ]
+   }
+  },
+  {
+   "base_is_v4": true,
+   "content_words": {
+    "R+P": {
+     "content": 3,
+     "signed": 1
+    },
+    "R+P+L": {
+     "content": 3,
+     "signed": 1
+    }
+   },
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [
+      {
+       "concept": "ability",
+       "modal": "can",
+       "state": "realized"
+      }
+     ],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [
+      {
+       "concept": "ability",
+       "modal": "can",
+       "state": "realized"
+      }
+     ],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "id": "d20-5",
+   "l_changes": false,
+   "official_frames": 51,
+   "source": "configs/rc0/demo_set.json (How2Sign val (D20))",
+   "text": "You can find it almost anywhere.",
+   "v4": {
+    "frames": 51,
+    "words": [
+     "can",
+     "find"
+    ]
+   },
+   "v5": {
+    "frames": 51,
+    "mapped": [],
+    "words": [
+     "can",
+     "find"
+    ]
+   }
+  },
+  {
+   "base_is_v4": true,
+   "content_words": {
+    "R+P": {
+     "content": 2,
+     "signed": 0
+    },
+    "R+P+L": {
+     "content": 2,
+     "signed": 0
+    }
+   },
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "id": "d20-6",
+   "l_changes": false,
+   "official_frames": 78,
+   "source": "configs/rc0/demo_set.json (How2Sign val (D20))",
+   "text": "So what are the things that plants really needs?",
+   "v4": {
+    "frames": 78,
+    "words": [
+     "what",
+     "thing",
+     "that",
+     "really"
+    ]
+   },
+   "v5": {
+    "frames": 78,
+    "mapped": [],
+    "words": [
+     "what",
+     "thing",
+     "that",
+     "really"
+    ]
+   }
+  },
+  {
+   "base_is_v4": true,
+   "content_words": {
+    "R+P": {
+     "content": 3,
+     "signed": 3
+    },
+    "R+P+L": {
+     "content": 3,
+     "signed": 3
+    }
+   },
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "id": "new-1",
+   "l_changes": false,
+   "official_frames": 51,
+   "source": "configs/rc0/demo_set.json (new everyday sentence)",
+   "text": "Thank you for helping me today.",
+   "v4": {
+    "frames": 55,
+    "words": [
+     "thank you",
+     "for",
+     "help",
+     "today"
+    ]
+   },
+   "v5": {
+    "frames": 55,
+    "mapped": [],
+    "words": [
+     "thank you",
+     "for",
+     "help",
+     "today"
+    ]
+   }
+  },
+  {
+   "base_is_v4": true,
+   "content_words": {
+    "R+P": {
+     "content": 3,
+     "signed": 3
+    },
+    "R+P+L": {
+     "content": 3,
+     "signed": 3
+    }
+   },
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [
+      {
+       "concept": "ability",
+       "modal": "can",
+       "state": "realized"
+      }
+     ],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [
+      {
+       "concept": "ability",
+       "modal": "can",
+       "state": "realized"
+      }
+     ],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "id": "new-2",
+   "l_changes": false,
+   "official_frames": 60,
+   "source": "configs/rc0/demo_set.json (new everyday sentence)",
+   "text": "Where can I buy a train ticket?",
+   "v4": {
+    "frames": 73,
+    "words": [
+     "where",
+     "can",
+     "buy",
+     "train",
+     "ticket"
+    ]
+   },
+   "v5": {
+    "frames": 73,
+    "mapped": [],
+    "words": [
+     "where",
+     "can",
+     "buy",
+     "train",
+     "ticket"
+    ]
+   }
+  },
+  {
+   "base_is_v4": true,
+   "content_words": {
+    "R+P": {
+     "content": 3,
+     "signed": 1
+    },
+    "R+P+L": {
+     "content": 3,
+     "signed": 3
+    }
+   },
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "id": "l-1",
+   "l_changes": true,
+   "official_frames": 42,
+   "source": "written for this check (no data set): sentences with words L maps",
+   "text": "He said they made dinner.",
+   "v4": {
+    "frames": 42,
+    "words": [
+     "dinner"
+    ]
+   },
+   "v5": {
+    "frames": 74,
+    "mapped": [
+     {
+      "entry": "say",
+      "form": "say",
+      "kind": "fallback",
+      "source": "said",
+      "tokens": [
+       "said"
+      ],
+      "via": "irregular"
+     },
+     {
+      "entry": "make",
+      "form": "make",
+      "kind": "fallback",
+      "source": "made",
+      "tokens": [
+       "made"
+      ],
+      "via": "irregular"
+     }
+    ],
+    "words": [
+     "say",
+     "make",
+     "dinner"
+    ]
+   }
+  },
+  {
+   "base_is_v4": true,
+   "content_words": {
+    "R+P": {
+     "content": 2,
+     "signed": 0
+    },
+    "R+P+L": {
+     "content": 2,
+     "signed": 2
+    }
+   },
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "id": "l-2",
+   "l_changes": true,
+   "official_frames": 51,
+   "source": "written for this check (no data set): sentences with words L maps",
+   "text": "She told me about the conference.",
+   "v4": {
+    "frames": 51,
+    "words": [
+     "she",
+     "about"
+    ]
+   },
+   "v5": {
+    "frames": 90,
+    "mapped": [
+     {
+      "entry": "tell",
+      "form": "tell",
+      "kind": "fallback",
+      "source": "told",
+      "tokens": [
+       "told"
+      ],
+      "via": "irregular"
+     },
+     {
+      "entry": "meeting",
+      "form": "conference",
+      "kind": "fallback",
+      "source": "conference",
+      "tokens": [
+       "conference"
+      ],
+      "via": "concept"
+     }
+    ],
+    "words": [
+     "she",
+     "tell",
+     "about",
+     "meeting"
+    ]
+   }
+  },
+  {
+   "base_is_v4": true,
+   "content_words": {
+    "R+P": {
+     "content": 3,
+     "signed": 0
+    },
+    "R+P+L": {
+     "content": 3,
+     "signed": 2
+    }
+   },
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "id": "l-3",
+   "l_changes": true,
+   "official_frames": 51,
+   "source": "written for this check (no data set): sentences with words L maps",
+   "text": "I thought the information was useful.",
+   "v4": {
+    "frames": 51,
+    "words": []
+   },
+   "v5": {
+    "frames": 51,
+    "mapped": [
+     {
+      "entry": "think",
+      "form": "think",
+      "kind": "fallback",
+      "source": "thought",
+      "tokens": [
+       "thought"
+      ],
+      "via": "irregular"
+     },
+     {
+      "entry": "inform",
+      "form": "information",
+      "kind": "fallback",
+      "source": "information",
+      "tokens": [
+       "information"
+      ],
+      "via": "concept"
+     }
+    ],
+    "words": [
+     "think",
+     "inform"
+    ]
+   }
+  },
+  {
+   "base_is_v4": true,
+   "content_words": {
+    "R+P": {
+     "content": 2,
+     "signed": 0
+    },
+    "R+P+L": {
+     "content": 2,
+     "signed": 1
+    }
+   },
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "id": "l-4",
+   "l_changes": true,
+   "official_frames": 33,
+   "source": "written for this check (no data set): sentences with words L maps",
+   "text": "The community shares everything.",
+   "v4": {
+    "frames": 37,
+    "words": [
+     "everything"
+    ]
+   },
+   "v5": {
+    "frames": 58,
+    "mapped": [
+     {
+      "entry": "city",
+      "form": "community",
+      "kind": "fallback",
+      "source": "community",
+      "tokens": [
+       "community"
+      ],
+      "via": "concept"
+     }
+    ],
+    "words": [
+     "city",
+     "everything"
+    ]
+   }
+  },
+  {
+   "base_is_v4": true,
+   "content_words": {
+    "R+P": {
+     "content": 4,
+     "signed": 3
+    },
+    "R+P+L": {
+     "content": 4,
+     "signed": 4
+    }
+   },
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "id": "l-5",
+   "l_changes": true,
+   "official_frames": 42,
+   "source": "written for this check (no data set): sentences with words L maps",
+   "text": "We bought new shoes yesterday.",
+   "v4": {
+    "frames": 48,
+    "words": [
+     "we",
+     "new",
+     "shoe",
+     "yesterday"
+    ]
+   },
+   "v5": {
+    "frames": 63,
+    "mapped": [
+     {
+      "entry": "buy",
+      "form": "buy",
+      "kind": "fallback",
+      "source": "bought",
+      "tokens": [
+       "bought"
+      ],
+      "via": "irregular"
+     }
+    ],
+    "words": [
+     "we",
+     "buy",
+     "new",
+     "shoe",
+     "yesterday"
+    ]
+   }
+  },
+  {
+   "base_is_v4": true,
+   "content_words": {
+    "R+P": {
+     "content": 3,
+     "signed": 2
+    },
+    "R+P+L": {
+     "content": 3,
+     "signed": 3
+    }
+   },
+   "guard_v1": {
+    "after": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    },
+    "before": {
+     "conflicts": 0,
+     "critical_missing": [],
+     "critical_uncertain": [],
+     "modality": [],
+     "status": "complete",
+     "summary": "COMPLETE"
+    }
+   },
+   "id": "l-6",
+   "l_changes": true,
+   "official_frames": 51,
+   "source": "written for this check (no data set): sentences with words L maps",
+   "text": "They felt tired after the meeting.",
+   "v4": {
+    "frames": 51,
+    "words": [
+     "tired",
+     "after",
+     "meeting"
+    ]
+   },
+   "v5": {
+    "frames": 68,
+    "mapped": [
+     {
+      "entry": "feel",
+      "form": "feel",
+      "kind": "fallback",
+      "source": "felt",
+      "tokens": [
+       "felt"
+      ],
+      "via": "irregular"
+     }
+    ],
+    "words": [
+     "feel",
+     "tired",
+     "after",
+     "meeting"
+    ]
+   }
+  }
+ ],
+ "sentences": 24,
+ "switched": false
+}

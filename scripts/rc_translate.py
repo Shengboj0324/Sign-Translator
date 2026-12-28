@@ -149,6 +149,26 @@ ways; ``reports/rc0_candidate_v4_golden.json`` (``rc0_candidate_v4_check.py gold
 the words and frames the read measured for R+P (ids and hashes only), which a test recomputes through this entry point's
 plan path when R2 is reachable.
 
+**RC0 candidate v5** (``--config rc0-candidate-v5``, ``configs/rc0/candidate_v5.json``; prepared 2026-12-28, NOT switched on):
+candidate v4, every field unchanged (``lmiss_base_errors``), with L, lever L for vocabulary misses (reports/lexical_miss_confirm_rule.md),
+in the word plan: ``plan_text`` calls ``lexical_miss_read.selection(text, res, "R+P+L")``, i.e. candidate v4's R+P rows followed by
+``lexical_miss.map_misses`` (the irregular-inflection table and the curated concept map v2.1, to any official entry), frozen as the
+lexical-miss read declared it (7558cbb) and as the L-confirm read ran it (c5bf8d6). ``lmiss_form`` times it with the lexical-miss
+read's own ``timing_record`` (bound to the meaning pack read's engine, as the read ran it) at T* and ``check_timing``; its base
+R+P must be candidate v4's form (``mpack_form``); ``lmiss_compose_check`` refuses unless the state is the read's ``compose_at``'s
+bit for bit. The record's ``lexical_miss`` holds L's words and frames beside R+P's, the rows L mapped and the content words each
+form signs. It switches on only by ``lmiss_switch``: candidate v4's ``mpack_switch`` (its three verdicts) AND the L-confirm verdict
+(``round20/lexical-miss-confirm/verdict.json``) read uncached from R2 only, its SHA-256 ``LC_VERDICT_SHA256``, no void marker,
+the declared rule's, read by the pinned code digest, not void, ``adopted`` true AND superior (``primary.superior`` and
+``headline.superiority_claimed``), decision ``["R+P+L", "R+P"]``, an outcome that lets L join, base candidate v4 at T*, under the
+pinned plan (``LC_PLAN_*``) whose form is this configuration's; the first lexical-miss read's verdict (not adopted) must be stored
+with its pinned bytes. The plan path's code must be byte for byte the code the read ran (``LC_CODE_PINS``, its import closure plus
+the concept map, at c5bf8d6). **Until the verdict is stored, ``LC_VERDICT_SHA256`` is None**: candidate v5 is refused (``--config
+rc0-candidate-v5`` stops unless ``--allow-candidate``) and ``rc0`` names candidate v4, exactly as before. Once it is pinned,
+``rc0`` names candidate v5, which falls back to candidate v4 (then v3, v2, official) when its switch is off, visibly.
+``scripts/rc0_candidate_v5_check.py`` writes the code pins, the golden of the L-confirm read's stored sentences and the demo
+golden.
+
 **Every request prints** the record's path, then the output (the video, else the state) and the meaning trace's summary
 beside it (``output_line``: ``COMPLETE``, ``UNCERTAIN`` or ``INCOMPLETE`` and the items missing; ``not traced`` when the
 guard is off). An incomplete translation is ``incomplete: true`` in the record; the renderer has no caption card
@@ -203,10 +223,21 @@ CANDIDATE_V3 = ROOT / "configs" / "rc0" / "candidate_v3.json"
 #: only when the meaning pack read's verdict and candidate v3's two verdicts switch it on (``mpack_switch``), else falls back
 #: to candidate v3, candidate v2 or the official configuration with the meaning guard
 CANDIDATE_V4 = ROOT / "configs" / "rc0" / "candidate_v4.json"
-#: ``rc0`` (translate's default): RC0 as it ships, i.e. candidate v4 when its three switches are on, else its fallback
+#: RC0 candidate v5 (candidate v4 with L, lever L for vocabulary misses, in the word plan): runs only when the L-confirm read's
+#: verdict, pinned by ``LC_VERDICT_SHA256``, and candidate v4's three verdicts switch it on (``lmiss_switch``), else falls back
+#: to candidate v4, v3, v2 or the official configuration with the meaning guard. Refused while ``LC_VERDICT_SHA256`` is unpinned.
+CANDIDATE_V5 = ROOT / "configs" / "rc0" / "candidate_v5.json"
+#: the L-confirm read's verdict (round20/lexical-miss-confirm/verdict.json), its SHA-256: None until the verdict is stored and
+#: read (fill it then, in this one line). While None, candidate v5 is refused (``lmiss_switch``: off; ``--config
+#: rc0-candidate-v5`` without ``--allow-candidate`` stops) and ``rc0`` names candidate v4, exactly as before candidate v5 existed
+LC_VERDICT_SHA256: str | None = None
+#: ``rc0`` (translate's default): RC0 as it ships, i.e. candidate v4 when its three switches are on, else its fallback; once
+#: ``LC_VERDICT_SHA256`` is pinned, candidate v5 when its four switches are on, else its fallback (candidate v4 first)
 RC0_ALIAS = "rc0"
+RC0_TARGET = CANDIDATE_V5 if LC_VERDICT_SHA256 else CANDIDATE_V4
 CONFIG_ALIASES = {"rc0-official": DEFAULT_CONFIG, "rc0-candidate": CANDIDATE_V1, "rc0-candidate-v2": CANDIDATE_V2,
-                  "rc0-candidate-v3": CANDIDATE_V3, "rc0-candidate-v4": CANDIDATE_V4, RC0_ALIAS: CANDIDATE_V4}
+                  "rc0-candidate-v3": CANDIDATE_V3, "rc0-candidate-v4": CANDIDATE_V4, "rc0-candidate-v5": CANDIDATE_V5,
+                  RC0_ALIAS: RC0_TARGET}
 #: the configuration's optional components (absent from official.json, so its canonical hash is unchanged)
 COMPONENTS = ("finger_filter", "vocabulary_gate", "meaning_guard", "nmm", "switch")
 #: candidate v2's further component (V_t's timing)
@@ -216,7 +247,9 @@ TSTAR_COMPONENTS = ("timing_floor_cap",)
 #: candidate v4's further component (P: the meaning pack's modality mapping); with the above, every optional key a
 #: configuration may hold
 MPACK_COMPONENTS = ("meaning_pack",)
-ALL_COMPONENTS = COMPONENTS + TIMED_COMPONENTS + TSTAR_COMPONENTS + MPACK_COMPONENTS
+#: candidate v5's further component (L: lever L for vocabulary misses)
+LMISS_COMPONENTS = ("lexical_miss",)
+ALL_COMPONENTS = COMPONENTS + TIMED_COMPONENTS + TSTAR_COMPONENTS + MPACK_COMPONENTS + LMISS_COMPONENTS
 #: W2(b)'s filters (``w2b_finger_read.FILTERS``; a test holds them equal): name -> (cutoff Hz, Butterworth order)
 FINGER_FILTERS = {"E": (5.0, 4), "W": (1.9, 1)}
 LEVER_COMPONENT = {"F": "finger_filter", "V": "vocabulary_gate"}   # the stacked read's composed levers -> component
@@ -308,6 +341,54 @@ MP_CODE_PINS_SHA256 = "5f0b763a1dae0a563f408a1c40990e578813c90b78134395cf7640d95
 MP_CODE_COMMIT = "9db0ac7"
 #: where ``mpack_switch`` reads the pinned files (the repository)
 MP_CODE_ROOT = ROOT
+# ---- RC0 candidate v5: L, lever L for vocabulary misses (reports/lexical_miss_confirm_rule.md) ----------------------------------
+#: the canonical SHA-256 of configs/rc0/candidate_v5.json
+CANDIDATE_V5_CONFIG_SHA256 = "36b4009632ec1388dbc82d9d774515cdfb0f56caf0af589a21d5322e254578de"
+CANDIDATE_V4_NAME = "rc0-candidate-v4"
+#: the L-confirm read's stored verdict: key, kind, declared rule (reports/lexical_miss_confirm_rule.md, declared 2026-12-28 04:40
+#: UTC); its SHA-256 is ``LC_VERDICT_SHA256`` above
+LC_VERDICT_KEY = "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/verdict.json"
+LC_VERDICT_KIND = "lexical-miss-confirm-verdict"
+LC_RULE_SHA256 = "02ea51edd0a466cc857e69e76bd3ffe4b44f446478e8fcac23b8eaae7b019d4c"
+LC_DECISION = ("R+P+L", "R+P")
+#: the outcome a passing L-confirm verdict opens with (lexical_miss_confirm_read.verdict)
+LC_OUTCOME = "R+P+L passes the confirmation"
+#: the L-confirm read's plan (stored before any draw; 2,216 fresh OpenASL captions, base RC0 candidate v4 at T*)
+LC_PLAN_KEY = "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/inputs/plan.json"
+LC_PLAN_SHA256 = "8ef5c296982fbc7c428780181ee76c7e9d957595a506c4dac86dd41ec8632c98"
+#: the first lexical-miss read's verdict (not adopted: W5's wrist floor), cited: it must be stored with these bytes
+LC_FIRST_VERDICT_KEY = "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-read/verdict.json"
+LC_FIRST_VERDICT_SHA256 = "ae79cc64573e9df9ad6f349d8d61b9eccfd0f1739c5077851795061dcae8f4ce"
+LC_FIRST_VERDICT_KIND = "lexical-miss-read-verdict"
+LC_FIRST_RULE_SHA256 = "e8e5545a1a98b7b1a471ddde86af56c1a26b637dbb96de0deebd399a9fcb0527"
+LC_RULE_NAME = "lexical_miss.map_misses"
+LC_MODULE = "signtranslator/generation/lexical_miss.py"
+LC_FORM = "R+P+L"
+LC_TARGETS = "any"                    # L maps to any official entry (lexical_miss_read.SELECTION["R+P+L"])
+LC_BASE_TIMING = "tstar"
+LC_CONCEPT_FILE = "signtranslator/generation/concept_map_v2.json"
+LC_CONCEPT_SHA256 = "15e91012809eb3cb283424a09c89d414a66170a49ea1c1fccf858a5bf3bc823d"
+LC_CONCEPT_TAG = "v2.1"
+#: ``lexical_miss.IRREGULAR``'s canonical SHA-256, as the L-confirm plan's rule constants record it
+LC_IRREGULAR_SHA256 = "e2b4ebb873d4238a51f84e00d31983c09b7d8b8915c9c14f068383aefb3c90a8"
+#: lever L as frozen at 7558cbb (``lexical_miss_confirm_read.FROZEN``; the read's plan records it in its rule constants): each
+#: file's SHA-256. ``LC_CODE_PINS`` pins the same bytes (a test holds them equal)
+LC_FROZEN = {"signtranslator/generation/lexical_miss.py": "5c05d8ec2f16d7076575e997f608b35c824e28cb775b7a769273a699bdad360c",
+             "signtranslator/generation/concept_map_v2.json": "15e91012809eb3cb283424a09c89d414a66170a49ea1c1fccf858a5bf3bc823d",
+             "signtranslator/generation/compositional.py": "d72bf32423810ceec41893a9de19c2662ce330b70e5aa5be4489b7043613ea7b",
+             "signtranslator/generation/vocabulary_expansion.py": "80151c32b32cb3a67c739e70d9bcde599959870765fc64f269fae8dd0203684d",
+             "signtranslator/planning/meaning_trace.py": "6ac1a7e187b743740754fde02e02ece1101775932e4cfd36a571e070f54437bd",
+             "signtranslator/planning/proper_nouns.py": "7b78b57fbe7b629352d0aea0c4a316811a9ce061daf1dc8d88de1414ac342a57",
+             "signtranslator/generation/meaning_pack.py": "7a2e0db4b7d0182a2bca4b782b07d0ed33d778f897d8079dfdd007ef3cad1162"}
+#: the L-confirm read's code digest (its started markers), the code of its declaring commit c5bf8d6
+LC_CODE_DIGEST = "3182cf73da7dd00cb070120654955b57c67dafef10b370b691103c57bdade77e"
+#: the code R+P+L's words and frames come from, as the L-confirm read ran it: every repo file a fresh process loads while
+#: candidate v5's plan path runs (``lmiss_code_closure``), each file's SHA-256 at the read's declaring commit c5bf8d6 (code digest
+#: ``LC_CODE_DIGEST``); the list itself pinned by SHA-256. Any difference switches candidate v5 off, visibly (``lmiss_switch``).
+LC_CODE_PINS = ROOT / "configs" / "rc0" / "candidate_v5_code_pins.json"
+LC_CODE_PINS_SHA256 = "f8cb73cc48040db940386ddba4040a0844cbb03bfde89f5fe6d682b3eb7d2dc5"
+LC_CODE_COMMIT = "c5bf8d6"
+LC_CODE_ROOT = ROOT
 #: the stores the switch may read the verdict from (``--store``): R2 only, never a local directory or a cached copy
 SWITCH_STORES = ("r2",)
 CONSENSUS_BODY = (0, 1, 2, 3, 4, 5, 6, 27)                     # scripts/phase3/lever23.py: arm chain, each hand's wrist point
@@ -389,6 +470,11 @@ def component_errors(c: dict) -> list[str]:
         else:
             errors.append("meaning_pack joins candidate v3's form: it needs the timing floor and cap (timing_floor_cap) and "
                           f"the timed vocabulary read's switch (switch.kind {TIMED_VERDICT_KIND})")
+    if "lexical_miss" in c:
+        if is_mpack(c):
+            errors += lmiss_component_errors(c)
+        else:
+            errors.append("lexical_miss joins candidate v4's form: it needs the meaning pack (meaning_pack) on candidate v3's form")
     if is_timed(c):
         return errors + timed_component_errors(c)
     if "timed_vocabulary" in c:
@@ -606,13 +692,92 @@ MPACK_OWN_FIELDS = ("name", "description", "sources", "meaning_pack")
 def mpack_base_errors(c: dict) -> list[str]:
     """Candidate v4 is candidate v3 plus P: every other field must equal the pinned candidate v3's (``CANDIDATE_V3``, itself
     checked against ``CANDIDATE_V3_CONFIG_SHA256``, and v3 against candidate v2 by ``tstar_base_errors``)."""
-    if "meaning_pack" not in c:
+    if "meaning_pack" not in c or "lexical_miss" in c:      # candidate v5 is checked against candidate v4 (lmiss_base_errors)
         return []
     v3 = json.loads(Path(CANDIDATE_V3).read_text())
     if canonical_sha256(v3) != CANDIDATE_V3_CONFIG_SHA256 or v3.get("name") != CANDIDATE_V3_NAME:
         return [f"{CANDIDATE_V3} is not the pinned candidate v3 (CANDIDATE_V3_CONFIG_SHA256): candidate v4 has no base"]
     differ = sorted(k for k in set(c) | set(v3) if k not in MPACK_OWN_FIELDS and c.get(k) != v3.get(k))
     return [f"candidate v4 must be candidate v3 plus P only: {differ} differ from {CANDIDATE_V3}"] if differ else []
+
+
+# ---- candidate v5: L, lever L for vocabulary misses, on candidate v4 --------------------------------------------------------
+
+def is_lmiss(c) -> bool:
+    """Candidate v5: candidate v4's form (``is_mpack``) with L (``lexical_miss``), switched by four verdicts."""
+    return is_mpack(c) and "lexical_miss" in c
+
+
+LMISS_KEYS = {"rule", "module", "form", "targets", "base_timing", "concept_map", "irregular_sha256", "base_candidate", "read_plan",
+              "verdict", "first_read"}
+
+
+def lmiss_component_errors(c: dict) -> list[str]:
+    """Candidate v5's L component: the function and module, the read's form and L's targets, the base timing, the concept map
+    (file, SHA-256, tag) and the irregular table's hash, the candidate it is built on (candidate v4, by name and canonical
+    SHA-256), the L-confirm read's plan, its verdict (key, kind, declared rule, decision ``LC_DECISION``; its SHA-256 is pinned
+    in code only, ``LC_VERDICT_SHA256``) and the first lexical-miss read's verdict it cites."""
+    m = c["lexical_miss"]
+    if not isinstance(m, dict) or set(m) != LMISS_KEYS:
+        return [f"lexical_miss: exactly {sorted(LMISS_KEYS)}"]
+    errors = []
+    if m["rule"] != LC_RULE_NAME or m["module"] != LC_MODULE:
+        errors.append(f"lexical_miss: rule {LC_RULE_NAME} in {LC_MODULE}")
+    if m["form"] != LC_FORM or m["targets"] != LC_TARGETS:
+        errors.append(f"lexical_miss: form {LC_FORM} with targets {LC_TARGETS!r} (the read's decision arm: any official entry)")
+    if m["base_timing"] != LC_BASE_TIMING:
+        errors.append(f"lexical_miss.base_timing: {LC_BASE_TIMING} (candidate v4's T*)")
+    errors += _pin("lexical_miss.concept_map", m["concept_map"], dict(file="key", sha256="sha", tag="text"))
+    if not _sha(m["irregular_sha256"]):
+        errors.append("lexical_miss.irregular_sha256: 64 hex")
+    errors += _pin("lexical_miss.base_candidate", m["base_candidate"], dict(name="text", sha256="sha"))
+    errors += _pin("lexical_miss.read_plan", m["read_plan"], dict(key="key", sha256="sha"))
+    errors += _pin("lexical_miss.verdict", m["verdict"], dict(key="key", kind="text", declared_rule_sha256="sha",
+                                                              decision="decision"))
+    if isinstance(m["verdict"], dict) and m["verdict"].get("decision") != list(LC_DECISION):
+        errors.append(f"lexical_miss.verdict.decision: {list(LC_DECISION)} (R+P+L against candidate v4's R+P)")
+    errors += _pin("lexical_miss.first_read", m["first_read"], dict(key="key", sha256="sha", kind="text",
+                                                                    declared_rule_sha256="sha"))
+    return errors
+
+
+def lmiss_code_errors(c: dict) -> list[str]:
+    """Candidate v5's L pins against the code here: the verdict, the first read's verdict and the plan are the ones pinned in
+    code (``LC_*``), the concept map and irregular table are the frozen ones, and the base candidate is candidate v4 as pinned
+    (``CANDIDATE_V4_CONFIG_SHA256``). Nothing of L is imported here: its code is checked as bytes (``lmiss_code_misses``) when
+    the switch is read."""
+    m, errors = c["lexical_miss"], []
+    want = dict(key=LC_VERDICT_KEY, kind=LC_VERDICT_KIND, declared_rule_sha256=LC_RULE_SHA256, decision=list(LC_DECISION))
+    wrong = sorted(k for k, x in want.items() if m["verdict"].get(k) != x)
+    if wrong:
+        errors.append(f"lexical_miss.verdict: {wrong} differ from the L-confirm verdict pinned in code (LC_VERDICT_*)")
+    if m["first_read"] != dict(key=LC_FIRST_VERDICT_KEY, sha256=LC_FIRST_VERDICT_SHA256, kind=LC_FIRST_VERDICT_KIND,
+                               declared_rule_sha256=LC_FIRST_RULE_SHA256):
+        errors.append("lexical_miss.first_read: not the lexical-miss read's verdict pinned in code (LC_FIRST_*)")
+    if m["read_plan"] != dict(key=LC_PLAN_KEY, sha256=LC_PLAN_SHA256):
+        errors.append("lexical_miss.read_plan: not the L-confirm read's plan pinned in code (LC_PLAN_*)")
+    if m["concept_map"] != dict(file=LC_CONCEPT_FILE, sha256=LC_CONCEPT_SHA256, tag=LC_CONCEPT_TAG) \
+            or m["irregular_sha256"] != LC_IRREGULAR_SHA256:
+        errors.append("lexical_miss: the concept map or irregular table is not lever L as frozen (LC_CONCEPT_*, LC_IRREGULAR_SHA256)")
+    if m["base_candidate"] != dict(name=CANDIDATE_V4_NAME, sha256=CANDIDATE_V4_CONFIG_SHA256):
+        errors.append("lexical_miss.base_candidate: not candidate v4 as pinned in code (CANDIDATE_V4_CONFIG_SHA256)")
+    return errors
+
+
+#: the fields a candidate v5 may differ from candidate v4 in
+LMISS_OWN_FIELDS = ("name", "description", "sources", "lexical_miss")
+
+
+def lmiss_base_errors(c: dict) -> list[str]:
+    """Candidate v5 is candidate v4 plus L: every other field must equal the pinned candidate v4's (``CANDIDATE_V4``, itself
+    checked against ``CANDIDATE_V4_CONFIG_SHA256``, and v4 against v3 by ``mpack_base_errors``)."""
+    if "lexical_miss" not in c:
+        return []
+    v4 = json.loads(Path(CANDIDATE_V4).read_text())
+    if canonical_sha256(v4) != CANDIDATE_V4_CONFIG_SHA256 or v4.get("name") != CANDIDATE_V4_NAME:
+        return [f"{CANDIDATE_V4} is not the pinned candidate v4 (CANDIDATE_V4_CONFIG_SHA256): candidate v5 has no base"]
+    differ = sorted(k for k in set(c) | set(v4) if k not in LMISS_OWN_FIELDS and c.get(k) != v4.get(k))
+    return [f"candidate v5 must be candidate v4 plus L only: {differ} differ from {CANDIDATE_V4}"] if differ else []
 
 
 def component_code_errors(c: dict) -> list[str]:
@@ -637,6 +802,8 @@ def component_code_errors(c: dict) -> list[str]:
             errors += tstar_code_errors(c)
         if is_mpack(c):
             errors += mpack_code_errors(c)
+        if is_lmiss(c):
+            errors += lmiss_code_errors(c)
     elif "switch" in c:
         s = c["switch"]
         want = dict(verdict_key=STACKED_VERDICT_KEY, kind=STACKED_VERDICT_KIND, declared_rule_sha256=STACKED_RULE_SHA256)
@@ -754,7 +921,7 @@ def load_config(path, *, allow_candidate: bool = False) -> tuple[dict, str]:
         raise SystemExit(f"{path}: not JSON ({e})")
     errors = config_errors(c)
     if not errors:
-        errors = component_code_errors(c) + base_errors(c) + tstar_base_errors(c) + mpack_base_errors(c)
+        errors = component_code_errors(c) + base_errors(c) + tstar_base_errors(c) + mpack_base_errors(c) + lmiss_base_errors(c)
     if errors:
         raise SystemExit(f"{path}: " + "; ".join(errors))
     if not is_official(c) and not allow_candidate:
@@ -1182,9 +1349,185 @@ def mpack_code_misses(root: Path | None = None) -> list[str]:
     return out
 
 
+# ---- candidate v5's switch: candidate v4's three verdicts AND the L-confirm verdict -------------------------------------------
+
+def lmiss_switch(store, config: dict, store_spec: str = "r2") -> dict:
+    """Whether candidate v5 is switched on: candidate v4's switch (``mpack_switch`` on the pinned candidate v4: the timed
+    vocabulary, timing floor and cap and meaning pack verdicts) AND the L-confirm read's verdict (reports/lexical_miss_confirm_rule.md).
+
+    Reads the L-confirm verdict only for its identity (``kind``, ``declared_rule_sha256``, ``code_digest``), ``void``,
+    ``adopted``, ``decision``, ``outcome``, ``primary.superior``, ``headline.superiority_claimed``, ``base_timing`` and
+    ``plan_sha256``, and the read's plan (pinned: ``LC_PLAN_*``) only for what the form is; no score is read, returned or
+    printed. On only if: ``LC_VERDICT_SHA256`` is pinned (None until the verdict is stored: off); the configuration is the pinned
+    candidate v5 (``CANDIDATE_V5_CONFIG_SHA256``) naming the verdict pinned in code; the store is R2, read straight; candidate
+    v4 loads and its switch is on; the plan path's code is byte for byte the code the read ran (``LC_CODE_PINS``, read as bytes
+    before any of it is imported); no void marker stands under the L-confirm read's ``void/``; the first lexical-miss read's
+    verdict, which this configuration cites, is stored with its pinned bytes; the verdict's SHA-256 is ``LC_VERDICT_SHA256``; it
+    is the declared read's, at code ``LC_CODE_DIGEST``, not void, adopted AND superior (``primary.superior`` and
+    ``headline.superiority_claimed`` both true), decision ``LC_DECISION``, outcome opening with ``LC_OUTCOME``, base RC0
+    candidate v4 at T* under the pinned T* and meaning pack verdicts; the plan it names is the pinned plan, whose form is this
+    configuration's. Returns ``{on, reason, key, sha256, store, decision, plan_sha256, mpack}`` (``mpack``: candidate v4's
+    switch, or None when it was not reached)."""
+    m = config["lexical_miss"]
+    v = m["verdict"]
+    key = v["key"]
+    out = dict(on=False, key=key, sha256=None, store=str(store_spec), decision=list(v["decision"]), plan_sha256=None, mpack=None)
+    if canonical_sha256(config) != CANDIDATE_V5_CONFIG_SHA256:
+        return dict(out, reason="the configuration is not the pinned candidate v5 (CANDIDATE_V5_CONFIG_SHA256)")
+    if (key, v["kind"], v["declared_rule_sha256"]) != (LC_VERDICT_KEY, LC_VERDICT_KIND, LC_RULE_SHA256):
+        return dict(out, reason="the configuration does not name the L-confirm verdict pinned in code")
+    if str(store_spec) not in SWITCH_STORES:
+        return dict(out, reason=f"the switch reads the verdicts only from {list(SWITCH_STORES)}, not --store {store_spec}")
+    changed = lmiss_code_misses()                   # bytes only, before anything of L's code is imported
+    try:
+        v4, _ = load_config(CANDIDATE_V4, allow_candidate=True)
+    except SystemExit as e:
+        return dict(out, reason=f"candidate v4, the form L is built on, does not load: {e}")
+    mpack = mpack_switch(store, v4, store_spec)
+    out["mpack"] = mpack
+    if not LC_VERDICT_SHA256:
+        return dict(out, reason="the L-confirm verdict is not pinned in code yet (LC_VERDICT_SHA256): candidate v5 waits for it")
+    if changed:
+        return dict(out, reason=f"the lever's code is not the code the L-confirm read ran (LC_CODE_PINS, {LC_CODE_COMMIT}): "
+                                f"{changed[:5]}{' and more' if len(changed) > 5 else ''} differ")
+    if not mpack["on"]:
+        return dict(out, reason=f"candidate v4's switch is off: {mpack['reason']}")
+    store = getattr(store, "inner", store)          # never a cached copy: the stored object itself
+    prefix = key.rsplit("/", 1)[0]
+    if store.list(f"{prefix}/void/"):
+        return dict(out, reason=f"a void marker stands under {prefix}/void/: the L-confirm read is void")
+    first = m["first_read"]
+    if not store.exists(first["key"]) or hashlib.sha256(store.get(first["key"])).hexdigest() != first["sha256"]:
+        return dict(out, reason="the lexical-miss read's verdict, which candidate v5 cites, is not stored with its pinned bytes")
+    if not store.exists(key):
+        return dict(out, reason="no L-confirm verdict is stored")
+    raw = store.get(key)
+    out["sha256"] = hashlib.sha256(raw).hexdigest()
+    if out["sha256"] != LC_VERDICT_SHA256:
+        return dict(out, reason="the stored L-confirm verdict is not the one pinned in code (LC_VERDICT_SHA256)")
+    try:
+        verdict = json.loads(raw)
+    except json.JSONDecodeError:
+        return dict(out, reason="the stored L-confirm verdict is not JSON")
+    if not isinstance(verdict, dict) or verdict.get("kind") != LC_VERDICT_KIND or verdict.get("declared_rule_sha256") != LC_RULE_SHA256:
+        return dict(out, reason="the stored object is not the declared L-confirm read's verdict")
+    if verdict.get("code_digest") != LC_CODE_DIGEST:
+        return dict(out, reason="the L-confirm verdict was not read by the code pinned here (LC_CODE_DIGEST)")
+    if verdict.get("void") is not False:
+        return dict(out, reason="the L-confirm verdict is void: nothing is adopted, RC0 keeps candidate v4")
+    if verdict.get("adopted") is not True:
+        return dict(out, reason="the L-confirm verdict did not adopt R+P+L: RC0 keeps candidate v4")
+    primary = verdict.get("primary") if isinstance(verdict.get("primary"), dict) else {}
+    headline = verdict.get("headline") if isinstance(verdict.get("headline"), dict) else {}
+    if primary.get("superior") is not True or headline.get("superiority_claimed") is not True:
+        return dict(out, reason="the L-confirm verdict is not superior (non-inferior only): RC0 keeps candidate v4")
+    if verdict.get("decision") != list(LC_DECISION) or v["decision"] != list(LC_DECISION):
+        return dict(out, reason=f"the L-confirm verdict's decision is not {list(LC_DECISION)}")
+    outcome = verdict.get("outcome")
+    if not (isinstance(outcome, str) and outcome.startswith(LC_OUTCOME)):
+        return dict(out, reason=f"the L-confirm verdict's outcome does not open with {LC_OUTCOME!r}: L may not join")
+    want_base = dict(timing=m["base_timing"], rc0=CANDIDATE_V4_NAME, candidate_v4_sha256=CANDIDATE_V4_CONFIG_SHA256,
+                     tstar_verdict=dict(key=TSTAR_VERDICT_KEY, sha256=TSTAR_VERDICT_SHA256),
+                     meaning_pack_verdict=dict(key=MP_VERDICT_KEY, sha256=MP_VERDICT_SHA256))
+    if verdict.get("base_timing") != want_base:
+        return dict(out, reason="the L-confirm verdict was not read on RC0 candidate v4 at T* under the pinned verdicts")
+    out["plan_sha256"] = verdict.get("plan_sha256")
+    pin = m["read_plan"]
+    if verdict.get("plan_sha256") != pin["sha256"] or pin != dict(key=LC_PLAN_KEY, sha256=LC_PLAN_SHA256):
+        return dict(out, reason="the verdict was read under another plan than the one pinned in code (LC_PLAN_SHA256)")
+    if not store.exists(pin["key"]):
+        return dict(out, reason="the L-confirm read's plan is not stored")
+    raw = store.get(pin["key"])
+    if hashlib.sha256(raw).hexdigest() != pin["sha256"]:
+        return dict(out, reason="the stored plan is not the one pinned in code (LC_PLAN_SHA256)")
+    differ = lmiss_plan_differ(json.loads(raw), config, want_base)
+    if differ:
+        return dict(out, reason=f"the L-confirm read's form is not this configuration's: {differ} differ")
+    return dict(out, on=True, reason="the timed vocabulary, timing floor and cap, meaning pack and L-confirm verdicts adopted "
+                                     "B+F+Vt, B+F+Vt*, R+P and R+P+L (lever L: irregular table and concept map v2.1, superior)")
+
+
+def lmiss_plan_differ(p: dict, config: dict, base: dict) -> list[str]:
+    """The fields of the L-confirm read's stored plan ``p`` that are not this configuration's form (empty: the same form): kind,
+    not a smoke, base and decision, finger filter, RC0 and its switch, the candidate, no NMM, the core margin, gates v1 and v2
+    and their union, the base (candidate v4 at T*), R+P+L's selection, the frozen lever (concept map, irregular table, files)
+    and the timing constants."""
+    f, g, t = config["finger_filter"], config["vocabulary_gate"], config["meaning_pack"]["fix_targets"]
+    k, m = config["timing_floor_cap"]["constants"], config["lexical_miss"]
+    want = dict(kind="lexical-miss-confirm-plan", smoke=False, base=config["switch"]["base"], decision=list(LC_DECISION),
+                finger=[float(f["hz"]), int(f["order"])], rc0_sha256=CANDIDATE_V2_CONFIG_SHA256,
+                rc0_switch=[TIMED_VERDICT_KEY, TIMED_VERDICT_SHA256], candidate_sha256=CANDIDATE_CONFIG_SHA256, nmm=False,
+                core_margin=float(config["composition"]["core_margin"]),
+                gates=dict(v1=dict(key=g["key"], sha256=g["sha256"]), v2=dict(key=t["gate_v2"]["key"], sha256=t["gate_v2"]["sha256"]),
+                           union_fix_targets_sha256=t["union_sha256"]),
+                base_timing=base,
+                rule=dict(arm=["union", list(config["meaning_pack"]["components"]), m["targets"]],
+                          concept_map_sha256=m["concept_map"]["sha256"], irregular_sha256=m["irregular_sha256"],
+                          candidate_v4_sha256=CANDIDATE_V4_CONFIG_SHA256, frozen=dict(LC_FROZEN),
+                          empty_density=config["timed_vocabulary"]["empty_density"], **k))
+    options = p.get("base_options") if isinstance(p.get("base_options"), list) else []
+    rule = p.get("rule_constants") if isinstance(p.get("rule_constants"), dict) else {}
+    got = dict({x: p.get(x) for x in ("kind", "smoke", "base", "decision", "finger", "rc0_sha256", "rc0_switch", "candidate_sha256",
+                                      "nmm", "gates", "base_timing")},
+               core_margin=(float(options[options.index("--core-margin") + 1]) if "--core-margin" in options[:-1] else None),
+               rule=dict({x: rule.get(x) for x in want["rule"] if x != "arm"}, arm=(rule.get("selection") or {}).get(LC_FORM)))
+    return sorted(x for x in want if got[x] != want[x])
+
+
+#: the sentences ``lmiss_code_closure`` plans besides ``MP_CLOSURE_TEXTS``: an irregular inflection, a concept mapping, a passive
+#: "done" (refused), a sentence-initial name, a fixed phrase, an ambiguous word
+LC_CLOSURE_TEXTS = MP_CLOSURE_TEXTS + ("He said they made it.", "The community shares information at the conference.",
+                                       "The work was done.", "Sue told me.", "Thank you so much.", "She left early.")
+
+
+def lmiss_code_closure(bundle_path, config_path=CANDIDATE_V5, root: Path = ROOT) -> tuple[str, ...]:
+    """Every repo file (scripts/ and signtranslator/) a fresh Python process loads while candidate v5's plan path makes R+P+L's
+    words and frames (``plan_text`` and ``lmiss_form``: the lexical-miss read's ``selection`` and, bound, ``timing_record`` and
+    ``check_timing``; candidate v4's ``mpack_form`` for the base) for ``LC_CLOSURE_TEXTS`` on the bundle at ``bundle_path``;
+    without this entry point itself. Sorted paths relative to ``root``: what ``LC_CODE_PINS`` must pin."""
+    script = _CLOSURE_SCRIPT.replace("rc.mpack_form(b, c, t, rc.plan_text(b, t))", "rc.lmiss_form(b, c, t, rc.plan_text(b, t))")
+    out = subprocess.run([sys.executable, "-c", script, str(Path(root).resolve()), str(bundle_path), str(config_path),
+                          json.dumps(list(LC_CLOSURE_TEXTS))], capture_output=True, text=True, check=True,
+                         env=dict(os.environ, OMP_NUM_THREADS="1", PYTHONDONTWRITEBYTECODE="1"))
+    files = json.loads(out.stdout.strip().splitlines()[-1])
+    return tuple(f for f in files if f != "scripts/rc_translate.py")
+
+
+def lmiss_code_pins() -> dict:
+    """``{path: SHA-256}`` of ``LC_CODE_PINS``, refused (ValueError) unless the file is the one pinned in code."""
+    raw = Path(LC_CODE_PINS).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != LC_CODE_PINS_SHA256:
+        raise ValueError("not the code pins pinned in code (LC_CODE_PINS_SHA256)")
+    body = json.loads(raw)
+    if body.get("commit") != LC_CODE_COMMIT or body.get("code_digest") != LC_CODE_DIGEST or not isinstance(body.get("files"), dict) \
+            or not body["files"]:
+        raise ValueError(f"not the code pins of commit {LC_CODE_COMMIT} (code digest {LC_CODE_DIGEST[:8]})")
+    return dict(body["files"])
+
+
+def lmiss_code_misses(root: Path | None = None) -> list[str]:
+    """The files of ``LC_CODE_PINS`` whose bytes here are not the ones the L-confirm read ran (missing or edited). ``root``:
+    default ``LC_CODE_ROOT``. Reads bytes only: nothing is imported, so a broken file is a miss, not a crash."""
+    root = LC_CODE_ROOT if root is None else root
+    try:
+        pins = lmiss_code_pins()
+    except (OSError, ValueError) as e:
+        return [f"{LC_CODE_PINS.name} ({e})"]
+    out = []
+    for rel, sha in pins.items():
+        try:
+            if hashlib.sha256((Path(root) / rel).read_bytes()).hexdigest() != sha:
+                out.append(rel)
+        except OSError:
+            out.append(rel)
+    return out
+
+
 def config_switch(store, config: dict, store_spec: str = "r2") -> dict:
-    """The switch of a switched configuration: three reads' for candidate v4, two for candidate v3, the timed read's for
-    candidate v2, the stacked read's otherwise."""
+    """The switch of a switched configuration: four reads' for candidate v5, three for candidate v4, two for candidate v3, the
+    timed read's for candidate v2, the stacked read's otherwise."""
+    if is_lmiss(config):
+        return lmiss_switch(store, config, store_spec)
     if is_mpack(config):
         return mpack_switch(store, config, store_spec)
     if is_tstar(config):
@@ -1194,6 +1537,8 @@ def config_switch(store, config: dict, store_spec: str = "r2") -> dict:
 
 def pinned_candidate_sha256(config: dict) -> str:
     """The canonical SHA-256 a switched configuration named by an alias must have."""
+    if is_lmiss(config):
+        return CANDIDATE_V5_CONFIG_SHA256
     if is_mpack(config):
         return CANDIDATE_V4_CONFIG_SHA256
     if is_tstar(config):
@@ -1202,12 +1547,14 @@ def pinned_candidate_sha256(config: dict) -> str:
 
 
 def pin_name(config: dict) -> str:
-    return ("CANDIDATE_V4_CONFIG_SHA256" if is_mpack(config) else "CANDIDATE_V3_CONFIG_SHA256" if is_tstar(config)
+    return ("CANDIDATE_V5_CONFIG_SHA256" if is_lmiss(config) else "CANDIDATE_V4_CONFIG_SHA256" if is_mpack(config) else "CANDIDATE_V3_CONFIG_SHA256" if is_tstar(config)
             else "CANDIDATE_V2_CONFIG_SHA256" if is_timed(config) else "CANDIDATE_CONFIG_SHA256")
 
 
 def switch_source(config: dict) -> str:
     """The verdict(s) a switched configuration is switched on by, as the messages name them."""
+    if is_lmiss(config):
+        return "L-confirm read, meaning pack read, timing floor and cap read and timed vocabulary read verdicts"
     if is_mpack(config):
         return "meaning pack read, timing floor and cap read and timed vocabulary read verdicts"
     if is_tstar(config):
@@ -1216,10 +1563,10 @@ def switch_source(config: dict) -> str:
 
 
 def switch_chain(switch: dict) -> list[dict]:
-    """The verdicts a switch read, outermost first: candidate v4's own, then candidate v3's (``tstar``), then candidate v2's
-    (``timed``)."""
+    """The verdicts a switch read, outermost first: candidate v5's own, then candidate v4's (``mpack``), candidate v3's
+    (``tstar``), then candidate v2's (``timed``)."""
     out, s = [switch], switch
-    for k in ("tstar", "timed"):
+    for k in ("mpack", "tstar", "timed"):
         if s.get(k):
             out.append(s[k])
             s = s[k]
@@ -1254,15 +1601,35 @@ def load_switched(spec, *, allow_candidate: bool, store_factory, store_spec: str
     if str(spec) in CONFIG_ALIASES and canonical_sha256(c) != pinned_candidate_sha256(c):
         raise SystemExit(f"{path} is not the pinned candidate configuration ({pin_name(c)}): an edited "
                          "candidate file is refused")
+    if is_lmiss(c) and not LC_VERDICT_SHA256 and not allow_candidate:
+        raise SystemExit(f"{path} ({c['name']}) is refused: candidate v5 runs only after the L-confirm read's verdict is stored "
+                         "and its SHA-256 pinned in code (LC_VERDICT_SHA256 is not set); --config rc0 runs candidate v4, or give "
+                         "--allow-candidate to run candidate v5 as an unswitched candidate (the record says so)")
     switch = config_switch(store_factory(), c, store_spec)
     if require_switch and not switch["on"]:
         raise SystemExit(f"--require-switch: {path} ({c['name']}) is not switched on: {switch['reason']}")
     if switch["on"] or allow_candidate:
         return c, sha, switch, None
     if str(spec) in CONFIG_ALIASES:
-        tstar = switch.get("tstar") if is_mpack(c) else None
+        inner, why = switch, f"{switch['reason']} ({switch['key']})"
+        if is_lmiss(c):                        # candidate v5 without the L-confirm verdict: candidate v4, on by its own
+            inner = switch.get("mpack") or mpack_switch(store_factory(), load_config(CANDIDATE_V4, allow_candidate=True)[0],
+                                                        store_spec)
+            if inner["on"]:
+                message = (f"{spec} ({c['name']}) is not switched on: {why}. Falling back to RC0 candidate v4 "
+                           f"({CANDIDATE_V4}): lever L (the irregular table and concept map v2.1) is off; the finger filter, the "
+                           "timed vocabulary fixes, the timing floor and cap, the meaning pack P and the meaning guard stay on "
+                           "(candidate v4 is switched on by the meaning pack read's, the timing floor and cap read's and the timed "
+                           "vocabulary read's verdicts).")
+                print(message, file=sys.stderr, flush=True)
+                v4, v4_sha = load_config(CANDIDATE_V4, allow_candidate=True)
+                return v4, v4_sha, inner, dict(requested=str(spec), requested_name=c["name"], requested_path=str(path),
+                                               requested_file_sha256=sha, switch=switch, message=message,
+                                               to=v4["name"], path=str(CANDIDATE_V4))
+            why += f"; candidate v4's switch is off too: {inner['reason']} ({inner['key']})"
+        tstar = inner.get("tstar") if is_mpack(c) else None
         if tstar and tstar["on"]:              # candidate v4 without the meaning pack verdict: candidate v3, on by its own
-            message = (f"{spec} ({c['name']}) is not switched on: {switch['reason']} ({switch['key']}). Falling back to RC0 "
+            message = (f"{spec} ({c['name']}) is not switched on: {why}. Falling back to RC0 "
                        f"candidate v3 ({CANDIDATE_V3}): the meaning pack P (the modality mapping with its CANNOT fallback) "
                        "is off; the finger filter, the timed vocabulary fixes, the timing floor and cap and the meaning guard "
                        "stay on (candidate v3 is switched on by the timing floor and cap read's and the timed vocabulary "
@@ -1273,12 +1640,13 @@ def load_switched(spec, *, allow_candidate: bool, store_factory, store_spec: str
                                            requested_file_sha256=sha, switch=switch, message=message,
                                            to=v3["name"], path=str(CANDIDATE_V3))
         timed = (tstar or {}).get("timed") if is_mpack(c) else switch.get("timed") if is_tstar(c) else None
-        if timed and timed["on"]:              # candidate v3 (or v4) without T*'s verdict: candidate v2, on by its own
+        if timed and timed["on"]:              # candidate v3 (or v4, v5) without T*'s verdict: candidate v2, on by its own
             if is_mpack(c):
-                note = "the meaning pack and the timing floor and cap are off: V_t's timing on candidate v2's words"
+                note = (("lever L, " if is_lmiss(c) else "") + "the meaning pack and the timing floor and cap are off: V_t's "
+                        "timing on candidate v2's words")
             else:
                 note = "V_t's timing without the floor and cap"
-            message = (f"{spec} ({c['name']}) is not switched on: {switch['reason']} ({switch['key']}). Falling back to RC0 "
+            message = (f"{spec} ({c['name']}) is not switched on: {why}. Falling back to RC0 "
                        f"candidate v2 ({CANDIDATE_V2}): {note}; the finger filter, the timed vocabulary fixes and the "
                        "meaning guard stay on (candidate v2 is switched on by the timed vocabulary read's verdict).")
             print(message, file=sys.stderr, flush=True)
@@ -1286,12 +1654,14 @@ def load_switched(spec, *, allow_candidate: bool, store_factory, store_spec: str
             return v2, v2_sha, timed, dict(requested=str(spec), requested_name=c["name"], requested_path=str(path),
                                            requested_file_sha256=sha, switch=switch, message=message,
                                            to=v2["name"], path=str(CANDIDATE_V2))
-        off = ("the finger filter, the timed vocabulary fixes, the timing floor and cap and the meaning pack are off"
+        off = ("the finger filter, the timed vocabulary fixes, the timing floor and cap, the meaning pack and lever L are off"
+               if is_lmiss(c) else
+               "the finger filter, the timed vocabulary fixes, the timing floor and cap and the meaning pack are off"
                if is_mpack(c) else
                "the finger filter, the timed vocabulary fixes and the timing floor and cap are off" if is_tstar(c) else
                "the finger filter and the timed vocabulary fixes are off" if is_timed(c) else
                "the finger filter, the vocabulary fixes and the NMM layer are off")
-        message = (f"{spec} ({c['name']}) is not switched on: {switch['reason']} ({switch['key']}). Falling back to the "
+        message = (f"{spec} ({c['name']}) is not switched on: {why}. Falling back to the "
                    f"official configuration ({DEFAULT_CONFIG}); the meaning guard stays on (it reads the plan only), and "
                    f"{off}.")
         print(message, file=sys.stderr, flush=True)
@@ -1299,6 +1669,11 @@ def load_switched(spec, *, allow_candidate: bool, store_factory, store_spec: str
         return official, official_sha, None, dict(requested=str(spec), requested_name=c["name"], requested_path=str(path),
                                                   requested_file_sha256=sha, switch=switch, message=message,
                                                   to="official", path=str(DEFAULT_CONFIG))
+    if is_lmiss(c):
+        raise SystemExit(f"{path} ({c['name']}) is a candidate switched on only by the L-confirm read's verdict together with "
+                         f"candidate v4's three, which do not switch it on: {switch['reason']}; --config rc0-candidate-v5 falls "
+                         "back to candidate v4, v3, v2 or the official configuration, or give --allow-candidate to run it as an "
+                         "unswitched candidate (the record says so)")
     if is_mpack(c):
         raise SystemExit(f"{path} ({c['name']}) is a candidate switched on only by the meaning pack read's, the timing floor "
                          f"and cap read's and the timed vocabulary read's verdicts together, which do not switch it on: "
@@ -1466,6 +1841,8 @@ def build_bundle(store, config: dict, config_sha: str, *, fit_store=None) -> dic
         bundle["expansion"] = expansion
     if "meaning_pack" in config:        # only candidate v4's bundle has the key: P's fix targets (both gates' union)
         bundle["meaning_pack"] = mpack_union(store, config, expansion)
+    if "lexical_miss" in config:        # only candidate v5's bundle has the key: L's form and the frozen lever's identity
+        bundle["lexical_miss"] = lmiss_bundle(config)
     bundle["sha256"] = bundle_body_sha256(bundle)
     return bundle
 
@@ -1528,6 +1905,24 @@ def mpack_union(store, config: dict, expansion: dict) -> dict:
         raise SystemExit("the union of gate v1's and gate v2's fix targets is not the meaning pack read's (union_sha256)")
     return dict(components=list(m["components"]), form=m["form"], gate_v2_key=g2["key"], gate_v2_sha256=g2["sha256"],
                 gate_v2_fix_targets=sorted(gate["fix_targets"]), fix_targets=union, fix_targets_sha256=canonical_sha256(union))
+
+
+def lmiss_bundle(config: dict) -> dict:
+    """L's part of candidate v5's bundle: the form and targets, the concept map's and irregular table's identity, checked against
+    the files here (``lexical_miss.CONCEPT_FILE`` and ``lexical_miss.IRREGULAR``); refused if they are not the frozen lever."""
+    from signtranslator.generation import lexical_miss as L
+    m = config["lexical_miss"]
+    concept = hashlib.sha256(Path(L.CONCEPT_FILE).read_bytes()).hexdigest()
+    if Path(L.CONCEPT_FILE).resolve() != (ROOT / m["concept_map"]["file"]).resolve() or concept != m["concept_map"]["sha256"]:
+        raise SystemExit(f"the concept map here ({concept[:12]}) is not lever L's frozen concept map v2.1")
+    if canonical_sha256(L.IRREGULAR) != m["irregular_sha256"]:
+        raise SystemExit("the irregular table here is not lever L's frozen table")
+    return dict(form=m["form"], targets=m["targets"], concept_map_sha256=concept, irregular_sha256=m["irregular_sha256"])
+
+
+def without_lmiss(bundle: dict) -> dict:
+    """Candidate v5's bundle seen as candidate v4's (no ``lexical_miss``): candidate v4's plan path on the same resources."""
+    return {k: v for k, v in bundle.items() if k != "lexical_miss"}
 
 
 def expansion_options(bundle: dict) -> dict | None:
@@ -1600,10 +1995,18 @@ def plan_text(bundle: dict, text: str) -> dict:
     """The stage-1 selection of one sentence (the composition's own code path) and its coverage. With P (candidate v4's
     bundle holds ``meaning_pack``): the meaning pack read's own selection of its decision arm,
     ``meaning_pack_read.selection(text, res, "R+P")`` (``meaning_pack.pack_selection`` with the union's fix targets and
-    ``modality=True``; C and S off), on the read's views of this bundle (``read_views``); a spelled word is refused."""
+    ``modality=True``; C and S off), on the read's views of this bundle (``read_views``); a spelled word is refused. With L
+    (candidate v5's bundle holds ``lexical_miss``): the lexical-miss read's own selection of its decision arm,
+    ``lexical_miss_read.selection(text, res, "R+P+L")`` (R+P's rows, then ``lexical_miss.map_misses`` to any official entry)."""
     from round15_compose_eval import stage1_selection
     from signtranslator.generation.compositional import KEPT, normalise
-    if bundle.get("meaning_pack"):
+    if bundle.get("lexical_miss"):
+        import lexical_miss_read as LMR
+        rows, entries, groups = LMR.selection(text, selection_views(bundle), LMR.ARM)
+        if any(g is not None for g in groups):
+            raise SystemExit("L spelled a word: fingerspelling is off in candidate v5")
+        details, words = [rows], [list(entries)]
+    elif bundle.get("meaning_pack"):
         import meaning_pack_read as MPR
         rows, entries, groups = MPR.selection(text, selection_views(bundle), MPR.ARM)
         if any(g is not None for g in groups):
@@ -1952,6 +2355,74 @@ def mpack_compose_check(bundle: dict, config: dict, states: dict, mp: dict, stat
         raise SystemExit("the R+P composition's cores are not the read's, or one is below its floor: refused")
 
 
+# ---- candidate v5: L, the lexical-miss read's decision arm R+P+L (imported from the read, not copied) -------------------------
+
+def lmiss_form(bundle: dict, config: dict, text: str, plan: dict) -> dict:
+    """Candidate v5's words and frames for one sentence: the lexical-miss read's ``timing_record`` (bound: its forms R+P, R+P+L,
+    R+P+Lf through the meaning pack read's engine, exactly as the L-confirm read ran it) at the base timing T*, checked by the read's
+    own ``check_timing`` (R+P's and R+P+L's checks; the report-only R+P+Lf's are ignored) and
+    ``timing_floor_cap_read.check_bundle``; its words must be the plan's (``plan_text``: the read's ``selection``), with no spelled
+    word. The base form R+P must be candidate v4's (``mpack_form`` on this bundle seen as candidate v4's): the same words and
+    frames. Text only: the same in every draw."""
+    import lexical_miss_read as LMR
+    import meaning_pack_read as MPR
+    import timing_floor_cap_read as TFC
+    from signtranslator.generation import lexical_miss as L
+    m = config["lexical_miss"]
+    if not bundle.get("lexical_miss") or not bundle.get("meaning_pack"):
+        raise SystemExit("L needs candidate v5's bundle (lexical_miss and meaning_pack)")
+    TFC.check_bundle(dict(fractions=bundle["fractions"]))
+    v4 = without_lmiss(bundle)
+    mp = mpack_form(v4, config, text, plan_text(v4, text))          # candidate v4's form, checked against its reads
+    b, res = read_views(bundle)
+    with LMR.bound():                                                # the meaning pack read's engine with L's forms, restored on exit
+        rec = LMR.timing_record(text, res, b, m["base_timing"])
+        report_only = tuple(f"{f}: " for f in LMR.FORMS if f not in (LMR.BASE, LMR.ARM))
+        misses = [x for x in LMR.check_timing(rec) if not x.startswith(report_only)]
+        arm, base = rec["forms"][LMR.ARM], rec["forms"][LMR.BASE]
+        floor_needs = MPR.floor_list(arm["cores"], arm["groups"])
+        plan_cores = MPR.plan_cores(arm["weights"], arm["groups"], rec["gap_ratio"], arm["frames"]) if arm["words"] else []
+    if misses:
+        raise SystemExit(f"the lexical-miss read's timing check fails on this sentence: {misses[0]}")
+    if list(arm["words"]) != list(plan["entries"]) or any(g is not None for g in arm["groups"]):
+        raise SystemExit(f"the lexical-miss read's R+P+L words {arm['words']} are not the plan's {plan['entries']}")
+    if list(base["words"]) != mp["words"] or base["frames"] != mp["frames"] or rec["official"]["frames"] != mp["official_frames"]:
+        raise SystemExit(f"the lexical-miss read's base R+P ({base['words']}, {base['frames']} frames) is not candidate v4's form "
+                         f"({mp['words']}, {mp['frames']} frames)")
+    rows = plan["selection"]
+    cov = rec["coverage"]
+    return dict(rule=LC_RULE_NAME, form=LMR.ARM, targets=m["targets"], base_timing=rec["timing"], words=list(arm["words"]),
+                frames=arm["frames"], vt_frames=arm["vt_frames"], n=arm["n"], w=arm["w"], official_frames=rec["official"]["frames"],
+                base_words=list(base["words"]), base_frames=base["frames"], changed=list(arm["words"]) != list(base["words"]),
+                added_frames=arm["frames"] - base["frames"], sign_cores=list(arm["cores"]), floor_needs=floor_needs,
+                plan_cores=plan_cores,
+                mapped_rows=[{k: r[k] for k in ("tokens", "entry", "kind", "via", "source", "form") if k in r}
+                             for r in rows if r.get("via") in L.VIAS],
+                modality_rows=[{k: r[k] for k in ("tokens", "entry", "via", "rule", "mapped", "modal", "concept", "fallback") if k in r}
+                               for r in rows if r.get("via") == "modality"],
+                content_words={f: dict(content=cov[f]["content"], signed=cov[f]["signed"]) for f in (LMR.BASE, LMR.ARM)},
+                read_meaning_v2={LMR.BASE: base["meaning"], LMR.ARM: arm["meaning"]})
+
+
+def lmiss_compose_check(bundle: dict, config: dict, states: dict, lm: dict, state, frame_plan: dict, *, sample_id: str) -> None:
+    """The composed state must be ``meaning_pack_read.compose_at``'s (the engine the L-confirm read composed R+P+L with, before the
+    finger filter) bit for bit, timestamps and every channel's values and validity, and the rendered plan's cores the read's and
+    every one at least its floor. Refuses otherwise."""
+    import numpy as np
+    import meaning_pack_read as MPR
+    b, res = read_views(bundle)
+    theirs, fp = MPR.compose_at(b, res, states, lm["words"], [None] * len(lm["words"]), lm["frames"],
+                                margin=float(config["composition"]["core_margin"]), sample_id=sample_id)
+    same = (np.array_equal(np.asarray(state.timestamps), np.asarray(theirs.timestamps)) and set(state.channels) == set(theirs.channels)
+            and all(np.array_equal(state.channels[k].values, c.values) and np.array_equal(state.channels[k].valid, c.valid)
+                    for k, c in theirs.channels.items()))
+    if not same:
+        raise SystemExit("the R+P+L composition differs from the lexical-miss read's (meaning_pack_read.compose_at): refused")
+    cores = [int(x) for x in frame_plan["cores"]]
+    if cores != fp["cores"] or cores != lm["plan_cores"] or any(c < n for c, n in zip(cores, lm["floor_needs"])):
+        raise SystemExit("the R+P+L composition's cores are not the read's, or one is below its floor: refused")
+
+
 def consensus_choice(states, scale=None) -> dict:
     """The draw whose composed motion is nearest the others (phase 3's lever 2): v1-view points, normalised; per pair the
     frame-aligned mean distance of the body points and of the hand-local points, each divided by ``scale`` (default:
@@ -2264,6 +2735,8 @@ def trace_path(args) -> Path:
 def selector_name(bundle: dict) -> str:
     """The word plan's selector as the meaning trace names it: ``official``, V's expanded selection, or with P the
     modality mapping too."""
+    if bundle.get("lexical_miss"):
+        return "official+contractions+digits+gated+modality+lexical"
     if bundle.get("meaning_pack"):
         return "official+contractions+digits+gated+modality"
     return "official+contractions+digits+gated" if bundle.get("expansion") else "official"
@@ -2441,16 +2914,20 @@ def translate(args) -> dict:
             rec["draw_consensus"] = choice
             seconds["words"] = round(time.time() - t, 2)
         else:
-            mp = mpack_form(bundle, config, args.text, plan) if "meaning_pack" in config else None
-            timed = timed_form(bundle, args.text, plan) if "timed_vocabulary" in config and not mp else None
-            star = star_form(bundle, args.text, plan, timed) if "timing_floor_cap" in config and not mp else None
+            lm = lmiss_form(bundle, config, args.text, plan) if "lexical_miss" in config else None
+            mp = mpack_form(bundle, config, args.text, plan) if "meaning_pack" in config and not lm else None
+            timed = timed_form(bundle, args.text, plan) if "timed_vocabulary" in config and not (mp or lm) else None
+            star = star_form(bundle, args.text, plan, timed) if "timing_floor_cap" in config and not (mp or lm) else None
             states, word_rows = resolve_words(plan["entries"], bundle, config, store, work_dir, missing=args.missing,
                                               device=args.device, log=lambda m: print(m, file=sys.stderr, flush=True))
             seconds["words"] = round(time.time() - t, 2)
             t = time.time()
-            frames = mp["frames"] if mp else star["frames"] if star else timed["frames"] if timed else None
+            frames = lm["frames"] if lm else mp["frames"] if mp else star["frames"] if star else timed["frames"] if timed else None
             state, frame_plan, segments = compose(bundle, config, plan, states, args.text, sample_id=sid, frames=frames)
-            if mp:                                    # P: the meaning pack read's own composition of R+P, bit for bit
+            if lm:                                    # L: the lexical-miss read's own composition of R+P+L, bit for bit
+                lmiss_compose_check(bundle, config, states, lm, state, frame_plan, sample_id=sid)
+                rec["lexical_miss"] = dict(lm, checked_against="meaning_pack_read.compose_at (the lexical-miss read's engine)")
+            elif mp:                                    # P: the meaning pack read's own composition of R+P, bit for bit
                 mpack_compose_check(bundle, config, states, mp, state, frame_plan, sample_id=sid)
                 rec["meaning_pack"] = dict(mp, checked_against="meaning_pack_read.compose_at")
             elif star:                                # T*: the T* read's own composition, bit for bit, or refused
