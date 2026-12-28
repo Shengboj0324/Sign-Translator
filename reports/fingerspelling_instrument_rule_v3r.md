@@ -90,6 +90,16 @@ each needing a **fresh RT draw** (a new salt), because these 200 clips have now 
 
 Either is the coordinator's decision.
 
+**rt-v2: a fresh draw, thresholds byte-identical** (`GATE` is the same line at 50f3fb4 and at HEAD;
+`reports/fingerspelling_render_transfer_gate_v2.md`, commit be608b2).
+- **Scope choice, disclosed:** rt-v2 draws only source clips whose spelling hand is present on at least 85% of frames.
+  - The gate therefore measures **reader transfer on well-tracked sources**. It no longer charges the source's
+    tracking gaps to the reader. Those gaps are the swapped capture style's missing frames, which must be invented
+    before the avatar can show them, and graded renders have none.
+  - **The choice was made on the 14 diagnostic persons only** (`reports/fingerspelling_render_transfer_diag.json`). They
+    are disjoint from rt-v1's 44 persons and from rt-v2's 28.
+  - No rt-v2 clip informed it.
+
 ### 2.2 Carried over from v3's declared read
 
 The source is `validation.json` SHA-256 `df36f7c0…`. Each gate passed there. They are recorded, **not re-read**.
