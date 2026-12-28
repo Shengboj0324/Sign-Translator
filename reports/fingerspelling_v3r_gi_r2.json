@@ -1,0 +1,1488 @@
+{
+ "clips": 70,
+ "crops": 158,
+ "graded": {
+  "A": {
+   "accuracy": 1.0,
+   "crops": 15,
+   "gi_r": {
+    "crops": 15,
+    "render_correct": 15,
+    "source_correct": 14
+   },
+   "gi_r2": {
+    "crops": 0,
+    "render_correct": 0
+   },
+   "graded": true,
+   "reason": null,
+   "render_correct": 15
+  },
+  "B": {
+   "accuracy": 0.8947368421052632,
+   "crops": 19,
+   "gi_r": {
+    "crops": 7,
+    "render_correct": 6,
+    "source_correct": 6
+   },
+   "gi_r2": {
+    "crops": 12,
+    "persons": 4,
+    "render_correct": 11,
+    "source_correct": 11
+   },
+   "graded": true,
+   "reason": null,
+   "render_correct": 17
+  },
+  "C": {
+   "accuracy": 0.8181818181818182,
+   "crops": 11,
+   "gi_r": {
+    "crops": 11,
+    "render_correct": 9,
+    "source_correct": 11
+   },
+   "gi_r2": {
+    "crops": 0,
+    "render_correct": 0
+   },
+   "graded": true,
+   "reason": null,
+   "render_correct": 9
+  },
+  "D": {
+   "graded": false,
+   "reason": "NO GRADE (render path, GI-R)"
+  },
+  "E": {
+   "graded": false,
+   "reason": "NO GRADE (render path, GI-R)"
+  },
+  "F": {
+   "accuracy": 0.9333333333333333,
+   "crops": 15,
+   "gi_r": {
+    "crops": 3,
+    "render_correct": 3,
+    "source_correct": 3
+   },
+   "gi_r2": {
+    "crops": 12,
+    "persons": 5,
+    "render_correct": 11,
+    "source_correct": 11
+   },
+   "graded": true,
+   "reason": null,
+   "render_correct": 14
+  },
+  "G": {
+   "accuracy": 0.9285714285714286,
+   "crops": 14,
+   "gi_r": {
+    "crops": 7,
+    "render_correct": 7,
+    "source_correct": 7
+   },
+   "gi_r2": {
+    "crops": 7,
+    "persons": 4,
+    "render_correct": 6,
+    "source_correct": 6
+   },
+   "graded": true,
+   "reason": null,
+   "render_correct": 13
+  },
+  "H": {
+   "accuracy": 0.75,
+   "crops": 16,
+   "gi_r": {
+    "crops": 4,
+    "render_correct": 3,
+    "source_correct": 4
+   },
+   "gi_r2": {
+    "crops": 12,
+    "persons": 7,
+    "render_correct": 9,
+    "source_correct": 9
+   },
+   "graded": true,
+   "reason": null,
+   "render_correct": 12
+  },
+  "I": {
+   "accuracy": 0.7777777777777778,
+   "crops": 9,
+   "gi_r": {
+    "crops": 9,
+    "render_correct": 7,
+    "source_correct": 8
+   },
+   "gi_r2": {
+    "crops": 0,
+    "render_correct": 0
+   },
+   "graded": true,
+   "reason": null,
+   "render_correct": 7
+  },
+  "J": {
+   "accuracy": 0.6666666666666666,
+   "crops": 9,
+   "gi_r": {
+    "crops": 2,
+    "render_correct": 2,
+    "source_correct": 2
+   },
+   "gi_r2": {
+    "crops": 7,
+    "persons": 3,
+    "render_correct": 4,
+    "source_correct": 6
+   },
+   "graded": false,
+   "reason": "NO GRADE (render-path evidence insufficient)",
+   "render_correct": 6
+  },
+  "K": {
+   "accuracy": 0.47619047619047616,
+   "crops": 21,
+   "gi_r": {
+    "crops": 3,
+    "render_correct": 2,
+    "source_correct": 3
+   },
+   "gi_r2": {
+    "crops": 18,
+    "persons": 7,
+    "render_correct": 8,
+    "source_correct": 14
+   },
+   "graded": false,
+   "reason": "NO GRADE (render-path evidence insufficient)",
+   "render_correct": 10
+  },
+  "L": {
+   "accuracy": 1.0,
+   "crops": 13,
+   "gi_r": {
+    "crops": 13,
+    "render_correct": 13,
+    "source_correct": 13
+   },
+   "gi_r2": {
+    "crops": 0,
+    "render_correct": 0
+   },
+   "graded": true,
+   "reason": null,
+   "render_correct": 13
+  },
+  "M": {
+   "accuracy": 0.6551724137931034,
+   "crops": 29,
+   "gi_r": {
+    "crops": 7,
+    "render_correct": 6,
+    "source_correct": 7
+   },
+   "gi_r2": {
+    "crops": 22,
+    "persons": 5,
+    "render_correct": 13,
+    "source_correct": 19
+   },
+   "graded": false,
+   "reason": "NO GRADE (render-path evidence insufficient)",
+   "render_correct": 19
+  },
+  "N": {
+   "accuracy": 0.9230769230769231,
+   "crops": 13,
+   "gi_r": {
+    "crops": 13,
+    "render_correct": 12,
+    "source_correct": 13
+   },
+   "gi_r2": {
+    "crops": 0,
+    "render_correct": 0
+   },
+   "graded": true,
+   "reason": null,
+   "render_correct": 12
+  },
+  "O": {
+   "graded": false,
+   "reason": "NO GRADE (render path, GI-R)"
+  },
+  "P": {
+   "accuracy": 0.42857142857142855,
+   "crops": 14,
+   "gi_r": {
+    "crops": 5,
+    "render_correct": 4,
+    "source_correct": 5
+   },
+   "gi_r2": {
+    "crops": 9,
+    "persons": 3,
+    "render_correct": 2,
+    "source_correct": 4
+   },
+   "graded": false,
+   "reason": "NO GRADE (render-path evidence insufficient)",
+   "render_correct": 6
+  },
+  "Q": {
+   "accuracy": null,
+   "crops": 0,
+   "gi_r": {
+    "crops": 0,
+    "render_correct": 0,
+    "source_correct": 0
+   },
+   "gi_r2": {
+    "crops": 0,
+    "persons": 0,
+    "render_correct": 0,
+    "source_correct": 0
+   },
+   "graded": false,
+   "reason": "NO GRADE (render-path evidence insufficient)",
+   "render_correct": 0
+  },
+  "R": {
+   "graded": false,
+   "reason": "NO GRADE (render path, GI-R)"
+  },
+  "S": {
+   "accuracy": 0.8571428571428571,
+   "crops": 14,
+   "gi_r": {
+    "crops": 14,
+    "render_correct": 12,
+    "source_correct": 14
+   },
+   "gi_r2": {
+    "crops": 0,
+    "render_correct": 0
+   },
+   "graded": true,
+   "reason": null,
+   "render_correct": 12
+  },
+  "T": {
+   "accuracy": 0.9375,
+   "crops": 16,
+   "gi_r": {
+    "crops": 16,
+    "render_correct": 15,
+    "source_correct": 16
+   },
+   "gi_r2": {
+    "crops": 0,
+    "render_correct": 0
+   },
+   "graded": true,
+   "reason": null,
+   "render_correct": 15
+  },
+  "U": {
+   "accuracy": 0.5625,
+   "crops": 16,
+   "gi_r": {
+    "crops": 3,
+    "render_correct": 3,
+    "source_correct": 2
+   },
+   "gi_r2": {
+    "crops": 13,
+    "persons": 5,
+    "render_correct": 6,
+    "source_correct": 10
+   },
+   "graded": false,
+   "reason": "NO GRADE (render-path evidence insufficient)",
+   "render_correct": 9
+  },
+  "V": {
+   "accuracy": 0.8,
+   "crops": 10,
+   "gi_r": {
+    "crops": 2,
+    "render_correct": 2,
+    "source_correct": 2
+   },
+   "gi_r2": {
+    "crops": 8,
+    "persons": 2,
+    "render_correct": 6,
+    "source_correct": 5
+   },
+   "graded": true,
+   "reason": null,
+   "render_correct": 8
+  },
+  "W": {
+   "accuracy": 0.9411764705882353,
+   "crops": 17,
+   "gi_r": {
+    "crops": 7,
+    "render_correct": 7,
+    "source_correct": 7
+   },
+   "gi_r2": {
+    "crops": 10,
+    "persons": 5,
+    "render_correct": 9,
+    "source_correct": 10
+   },
+   "graded": true,
+   "reason": null,
+   "render_correct": 16
+  },
+  "X": {
+   "accuracy": 0.0,
+   "crops": 5,
+   "gi_r": {
+    "crops": 2,
+    "render_correct": 0,
+    "source_correct": 2
+   },
+   "gi_r2": {
+    "crops": 3,
+    "persons": 2,
+    "render_correct": 0,
+    "source_correct": 3
+   },
+   "graded": false,
+   "reason": "NO GRADE (render-path evidence insufficient)",
+   "render_correct": 0
+  },
+  "Y": {
+   "accuracy": 0.8,
+   "crops": 25,
+   "gi_r": {
+    "crops": 5,
+    "render_correct": 5,
+    "source_correct": 4
+   },
+   "gi_r2": {
+    "crops": 20,
+    "persons": 5,
+    "render_correct": 15,
+    "source_correct": 19
+   },
+   "graded": true,
+   "reason": null,
+   "render_correct": 20
+  },
+  "Z": {
+   "accuracy": 0.875,
+   "crops": 8,
+   "gi_r": {
+    "crops": 3,
+    "render_correct": 3,
+    "source_correct": 3
+   },
+   "gi_r2": {
+    "crops": 5,
+    "persons": 2,
+    "render_correct": 4,
+    "source_correct": 4
+   },
+   "graded": true,
+   "reason": null,
+   "render_correct": 7
+  }
+ },
+ "graded_letters": "ABCFGHILNSTVWYZ",
+ "per_crop": [
+  {
+   "letter": "f",
+   "person": "fsboard:e9e5",
+   "render": "l",
+   "source": "l"
+  },
+  {
+   "letter": "y",
+   "person": "fsboard:e9e5",
+   "render": "i",
+   "source": "y"
+  },
+  {
+   "letter": "f",
+   "person": "fsboard:2a7a",
+   "render": "f",
+   "source": "f"
+  },
+  {
+   "letter": "g",
+   "person": "fsboard:2a7a",
+   "render": "g",
+   "source": "g"
+  },
+  {
+   "letter": "h",
+   "person": "fsboard:2a7a",
+   "render": "h",
+   "source": "h"
+  },
+  {
+   "letter": "p",
+   "person": "fsboard:2a7a",
+   "render": "p",
+   "source": "p"
+  },
+  {
+   "letter": "g",
+   "person": "fsboard:4c3d",
+   "render": "g",
+   "source": "g"
+  },
+  {
+   "letter": "m",
+   "person": "fsboard:4c3d",
+   "render": "n",
+   "source": "m"
+  },
+  {
+   "letter": "v",
+   "person": "fsboard:4c3d",
+   "render": "v",
+   "source": "v"
+  },
+  {
+   "letter": "w",
+   "person": "fsboard:4c3d",
+   "render": "w",
+   "source": "w"
+  },
+  {
+   "letter": "h",
+   "person": "fsboard:ca14",
+   "render": "",
+   "source": ""
+  },
+  {
+   "letter": "h",
+   "person": "fsboard:0d7b",
+   "render": "h",
+   "source": "h"
+  },
+  {
+   "letter": "k",
+   "person": "fsboard:0d7b",
+   "render": "p",
+   "source": "k"
+  },
+  {
+   "letter": "k",
+   "person": "fsboard:e9e5",
+   "render": "k",
+   "source": "d"
+  },
+  {
+   "letter": "u",
+   "person": "fsboard:e9e5",
+   "render": "u",
+   "source": "u"
+  },
+  {
+   "letter": "k",
+   "person": "fsboard:2a7a",
+   "render": "k",
+   "source": "k"
+  },
+  {
+   "letter": "m",
+   "person": "fsboard:2a7a",
+   "render": "m",
+   "source": "m"
+  },
+  {
+   "letter": "u",
+   "person": "fsboard:2a7a",
+   "render": "ui",
+   "source": "ui"
+  },
+  {
+   "letter": "w",
+   "person": "fsboard:2a7a",
+   "render": "w",
+   "source": "w"
+  },
+  {
+   "letter": "h",
+   "person": "fsboard:e9e5",
+   "render": "a",
+   "source": "n"
+  },
+  {
+   "letter": "y",
+   "person": "fsboard:e9e5",
+   "render": "i",
+   "source": "y"
+  },
+  {
+   "letter": "b",
+   "person": "fsboard:e9e5",
+   "render": "b",
+   "source": "b"
+  },
+  {
+   "letter": "g",
+   "person": "fsboard:e9e5",
+   "render": "g",
+   "source": "t"
+  },
+  {
+   "letter": "j",
+   "person": "fsboard:e9e5",
+   "render": "j",
+   "source": "j"
+  },
+  {
+   "letter": "m",
+   "person": "fsboard:e9e5",
+   "render": "m",
+   "source": "m"
+  },
+  {
+   "letter": "u",
+   "person": "fsboard:e9e5",
+   "render": "v",
+   "source": "u"
+  },
+  {
+   "letter": "k",
+   "person": "fsboard:4c3d",
+   "render": "k",
+   "source": "k"
+  },
+  {
+   "letter": "j",
+   "person": "fsboard:e9e5",
+   "render": "j",
+   "source": "j"
+  },
+  {
+   "letter": "u",
+   "person": "fsboard:e9e5",
+   "render": "m",
+   "source": "b"
+  },
+  {
+   "letter": "u",
+   "person": "fsboard:7c12",
+   "render": "nd",
+   "source": "u"
+  },
+  {
+   "letter": "k",
+   "person": "fsboard:e9e5",
+   "render": "n",
+   "source": "d"
+  },
+  {
+   "letter": "y",
+   "person": "fsboard:e9e5",
+   "render": "y",
+   "source": "y"
+  },
+  {
+   "letter": "b",
+   "person": "fsboard:ca14",
+   "render": "b",
+   "source": "b"
+  },
+  {
+   "letter": "y",
+   "person": "fsboard:ca14",
+   "render": "y",
+   "source": "y"
+  },
+  {
+   "letter": "b",
+   "person": "fsboard:4c3d",
+   "render": "b",
+   "source": "b"
+  },
+  {
+   "letter": "w",
+   "person": "fsboard:4c3d",
+   "render": "w",
+   "source": "w"
+  },
+  {
+   "letter": "y",
+   "person": "fsboard:4c3d",
+   "render": "y",
+   "source": "y"
+  },
+  {
+   "letter": "u",
+   "person": "fsboard:e9e5",
+   "render": "n",
+   "source": "u"
+  },
+  {
+   "letter": "w",
+   "person": "fsboard:e9e5",
+   "render": "w",
+   "source": "w"
+  },
+  {
+   "letter": "h",
+   "person": "fsboard:7c12",
+   "render": "h",
+   "source": "h"
+  },
+  {
+   "letter": "k",
+   "person": "fsboard:7c12",
+   "render": "k",
+   "source": "k"
+  },
+  {
+   "letter": "y",
+   "person": "fsboard:7c12",
+   "render": "y",
+   "source": "y"
+  },
+  {
+   "letter": "f",
+   "person": "fsboard:e9e5",
+   "render": "f",
+   "source": "f"
+  },
+  {
+   "letter": "g",
+   "person": "fsboard:e9e5",
+   "render": "g",
+   "source": "g"
+  },
+  {
+   "letter": "k",
+   "person": "fsboard:e9e5",
+   "render": "n",
+   "source": "t"
+  },
+  {
+   "letter": "v",
+   "person": "fsboard:e9e5",
+   "render": "v",
+   "source": "v"
+  },
+  {
+   "letter": "m",
+   "person": "fsboard:e9e5",
+   "render": "m",
+   "source": "m"
+  },
+  {
+   "letter": "p",
+   "person": "fsboard:e9e5",
+   "render": "g",
+   "source": "ga"
+  },
+  {
+   "letter": "v",
+   "person": "fsboard:e9e5",
+   "render": "v",
+   "source": "v"
+  },
+  {
+   "letter": "x",
+   "person": "fsboard:e9e5",
+   "render": "z",
+   "source": "x"
+  },
+  {
+   "letter": "y",
+   "person": "fsboard:e9e5",
+   "render": "i",
+   "source": "y"
+  },
+  {
+   "letter": "z",
+   "person": "fsboard:e9e5",
+   "render": "i",
+   "source": "is"
+  },
+  {
+   "letter": "m",
+   "person": "fsboard:ca14",
+   "render": "m",
+   "source": "m"
+  },
+  {
+   "letter": "u",
+   "person": "fsboard:ca14",
+   "render": "r",
+   "source": "r"
+  },
+  {
+   "letter": "x",
+   "person": "fsboard:ca14",
+   "render": "",
+   "source": "x"
+  },
+  {
+   "letter": "m",
+   "person": "fsboard:e9e5",
+   "render": "n",
+   "source": "m"
+  },
+  {
+   "letter": "y",
+   "person": "fsboard:e9e5",
+   "render": "i",
+   "source": "y"
+  },
+  {
+   "letter": "b",
+   "person": "fsboard:eac7",
+   "render": "b",
+   "source": "b"
+  },
+  {
+   "letter": "f",
+   "person": "fsboard:eac7",
+   "render": "f",
+   "source": "f"
+  },
+  {
+   "letter": "m",
+   "person": "fsboard:eac7",
+   "render": "m",
+   "source": ""
+  },
+  {
+   "letter": "w",
+   "person": "fsboard:eac7",
+   "render": "w",
+   "source": "w"
+  },
+  {
+   "letter": "f",
+   "person": "fsboard:ca14",
+   "render": "f",
+   "source": "f"
+  },
+  {
+   "letter": "j",
+   "person": "fsboard:ca14",
+   "render": "i",
+   "source": "j"
+  },
+  {
+   "letter": "y",
+   "person": "fsboard:ca14",
+   "render": "y",
+   "source": "y"
+  },
+  {
+   "letter": "k",
+   "person": "fsboard:e9e5",
+   "render": "d",
+   "source": "k"
+  },
+  {
+   "letter": "m",
+   "person": "fsboard:e9e5",
+   "render": "n",
+   "source": "n"
+  },
+  {
+   "letter": "b",
+   "person": "fsboard:e9e5",
+   "render": "b",
+   "source": "b"
+  },
+  {
+   "letter": "y",
+   "person": "fsboard:e9e5",
+   "render": "y",
+   "source": "y"
+  },
+  {
+   "letter": "p",
+   "person": "fsboard:e9e5",
+   "render": "p",
+   "source": "p"
+  },
+  {
+   "letter": "b",
+   "person": "fsboard:4c3d",
+   "render": "b",
+   "source": "b"
+  },
+  {
+   "letter": "u",
+   "person": "fsboard:4c3d",
+   "render": "u",
+   "source": "u"
+  },
+  {
+   "letter": "z",
+   "person": "fsboard:4c3d",
+   "render": "z",
+   "source": "z"
+  },
+  {
+   "letter": "z",
+   "person": "fsboard:e9e5",
+   "render": "z",
+   "source": "z"
+  },
+  {
+   "letter": "b",
+   "person": "fsboard:e9e5",
+   "render": "b",
+   "source": "b"
+  },
+  {
+   "letter": "h",
+   "person": "fsboard:bf49",
+   "render": "c",
+   "source": "c"
+  },
+  {
+   "letter": "y",
+   "person": "fsboard:bf49",
+   "render": "y",
+   "source": "y"
+  },
+  {
+   "letter": "m",
+   "person": "fsboard:ca14",
+   "render": "m",
+   "source": "m"
+  },
+  {
+   "letter": "y",
+   "person": "fsboard:ca14",
+   "render": "y",
+   "source": "y"
+  },
+  {
+   "letter": "k",
+   "person": "fsboard:ca14",
+   "render": "k",
+   "source": "k"
+  },
+  {
+   "letter": "w",
+   "person": "fsboard:ca14",
+   "render": "ww",
+   "source": "w"
+  },
+  {
+   "letter": "g",
+   "person": "fsboard:e9e5",
+   "render": "t",
+   "source": "g"
+  },
+  {
+   "letter": "g",
+   "person": "fsboard:4c3d",
+   "render": "g",
+   "source": "g"
+  },
+  {
+   "letter": "v",
+   "person": "fsboard:4c3d",
+   "render": "v",
+   "source": "av"
+  },
+  {
+   "letter": "m",
+   "person": "fsboard:4c3d",
+   "render": "m",
+   "source": "m"
+  },
+  {
+   "letter": "u",
+   "person": "fsboard:4c3d",
+   "render": "ur",
+   "source": "u"
+  },
+  {
+   "letter": "y",
+   "person": "fsboard:4c3d",
+   "render": "y",
+   "source": "y"
+  },
+  {
+   "letter": "p",
+   "person": "fsboard:e9e5",
+   "render": "g",
+   "source": "p"
+  },
+  {
+   "letter": "g",
+   "person": "fsboard:ca14",
+   "render": "g",
+   "source": "g"
+  },
+  {
+   "letter": "k",
+   "person": "fsboard:ca14",
+   "render": "t",
+   "source": "k"
+  },
+  {
+   "letter": "k",
+   "person": "fsboard:e9e5",
+   "render": "k",
+   "source": "k"
+  },
+  {
+   "letter": "k",
+   "person": "fsboard:4c3d",
+   "render": "k",
+   "source": "k"
+  },
+  {
+   "letter": "y",
+   "person": "fsboard:4c3d",
+   "render": "y",
+   "source": "y"
+  },
+  {
+   "letter": "p",
+   "person": "fsboard:e9e5",
+   "render": "g",
+   "source": "g"
+  },
+  {
+   "letter": "v",
+   "person": "fsboard:e9e5",
+   "render": "i",
+   "source": "i"
+  },
+  {
+   "letter": "h",
+   "person": "fsboard:e9e5",
+   "render": "h",
+   "source": "h"
+  },
+  {
+   "letter": "k",
+   "person": "fsboard:e9e5",
+   "render": "k",
+   "source": "k"
+  },
+  {
+   "letter": "m",
+   "person": "fsboard:e9e5",
+   "render": "n",
+   "source": "m"
+  },
+  {
+   "letter": "w",
+   "person": "fsboard:e9e5",
+   "render": "w",
+   "source": "w"
+  },
+  {
+   "letter": "m",
+   "person": "fsboard:e9e5",
+   "render": "m",
+   "source": "m"
+  },
+  {
+   "letter": "z",
+   "person": "fsboard:e9e5",
+   "render": "z",
+   "source": "z"
+  },
+  {
+   "letter": "v",
+   "person": "fsboard:4c3d",
+   "render": "v",
+   "source": "v"
+  },
+  {
+   "letter": "m",
+   "person": "fsboard:e9e5",
+   "render": "n",
+   "source": "m"
+  },
+  {
+   "letter": "b",
+   "person": "fsboard:ca14",
+   "render": "b",
+   "source": "b"
+  },
+  {
+   "letter": "m",
+   "person": "fsboard:e9e5",
+   "render": "w",
+   "source": "m"
+  },
+  {
+   "letter": "m",
+   "person": "fsboard:4c3d",
+   "render": "a",
+   "source": "a"
+  },
+  {
+   "letter": "v",
+   "person": "fsboard:4c3d",
+   "render": "v",
+   "source": "v"
+  },
+  {
+   "letter": "y",
+   "person": "fsboard:4c3d",
+   "render": "y",
+   "source": "y"
+  },
+  {
+   "letter": "f",
+   "person": "fsboard:4c3d",
+   "render": "f",
+   "source": "f"
+  },
+  {
+   "letter": "m",
+   "person": "fsboard:4c3d",
+   "render": "m",
+   "source": "m"
+  },
+  {
+   "letter": "k",
+   "person": "fsboard:e9e5",
+   "render": "",
+   "source": "k"
+  },
+  {
+   "letter": "m",
+   "person": "fsboard:e9e5",
+   "render": "m",
+   "source": "m"
+  },
+  {
+   "letter": "b",
+   "person": "fsboard:e9e5",
+   "render": "b",
+   "source": "b"
+  },
+  {
+   "letter": "h",
+   "person": "fsboard:e9e5",
+   "render": "h",
+   "source": "h"
+  },
+  {
+   "letter": "y",
+   "person": "fsboard:e9e5",
+   "render": "i",
+   "source": "i"
+  },
+  {
+   "letter": "f",
+   "person": "fsboard:ca14",
+   "render": "f",
+   "source": "f"
+  },
+  {
+   "letter": "h",
+   "person": "fsboard:ca14",
+   "render": "h",
+   "source": "h"
+  },
+  {
+   "letter": "w",
+   "person": "fsboard:ca14",
+   "render": "w",
+   "source": "w"
+  },
+  {
+   "letter": "y",
+   "person": "fsboard:ca14",
+   "render": "y",
+   "source": "y"
+  },
+  {
+   "letter": "b",
+   "person": "fsboard:e9e5",
+   "render": "u",
+   "source": ""
+  },
+  {
+   "letter": "k",
+   "person": "fsboard:e9e5",
+   "render": "n",
+   "source": "k"
+  },
+  {
+   "letter": "p",
+   "person": "fsboard:e9e5",
+   "render": "g",
+   "source": "g"
+  },
+  {
+   "letter": "u",
+   "person": "fsboard:e9e5",
+   "render": "u",
+   "source": "u"
+  },
+  {
+   "letter": "v",
+   "person": "fsboard:e9e5",
+   "render": "i",
+   "source": "i"
+  },
+  {
+   "letter": "f",
+   "person": "fsboard:4c3d",
+   "render": "f",
+   "source": "f"
+  },
+  {
+   "letter": "h",
+   "person": "fsboard:4c3d",
+   "render": "h",
+   "source": "h"
+  },
+  {
+   "letter": "k",
+   "person": "fsboard:bf49",
+   "render": "nt",
+   "source": "k"
+  },
+  {
+   "letter": "b",
+   "person": "fsboard:e9e5",
+   "render": "b",
+   "source": "b"
+  },
+  {
+   "letter": "w",
+   "person": "fsboard:e9e5",
+   "render": "w",
+   "source": "w"
+  },
+  {
+   "letter": "x",
+   "person": "fsboard:e9e5",
+   "render": "",
+   "source": "x"
+  },
+  {
+   "letter": "b",
+   "person": "fsboard:e9e5",
+   "render": "b",
+   "source": "b"
+  },
+  {
+   "letter": "f",
+   "person": "fsboard:e9e5",
+   "render": "f",
+   "source": "f"
+  },
+  {
+   "letter": "p",
+   "person": "fsboard:e9e5",
+   "render": "g",
+   "source": "p"
+  },
+  {
+   "letter": "h",
+   "person": "fsboard:e9e5",
+   "render": "h",
+   "source": "h"
+  },
+  {
+   "letter": "j",
+   "person": "fsboard:e9e5",
+   "render": "i",
+   "source": "i"
+  },
+  {
+   "letter": "j",
+   "person": "fsboard:4c3d",
+   "render": "",
+   "source": "j"
+  },
+  {
+   "letter": "m",
+   "person": "fsboard:4c3d",
+   "render": "m",
+   "source": "m"
+  },
+  {
+   "letter": "y",
+   "person": "fsboard:4c3d",
+   "render": "y",
+   "source": "y"
+  },
+  {
+   "letter": "f",
+   "person": "fsboard:4c3d",
+   "render": "f",
+   "source": "f"
+  },
+  {
+   "letter": "m",
+   "person": "fsboard:4c3d",
+   "render": "m",
+   "source": "m"
+  },
+  {
+   "letter": "y",
+   "person": "fsboard:4c3d",
+   "render": "y",
+   "source": "y"
+  },
+  {
+   "letter": "j",
+   "person": "fsboard:e9e5",
+   "render": "j",
+   "source": "j"
+  },
+  {
+   "letter": "w",
+   "person": "fsboard:e9e5",
+   "render": "w",
+   "source": "w"
+  },
+  {
+   "letter": "f",
+   "person": "fsboard:4c3d",
+   "render": "f",
+   "source": "f"
+  },
+  {
+   "letter": "z",
+   "person": "fsboard:4c3d",
+   "render": "z",
+   "source": "z"
+  },
+  {
+   "letter": "m",
+   "person": "fsboard:4c3d",
+   "render": "m",
+   "source": "m"
+  },
+  {
+   "letter": "p",
+   "person": "fsboard:4c3d",
+   "render": "u",
+   "source": "r"
+  },
+  {
+   "letter": "y",
+   "person": "fsboard:4c3d",
+   "render": "y",
+   "source": "y"
+  },
+  {
+   "letter": "k",
+   "person": "fsboard:e9e5",
+   "render": "ck",
+   "source": "ck"
+  },
+  {
+   "letter": "m",
+   "person": "fsboard:e9e5",
+   "render": "n",
+   "source": "m"
+  },
+  {
+   "letter": "m",
+   "person": "fsboard:e9e5",
+   "render": "n",
+   "source": "m"
+  },
+  {
+   "letter": "u",
+   "person": "fsboard:e9e5",
+   "render": "u",
+   "source": "u"
+  },
+  {
+   "letter": "h",
+   "person": "fsboard:4c3d",
+   "render": "h",
+   "source": "h"
+  },
+  {
+   "letter": "j",
+   "person": "fsboard:ca14",
+   "render": "j",
+   "source": "j"
+  },
+  {
+   "letter": "u",
+   "person": "fsboard:ca14",
+   "render": "u",
+   "source": "u"
+  },
+  {
+   "letter": "f",
+   "person": "fsboard:e9e5",
+   "render": "f",
+   "source": "f"
+  },
+  {
+   "letter": "k",
+   "person": "fsboard:e9e5",
+   "render": "t",
+   "source": "k"
+  },
+  {
+   "letter": "p",
+   "person": "fsboard:e9e5",
+   "render": "g",
+   "source": "g"
+  },
+  {
+   "letter": "u",
+   "person": "fsboard:e9e5",
+   "render": "u",
+   "source": "u"
+  }
+ ],
+ "per_letter": {
+  "B": {
+   "crops": 12,
+   "persons": 4,
+   "render_correct": 11,
+   "source_correct": 11
+  },
+  "F": {
+   "crops": 12,
+   "persons": 5,
+   "render_correct": 11,
+   "source_correct": 11
+  },
+  "G": {
+   "crops": 7,
+   "persons": 4,
+   "render_correct": 6,
+   "source_correct": 6
+  },
+  "H": {
+   "crops": 12,
+   "persons": 7,
+   "render_correct": 9,
+   "source_correct": 9
+  },
+  "J": {
+   "crops": 7,
+   "persons": 3,
+   "render_correct": 4,
+   "source_correct": 6
+  },
+  "K": {
+   "crops": 18,
+   "persons": 7,
+   "render_correct": 8,
+   "source_correct": 14
+  },
+  "M": {
+   "crops": 22,
+   "persons": 5,
+   "render_correct": 13,
+   "source_correct": 19
+  },
+  "P": {
+   "crops": 9,
+   "persons": 3,
+   "render_correct": 2,
+   "source_correct": 4
+  },
+  "Q": {
+   "crops": 0,
+   "persons": 0,
+   "render_correct": 0,
+   "source_correct": 0
+  },
+  "U": {
+   "crops": 13,
+   "persons": 5,
+   "render_correct": 6,
+   "source_correct": 10
+  },
+  "V": {
+   "crops": 8,
+   "persons": 2,
+   "render_correct": 6,
+   "source_correct": 5
+  },
+  "W": {
+   "crops": 10,
+   "persons": 5,
+   "render_correct": 9,
+   "source_correct": 10
+  },
+  "X": {
+   "crops": 3,
+   "persons": 2,
+   "render_correct": 0,
+   "source_correct": 3
+  },
+  "Y": {
+   "crops": 20,
+   "persons": 5,
+   "render_correct": 15,
+   "source_correct": 19
+  },
+  "Z": {
+   "crops": 5,
+   "persons": 2,
+   "render_correct": 4,
+   "source_correct": 4
+  }
+ },
+ "prereg": "reports/fingerspelling_v3r_gaps.md",
+ "render_memory": {
+  "mean_seconds": 74.3,
+  "peak_child_gb": 0.91,
+  "peak_worker_gb": 1.21
+ },
+ "rule": {
+  "margins": [
+   3,
+   10
+  ],
+  "min_accuracy": 0.7,
+  "min_crops": 8,
+  "min_letters": 3,
+  "min_presence": 0.85,
+  "misread_cer": 0.2,
+  "seconds": [
+   1.5,
+   8.0
+  ]
+ },
+ "skipped": {
+  "no_hand": 2
+ },
+ "targeted": [
+  "B",
+  "F",
+  "G",
+  "H",
+  "J",
+  "K",
+  "M",
+  "P",
+  "Q",
+  "U",
+  "V",
+  "W",
+  "X",
+  "Y",
+  "Z"
+ ]
+}

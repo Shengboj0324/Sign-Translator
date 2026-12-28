@@ -1,0 +1,419 @@
+{
+ "source": "GI-R (2035c4b) + GI-R2 (reports/fingerspelling_v3r_gi_r2.json)",
+ "rule": {
+  "min_crops": 8,
+  "min_accuracy": 0.7,
+  "misread_cer": 0.2,
+  "margins": [
+   3,
+   10
+  ],
+  "min_presence": 0.85,
+  "min_letters": 3,
+  "seconds": [
+   1.5,
+   8.0
+  ]
+ },
+ "graded_letters": "ABCFGHILNSTVWYZ",
+ "letters": {
+  "A": {
+   "graded": true,
+   "crops": 15,
+   "render_correct": 15,
+   "accuracy": 1.0,
+   "gi_r": {
+    "crops": 15,
+    "source_correct": 14,
+    "render_correct": 15
+   },
+   "gi_r2": {
+    "crops": 0,
+    "render_correct": 0
+   },
+   "reason": null
+  },
+  "B": {
+   "graded": true,
+   "crops": 19,
+   "render_correct": 17,
+   "accuracy": 0.8947368421052632,
+   "gi_r": {
+    "crops": 7,
+    "source_correct": 6,
+    "render_correct": 6
+   },
+   "gi_r2": {
+    "crops": 12,
+    "source_correct": 11,
+    "render_correct": 11,
+    "persons": 4
+   },
+   "reason": null
+  },
+  "C": {
+   "graded": true,
+   "crops": 11,
+   "render_correct": 9,
+   "accuracy": 0.8181818181818182,
+   "gi_r": {
+    "crops": 11,
+    "source_correct": 11,
+    "render_correct": 9
+   },
+   "gi_r2": {
+    "crops": 0,
+    "render_correct": 0
+   },
+   "reason": null
+  },
+  "D": {
+   "graded": false,
+   "reason": "NO GRADE (render path, GI-R)"
+  },
+  "E": {
+   "graded": false,
+   "reason": "NO GRADE (render path, GI-R)"
+  },
+  "F": {
+   "graded": true,
+   "crops": 15,
+   "render_correct": 14,
+   "accuracy": 0.9333333333333333,
+   "gi_r": {
+    "crops": 3,
+    "source_correct": 3,
+    "render_correct": 3
+   },
+   "gi_r2": {
+    "crops": 12,
+    "source_correct": 11,
+    "render_correct": 11,
+    "persons": 5
+   },
+   "reason": null
+  },
+  "G": {
+   "graded": true,
+   "crops": 14,
+   "render_correct": 13,
+   "accuracy": 0.9285714285714286,
+   "gi_r": {
+    "crops": 7,
+    "source_correct": 7,
+    "render_correct": 7
+   },
+   "gi_r2": {
+    "crops": 7,
+    "source_correct": 6,
+    "render_correct": 6,
+    "persons": 4
+   },
+   "reason": null
+  },
+  "H": {
+   "graded": true,
+   "crops": 16,
+   "render_correct": 12,
+   "accuracy": 0.75,
+   "gi_r": {
+    "crops": 4,
+    "source_correct": 4,
+    "render_correct": 3
+   },
+   "gi_r2": {
+    "crops": 12,
+    "source_correct": 9,
+    "render_correct": 9,
+    "persons": 7
+   },
+   "reason": null
+  },
+  "I": {
+   "graded": true,
+   "crops": 9,
+   "render_correct": 7,
+   "accuracy": 0.7777777777777778,
+   "gi_r": {
+    "crops": 9,
+    "source_correct": 8,
+    "render_correct": 7
+   },
+   "gi_r2": {
+    "crops": 0,
+    "render_correct": 0
+   },
+   "reason": null
+  },
+  "J": {
+   "graded": false,
+   "crops": 9,
+   "render_correct": 6,
+   "accuracy": 0.6666666666666666,
+   "gi_r": {
+    "crops": 2,
+    "source_correct": 2,
+    "render_correct": 2
+   },
+   "gi_r2": {
+    "crops": 7,
+    "source_correct": 6,
+    "render_correct": 4,
+    "persons": 3
+   },
+   "reason": "NO GRADE (render-path evidence insufficient)"
+  },
+  "K": {
+   "graded": false,
+   "crops": 21,
+   "render_correct": 10,
+   "accuracy": 0.47619047619047616,
+   "gi_r": {
+    "crops": 3,
+    "source_correct": 3,
+    "render_correct": 2
+   },
+   "gi_r2": {
+    "crops": 18,
+    "source_correct": 14,
+    "render_correct": 8,
+    "persons": 7
+   },
+   "reason": "NO GRADE (render-path evidence insufficient)"
+  },
+  "L": {
+   "graded": true,
+   "crops": 13,
+   "render_correct": 13,
+   "accuracy": 1.0,
+   "gi_r": {
+    "crops": 13,
+    "source_correct": 13,
+    "render_correct": 13
+   },
+   "gi_r2": {
+    "crops": 0,
+    "render_correct": 0
+   },
+   "reason": null
+  },
+  "M": {
+   "graded": false,
+   "crops": 29,
+   "render_correct": 19,
+   "accuracy": 0.6551724137931034,
+   "gi_r": {
+    "crops": 7,
+    "source_correct": 7,
+    "render_correct": 6
+   },
+   "gi_r2": {
+    "crops": 22,
+    "source_correct": 19,
+    "render_correct": 13,
+    "persons": 5
+   },
+   "reason": "NO GRADE (render-path evidence insufficient)"
+  },
+  "N": {
+   "graded": true,
+   "crops": 13,
+   "render_correct": 12,
+   "accuracy": 0.9230769230769231,
+   "gi_r": {
+    "crops": 13,
+    "source_correct": 13,
+    "render_correct": 12
+   },
+   "gi_r2": {
+    "crops": 0,
+    "render_correct": 0
+   },
+   "reason": null
+  },
+  "O": {
+   "graded": false,
+   "reason": "NO GRADE (render path, GI-R)"
+  },
+  "P": {
+   "graded": false,
+   "crops": 14,
+   "render_correct": 6,
+   "accuracy": 0.42857142857142855,
+   "gi_r": {
+    "crops": 5,
+    "source_correct": 5,
+    "render_correct": 4
+   },
+   "gi_r2": {
+    "crops": 9,
+    "source_correct": 4,
+    "render_correct": 2,
+    "persons": 3
+   },
+   "reason": "NO GRADE (render-path evidence insufficient)"
+  },
+  "Q": {
+   "graded": false,
+   "crops": 0,
+   "render_correct": 0,
+   "accuracy": null,
+   "gi_r": {
+    "crops": 0,
+    "source_correct": 0,
+    "render_correct": 0
+   },
+   "gi_r2": {
+    "crops": 0,
+    "source_correct": 0,
+    "render_correct": 0,
+    "persons": 0
+   },
+   "reason": "NO GRADE (render-path evidence insufficient)"
+  },
+  "R": {
+   "graded": false,
+   "reason": "NO GRADE (render path, GI-R)"
+  },
+  "S": {
+   "graded": true,
+   "crops": 14,
+   "render_correct": 12,
+   "accuracy": 0.8571428571428571,
+   "gi_r": {
+    "crops": 14,
+    "source_correct": 14,
+    "render_correct": 12
+   },
+   "gi_r2": {
+    "crops": 0,
+    "render_correct": 0
+   },
+   "reason": null
+  },
+  "T": {
+   "graded": true,
+   "crops": 16,
+   "render_correct": 15,
+   "accuracy": 0.9375,
+   "gi_r": {
+    "crops": 16,
+    "source_correct": 16,
+    "render_correct": 15
+   },
+   "gi_r2": {
+    "crops": 0,
+    "render_correct": 0
+   },
+   "reason": null
+  },
+  "U": {
+   "graded": false,
+   "crops": 16,
+   "render_correct": 9,
+   "accuracy": 0.5625,
+   "gi_r": {
+    "crops": 3,
+    "source_correct": 2,
+    "render_correct": 3
+   },
+   "gi_r2": {
+    "crops": 13,
+    "source_correct": 10,
+    "render_correct": 6,
+    "persons": 5
+   },
+   "reason": "NO GRADE (render-path evidence insufficient)"
+  },
+  "V": {
+   "graded": true,
+   "crops": 10,
+   "render_correct": 8,
+   "accuracy": 0.8,
+   "gi_r": {
+    "crops": 2,
+    "source_correct": 2,
+    "render_correct": 2
+   },
+   "gi_r2": {
+    "crops": 8,
+    "source_correct": 5,
+    "render_correct": 6,
+    "persons": 2
+   },
+   "reason": null
+  },
+  "W": {
+   "graded": true,
+   "crops": 17,
+   "render_correct": 16,
+   "accuracy": 0.9411764705882353,
+   "gi_r": {
+    "crops": 7,
+    "source_correct": 7,
+    "render_correct": 7
+   },
+   "gi_r2": {
+    "crops": 10,
+    "source_correct": 10,
+    "render_correct": 9,
+    "persons": 5
+   },
+   "reason": null
+  },
+  "X": {
+   "graded": false,
+   "crops": 5,
+   "render_correct": 0,
+   "accuracy": 0.0,
+   "gi_r": {
+    "crops": 2,
+    "source_correct": 2,
+    "render_correct": 0
+   },
+   "gi_r2": {
+    "crops": 3,
+    "source_correct": 3,
+    "render_correct": 0,
+    "persons": 2
+   },
+   "reason": "NO GRADE (render-path evidence insufficient)"
+  },
+  "Y": {
+   "graded": true,
+   "crops": 25,
+   "render_correct": 20,
+   "accuracy": 0.8,
+   "gi_r": {
+    "crops": 5,
+    "source_correct": 4,
+    "render_correct": 5
+   },
+   "gi_r2": {
+    "crops": 20,
+    "source_correct": 19,
+    "render_correct": 15,
+    "persons": 5
+   },
+   "reason": null
+  },
+  "Z": {
+   "graded": true,
+   "crops": 8,
+   "render_correct": 7,
+   "accuracy": 0.875,
+   "gi_r": {
+    "crops": 3,
+    "source_correct": 3,
+    "render_correct": 3
+   },
+   "gi_r2": {
+    "crops": 5,
+    "source_correct": 4,
+    "render_correct": 4,
+    "persons": 2
+   },
+   "reason": null
+  }
+ }
+}
