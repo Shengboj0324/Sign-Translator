@@ -2,13 +2,16 @@
 
 *This is a draft of a section for the README. It is not yet part of the README.*
 
-> **RC0 (2026-12-25) is the official configuration + finger filter + timed vocabulary fixes + timing floor and cap +
-> meaning guard.** The vocabulary fixes sign *n't* as NOT, digits as number signs and 17 gate-admitted words, and each
+> **RC0 (2026-12-26) is the official configuration + finger filter + timed vocabulary fixes + timing floor and cap +
+> modality mapping + meaning guard.** The vocabulary fixes sign *n't* as NOT, digits as number signs and 17 gate-admitted words, and each
 > added sign gets its own time. On 800 fresh sentences an automatic reader found the timed fixes non-inferior to the
 > official form, and better, with wrists no faster. The timing floor and cap then limits that added time to 1.75 times the
 > official length and keeps each sign at least about a third of its own length; on 800 more fresh sentences the same
-> reader found it non-inferior, not better (it scores the slower signs slightly lower). No Deaf reader has evaluated
-> either. The meaning guard flags what is still lost instead of hiding it.
+> reader found it non-inferior, not better (it scores the slower signs slightly lower). The modality mapping then signs
+> modals the plan used to drop (FUTURE, MUST, MAYBE, SHOULD, and CANNOT for *can't* meaning inability); on 800 more fresh
+> sentences the reader found it non-inferior (+0.0047, lower bound +0.0021; the lower bound is also above zero, but the
+> rule counts superiority as report only), and most of that gain comes from the blank reference, not from the output. No Deaf reader has evaluated any of them. The meaning guard flags what is
+> still lost instead of hiding it.
 
 ## Try it: English to an avatar video
 
@@ -25,20 +28,22 @@ nice python scripts/rc_translate.py "I don't have any money." --out money.mp4   
 nice python scripts/rc_translate.py "I don't have any money." --config rc0-official --meaning-guard --out official.mp4
 ```
 
-RC0 runs only because the two declared reads that adopted it left stored verdicts, which the code checks (by their
-pinned SHA-256) on every run. If the timing floor and cap's check failed, `--config rc0` would print why and fall back to
-the timed fixes without it (`rc0-candidate-v2`); if the timed fixes' check failed too, to the official form with the
-meaning guard. `--require-switch` makes it exit instead. `--config rc0-official` always runs the official form.
+RC0 runs only because the three declared reads that adopted it left stored verdicts, which the code checks (by their
+pinned SHA-256) on every run. If the modality mapping's check failed, `--config rc0` would print why and fall back to RC0
+without it (`rc0-candidate-v3`); if the timing floor and cap's check failed too, to the timed fixes alone
+(`rc0-candidate-v2`); if the timed fixes' check failed as well, to the official form with the meaning guard.
+`--require-switch` makes it exit instead. `--config rc0-official` always runs the official form.
 
 After the record's path, each run prints the output and its meaning summary on one line:
 
 ```
 money.json
-money.mp4	meaning: COMPLETE	form: rc0-candidate-v3
+money.mp4	meaning: COMPLETE	form: rc0-candidate-v4
 ```
 
-The last field names the form that ran: `rc0-candidate-v3` (RC0), `rc0-official`, `rc0-candidate-v2 (FALLBACK: <reason>)`
-when the timing floor and cap's check failed, or `official (FALLBACK: <reason>)` when the timed fixes' check failed too;
+The last field names the form that ran: `rc0-candidate-v4` (RC0), `rc0-official`, `rc0-candidate-v3 (FALLBACK: <reason>)`
+when the modality mapping's check failed, `rc0-candidate-v2 (FALLBACK: <reason>)` when the timing floor and cap's check
+failed too, or `official (FALLBACK: <reason>)` when the timed fixes' check failed as well;
 the record holds the same in `form`. `--from-state` re-renders a stored state without reading
 the store or the check (`form: stored state re-rendered (official avatar settings)`).
 
@@ -52,7 +57,8 @@ The command writes:
 - `money.json`: the record, with:
   - the sentence and which words were signed or dropped;
   - the meaning guard's verdict and the missing items, with the full trace in `money.meaning_trace.json`;
-  - the official, the timed and the floored-and-capped frame counts, each sign's core and its floor;
+  - the official and the floored-and-capped frame counts, each sign's core and its floor, and the modals the mapping
+    signed beside the words and frames RC0 would have without it;
   - each word's source;
   - the frame plan and the predicted length;
   - the configuration and its SHA-256;
@@ -104,6 +110,21 @@ python scripts/rc_translate.py verify --count 260                        # rebui
   1.9), with the cap alone neutral (+0.0005). The cost comes from the floor: the reader scores slower signs lower (the
   floor alone −0.017 on the 459 sentences the rule changes). These are automatic reader scores, not comprehension or
   naturalness.
+- **Why RC0 adds the modality mapping (2026-12-26).** RC0 dropped most modals: *have to* is all stop words, and *will*,
+  *may* and *might* are not in the vocabulary, so "We will have to wait" lost both, and "She can't come" was signed SHE
+  NOT COME, which reads "she does not come". The mapping signs them with vocabulary signs the recognition gates passed:
+  FUTURE, MUST, MAYBE, SHOULD, and CANNOT for *can't* or *couldn't* meaning inability (never for "It can't be true",
+  "can't help" or "Can't you see?"). On 800 more fresh OpenASL sentences × 32 word draws, a declared read compared it with
+  RC0 without it: likelihood margin over blank **+0.0047** (95% lower bound +0.0021: non-inferior; the lower bound is also
+  above zero, but the read's rule counts superiority as report only, deciding nothing), BLEU −0.0019,
+  sentence-specific margin +0.0026, word spotting +0.0008, every guard passed. **Most of the gain is the blank
+  reference's:** the output's own likelihood moved +0.0010 (not significant) and the blank's fell by 0.0037; on the 899
+  sentences the mapping changes, the margin rose by +0.041 (lower bound +0.030) while the output's own likelihood fell
+  slightly (−0.0070, not significant), because the added signs make those sentences longer. On those sentences the
+  meaning guard finds 9 modals missing instead of 314 (critical items not missing: 63% → 81%), a text-only count that
+  follows from the mapping. The clock-time mapping and fingerspelled names were read beside it, report only, and are not
+  in RC0. These are automatic reader scores, not comprehension: **no Deaf reviewer has evaluated the mapping**, and no
+  fluent signer has confirmed that the mapped signs read as intended.
 - **Why the untimed fixes were not shipped (2026-12-23).** On 359 fresh FLORES-200 dev sentences × 32 word draws, the stacked
   form (official + finger filter + vocabulary fixes) raised the likelihood margin over blank by **+0.0068** (95% lower
   bound +0.0024, above 0; official +0.047 [0.022, 0.072], stacked +0.054 [0.029, 0.079]) and BLEU by +0.063 (lower
@@ -122,20 +143,24 @@ python scripts/rc_translate.py verify --count 260                        # rebui
   form and the meaning guard (with a labelled, unevaluated face-and-head illustration), and the same ten rendered with
   RC0, paired with the official renders, are in [`docs/RC0_DEMO.md`](RC0_DEMO.md), with a re-render of the same ten
   (plus "tree" and "Here's another one.", a How2Sign training caption used only to illustrate length) after the timing
-  floor and cap. On those ten, the meaning guard marks 4 of RC0's
-  outputs incomplete (6 with its version 2), against 6 for the official form; the floor and cap changes lengths, not
-  words, so these verdicts are unchanged.
+  floor and cap, and the same ten again with the modality mapping (demo v4). On those ten, the meaning guard now marks 2
+  of RC0's outputs incomplete and 1 uncertain (4 and 1 with its version 2), against 4 (6) before the mapping and 6 for the
+  official form: "She can't come to the party tonight." is signed SHE CANNOT COME PARTY TONIGHT and is complete, and "We
+  will have to wait for an hour." is signed WE FUTURE MUST WAIT FOR HOUR, uncertain because no signer has confirmed the
+  mapped signs.
 
 ### Limits
 
 - **English word order, not ASL grammar.** About half of the score's margin over blank comes from English order alone.
 - **Lost words.** The vocabulary covers 57.7% of content words on the development set. Pronouns and names are usually
   dropped, and **names are not fingerspelled** (the recognition gate refused spelling). Units such as *o'clock* can be
-  lost; the meaning guard reports them.
+  lost, and clock times are not mapped (a clock-time mapping was read beside the modality mapping, report only); the
+  meaning guard reports them.
 - **Negation and modality.** RC0 signs the negation of *n't* contractions as NOT; nobody has checked that signers read
   it as intended. The fix has no scope: "Why don't you sit down?" is signed WHY NOT SIT DOWN, which the meaning guard
-  labels incomplete. Modality (*have to*, *will*, *could*, *may*, *might*) is missing in about 60% of modal uses on
-  training text; a modality mapping is not included. The guard labels such outputs incomplete; it does not repair them.
+  labels incomplete. Modality is mapped to FUTURE, MUST, MAYBE, SHOULD and CANNOT where the vocabulary allows; *would*,
+  *had better* and *could* meaning past ability stay unsigned, and *couldn't* as CANNOT loses its past sense. Nobody has
+  checked that signers read the mapped signs as intended; the guard counts them as uncertain, not as signed.
 - **What the meaning guard's default version does not check:** question marking and names. On the demos it marks a
   yes/no question left unmarked and a dropped city name COMPLETE; `--meaning-guard v2` (opt-in until reviewed) flags
   both. These are verdicts on ten demo sentences, not a measurement.
@@ -153,12 +178,13 @@ python scripts/rc_translate.py verify --count 260                        # rebui
 
 ### Configuration
 
-The default is RC0, `configs/rc0/candidate_v3.json` (`--config rc0`, also `--config rc0-candidate-v3`): the official
-form, every pin unchanged, plus the finger filter, the timed vocabulary fixes, the timing floor and cap and the meaning
-guard. It switches on only with both verdicts pinned in the code, the timed vocabulary read's and the timing floor and cap
-read's, read from the project's store on every run; otherwise it falls back, visibly, to `configs/rc0/candidate_v2.json`
-(`--config rc0-candidate-v2`: the same without the floor and cap, RC0 until 2026-12-25) or to the official form with the
-meaning guard. The official configuration is `configs/rc0/official.json`
+The default is RC0, `configs/rc0/candidate_v4.json` (`--config rc0`, also `--config rc0-candidate-v4`): the official
+form, every pin unchanged, plus the finger filter, the timed vocabulary fixes, the timing floor and cap, the modality
+mapping with its CANNOT fallback and the meaning guard. It switches on only with the three verdicts pinned in the code,
+the timed vocabulary read's, the timing floor and cap read's and the meaning pack read's, read from the project's store on
+every run; otherwise it falls back, visibly, to `configs/rc0/candidate_v3.json` (`--config rc0-candidate-v3`: the same
+without the modality mapping, RC0 until 2026-12-26), to `configs/rc0/candidate_v2.json` (`--config rc0-candidate-v2`:
+also without the floor and cap, RC0 until 2026-12-25) or to the official form with the meaning guard. The official configuration is `configs/rc0/official.json`
 (`--config rc0-official`). The earlier stacked candidate, `configs/rc0/candidate_v1.json` (`--config rc0-candidate`:
 untimed fixes and the NMM layer), was not adopted and falls back to the official form. Slower-wrist forms, which their
 declared read did not adopt, are in `configs/rc0/candidates/`. They run only with `--allow-candidate`, and the record

@@ -1,0 +1,4060 @@
+{
+ "checked_sentences": 1631,
+ "code_digest": "3d081aeb7b8290e024b1916309b2d29f16d147ee7f9646772a00af05690ddf86",
+ "concept_map_sha256": "15e91012809eb3cb283424a09c89d414a66170a49ea1c1fccf858a5bf3bc823d",
+ "concept_words": 934,
+ "coverage": {
+  "changed": {
+   "R+P": {
+    "share": 0.5667,
+    "signed": 4038
+   },
+   "R+P+L (any)": {
+    "changed_share": 0.438,
+    "concept_rows": 424,
+    "dropped_closed_share": 0.1678,
+    "gain_points": 7.27,
+    "irregular_rows": 94,
+    "sentences_changed": 364,
+    "share": 0.6394,
+    "signed": 4556,
+    "signs_added_per_changed": 1.423
+   },
+   "R+P+L (fix)": {
+    "changed_share": 0.2154,
+    "concept_rows": 182,
+    "dropped_closed_share": 0.0687,
+    "gain_points": 2.98,
+    "irregular_rows": 30,
+    "sentences_changed": 179,
+    "share": 0.5965,
+    "signed": 4250,
+    "signs_added_per_changed": 1.184
+   },
+   "content_tokens": 7125,
+   "sentences": 831
+  },
+  "how2sign c02/c04 train": {
+   "R+P": {
+    "share": 0.6373,
+    "signed": 90439
+   },
+   "R+P+L (any)": {
+    "changed_share": 0.28,
+    "concept_rows": 5188,
+    "dropped_closed_share": 0.1296,
+    "gain_points": 4.7,
+    "irregular_rows": 1484,
+    "sentences_changed": 5023,
+    "share": 0.6844,
+    "signed": 97111,
+    "signs_added_per_changed": 1.328
+   },
+   "R+P+L (fix)": {
+    "changed_share": 0.1766,
+    "concept_rows": 2824,
+    "dropped_closed_share": 0.074,
+    "gain_points": 2.68,
+    "irregular_rows": 986,
+    "sentences_changed": 3168,
+    "share": 0.6642,
+    "signed": 94249,
+    "signs_added_per_changed": 1.203
+   },
+   "content_tokens": 141901,
+   "sentences": 17938
+  },
+  "natural": {
+   "R+P": {
+    "share": 0.5306,
+    "signed": 3296
+   },
+   "R+P+L (any)": {
+    "changed_share": 0.445,
+    "concept_rows": 405,
+    "dropped_closed_share": 0.1814,
+    "gain_points": 8.52,
+    "irregular_rows": 124,
+    "sentences_changed": 356,
+    "share": 0.6157,
+    "signed": 3825,
+    "signs_added_per_changed": 1.486
+   },
+   "R+P+L (fix)": {
+    "changed_share": 0.24,
+    "concept_rows": 165,
+    "dropped_closed_share": 0.0799,
+    "gain_points": 3.75,
+    "irregular_rows": 68,
+    "sentences_changed": 192,
+    "share": 0.5681,
+    "signed": 3529,
+    "signs_added_per_changed": 1.214
+   },
+   "content_tokens": 6212,
+   "sentences": 800
+  }
+ },
+ "inputs": {
+  "asl.ecv": {
+   "key": "acquisition/2026-10-17-v1/asl-signbank/ecv-snapshot-2026-10-18T040017Z/asl.ecv",
+   "pinned": true,
+   "sha256": "7f51c84d6e45029bf4464bceff3f4e53504d253746e8c350af4af9f650eb1044"
+  },
+  "asllex.csv": {
+   "key": "acquisition/2026-10-17-v1/asl-lex-2.0/signdata.csv",
+   "pinned": true,
+   "sha256": "080ecc3de4b307a04dd9b2c2583c22bc623a5c731ab869d6e3905d4a3540fbd3"
+  },
+  "gate1.json": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/vocab-gate/gate.json",
+   "pinned": true,
+   "sha256": "cbbde6092a8b73ca2d135acd61cecb274f06f1bcc75b9959962ec7e351c0790d"
+  },
+  "gate2.json": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/vocab-gate-v2/gate.json",
+   "pinned": true,
+   "sha256": "d607ff8d572000b40988e6ac3bd65d4ebd25b771a66e6ec9201f7718d4d3f35b"
+  },
+  "r10.json": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round10-mixed-v1/manifest.json",
+   "pinned": true,
+   "sha256": "ccfd10b8961e95523ac7938c84261c89f22c8ae786af961908fbeba21fa5647a"
+  },
+  "r14b.json": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round14b-mixed-v1/manifest.json",
+   "pinned": true,
+   "sha256": "710a3941dce4abf099a336705203a719f441c8cac5847b0e59ed7679d515eb7d"
+  },
+  "sb-lexicon.json": {
+   "key": "acquisition/2026-10-17-v1/derived/signbank-v1/lexicon.json",
+   "pinned": false,
+   "sha256": "e71615f50d6e60d054d16ba812c6df1e311f3e8073579f2d25f61dc95a14b116"
+  },
+  "semlex_metadata.csv": {
+   "key": "acquisition/2026-10-17-v1/sem-lex-mirror-v1/data/semlex_metadata.csv",
+   "pinned": false,
+   "sha256": "f4250b2877e738f028e4b9517922952a350ec8952e59d53ceabdd778938fc3c3"
+  },
+  "v2run.json": {
+   "key": "training-runs/sign-recognizer-v2/run.json",
+   "pinned": true,
+   "sha256": "0dfd334b50f5f2cadc0e2857387e29e5f6b2916d9d279886c19e16692ab9a952"
+  },
+  "wlasl.json": {
+   "key": "acquisition/2026-10-17-v1/wlasl-v0.3/WLASL_v0.3.json",
+   "pinned": false,
+   "sha256": "31ba5a5c421bdbff87494ee22ca6d4e276a8dfac44f43cc9a58b76ed1c4cd684"
+  }
+ },
+ "inventory": {
+  "changed": {
+   "categories": {
+    "L_irregular": {
+     "classes": {
+      "noun": 6,
+      "verb": 88
+     },
+     "lemmas": 25,
+     "mappings": [
+      [
+       "said>say",
+       41
+      ],
+      [
+       "knew>know",
+       6
+      ],
+      [
+       "told>tell",
+       5
+      ],
+      [
+       "found>find",
+       5
+      ],
+      [
+       "made>make",
+       4
+      ],
+      [
+       "given>give",
+       3
+      ],
+      [
+       "sent>send",
+       2
+      ],
+      [
+       "women>woman",
+       2
+      ],
+      [
+       "heard>hear",
+       2
+      ],
+      [
+       "held>hold",
+       2
+      ],
+      [
+       "met>meet",
+       2
+      ],
+      [
+       "thought>think",
+       2
+      ],
+      [
+       "gotten>get",
+       2
+      ],
+      [
+       "brought>bring",
+       2
+      ],
+      [
+       "feet>foot",
+       2
+      ],
+      [
+       "men>man",
+       1
+      ],
+      [
+       "wrote>write",
+       1
+      ],
+      [
+       "stole>steal",
+       1
+      ],
+      [
+       "shelves>shelf",
+       1
+      ],
+      [
+       "paid>pay",
+       1
+      ],
+      [
+       "got>get",
+       1
+      ],
+      [
+       "thrown>throw",
+       1
+      ],
+      [
+       "proven>prove",
+       1
+      ],
+      [
+       "lost>lose",
+       1
+      ],
+      [
+       "known>know",
+       1
+      ]
+     ],
+     "outside_fix_targets": 64,
+     "share_of_dropped": 0.0305,
+     "tokens": 94,
+     "top": [
+      [
+       "say",
+       41,
+       40
+      ],
+      [
+       "know",
+       7,
+       7
+      ],
+      [
+       "tell",
+       5,
+       5
+      ],
+      [
+       "found",
+       5,
+       5
+      ],
+      [
+       "make",
+       4,
+       4
+      ],
+      [
+       "get",
+       3,
+       3
+      ],
+      [
+       "give",
+       3,
+       3
+      ],
+      [
+       "send",
+       2,
+       2
+      ],
+      [
+       "woman",
+       2,
+       2
+      ],
+      [
+       "hear",
+       2,
+       2
+      ],
+      [
+       "hold",
+       2,
+       2
+      ],
+      [
+       "meet",
+       2,
+       2
+      ],
+      [
+       "think",
+       2,
+       2
+      ],
+      [
+       "bring",
+       2,
+       2
+      ],
+      [
+       "foot",
+       2,
+       2
+      ],
+      [
+       "men",
+       1,
+       1
+      ],
+      [
+       "write",
+       1,
+       1
+      ],
+      [
+       "steal",
+       1,
+       1
+      ],
+      [
+       "shelf",
+       1,
+       1
+      ],
+      [
+       "pay",
+       1,
+       1
+      ],
+      [
+       "throw",
+       1,
+       1
+      ],
+      [
+       "prove",
+       1,
+       1
+      ],
+      [
+       "lose",
+       1,
+       1
+      ],
+      [
+       "teach",
+       1,
+       1
+      ],
+      [
+       "spend",
+       1,
+       1
+      ]
+     ]
+    },
+    "i_gate_rejected": {
+     "classes": {
+      "adj": 63,
+      "adv": 1,
+      "noun": 176,
+      "number": 1,
+      "other": 1,
+      "verb": 103
+     },
+     "failed_checks": {
+      "G1_v3d_reliability": 8,
+      "G1_v3d_reliability + G2_chosen_recognised": 66,
+      "G1_v3d_reliability + G2_chosen_recognised + G4_draw_agreement": 161,
+      "G1_v3d_reliability + G4_draw_agreement": 36,
+      "G4_draw_agreement": 74
+     },
+     "lemmas": 86,
+     "share_of_dropped": 0.1118,
+     "tokens": 345,
+     "top": [
+      [
+       "share",
+       29,
+       29
+      ],
+      [
+       "need",
+       26,
+       23
+      ],
+      [
+       "interpreter",
+       25,
+       23
+      ],
+      [
+       "different",
+       24,
+       21
+      ],
+      [
+       "sure",
+       14,
+       14
+      ],
+      [
+       "way",
+       14,
+       13
+      ],
+      [
+       "process",
+       12,
+       12
+      ],
+      [
+       "month",
+       10,
+       9
+      ],
+      [
+       "event",
+       9,
+       9
+      ],
+      [
+       "access",
+       9,
+       9
+      ],
+      [
+       "business",
+       9,
+       7
+      ],
+      [
+       "impact",
+       7,
+       7
+      ],
+      [
+       "end",
+       7,
+       7
+      ],
+      [
+       "ways",
+       6,
+       6
+      ],
+      [
+       "staff",
+       5,
+       4
+      ],
+      [
+       "network",
+       5,
+       5
+      ],
+      [
+       "own",
+       5,
+       5
+      ],
+      [
+       "press",
+       5,
+       5
+      ],
+      [
+       "public",
+       5,
+       5
+      ],
+      [
+       "download",
+       4,
+       4
+      ],
+      [
+       "assign",
+       4,
+       4
+      ],
+      [
+       "space",
+       4,
+       4
+      ],
+      [
+       "reach",
+       4,
+       4
+      ],
+      [
+       "bank",
+       4,
+       3
+      ],
+      [
+       "document",
+       4,
+       4
+      ]
+     ]
+    },
+    "ii_generator_ungated": {
+     "classes": {
+      "adj": 31,
+      "adv": 10,
+      "noun": 184,
+      "other": 11,
+      "verb": 156
+     },
+     "lemmas": 153,
+     "share_of_dropped": 0.127,
+     "tokens": 392,
+     "top": [
+      [
+       "video",
+       28,
+       28
+      ],
+      [
+       "mean",
+       19,
+       19
+      ],
+      [
+       "company",
+       12,
+       11
+      ],
+      [
+       "call",
+       12,
+       11
+      ],
+      [
+       "issue",
+       12,
+       12
+      ],
+      [
+       "update",
+       10,
+       10
+      ],
+      [
+       "set",
+       8,
+       8
+      ],
+      [
+       "believe",
+       8,
+       8
+      ],
+      [
+       "realize",
+       7,
+       7
+      ],
+      [
+       "forward",
+       7,
+       7
+      ],
+      [
+       "present",
+       6,
+       6
+      ],
+      [
+       "food",
+       6,
+       4
+      ],
+      [
+       "gather",
+       6,
+       6
+      ],
+      [
+       "details",
+       6,
+       5
+      ],
+      [
+       "coronavirus",
+       6,
+       6
+      ],
+      [
+       "application",
+       5,
+       5
+      ],
+      [
+       "base",
+       5,
+       5
+      ],
+      [
+       "recognize",
+       5,
+       5
+      ],
+      [
+       "trump",
+       5,
+       5
+      ],
+      [
+       "disability",
+       5,
+       3
+      ],
+      [
+       "remote",
+       5,
+       5
+      ],
+      [
+       "long",
+       5,
+       5
+      ],
+      [
+       "app",
+       4,
+       4
+      ],
+      [
+       "partner",
+       4,
+       4
+      ],
+      [
+       "bill",
+       4,
+       3
+      ]
+     ]
+    },
+    "iii_lexical_only": {
+     "classes": {
+      "adj": 64,
+      "adv": 8,
+      "noun": 164,
+      "number": 2,
+      "other": 3,
+      "verb": 115
+     },
+     "lemmas": 163,
+     "share_of_dropped": 0.1153,
+     "sources": {
+      "asl-citizen": 38,
+      "asl-lex-2.0": 38,
+      "asl-signbank-ecv": 160,
+      "asllrp-sign-bank": 28,
+      "sem-lex": 256,
+      "wlasl": 137
+     },
+     "tokens": 356,
+     "top": [
+      [
+       "able",
+       20,
+       20
+      ],
+      [
+       "involve",
+       14,
+       14
+      ],
+      [
+       "bill",
+       12,
+       11
+      ],
+      [
+       "trial",
+       11,
+       11
+      ],
+      [
+       "post",
+       10,
+       10
+      ],
+      [
+       "education",
+       10,
+       10
+      ],
+      [
+       "advocate",
+       9,
+       9
+      ],
+      [
+       "representative",
+       7,
+       6
+      ],
+      [
+       "wear",
+       6,
+       6
+      ],
+      [
+       "nad",
+       6,
+       6
+      ],
+      [
+       "gain",
+       5,
+       4
+      ],
+      [
+       "remain",
+       5,
+       5
+      ],
+      [
+       "several",
+       5,
+       4
+      ],
+      [
+       "relay",
+       5,
+       4
+      ],
+      [
+       "determine",
+       5,
+       5
+      ],
+      [
+       "delegate",
+       5,
+       5
+      ],
+      [
+       "official",
+       5,
+       5
+      ],
+      [
+       "resume",
+       4,
+       4
+      ],
+      [
+       "commit",
+       4,
+       4
+      ],
+      [
+       "resource",
+       4,
+       4
+      ],
+      [
+       "effective",
+       4,
+       4
+      ],
+      [
+       "appropriate",
+       4,
+       4
+      ],
+      [
+       "district",
+       4,
+       3
+      ],
+      [
+       "briefing",
+       4,
+       4
+      ],
+      [
+       "cruise",
+       4,
+       2
+      ]
+     ]
+    },
+    "iv_concept": {
+     "classes": {
+      "adj": 76,
+      "adv": 13,
+      "noun": 251,
+      "verb": 84
+     },
+     "lemmas": 161,
+     "mappings": [
+      [
+       "information>inform",
+       25
+      ],
+      [
+       "community>city",
+       21
+      ],
+      [
+       "provide>give",
+       19
+      ],
+      [
+       "online>internet",
+       14
+      ],
+      [
+       "conference>meeting",
+       14
+      ],
+      [
+       "election>vote",
+       13
+      ],
+      [
+       "example>show",
+       8
+      ],
+      [
+       "life>live",
+       7
+      ],
+      [
+       "job>work",
+       7
+      ],
+      [
+       "sure>really",
+       6
+      ],
+      [
+       "employment>work",
+       5
+      ],
+      [
+       "begin>start",
+       5
+      ],
+      [
+       "song>music",
+       5
+      ],
+      [
+       "leadership>lead",
+       5
+      ],
+      [
+       "recommendations>recommend",
+       4
+      ],
+      [
+       "successful>succeed",
+       4
+      ],
+      [
+       "activities>action",
+       4
+      ],
+      [
+       "provides>give",
+       4
+      ],
+      [
+       "political>politics",
+       4
+      ],
+      [
+       "knowledge>know",
+       4
+      ],
+      [
+       "decisions>decide",
+       4
+      ],
+      [
+       "already>finish",
+       4
+      ],
+      [
+       "incidents>happen",
+       3
+      ],
+      [
+       "guidelines>rule",
+       3
+      ],
+      [
+       "medical>medicine",
+       3
+      ]
+     ],
+     "outside_fix_targets": 242,
+     "share_of_dropped": 0.1374,
+     "tokens": 424,
+     "top": [
+      [
+       "provide",
+       25,
+       21
+      ],
+      [
+       "information",
+       25,
+       25
+      ],
+      [
+       "community",
+       22,
+       18
+      ],
+      [
+       "conference",
+       17,
+       16
+      ],
+      [
+       "election",
+       14,
+       12
+      ],
+      [
+       "online",
+       14,
+       14
+      ],
+      [
+       "example",
+       9,
+       9
+      ],
+      [
+       "job",
+       8,
+       7
+      ],
+      [
+       "begin",
+       8,
+       8
+      ],
+      [
+       "life",
+       7,
+       7
+      ],
+      [
+       "sure",
+       6,
+       6
+      ],
+      [
+       "hire",
+       6,
+       6
+      ],
+      [
+       "song",
+       6,
+       2
+      ],
+      [
+       "recommendation",
+       5,
+       5
+      ],
+      [
+       "activity",
+       5,
+       5
+      ],
+      [
+       "employment",
+       5,
+       5
+      ],
+      [
+       "decision",
+       5,
+       5
+      ],
+      [
+       "attend",
+       5,
+       5
+      ],
+      [
+       "leadership",
+       5,
+       5
+      ],
+      [
+       "receive",
+       4,
+       4
+      ],
+      [
+       "incident",
+       4,
+       3
+      ],
+      [
+       "final",
+       4,
+       4
+      ],
+      [
+       "successful",
+       4,
+       4
+      ],
+      [
+       "political",
+       4,
+       4
+      ],
+      [
+       "knowledge",
+       4,
+       4
+      ]
+     ]
+    },
+    "v_name": {
+     "classes": {
+      "name": 747
+     },
+     "in_title_case_captions": 101,
+     "lemmas": 390,
+     "share_of_dropped": 0.242,
+     "title_case_top": [
+      [
+       "nad",
+       6
+      ],
+      [
+       "conference",
+       5
+      ],
+      [
+       "national",
+       4
+      ],
+      [
+       "forum",
+       2
+      ],
+      [
+       "eastern",
+       2
+      ],
+      [
+       "howard",
+       2
+      ],
+      [
+       "texas",
+       2
+      ],
+      [
+       "jr",
+       2
+      ],
+      [
+       "hartford",
+       2
+      ],
+      [
+       "connecticut",
+       2
+      ],
+      [
+       "rit",
+       2
+      ],
+      [
+       "ntid",
+       2
+      ],
+      [
+       "leadership",
+       2
+      ],
+      [
+       "oklahoma",
+       2
+      ],
+      [
+       "mexico",
+       2
+      ],
+      [
+       "age",
+       1
+      ],
+      [
+       "nia",
+       1
+      ],
+      [
+       "woman",
+       1
+      ],
+      [
+       "orwh",
+       1
+      ],
+      [
+       "julie",
+       1
+      ],
+      [
+       "cj",
+       1
+      ],
+      [
+       "jones",
+       1
+      ],
+      [
+       "mc",
+       1
+      ],
+      [
+       "chris",
+       1
+      ],
+      [
+       "iii",
+       1
+      ]
+     ],
+     "tokens": 747,
+     "top": [
+      [
+       "nad",
+       71,
+       66
+      ],
+      [
+       "conference",
+       25,
+       25
+      ],
+      [
+       "trump",
+       14,
+       14
+      ],
+      [
+       "july",
+       10,
+       10
+      ],
+      [
+       "america",
+       9,
+       9
+      ],
+      [
+       "representative",
+       9,
+       9
+      ],
+      [
+       "national",
+       8,
+       8
+      ],
+      [
+       "nltc",
+       8,
+       8
+      ],
+      [
+       "ylc",
+       8,
+       6
+      ],
+      [
+       "youth",
+       8,
+       8
+      ],
+      [
+       "leadership",
+       7,
+       7
+      ],
+      [
+       "cor",
+       7,
+       7
+      ],
+      [
+       "congress",
+       7,
+       7
+      ],
+      [
+       "mexico",
+       7,
+       5
+      ],
+      [
+       "howard",
+       6,
+       5
+      ],
+      [
+       "jr",
+       6,
+       6
+      ],
+      [
+       "facebook",
+       6,
+       6
+      ],
+      [
+       "council",
+       6,
+       6
+      ],
+      [
+       "yap",
+       6,
+       6
+      ],
+      [
+       "biden",
+       6,
+       6
+      ],
+      [
+       "american",
+       6,
+       6
+      ],
+      [
+       "fcc",
+       6,
+       5
+      ],
+      [
+       "covid",
+       6,
+       6
+      ],
+      [
+       "vri",
+       5,
+       5
+      ],
+      [
+       "oklahoma",
+       5,
+       3
+      ]
+     ]
+    },
+    "vi_unavailable": {
+     "classes": {
+      "adj": 97,
+      "adv": 63,
+      "noun": 326,
+      "number": 133,
+      "other": 10,
+      "verb": 100
+     },
+     "lemmas": 466,
+     "share_of_dropped": 0.2362,
+     "tokens": 729,
+     "top": [
+      [
+       "case",
+       13,
+       11
+      ],
+      [
+       "5",
+       11,
+       10
+      ],
+      [
+       "proposal",
+       10,
+       8
+      ],
+      [
+       "website",
+       10,
+       10
+      ],
+      [
+       "legislator",
+       9,
+       8
+      ],
+      [
+       "national",
+       8,
+       8
+      ],
+      [
+       "2020",
+       7,
+       7
+      ],
+      [
+       "accommodation",
+       7,
+       5
+      ],
+      [
+       "19",
+       7,
+       7
+      ],
+      [
+       "ensure",
+       7,
+       7
+      ],
+      [
+       "perhaps",
+       6,
+       6
+      ],
+      [
+       "however",
+       6,
+       6
+      ],
+      [
+       "2019",
+       5,
+       5
+      ],
+      [
+       "youth",
+       5,
+       5
+      ],
+      [
+       "voter",
+       5,
+       5
+      ],
+      [
+       "2021",
+       5,
+       3
+      ],
+      [
+       "link",
+       5,
+       4
+      ],
+      [
+       "accessible",
+       5,
+       4
+      ],
+      [
+       "30",
+       4,
+       4
+      ],
+      [
+       "campaign",
+       4,
+       4
+      ],
+      [
+       "term",
+       4,
+       4
+      ],
+      [
+       "recap",
+       4,
+       4
+      ],
+      [
+       "submission",
+       4,
+       3
+      ],
+      [
+       "15",
+       4,
+       4
+      ],
+      [
+       "legislative",
+       4,
+       4
+      ]
+     ]
+    }
+   },
+   "content_tokens": 7125,
+   "dropped": 3087
+  },
+  "how2sign c02/c04 train": {
+   "categories": {
+    "L_irregular": {
+     "classes": {
+      "adj": 1,
+      "noun": 225,
+      "other": 36,
+      "verb": 1222
+     },
+     "lemmas": 69,
+     "mappings": [
+      [
+       "got>get",
+       451
+      ],
+      [
+       "feet>foot",
+       163
+      ],
+      [
+       "made>make",
+       130
+      ],
+      [
+       "said>say",
+       76
+      ],
+      [
+       "found>find",
+       43
+      ],
+      [
+       "seen>see",
+       35
+      ],
+      [
+       "went>go",
+       33
+      ],
+      [
+       "came>come",
+       30
+      ],
+      [
+       "taken>take",
+       27
+      ],
+      [
+       "women>woman",
+       24
+      ],
+      [
+       "thought>think",
+       24
+      ],
+      [
+       "built>build",
+       23
+      ],
+      [
+       "known>know",
+       22
+      ],
+      [
+       "took>take",
+       20
+      ],
+      [
+       "brought>bring",
+       18
+      ],
+      [
+       "chose>choose",
+       17
+      ],
+      [
+       "taught>teach",
+       15
+      ],
+      [
+       "men>man",
+       14
+      ],
+      [
+       "bought>buy",
+       14
+      ],
+      [
+       "chosen>choose",
+       14
+      ],
+      [
+       "felt>feel",
+       13
+      ],
+      [
+       "written>write",
+       13
+      ],
+      [
+       "told>tell",
+       13
+      ],
+      [
+       "heard>hear",
+       12
+      ],
+      [
+       "lost>lose",
+       12
+      ]
+     ],
+     "outside_fix_targets": 498,
+     "share_of_dropped": 0.0288,
+     "tokens": 1484,
+     "top": [
+      [
+       "get",
+       463,
+       421
+      ],
+      [
+       "foot",
+       163,
+       149
+      ],
+      [
+       "make",
+       130,
+       117
+      ],
+      [
+       "say",
+       76,
+       75
+      ],
+      [
+       "take",
+       47,
+       44
+      ],
+      [
+       "found",
+       43,
+       43
+      ],
+      [
+       "see",
+       35,
+       33
+      ],
+      [
+       "go",
+       33,
+       32
+      ],
+      [
+       "choose",
+       31,
+       27
+      ],
+      [
+       "come",
+       30,
+       30
+      ],
+      [
+       "know",
+       30,
+       29
+      ],
+      [
+       "woman",
+       24,
+       22
+      ],
+      [
+       "think",
+       24,
+       24
+      ],
+      [
+       "build",
+       23,
+       21
+      ],
+      [
+       "bring",
+       18,
+       16
+      ],
+      [
+       "draw",
+       18,
+       18
+      ],
+      [
+       "give",
+       17,
+       17
+      ],
+      [
+       "teach",
+       15,
+       15
+      ],
+      [
+       "write",
+       15,
+       14
+      ],
+      [
+       "men",
+       14,
+       14
+      ],
+      [
+       "buy",
+       14,
+       13
+      ],
+      [
+       "felt",
+       13,
+       11
+      ],
+      [
+       "tell",
+       13,
+       12
+      ],
+      [
+       "hear",
+       12,
+       12
+      ],
+      [
+       "lose",
+       12,
+       9
+      ]
+     ]
+    },
+    "i_gate_rejected": {
+     "classes": {
+      "adj": 1793,
+      "adv": 247,
+      "noun": 3981,
+      "number": 7,
+      "other": 403,
+      "verb": 2186
+     },
+     "failed_checks": {
+      "G1_v3d_reliability": 226,
+      "G1_v3d_reliability + G2_chosen_recognised": 2135,
+      "G1_v3d_reliability + G2_chosen_recognised + G4_draw_agreement": 4864,
+      "G1_v3d_reliability + G4_draw_agreement": 573,
+      "G4_draw_agreement": 819
+     },
+     "lemmas": 384,
+     "share_of_dropped": 0.1674,
+     "tokens": 8617,
+     "top": [
+      [
+       "way",
+       816,
+       758
+      ],
+      [
+       "sure",
+       639,
+       607
+      ],
+      [
+       "different",
+       489,
+       414
+      ],
+      [
+       "need",
+       361,
+       340
+      ],
+      [
+       "step",
+       249,
+       213
+      ],
+      [
+       "end",
+       248,
+       232
+      ],
+      [
+       "pretty",
+       204,
+       193
+      ],
+      [
+       "clean",
+       197,
+       180
+      ],
+      [
+       "brush",
+       162,
+       133
+      ],
+      [
+       "bottom",
+       161,
+       149
+      ],
+      [
+       "clip",
+       156,
+       153
+      ],
+      [
+       "inch",
+       126,
+       107
+      ],
+      [
+       "basic",
+       126,
+       120
+      ],
+      [
+       "roll",
+       123,
+       102
+      ],
+      [
+       "shoot",
+       110,
+       94
+      ],
+      [
+       "fit",
+       109,
+       98
+      ],
+      [
+       "own",
+       107,
+       105
+      ],
+      [
+       "ways",
+       95,
+       92
+      ],
+      [
+       "plant",
+       93,
+       86
+      ],
+      [
+       "alright",
+       89,
+       88
+      ],
+      [
+       "nail",
+       86,
+       61
+      ],
+      [
+       "process",
+       83,
+       79
+      ],
+      [
+       "inhale",
+       83,
+       68
+      ],
+      [
+       "space",
+       78,
+       63
+      ],
+      [
+       "press",
+       76,
+       70
+      ]
+     ]
+    },
+    "ii_generator_ungated": {
+     "classes": {
+      "adj": 829,
+      "adv": 361,
+      "noun": 5258,
+      "other": 904,
+      "verb": 2766
+     },
+     "lemmas": 870,
+     "share_of_dropped": 0.1966,
+     "tokens": 10118,
+     "top": [
+      [
+       "call",
+       285,
+       273
+      ],
+      [
+       "set",
+       208,
+       190
+      ],
+      [
+       "mean",
+       202,
+       196
+      ],
+      [
+       "knee",
+       177,
+       154
+      ],
+      [
+       "shoulder",
+       175,
+       159
+      ],
+      [
+       "oil",
+       170,
+       123
+      ],
+      [
+       "forward",
+       156,
+       142
+      ],
+      [
+       "stick",
+       148,
+       129
+      ],
+      [
+       "base",
+       142,
+       129
+      ],
+      [
+       "couple",
+       141,
+       137
+      ],
+      [
+       "tip",
+       128,
+       123
+      ],
+      [
+       "tool",
+       121,
+       108
+      ],
+      [
+       "hole",
+       120,
+       109
+      ],
+      [
+       "real",
+       115,
+       105
+      ],
+      [
+       "mix",
+       108,
+       99
+      ],
+      [
+       "food",
+       108,
+       93
+      ],
+      [
+       "stretch",
+       100,
+       92
+      ],
+      [
+       "style",
+       94,
+       88
+      ],
+      [
+       "direction",
+       88,
+       79
+      ],
+      [
+       "almost",
+       85,
+       81
+      ],
+      [
+       "do",
+       82,
+       81
+      ],
+      [
+       "fill",
+       79,
+       73
+      ],
+      [
+       "amount",
+       78,
+       74
+      ],
+      [
+       "movement",
+       78,
+       71
+      ],
+      [
+       "slide",
+       77,
+       66
+      ]
+     ]
+    },
+    "iii_lexical_only": {
+     "classes": {
+      "adj": 1227,
+      "adv": 482,
+      "noun": 3049,
+      "number": 103,
+      "other": 842,
+      "verb": 1344
+     },
+     "lemmas": 874,
+     "share_of_dropped": 0.1369,
+     "sources": {
+      "asl-citizen": 1086,
+      "asl-lex-2.0": 1071,
+      "asl-signbank-ecv": 2637,
+      "asllrp-sign-bank": 683,
+      "sem-lex": 5448,
+      "wlasl": 2309
+     },
+     "tokens": 7047,
+     "top": [
+      [
+       "piece",
+       294,
+       265
+      ],
+      [
+       "able",
+       200,
+       187
+      ],
+      [
+       "usually",
+       155,
+       153
+      ],
+      [
+       "wear",
+       142,
+       122
+      ],
+      [
+       "product",
+       127,
+       119
+      ],
+      [
+       "guy",
+       119,
+       103
+      ],
+      [
+       "level",
+       113,
+       95
+      ],
+      [
+       "eye",
+       95,
+       84
+      ],
+      [
+       "massage",
+       89,
+       71
+      ],
+      [
+       "cast",
+       88,
+       65
+      ],
+      [
+       "easy",
+       86,
+       84
+      ],
+      [
+       "heat",
+       80,
+       74
+      ],
+      [
+       "definitely",
+       78,
+       77
+      ],
+      [
+       "proper",
+       75,
+       74
+      ],
+      [
+       "let",
+       68,
+       67
+      ],
+      [
+       "pattern",
+       67,
+       59
+      ],
+      [
+       "bit",
+       66,
+       64
+      ],
+      [
+       "completely",
+       65,
+       62
+      ],
+      [
+       "matter",
+       59,
+       58
+      ],
+      [
+       "series",
+       55,
+       53
+      ],
+      [
+       "handle",
+       55,
+       51
+      ],
+      [
+       "smaller",
+       55,
+       53
+      ],
+      [
+       "blade",
+       53,
+       47
+      ],
+      [
+       "several",
+       52,
+       50
+      ],
+      [
+       "protect",
+       50,
+       47
+      ]
+     ]
+    },
+    "iv_concept": {
+     "classes": {
+      "adj": 1102,
+      "adv": 360,
+      "name": 13,
+      "noun": 2236,
+      "other": 530,
+      "verb": 947
+     },
+     "lemmas": 576,
+     "mappings": [
+      [
+       "hand>hands",
+       313
+      ],
+      [
+       "let>allow",
+       133
+      ],
+      [
+       "already>finish",
+       107
+      ],
+      [
+       "done>finish",
+       100
+      ],
+      [
+       "example>show",
+       92
+      ],
+      [
+       "particular>specific",
+       90
+      ],
+      [
+       "whole>all",
+       88
+      ],
+      [
+       "obviously>clear",
+       87
+      ],
+      [
+       "lower>low",
+       79
+      ],
+      [
+       "extra>add",
+       71
+      ],
+      [
+       "exactly>exact",
+       67
+      ],
+      [
+       "image>picture",
+       67
+      ],
+      [
+       "begin>start",
+       63
+      ],
+      [
+       "life>live",
+       62
+      ],
+      [
+       "sure>really",
+       59
+      ],
+      [
+       "quick>fast",
+       59
+      ],
+      [
+       "job>work",
+       59
+      ],
+      [
+       "stone>rock",
+       53
+      ],
+      [
+       "bike>bicycle",
+       51
+      ],
+      [
+       "information>inform",
+       49
+      ],
+      [
+       "length>long",
+       44
+      ],
+      [
+       "safety>safe",
+       42
+      ],
+      [
+       "soil>ground",
+       42
+      ],
+      [
+       "breath>breathe",
+       41
+      ],
+      [
+       "entire>all",
+       40
+      ]
+     ],
+     "outside_fix_targets": 2364,
+     "share_of_dropped": 0.1008,
+     "tokens": 5188,
+     "top": [
+      [
+       "hand",
+       332,
+       293
+      ],
+      [
+       "let",
+       153,
+       149
+      ],
+      [
+       "begin",
+       111,
+       104
+      ],
+      [
+       "already",
+       107,
+       105
+      ],
+      [
+       "example",
+       101,
+       99
+      ],
+      [
+       "do",
+       100,
+       97
+      ],
+      [
+       "particular",
+       90,
+       82
+      ],
+      [
+       "image",
+       90,
+       68
+      ],
+      [
+       "whole",
+       88,
+       86
+      ],
+      [
+       "obviously",
+       87,
+       85
+      ],
+      [
+       "low",
+       79,
+       76
+      ],
+      [
+       "extra",
+       71,
+       67
+      ],
+      [
+       "job",
+       70,
+       62
+      ],
+      [
+       "exactly",
+       67,
+       65
+      ],
+      [
+       "stone",
+       66,
+       52
+      ],
+      [
+       "life",
+       62,
+       58
+      ],
+      [
+       "sure",
+       59,
+       58
+      ],
+      [
+       "quick",
+       59,
+       56
+      ],
+      [
+       "bike",
+       58,
+       44
+      ],
+      [
+       "flavor",
+       55,
+       51
+      ],
+      [
+       "information",
+       49,
+       43
+      ],
+      [
+       "breath",
+       48,
+       44
+      ],
+      [
+       "length",
+       46,
+       43
+      ],
+      [
+       "demonstrate",
+       42,
+       42
+      ],
+      [
+       "safety",
+       42,
+       39
+      ]
+     ]
+    },
+    "v_name": {
+     "classes": {
+      "name": 3059
+     },
+     "in_title_case_captions": 547,
+     "lemmas": 1423,
+     "share_of_dropped": 0.0594,
+     "title_case_top": [
+      [
+       "austin",
+       10
+      ],
+      [
+       "york",
+       9
+      ],
+      [
+       "liz",
+       8
+      ],
+      [
+       "miami",
+       7
+      ],
+      [
+       "joe",
+       7
+      ],
+      [
+       "stan",
+       7
+      ],
+      [
+       "dr",
+       6
+      ],
+      [
+       "mr",
+       6
+      ],
+      [
+       "utah",
+       6
+      ],
+      [
+       "texas",
+       6
+      ],
+      [
+       "hollywood",
+       6
+      ],
+      [
+       "defreitas",
+       5
+      ],
+      [
+       "lake",
+       5
+      ],
+      [
+       "clearwater",
+       5
+      ],
+      [
+       "boomer",
+       5
+      ],
+      [
+       "garden",
+       4
+      ],
+      [
+       "hip",
+       4
+      ],
+      [
+       "kung",
+       4
+      ],
+      [
+       "fu",
+       4
+      ],
+      [
+       "sundae",
+       4
+      ],
+      [
+       "muller",
+       4
+      ],
+      [
+       "jim",
+       3
+      ],
+      [
+       "robert",
+       3
+      ],
+      [
+       "james",
+       3
+      ],
+      [
+       "guide",
+       3
+      ]
+     ],
+     "tokens": 3059,
+     "top": [
+      [
+       "tim",
+       31,
+       27
+      ],
+      [
+       "american",
+       22,
+       22
+      ],
+      [
+       "e",
+       19,
+       16
+      ],
+      [
+       "china",
+       18,
+       18
+      ],
+      [
+       "york",
+       17,
+       15
+      ],
+      [
+       "joe",
+       17,
+       17
+      ],
+      [
+       "austin",
+       16,
+       11
+      ],
+      [
+       "texas",
+       16,
+       15
+      ],
+      [
+       "b",
+       16,
+       14
+      ],
+      [
+       "california",
+       15,
+       15
+      ],
+      [
+       "dr",
+       14,
+       12
+      ],
+      [
+       "roll",
+       14,
+       13
+      ],
+      [
+       "c",
+       13,
+       11
+      ],
+      [
+       "teri",
+       13,
+       13
+      ],
+      [
+       "google",
+       12,
+       8
+      ],
+      [
+       "barbie",
+       12,
+       8
+      ],
+      [
+       "g",
+       12,
+       12
+      ],
+      [
+       "liz",
+       12,
+       8
+      ],
+      [
+       "french",
+       11,
+       10
+      ],
+      [
+       "gipson",
+       11,
+       11
+      ],
+      [
+       "l",
+       11,
+       8
+      ],
+      [
+       "miami",
+       10,
+       9
+      ],
+      [
+       "sylvia",
+       10,
+       10
+      ],
+      [
+       "russell",
+       10,
+       10
+      ],
+      [
+       "x",
+       10,
+       10
+      ]
+     ]
+    },
+    "vi_unavailable": {
+     "classes": {
+      "adj": 1152,
+      "adv": 1765,
+      "noun": 5342,
+      "number": 496,
+      "other": 6024,
+      "verb": 1170
+     },
+     "lemmas": 4516,
+     "share_of_dropped": 0.3099,
+     "tokens": 15949,
+     "top": [
+      [
+       "basically",
+       173,
+       167
+      ],
+      [
+       "probably",
+       155,
+       151
+      ],
+      [
+       "hip",
+       141,
+       131
+      ],
+      [
+       "case",
+       118,
+       115
+      ],
+      [
+       "exhale",
+       89,
+       69
+      ],
+      [
+       "simply",
+       85,
+       83
+      ],
+      [
+       "especially",
+       84,
+       83
+      ],
+      [
+       "loop",
+       83,
+       67
+      ],
+      [
+       "section",
+       83,
+       71
+      ],
+      [
+       "certain",
+       79,
+       76
+      ],
+      [
+       "segment",
+       70,
+       68
+      ],
+      [
+       "properly",
+       64,
+       61
+      ],
+      [
+       "least",
+       63,
+       60
+      ],
+      [
+       "slightly",
+       61,
+       59
+      ],
+      [
+       "spine",
+       60,
+       51
+      ],
+      [
+       "condition",
+       56,
+       52
+      ],
+      [
+       "ever",
+       55,
+       53
+      ],
+      [
+       "hoop",
+       54,
+       43
+      ],
+      [
+       "deal",
+       53,
+       50
+      ],
+      [
+       "however",
+       52,
+       52
+      ],
+      [
+       "forth",
+       51,
+       50
+      ],
+      [
+       "stroke",
+       49,
+       41
+      ],
+      [
+       "pad",
+       49,
+       44
+      ],
+      [
+       "easily",
+       48,
+       47
+      ],
+      [
+       "root",
+       47,
+       39
+      ]
+     ]
+    }
+   },
+   "content_tokens": 141901,
+   "dropped": 51462
+  },
+  "natural": {
+   "categories": {
+    "L_irregular": {
+     "classes": {
+      "noun": 11,
+      "verb": 113
+     },
+     "lemmas": 33,
+     "mappings": [
+      [
+       "said>say",
+       37
+      ],
+      [
+       "made>make",
+       11
+      ],
+      [
+       "thought>think",
+       6
+      ],
+      [
+       "got>get",
+       6
+      ],
+      [
+       "told>tell",
+       6
+      ],
+      [
+       "sent>send",
+       6
+      ],
+      [
+       "felt>feel",
+       4
+      ],
+      [
+       "women>woman",
+       4
+      ],
+      [
+       "went>go",
+       3
+      ],
+      [
+       "found>find",
+       3
+      ],
+      [
+       "known>know",
+       3
+      ],
+      [
+       "knew>know",
+       3
+      ],
+      [
+       "took>take",
+       2
+      ],
+      [
+       "gave>give",
+       2
+      ],
+      [
+       "chose>choose",
+       2
+      ],
+      [
+       "won>win",
+       2
+      ],
+      [
+       "seen>see",
+       2
+      ],
+      [
+       "men>man",
+       2
+      ],
+      [
+       "led>lead",
+       2
+      ],
+      [
+       "met>meet",
+       2
+      ],
+      [
+       "grew>grow",
+       1
+      ],
+      [
+       "wrote>write",
+       1
+      ],
+      [
+       "held>hold",
+       1
+      ],
+      [
+       "forgotten>forget",
+       1
+      ],
+      [
+       "drew>draw",
+       1
+      ]
+     ],
+     "outside_fix_targets": 56,
+     "share_of_dropped": 0.0425,
+     "tokens": 124,
+     "top": [
+      [
+       "say",
+       37,
+       37
+      ],
+      [
+       "make",
+       11,
+       11
+      ],
+      [
+       "think",
+       6,
+       6
+      ],
+      [
+       "get",
+       6,
+       6
+      ],
+      [
+       "tell",
+       6,
+       6
+      ],
+      [
+       "know",
+       6,
+       6
+      ],
+      [
+       "send",
+       6,
+       6
+      ],
+      [
+       "felt",
+       4,
+       4
+      ],
+      [
+       "woman",
+       4,
+       4
+      ],
+      [
+       "go",
+       3,
+       3
+      ],
+      [
+       "take",
+       3,
+       3
+      ],
+      [
+       "found",
+       3,
+       3
+      ],
+      [
+       "give",
+       3,
+       3
+      ],
+      [
+       "choose",
+       2,
+       2
+      ],
+      [
+       "win",
+       2,
+       2
+      ],
+      [
+       "see",
+       2,
+       2
+      ],
+      [
+       "men",
+       2,
+       2
+      ],
+      [
+       "lead",
+       2,
+       2
+      ],
+      [
+       "meet",
+       2,
+       2
+      ],
+      [
+       "grow",
+       1,
+       1
+      ],
+      [
+       "write",
+       1,
+       1
+      ],
+      [
+       "hold",
+       1,
+       1
+      ],
+      [
+       "forget",
+       1,
+       1
+      ],
+      [
+       "draw",
+       1,
+       1
+      ],
+      [
+       "hear",
+       1,
+       1
+      ]
+     ]
+    },
+    "i_gate_rejected": {
+     "classes": {
+      "adj": 58,
+      "adv": 1,
+      "noun": 154,
+      "other": 5,
+      "verb": 78
+     },
+     "failed_checks": {
+      "G1_v3d_reliability": 2,
+      "G1_v3d_reliability + G2_chosen_recognised": 53,
+      "G1_v3d_reliability + G2_chosen_recognised + G4_draw_agreement": 161,
+      "G1_v3d_reliability + G4_draw_agreement": 32,
+      "G4_draw_agreement": 48
+     },
+     "lemmas": 100,
+     "share_of_dropped": 0.1015,
+     "tokens": 296,
+     "top": [
+      [
+       "share",
+       22,
+       21
+      ],
+      [
+       "need",
+       19,
+       18
+      ],
+      [
+       "interpreter",
+       17,
+       17
+      ],
+      [
+       "different",
+       16,
+       16
+      ],
+      [
+       "access",
+       14,
+       13
+      ],
+      [
+       "own",
+       11,
+       10
+      ],
+      [
+       "event",
+       11,
+       10
+      ],
+      [
+       "public",
+       8,
+       8
+      ],
+      [
+       "sure",
+       8,
+       8
+      ],
+      [
+       "month",
+       7,
+       7
+      ],
+      [
+       "parent",
+       6,
+       6
+      ],
+      [
+       "staff",
+       6,
+       6
+      ],
+      [
+       "business",
+       5,
+       5
+      ],
+      [
+       "charge",
+       5,
+       5
+      ],
+      [
+       "player",
+       5,
+       4
+      ],
+      [
+       "film",
+       4,
+       4
+      ],
+      [
+       "impact",
+       4,
+       4
+      ],
+      [
+       "way",
+       4,
+       4
+      ],
+      [
+       "page",
+       4,
+       4
+      ],
+      [
+       "positive",
+       4,
+       4
+      ],
+      [
+       "process",
+       4,
+       4
+      ],
+      [
+       "step",
+       3,
+       3
+      ],
+      [
+       "propose",
+       3,
+       3
+      ],
+      [
+       "end",
+       3,
+       3
+      ],
+      [
+       "adult",
+       3,
+       3
+      ]
+     ]
+    },
+    "ii_generator_ungated": {
+     "classes": {
+      "adj": 20,
+      "adv": 15,
+      "noun": 186,
+      "other": 14,
+      "verb": 136
+     },
+     "lemmas": 183,
+     "share_of_dropped": 0.1272,
+     "tokens": 371,
+     "top": [
+      [
+       "video",
+       18,
+       16
+      ],
+      [
+       "issue",
+       15,
+       14
+      ],
+      [
+       "call",
+       14,
+       14
+      ],
+      [
+       "mean",
+       12,
+       11
+      ],
+      [
+       "coronavirus",
+       11,
+       11
+      ],
+      [
+       "officer",
+       10,
+       9
+      ],
+      [
+       "forward",
+       9,
+       9
+      ],
+      [
+       "submit",
+       8,
+       8
+      ],
+      [
+       "set",
+       6,
+       6
+      ],
+      [
+       "recognize",
+       6,
+       6
+      ],
+      [
+       "data",
+       6,
+       6
+      ],
+      [
+       "medium",
+       5,
+       5
+      ],
+      [
+       "dementia",
+       4,
+       3
+      ],
+      [
+       "pandemic",
+       4,
+       4
+      ],
+      [
+       "virus",
+       4,
+       4
+      ],
+      [
+       "return",
+       4,
+       3
+      ],
+      [
+       "amendment",
+       4,
+       4
+      ],
+      [
+       "field",
+       3,
+       3
+      ],
+      [
+       "company",
+       3,
+       3
+      ],
+      [
+       "movement",
+       3,
+       3
+      ],
+      [
+       "researcher",
+       3,
+       3
+      ],
+      [
+       "update",
+       3,
+       3
+      ],
+      [
+       "fill",
+       3,
+       3
+      ],
+      [
+       "organize",
+       3,
+       3
+      ],
+      [
+       "motion",
+       3,
+       3
+      ]
+     ]
+    },
+    "iii_lexical_only": {
+     "classes": {
+      "adj": 35,
+      "adv": 10,
+      "noun": 152,
+      "number": 4,
+      "other": 4,
+      "verb": 110
+     },
+     "lemmas": 173,
+     "share_of_dropped": 0.108,
+     "sources": {
+      "asl-citizen": 45,
+      "asl-lex-2.0": 44,
+      "asl-signbank-ecv": 147,
+      "asllrp-sign-bank": 39,
+      "sem-lex": 248,
+      "wlasl": 113
+     },
+     "tokens": 315,
+     "top": [
+      [
+       "involve",
+       14,
+       14
+      ],
+      [
+       "post",
+       12,
+       12
+      ],
+      [
+       "nad",
+       9,
+       9
+      ],
+      [
+       "several",
+       7,
+       7
+      ],
+      [
+       "driver",
+       7,
+       6
+      ],
+      [
+       "consider",
+       6,
+       6
+      ],
+      [
+       "bill",
+       6,
+       6
+      ],
+      [
+       "education",
+       6,
+       6
+      ],
+      [
+       "let",
+       5,
+       5
+      ],
+      [
+       "resource",
+       5,
+       4
+      ],
+      [
+       "advocate",
+       4,
+       4
+      ],
+      [
+       "ban",
+       4,
+       4
+      ],
+      [
+       "rally",
+       4,
+       3
+      ],
+      [
+       "delegate",
+       4,
+       4
+      ],
+      [
+       "level",
+       4,
+       4
+      ],
+      [
+       "gain",
+       3,
+       3
+      ],
+      [
+       "relay",
+       3,
+       2
+      ],
+      [
+       "10",
+       3,
+       3
+      ],
+      [
+       "piece",
+       3,
+       2
+      ],
+      [
+       "series",
+       3,
+       3
+      ],
+      [
+       "infection",
+       3,
+       3
+      ],
+      [
+       "devices",
+       3,
+       3
+      ],
+      [
+       "official",
+       3,
+       3
+      ],
+      [
+       "enforcement",
+       3,
+       3
+      ],
+      [
+       "child",
+       3,
+       3
+      ]
+     ]
+    },
+    "iv_concept": {
+     "classes": {
+      "adj": 68,
+      "adv": 15,
+      "noun": 228,
+      "verb": 94
+     },
+     "lemmas": 171,
+     "mappings": [
+      [
+       "information>inform",
+       23
+      ],
+      [
+       "community>city",
+       14
+      ],
+      [
+       "online>internet",
+       13
+      ],
+      [
+       "conference>meeting",
+       9
+      ],
+      [
+       "provide>give",
+       9
+      ],
+      [
+       "job>work",
+       8
+      ],
+      [
+       "thank>thank you",
+       8
+      ],
+      [
+       "life>live",
+       7
+      ],
+      [
+       "death>die",
+       6
+      ],
+      [
+       "recently>recent",
+       6
+      ],
+      [
+       "discrimination>discriminate",
+       6
+      ],
+      [
+       "disease>sick",
+       5
+      ],
+      [
+       "already>finish",
+       5
+      ],
+      [
+       "murder>kill",
+       4
+      ],
+      [
+       "decision>decide",
+       4
+      ],
+      [
+       "amazing>wonderful",
+       4
+      ],
+      [
+       "provided>give",
+       4
+      ],
+      [
+       "example>show",
+       4
+      ],
+      [
+       "medical>medicine",
+       4
+      ],
+      [
+       "attend>go",
+       4
+      ],
+      [
+       "communities>city",
+       4
+      ],
+      [
+       "ages>old",
+       3
+      ],
+      [
+       "huge>big",
+       3
+      ],
+      [
+       "discussion>discuss",
+       3
+      ],
+      [
+       "religious>religion",
+       3
+      ]
+     ],
+     "outside_fix_targets": 240,
+     "share_of_dropped": 0.1389,
+     "tokens": 405,
+     "top": [
+      [
+       "information",
+       23,
+       22
+      ],
+      [
+       "community",
+       18,
+       17
+      ],
+      [
+       "provide",
+       17,
+       17
+      ],
+      [
+       "online",
+       13,
+       13
+      ],
+      [
+       "conference",
+       11,
+       11
+      ],
+      [
+       "job",
+       10,
+       10
+      ],
+      [
+       "death",
+       8,
+       8
+      ],
+      [
+       "thank",
+       8,
+       8
+      ],
+      [
+       "life",
+       7,
+       7
+      ],
+      [
+       "attend",
+       7,
+       7
+      ],
+      [
+       "age",
+       6,
+       6
+      ],
+      [
+       "recently",
+       6,
+       6
+      ],
+      [
+       "discussion",
+       6,
+       6
+      ],
+      [
+       "discrimination",
+       6,
+       6
+      ],
+      [
+       "speak",
+       6,
+       6
+      ],
+      [
+       "murder",
+       5,
+       5
+      ],
+      [
+       "decision",
+       5,
+       5
+      ],
+      [
+       "begin",
+       5,
+       5
+      ],
+      [
+       "disease",
+       5,
+       3
+      ],
+      [
+       "already",
+       5,
+       5
+      ],
+      [
+       "amazing",
+       4,
+       4
+      ],
+      [
+       "example",
+       4,
+       4
+      ],
+      [
+       "requirement",
+       4,
+       4
+      ],
+      [
+       "election",
+       4,
+       4
+      ],
+      [
+       "medical",
+       4,
+       4
+      ]
+     ]
+    },
+    "v_name": {
+     "classes": {
+      "name": 730
+     },
+     "in_title_case_captions": 117,
+     "lemmas": 444,
+     "share_of_dropped": 0.2503,
+     "title_case_top": [
+      [
+       "nad",
+       6
+      ],
+      [
+       "national",
+       4
+      ],
+      [
+       "youth",
+       4
+      ],
+      [
+       "conference",
+       3
+      ],
+      [
+       "disability",
+       3
+      ],
+      [
+       "leadership",
+       3
+      ],
+      [
+       "region",
+       2
+      ],
+      [
+       "iii",
+       2
+      ],
+      [
+       "arkansas",
+       2
+      ],
+      [
+       "ambassador",
+       2
+      ],
+      [
+       "nltc",
+       2
+      ],
+      [
+       "section",
+       2
+      ],
+      [
+       "g",
+       2
+      ],
+      [
+       "slalom",
+       2
+      ],
+      [
+       "capitol",
+       1
+      ],
+      [
+       "neil",
+       1
+      ],
+      [
+       "mcdevitt",
+       1
+      ],
+      [
+       "management",
+       1
+      ],
+      [
+       "february",
+       1
+      ],
+      [
+       "lgbtqa",
+       1
+      ],
+      [
+       "gallaudet",
+       1
+      ],
+      [
+       "community",
+       1
+      ],
+      [
+       "need",
+       1
+      ],
+      [
+       "assessment",
+       1
+      ],
+      [
+       "cna",
+       1
+      ]
+     ],
+     "tokens": 730,
+     "top": [
+      [
+       "nad",
+       54,
+       52
+      ],
+      [
+       "trump",
+       14,
+       13
+      ],
+      [
+       "american",
+       14,
+       14
+      ],
+      [
+       "america",
+       9,
+       9
+      ],
+      [
+       "conference",
+       8,
+       7
+      ],
+      [
+       "u",
+       8,
+       7
+      ],
+      [
+       "national",
+       7,
+       7
+      ],
+      [
+       "texas",
+       6,
+       5
+      ],
+      [
+       "facebook",
+       6,
+       5
+      ],
+      [
+       "covid",
+       6,
+       6
+      ],
+      [
+       "biden",
+       6,
+       6
+      ],
+      [
+       "education",
+       5,
+       5
+      ],
+      [
+       "youth",
+       5,
+       3
+      ],
+      [
+       "ada",
+       5,
+       5
+      ],
+      [
+       "daily",
+       5,
+       5
+      ],
+      [
+       "moth",
+       5,
+       5
+      ],
+      [
+       "gallaudet",
+       5,
+       5
+      ],
+      [
+       "york",
+       5,
+       4
+      ],
+      [
+       "washington",
+       5,
+       5
+      ],
+      [
+       "philadelphia",
+       4,
+       3
+      ],
+      [
+       "representative",
+       4,
+       4
+      ],
+      [
+       "george",
+       4,
+       4
+      ],
+      [
+       "floyd",
+       4,
+       3
+      ],
+      [
+       "cor",
+       4,
+       3
+      ],
+      [
+       "wfd",
+       4,
+       4
+      ]
+     ]
+    },
+    "vi_unavailable": {
+     "classes": {
+      "adj": 79,
+      "adv": 67,
+      "noun": 307,
+      "number": 125,
+      "other": 26,
+      "verb": 71
+     },
+     "lemmas": 460,
+     "share_of_dropped": 0.2315,
+     "tokens": 675,
+     "top": [
+      [
+       "case",
+       15,
+       14
+      ],
+      [
+       "however",
+       9,
+       9
+      ],
+      [
+       "website",
+       9,
+       9
+      ],
+      [
+       "various",
+       8,
+       8
+      ],
+      [
+       "ensure",
+       7,
+       7
+      ],
+      [
+       "proposal",
+       6,
+       6
+      ],
+      [
+       "lawsuit",
+       6,
+       6
+      ],
+      [
+       "19",
+       6,
+       6
+      ],
+      [
+       "15",
+       5,
+       5
+      ],
+      [
+       "term",
+       5,
+       4
+      ],
+      [
+       "youth",
+       5,
+       5
+      ],
+      [
+       "accommodation",
+       5,
+       5
+      ],
+      [
+       "racism",
+       5,
+       5
+      ],
+      [
+       "2020",
+       5,
+       5
+      ],
+      [
+       "statement",
+       4,
+       3
+      ],
+      [
+       "advocacy",
+       4,
+       4
+      ],
+      [
+       "moment",
+       4,
+       4
+      ],
+      [
+       "2016",
+       4,
+       4
+      ],
+      [
+       "site",
+       4,
+       4
+      ],
+      [
+       "least",
+       4,
+       4
+      ],
+      [
+       "security",
+       4,
+       4
+      ],
+      [
+       "companion",
+       4,
+       2
+      ],
+      [
+       "4",
+       3,
+       3
+      ],
+      [
+       "instance",
+       3,
+       3
+      ],
+      [
+       "50",
+       3,
+       3
+      ]
+     ]
+    }
+   },
+   "content_tokens": 6212,
+   "dropped": 2916
+  }
+ },
+ "irregular_forms": 189,
+ "kind": "vocab-miss-inventory",
+ "lexical_glosses": {
+  "asl-citizen": 2301,
+  "asl-lex-2.0": 2310,
+  "asl-signbank-ecv": 3736,
+  "asllrp-sign-bank": 3826,
+  "sem-lex": 8558,
+  "wlasl": 2000
+ },
+ "note": "report only: text and sign plans only; no instrument output opened; decides, trains, reranks and selects nothing"
+}

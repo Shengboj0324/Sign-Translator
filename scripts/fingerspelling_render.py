@@ -1,15 +1,20 @@
 """Render the authored manual alphabet (``signtranslator/generation/fingerspelling.py``) for review, and archive it.
 
-    fingerspelling_render.py stills --out-dir NEW_DIR [--resolution 1536] [--variant forearm180]
-    fingerspelling_render.py words --out-dir NEW_DIR [--words BOB ZOE JAZZ]
-    fingerspelling_render.py upload --out-dir DIR --prefix renders/fingerspelling-authored-v1   (R2_* environment)
+    fingerspelling_render.py stills --out-dir NEW_DIR [--resolution 1536] [--spec v3] [--variant forearm180]
+    fingerspelling_render.py words --out-dir NEW_DIR [--words BOB ZOE JAZZ ...] [--spec v3]
+    fingerspelling_render.py upload --out-dir DIR [--prefix renders/fingerspelling-authored-v3] [--spec v3]   (R2_*)
+
+``--spec`` picks the alphabet (``fingerspelling.use_spec``): ``v3`` (default, the module's own) or ``v2`` (the five
+letters v3 changed put back and the double-Z unit off: reproduces ``renders/fingerspelling-authored-v2``'s spec SHA).
 
 **stills**: one state holding the 26 letters' static poses (one frame each, J and Z at their start) is retargeted,
 corrected and skinned exactly as ``render_avatar.py`` does (``retarget_state``, ``apply_correction``,
 ``pose_and_bundle``; the same EEVEE settings, camera and assets), and Blender renders every frame. The motion filter is
 not run: it acts between frames, and these frames are 26 unrelated static poses (a long hold of each would converge to
 the same picture). A hand close-up is cut from every frame around the drawn right hand (the rig's own hand vertices,
-projected by the fixed orthographic camera), and the 26 close-ups are tiled into ``alphabet_sheet.png``.
+projected by the fixed orthographic camera), and the 26 close-ups are tiled into ``alphabet_sheet.png``. With v3 the
+state also holds movement frames (:data:`MOVEMENT_STILLS`: J's middle and end, Z's corners and end, the double Z's
+start and end), tiled into ``movement_sheet.png``: a still of J or Z at its start shows only I or a pointing hand.
 
 **stills --variant forearm180** (instrument L1's palm-orientation control, ``reports/fingerspelling_instrument_rule.md``
 section 5): the same 26 letters with every hand turned 180 degrees about its own distal (forearm) axis, palm and
@@ -39,8 +44,13 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
+#: v3 stills of movement units along their paths (``fingerspelling.movement_key``): (unit, fraction of the path).
+MOVEMENT_STILLS = (("J", 0.), ("J", .5), ("J", 1.), ("Z", 0.), ("Z", 1 / 3), ("Z", 2 / 3), ("Z", 1.), ("ZZ", 0.),
+                   ("ZZ", 1 / 3), ("ZZ", 2 / 3), ("ZZ", 1.))
 CROP_SOURCE_UNITS = 2.6          # close-up side, rig source units (decimetres): the hand plus a margin
 CROP_PIXELS = 384
+#: Movement stills share one wider box per unit (centred on the unit's start), so the path shows across the tiles.
+MOVEMENT_CROP_SOURCE_UNITS = 3.4
 
 # ---- the phone-selfie grading camera (L1 v3-R) -----------------------------------------------------------------------
 #: Framing targets measured on FSboard TRAINING clips (competition train split, 3 cache shards, 3,000 clips, all
@@ -111,15 +121,16 @@ def _rig_bits():
     return rig, np.flatnonzero(np.isin(dominant, hand))
 
 
-def _crop(image, vertices, resolution: int):
-    """A square close-up of the right hand: centred on its drawn vertices, CROP_SOURCE_UNITS wide, resized."""
+def _crop(image, vertices, resolution: int, *, side: float = CROP_SOURCE_UNITS):
+    """A square close-up of the right hand: centred on the drawn ``vertices`` (or any vertices whose median should be
+    the centre), ``side`` rig units wide, resized."""
     import numpy as np
     from PIL import Image
     from render_avatar import frame, project
     centre, span = frame()
     pixels = project(vertices, centre, span, resolution)
     c = np.median(pixels, axis=0)
-    half = CROP_SOURCE_UNITS / span * resolution / 2
+    half = side / span * resolution / 2
     box = tuple(int(round(v)) for v in (c[0] - half, c[1] - half, c[0] + half, c[1] + half))
     return Image.fromarray(image).crop(box).resize((CROP_PIXELS, CROP_PIXELS), Image.LANCZOS)
 
@@ -219,7 +230,12 @@ def stills(out_dir: Path, resolution: int, blender: Path, variant: str = "author
         if not turn["holds"]:
             raise SystemExit(f"ALERT the forearm-180 turn falls to {turn['minimum']:.1f} deg after correction: not rendered")
     out_dir.mkdir(parents=False, exist_ok=False)
-    state = variant_state(variant)
+    if variant == "authored":
+        movement = MOVEMENT_STILLS if fs.DOUBLE_Z_UNIT else ()
+        state = fs.alphabet_state(movement_frames=movement)
+    else:                                      # instrument L1's palm-orientation control: no movement stills
+        movement = ()
+        state = variant_state(variant)
     state_sha = state.save(out_dir / "alphabet_state.npz")
     rig, hand_vertices = _rig_bits()
     face_units = load_makehuman_face_units(INTAKE / "makehuman-face", rig)
@@ -243,16 +259,33 @@ def stills(out_dir: Path, resolution: int, blender: Path, variant: str = "author
         tile.save(crops_dir / f"{letter}.png")
         tiles.append(tile)
     _sheet(tiles, list(fs.LETTERS_AZ), 7, out_dir / "alphabet_sheet.png")
-    record = dict(kind="fingerspelling stills", variant=variant, forearm_turn=turn, spec_version=fs.SPEC_VERSION, spec_sha256=fs.spec_sha256(),
+    movement_labels = [f"{u} at {f:.2f} of its path" for u, f in movement]
+    if movement:
+        mtiles, starts = [], {}
+        for j, label in enumerate(movement_labels):
+            k = len(fs.LETTERS_AZ) + j
+            starts.setdefault(movement[j][0], k)                  # the unit's first (start) frame fixes its box
+            image = read_png(out_dir / "frames" / f"frame-{k:06d}.png")
+            tile = _crop(image, body[starts[movement[j][0]]][hand_vertices][:, :2], resolution,
+                         side=MOVEMENT_CROP_SOURCE_UNITS)
+            tile.save(crops_dir / f"move-{movement[j][0]}-{j:02d}.png")
+            mtiles.append(tile)
+        _sheet(mtiles, movement_labels, 4, out_dir / "movement_sheet.png")
+    record = dict(kind="fingerspelling stills", variant=variant, forearm_turn=turn, spec_version=fs.SPEC_VERSION,
+                  spec_sha256=fs.spec_sha256(),
                   review_status=fs.REVIEW_STATUS, state_sha256=state_sha, bundle_sha256=bundle_sha,
-                  resolution=resolution, frames={L: k for k, L in enumerate(fs.LETTERS_AZ)},
+                  resolution=resolution, frames=dict({L: k for k, L in enumerate(fs.LETTERS_AZ)},
+                                                     **{lab: len(fs.LETTERS_AZ) + j
+                                                        for j, lab in enumerate(movement_labels)}),
                   render_settings_sha256=settings_sha256(resolution, blender=blender),
-                  motion_filter="not run: 26 unrelated static poses, one per frame",
+                  motion_filter="not run: unrelated static poses, one per frame",
                   collision_correction={k: v for k, v in collision.items() if not isinstance(v, (list, dict))},
-                  letters={L: dict(handshape=fs.handshape(L), orientation=fs.LETTERS[L]["orientation"],
-                                   describes=fs.LETTERS[L]["describes"], doubt=fs.LETTERS[L]["doubt"],
-                                   self_intersection=fs.collision_report(fs.hand_points(fs.handshape(L))))
-                           for L in fs.LETTERS_AZ})
+                  letters={L: dict(handshape=fs.handshape(L), orientation=fs.unit_spec(L)["orientation"],
+                                   describes=fs.unit_spec(L)["describes"], doubt=fs.unit_spec(L)["doubt"],
+                                   self_intersection=fs.collision_report(fs.hand_points(fs.handshape(L))),
+                                   thumb_view_clearance_mm=[round(1000 * float(c), 2)
+                                                            for c in fs.thumb_view_clearance(L)])
+                           for L in list(fs.LETTERS_AZ) + (["ZZ"] if fs.DOUBLE_Z_UNIT else [])})
     (out_dir / "record.json").write_text(json.dumps(record, indent=1, default=float) + "\n")
     return dict(out_dir=str(out_dir), frames=len(fs.LETTERS_AZ), state_sha256=state_sha)
 
@@ -287,6 +320,18 @@ def words(out_dir: Path, word_list, resolution: int, blender: Path) -> dict:
             tiles.append(_crop(image, body[k][hand_vertices][:, :2], resolution))
             labels.append(f"{hold['letter']} (frame {k})")
         _sheet(tiles, labels, len(tiles), folder / "letters_strip.png")
+        mtiles, mlabels = [], []                     # J, Z, ZZ: frames along the movement, not only its middle
+        for hold in spelled.record["holds"]:
+            if not hold["movement"]:
+                continue
+            span = fs.MOVEMENT_SECONDS[hold["movement"]] * fs.FPS
+            for k in np.unique(np.round(np.linspace(hold["lo"], hold["lo"] + span, 6)).astype(int)):
+                image = read_png(folder / "render" / "frames" / f"frame-{k:06d}.png")
+                mtiles.append(_crop(image, body[hold["lo"]][hand_vertices][:, :2], resolution,
+                                    side=MOVEMENT_CROP_SOURCE_UNITS))  # one box per movement: the path shows
+                mlabels.append(f"{hold['letter']} (frame {k})")
+        if mtiles:
+            _sheet(mtiles, mlabels, 6, folder / "movement_strip.png")
         verification = json.loads((folder / "render" / "verification.json").read_text())
         summary[word] = dict(state_sha256=sha, frames=spelled.record["frames"], core=spelled.record["core"],
                              acceptance=verification["acceptance"]["passed"],
@@ -320,16 +365,19 @@ def main(argv=None) -> int:
     parser.add_argument("--out-dir", type=Path, required=True)
     parser.add_argument("--resolution", type=int)
     parser.add_argument("--words", nargs="+", default=["BOB", "ZOE", "JAZZ"])
-    parser.add_argument("--prefix", default="renders/fingerspelling-authored-v1")
+    parser.add_argument("--prefix", help="R2 prefix (default renders/fingerspelling-authored-<spec>)")
+    parser.add_argument("--spec", choices=("v2", "v3"), default="v3")
     parser.add_argument("--variant", choices=("authored", "forearm180"), default="authored")
     parser.add_argument("--blender", type=Path, default=Path("/Applications/Blender.app/Contents/MacOS/Blender"))
     args = parser.parse_args(argv)
-    if args.command == "stills":
-        out = stills(args.out_dir, args.resolution or 1536, args.blender, args.variant)
-    elif args.command == "words":
-        out = words(args.out_dir, args.words, args.resolution or 768, args.blender)
-    else:
-        out = upload(args.out_dir, args.prefix)
+    from signtranslator.generation import fingerspelling as fs
+    with fs.use_spec(args.spec):
+        if args.command == "stills":
+            out = stills(args.out_dir, args.resolution or 1536, args.blender, args.variant)
+        elif args.command == "words":
+            out = words(args.out_dir, args.words, args.resolution or 768, args.blender)
+        else:
+            out = upload(args.out_dir, args.prefix or f"renders/fingerspelling-authored-{args.spec}")
     print(json.dumps(out, indent=1, default=str))
     return 0
 

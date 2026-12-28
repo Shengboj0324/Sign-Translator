@@ -1,0 +1,339 @@
+{
+ "code_digest": "df233f943df93ef85e521eb98d4b12bbfe041d31f8ba2256892067608069444e",
+ "kind": "evaluator-diagnostics-controls",
+ "not_decided": "report only: describes stored reads and destructive controls; decides, trains, reranks and selects nothing",
+ "report_only": true,
+ "summary": {
+  "controls": {
+   "hands_masked": {
+    "bleu": 0.0,
+    "content_recall": {
+     "ci95": [
+      0.0075,
+      0.0179
+     ],
+     "value": 0.0122,
+     "words": 1616
+    },
+    "hypotheses_equal_to_normal": 0.0,
+    "margin": {
+     "ci95": [
+      -0.331666,
+      -0.247601
+     ],
+     "difference": -0.287662,
+     "draws": 4,
+     "lower_adjusted": -0.331666,
+     "per_draw": [
+      -0.295904,
+      -0.286494,
+      -0.27532,
+      -0.292929
+     ],
+     "se": 0.021312,
+     "sentences": 200,
+     "t": {
+      "lower_adjusted": -0.302169,
+      "se": 0.004559
+     }
+    },
+    "minus_normal": {
+     "bleu": {
+      "ci95": [
+       -0.978,
+       -0.2891
+      ],
+      "difference": -0.6619,
+      "draws": 4,
+      "lower_adjusted": -0.978,
+      "per_draw": [
+       -0.832,
+       -0.4745,
+       -0.4972,
+       -0.844
+      ]
+     },
+     "content_recall": {
+      "ci95": [
+       -0.0826,
+       -0.0538
+      ],
+      "value": -0.0675
+     },
+     "margin": {
+      "ci95": [
+       -0.441212,
+       -0.335606
+      ],
+      "difference": -0.389163,
+      "draws": 4,
+      "lower_adjusted": -0.441212,
+      "per_draw": [
+       -0.396696,
+       -0.388377,
+       -0.368802,
+       -0.402776
+      ],
+      "se": 0.027137,
+      "sentences": 200,
+      "t": {
+       "lower_adjusted": -0.412716,
+       "se": 0.007401
+      }
+     },
+     "specific": {
+      "ci95": [
+       -0.467479,
+       -0.328964
+      ],
+      "difference": -0.400038,
+      "draws": 4,
+      "lower_adjusted": -0.467479,
+      "per_draw": [
+       -0.410897,
+       -0.423191,
+       -0.366359,
+       -0.399706
+      ],
+      "se": 0.034758,
+      "sentences": 200,
+      "t": {
+       "lower_adjusted": -0.438889,
+       "se": 0.012208
+      }
+     }
+    },
+    "specific": {
+     "ci95": [
+      -0.114241,
+      0.216403
+     ],
+     "difference": 0.059337,
+     "draws": 4,
+     "lower_adjusted": -0.114241,
+     "per_draw": [
+      0.052689,
+      0.05651,
+      0.065935,
+      0.062216
+     ],
+     "se": 0.084817,
+     "sentences": 200,
+     "t": {
+      "lower_adjusted": 0.049968,
+      "se": 0.002944
+     }
+    }
+   },
+   "normal": {
+    "bleu": 0.6619,
+    "content_recall": {
+     "ci95": [
+      0.0657,
+      0.0947
+     ],
+     "value": 0.0797,
+     "words": 1616
+    },
+    "hypotheses_equal_to_normal": 1.0,
+    "margin": {
+     "ci95": [
+      0.044929,
+      0.155384
+     ],
+     "difference": 0.101501,
+     "draws": 4,
+     "lower_adjusted": 0.044929,
+     "per_draw": [
+      0.100792,
+      0.101884,
+      0.093482,
+      0.109847
+     ],
+     "se": 0.027924,
+     "sentences": 200,
+     "t": {
+      "lower_adjusted": 0.090842,
+      "se": 0.003349
+     }
+    },
+    "specific": {
+     "ci95": [
+      0.284566,
+      0.619835
+     ],
+     "difference": 0.459376,
+     "draws": 4,
+     "lower_adjusted": 0.284566,
+     "per_draw": [
+      0.463586,
+      0.479701,
+      0.432294,
+      0.461922
+     ],
+     "se": 0.086484,
+     "sentences": 200,
+     "t": {
+      "lower_adjusted": 0.427942,
+      "se": 0.009877
+     }
+    }
+   },
+   "reversed": {
+    "bleu": 0.1342,
+    "content_recall": {
+     "ci95": [
+      0.0481,
+      0.0702
+     ],
+     "value": 0.0594,
+     "words": 1616
+    },
+    "hypotheses_equal_to_normal": 0.0013,
+    "margin": {
+     "ci95": [
+      -0.117769,
+      -0.025136
+     ],
+     "difference": -0.0702,
+     "draws": 4,
+     "lower_adjusted": -0.117769,
+     "per_draw": [
+      -0.070375,
+      -0.064573,
+      -0.071923,
+      -0.073928
+     ],
+     "se": 0.023598,
+     "sentences": 200,
+     "t": {
+      "lower_adjusted": -0.076602,
+      "se": 0.002012
+     }
+    },
+    "minus_normal": {
+     "bleu": {
+      "ci95": [
+       -0.859,
+       -0.2216
+      ],
+      "difference": -0.5278,
+      "draws": 4,
+      "lower_adjusted": -0.859,
+      "per_draw": [
+       -0.6065,
+       -0.4745,
+       -0.4972,
+       -0.5328
+      ]
+     },
+     "content_recall": {
+      "ci95": [
+       -0.0315,
+       -0.0088
+      ],
+      "value": -0.0203
+     },
+     "margin": {
+      "ci95": [
+       -0.211148,
+       -0.133428
+      ],
+      "difference": -0.171701,
+      "draws": 4,
+      "lower_adjusted": -0.211148,
+      "per_draw": [
+       -0.171167,
+       -0.166457,
+       -0.165404,
+       -0.183776
+      ],
+      "se": 0.019944,
+      "sentences": 200,
+      "t": {
+       "lower_adjusted": -0.185116,
+       "se": 0.004215
+      }
+     },
+     "specific": {
+      "ci95": [
+       -0.243061,
+       -0.14157
+      ],
+      "difference": -0.192522,
+      "draws": 4,
+      "lower_adjusted": -0.243061,
+      "per_draw": [
+       -0.194292,
+       -0.208866,
+       -0.164332,
+       -0.202596
+      ],
+      "se": 0.025704,
+      "sentences": 200,
+      "t": {
+       "lower_adjusted": -0.223898,
+       "se": 0.009859
+      }
+     }
+    },
+    "specific": {
+     "ci95": [
+      0.102815,
+      0.425592
+     ],
+     "difference": 0.266854,
+     "draws": 4,
+     "lower_adjusted": 0.102815,
+     "per_draw": [
+      0.269294,
+      0.270834,
+      0.267962,
+      0.259325
+     ],
+     "se": 0.083313,
+     "sentences": 200,
+     "t": {
+      "lower_adjusted": 0.258652,
+      "se": 0.002577
+     }
+    }
+   }
+  },
+  "draws": [
+   201,
+   209,
+   217,
+   225
+  ],
+  "excluded": {
+   "by_draw": {
+    "201": [],
+    "209": [],
+    "217": [],
+    "225": []
+   },
+   "sentences": []
+  },
+  "reproduction": {
+   "201": {
+    "hypotheses_identical": 1.0,
+    "own_max_abs_diff": 1.0000000000509601e-05
+   },
+   "209": {
+    "hypotheses_identical": 1.0,
+    "own_max_abs_diff": 1.0000000000509601e-05
+   },
+   "217": {
+    "hypotheses_identical": 1.0,
+    "own_max_abs_diff": 1.0000000000509601e-05
+   },
+   "225": {
+    "hypotheses_identical": 1.0,
+    "own_max_abs_diff": 1.0000000000509601e-05
+   }
+  },
+  "sentences": 200,
+  "videos": 182
+ }
+}

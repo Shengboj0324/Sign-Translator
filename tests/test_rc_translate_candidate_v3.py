@@ -46,7 +46,7 @@ def test_the_committed_v3_is_v2_plus_tstar_with_the_reads_pins():
     assert not rc.is_tstar(v2) and not rc.is_official(c)
     assert {k for k in set(c) | set(v2) if c.get(k) != v2.get(k)} == {"name", "description", "sources", "timing_floor_cap"}
     assert rc.canonical_sha256(c) == rc.CANDIDATE_V3_CONFIG_SHA256
-    assert rc.CONFIG_ALIASES["rc0"] == rc.CONFIG_ALIASES["rc0-candidate-v3"] == CANDIDATE_V3 == rc.CANDIDATE_V3
+    assert rc.CONFIG_ALIASES["rc0-candidate-v3"] == CANDIDATE_V3 == rc.CANDIDATE_V3    # rc0 names candidate v4 since 2026-12-26
     assert rc.CONFIG_ALIASES["rc0-candidate-v2"] == rc.CANDIDATE_V2 and rc.CONFIG_ALIASES["rc0-official"] == rc.DEFAULT_CONFIG
     with pytest.raises(SystemExit, match="--allow-candidate"):
         rc.load_config(CANDIDATE_V3)
@@ -74,9 +74,10 @@ def test_the_committed_v3_is_v2_plus_tstar_with_the_reads_pins():
     assert rc.OFFICIAL_CONFIG_SHA256 == rc.canonical_sha256(official())
 
 
-def test_translate_defaults_to_rc0_which_is_now_v3():
+def test_translate_defaults_to_rc0_which_named_v3_until_v4():
     assert rc.parse_args(["x", "--out", "v.mp4"]).config == rc.RC0_ALIAS == "rc0"
-    assert rc.config_path("rc0") == rc.CANDIDATE_V3 and rc.config_path("rc0-candidate-v2") == rc.CANDIDATE_V2
+    assert rc.config_path("rc0-candidate-v3") == rc.CANDIDATE_V3 and rc.config_path("rc0-candidate-v2") == rc.CANDIDATE_V2
+    assert rc.config_path("rc0") == rc.CANDIDATE_V4 == rc.config_path("rc0-candidate-v4")      # since 2026-12-26
 
 
 @pytest.mark.parametrize("change, message", [

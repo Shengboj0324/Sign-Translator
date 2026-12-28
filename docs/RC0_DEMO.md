@@ -1,10 +1,10 @@
 # RC0 demo set
 
-*Four parts: the eight official-form demos rendered on 2026-12-21; the RC0 demo v1, ten sentences rendered on
+*Five parts: the eight official-form demos rendered on 2026-12-21; the RC0 demo v1, ten sentences rendered on
 2026-12-23 with the official configuration and the meaning guard; the RC0 demo v2, the same ten sentences rendered on
-2026-12-24 with the official configuration, the finger filter, the timed vocabulary fixes and the meaning guard; and the
-RC0 demo v3, the same ten plus two, rendered on 2026-12-25 as RC0 now ships, with the timing floor and cap added
-(`--config rc0`, the default).*
+2026-12-24 with the official configuration, the finger filter, the timed vocabulary fixes and the meaning guard; the
+RC0 demo v3, the same ten plus two, rendered on 2026-12-25 with the timing floor and cap added; and the RC0 demo v4, the
+same ten rendered on 2026-12-26 as RC0 now ships, with the modality mapping added (`--config rc0`, the default).*
 
 There are eight sentences, rendered with the official configuration (`configs/rc0/official.json`, its earlier file `a2542a1a…`, before the pins were added) at commit 4ec2730.
 The machine-readable set is `configs/rc0/demo_set.json`, and the tool is `scripts/rc0_demo.py`.
@@ -317,9 +317,9 @@ A render took 17–24 s of Blender time; each run took 22–67 s end to end, the
 the CPU first (the v2 configuration keeps its own local word cache, so *ticket*, *Sunday*, *apple*, *bus* and *brother*
 were generated again).
 
-# RC0 demo v3: RC0 as it now ships (rendered 2026-12-25)
+# RC0 demo v3: RC0 as it shipped on 2026-12-25
 
-**What RC0 is now.** RC0 is candidate v3 (`configs/rc0/candidate_v3.json`), the default of `rc_translate.py`
+**What RC0 was.** RC0 was candidate v3 (`configs/rc0/candidate_v3.json`), the default of `rc_translate.py`
 (`--config rc0`): candidate v2 (RC0 demo v2 above), every other setting unchanged, with the **timing floor and cap** in
 place of the timed fixes' timing:
 - **the cap:** the added signs may lengthen a sentence to at most 1.75 times the official length;
@@ -417,3 +417,105 @@ render_v3 another "Here's another one."
 A render took 6–14 s of Blender time; each run took 18–65 s end to end, the longer ones generating an uncached word on the
 CPU first (candidate v3 keeps its own local word cache, so *ticket*, *Sunday*, *apple*, *bus* and *brother* were
 generated again; every word clip has the same SHA-256 as in candidate v2's state for the same sentence).
+
+# RC0 demo v4: RC0 as it now ships (rendered 2026-12-26)
+
+**What RC0 is now.** RC0 is candidate v4 (`configs/rc0/candidate_v4.json`), the default of `rc_translate.py`
+(`--config rc0`): candidate v3 (RC0 demo v3 above), every other setting unchanged, with the **modality mapping** in the
+word plan:
+- a modal the plan would drop is signed by a vocabulary sign the recognition gates passed: *will*, *gonna* and *going to*
+  as FUTURE; *have to* and *must* as MUST; *may* and *might* as MAYBE; *should* as SHOULD;
+- *can't* and *couldn't* meaning inability are signed with the single sign CANNOT, never in "It can't be true", "can't
+  help" or "Can't you see?";
+- the clock-time mapping and fingerspelled names are **not** part of it.
+
+It switches on only because three declared reads adopted their forms: the timed vocabulary read, the timing floor and cap
+read and the meaning pack read, which found the mapping non-inferior to RC0 without it on an automatic reader (its
+superiority is report only under the rule), mostly through the blank reference (model card, section 5). The configuration checks all three stored verdicts, pinned in
+the code, on every run. If the third check fails, `rc0` runs candidate v3 (RC0 demo v3); if the second fails too,
+candidate v2; if all fail, the official configuration with the meaning guard; each fallback is printed and named on the
+output line.
+
+**Same ten sentences, same checks.** The ten sentences are RC0 demo v1's, v2's and v3's, rendered with the same avatar
+settings (768 px, EEVEE); `rc0_demo.py check-texts` printed "no match" for all ten again on 2026-12-26. A preflight run
+with `--require-switch` confirmed all three switches were on before any render. Every render was made from a clean tree
+(commit `aca3f3f`) and records the three stored verdicts it was switched on by. For each sentence, candidate v3's state was
+also made (`--config rc0-candidate-v3 --no-render`): it has the same SHA-256 as RC0 demo v3's stored state for every one of
+the ten, and where the mapping leaves the words unchanged, RC0 v4's motion equals it in every channel (only the state's
+sample id, a label, differs). No sentence of the rater draw was rendered.
+
+## The ten sentences, RC0 demo v3 against RC0 demo v4
+
+Frames are at 24 fps. The meaning guard is version 1, RC0's default.
+
+| id | Sentence | Words signed: v3 → v4 | Frames: official → v3 → v4 | Guard v1: v3 → v4 |
+|---|---|---|---|---|
+| v1-01 | I don't have any money. | NOT ANY MONEY (unchanged) | 42 → 63 → 63 | complete → complete |
+| v1-02 | Please don't touch the stove. | PLEASE NOT TOUCH (unchanged) | 42 → 68 → 68 | complete → complete |
+| v1-03 | She can't come to the party tonight. | SHE **NOT** COME PARTY TONIGHT → SHE **CANNOT** COME PARTY TONIGHT | 60 → 75 → **86** | **incomplete** (modal *can't* missing) → **complete** |
+| v1-04 | Where can I buy a train ticket? | WHERE CAN BUY TRAIN TICKET (unchanged) | 60 → 73 → 73 | complete → complete |
+| v1-05 | Is the store open on Sunday? | STORE OPEN ON SUNDAY (unchanged) | 51 → 51 → 51 | complete → complete |
+| v1-06 | I need 3 apples. | THREE APPLE (unchanged) | 33 → 58 → 58 | complete → complete |
+| v1-07 | The bus leaves at 7 o'clock. | BUS LEAVE SEVEN (unchanged) | 51 → 77 → 77 | incomplete (*o'clock*) → incomplete |
+| v1-08 | We will have to wait for an hour. | WE WAIT FOR HOUR → WE **FUTURE MUST** WAIT FOR HOUR | 69 → 69 → **104** | **incomplete** (modal *have to* missing) → **uncertain** (mapped signs) |
+| v1-09 | Why don't you sit down? | WHY NOT SIT DOWN (unchanged) | 42 → 58 → 58 | incomplete (suggestion signed with NOT) → incomplete |
+| v1-10 | My brother lives in Chicago. | MY BROTHER LIVE IN (unchanged) | 42 → 58 → 58 | complete → complete |
+
+**What changed against RC0 demo v3.**
+- **Two sentences gain their modal.** "She can't come to the party tonight." was signed SHE NOT COME …, which reads "she
+  does not come"; it is now SHE CANNOT COME …, and the guard marks it complete. "We will have to wait for an hour." lost
+  both modals; it is now WE FUTURE MUST WAIT …, and the guard marks it **uncertain**, not complete: FUTURE and MUST are
+  mapped signs that no fluent signer has confirmed for *will* and *have to*.
+- **Both are longer.** Each added sign gets its own time and the floor and cap still hold: 75 → 86 frames (0.5 s longer)
+  and 69 → 104 (1.5 s longer, within 1.75 times the official 69 frames, which is 121).
+- **Eight sentences are unchanged**, in words, length and motion.
+- **Meaning:** guard version 1 now marks 2 of the 10 incomplete (v1-07, v1-09) and 1 uncertain (v1-08), against 4
+  incomplete before; version 2 marks 4 incomplete (adding v1-05's unmarked yes/no question and v1-10's dropped city name)
+  and 1 uncertain, against 6 incomplete before. The meaning guard is a rule-based check of the word plan, not a reader.
+- **The render checks.** All ten renders passed the renderer's acceptance and the mirror check.
+
+On the eight sentences of `configs/rc0/demo_set.json` (text only, not rendered here) the mapping changes no word: none of
+them has a modal the vocabulary can now sign, and the guard's verdicts are unchanged
+(`reports/rc0_candidate_v4_reproduction.json`).
+
+These are ten sentences, a demonstration rather than a measurement. **No Deaf reader has seen these videos**, no automatic
+instrument has read these sentences, and no fluent signer has confirmed that FUTURE, MUST or CANNOT read as the English
+intends.
+
+## Where the outputs are
+
+- **R2, write-once:** `renders/rc0-demo-v4/`. Each `<id>/candidate-v4/` holds the video (`avatar.mp4`), the record
+  (`avatar.json`, with the words and frames of RC0 with and without the mapping, the rows the mapping signed, each sign's
+  core and floor, and the three verdicts it was switched on by), the meaning trace, the composed state, the render folder
+  (PNG frames, bundle, verification, mirror probe, re-render, Blender logs), a four-frame contact sheet (`preview.png`) and
+  the run's printed output, with an `INDEX.json` of bytes and SHA-256. Each `<id>/v3-state/` holds candidate v3's state,
+  record and printed output for the same sentence. `pairs/<id>.png` puts RC0 demo v3's contact sheet above v4's.
+  `INDEX.json` at the prefix lists the ten items with their words, frames, cores and floors, the mapped rows, guard
+  verdicts and hashes, and a paired listing of each sentence against RC0 demo v3's render. `tools/` holds the render and
+  upload scripts and the render log. In all, 942 objects of 677,049,936 bytes; the top `INDEX.json` (sha `f462f78b…`)
+  records 676,862,718 bytes in its `bytes` field, the sum over the files its items, pairs and tools list, without the
+  `INDEX.json` files themselves. Every object was re-read after writing and checked against its index.
+- **Not in git:** no video, frame or state. Local copies are in `~/sign-translator-demos/rc0-demo-v4/`.
+
+## Render commands (as run, 2026-12-26)
+
+```bash
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+DEMO=~/sign-translator-demos/rc0-demo-v4
+RC="nice -n 10 python scripts/rc_translate.py translate"
+
+python scripts/rc0_demo.py check-texts        # must print "no match" for all ten
+$RC "I don't have any money." --config rc0 --require-switch --no-render --state-out "$DEMO/preflight/s.state.npz"
+
+render_v4() {   # render_v4 ID "SENTENCE": RC0 (candidate v4), then candidate v3's state for the paired words and frames
+  $RC "$2" --config rc0 --require-switch --out "$DEMO/$1/candidate-v4/avatar.mp4" --keep-frames
+  $RC "$2" --config rc0-candidate-v3 --require-switch --no-render --state-out "$DEMO/$1/v3-state/s.state.npz"
+}
+render_v4 v1-01 "I don't have any money."
+# ... and so on for v1-02 to v1-10
+```
+
+A render took 18–30 s of Blender time; each run took 24–63 s end to end, the longer ones generating an uncached word on the
+CPU first (candidate v4 keeps its own local word cache, so *ticket*, *Sunday*, *apple*, *bus* and *brother* were generated
+again; every word clip has the same SHA-256 as in candidate v3's state for the same sentence). CANNOT, FUTURE and MUST were
+stored words.
