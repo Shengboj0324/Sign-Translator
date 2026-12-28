@@ -1,7 +1,7 @@
 #!/bin/bash
 # lexical_miss_confirm.sh — the lexical-miss CONFIRMATION read "L-confirm" (scripts/lexical_miss_confirm_read.py; rule
 # reports/lexical_miss_confirm_rule.md, a DRAFT until declared): the lexical-miss read (runpod/fleet/lexical_miss_read.sh) again, same lever L
-# (frozen at 7558cbb), same base, forms, guards and engine, on 2,400 fresh OpenASL captions outside every earlier read's (the lexical-miss read's
+# (frozen at 7558cbb), same base, forms, guards and engine, on 2,216 fresh OpenASL captions (at most 3 per video) outside every earlier read's (the lexical-miss read's
 # included), with W5's wrist floor replaced by the wrist non-inferiority guard (rule section 5). Eval only: nothing trains.
 #
 #   LC_PHASE=draws LC_POD=<0-4> SMOKE=1 bash runpod/fleet/lexical_miss_confirm.sh                 the smoke only (no fresh sentence)

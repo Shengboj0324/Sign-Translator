@@ -19,7 +19,8 @@ an OLS fit with a video-cluster bootstrap.
 
     python scripts/wrist_guard_history.py fetch --dir D [--lexical-miss]
     python scripts/wrist_guard_history.py history --dir D --changed C --n N --output-file reports/wrist_guard_history.json
-    python scripts/wrist_guard_history.py hands --dir D --output-file reports/lexical_miss_wrist_hands.json
+    python scripts/wrist_guard_history.py hands --dir D --asllex F --output-file reports/lexical_miss_wrist_hands.json
+    python scripts/wrist_guard_history.py ledger --verdicts-dir V --output-file reports/wrist_drift_ledger.json
 """
 from __future__ import annotations
 
@@ -64,6 +65,18 @@ def span() -> dict:
 def margin(rate: str, side: str) -> float:
     lo, hi = span()[rate][side]
     return round(MARGIN_FRACTION * (hi - lo), 5)
+
+
+def side_rule(base: float, lower: float, upper: float, bounds, delta: float) -> tuple[str, bool]:
+    """The wrist guard's rule for one reading (``reports/lexical_miss_confirm_rule.md`` section 5): the base's side of the real-signer span
+    ``bounds`` and whether the one-sided bounds of arm − base hold. Above the span: upper <= delta. Below: lower >= −delta. Inside: the
+    arm's bounds stay within delta of the span, i.e. upper <= (hi − base) + delta and lower >= (lo − base) − delta."""
+    lo, hi = bounds
+    if base > hi:
+        return "above", bool(upper <= delta)
+    if base < lo:
+        return "below", bool(lower >= -delta)
+    return "inside", bool(upper <= (hi - base) + delta and lower >= (lo - base) - delta)
 
 
 # ---- fetch ---------------------------------------------------------------------------------------------------------------------
@@ -120,9 +133,12 @@ def comparison_stats(shards, video, a, b, *, boot: int) -> dict:
     for rate, side in READINGS:
         D = difference(shards, idx, a, b, rate, side)
         t = M.twoway(D, rs, level=.025)
+        upper = -M.twoway(-D, rs, level=.025)["lower_adjusted"]
         se = (t["ci95"][1] - t["ci95"][0]) / (2 * 1.959964)
         per_draw = np.nanmean(D, 1)
-        out["readings"][f"{rate}/{side}"] = dict(difference=round(float(per_draw.mean()), 6), se=round(float(se), 6),
+        base = float(np.nanmean([np.nanmean([reading(shards, k, i, b, rate, side) for i in idx]) for k in DRAWS]))
+        out["readings"][f"{rate}/{side}"] = dict(difference=round(float(per_draw.mean()), 6), se=round(float(se), 6), base=round(base, 5),
+                                                 lower=round(float(t["lower_adjusted"]), 6), upper=round(float(upper), 6),
                                                  draw_sd=round(float(per_draw.std(ddof=1)), 6),
                                                  sigma_changed=round(float(se * len(idx) / math.sqrt(changed)), 5) if changed else None)
         per_sentence[(rate, side)] = np.nanmean(D, 0)
@@ -152,18 +168,31 @@ def run_history(args) -> int:
     for scope in ("word", "all"):
         sig[scope] = {s: max(c["readings"][f"raw/{s}"]["sigma_changed"] for c in comps.values()
                              if c["readings"][f"raw/{s}"]["sigma_changed"] is not None and (scope == "all" or c["kind"] == "word")) for s, _ in raw}
-    design = {}
+    # the design's base positions: the meaning pack read's R+P (RC0 v4's words, the latest earlier read with them) at its own frames
+    mp_base = {sd: comps["meaning-pack-read: R+P vs R"]["readings"][f"raw/{sd}"]["base"]
+               + comps["meaning-pack-read: R+P vs R"]["readings"][f"raw/{sd}"]["difference"] for sd, _ in raw}
+    design = dict(base_from="the meaning pack read's R+P mean (R's mean + R+P − R), raw", base=mp_base)
     for scope in ("word", "all"):
         design[scope] = {}
-        for s, delta in raw:
-            se = sig[scope][s] * math.sqrt(args.changed) / args.n
-            design[scope][s] = dict(sigma_changed=sig[scope][s], predicted_se=round(se, 6), margin=delta, margin_over_se=round(delta / se, 3),
-                                    pass_probability_at_truth_0=round(phi(delta / se - 1.959964), 4))
+        for sd, delta in raw:
+            se = sig[scope][sd] * math.sqrt(args.changed) / args.n
+            lo, hi = span()["raw"][sd]
+            where, _ = side_rule(mp_base[sd], 0., 0., (lo, hi), delta)
+            up_room = delta if where == "above" else (hi - mp_base[sd]) + delta if where == "inside" else math.inf
+            lo_room = delta if where == "below" else (mp_base[sd] - lo) + delta if where == "inside" else math.inf
+            p = (phi(up_room / se - 1.959964) if math.isfinite(up_room) else 1.) - (1. - phi(lo_room / se - 1.959964) if math.isfinite(lo_room) else 0.)
+            design[scope][sd] = dict(sigma_changed=sig[scope][sd], predicted_se=round(se, 6), margin=delta, base_side=where,
+                                     room_above=round(up_room, 5) if math.isfinite(up_room) else None,
+                                     room_below=round(lo_room, 5) if math.isfinite(lo_room) else None,
+                                     pass_probability_at_truth_0=round(max(0., p), 4))
     verdicts = {}
     for name, c in comps.items():
-        verdicts[name] = {s: dict(difference=c["readings"][f"raw/{s}"]["difference"],
-                                  upper=round(c["readings"][f"raw/{s}"]["difference"] + 1.959964 * c["readings"][f"raw/{s}"]["se"], 6), margin=delta,
-                                  holds=c["readings"][f"raw/{s}"]["difference"] + 1.959964 * c["readings"][f"raw/{s}"]["se"] <= delta) for s, delta in raw}
+        verdicts[name] = {}
+        for sd, delta in raw:
+            r = c["readings"][f"raw/{sd}"]
+            where, holds = side_rule(r["base"], r["lower"], r["upper"], span()["raw"][sd], delta)
+            verdicts[name][sd] = dict(base=r["base"], base_side=where, difference=r["difference"], lower=r["lower"], upper=r["upper"],
+                                      margin=delta, holds=holds)
     widths = {f"{r}/{s}": round(span()[r][s][1] - span()[r][s][0], 5) for r, s in READINGS}
     payload = dict(kind="wrist-guard-history", note=NOT_DECIDED, reads=list(COMPARISONS), excluded="the lexical-miss read (its result motivated the "
                    "redesign; none of its numbers are used here)", draws=list(DRAWS), bootstrap=args.boot, span=span(), span_widths=widths,
@@ -172,8 +201,62 @@ def run_history(args) -> int:
                    inputs={k: v for k, v in json.loads((d / "shas.json").read_text()).items() if k.split("/")[0] in COMPARISONS}
                    if (d / "shas.json").exists() else None)
     Path(args.output_file).write_text(json.dumps(payload, indent=1, sort_keys=True) + "\n")
-    print(json.dumps(dict(margins=payload["margins"], design={k: {s: v["pass_probability_at_truth_0"] for s, v in x.items()} for k, x in design.items()})),
-          flush=True)
+    print(json.dumps(dict(margins=payload["margins"], design={k: {s: v["pass_probability_at_truth_0"] for s, v in x.items()}
+                                                              for k, x in design.items() if k in ("word", "all")})), flush=True)
+    return 0
+
+
+# ---- the cumulative wrist-drift ledger ----------------------------------------------------------------------------------------
+
+#: adopted levers in order, each with its declared verdict (key, SHA-256): the point change of each raw reading (its primary's wrist arm − base)
+ADOPTED = (
+    ("F (finger filter E)", f"{R20}/w2b-fingers/verdict.json", "7309f0d4bb8f845bf94aff04a84068302dd604d1362c1ecb763ff574d219e2cd", None),
+    ("Vt (timed vocabulary fixes)", f"{R20}/timed-vocab-read/verdict.json",
+     "09c0d858f26a6bd4b19ae29f4818468ad966333d3baf93d88f8f672ee790f1d8", ("B+F+Vt", "B")),
+    ("T* (timing floor and cap)", f"{R20}/timing-floor-cap-read/verdict.json",
+     "2a86ab5669fe62e800573e7e5f936937a478f7bc496bfe5403c338b05a80ecfe", ("B+F+Vt*", "B+F+Vt")),
+    ("P (meaning pack: modality mapping)", f"{R20}/meaning-pack-read/verdict.json",
+     "47a4347e0e225da94cdea6094e7b0da397f82574b9f4034ca6d532b0b8b6c1bf", ("R+P", "R")),
+)
+
+
+def ledger(verdicts: dict) -> dict:
+    """The cumulative wrist drift of the adopted levers (``ADOPTED``, in order): per raw reading each lever's point change (its declared
+    verdict's primary wrist means, arm − base, on that read's own sentences), the running sum, the latest level (the last lever's arm), its
+    distance outside the real-signer span, and the release bar (every reading inside the span). Each read measured its change on its own
+    set, so the sum is an approximation, stated."""
+    rows, total = [], {s: 0. for s in ("pooled", "left", "right")}
+    level = None
+    for name, key, sha, decision in ADOPTED:
+        raw = verdicts[key]
+        if hashlib.sha256(raw).hexdigest() != sha:
+            raise SystemExit(f"{key}: not the pinned verdict {sha}")
+        v = json.loads(raw)
+        if decision is None:
+            rows.append(dict(lever=name, verdict=sha, change=None, note="finger channels only; the wrist readings were not part of its verdict"))
+            continue
+        w = (v.get("primary") or {}).get("wrist") or {}
+        change = {s: round(w["arm"]["raw"][s] - w["base"]["raw"][s], 6) for s in total}
+        for s in total:
+            total[s] += change[s]
+        level = {s: round(w["arm"]["raw"][s], 6) for s in total}
+        rows.append(dict(lever=name, verdict=sha, decision=list(decision), change=change, cumulative={s: round(total[s], 6) for s in total},
+                         arm_level=level, floor_passed=w.get("passes")))
+    sp = span()["raw"]
+    outside = {s: round(max(0., level[s] - sp[s][1], sp[s][0] - level[s]), 6) for s in total}
+    return dict(kind="wrist-drift-ledger", note=NOT_DECIDED + "; updated at each adoption and reported in every future verdict", rows=rows,
+                cumulative={s: round(total[s], 6) for s in total}, latest_level=level, span={s: list(sp[s]) for s in total},
+                outside_span=outside, release_bar=dict(rule="every wrist reading inside the real-signer span (release bar, amended 11-01)",
+                                                       met=all(v == 0 for v in outside.values())),
+                caveat="each change was measured on its own read's sentences; the sum is an approximation")
+
+
+def run_ledger(args) -> int:
+    d = Path(args.verdicts_dir)
+    verdicts = {key: (d / (key.split("/")[-2] + ".json")).read_bytes() for _, key, _, _ in ADOPTED}
+    out = ledger(verdicts)
+    Path(args.output_file).write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
+    print(json.dumps(dict(cumulative=out["cumulative"], outside=out["outside_span"])), flush=True)
     return 0
 
 
@@ -268,8 +351,11 @@ def main(argv=None) -> int:
     a.add_argument("--asllex", required=True, help="ASL-LEX 2.0 signdata.csv (080ecc3d...)")
     a.add_argument("--boot", type=int, default=BOOT)
     a.add_argument("--output-file", required=True)
+    lg = sub.add_parser("ledger")
+    lg.add_argument("--verdicts-dir", required=True, help="the adopted reads' verdict.json files, named <read>.json")
+    lg.add_argument("--output-file", required=True)
     args = p.parse_args(argv)
-    return dict(fetch=run_fetch, history=run_history, hands=run_hands)[args.cmd](args)
+    return dict(fetch=run_fetch, history=run_history, hands=run_hands, ledger=run_ledger)[args.cmd](args)
 
 
 if __name__ == "__main__":

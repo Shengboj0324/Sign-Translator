@@ -26,9 +26,10 @@ This read asks the same question once more, on fresh captions, with the floor re
 
 **Lever L is frozen at 7558cbb**, the lexical-miss read's declaring commit:
 - `signtranslator/generation/lexical_miss.py` `5c05d8ec…`;
-- `concept_map_v2.json` (v2.1, 934 words) `15e91012…`.
+- `concept_map_v2.json` (v2.1, 934 words) `15e91012…`;
+- L's imports and R+P's selection, as at 7558cbb: `compositional.py` `d72bf324…`, `vocabulary_expansion.py` `80151c32…`, `meaning_trace.py` `6ac1a7e1…`, `proper_nouns.py` `7b78b57f…`, `meaning_pack.py` `7a2e0db4…`.
 
-Every command refuses a changed file (`check_frozen`).
+Every command (`main`) refuses a changed file before anything else (`check_frozen`; tested).
 
 ## 1. The lever, the base, the forms
 
@@ -88,6 +89,8 @@ So the per-video cap is kept and the variance analysis does not call for 2,400. 
 - **Video overlap:** 801 of the 806 videos also hold captions of earlier read sets, 793 of them of the lexical-miss read's.
 - **Near-duplicates:** 19 captions are one token from a read caption (texts of 4 tokens or more), 8 of them from the lexical-miss read's. They are kept and reported: the draw was fixed before they were counted.
 
+**The estimand is framed accordingly:** the effect on fresh captions **from the same video population as the first read** (793 of 806 videos shared; fresh captions only). The verdict's `estimand` says so.
+
 **The changed subset:** the natural sentences whose R+P+L words are not R+P's, **944 of 2,216 (42.6%)**, from 587 videos, text only.
 
 **Limits, stated before any read:**
@@ -120,6 +123,7 @@ So the per-video cap is kept and the variance analysis does not call for 2,400. 
 **Text-only figures:** signs per sentence 6.79 → 7.40; mean frames 136.9 → 153.0; density 1.1866 → 1.1784 entries per second (W5's slope predicts −0.010).
 
 **Adoption.**
+- **The headline's `superiority_claimed` is this read's own:** `primary.superior`, computed from this read's guard set (the wrist guard, not W5's floor).
 - **If P1 and every guard pass:** L may join RC0 candidate v4. A configuration that switches it on must cite this verdict **and the lexical-miss read's**, and needs its own review.
 - **Otherwise:** RC0 candidate v4 stays.
 
@@ -145,7 +149,10 @@ In the earlier declared reads, the base lies above the span on raw left in every
 - The **side away from the real-signer span** must stay within **delta**:
   - if R+P's mean lies **above** the span, the upper bound of D must be **at most +delta**;
   - if it lies **below** the span, the lower bound must be **at least −delta**;
-  - if it lies **inside**, both must hold.
+  - if it lies **inside**, the arm's bounds must stay **within delta of the span**: the upper bound of D at most (span top − base) + delta, and the lower bound at least (span bottom − base) − delta. A move that keeps the arm inside the span, or within delta outside it, holds.
+- The side is decided by **R+P's mean**, never by the arm's.
+- A reading missing in a draw or sentence is left out, never counted as 0.
+- The rule is `wrist_guard_history.side_rule`, the same function the history applies.
 - The guard passes when all three raw readings hold.
 - It is an intersection–union test, so each reading at 2.5% one-sided keeps the guard's level at 2.5% with no multiplicity correction.
 
@@ -160,24 +167,38 @@ In the earlier declared reads, the base lies above the span on raw left in every
 **The 3 Hz readings** are the same motion low-passed. Raw and 3 Hz per-sentence differences correlate 0.82–0.99 (most above 0.93) in the earlier reads' word and timing comparisons. The one exception is the report-only spelled-names arm (0.55–0.81), whose letters change the hand's fast motion. The 3 Hz readings are reported but decide nothing: deciding on both would test the same motion twice.
 
 **Why 2.5% of the span** (all evidence from the four earlier reads, `reports/wrist_guard_history.json`):
-1. **It catches the wrist rises the project already acted on.** Applied to the earlier comparisons at their own n, the rule refuses:
-   - V untimed (timed read B+F+V: +0.026 on every raw reading; the reason V_t's timing exists);
-   - the stacked read's V (+0.015 pooled and left, upper bounds 0.020–0.021; that read's floor also failed);
-   - the spelled names' right hand (meaning pack R+P+S right: +0.018, upper bound 0.026).
+1. **Applied to the earlier comparisons at their own n** (the same side-dependent rule, each comparison's own base means recorded in `reports/wrist_guard_history.json`):
 
-   It passes every adopted lever: Vt (−0.006), M (−0.001 to +0.002), P (−0.004 to +0.001), T* (−0.068), and the floor and cap parts.
+   | earlier comparison | pooled | left | right | guard |
+   |---|---|---|---|---|
+   | timed: **V untimed** (B+F+V − B) | above, +0.026 [+0.019, +0.033]: **refused** | above, +0.026: **refused** | inside, +0.025, upper 0.032 > room 0.029: **refused** | **refused** |
+   | stacked: V (B+V − B) | inside, +0.015: holds | above, +0.016, upper 0.022 > 0.018: **refused** | inside: holds | **refused** |
+   | meaning pack: S, spelled names (report only) | above, +0.006, upper 0.014: holds | above: holds | inside, +0.018, upper 0.027 ≤ room 0.070: holds | passes |
+   | timed: B+F+t (timing only) | above, −0.025: holds | holds | inside, −0.025, lower −0.031 ≥ −0.824: holds | passes |
+   | adopted: Vt, M, T* (and its floor and cap parts), P; and C (report only) | holds | holds | holds | **pass** |
+
+   The rule refuses the two wrist rises the project already acted on. Untimed V is the reason V_t's timing exists; the stacked read's V also failed that read's floor. It passes every adopted lever. Under the side-dependent rule, the inside readings (right; pooled in the stacked read) allow a move that keeps the arm near the span.
 2. **It is a small change against real signers' variety:** 2.5% of the range between the real signers' mean wrist speeds. By W5's slope (1.236 shoulder widths per second per entry per second), it corresponds to about 0.014 entries per second of density, about 1.2% of RC0's 1.18.
 3. **A harmless lever passes it with high probability at this size.**
    - **Model:** the predicted SE of D for 944 changed of 2,216 sentences is sigma_c · √944 / 2,216, with sigma_c the per-changed-sentence spread carried by the earlier comparisons.
-   - **Word-changing levers' largest sigma_c** (V untimed, 0.309–0.348): SE 0.0043–0.0048, delta / SE 3.7–4.7. Per-reading pass probability at truth 0 is **0.955 (left), 0.972 (pooled), 0.997 (right)**.
-   - **Largest sigma_c of any comparison** (T*'s timing rule, 0.402–0.457): **0.795 / 0.817 / 0.954**.
-   - The three readings are positively correlated, so the guard's pass probability at truth 0 is at least their product: **≥ 0.926** at the word-changing spread and ≥ 0.62 at the timing-rule spread.
+   - **Base positions:** taken from the latest earlier read with RC0 v4's words, the meaning pack read's R+P: pooled 1.631 and left 1.702 above the span; right 1.559 inside it, with room +0.069 above and −0.784 below.
+   - **Word-changing levers' largest sigma_c** (V untimed, 0.309–0.348): SE 0.0043–0.0048. Per-reading pass probability at truth 0 is **0.955 (left), 0.972 (pooled), 1.000 (right, inside)**.
+   - **Largest sigma_c of any comparison** (T*'s timing rule, 0.402–0.457): **0.795 / 0.817 / 1.000**.
+   - The three readings are positively correlated, so the guard's pass probability at truth 0 is at least their product: **≥ 0.928** at the word-changing spread and ≥ 0.65 at the timing-rule spread.
 4. **Not a fit to the result.** The fraction is a round figure checked against the earlier reads (the criteria above), not tuned. The lexical-miss read's draws are not opened by the history, and its numbers (quoted in the disclosure) played no part in choosing it.
 
 **The power of the whole decision at truth 0** (existing guards, simulated on this set's structure, 1,000 reads × 1,000 resamples: `reports/lexical_miss_confirm_power.json`):
 - **joint pass of P1 and both changed-subset guards:** 0.949 at V's spread, **0.806** at 2 × M, 0.644 at 1.5 × V;
-- **with the wrist guard:** at least 0.949 + 0.926 − 1 = **0.875** at V's spread (Bonferroni bound), about 0.88 if independent.
+- **with the wrist guard:** at least 0.949 + 0.928 − 1 = **0.877** at V's spread (Bonferroni bound), about 0.88 if independent.
 - **Level** of the changed-subset guard at −0.03: 0.020–0.021, within simulation error of the nominal 0.025.
+
+## 5a. Commitments (decided by the coordinator, binding once this rule is declared)
+
+1. **No third read of L under this concept map.** If L-confirm does not adopt L, lever L with concept map v2.1 is not read again under any wrist rule. A future read of L needs a materially new lever: a new concept map version, new signs or a new generator, stated as such.
+2. **This guard replaces W5's floor project-wide.** From this rule's declaration, every future declared read uses this wrist non-inferiority guard instead of W5's zero-tolerance floor: the same side-dependent rule, delta = 2.5% of the real-signer span's width, raw readings deciding, 3 Hz reported. It applies symmetrically to any lever, not only L. W5's floor is reported beside it. A read that departs from it must say so in its own declared rule.
+3. **A cumulative wrist-drift ledger.** `reports/wrist_drift_ledger.json` (`scripts/wrist_guard_history.py ledger`) sums the point changes of every adopted lever per raw reading, from its declared verdict (arm − base on its own sentences, so the sum is an approximation). It records the latest level, its distance outside the real-signer span, and the release bar (every reading inside the span).
+   - **Today**, after F, Vt, T* and P: cumulative pooled −0.072, left −0.078, right −0.066. The latest level is pooled 1.631 and left 1.702 (0.085 and 0.087 above the span) and right 1.559 (inside). **The release bar is not met.**
+   - **Upkeep:** the ledger is updated at each adoption, and every future verdict reports it. This read's verdict reports it with L's own row and the cumulative figure if L were adopted (`wrist_drift`). Its SHA-256 is a rule constant.
 
 ## 6. L's left-hand rise in the first read: data only (`reports/lexical_miss_wrist_hands.json`)
 

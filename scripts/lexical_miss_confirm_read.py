@@ -20,8 +20,10 @@ restores them (tested).
 - **the wrist guard** (``wrist_guard``): for each raw wrist reading (pooled, left, right), D = R+P+L − R+P per draw and natural sentence;
   with the two-way bootstrap (10,000 resamples, draws and videos), the one-sided 97.5% bound of D on the side that moves away from the
   real-signer span must stay within the margin delta (``WRIST_MARGIN``): if R+P's mean lies above the span, the upper bound of D must be at
-  most +delta; below it, the lower bound at least −delta; inside it, both. delta is ``MARGIN_FRACTION`` (2.5%) of the span's width. The
-  3 Hz readings and W5's floor are reported, deciding nothing.
+  most +delta; below it, the lower bound at least −delta; inside it, the arm must stay within delta of the span (upper bound <= (hi − base)
+  + delta, lower bound >= (lo − base) − delta). The side comes from R+P's mean, never the arm's. delta is ``MARGIN_FRACTION`` (2.5%) of the
+  span's width. The 3 Hz readings and W5's floor are reported, deciding nothing. This guard replaces W5's floor for every future declared
+  read (rule section 5); the verdict reports the cumulative wrist-drift ledger (``reports/wrist_drift_ledger.json``).
 
     python scripts/lexical_miss_confirm_read.py <command> ...        every command of scripts/lexical_miss_read.py, on this read
 """
@@ -45,12 +47,13 @@ import meaning_pack_read as MPR  # noqa: E402
 import modality_read as M  # noqa: E402
 import vocab_gate as G  # noqa: E402
 import w5_variant_verdict as W5  # noqa: E402
+import wrist_guard_history as H  # noqa: E402
 
 PROBE = "lexical-miss-confirm"
 JOB_FILE = "runpod/fleet/lexical_miss_confirm.sh"
 RULE = ROOT / "reports" / "lexical_miss_confirm_rule.md"
 HISTORY_FILE = "reports/wrist_guard_history.json"
-EXTRA_FILES = X.EXTRA_FILES[2:] + (JOB_FILE, "reports/lexical_miss_confirm_rule.md", HISTORY_FILE)
+EXTRA_FILES = X.EXTRA_FILES[2:] + (JOB_FILE, "reports/lexical_miss_confirm_rule.md", HISTORY_FILE, "reports/wrist_drift_ledger.json")
 PREFIX = f"{X.R20}/lexical-miss-confirm"
 # ---- the lexical-miss read: its set (texts and clips excluded here) and its verdict (the reason for this read) --------------------
 LM_PREFIX = X.PREFIX
@@ -58,7 +61,15 @@ LM_SET = (X.SET_KEY, X.SET_SHA, X.SET_SENTENCES)
 LM_ALLOWED = frozenset({LM_SET[0], f"{LM_PREFIX}/verdict.json"})
 #: lever L frozen at 7558cbb (the lexical-miss read's declaring commit): a changed file refuses every command
 FROZEN = {"signtranslator/generation/lexical_miss.py": "5c05d8ec2f16d7076575e997f608b35c824e28cb775b7a769273a699bdad360c",
-          "signtranslator/generation/concept_map_v2.json": "15e91012809eb3cb283424a09c89d414a66170a49ea1c1fccf858a5bf3bc823d"}
+          "signtranslator/generation/concept_map_v2.json": "15e91012809eb3cb283424a09c89d414a66170a49ea1c1fccf858a5bf3bc823d",
+          # L's imports (and R+P's selection) as at 7558cbb
+          "signtranslator/generation/compositional.py": "d72bf32423810ceec41893a9de19c2662ce330b70e5aa5be4489b7043613ea7b",
+          "signtranslator/generation/vocabulary_expansion.py": "80151c32b32cb3a67c739e70d9bcde599959870765fc64f269fae8dd0203684d",
+          "signtranslator/planning/meaning_trace.py": "6ac1a7e187b743740754fde02e02ece1101775932e4cfd36a571e070f54437bd",
+          "signtranslator/planning/proper_nouns.py": "7b78b57fbe7b629352d0aea0c4a316811a9ce061daf1dc8d88de1414ac342a57",
+          "signtranslator/generation/meaning_pack.py": "7a2e0db4b7d0182a2bca4b782b07d0ed33d778f897d8079dfdd007ef3cad1162"}
+#: the cumulative wrist-drift ledger of the adopted levers (reports/wrist_drift_ledger.json), reported in the verdict
+LEDGER_FILE = "reports/wrist_drift_ledger.json"
 # ---- the sentences -------------------------------------------------------------------------------------------------------------
 SET_NAME = "openasl-unread-pool-5"
 SET_SALT = "lexical-miss-confirm"
@@ -161,9 +172,10 @@ def wrist_matrix(shards: dict, form: str, rate: str, side: str, idx) -> np.ndarr
 
 
 def wrist_guard(shards: dict, records: list[dict], arm: str, base: str, idx, *, boot: int) -> dict:
-    """Per raw reading: the base's mean, its side of the real-signer span, D = arm − base (mean over draws of the mean over sentences) with
-    its two-way bootstrap one-sided 97.5% bounds, the margin, and whether the reading holds (module docstring); 3 Hz readings beside it,
-    report only. Passes when every raw reading holds."""
+    """Per reading: the base's mean, its side of the real-signer span (from the base, never the arm), D = arm − base (the mean over draws of
+    the mean over sentences; a missing reading is left out, never counted as 0) with its two-way bootstrap one-sided 97.5% bounds, and
+    whether the reading holds under ``wrist_guard_history.side_rule``: above the span, upper <= delta; below, lower >= −delta; inside, the arm
+    stays within delta of the span (upper <= (hi − base) + delta, lower >= (lo − base) − delta). The raw readings decide; 3 Hz is reported."""
     rs = MPR.resamples_of(records, idx, boot)
     out = {}
     for rate in ("raw", "3hz"):
@@ -171,19 +183,28 @@ def wrist_guard(shards: dict, records: list[dict], arm: str, base: str, idx, *, 
         for side in WRIST_SIDES:
             Db = wrist_matrix(shards, base, rate, side, idx)
             D = wrist_matrix(shards, arm, rate, side, idx) - Db
-            up = -M.twoway(-D, rs, level=X.ALPHA)["lower_adjusted"]
             lo = M.twoway(D, rs, level=X.ALPHA)["lower_adjusted"]
+            up = -M.twoway(-D, rs, level=X.ALPHA)["lower_adjusted"]
             base_mean = float(np.nanmean(np.nanmean(Db, 1)))
             span = W5.SPAN[rate][side]
-            where = "above" if base_mean > span[1] else "below" if base_mean < span[0] else "inside"
             delta = round(MARGIN_FRACTION * (span[1] - span[0]), 5)
-            holds = {"above": up <= delta, "below": lo >= -delta, "inside": up <= delta and lo >= -delta}[where]
+            where, holds = H.side_rule(base_mean, lo, up, span, delta)
             out[rate][side] = dict(base=round(base_mean, 5), span=list(span), base_side=where, difference=round(float(np.nanmean(np.nanmean(D, 1))), 6),
                                    lower=round(float(lo), 6), upper=round(float(up), 6), margin=delta, holds=bool(holds),
                                    decides=rate == WRIST_RATE)
     return dict(passes=all(out[WRIST_RATE][s]["holds"] for s in WRIST_SIDES), margin_fraction=MARGIN_FRACTION, readings=out,
-                rule="one-sided 97.5% two-way bootstrap bound of arm − base, on the side away from the real-signer span, within 2.5% of "
-                     "the span's width, for each raw reading (pooled, left, right); 3 Hz readings report only")
+                rule="for each raw reading (pooled, left, right), the one-sided 97.5% two-way bootstrap bounds of arm − base: above the span, "
+                     "upper <= delta; below, lower >= −delta; inside, the arm within delta of the span; delta = 2.5% of the span's width; "
+                     "3 Hz readings report only")
+
+
+def ledger_with(guard: dict) -> dict:
+    """The committed wrist-drift ledger and the row this lever would add if adopted (its point changes on this read's sentences)."""
+    led = json.loads((ROOT / LEDGER_FILE).read_text())
+    change = {s: guard["readings"][WRIST_RATE][s]["difference"] for s in WRIST_SIDES}
+    cumulative = {s: round(led["cumulative"][s] + change[s], 6) for s in WRIST_SIDES}
+    return dict(ledger=led, this_lever=dict(lever="L (lexical misses)", change=change, cumulative_if_adopted=cumulative,
+                                            base_level={s: guard["readings"][WRIST_RATE][s]["base"] for s in WRIST_SIDES}))
 
 
 _X_VERDICT = X.verdict
@@ -203,9 +224,13 @@ def verdict(plan: dict, shards: dict, controls: dict, records: list[dict], set_c
     checks = {k: v for k, v in p["checks"].items() if k != "wrist_floor"}
     checks["wrist_noninferior"] = guard["passes"]
     passes = all(checks.values())
-    primary = dict(p, checks=checks, passes=passes, superior=bool(passes and p["likelihood_margin"]["lower_adjusted"] > 0.), wrist_guard=guard,
-                   wrist_floor_report_only=p.get("wrist"))
-    return dict(out, primary=primary, adopted=passes,
+    superior = bool(passes and p["likelihood_margin"]["lower_adjusted"] > 0.)
+    primary = dict(p, checks=checks, passes=passes, superior=superior, wrist_guard=guard, wrist_floor_report_only=p.get("wrist"))
+    return dict(out, primary=primary, adopted=passes, headline=dict(out["headline"], superiority_claimed=superior),
+                wrist_drift=ledger_with(guard),
+                estimand=("the effect on fresh OpenASL captions from the same video population as the first read (the lexical-miss read): "
+                          "793 of this set's 806 videos also hold that read's captions; fresh captions only. The changed-subset guards: "
+                          "the natural captions L changes"),
                 outcome=("R+P+L passes the confirmation: L (irregular table and concept map v2.1, any official entry) may join RC0 candidate v4 "
                          "(non-inferior" + (", superior on the duration-matched margin" if primary["superior"] else "")
                          + "); a configuration that switches it on must cite this verdict and the lexical-miss read's"
@@ -217,7 +242,8 @@ _X_RULE_CONSTANTS = X.rule_constants
 
 def rule_constants() -> dict:
     return dict(_X_RULE_CONSTANTS(), wrist_margin=WRIST_MARGIN, wrist_margin_fraction=MARGIN_FRACTION, wrist_rate=WRIST_RATE,
-                frozen=dict(FROZEN), lexical_miss_set=LM_SET[1])
+                frozen=dict(FROZEN), lexical_miss_set=LM_SET[1],
+                wrist_drift_ledger_sha256=hashlib.sha256((ROOT / LEDGER_FILE).read_bytes()).hexdigest())
 
 
 # ---- the rebinding -------------------------------------------------------------------------------------------------------------

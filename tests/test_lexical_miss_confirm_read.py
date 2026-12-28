@@ -122,10 +122,55 @@ def test_the_guard_reads_the_side_away_from_the_span():
     assert below["readings"]["raw"]["left"]["base_side"] == "below" and not below["readings"]["raw"]["left"]["holds"]
     up_from_below = Y.wrist_guard(shards_with(left_shift=.06, base_level=.5), RECS, X.ARM, X.BASE, idx, boot=500)
     assert up_from_below["readings"]["raw"]["left"]["holds"]                                       # toward the span: allowed
-    inside = Y.wrist_guard(shards_with(left_shift=-.06, base_level=1.2), RECS, X.ARM, X.BASE, idx, boot=500)
-    assert inside["readings"]["raw"]["left"]["base_side"] == "inside" and not inside["readings"]["raw"]["left"]["holds"]
     down_from_above = Y.wrist_guard(shards_with(left_shift=-.06), RECS, X.ARM, X.BASE, idx, boot=500)
     assert down_from_above["readings"]["raw"]["left"]["holds"]
+
+
+def test_inside_the_span_a_move_that_stays_within_delta_of_it_holds():
+    idx = list(range(40))
+    inside = Y.wrist_guard(shards_with(left_shift=-.06, base_level=1.2), RECS, X.ARM, X.BASE, idx, boot=500)
+    assert inside["readings"]["raw"]["left"]["base_side"] == "inside" and inside["readings"]["raw"]["left"]["holds"]    # stays inside
+    near_top = Y.wrist_guard(shards_with(left_shift=.1, base_level=1.6), RECS, X.ARM, X.BASE, idx, boot=500)          # +0.05: leaves it
+    assert near_top["readings"]["raw"]["left"]["base_side"] == "inside" and not near_top["readings"]["raw"]["left"]["holds"]
+    near_bottom = Y.wrist_guard(shards_with(left_shift=-.1, base_level=.93), RECS, X.ARM, X.BASE, idx, boot=500)
+    assert not near_bottom["readings"]["raw"]["left"]["holds"]
+    assert H.side_rule(1.2, -.3, .4, (.91, 1.615), .0176) == ("inside", True)
+    assert H.side_rule(1.2, -.31, .4, (.91, 1.615), .0176) == ("inside", False)
+    assert H.side_rule(1.6, 0., .033, (.91, 1.615), .0176) == ("inside", False)
+    assert H.side_rule(1.6, 0., .032, (.91, 1.615), .0176) == ("inside", True)
+    assert H.side_rule(.95, -.058, 0., (.91, 1.615), .0176) == ("inside", False)
+    assert H.side_rule(1.7, -9, .0176, (.91, 1.615), .0176) == ("above", True)
+    assert H.side_rule(.8, -.0177, 9, (.91, 1.615), .0176) == ("below", False)
+
+
+def test_the_side_comes_from_the_base_not_the_arm():
+    idx = list(range(40))
+    g = Y.wrist_guard(shards_with(left_shift=.06, base_level=1.59), RECS, X.ARM, X.BASE, idx, boot=500)   # base inside, arm above
+    r = g["readings"]["raw"]["left"]
+    assert r["base_side"] == "inside" and r["difference"] > Y.WRIST_MARGIN["left"] and r["holds"]           # within delta of the span
+    assert r["base"] + r["difference"] > W5.SPAN["raw"]["left"][1]                                      # the arm itself lies above it
+
+
+def test_the_bound_is_the_upper_one_and_at_the_rules_level():
+    import modality_read as M
+    idx = list(range(40))
+    s = shards_with(left_shift=.032, noise=.05, seed=3)
+    g = Y.wrist_guard(s, RECS, X.ARM, X.BASE, idx, boot=500)["readings"]["raw"]["left"]
+    D = Y.wrist_matrix(s, X.ARM, "raw", "left", idx) - Y.wrist_matrix(s, X.BASE, "raw", "left", idx)
+    rs = MPR.resamples_of(RECS, idx, 500)
+    assert g["upper"] == round(float(-M.twoway(-D, rs, level=.025)["lower_adjusted"]), 6)
+    assert g["lower"] == round(float(M.twoway(D, rs, level=.025)["lower_adjusted"]), 6)
+    assert g["lower"] < Y.WRIST_MARGIN["left"] < g["upper"] and not g["holds"]        # the upper bound decides above the span
+
+
+def test_missing_readings_are_left_out_not_counted_as_zero():
+    idx = list(range(40))
+    s = shards_with()
+    for k in X.DRAWS:
+        for i in (1, 3, 5):
+            s[k]["rows"][i]["forms"][X.BASE]["wrist"]["raw"]["left"] = None
+    g = Y.wrist_guard(s, RECS, X.ARM, X.BASE, idx, boot=300)
+    assert g["readings"]["raw"]["left"]["holds"] and abs(g["readings"]["raw"]["left"]["difference"]) < .005
 
 
 def test_3hz_readings_decide_nothing():
@@ -146,10 +191,53 @@ def test_the_verdict_replaces_the_floor_by_the_guard(monkeypatch):
         out = TX.decide(delta=.05, wrist=.5)
     assert "wrist_floor" not in out["primary"]["checks"] and out["primary"]["checks"]["wrist_noninferior"] is False and not out["adopted"]
     assert out["primary"]["wrist_floor_report_only"]["passes"] is False and "fails the confirmation" in out["outcome"]
+    assert out["headline"]["superiority_claimed"] is False
     with Y.bound():
-        out = TX.decide(delta=.05, wrist=.012)                                   # +0.012 on half: about +0.006, within every margin
+        out = TX.decide(delta=.05, wrist=.012)                                   # +0.002 on half: within every margin
     assert out["primary"]["checks"]["wrist_noninferior"] is True and out["adopted"] and out["primary"]["wrist_floor_report_only"]["passes"] is False
+    assert out["primary"]["superior"] is True and out["headline"]["superiority_claimed"] is True        # this read's guards, not the floor
     assert out["rule"]["wrist_margin"] == Y.WRIST_MARGIN and out["kind"] == "lexical-miss-confirm-verdict"
+    assert "same video population as the first read" in out["estimand"]
+    assert out["wrist_drift"]["ledger"]["kind"] == "wrist-drift-ledger" and set(out["wrist_drift"]["this_lever"]["change"]) == set(Y.WRIST_SIDES)
+
+
+def test_the_guard_reads_the_natural_set_not_the_changed_subset():
+    with Y.bound():
+        out = TX.decide(delta=.05, wrist=.035)                                   # +0.025 on the changed half: +0.0125 on the natural set
+    g = out["primary"]["wrist_guard"]["readings"]["raw"]
+    assert out["primary"]["checks"]["wrist_noninferior"] is True and abs(g["left"]["difference"] - .0125) < .001
+
+
+def test_the_override_keeps_every_other_guard():
+    with Y.bound():
+        out = TX.decide(delta=-.05, every=5)                                     # only the changed-subset guard fails
+    checks = out["primary"]["checks"]
+    assert {"non_inferior", "changed_subset", "changed_subset_specific", "sentence_specific", "spotting_guard", "bleu_guard",
+            "wrist_noninferior"} == set(checks)
+    assert checks["changed_subset"] is False and not out["adopted"] and checks["non_inferior"] is True
+
+
+def test_the_rule_constants_carry_the_margin_the_frozen_lever_and_the_ledger():
+    c = Y.rule_constants()
+    assert c["wrist_margin"] == Y.WRIST_MARGIN and c["wrist_margin_fraction"] == .025 and c["wrist_rate"] == "raw" and c["frozen"] == Y.FROZEN
+    assert c["wrist_drift_ledger_sha256"] == hashlib.sha256((ROOT / Y.LEDGER_FILE).read_bytes()).hexdigest()
+    with Y.bound():
+        assert X.rule_constants() == c
+
+
+def test_main_refuses_a_changed_lever_before_anything_else(monkeypatch, tmp_path):
+    monkeypatch.setitem(Y.FROZEN, "signtranslator/planning/proper_nouns.py", "0" * 64)
+    with pytest.raises(SystemExit, match="frozen"):
+        Y.main(["exists", "--key", f"{Y.PREFIX}/x", "--store", f"dir:{tmp_path}"])
+
+
+def test_the_ledger_sums_the_adopted_levers():
+    led = json.loads((ROOT / Y.LEDGER_FILE).read_text())
+    rows = [r for r in led["rows"] if r["change"]]
+    assert [r["lever"].split()[0] for r in led["rows"]] == ["F", "Vt", "T*", "P"]
+    for s in Y.WRIST_SIDES:
+        assert abs(sum(r["change"][s] for r in rows) - led["cumulative"][s]) < 1e-5
+    assert led["release_bar"]["met"] is False and led["outside_span"]["right"] == 0
 
 
 # ---- end to end ------------------------------------------------------------------------------------------------------------------
