@@ -120,3 +120,41 @@ def test_compensate_hand_variants(avatar):
     m2 = HT.compensate_hand(avatar.rig, m, model, ratios, thumb=None, fingers=None, knuckles=None)
     assert np.allclose(m2.local_rotations, m.local_rotations)                  # nothing requested: unchanged
     assert m1.options["hand_compensation"]["knuckles"] == "yz"
+
+
+def test_left_hand_is_the_mirrored_right_hand():
+    rng = np.random.default_rng(6)
+    right = _hand(rng, 40) @ _rotation(rng).T
+    left = right * np.array([-1., 1., 1.])                                    # the mirror image is a left hand
+    fr, _ = HT.features_from_points(right)
+    fl, _ = HT.features_from_points(left, side="Left")
+    assert np.allclose(fr, fl, atol=1e-12)
+    assert np.allclose(HT.targets_from_points(right), HT.targets_from_points(left, side="Left"), atol=1e-12)
+    model = HT.fit_palm_model([_hand(rng, 200)], alpha=1.)
+    w_r = HT.palm_targets_world(model, HT.palm_frame(right)[0], fr)
+    w_l = HT.palm_targets_world(model, HT.palm_frame(left)[0], fl, side="Left")
+    assert np.allclose(w_l, w_r * np.array([-1., 1., 1.]), atol=1e-12)        # mirrored inputs, mirrored outputs
+
+
+def test_contact_and_left_hand_on_the_rig(avatar):
+    from signtranslator.avatar_render.motion_quality import forward_kinematics
+    from signtranslator.avatar_render.retarget import retarget_state
+    from signtranslator.generation import fingerspelling as fs
+    rng = np.random.default_rng(7)
+    model = HT.fit_palm_model([_hand(rng, 300)], alpha=1.)
+    ratios = HT.bone_ratios([_hand(rng, 50)])
+    state = fs.spell("EON").state
+    m = retarget_state(avatar.rig, avatar.binding, state, allow_inferred=True, face_units=avatar.face_units)
+    base = HT.compensate_hand(avatar.rig, m, model, ratios, thumb="chain", knuckles="yz")
+    touch = HT.compensate_hand(avatar.rig, m, model, ratios, thumb="chain", knuckles="yz", contact=10.)  # every frame
+    names = list(avatar.rig.bone_names)
+    g0 = forward_kinematics(avatar.rig, base.local_rotations)
+    g1 = forward_kinematics(avatar.rig, touch.local_rotations)
+    for bone in ("finger1-1.R", "finger1-2.R", "finger2-1.R", "metacarpal1.R"):  # thumb and knuckles untouched
+        i = names.index(bone)
+        assert np.allclose(g0[:, i, :3, :3], g1[:, i, :3, :3], atol=1e-9)
+    assert not np.allclose(g0[:, names.index("finger3-3.R"), :3, :3], g1[:, names.index("finger3-3.R"), :3, :3])
+    left = HT.compensate_hand(avatar.rig, m, model, ratios, side="Left", thumb="chain", knuckles="yz")
+    gl = forward_kinematics(avatar.rig, left.local_rotations)
+    assert not np.allclose(gl[:, names.index("finger1-1.L"), :3, :3], forward_kinematics(avatar.rig, m.local_rotations)[:, names.index("finger1-1.L"), :3, :3])
+    assert np.allclose(gl[:, names.index("finger1-1.R"), :3, :3], forward_kinematics(avatar.rig, m.local_rotations)[:, names.index("finger1-1.R"), :3, :3])

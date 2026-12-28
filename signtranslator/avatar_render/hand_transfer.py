@@ -49,20 +49,37 @@ def palm_frame(points: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return frame_from_axes(points[:, 5] - points[:, 17], points[:, 9] - points[:, 0])
 
 
-def features_from_points(points: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """(T, 21) palm-frame bone directions and validity from landmarks."""
+#: A LEFT hand is the mirror image of a right hand: its palm frame (x along 17 -> 5, y towards 9, z = x × y) is the
+#: mirrored right frame with z reversed, so every palm-frame vector of a left hand equals the right hand's with its z
+#: component negated. The right-hand model serves both hands through this flip.
+_MIRROR_Z = np.array([1., 1., -1.])
+
+
+def _side_flip(side: str):
+    return _MIRROR_Z if side == "Left" else np.ones(3)
+
+
+def features_from_points(points: np.ndarray, side: str = "Right") -> tuple[np.ndarray, np.ndarray]:
+    """(T, 21) palm-frame bone directions (right-hand convention) and validity from landmarks."""
     frame, ok = palm_frame(points)
     dirs = np.stack([_unit(points[:, b] - points[:, a]) for a, b in FEATURE_BONES], axis=1)       # (T, 7, 3)
-    local = np.einsum("tji,tkj->tki", frame, dirs)
+    local = np.einsum("tji,tkj->tki", frame, dirs) * _side_flip(side)
     return local.reshape(len(points), -1), ok & np.isfinite(points).all(axis=(1, 2))
 
 
-def targets_from_points(points: np.ndarray) -> np.ndarray:
-    """(T, 12) palm-frame offsets of TARGET_POINTS from the wrist, in wrist -> middle-MCP units."""
+def targets_from_points(points: np.ndarray, side: str = "Right") -> np.ndarray:
+    """(T, 12) palm-frame offsets of TARGET_POINTS from the wrist (right-hand convention), wrist -> middle-MCP units."""
     frame, _ = palm_frame(points)
     unit = np.linalg.norm(points[:, 9] - points[:, 0], axis=-1)[:, None, None]
     rel = (points[:, list(TARGET_POINTS)] - points[:, :1]) / np.where(unit > 0, unit, 1.)
-    return np.einsum("tji,tkj->tki", frame, rel).reshape(len(points), -1)
+    return (np.einsum("tji,tkj->tki", frame, rel) * _side_flip(side)).reshape(len(points), -1)
+
+
+def palm_targets_world(model: PalmModel, frame: np.ndarray, features: np.ndarray, side: str = "Right") -> np.ndarray:
+    """(T, 4, 3) predicted offsets of points 1, 5, 13, 17 in WORLD axes (wrist-relative, wrist -> middle-MCP units)
+    for either hand: the model predicts in the right-hand convention, mirrored back for a left hand."""
+    o = model.predict(features).reshape(len(frame), len(TARGET_POINTS), 3) * _side_flip(side)
+    return np.einsum("tij,tkj->tki", frame, o)
 
 
 @dataclass(frozen=True)
@@ -112,7 +129,7 @@ def features_from_canonical(canonical, side: str = "Right") -> np.ndarray:
     from .retarget import CANONICAL_REST
     frame = canonical.world[f"{side}Hand"]
     dirs = np.stack([canonical.world[f"{side}Hand{j}"] @ CANONICAL_REST[f"{side}Hand{j}"] for j in FEATURE_JOINTS], 1)
-    return np.einsum("tji,tkj->tki", frame, dirs).reshape(len(frame), -1)
+    return (np.einsum("tji,tkj->tki", frame, dirs) * _side_flip(side)).reshape(len(frame), -1)
 
 
 def compensate_palm(rig, retargeted, model: PalmModel, side: str = "Right", offsets: np.ndarray | None = None,
@@ -194,7 +211,7 @@ def bone_ratios(hands: list[np.ndarray]) -> np.ndarray:
 
 def compensate_hand(rig, retargeted, model: PalmModel, ratios: np.ndarray | None = None, *, side: str = "Right",
                     thumb: str | None = "chain", fingers: str | None = None, knuckles: str | None = None,
-                    blend: float = 1.0, thumb_lengths: str = "mediapipe"):
+                    blend: float = 1.0, thumb_lengths: str = "mediapipe", contact: float | None = None):
     """Place the hand's joints where the state's bone directions put them on a MediaPipe-like hand.
 
     - ``thumb="chain"``: the thumb base at the model's predicted palm offset, then MCP, IP and tip along the state's
@@ -208,6 +225,12 @@ def compensate_hand(rig, retargeted, model: PalmModel, ratios: np.ndarray | None
     - ``blend``: the share of the predicted palm offsets used (1 = all; 0.5 halfway between the rig's own palm and
       the prediction).
     - ``thumb_lengths``: ``"mediapipe"`` (``ratios``) or ``"rig"`` (the rig's own thumb bone lengths) for the chain.
+    - ``contact`` (a distance in wrist -> middle-MCP units, e.g. 0.12): on the MediaPipe-like hand the state describes,
+      a fingertip within this distance of the thumb (segments MCP -> IP -> tip) is in CONTACT at a position along the
+      thumb (E: tips resting on the thumb; O: tips meeting its tip; D: middle, ring and pinky on the thumb). On the
+      rig, that finger's middle and distal bones are aimed (a few cyclic-coordinate passes) so its tip reaches the
+      same place along the rig's thumb, plus the same small offset. Other frames and fingers are unchanged.
+    - ``side``: "Right" or "Left" (the right-hand model mirrored).
     """
     from ..data_engineering.landmark_kinematics import swing
     from .motion_quality import forward_kinematics
@@ -228,7 +251,8 @@ def compensate_hand(rig, retargeted, model: PalmModel, ratios: np.ndarray | None
     P = {i: g[:, i, :3, 3].copy() for i in range(len(names))}
     wrist = P[index[f"wrist.{s}"]]
     l09 = np.linalg.norm(rest[index[f"finger3-1.{s}"], :3, 3] - rest[index[f"wrist.{s}"], :3, 3])
-    offsets = model.predict(features_from_canonical(canonical, side)).reshape(T, len(TARGET_POINTS), 3)
+    offsets = (model.predict(features_from_canonical(canonical, side)).reshape(T, len(TARGET_POINTS), 3)
+               * _side_flip(side))                                     # palm-frame offsets of THIS hand
     if blend != 1.0:
         rig_pts = [index[f"finger1-1.{s}"], index[f"finger2-1.{s}"], index[f"finger4-1.{s}"], index[f"finger5-1.{s}"]]
         own = np.stack([np.einsum("tji,tj->ti", frame, P[i] - P[index[f"wrist.{s}"]]) for i in rig_pts], 1) / l09
@@ -312,6 +336,65 @@ def compensate_hand(rig, retargeted, model: PalmModel, ratios: np.ndarray | None
             aim(i, vec, targets[k + 1])
             if k < 2:
                 P[chain[k + 1]] = P[i] + np.einsum("tij,j->ti", R[i], child_offset(i, chain[k + 1]))
+    if contact is not None:
+        if ratios is None:
+            raise ValueError("contact needs MediaPipe bone ratios")
+        ratio = dict(zip(BONES, ratios))
+        # the MediaPipe-like hand the state describes (predicted palm, state directions, MediaPipe proportions)
+        hand = np.zeros((T, 21, 3))
+        hand[:, 0] = wrist
+        hand[:, 9] = wrist + frame[:, :, 1] * l09
+        for k, point in enumerate(TARGET_POINTS):
+            hand[:, point] = to_palm(offsets[:, k])
+        for f_i, finger in enumerate(FINGERS):
+            pts = CHAIN_POINTS[f_i]
+            for k in range(3):
+                hand[:, pts[k + 1]] = hand[:, pts[k]] + direction[finger][k] * ratio[(pts[k], pts[k + 1])] * l09
+
+        def closest_on_thumb(tip, q2, q3, q4):
+            """Closest point to ``tip`` on the polyline q2 -> q3 -> q4: (point, parameter in [0, 2])."""
+            best_d, best_p, best_u = None, None, None
+            for k, (a, b) in enumerate(((q2, q3), (q3, q4))):
+                ab = b - a
+                u = np.clip(((tip - a) * ab).sum(-1) / np.maximum((ab * ab).sum(-1), 1e-12), 0., 1.)
+                pnt = a + u[:, None] * ab
+                d = np.linalg.norm(tip - pnt, axis=-1)
+                if best_d is None:
+                    best_d, best_p, best_u = d, pnt, u + k
+                else:
+                    take = d < best_d
+                    best_d = np.where(take, d, best_d)
+                    best_p = np.where(take[:, None], pnt, best_p)
+                    best_u = np.where(take, u + k, best_u)
+            return best_p, best_u, best_d
+
+        def along(u, q2, q3, q4):
+            first = u <= 1.
+            a = np.where(first[:, None], q2, q3)
+            b = np.where(first[:, None], q3, q4)
+            t = np.where(first, u, u - 1.)[:, None]
+            return a + t * (b - a)
+        t_chain = [index[f"finger1-{q}.{s}"] for q in (1, 2, 3)]
+        r2, r3 = P[t_chain[1]], P[t_chain[2]]
+        r4 = r3 + 0.2 * R[t_chain[2]][:, :, 1]
+        for f_i, finger in enumerate(FINGERS[1:], 1):
+            tip_i = hand[:, CHAIN_POINTS[f_i][3]]
+            c_int, u, dist = closest_on_thumb(tip_i, hand[:, 2], hand[:, 3], hand[:, 4])
+            mask = dist / l09 < contact
+            if not mask.any():
+                continue
+            target = along(u, r2, r3, r4) + (tip_i - c_int)
+            chain = [index[f"finger{f_i + 1}-{q}.{s}"] for q in (1, 2, 3)]
+            for _ in range(4):                                   # cyclic coordinate descent on the distal two bones
+                for bone in (chain[2], chain[1]):
+                    tip_now = P[chain[2]] + 0.2 * R[chain[2]][:, :, 1]
+                    rot, ok = swing(_unit(tip_now - P[bone]), _unit(target - P[bone]))
+                    use = (ok & mask)[:, None, None]
+                    R[bone] = np.where(use, rot @ R[bone], R[bone])
+                    if bone == chain[1]:
+                        R[chain[2]] = np.where(use, rot @ R[chain[2]], R[chain[2]])   # the distal bone rides along
+                    P[chain[2]] = P[chain[1]] + np.einsum("tij,j->ti", R[chain[1]], child_offset(chain[1], chain[2]))
+                    changed.update((chain[1], chain[2]))
     # locals for every bone whose world rotation or whose parent's rotation changed
     local = retargeted.local_rotations.copy()
     target_globals = retargeted.target_globals.copy()
@@ -325,5 +408,6 @@ def compensate_hand(rig, retargeted, model: PalmModel, ratios: np.ndarray | None
     options = dict(retargeted.options, hand_compensation=dict(version="hand-v2", model_sha256=model.sha256(),
                                                               thumb=thumb, fingers=fingers, knuckles=knuckles,
                                                               blend=blend, thumb_lengths=thumb_lengths,
+                                                              contact=contact, side=side,
                                                               ratios=None if ratios is None else [round(float(r), 6) for r in ratios]))
     return replace(retargeted, local_rotations=local, target_globals=target_globals, options=options)

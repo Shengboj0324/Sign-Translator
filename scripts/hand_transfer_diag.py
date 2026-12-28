@@ -80,6 +80,7 @@ VARIANTS = {"V1": dict(thumb="chain"), "V2": dict(thumb="chain", fingers="positi
             "V3": dict(thumb="chain", fingers="position", knuckles="yz"), "V4": dict(thumb="chain", knuckles="yz"),
             "V5": dict(thumb="base", knuckles="yz"), "V6": dict(thumb="base", fingers="position"),
             "V8": dict(thumb="chain", knuckles="yz", blend=0.5), "V9": dict(thumb="chain", knuckles="yz", thumb_lengths="rig"),
+            "V12": dict(thumb="chain", knuckles="yz", contact=0.12), "V13": dict(thumb="chain", knuckles="yz", contact=0.2),
             "V10": dict(thumb="chain", knuckles="yz", blend=0.75), "V11": dict(thumb="chain", fingers="position", knuckles="yz",
                                                                                 blend=0.75)}
 
@@ -359,6 +360,7 @@ def cmd_run(args) -> int:
                                  empty=float(np.mean([not r["read"] for r in rows])), per_letter=per, merges=merges,
                                  shape_error={k: float(np.median([e0[k] for e0 in err if k in e0])) for k in
                                               (*TIPS, "all")} if err else None)
+    out["per_crop"] = [dict(person=c0["person"], letter=c0["letter"], group=c0["group"], read=c0["read"]) for c0 in crops]
     Path(args.out).write_text(json.dumps(out, indent=1, default=float) + "\n")
     for st in stages:
         s = out["stages"][st]
@@ -565,6 +567,82 @@ def cmd_ratios(args) -> int:
     return 0
 
 
+FORECAST = dict(t1_gain_lower=0.02, t2_ratio=0.5, t2_ratio_upper=0.65, t3_min_crops=20, t3_lower=-0.05,
+                t4_letters="ANOMLI", t4_margin=0.05, thumb_merges=(("s", "a"), ("e", "n"), ("m", "n"), ("o", "n"), ("t", "a")),
+                reps=2000, seed=0)
+
+
+def forecast(rows: list[dict], fix: str, today: str = "S3", source: str = "S0", f: dict = FORECAST) -> dict:
+    """T1-T4 (reports/hand_transfer_declared_test_draft.md) on per-crop readings, bootstraps over persons."""
+    persons = sorted({r["person"] for r in rows})
+    by = {p: [r for r in rows if r["person"] == p] for p in persons}
+    rng = np.random.default_rng(f["seed"])
+    draws = [rng.integers(0, len(persons), len(persons)) for _ in range(f["reps"])]
+
+    def acc(rs, st, letter=None):
+        rs = [r for r in rs if letter is None or r["letter"] == letter]
+        return (sum(r["read"][st] == r["letter"] for r in rs), len(rs))
+
+    def merges(rs, st):
+        return sum(1 for r in rs for a, b in f["thumb_merges"] if r["letter"] == a and r["read"][st] == b)
+
+    def boot(fn):
+        vals = []
+        for d in draws:
+            rs = [r for k in d for r in by[persons[k]]]
+            v = fn(rs)
+            if v is not None:
+                vals.append(v)
+        return vals
+    gain = lambda rs: (acc(rs, fix)[0] - acc(rs, today)[0]) / max(len(rs), 1)                # noqa: E731
+    t1 = boot(gain)
+    m0, m1 = merges(rows, today), merges(rows, fix)
+    t2 = boot(lambda rs: merges(rs, fix) / merges(rs, today) if merges(rs, today) else None)
+    t3 = {}
+    for ch in "abcdefghijklmnopqrstuvwxyz":
+        n = sum(r["letter"] == ch for r in rows)
+        if n < f["t3_min_crops"]:
+            continue
+
+        def diff(rs, ch=ch):
+            a1, n1 = acc(rs, fix, ch)
+            a0, _ = acc(rs, today, ch)
+            return (a1 - a0) / n1 if n1 else None
+        vals = boot(diff)
+        lo = float(np.percentile(vals, 2.5))
+        t3[ch.upper()] = dict(n=n, diff=diff(rows), lower=lo, passed=lo >= f["t3_lower"])
+
+    def precision(rs, st, ch):
+        lab = [r for r in rs if r["read"][st] == ch]
+        return sum(r["letter"] == ch for r in lab) / len(lab) if lab else None
+    t4 = {}
+    for ch in f["t4_letters"].lower():
+        pf, ps = precision(rows, fix, ch), precision(rows, source, ch)
+        t4[ch.upper()] = dict(render=pf, source=ps, passed=pf is not None and ps is not None and pf >= ps - f["t4_margin"])
+    return dict(
+        T1=dict(gain=gain(rows), lower=float(np.percentile(t1, 2.5)), passed=float(np.percentile(t1, 2.5)) >= f["t1_gain_lower"]),
+        T2=dict(today=m0, fix=m1, ratio=m1 / m0 if m0 else None, upper=float(np.percentile(t2, 97.5)) if t2 else None,
+                passed=bool(m0) and m1 / m0 <= f["t2_ratio"] and float(np.percentile(t2, 97.5)) <= f["t2_ratio_upper"]),
+        T3=dict(letters=t3, passed=all(v["passed"] for v in t3.values()), failing=[k for k, v in t3.items() if not v["passed"]]),
+        T4=dict(letters=t4, passed=all(v["passed"] for v in t4.values()), failing=[k for k, v in t4.items() if not v["passed"]]))
+
+
+def cmd_forecast(args) -> int:
+    d = json.loads(Path(args.result).read_text())
+    out = {}
+    for grp in ("nonfit", "fit"):
+        rows = [r for r in d["per_crop"] if r["group"] == grp]
+        if rows:
+            out[grp] = {st: forecast(rows, st) for st in args.stages.split(",")}
+    Path(args.out).write_text(json.dumps(out, indent=1, default=float) + "\n")
+    for grp, v in out.items():
+        for st, r in v.items():
+            print(grp, st, "T1", round(r["T1"]["gain"], 3), round(r["T1"]["lower"], 3), r["T1"]["passed"],
+                  "| T2", r["T2"]["fix"], "/", r["T2"]["today"], r["T2"]["passed"], "| T3 fail", r["T3"]["failing"],
+                  "| T4 fail", {k: (round(x["render"] or 0, 2), round(x["source"] or 0, 2)) for k, x in r["T4"]["letters"].items() if not x["passed"]})
+    return 0
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="command", required=True)
@@ -585,6 +663,11 @@ def main(argv=None) -> int:
     c.add_argument("--real", type=int, default=40)
     c.add_argument("--out", required=True)
     c.set_defaults(func=cmd_generated)
+    c = sub.add_parser("forecast")
+    c.add_argument("--result", required=True)
+    c.add_argument("--stages", required=True)
+    c.add_argument("--out", required=True)
+    c.set_defaults(func=cmd_forecast)
     c = sub.add_parser("ratios")
     c.add_argument("--split-dir", required=True)
     c.add_argument("--per-person", type=int, default=40)

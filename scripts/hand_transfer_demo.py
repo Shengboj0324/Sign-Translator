@@ -40,6 +40,9 @@ def main(argv=None) -> int:
     ap.add_argument("--work-dir", required=True)
     ap.add_argument("--n", type=int, default=3)
     ap.add_argument("--variant", default="V4")
+    ap.add_argument("--sides", default="Right,Left")
+    ap.add_argument("--prefix", default="renders/hand-transfer-dev-v2")
+    ap.add_argument("--words")
     ap.add_argument("--blender", default="/Applications/Blender.app/Contents/MacOS/Blender")
     args = ap.parse_args(argv)
     import hashlib
@@ -53,7 +56,7 @@ def main(argv=None) -> int:
     from signtranslator.generation.stream_render import encode_timestamped_video
     from signtranslator.pose.multichannel import MultichannelMotion
     gen = json.loads(Path(args.words_json).read_text())["generated"]
-    picks = sorted(gen, key=lambda w: -gen[w]["production"]["thumb"])[: args.n]
+    picks = args.words.split(",") if args.words else sorted(gen, key=lambda w: -gen[w]["production"]["thumb"])[: args.n]
     store = L1.r2_store()
     av, _ = D._avatar()
     states = {w: (p, sha) for w, p, sha in D.cache_states(store, list(D.RC0_V4_CACHES), 0, Path(args.work_dir) / "states",
@@ -65,7 +68,9 @@ def main(argv=None) -> int:
         filled, _ = fill_gaps(state)
         base = retarget_state(av.rig, av.binding, filter_state(filled, FILTER_V1), allow_inferred=True,
                               face_units=av.face_units)
-        fixed = HT.compensate_hand(av.rig, base, D.palm_model(), D.bone_ratios(), **D.VARIANTS[args.variant])
+        fixed = base
+        for side in args.sides.split(","):
+            fixed = HT.compensate_hand(av.rig, fixed, D.palm_model(), D.bone_ratios(), side=side, **D.VARIANTS[args.variant])
         slug = "".join(ch if ch.isalnum() else "-" for ch in word)
         root = Path(args.work_dir) / slug
         times = np.asarray(state.timestamps, dtype=np.float64)
@@ -76,15 +81,15 @@ def main(argv=None) -> int:
         b = [read_png(root / f"fix-{args.variant}" / "frames" / f"frame-{i:06d}.png") for i in range(len(times))]
         encode_timestamped_video([np.concatenate([x, y], axis=1) for x, y in zip(a, b)], times - times[0],
                                  root / "side-by-side.mp4", quality="constant")
-        (root / "record.json").write_text(json.dumps(dict(word=word, state_sha256=sha, variant=args.variant,
+        (root / "record.json").write_text(json.dumps(dict(word=word, state_sha256=sha, variant=args.variant, sides=args.sides,
                                                           variant_options=D.VARIANTS[args.variant],
                                                           palm_model_sha256=D.palm_model().sha256(),
                                                           thumb_displacement=gen[word]), indent=1, default=float) + "\n")
-        res = archive_render(store, f"renders/hand-transfer-dev/{slug}", root,
+        res = archive_render(store, f"{args.prefix}/{slug}", root,
                              dict(word=word, state_sha256=sha, variant=args.variant, development=True))
-        index[word] = dict(prefix=f"renders/hand-transfer-dev/{slug}", files=res["files"], bytes=res["bytes"])
+        index[word] = dict(prefix=f"{args.prefix}/{slug}", files=res["files"], bytes=res["bytes"])
         print(word, res, flush=True)
-    L1.put_or_fail(store, "renders/hand-transfer-dev/INDEX.json",
+    L1.put_or_fail(store, f"{args.prefix}/INDEX.json",
                    json.dumps(dict(words=index, variant=args.variant, note="development before/after renders; "
                                    "today = production transfer, fix = hand_transfer.compensate_hand"),
                               indent=1, sort_keys=True).encode())
