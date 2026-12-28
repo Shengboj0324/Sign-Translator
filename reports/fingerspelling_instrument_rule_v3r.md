@@ -62,10 +62,33 @@ commit 50f3fb4. The camera was fixed on 8 separate calibration clips before the 
 
 | Code | Measure | Bound | Result |
 |---|---|---|---|
-| RT-n | clips read | ≥ 180 of 200 | RT_N |
-| RT-abs | L2 CER, 97.5% upper bound of a bootstrap over persons | ≤ 0.25 | RT_ABS |
-| RT-gap | paired L2 − L0, 97.5% upper bound | ≤ 0.15 | RT_GAP |
-| RT-silence | empty L2 readings | ≤ 5% | RT_SIL |
+| RT-n | clips read | ≥ 180 of 200 | **200 of 200: pass** |
+| RT-abs | L2 CER, 97.5% upper bound of a bootstrap over persons | ≤ 0.25 | **0.111 (upper bound 0.154): pass** |
+| RT-gap | paired L2 − L0, 97.5% upper bound | ≤ 0.15 | **0.111 (upper bound 0.1526): FAIL by 0.003** |
+| RT-silence | empty L2 readings | ≤ 5% | **1%: pass** |
+
+**RT read** (`reports/fingerspelling_render_transfer_result.json`; 2026-12-28 00:06 UTC, once, with the committed
+thresholds):
+- **v3: RT fails on the gap** (RT-gap upper bound 0.1526 against 0.15). The other three RT gates pass.
+- **The loss is retargeting, not reading:**
+
+  | Reading | v3 CER | Upper bound of the gap to L0 |
+  |---|---|---|
+  | L0, source | 0.0006 | — |
+  | L1, rig oracle | 0.098 | 0.135 |
+  | L2, render | 0.111 | 0.153 |
+
+  The render and extraction add only 0.013 on top of the rig oracle.
+- **The per-joint hand-shape error** is the same against the oracle and against the render: 0.215 and 0.214 hand
+  units.
+- **v2, report:** L1 0.072, L2 0.078.
+
+**Consequence: v3-R is not declarable on this RT result.** The thresholds are not moved after the read. Remedies,
+each needing a **fresh RT draw** (a new salt), because these 200 clips have now been read:
+- reduce the retargeting loss: the 40% interpolated source frames, rig finger limits, hand proportions;
+- or redefine RT so that it isolates the reader on the render, for example by a rig-oracle-to-render gap only.
+
+Either is the coordinator's decision.
 
 ### 2.2 Carried over from v3's declared read
 

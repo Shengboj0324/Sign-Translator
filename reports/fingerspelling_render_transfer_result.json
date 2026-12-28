@@ -1,0 +1,76 @@
+{
+ "all_passed": false,
+ "clips_failed": 0,
+ "clips_read": 200,
+ "clips_selected": 200,
+ "gate": {
+  "gap_hi": 0.15,
+  "max_empty_share": 0.05,
+  "min_read": 180,
+  "render_cer_hi": 0.25
+ },
+ "passed": {
+  "gap": false,
+  "read": true,
+  "render_cer": true,
+  "silence": true
+ },
+ "retargeting": {
+  "render_presence_median": 1.0,
+  "shape_error_source_vs_render_median": 0.21391502590978562,
+  "shape_error_source_vs_rig_oracle_median": 0.21536585223308505,
+  "unit": "mean per-joint distance between canonical (centroid-centred, centroid-size-scaled) hand shapes"
+ },
+ "v2": {
+  "L0_source_cer": 0.0,
+  "L1_rig_oracle_cer": 0.07196969696969698,
+  "L2_render_cer": 0.07828282828282829,
+  "empty_share": {
+   "L0": 0.0,
+   "L1": 0.0,
+   "L2": 0.0
+  },
+  "paired_oracle_vs_source": {
+   "cer_render": 0.07196969696969698,
+   "cer_render_hi": 0.09983566110022614,
+   "cer_source": 0.0,
+   "gap": 0.07196969696969698,
+   "gap_hi": 0.09983566110022614,
+   "persons": 44
+  },
+  "paired_render_vs_source": {
+   "cer_render": 0.07828282828282829,
+   "cer_render_hi": 0.1089159374309169,
+   "cer_source": 0.0,
+   "gap": 0.07828282828282829,
+   "gap_hi": 0.1089159374309169,
+   "persons": 44
+  }
+ },
+ "v3": {
+  "L0_source_cer": 0.0006313131313131314,
+  "L1_rig_oracle_cer": 0.09827441077441078,
+  "L2_render_cer": 0.11132154882154882,
+  "empty_share": {
+   "L0": 0.0,
+   "L1": 0.01,
+   "L2": 0.01
+  },
+  "paired_oracle_vs_source": {
+   "cer_render": 0.09827441077441078,
+   "cer_render_hi": 0.13623646321938712,
+   "cer_source": 0.0006313131313131314,
+   "gap": 0.09764309764309764,
+   "gap_hi": 0.13515337264638938,
+   "persons": 44
+  },
+  "paired_render_vs_source": {
+   "cer_render": 0.11132154882154882,
+   "cer_render_hi": 0.15357014411510717,
+   "cer_source": 0.0006313131313131314,
+   "gap": 0.11069023569023569,
+   "gap_hi": 0.1526438881359208,
+   "persons": 44
+  }
+ }
+}
