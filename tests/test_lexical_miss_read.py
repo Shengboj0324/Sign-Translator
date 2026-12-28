@@ -440,7 +440,7 @@ def test_only_the_changed_subset_guard_failing_blocks_adoption():
 
 # ---- end to end: every job step through main() against a local directory store ---------------------------------------------------
 
-def _e2e(tmp_path, monkeypatch):
+def _e2e(tmp_path, monkeypatch, mod=None):
     """A local store and patches standing in for R2, the GPU and the instruments: composition and reads return fixed values; everything
     else (selection, timing records, preconditions, entries, plan, control, preflight, start markers, uploads, recovery, verdict) is the
     read's own code."""
@@ -457,17 +457,18 @@ def _e2e(tmp_path, monkeypatch):
     records = [dict(id=f"openasl-c{i}", text=t, video=f"v{i // 2}", split="train") for i, t in enumerate(texts)]
     body = json.dumps(dict(kind="lexical-miss-read-natural-set", records=records, counts={}), indent=1, sort_keys=True).encode()
     sha = hashlib.sha256(body).hexdigest()
-    inner.put(X.SET_KEY, body)
+    names = mod or X                                       # the read whose set, names and declaration are patched
+    inner.put(names.SET_KEY, body)
     for k, v in dict(SET_SHA=sha, SET_SENTENCES=len(texts)).items():
-        monkeypatch.setattr(X, k, v)
-        monkeypatch.setitem(X.NAMES, k, v)
+        monkeypatch.setattr(names, k, v)
+        monkeypatch.setitem(names.NAMES, k, v)
     manifest = dict(records=[dict(corpus=G.H2S, partition="train", signer_component="c02", text=t, sign=f"h{i}") for i, t in enumerate(texts)])
     res = dict(RES, manifest=manifest, union=dict(UNION, fix_targets_sha256="u"))
     monkeypatch.setattr(MPR, "resources", lambda st: res)
     monkeypatch.setattr(S, "bundle", lambda st, r: BUNDLE)
     monkeypatch.setattr(TFC, "check_bundle", lambda b: None)
     monkeypatch.setattr(X, "base_timing", lambda st, declared=None: dict(timing="tstar", rc0="rc0-candidate-v4"))
-    monkeypatch.setattr(X, "check_declared", lambda sha_, rule=None: sha_)
+    monkeypatch.setattr(names, "check_declared", lambda sha_, rule=None: sha_)
     held = {"stacked": {"go": 1.2, "home": 1.5}, "timed": {"rice": 1.}}
     monkeypatch.setattr(MPR, "cached_lists", lambda st: held)
     monkeypatch.setattr(MPR, "stored_caches", lambda st, ds: {str(k): dict(stacked=f"{k:064d}", timed=MPR.TIMED_CACHES[k]) for k in ds})
@@ -513,16 +514,21 @@ def _e2e(tmp_path, monkeypatch):
     monkeypatch.setattr(TFC, "run_smoke_check", lambda a: calls.append(TFC.open_store("x")) or 0)
 
     def main(*argv):
-        return X.main(list(argv) + ["--store", "dir:unused"])
+        return names.main(list(argv) + ["--store", "dir:unused"])
     return types.SimpleNamespace(store=store, main=main, extra_lists=extra_lists, calls=calls, texts=texts)
 
 
 def test_every_job_step_runs_end_to_end_on_a_local_store(tmp_path, monkeypatch, capsys):
-    e = _e2e(tmp_path, monkeypatch)
-    DECLARED = X.rule_sha256()                              # every control records the rule file's SHA-256; the verdict compares it
+    run_end_to_end(tmp_path, monkeypatch, capsys, X)
+
+
+def run_end_to_end(tmp_path, monkeypatch, capsys, mod):
+    """Every job step of ``mod`` (this read, or a read that rebinds it) through its ``main`` on a local store; returns the verdict."""
+    e = _e2e(tmp_path, monkeypatch, mod)
+    DECLARED = hashlib.sha256(mod.RULE.read_bytes()).hexdigest()     # every control records the rule file's SHA-256; the verdict compares it
     w = tmp_path / "w"
     w.mkdir()
-    D, P = X.PREFIX, X.PREFIX
+    D, P = mod.PREFIX, mod.PREFIX
 
     # the smoke: smoke check, entries, plan, a 4-sample extra cache, one draw, its control, its upload
     assert e.main("smoke-check", "--output-file", str(w / "sc.json")) == 0 and e.calls and e.calls[0] is e.store
@@ -532,7 +538,7 @@ def test_every_job_step_runs_end_to_end_on_a_local_store(tmp_path, monkeypatch, 
     e.extra_lists["smoke"] = sorted(json.loads((sm / "extra.json").read_text())["entries"])
     assert e.main("plan", "--smoke", "--output-file", str(sm / "plan.json")) == 0
     xs = f"{D}/smoke/cache-r/index.json"
-    e.store.put(xs, b"{}")
+    e.store._store.put(xs, b"{}")
     sha = hashlib.sha256(b"{}").hexdigest()
     assert e.main("run-draw", "--draw", "201", "--plan", str(sm / "plan.json"), "--entries", str(sm / "entries.json"), "--extra-cache-key", xs,
                   "--extra-cache-sha256", sha, "--output-dir", str(sm / "draw201"), "--device", "cpu", "--smoke") == 0
@@ -554,7 +560,7 @@ def test_every_job_step_runs_end_to_end_on_a_local_store(tmp_path, monkeypatch, 
     def read_draw(k, out):
         assert e.main("extra-prefix", "--draw", str(k)) == 0
         folder = capsys.readouterr().out.strip().splitlines()[-1]
-        e.store.put(f"{folder}/index.json", b"{}")
+        e.store._store.put(f"{folder}/index.json", b"{}")           # the word-cache job writes it, through its own store
         assert e.main("run-draw", "--draw", str(k), "--plan", str(E / "plan.json"), "--entries", str(E / "entries.json"), "--extra-cache-key",
                       f"{folder}/index.json", "--extra-cache-sha256", sha, "--output-dir", str(out / f"draw{k}"), "--device", "cpu") == 0
 
@@ -587,7 +593,7 @@ def test_every_job_step_runs_end_to_end_on_a_local_store(tmp_path, monkeypatch, 
             assert e.main("recover-draw", "--declared-sha", DECLARED, "--preflight-file", str(out2 / "preflight.json"), "--prefix", P,
                           "--from", src, "--draw", str(todo[0]), "--plan", str(E / "plan.json"), "--entries", str(E / "entries.json"),
                           "--out-dir", str(w / "recover"), "--void-prefix", f"{D}/void") == 0
-            assert e.store.exists(f"{D}/draws/draw{todo[0]}/control.json")
+            assert e.store._store.exists(f"{D}/draws/draw{todo[0]}/control.json")
             todo, out, run = todo[1:], out2, run2
             assert e.main("start", "--prefix", P, "--run", run, "--out-dir", str(out)) == 0
         for k in todo:
@@ -602,12 +608,13 @@ def test_every_job_step_runs_end_to_end_on_a_local_store(tmp_path, monkeypatch, 
     v.mkdir()
     code = e.main("verdict", "--declared-sha", DECLARED, "--prefix", P, "--output-file", str(v / "verdict.json"))
     out = json.loads((v / "verdict.json").read_text())
-    assert code == 0 and out["void"] is False and out["kind"] == "lexical-miss-read-verdict" and len(out["draws_read"]) == 32, out.get("void_reasons")
+    assert code == 0 and out["void"] is False and out["kind"] == f"{mod.PROBE}-verdict" and len(out["draws_read"]) == 32, out.get("void_reasons")
     assert "content-word recall, natural (report only)" in out["report_only"] and out["primary"]["sentences"] == len(e.texts)
     assert e.main("upload", "--out-dir", str(v), "--prefix", P) == 0
     with pytest.raises(SystemExit, match="write-once"):
         e.main("verdict", "--declared-sha", DECLARED, "--prefix", P, "--output-file", str(w / "v2.json"))
     assert MPR.PREFIX.endswith("/meaning-pack-read") and MPR.verdict is not X.verdict          # restored after every step
+    return out
 
 
 def test_the_reads_concept_map_is_the_levers():

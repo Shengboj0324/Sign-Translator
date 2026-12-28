@@ -1,0 +1,115 @@
+{
+ "boot": 1000,
+ "changed_margin": 0.03,
+ "changed_specific_margin": 0.03,
+ "figures": {
+  "draw_sd": 0.0157,
+  "se_changed_m": 0.01415,
+  "se_changed_specific": 0.024691,
+  "se_changed_v": 0.009184,
+  "se_natural_m": 0.001327,
+  "sentence_sd": 0.12254,
+  "specific_sd": 0.22222,
+  "v_sentence_sd": 0.19503
+ },
+ "kind": "lexical-miss-confirm-power",
+ "level": 0.025,
+ "margin": 0.015,
+ "model": "the set's own structure (dry run): clusters and changed sentences",
+ "per_video": 3,
+ "reps": 1000,
+ "results": {
+  "set2216-m_x2-truth-0.01": {
+   "changed": 944,
+   "changed_guard": 0.584,
+   "joint": 0.554,
+   "level": 0.02,
+   "p1": 0.784,
+   "se": 0.00907,
+   "specific_guard": 0.847,
+   "videos": 806
+  },
+  "set2216-m_x2-truth-0.03": {
+   "changed": 944,
+   "changed_guard": 0.02,
+   "joint": 0.02,
+   "level": 0.02,
+   "p1": 0.079,
+   "se": 0.00907,
+   "specific_guard": 0.847,
+   "videos": 806
+  },
+  "set2216-m_x2-truth0": {
+   "changed": 944,
+   "changed_guard": 0.915,
+   "joint": 0.806,
+   "level": 0.02,
+   "p1": 0.968,
+   "se": 0.00907,
+   "specific_guard": 0.847,
+   "videos": 806
+  },
+  "set2216-v-truth-0.01": {
+   "changed": 944,
+   "changed_guard": 0.761,
+   "joint": 0.751,
+   "level": 0.02,
+   "p1": 0.928,
+   "se": 0.0074,
+   "specific_guard": 0.959,
+   "videos": 806
+  },
+  "set2216-v-truth-0.03": {
+   "changed": 944,
+   "changed_guard": 0.02,
+   "joint": 0.02,
+   "level": 0.02,
+   "p1": 0.103,
+   "se": 0.0074,
+   "specific_guard": 0.959,
+   "videos": 806
+  },
+  "set2216-v-truth0": {
+   "changed": 944,
+   "changed_guard": 0.98,
+   "joint": 0.949,
+   "level": 0.02,
+   "p1": 0.998,
+   "se": 0.0074,
+   "specific_guard": 0.959,
+   "videos": 806
+  },
+  "set2216-v_x1.5-truth-0.01": {
+   "changed": 944,
+   "changed_guard": 0.459,
+   "joint": 0.415,
+   "level": 0.021,
+   "p1": 0.635,
+   "se": 0.01068,
+   "specific_guard": 0.717,
+   "videos": 806
+  },
+  "set2216-v_x1.5-truth-0.03": {
+   "changed": 944,
+   "changed_guard": 0.021,
+   "joint": 0.021,
+   "level": 0.021,
+   "p1": 0.068,
+   "se": 0.01068,
+   "specific_guard": 0.717,
+   "videos": 806
+  },
+  "set2216-v_x1.5-truth0": {
+   "changed": 944,
+   "changed_guard": 0.796,
+   "joint": 0.644,
+   "level": 0.021,
+   "p1": 0.914,
+   "se": 0.01068,
+   "specific_guard": 0.717,
+   "videos": 806
+  }
+ },
+ "sentences": 2216,
+ "set_sha256": "f0b43dabe8a27073a27c80e55d7082d12752011c66e7806266e892efb5300d31"
+}

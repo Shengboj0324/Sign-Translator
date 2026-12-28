@@ -1,0 +1,1100 @@
+{
+ "bootstrap": 2000,
+ "comparisons": {
+  "meaning-pack-read: R+P vs R": {
+   "changed": 68,
+   "kind": "word",
+   "n": 800,
+   "raw_3hz_correlation": {
+    "left": 0.9726,
+    "pooled": 0.9833,
+    "right": 0.9947
+   },
+   "readings": {
+    "3hz/left": {
+     "difference": -0.002213,
+     "draw_sd": 0.001418,
+     "se": 0.001071,
+     "sigma_changed": 0.1039
+    },
+    "3hz/pooled": {
+     "difference": -0.000657,
+     "draw_sd": 0.001495,
+     "se": 0.000793,
+     "sigma_changed": 0.0769
+    },
+    "3hz/right": {
+     "difference": 0.0009,
+     "draw_sd": 0.002355,
+     "se": 0.000931,
+     "sigma_changed": 0.09036
+    },
+    "raw/left": {
+     "difference": -0.003873,
+     "draw_sd": 0.001607,
+     "se": 0.001238,
+     "sigma_changed": 0.12006
+    },
+    "raw/pooled": {
+     "difference": -0.001535,
+     "draw_sd": 0.001886,
+     "se": 0.000939,
+     "sigma_changed": 0.0911
+    },
+    "raw/right": {
+     "difference": 0.000803,
+     "draw_sd": 0.002806,
+     "se": 0.001069,
+     "sigma_changed": 0.10375
+    }
+   }
+  },
+  "meaning-pack-read: R+P+C vs R": {
+   "changed": 69,
+   "kind": "word",
+   "n": 800,
+   "raw_3hz_correlation": {
+    "left": 0.9742,
+    "pooled": 0.9838,
+    "right": 0.9938
+   },
+   "readings": {
+    "3hz/left": {
+     "difference": -0.001929,
+     "draw_sd": 0.001439,
+     "se": 0.00107,
+     "sigma_changed": 0.10309
+    },
+    "3hz/pooled": {
+     "difference": -0.000413,
+     "draw_sd": 0.001501,
+     "se": 0.000798,
+     "sigma_changed": 0.0769
+    },
+    "3hz/right": {
+     "difference": 0.001102,
+     "draw_sd": 0.002385,
+     "se": 0.00094,
+     "sigma_changed": 0.09056
+    },
+    "raw/left": {
+     "difference": -0.003505,
+     "draw_sd": 0.001624,
+     "se": 0.001258,
+     "sigma_changed": 0.1212
+    },
+    "raw/pooled": {
+     "difference": -0.001214,
+     "draw_sd": 0.001893,
+     "se": 0.000919,
+     "sigma_changed": 0.08855
+    },
+    "raw/right": {
+     "difference": 0.001077,
+     "draw_sd": 0.002841,
+     "se": 0.001056,
+     "sigma_changed": 0.10167
+    }
+   }
+  },
+  "meaning-pack-read: R+P+S vs R": {
+   "changed": 181,
+   "kind": "word",
+   "n": 800,
+   "raw_3hz_correlation": {
+    "left": 0.8101,
+    "pooled": 0.6684,
+    "right": 0.5499
+   },
+   "readings": {
+    "3hz/left": {
+     "difference": -0.020215,
+     "draw_sd": 0.004151,
+     "se": 0.002793,
+     "sigma_changed": 0.16608
+    },
+    "3hz/pooled": {
+     "difference": -0.017823,
+     "draw_sd": 0.003131,
+     "se": 0.002434,
+     "sigma_changed": 0.14475
+    },
+    "3hz/right": {
+     "difference": -0.015432,
+     "draw_sd": 0.003912,
+     "se": 0.002443,
+     "sigma_changed": 0.14526
+    },
+    "raw/left": {
+     "difference": -0.00555,
+     "draw_sd": 0.00526,
+     "se": 0.003615,
+     "sigma_changed": 0.21498
+    },
+    "raw/pooled": {
+     "difference": 0.006224,
+     "draw_sd": 0.004557,
+     "se": 0.003522,
+     "sigma_changed": 0.20942
+    },
+    "raw/right": {
+     "difference": 0.017998,
+     "draw_sd": 0.006295,
+     "se": 0.004072,
+     "sigma_changed": 0.24215
+    }
+   }
+  },
+  "stacked-read: B+F+V vs B": {
+   "changed": 36,
+   "kind": "word",
+   "n": 359,
+   "raw_3hz_correlation": {
+    "left": 0.9567,
+    "pooled": 0.9008,
+    "right": 0.8205
+   },
+   "readings": {
+    "3hz/left": {
+     "difference": 0.009941,
+     "draw_sd": 0.001118,
+     "se": 0.002002,
+     "sigma_changed": 0.11976
+    },
+    "3hz/pooled": {
+     "difference": 0.008418,
+     "draw_sd": 0.000879,
+     "se": 0.00156,
+     "sigma_changed": 0.09335
+    },
+    "3hz/right": {
+     "difference": 0.006895,
+     "draw_sd": 0.001059,
+     "se": 0.001387,
+     "sigma_changed": 0.08299
+    },
+    "raw/left": {
+     "difference": 0.01568,
+     "draw_sd": 0.001082,
+     "se": 0.002871,
+     "sigma_changed": 0.1718
+    },
+    "raw/pooled": {
+     "difference": 0.014931,
+     "draw_sd": 0.00082,
+     "se": 0.002618,
+     "sigma_changed": 0.15664
+    },
+    "raw/right": {
+     "difference": 0.014182,
+     "draw_sd": 0.001082,
+     "se": 0.002467,
+     "sigma_changed": 0.1476
+    }
+   }
+  },
+  "stacked-read: B+V vs B": {
+   "changed": 36,
+   "kind": "word",
+   "n": 359,
+   "raw_3hz_correlation": {
+    "left": 0.9567,
+    "pooled": 0.9008,
+    "right": 0.8205
+   },
+   "readings": {
+    "3hz/left": {
+     "difference": 0.009941,
+     "draw_sd": 0.001118,
+     "se": 0.002002,
+     "sigma_changed": 0.11976
+    },
+    "3hz/pooled": {
+     "difference": 0.008418,
+     "draw_sd": 0.000879,
+     "se": 0.00156,
+     "sigma_changed": 0.09335
+    },
+    "3hz/right": {
+     "difference": 0.006895,
+     "draw_sd": 0.001059,
+     "se": 0.001387,
+     "sigma_changed": 0.08299
+    },
+    "raw/left": {
+     "difference": 0.01568,
+     "draw_sd": 0.001082,
+     "se": 0.002871,
+     "sigma_changed": 0.1718
+    },
+    "raw/pooled": {
+     "difference": 0.014931,
+     "draw_sd": 0.00082,
+     "se": 0.002618,
+     "sigma_changed": 0.15664
+    },
+    "raw/right": {
+     "difference": 0.014182,
+     "draw_sd": 0.001082,
+     "se": 0.002467,
+     "sigma_changed": 0.1476
+    }
+   }
+  },
+  "timed-vocab-read: B+F+V vs B": {
+   "changed": 81,
+   "kind": "word",
+   "n": 800,
+   "raw_3hz_correlation": {
+    "left": 0.9668,
+    "pooled": 0.9373,
+    "right": 0.9078
+   },
+   "readings": {
+    "3hz/left": {
+     "difference": 0.016989,
+     "draw_sd": 0.001519,
+     "se": 0.002897,
+     "sigma_changed": 0.25753
+    },
+    "3hz/pooled": {
+     "difference": 0.014747,
+     "draw_sd": 0.001514,
+     "se": 0.002229,
+     "sigma_changed": 0.19812
+    },
+    "3hz/right": {
+     "difference": 0.012506,
+     "draw_sd": 0.002335,
+     "se": 0.001892,
+     "sigma_changed": 0.16814
+    },
+    "raw/left": {
+     "difference": 0.025897,
+     "draw_sd": 0.001521,
+     "se": 0.003912,
+     "sigma_changed": 0.34774
+    },
+    "raw/pooled": {
+     "difference": 0.025519,
+     "draw_sd": 0.001819,
+     "se": 0.003599,
+     "sigma_changed": 0.31992
+    },
+    "raw/right": {
+     "difference": 0.025141,
+     "draw_sd": 0.00292,
+     "se": 0.003473,
+     "sigma_changed": 0.30869
+    }
+   }
+  },
+  "timed-vocab-read: B+F+Vt vs B": {
+   "changed": 81,
+   "kind": "word",
+   "n": 800,
+   "raw_3hz_correlation": {
+    "left": 0.9836,
+    "pooled": 0.9824,
+    "right": 0.9797
+   },
+   "readings": {
+    "3hz/left": {
+     "difference": -0.003222,
+     "draw_sd": 0.001282,
+     "se": 0.001782,
+     "sigma_changed": 0.15844
+    },
+    "3hz/pooled": {
+     "difference": -0.003713,
+     "draw_sd": 0.001273,
+     "se": 0.001314,
+     "sigma_changed": 0.11678
+    },
+    "3hz/right": {
+     "difference": -0.004204,
+     "draw_sd": 0.001917,
+     "se": 0.001012,
+     "sigma_changed": 0.08998
+    },
+    "raw/left": {
+     "difference": -0.006238,
+     "draw_sd": 0.00123,
+     "se": 0.002173,
+     "sigma_changed": 0.19318
+    },
+    "raw/pooled": {
+     "difference": -0.006264,
+     "draw_sd": 0.001378,
+     "se": 0.001641,
+     "sigma_changed": 0.14585
+    },
+    "raw/right": {
+     "difference": -0.006291,
+     "draw_sd": 0.002166,
+     "se": 0.0013,
+     "sigma_changed": 0.11551
+    }
+   }
+  },
+  "timed-vocab-read: B+F+Vt+M vs B+F+Vt": {
+   "changed": 75,
+   "kind": "word",
+   "n": 800,
+   "raw_3hz_correlation": {
+    "left": 0.9647,
+    "pooled": 0.9601,
+    "right": 0.982
+   },
+   "readings": {
+    "3hz/left": {
+     "difference": -0.00255,
+     "draw_sd": 0.001419,
+     "se": 0.000935,
+     "sigma_changed": 0.08634
+    },
+    "3hz/pooled": {
+     "difference": -0.000268,
+     "draw_sd": 0.00178,
+     "se": 0.000614,
+     "sigma_changed": 0.05675
+    },
+    "3hz/right": {
+     "difference": 0.002014,
+     "draw_sd": 0.002923,
+     "se": 0.000804,
+     "sigma_changed": 0.07426
+    },
+    "raw/left": {
+     "difference": -0.004364,
+     "draw_sd": 0.00167,
+     "se": 0.001061,
+     "sigma_changed": 0.09799
+    },
+    "raw/pooled": {
+     "difference": -0.001275,
+     "draw_sd": 0.002176,
+     "se": 0.000683,
+     "sigma_changed": 0.06311
+    },
+    "raw/right": {
+     "difference": 0.001814,
+     "draw_sd": 0.003388,
+     "se": 0.000892,
+     "sigma_changed": 0.08243
+    }
+   }
+  },
+  "timed-vocab-read: B+F+t vs B": {
+   "changed": 81,
+   "kind": "timing",
+   "n": 800,
+   "raw_3hz_correlation": {
+    "left": 0.9515,
+    "pooled": 0.9418,
+    "right": 0.9354
+   },
+   "readings": {
+    "3hz/left": {
+     "difference": -0.017045,
+     "draw_sd": 0.00058,
+     "se": 0.002254,
+     "sigma_changed": 0.20032
+    },
+    "3hz/pooled": {
+     "difference": -0.016177,
+     "draw_sd": 0.00055,
+     "se": 0.002101,
+     "sigma_changed": 0.18676
+    },
+    "3hz/right": {
+     "difference": -0.015309,
+     "draw_sd": 0.000807,
+     "se": 0.002004,
+     "sigma_changed": 0.17812
+    },
+    "raw/left": {
+     "difference": -0.025614,
+     "draw_sd": 0.000702,
+     "se": 0.003352,
+     "sigma_changed": 0.29799
+    },
+    "raw/pooled": {
+     "difference": -0.025236,
+     "draw_sd": 0.000546,
+     "se": 0.003221,
+     "sigma_changed": 0.28635
+    },
+    "raw/right": {
+     "difference": -0.024857,
+     "draw_sd": 0.000734,
+     "se": 0.00314,
+     "sigma_changed": 0.27914
+    }
+   }
+  },
+  "timing-floor-cap-read: B+F+Vt* vs B+F+Vt": {
+   "changed": 159,
+   "kind": "timing",
+   "n": 800,
+   "raw_3hz_correlation": {
+    "left": 0.9777,
+    "pooled": 0.9753,
+    "right": 0.9475
+   },
+   "readings": {
+    "3hz/left": {
+     "difference": -0.038547,
+     "draw_sd": 0.00163,
+     "se": 0.004192,
+     "sigma_changed": 0.26594
+    },
+    "3hz/pooled": {
+     "difference": -0.031949,
+     "draw_sd": 0.001302,
+     "se": 0.003375,
+     "sigma_changed": 0.21413
+    },
+    "3hz/right": {
+     "difference": -0.02535,
+     "draw_sd": 0.001656,
+     "se": 0.002628,
+     "sigma_changed": 0.16675
+    },
+    "raw/left": {
+     "difference": -0.068177,
+     "draw_sd": 0.001897,
+     "se": 0.007166,
+     "sigma_changed": 0.45464
+    },
+    "raw/pooled": {
+     "difference": -0.064221,
+     "draw_sd": 0.002003,
+     "se": 0.006657,
+     "sigma_changed": 0.42236
+    },
+    "raw/right": {
+     "difference": -0.060266,
+     "draw_sd": 0.003049,
+     "se": 0.006214,
+     "sigma_changed": 0.39427
+    }
+   }
+  },
+  "timing-floor-cap-read: B+F+Vt+cap vs B+F+Vt": {
+   "changed": 4,
+   "kind": "timing",
+   "n": 800,
+   "raw_3hz_correlation": {
+    "left": 0.9773,
+    "pooled": 0.9541,
+    "right": 0.9317
+   },
+   "readings": {
+    "3hz/left": {
+     "difference": 0.00041,
+     "draw_sd": 3.2e-05,
+     "se": 0.000233,
+     "sigma_changed": 0.09327
+    },
+    "3hz/pooled": {
+     "difference": 0.000352,
+     "draw_sd": 3.6e-05,
+     "se": 0.000194,
+     "sigma_changed": 0.07765
+    },
+    "3hz/right": {
+     "difference": 0.000294,
+     "draw_sd": 5.2e-05,
+     "se": 0.000157,
+     "sigma_changed": 0.06286
+    },
+    "raw/left": {
+     "difference": 0.000512,
+     "draw_sd": 2.7e-05,
+     "se": 0.000294,
+     "sigma_changed": 0.11776
+    },
+    "raw/pooled": {
+     "difference": 0.000469,
+     "draw_sd": 2.7e-05,
+     "se": 0.000273,
+     "sigma_changed": 0.10908
+    },
+    "raw/right": {
+     "difference": 0.000426,
+     "draw_sd": 4.1e-05,
+     "se": 0.000248,
+     "sigma_changed": 0.09919
+    }
+   }
+  },
+  "timing-floor-cap-read: B+F+Vt+floor vs B+F+Vt": {
+   "changed": 155,
+   "kind": "timing",
+   "n": 800,
+   "raw_3hz_correlation": {
+    "left": 0.9766,
+    "pooled": 0.9743,
+    "right": 0.9451
+   },
+   "readings": {
+    "3hz/left": {
+     "difference": -0.038957,
+     "draw_sd": 0.001625,
+     "se": 0.004168,
+     "sigma_changed": 0.2678
+    },
+    "3hz/pooled": {
+     "difference": -0.0323,
+     "draw_sd": 0.001304,
+     "se": 0.003388,
+     "sigma_changed": 0.21769
+    },
+    "3hz/right": {
+     "difference": -0.025644,
+     "draw_sd": 0.001662,
+     "se": 0.002608,
+     "sigma_changed": 0.16758
+    },
+    "raw/left": {
+     "difference": -0.068688,
+     "draw_sd": 0.001901,
+     "se": 0.007104,
+     "sigma_changed": 0.45652
+    },
+    "raw/pooled": {
+     "difference": -0.06469,
+     "draw_sd": 0.002004,
+     "se": 0.006722,
+     "sigma_changed": 0.43196
+    },
+    "raw/right": {
+     "difference": -0.060692,
+     "draw_sd": 0.003044,
+     "se": 0.006256,
+     "sigma_changed": 0.40201
+    }
+   }
+  }
+ },
+ "design": {
+  "all": {
+   "left": {
+    "margin": 0.01763,
+    "margin_over_se": 2.785,
+    "pass_probability_at_truth_0": 0.7954,
+    "predicted_se": 0.00633,
+    "sigma_changed": 0.45652
+   },
+   "pooled": {
+    "margin": 0.01716,
+    "margin_over_se": 2.865,
+    "pass_probability_at_truth_0": 0.8173,
+    "predicted_se": 0.005989,
+    "sigma_changed": 0.43196
+   },
+   "right": {
+    "margin": 0.02031,
+    "margin_over_se": 3.644,
+    "pass_probability_at_truth_0": 0.9539,
+    "predicted_se": 0.005574,
+    "sigma_changed": 0.40201
+   }
+  },
+  "changed": 944,
+  "n": 2216,
+  "word": {
+   "left": {
+    "margin": 0.01763,
+    "margin_over_se": 3.657,
+    "pass_probability_at_truth_0": 0.9551,
+    "predicted_se": 0.004821,
+    "sigma_changed": 0.34774
+   },
+   "pooled": {
+    "margin": 0.01716,
+    "margin_over_se": 3.869,
+    "pass_probability_at_truth_0": 0.9718,
+    "predicted_se": 0.004436,
+    "sigma_changed": 0.31992
+   },
+   "right": {
+    "margin": 0.02031,
+    "margin_over_se": 4.745,
+    "pass_probability_at_truth_0": 0.9973,
+    "predicted_se": 0.00428,
+    "sigma_changed": 0.30869
+   }
+  }
+ },
+ "draws": [
+  201,
+  202,
+  203,
+  204,
+  205,
+  206,
+  207,
+  208,
+  209,
+  210,
+  211,
+  212,
+  213,
+  214,
+  215,
+  216,
+  217,
+  218,
+  219,
+  220,
+  221,
+  222,
+  223,
+  224,
+  225,
+  226,
+  227,
+  228,
+  229,
+  230,
+  231,
+  232
+ ],
+ "excluded": "the lexical-miss read (its result motivated the redesign; none of its numbers are used here)",
+ "historical_guard": {
+  "meaning-pack-read: R+P vs R": {
+   "left": {
+    "difference": -0.003873,
+    "holds": true,
+    "margin": 0.01763,
+    "upper": -0.001447
+   },
+   "pooled": {
+    "difference": -0.001535,
+    "holds": true,
+    "margin": 0.01716,
+    "upper": 0.000305
+   },
+   "right": {
+    "difference": 0.000803,
+    "holds": true,
+    "margin": 0.02031,
+    "upper": 0.002898
+   }
+  },
+  "meaning-pack-read: R+P+C vs R": {
+   "left": {
+    "difference": -0.003505,
+    "holds": true,
+    "margin": 0.01763,
+    "upper": -0.001039
+   },
+   "pooled": {
+    "difference": -0.001214,
+    "holds": true,
+    "margin": 0.01716,
+    "upper": 0.000587
+   },
+   "right": {
+    "difference": 0.001077,
+    "holds": true,
+    "margin": 0.02031,
+    "upper": 0.003147
+   }
+  },
+  "meaning-pack-read: R+P+S vs R": {
+   "left": {
+    "difference": -0.00555,
+    "holds": true,
+    "margin": 0.01763,
+    "upper": 0.001535
+   },
+   "pooled": {
+    "difference": 0.006224,
+    "holds": true,
+    "margin": 0.01716,
+    "upper": 0.013127
+   },
+   "right": {
+    "difference": 0.017998,
+    "holds": false,
+    "margin": 0.02031,
+    "upper": 0.025979
+   }
+  },
+  "stacked-read: B+F+V vs B": {
+   "left": {
+    "difference": 0.01568,
+    "holds": false,
+    "margin": 0.01763,
+    "upper": 0.021307
+   },
+   "pooled": {
+    "difference": 0.014931,
+    "holds": false,
+    "margin": 0.01716,
+    "upper": 0.020062
+   },
+   "right": {
+    "difference": 0.014182,
+    "holds": true,
+    "margin": 0.02031,
+    "upper": 0.019017
+   }
+  },
+  "stacked-read: B+V vs B": {
+   "left": {
+    "difference": 0.01568,
+    "holds": false,
+    "margin": 0.01763,
+    "upper": 0.021307
+   },
+   "pooled": {
+    "difference": 0.014931,
+    "holds": false,
+    "margin": 0.01716,
+    "upper": 0.020062
+   },
+   "right": {
+    "difference": 0.014182,
+    "holds": true,
+    "margin": 0.02031,
+    "upper": 0.019017
+   }
+  },
+  "timed-vocab-read: B+F+V vs B": {
+   "left": {
+    "difference": 0.025897,
+    "holds": false,
+    "margin": 0.01763,
+    "upper": 0.033564
+   },
+   "pooled": {
+    "difference": 0.025519,
+    "holds": false,
+    "margin": 0.01716,
+    "upper": 0.032573
+   },
+   "right": {
+    "difference": 0.025141,
+    "holds": false,
+    "margin": 0.02031,
+    "upper": 0.031948
+   }
+  },
+  "timed-vocab-read: B+F+Vt vs B": {
+   "left": {
+    "difference": -0.006238,
+    "holds": true,
+    "margin": 0.01763,
+    "upper": -0.001979
+   },
+   "pooled": {
+    "difference": -0.006264,
+    "holds": true,
+    "margin": 0.01716,
+    "upper": -0.003048
+   },
+   "right": {
+    "difference": -0.006291,
+    "holds": true,
+    "margin": 0.02031,
+    "upper": -0.003743
+   }
+  },
+  "timed-vocab-read: B+F+Vt+M vs B+F+Vt": {
+   "left": {
+    "difference": -0.004364,
+    "holds": true,
+    "margin": 0.01763,
+    "upper": -0.002284
+   },
+   "pooled": {
+    "difference": -0.001275,
+    "holds": true,
+    "margin": 0.01716,
+    "upper": 6.4e-05
+   },
+   "right": {
+    "difference": 0.001814,
+    "holds": true,
+    "margin": 0.02031,
+    "upper": 0.003562
+   }
+  },
+  "timed-vocab-read: B+F+t vs B": {
+   "left": {
+    "difference": -0.025614,
+    "holds": true,
+    "margin": 0.01763,
+    "upper": -0.019044
+   },
+   "pooled": {
+    "difference": -0.025236,
+    "holds": true,
+    "margin": 0.01716,
+    "upper": -0.018923
+   },
+   "right": {
+    "difference": -0.024857,
+    "holds": true,
+    "margin": 0.02031,
+    "upper": -0.018703
+   }
+  },
+  "timing-floor-cap-read: B+F+Vt* vs B+F+Vt": {
+   "left": {
+    "difference": -0.068177,
+    "holds": true,
+    "margin": 0.01763,
+    "upper": -0.054132
+   },
+   "pooled": {
+    "difference": -0.064221,
+    "holds": true,
+    "margin": 0.01716,
+    "upper": -0.051174
+   },
+   "right": {
+    "difference": -0.060266,
+    "holds": true,
+    "margin": 0.02031,
+    "upper": -0.048087
+   }
+  },
+  "timing-floor-cap-read: B+F+Vt+cap vs B+F+Vt": {
+   "left": {
+    "difference": 0.000512,
+    "holds": true,
+    "margin": 0.01763,
+    "upper": 0.001088
+   },
+   "pooled": {
+    "difference": 0.000469,
+    "holds": true,
+    "margin": 0.01716,
+    "upper": 0.001004
+   },
+   "right": {
+    "difference": 0.000426,
+    "holds": true,
+    "margin": 0.02031,
+    "upper": 0.000912
+   }
+  },
+  "timing-floor-cap-read: B+F+Vt+floor vs B+F+Vt": {
+   "left": {
+    "difference": -0.068688,
+    "holds": true,
+    "margin": 0.01763,
+    "upper": -0.054764
+   },
+   "pooled": {
+    "difference": -0.06469,
+    "holds": true,
+    "margin": 0.01716,
+    "upper": -0.051515
+   },
+   "right": {
+    "difference": -0.060692,
+    "holds": true,
+    "margin": 0.02031,
+    "upper": -0.04843
+   }
+  }
+ },
+ "inputs": {
+  "meaning-pack-read/draw201.json": "2515bae26da08998dd50f77b189343abe08eea5be3f13a3c1780f251c04bd0bb",
+  "meaning-pack-read/draw202.json": "6fc6c3efd7099ceb7c6feb9471e6095983ca83c2673e7e257ae3137b910b5294",
+  "meaning-pack-read/draw203.json": "b0eb8cff394ba5499b67eb6df4071329a3dc246bcb9a1cbf1cad96aea199d337",
+  "meaning-pack-read/draw204.json": "f72c3afcc9a5d61a340b285124883fa421ae10d4ff56046bc7c08d4cb2d83a70",
+  "meaning-pack-read/draw205.json": "dddb1fcb0f4a4ebce3e506ceb497dcf6d25c6264f3a45ba4b5396831765a905f",
+  "meaning-pack-read/draw206.json": "8f9b4b493b2f1fc88d016c65608723476cbe32b60d7e411c434b9aff1f6ef7e8",
+  "meaning-pack-read/draw207.json": "8152b0063b67b1921cd9f4ceb1e375a5f11b3c3df46610e36ce51045a045517f",
+  "meaning-pack-read/draw208.json": "8907c4ccaafe3d47d57ab40b8e760b9e76c482095f4cd77cc74441e9d87eaac1",
+  "meaning-pack-read/draw209.json": "fdf73b0496b11c6298fec4688094ec709eae27d483a9458294871d7d01076e25",
+  "meaning-pack-read/draw210.json": "842525cf3eb2cf7ccbedcbc79b17cc2faca06093dbf5f088abdeebeb80c0b75d",
+  "meaning-pack-read/draw211.json": "d30e8611687903d0424a259b73a1466afc3b8f5ba4957fabb1cce5a78b49537d",
+  "meaning-pack-read/draw212.json": "793fee764695d5f0b81c3eb085e050a23746c486a25800257ffb9b7f1ec71cdd",
+  "meaning-pack-read/draw213.json": "aa25a2a8a04aaf8b483e23de10d14ee6b9cff3b4ecb6d1693889d055ddf17d08",
+  "meaning-pack-read/draw214.json": "1e6e5e25d73fa5bbd1be6d2d09ca376ac127fab64c53beae585d797b763387e6",
+  "meaning-pack-read/draw215.json": "6f718d27d4cac13591f7fca119eef16373c9c02453c0de3c743ee952c83a79be",
+  "meaning-pack-read/draw216.json": "21d825e8b5784066adb311b9336fbd1522b75b78fab537c10ad03bb04bf95b37",
+  "meaning-pack-read/draw217.json": "49c8956c534a8fc4f60aa40a673b7d773ba900d87578431499e6e8db05d799b8",
+  "meaning-pack-read/draw218.json": "9ef539739fa5b28a3c2b610edf3098140e61043bc30bfe5c74ad2734e52b01b5",
+  "meaning-pack-read/draw219.json": "ffb9d4a85cb518e49de1d4f08d90cc3217786927705d48b910c627a6dc2b8647",
+  "meaning-pack-read/draw220.json": "2ea27b5414cbdbc71907bda880a45d3295f8b1c16d21d7b4c1ddc1becc38c81d",
+  "meaning-pack-read/draw221.json": "390b6677e3abb82e5f2a1c1876829532e94ddb021518c83fd366625ad56f23f9",
+  "meaning-pack-read/draw222.json": "536c7b866732696bc2f28ca883925be6a67f3f298a9ccd845322ce963b0bbb6d",
+  "meaning-pack-read/draw223.json": "9ee238f71fc0d5dfef12771de6e54be8baa8dc4193102d74e0f5eca02c270b26",
+  "meaning-pack-read/draw224.json": "4d8bd51f791419a9d1aa93f0150ecf0eb077c86e5f0004c9e66b02ecf6a2e146",
+  "meaning-pack-read/draw225.json": "e747ecf0501c77e09a532e635fdca3f371d69f138ff66ebbe3575853f165b873",
+  "meaning-pack-read/draw226.json": "7dde06931c650c4d972b861a5df573f5810a58c8c397d88dd70cb2c6b839f3d7",
+  "meaning-pack-read/draw227.json": "695f955a17f30764002a5fce68d275e675f14504fb9225ef88dd36fe58853677",
+  "meaning-pack-read/draw228.json": "a29d9b2f5a5cd8c921c22379117524bb16ad86a0d0d7e73d898eda3cf50f18c3",
+  "meaning-pack-read/draw229.json": "5d6e4fda26f63dabb0c2c19773467596b3c099dc71f0562d7189dd867d12f208",
+  "meaning-pack-read/draw230.json": "6de04c2c7c39b636e6c0a78a73058e9e1dd11ddba18575fee103d37c1aba2ef9",
+  "meaning-pack-read/draw231.json": "6f28fb9772d248b33c0e58a4ba7f8248ff0c279302e01aec13824e5d73d0b7f1",
+  "meaning-pack-read/draw232.json": "83c99c209360f2adc2a4b657199ae6050c351252b8f396fff968a70314586653",
+  "meaning-pack-read/set-changed-set.json": "600f175be4bda8e3fec203d1aa8eb1107a005dcb2128ed579f27167c5e89c1ee",
+  "meaning-pack-read/set-clock-set.json": "56db9a10c40c0de04a477be9655b3f9864f9df533044add10aea01deab51c2e9",
+  "meaning-pack-read/set-fresh-set.json": "abbb551103caff91192c743759bea9251662bc0c705267f1f9f94eadc5931703",
+  "meaning-pack-read/set-names-set.json": "11fa2a4f1f7cf55a9eeb46576bea6cf3b8ff40004d95570c7e125338a768ad5b",
+  "stacked-read/draw201.json": "e37b6841a92aeb7a620e24b5d868e2ae0c144e63fd7894e7ff687bb869aaaf13",
+  "stacked-read/draw202.json": "ff71a2e0afb31c803614cabba69f21c40b6550aaa595fbe72012fe1377774ea1",
+  "stacked-read/draw203.json": "f31b113c791910a8eab251c607ae8f6a79b007bb98d45ea4b4f2e128bd4c0d1a",
+  "stacked-read/draw204.json": "09abf0a17ee4a6b0ed492430cd68ba2ebdae436886ede36cf31f8ce33a2b7ad8",
+  "stacked-read/draw205.json": "d507b32b1b136be82cb31a88ed913c2dd0fa44c8f294bdd4baa7d65236ce7a65",
+  "stacked-read/draw206.json": "4905cd604d925003f620a36ae675a28100a121d1a6b4f259b9d4cf2b93881ea5",
+  "stacked-read/draw207.json": "27aef3d339ed71c302085dbdd534d3eb3b845f457fe50201ae10f0b00c5a272b",
+  "stacked-read/draw208.json": "9857ad9e90f804c135550d3b73e687b7b130eff34452eae80e42c62578bcab8c",
+  "stacked-read/draw209.json": "0fbd06628634e948b18caed8ac802a079706d0a41a371c848e9407d375068f4c",
+  "stacked-read/draw210.json": "5078b17f233ed83b254ef6d11e474dcadae235953ba7f6b2f621a66a34f3eff0",
+  "stacked-read/draw211.json": "2814964063b6922e95f813cbb383f9184f61bbd6da05fff7cdc58f8692efcace",
+  "stacked-read/draw212.json": "4dac995c9cbfe1567646c9cfc2fb7c9821b7a242d9a55c43651eab673c5e35ed",
+  "stacked-read/draw213.json": "267a82ce3006e2a04870d25a161e13c18944ee87ade1f14b2cf071b4dae50591",
+  "stacked-read/draw214.json": "2da1efb9f04b51265b9352618aba6f1fc7329a5a0d8cbdd29e4b838c7368f5cf",
+  "stacked-read/draw215.json": "a24c0484a61e6af603d1200dd76dcfee4b2973ef5281bc91a51ba3cff4766382",
+  "stacked-read/draw216.json": "ad38a9effec59cf4bd401524e815fff92885470859ce19368de8556ed2ce58b5",
+  "stacked-read/draw217.json": "32510dc2955c77acf8195ea0e57f210614331bd744a4c8d54a801c532f50630c",
+  "stacked-read/draw218.json": "c69c30e1aeec91ad20d14f25be06cac6a89e2e9ad48b3017e6d5449758f2ed97",
+  "stacked-read/draw219.json": "a4b73133a40387ae820061b65f7b277fc2b7443b7e5c763dd07e5283edcced00",
+  "stacked-read/draw220.json": "0c6d06844167c744260620b6df80585fe049b592cf8284a52907564803357ed1",
+  "stacked-read/draw221.json": "822d7f3466dd22db324d02500eddced9532cc3aa88c0a01e9c83117c0005303c",
+  "stacked-read/draw222.json": "01ee96d3f24ad9dbfed8a02a03bfbcf52ab491d89f89f020a9b86e566a64e3f0",
+  "stacked-read/draw223.json": "6e6ba502fdba4b456c62cbe61a00dd84f3f029147a27c99a7d74ea180e87c082",
+  "stacked-read/draw224.json": "a1bb2e3dad05b79f9171e1de778e9da81809eb4c7851658e3673c9ec3fd5c6fc",
+  "stacked-read/draw225.json": "72c96b5bd386768f55aa1a5b1f31584f65bc857e56aa480208d8774a0c84c08b",
+  "stacked-read/draw226.json": "c00a4b539179a94320f293e3f391fb3473cf6653413908dec8738a0f7ea60f5c",
+  "stacked-read/draw227.json": "e95d71eb30e770dd521db5bceba386cd124ab58dbc59fbfa83dc846c683ee167",
+  "stacked-read/draw228.json": "d9426ed107f76397d69b106827b5e5e8b187189285c610ddf2b7021c75399b53",
+  "stacked-read/draw229.json": "9dff2f634ee6822a213645d0c25779afbeb4a5a879436a992608d088bdcaa8bb",
+  "stacked-read/draw230.json": "625ab760a3a429c1ae039cb1c88348ea6a7a437282d80eedd4c485b16d49f326",
+  "stacked-read/draw231.json": "0c63fcc81d5e85a40f88700a187cb7de6e72a15e01addce60042bb42bc3c0a2e",
+  "stacked-read/draw232.json": "8a5a5ee0322cb600b8e4f91a35de307e736fa841cf6c8525fff1c1198bd57f89",
+  "stacked-read/set-fresh-set.json": "ffc1449c139b01f176669b791df353e81302ad9a86c601e2145c151d92c8a6c2",
+  "timed-vocab-read/draw201.json": "2f48476699cb1b2a5567ef749d6a6e7b0d57ad46f54f57a2a89a56ac3aa630e0",
+  "timed-vocab-read/draw202.json": "179c708f36fedc08016e3b4360df4f22399cea77948d6d7bc82b075d5ce9ce58",
+  "timed-vocab-read/draw203.json": "7893243de3c8e655627558a12b509c7043e779ec6537c885d0b9d1f4ec6a4938",
+  "timed-vocab-read/draw204.json": "5017445b81fd0ae3699aefe516a5accfcfb53e69d971edc0ff52a21b338a89e8",
+  "timed-vocab-read/draw205.json": "b268ef37a8b9242e0be00a53d29c0f7262e212c2ff78d0660dc718db535e5146",
+  "timed-vocab-read/draw206.json": "a94c8c77b1da11460f757eeea35eeb046efad750d3d63eafc99db165d8b31f57",
+  "timed-vocab-read/draw207.json": "c21f963670c747a8fa152a78d6e3b17d1ff9790cdbc96a4fb4654b8fa77bd84c",
+  "timed-vocab-read/draw208.json": "c872e4daa192c699aae59e67b3e7f968c1e629bfbd6cbb3fcfaab75dd5ad129a",
+  "timed-vocab-read/draw209.json": "1164ecfd78349278ae5d0c64016ac4f6a5157f7f595f1f1c43d0dc58661b63cb",
+  "timed-vocab-read/draw210.json": "ca0252642de07f624d15827f1b0af64e7b76106b4caffc7fff2bc156dd69e190",
+  "timed-vocab-read/draw211.json": "91a0f48a8ef93882a81d7554bde57a0abedea44bed37dd5fb0ff09c62f25e0b7",
+  "timed-vocab-read/draw212.json": "a5a5df757761aec6edd55d75733068f3c473ec5453f0b688a0e37b7d88085ed0",
+  "timed-vocab-read/draw213.json": "311fc1b5f345b9a66a050612885320f4ce156aa2029fbf02385803958b5d700e",
+  "timed-vocab-read/draw214.json": "8b1ebcf22a881837654d67f74f183b064ec7052117a40ad9dc7e17776b358c7b",
+  "timed-vocab-read/draw215.json": "abeb13da55be8a4a28174b26fd68c1af257a6a574bec021d87e06e62b1c7901a",
+  "timed-vocab-read/draw216.json": "330623007baf1e028a760d81b8e9d3ff68999d4657d289603192174815d84b43",
+  "timed-vocab-read/draw217.json": "7753e6084d27fc9f768a39608a648adde5fee86580056e89c9300a9a1022786b",
+  "timed-vocab-read/draw218.json": "82060f86bec84b0928a107e3e38f4e22360ba17e93107e23b4514b5d8d284848",
+  "timed-vocab-read/draw219.json": "e22ea2eb80051b4bcb74a6ed320f67d653ffb893f21d82c30e8748ef002fc177",
+  "timed-vocab-read/draw220.json": "9d359b880c60e3efd5dbc26d5b9b564ea7cf2623d5e03586b32cb79bf245f946",
+  "timed-vocab-read/draw221.json": "0a6b622209c6b7e7633250c94c538ac461357c841f9bdc63d59cc088007f7854",
+  "timed-vocab-read/draw222.json": "c75dd9faa3750813c6f28a56f2610fc99182bfe6c14fea3c20f880c2d827458c",
+  "timed-vocab-read/draw223.json": "7b8887b8a9f9b083b5a91391678e86bf56ada5d952241ce0feaa531ca5a74917",
+  "timed-vocab-read/draw224.json": "a5638afbd5fec9896999f4e011b6db60e6b916535d2c5ca796593f24bc8d547c",
+  "timed-vocab-read/draw225.json": "aab2a0eacb95e347ca942a266af4f06e494141221aa04056f3aff75a06feb9a5",
+  "timed-vocab-read/draw226.json": "a76905b162a30da283bf5afde75ce22e65f6883f192da754c59a4f9827d410e9",
+  "timed-vocab-read/draw227.json": "02b303d4e4b2bd8036371759e83c050be9711f8d929909c45c5fe5f8e837ff58",
+  "timed-vocab-read/draw228.json": "423f2994d6a5268df8afc5e356e8e7f188ca7eda210f467ca7c8cfe72e4802bf",
+  "timed-vocab-read/draw229.json": "06b3283e70af1e0e5abe680a9265d4e3570346d4170325843fedf6dabdd74f19",
+  "timed-vocab-read/draw230.json": "de7c2174aa99d1b58d823605f3015745714e3e416b803700c491ef73452e5d02",
+  "timed-vocab-read/draw231.json": "e392447524bcdb788a294886cce44b5041789f00b1ff9b0b2b4d8f53b49a7f84",
+  "timed-vocab-read/draw232.json": "515e1a17cbb185351ed3bfd0f78c9e2d60e0f8d14c0bbd4501c1d3be0e6a4ddf",
+  "timed-vocab-read/set-changed-set.json": "8620e2220ba760f2146d6678625ba682622d8aae6b8acc3b7b8bf16f470aabb6",
+  "timed-vocab-read/set-fresh-set.json": "790dc77ddc9eb8c08124e4aa32d7278bbf7248f6e1193ac6c14c2a6aa349ceca",
+  "timing-floor-cap-read/draw201.json": "472d1692faaaa51599b39fb8355a09b61e8ed2e5cc9a64f03ebe6ed625f4f78e",
+  "timing-floor-cap-read/draw202.json": "ae42aa1dbf86fce664f90f329545dfa43f10f7f6928e5f1564599128bbf70550",
+  "timing-floor-cap-read/draw203.json": "d30292c87b496962f234f1d478d1d398daace1233ab41ee337d5f37cfb9cf678",
+  "timing-floor-cap-read/draw204.json": "4d6ca6f3664a64dced9bbe570b7792ecfa34113da036a0eb6647d9d93b0a99dd",
+  "timing-floor-cap-read/draw205.json": "f37080cbc8811a4587e9378b0ac29b3d83319f2bcfcc670296914ac91be9a009",
+  "timing-floor-cap-read/draw206.json": "714aaa79703e0fca845efd39657b72300c295a221ca9f8f6c7e2d31dfc32472a",
+  "timing-floor-cap-read/draw207.json": "7504e67b93eefec31cbc2600fd11e7cc7407573dff12a9d7c6d41b9237c9912b",
+  "timing-floor-cap-read/draw208.json": "2ae216e8c3ac5f96c15afe4b3a0f2f522bd1c01699cb564b3c74e22d7d199e5d",
+  "timing-floor-cap-read/draw209.json": "b04d511000e2cb7dfa058cab273540fb451b519faef88965595c9c336a29129e",
+  "timing-floor-cap-read/draw210.json": "03f7f03739f4fbbd338a0ce158138d737bec69c0e2c3a521accd427abbfafcf4",
+  "timing-floor-cap-read/draw211.json": "4ce7b2b8e130dd8766ea3007faf9c347985b79326730e81ad096a73214271c52",
+  "timing-floor-cap-read/draw212.json": "57b5a295cefa895816f8c5534246f5e0c17d494e7629a93c737b9615a1114af5",
+  "timing-floor-cap-read/draw213.json": "82d9be3be005ac83931c4e054dab54e3b5c94ccda111addaa2ab98b0d1ea5869",
+  "timing-floor-cap-read/draw214.json": "021cf4a1a3d45b51969c362b2712b48bc3baa3f85d28e35ed4588640bed4ae89",
+  "timing-floor-cap-read/draw215.json": "0ec097cce6bd74954bfa21cde2af4a59ada6995471cbedf4d1687c595452f10d",
+  "timing-floor-cap-read/draw216.json": "fa3e79f0e887a2ca2c6acfb91cf043eac51597b17b29baf4b1925a9b5ba806b9",
+  "timing-floor-cap-read/draw217.json": "ac5dc201fd9ec3e5f14ec9a55aa8ebf4f058774fb36430045d04ce29833118dd",
+  "timing-floor-cap-read/draw218.json": "26c34d2b88dad9caad02bfa6a5b3058d53d548075c5d76dac1018ff388f30715",
+  "timing-floor-cap-read/draw219.json": "39bfb860de005f74e005eda15f7bd7c86f35de77d97ba59499246a2b07446b1e",
+  "timing-floor-cap-read/draw220.json": "eee35ba7774610f3712a46027a4d623d559357e9373004b7e7fa8169b6774f11",
+  "timing-floor-cap-read/draw221.json": "60ce7646ab0f1199dab7cf7cadf0fc4a6172045a721e73e1b9d384489741f270",
+  "timing-floor-cap-read/draw222.json": "523a56c96047c4ff84a6100a797ffc837cdff7094372a3deef50fb9c153c8d6c",
+  "timing-floor-cap-read/draw223.json": "08525a14ce190fc4d36ffaa855afd6f96f585539fb8d760ac4922f25286ae667",
+  "timing-floor-cap-read/draw224.json": "8470c2417e59dc7b95774341d0ed5cc62219d3b454dbe6783ea403f8544f2b97",
+  "timing-floor-cap-read/draw225.json": "9b7fb92bd156af5fa9724b06caea0a94ae78af708ca2ee304daf3986c6c6feaf",
+  "timing-floor-cap-read/draw226.json": "2902d6bea7749d1bbbf3d5720862222720337125bdfbd0ffeb22ecf9b8dca234",
+  "timing-floor-cap-read/draw227.json": "bec753038b748cd1ddaec889c99007e8a56cd4484d753098c90429f93657a357",
+  "timing-floor-cap-read/draw228.json": "795873f32caee4b6b4bc0e4131b549845917c2f63e3956bf6cd4b351a421afd8",
+  "timing-floor-cap-read/draw229.json": "f8ff58fe312db178181779983d2b30f519e09df55a21e0f161c51eb21ffd0cba",
+  "timing-floor-cap-read/draw230.json": "e1db86ad82fe80b30ad8a141c613a4cc33d31167850ab844a728217f929cbf4b",
+  "timing-floor-cap-read/draw231.json": "6c2f7aef741bdf16ec40f93a0c628fc58916aed7d5919e4daa1ba492f4446c1f",
+  "timing-floor-cap-read/draw232.json": "a74cfed2629538ac7b168abc34821214db0e2066b3cd745746e5bda6ee190cc2",
+  "timing-floor-cap-read/set-capped-set.json": "3344a1fbd25e413b9e6bbd44feff5c4fac4617e2d0081845bae3282748fba6a4",
+  "timing-floor-cap-read/set-changed-set.json": "ce33751d86829b83427c7a355b2dfd4a0f9b616362923ed7835bddc644f77d18",
+  "timing-floor-cap-read/set-fresh-set.json": "6c94f80068d83d05c272919298aec170b53b777e678d1266258bbb4bfc592a23"
+ },
+ "kind": "wrist-guard-history",
+ "margin_fraction": 0.025,
+ "margins": {
+  "left": 0.01763,
+  "pooled": 0.01716,
+  "right": 0.02031
+ },
+ "note": "report only: describes stored reads; decides, trains, reranks and selects nothing",
+ "reads": [
+  "stacked-read",
+  "timed-vocab-read",
+  "timing-floor-cap-read",
+  "meaning-pack-read"
+ ],
+ "span": {
+  "3hz": {
+   "left": [
+    0.77157,
+    1.39871
+   ],
+   "pooled": [
+    0.72822,
+    1.36361
+   ],
+   "right": [
+    0.67013,
+    1.28867
+   ]
+  },
+  "raw": {
+   "left": [
+    0.90985,
+    1.61506
+   ],
+   "pooled": [
+    0.85933,
+    1.54568
+   ],
+   "right": [
+    0.79564,
+    1.60822
+   ]
+  }
+ },
+ "span_widths": {
+  "3hz/left": 0.62714,
+  "3hz/pooled": 0.63539,
+  "3hz/right": 0.61854,
+  "raw/left": 0.70521,
+  "raw/pooled": 0.68635,
+  "raw/right": 0.81258
+ }
+}
