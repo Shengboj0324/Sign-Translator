@@ -55,7 +55,10 @@ WORDS = ("MAN", "NAME", "SEAT", "TASTE", "EAST", "RIVER", "SURE", "VERY", "KEVIN
          "PUNK", "JAZZ", "JOHN", "ZOE", "JUMP", "ZIP", "LIZZY", "BOB", "MARY", "TOM", "ALEX",
          # added with the D/E/O/R exclusion (before any authored read) so that graded words (none of D, E, O, R) cover
          # the kept confusable sets: M/N, A/S/T, U/V, K/V, H/U, G/Q, J/Z
-         "SAM", "STAN", "MATT", "NINA", "IVAN", "KATY", "HULK", "QUIZ", "JILL", "LUCY", "PAUL", "ANITA")
+         "SAM", "STAN", "MATT", "NINA", "IVAN", "KATY", "HULK", "QUIZ", "JILL", "LUCY", "PAUL", "ANITA",
+         # added with GI-R2's final list (spec v3, before any authored read): words of graded letters only, so that
+         # graded words keep covering A/S/T, H, N, V, Z, G after J, K, M, P, Q, U, X became NO GRADE
+         "BILLY", "CHAN", "SALLY", "FAITH", "STACY", "LISA", "SHAWN", "ZACH", "WILLY", "VIC")
 NEAR_MISS = (("M", "N"), ("A", "S"), ("A", "T"), ("A", "E"), ("S", "T"), ("S", "E"), ("T", "E"), ("U", "V"),
              ("U", "R"), ("V", "R"), ("K", "V"), ("G", "Q"), ("H", "U"), ("P", "K"))
 FLIPS = (("H", "U"), ("U", "H"), ("P", "K"), ("K", "P"), ("G", "Q"), ("Q", "G"))   # (handshape of, orientation of)
@@ -66,6 +69,19 @@ FLIPS = (("H", "U"), ("U", "H"), ("P", "K"), ("K", "P"), ("G", "Q"), ("Q", "G"))
 #: NOT read as them stay graded.
 EXCLUDED = "DEOR"
 EXCLUDED_VERDICT = "NO GRADE (render path, GI-R)"
+#: The final graded list (GI-R + GI-R2 rule, reports/fingerspelling_v3r_gaps.md), written by the GI-R2 read before any
+#: authored read; every letter it leaves ungraded is report-only with its reason.
+GRADED_FILE = ROOT / "reports" / "fingerspelling_v3r_graded_letters.json"
+
+
+def ungraded_letters() -> dict:
+    """letter -> reason, for every letter not graded (D, E, O, R always; GI-R2's insufficient-evidence letters)."""
+    out = {c: EXCLUDED_VERDICT for c in EXCLUDED}
+    if GRADED_FILE.exists():
+        for c, v in json.loads(GRADED_FILE.read_text())["letters"].items():
+            if not v["graded"]:
+                out[c] = v["reason"]
+    return dict(sorted(out.items()))
 K_VARIANTS = 5
 SEEDS = dict(dev=20261228, final=20261229)
 #: Variant ranges (within the camera's calibration: distances 4.1-5.3 dm were rendered in calibration; offsets are a
@@ -105,9 +121,10 @@ def items() -> list[dict]:
 
 def make_spec() -> dict:
     its = items()
-    return dict(version="l1v3r-grading-spec-v2", items=its, excluded_letters=EXCLUDED,
-                graded_letters="".join(c for c in LETTERS if c not in EXCLUDED),
-                graded_words=[w for w in WORDS if not set(w) & set(EXCLUDED)], k_variants=K_VARIANTS, ranges=RANGES, bounds=BOUNDS,
+    ung = ungraded_letters()
+    return dict(version="l1v3r-grading-spec-v3", items=its, excluded_letters="".join(ung), ungraded=ung,
+                graded_letters="".join(c for c in LETTERS if c not in ung),
+                graded_words=[w for w in WORDS if not set(w) & set(ung)], k_variants=K_VARIANTS, ranges=RANGES, bounds=BOUNDS,
                 near_miss=NEAR_MISS, flips=FLIPS, seeds=SEEDS,
                 variants={phase: dict(zip([i["id"] for i in its], variants(phase, len(its)))) for phase in SEEDS},
                 verdicts=dict(
@@ -286,7 +303,7 @@ def verdicts(readings: dict, spec: dict) -> dict:
     out["letters"] = {}
     for c, v in sorted(letters.items()):
         if c in ex:
-            out["letters"][c] = dict(readings=v, verdict=EXCLUDED_VERDICT, graded=False,
+            out["letters"][c] = dict(readings=v, verdict=spec.get("ungraded", {}).get(c, EXCLUDED_VERDICT), graded=False,
                                      report_only_verdict=letter_verdict(v, c, b))
         else:
             out["letters"][c] = dict(readings=v, verdict=letter_verdict(v, c, b), graded=True)
@@ -307,7 +324,7 @@ def verdicts(readings: dict, spec: dict) -> dict:
     out["flips"] = {}
     for i in its.values():
         if i["kind"] == "flip":
-            assert not {i["text"], i["orientation_of"]} & ex
+            # a flip tests that a pose must NOT read as the handshape's letter: graded whether or not that letter is
             hits = sum(1 for r in readings[i["id"]] if r == i["text"].lower())
             out["flips"][i["id"]] = dict(readings=readings[i["id"]], intended_reads=hits,
                                          passed=hits <= b["flip_max_intended"])

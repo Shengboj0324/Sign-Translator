@@ -14,7 +14,10 @@
   within 0.15. Information only; the declared bound stays 0.15 at 97.5%.
 - **GI-R FAILED its pre-registered gap bound** (upper bound 0.230 against 0.15; no bound moved).
   - The render path loses real D, E, O and R.
-  - These four are **excluded**, so v3-R's scope is **narrowed to the remaining 22 letters** (§0, §2.2b).
+  - These four are **excluded**.
+- **GI-R2** (fresh persons) settled the letters with few GI-R crops. By its pre-registered rule, J, K, M, P, Q, U and X
+  are also **NO GRADE**.
+- **v3-R grades 15 letters: A B C F G H I L N S T V W Y Z** (§0, §2.2b).
 - **smoothness-v1 FAILED** (§2.2b), and the reason is understood: its smoothing width was about one letter at 2.7
   letters/s.
 - **smoothness-v2 passed** (gap upper bound 0.046 against 0.10), but its sigma rule gave 0, so it tested stretching only (§2.2b). Declaration waits on independent re-review.
@@ -44,14 +47,18 @@ Render pins (checked by `grade`):
 **What a v3-R grade says:** a reader trained on real phone-selfie signers reads these letters off the avatar's hand,
 filmed the way those signers were filmed.
 
-**Letters graded: 22.** These are A B C F G H I J K L M N P Q S T U V W X Y Z.
-- **D, E, O and R are excluded.** They get "NO GRADE (render path, GI-R)" and are report-only.
-- **Also report-only:**
+**Letters graded: 15. These are A B C F G H I L N S T V W Y Z.** The list is final, written in
+`reports/fingerspelling_v3r_graded_letters.json` before any authored render was read.
+- **D, E, O and R:** "NO GRADE (render path, GI-R)".
+  - GI-R showed that the render path loses them on real hands. It failed its gap bound, and a caveat is not enough.
+  - This list was fixed from GI-R alone.
+- **J, K, M, P, Q, U and X:** "NO GRADE (render-path evidence insufficient)".
+  - Their pooled GI-R + GI-R2 render accuracy was below 0.70, or they had fewer than 8 crops (§2.2b).
+- **Report-only:**
+  - all 11 ungraded letters;
   - every word containing one of them;
   - every control whose verdict needs one of them to read as itself.
-- **Why:** GI-R showed that the render path loses these letters on real hands. It failed its gap bound, and a caveat
-  is not enough.
-- **The exclusion list is fixed from GI-R alone,** before any authored render was read.
+- **Still graded:** controls that another pose must **not** read as them.
 
 **What it cannot claim:**
 - **It cannot grade full-body or studio-framed renders.**
@@ -197,7 +204,7 @@ source but not on the render.
 **Consequence: GI-R FAILED; no bound moved.** D, E, O and R are **excluded** from graded verdicts (the reviewer's
 decision; §0). A NOT READABLE verdict on them could not be pinned on the authored handshape.
 
-**GI-R per letter for the 22 kept letters:** `reports/fingerspelling_v3r_gi_r_kept_letters.json`. Small counts are
+**GI-R per letter for the 22 letters kept after GI-R:** `reports/fingerspelling_v3r_gi_r_kept_letters.json`. Small counts are
 part of the record.
 
 | Letter | Crops | Source correct | Render correct | Render accuracy |
@@ -226,14 +233,47 @@ part of the record.
 | Z | 3 | 3 | 3 | 1.00 |
 | **22 kept, pooled** | 151 | 146 | 136 | 0.901 |
 
-**Kept letters that rest on few crops:**
-- **Q** had **no** GI-R crop.
-- **J, V and X** had 2 each. **X read 0 of 2** on the render (both read correctly on the source).
-- **F, K, U and Z** had 3 each.
-- **H** had 4.
+**GI-R2: fresh crops for the low-evidence letters.**
+- **Pre-registration:** `reports/fingerspelling_v3r_gaps.md` (1393025). Selection 0da34de; result
+  `reports/fingerspelling_v3r_gi_r2.json` (eead860), write-once in R2.
+- **Targets:** the 15 kept letters with fewer than 8 GI-R crops.
+- **Persons:** the 8 Route A train persons never used in v3-R (of 94). They had 70 eligible clips containing a target
+  letter.
+- **Crops:** 158, made exactly as in GI-R (2 skipped for a missing hand).
+- **Rule:** a letter is graded if its pooled render accuracy is at least 0.70 on at least 8 crops.
 
-For these letters GI-R gives no real evidence about the render path. Their graded verdicts rest on the RT gate's floor
-alone.
+| Letter | GI-R crops (render correct) | GI-R2 crops (source / render correct) | Pooled render accuracy | Verdict |
+|---|---|---|---|---|
+| A | 15 (15) | not targeted | 1.00 on 15 | graded |
+| B | 7 (6) | 12 (11 / 11) | 0.89 on 19 | graded |
+| C | 11 (9) | not targeted | 0.82 on 11 | graded |
+| F | 3 (3) | 12 (11 / 11) | 0.93 on 15 | graded |
+| G | 7 (7) | 7 (6 / 6) | 0.93 on 14 | graded |
+| H | 4 (3) | 12 (9 / 9) | 0.75 on 16 | graded |
+| I | 9 (7) | not targeted | 0.78 on 9 | graded |
+| J | 2 (2) | 7 (6 / 4) | 0.67 on 9 | NO GRADE |
+| K | 3 (2) | 18 (14 / 8) | 0.48 on 21 | NO GRADE |
+| L | 13 (13) | not targeted | 1.00 on 13 | graded |
+| M | 7 (6) | 22 (19 / 13) | 0.66 on 29 | NO GRADE |
+| N | 13 (12) | not targeted | 0.92 on 13 | graded |
+| P | 5 (4) | 9 (4 / 2) | 0.43 on 14 | NO GRADE |
+| Q | 0 (0) | 0 (0 / 0) | — | NO GRADE |
+| S | 14 (12) | not targeted | 0.86 on 14 | graded |
+| T | 16 (15) | not targeted | 0.94 on 16 | graded |
+| U | 3 (3) | 13 (10 / 6) | 0.56 on 16 | NO GRADE |
+| V | 2 (2) | 8 (5 / 6) | 0.80 on 10 | graded |
+| W | 7 (7) | 10 (10 / 9) | 0.94 on 17 | graded |
+| X | 2 (0) | 3 (3 / 0) | 0.00 on 5 | NO GRADE |
+| Y | 5 (5) | 20 (19 / 15) | 0.80 on 25 | graded |
+| Z | 3 (3) | 5 (4 / 4) | 0.88 on 8 | graded |
+
+**Reading the table:**
+- **Q and X cannot reach 8 crops.** The data hold no fresh Q at all and only 3 fresh X. Separately, X read 0 of 5 on the
+  render.
+- **K, M, P and U** read worse on the render than on the source, the way D, E, O and R did.
+- **P** also reads poorly on the fresh persons' **source** crops (4 of 9). Its NO GRADE is partly the reader on these
+  persons, not only the render path. The rule uses render accuracy as registered.
+- **V** rests on 2 persons, and **Z** on 2 persons with 8 crops: graded by the rule on thin person coverage.
 
 **Smoothness control: FAIL.** The sigma was fixed by its rule at a476122: 5.0 frames, matching the authored per-frame
 shape-step of 0.022. Result: `reports/fingerspelling_v3r_smoothness.json`.
@@ -297,20 +337,23 @@ clips' source landmarks were smoothed with no render.
 | FLEURS (studio interpreters), 2M-Flores | silent (term CER 0.98 and 0.99; no emissions) | Studio capture and running signing |
 | G5 (ASLLRP spans) | CER 0.71 | Studio capture at about 10 letters/s |
 
-## 3. Grading procedure (pre-registered: `reports/fingerspelling_v3r_grading_spec.json`, SHA-256 `af6a0ca4…`, spec version 2, inside the code digest)
+## 3. Grading procedure (pre-registered: `reports/fingerspelling_v3r_grading_spec.json`, SHA-256 `1834a7df…`, spec version 3, inside the code digest)
 
 **Command:** `scripts/fingerspelling_v3r_grade.py grade --phase dev|final --declared-sha SHA`.
 
-**Items** (71):
-- the 26 letters, each its own word: lead-in, hold, return. 22 are graded; D, E, O and R are report-only.
-- 36 words:
+**Items** (81):
+- the 26 letters, each its own word: lead-in, hold, return. 15 are graded; the other 11 are report-only (§0).
+- 46 words:
   - **The first 24** were registered in version 1: MAN, NAME, SEAT, TASTE, EAST, RIVER, SURE, VERY, KEVIN, QUEEN,
     GIG, HUGH, PACK, PUNK, JAZZ, JOHN, ZOE, JUMP, ZIP, LIZZY, BOB, MARY, TOM, ALEX.
   - **12 were added with the exclusion,** before any authored read, so that the graded words still cover the kept
     confusable sets M/N, A/S/T, U/V, K/V, H/U, G/Q and J/Z: SAM, STAN, MATT, NINA, IVAN, KATY, HULK, QUIZ, JILL, LUCY,
     PAUL, ANITA.
-  - **Graded:** the 21 words with none of D, E, O or R.
-  - **Report-only:** the other 15.
+  - **10 were added with GI-R2's final list** (spec version 3, before any authored read). They use graded letters
+    only: BILLY, CHAN, SALLY, FAITH, STACY, LISA, SHAWN, ZACH, WILLY, VIC.
+  - **Graded:** the 16 words made only of graded letters: GIG, LIZZY, STAN, NINA, IVAN, ANITA, BILLY, CHAN, SALLY,
+    FAITH, STACY, LISA, SHAWN, ZACH, WILLY, VIC.
+  - **Report-only:** the other 30.
 - discrimination controls (below).
 
 **Render variants:** k = 5 per item and phase. Each variant draws:
@@ -334,24 +377,25 @@ The values are written in the spec.
   - the exact-match share and CER;
   - the corpus CER with a 97.5% bound from a bootstrap over variants;
   - empty readings are excluded as no-grade.
-- **Excluded letters (D, E, O, R):** verdict "NO GRADE (render path, GI-R)". What the rule would have said is
-  reported only.
+- **Ungraded letters:** D, E, O and R get "NO GRADE (render path, GI-R)". J, K, M, P, Q, U and X get "NO GRADE
+  (render-path evidence insufficient)". What the rule would have said is reported only.
 - **Void:** the whole grade is void when empty readings exceed **10%**, either of the graded letter and word readings
   or of all letter and word readings.
 
 **Discrimination controls (pre-registered bounds):**
 - **Near-miss:** for each pair (M/N, A/S, A/T, A/E, S/T, S/E, T/E, U/V, U/R, V/R, K/V, G/Q, H/U, P/K), in both
   directions, X's render may read exactly as Y on at most 1 of 5.
-  - A direction is **report-only when X is excluded** (for example R→U, E→A): X's render would first have to read as
+  - A direction is **report-only when X is ungraded** (for example R→U, M→N): X's render would first have to read as
     itself.
-  - Directions **into** an excluded letter stay graded (for example U→R, A→E).
-- **Excluded false alarms:** a kept letter's render may read as D, E, O or R on at most 1 of 5.
+  - Directions **into** an ungraded letter stay graded (for example V→R, N→M, A→E).
+- **Ungraded false alarms:** a graded letter's render may read as any ungraded letter on at most 1 of 5.
 - **Orientation flips** (H as U, U as H, P as K, K as P, G as Q, Q as G): the letter's handshape in the other
   letter's orientation may read as the handshape's letter on at most 1 of 5.
 - **Frozen J and Z** (the handshape without its stroke): may read as J or Z on at most 1 of 5.
 - **Lead-in and return only** (the rest handshape at the spelling placement): silent on at least 4 of 5.
-- **Precision:** per kept emitted letter, over the 22 kept letters' items, at least 0.80 where the letter was emitted
-  at least 5 times. Precision over all 26 items is reported only.
+- **Precision:** per graded emitted letter, over the 15 graded letters' items, at least 0.80 where the letter was
+  emitted at least 5 times. Precision over all 26 items is reported only.
+- **Flips and frozen J/Z stay graded.** Each tests that a pose must **not** read as a letter.
 
 **Scope in code:**
 - **`grade`** refuses any render whose bundle lacks the pinned selfie camera, whose camera differs, or whose extracted
@@ -359,9 +403,8 @@ The values are written in the spec.
 - **The render-transfer `read`** refuses frames that are not the camera's (`selfie_scope_check`).
 
 **What a verdict means:** RT passing is the reader's error floor (render CER 0.099).
-- A NOT READABLE verdict on one of the 22 graded letters points at the authored handshape. Weaker evidence where GI-R had
-  few crops (§2.2b).
-- D, E, O and R are not graded (§0).
+- A NOT READABLE verdict on one of the 15 graded letters points at the authored handshape.
+- The 11 other letters are not graded (§0).
 - A READABLE letter reads in the reader's own domain only (§0).
 
 ## 4. Disclosures
