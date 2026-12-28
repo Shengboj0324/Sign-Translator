@@ -1,0 +1,626 @@
+{
+ "rule": {
+  "salt": "l1v3r-gi-r2-v1:",
+  "persons": "train persons never used in v3-R (rt-v1, rt-v2/GI-R, diagnostic)",
+  "min_crops": 8,
+  "min_accuracy": 0.7,
+  "misread_cer": 0.2,
+  "margins": [
+   3,
+   10
+  ],
+  "min_presence": 0.85,
+  "min_letters": 3,
+  "seconds": [
+   1.5,
+   8.0
+  ]
+ },
+ "targeted": [
+  "B",
+  "F",
+  "G",
+  "H",
+  "J",
+  "K",
+  "M",
+  "P",
+  "Q",
+  "U",
+  "V",
+  "W",
+  "X",
+  "Y",
+  "Z"
+ ],
+ "clips": [
+  {
+   "shard": "aslfs2023-train.arrow-00068-of-00121",
+   "clip": 127,
+   "video_name": "aslfs2023:2012592476",
+   "person": "fsboard:e9e5",
+   "letters": "floydreilly",
+   "presence": 0.9672131147540983
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00120-of-00121",
+   "clip": 813,
+   "video_name": "aslfs2023:1778353983",
+   "person": "fsboard:2a7a",
+   "letters": "gestionshospitalieresfr",
+   "presence": 0.8532608695652174
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00076-of-00121",
+   "clip": 299,
+   "video_name": "aslfs2023:1473341285",
+   "person": "fsboard:4c3d",
+   "letters": "svengaliwalem",
+   "presence": 0.9342723004694836
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00080-of-00121",
+   "clip": 224,
+   "video_name": "aslfs2023:1248358701",
+   "person": "fsboard:ca14",
+   "letters": "eastthstreet",
+   "presence": 0.8525641025641025
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00085-of-00121",
+   "clip": 883,
+   "video_name": "aslfs2023:1174753409",
+   "person": "fsboard:0d7b",
+   "letters": "lakehortonia",
+   "presence": 0.87248322147651
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00098-of-00121",
+   "clip": 836,
+   "video_name": "aslfs2023:920496514",
+   "person": "fsboard:e9e5",
+   "letters": "tuskct",
+   "presence": 0.9666666666666667
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00091-of-00121",
+   "clip": 674,
+   "video_name": "aslfs2023:1199252072",
+   "person": "fsboard:2a7a",
+   "letters": "wwwstickerstudiocomau",
+   "presence": 0.965
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00082-of-00121",
+   "clip": 186,
+   "video_name": "aslfs2023:1628025516",
+   "person": "fsboard:e9e5",
+   "letters": "charissatyler",
+   "presence": 0.8840579710144928
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00066-of-00121",
+   "clip": 260,
+   "video_name": "aslfs2023:1921131001",
+   "person": "fsboard:e9e5",
+   "letters": "aurorajamescastingerlebnisse",
+   "presence": 0.8785714285714286
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00072-of-00121",
+   "clip": 843,
+   "video_name": "aslfs2023:822305955",
+   "person": "fsboard:4c3d",
+   "letters": "oakrock",
+   "presence": 0.9281045751633987
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00060-of-00121",
+   "clip": 382,
+   "video_name": "aslfs2023:584713846",
+   "person": "fsboard:e9e5",
+   "letters": "juda",
+   "presence": 0.8545454545454545
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00096-of-00121",
+   "clip": 904,
+   "video_name": "aslfs2023:2070685865",
+   "person": "fsboard:7c12",
+   "letters": "sanuannl",
+   "presence": 0.9209039548022598
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00055-of-00121",
+   "clip": 723,
+   "video_name": "aslfs2023:1807697217",
+   "person": "fsboard:e9e5",
+   "letters": "kaciereyna",
+   "presence": 0.9545454545454546
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00084-of-00121",
+   "clip": 489,
+   "video_name": "aslfs2023:875226863",
+   "person": "fsboard:ca14",
+   "letters": "robinroy",
+   "presence": 0.8709677419354839
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00112-of-00121",
+   "clip": 453,
+   "video_name": "aslfs2023:526556544",
+   "person": "fsboard:4c3d",
+   "letters": "newberrycon",
+   "presence": 0.8823529411764706
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00098-of-00121",
+   "clip": 677,
+   "video_name": "aslfs2023:916182679",
+   "person": "fsboard:e9e5",
+   "letters": "wwwradeutrenton",
+   "presence": 0.8524590163934426
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00078-of-00121",
+   "clip": 62,
+   "video_name": "aslfs2023:483167776",
+   "person": "fsboard:eac7",
+   "letters": "applestore",
+   "presence": 0.9310344827586207
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00111-of-00121",
+   "clip": 811,
+   "video_name": "aslfs2023:983220013",
+   "person": "fsboard:7c12",
+   "letters": "kathyannstreet",
+   "presence": 0.8687782805429864
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00113-of-00121",
+   "clip": 597,
+   "video_name": "aslfs2023:752573429",
+   "person": "fsboard:e9e5",
+   "letters": "franklingroveroad",
+   "presence": 0.9243697478991597
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00107-of-00121",
+   "clip": 535,
+   "video_name": "aslfs2023:434898425",
+   "person": "fsboard:e9e5",
+   "letters": "pandamoviesxyz",
+   "presence": 0.8571428571428571
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00079-of-00121",
+   "clip": 421,
+   "video_name": "aslfs2023:1318356358",
+   "person": "fsboard:e9e5",
+   "letters": "bennettcisneros",
+   "presence": 0.8888888888888888
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00091-of-00121",
+   "clip": 389,
+   "video_name": "aslfs2023:1191088034",
+   "person": "fsboard:ca14",
+   "letters": "mereaux",
+   "presence": 0.8561151079136691
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00096-of-00121",
+   "clip": 497,
+   "video_name": "aslfs2023:2058683344",
+   "person": "fsboard:e9e5",
+   "letters": "seminary",
+   "presence": 0.8615384615384616
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00118-of-00121",
+   "clip": 125,
+   "video_name": "aslfs2023:169150449",
+   "person": "fsboard:eac7",
+   "letters": "barfield",
+   "presence": 0.9615384615384616
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00120-of-00121",
+   "clip": 437,
+   "video_name": "aslfs2023:1766164580",
+   "person": "fsboard:eac7",
+   "letters": "millertown",
+   "presence": 0.8768115942028986
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00097-of-00121",
+   "clip": 834,
+   "video_name": "aslfs2023:1521969178",
+   "person": "fsboard:ca14",
+   "letters": "jeniferstanley",
+   "presence": 0.8584905660377359
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00086-of-00121",
+   "clip": 198,
+   "video_name": "aslfs2023:1566211636",
+   "person": "fsboard:e9e5",
+   "letters": "markins",
+   "presence": 0.875
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00087-of-00121",
+   "clip": 299,
+   "video_name": "aslfs2023:612642861",
+   "person": "fsboard:e9e5",
+   "letters": "arnsby",
+   "presence": 0.9066666666666666
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00059-of-00121",
+   "clip": 844,
+   "video_name": "aslfs2023:160178810",
+   "person": "fsboard:e9e5",
+   "letters": "eastpeedinroad",
+   "presence": 0.9207920792079208
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00080-of-00121",
+   "clip": 971,
+   "video_name": "aslfs2023:1271387648",
+   "person": "fsboard:4c3d",
+   "letters": "zebulondaniels",
+   "presence": 0.8917748917748918
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00063-of-00121",
+   "clip": 637,
+   "video_name": "aslfs2023:1419340347",
+   "person": "fsboard:e9e5",
+   "letters": "cllanadelanzos",
+   "presence": 0.9333333333333333
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00096-of-00121",
+   "clip": 424,
+   "video_name": "aslfs2023:2056268734",
+   "person": "fsboard:e9e5",
+   "letters": "bescolane",
+   "presence": 0.8723404255319149
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00078-of-00121",
+   "clip": 243,
+   "video_name": "aslfs2023:488409429",
+   "person": "fsboard:bf49",
+   "letters": "rosslynch",
+   "presence": 0.9382716049382716
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00095-of-00121",
+   "clip": 50,
+   "video_name": "aslfs2023:357362145",
+   "person": "fsboard:ca14",
+   "letters": "missysimmons",
+   "presence": 0.8787878787878788
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00101-of-00121",
+   "clip": 974,
+   "video_name": "aslfs2023:698806687",
+   "person": "fsboard:ca14",
+   "letters": "wwwtekkisiliknet",
+   "presence": 0.906832298136646
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00062-of-00121",
+   "clip": 943,
+   "video_name": "aslfs2023:479473289",
+   "person": "fsboard:e9e5",
+   "letters": "nicoleglenn",
+   "presence": 0.8545454545454545
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00115-of-00121",
+   "clip": 884,
+   "video_name": "aslfs2023:1682633866",
+   "person": "fsboard:4c3d",
+   "letters": "antoinegraves",
+   "presence": 0.8888888888888888
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00115-of-00121",
+   "clip": 669,
+   "video_name": "aslfs2023:1676188506",
+   "person": "fsboard:4c3d",
+   "letters": "mcmurry",
+   "presence": 0.8523489932885906
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00089-of-00121",
+   "clip": 672,
+   "video_name": "aslfs2023:1612657492",
+   "person": "fsboard:e9e5",
+   "letters": "centerpointrd",
+   "presence": 0.8518518518518519
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00082-of-00121",
+   "clip": 857,
+   "video_name": "aslfs2023:1649477902",
+   "person": "fsboard:ca14",
+   "letters": "kendallgood",
+   "presence": 0.9193548387096774
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00074-of-00121",
+   "clip": 766,
+   "video_name": "aslfs2023:950824335",
+   "person": "fsboard:e9e5",
+   "letters": "nickolasdennis",
+   "presence": 0.8961038961038961
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00108-of-00121",
+   "clip": 868,
+   "video_name": "aslfs2023:1844319677",
+   "person": "fsboard:4c3d",
+   "letters": "kelleyneal",
+   "presence": 0.8760330578512396
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00063-of-00121",
+   "clip": 693,
+   "video_name": "aslfs2023:1421114959",
+   "person": "fsboard:e9e5",
+   "letters": "desplainesriver",
+   "presence": 0.8602150537634409
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00103-of-00121",
+   "clip": 379,
+   "video_name": "aslfs2023:45038050",
+   "person": "fsboard:e9e5",
+   "letters": "shawnamarks",
+   "presence": 0.921875
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00081-of-00121",
+   "clip": 431,
+   "video_name": "aslfs2023:113331834",
+   "person": "fsboard:e9e5",
+   "letters": "arizonamills",
+   "presence": 0.8888888888888888
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00087-of-00121",
+   "clip": 817,
+   "video_name": "aslfs2023:628836900",
+   "person": "fsboard:4c3d",
+   "letters": "leelandrive",
+   "presence": 0.9656652360515021
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00066-of-00121",
+   "clip": 399,
+   "video_name": "aslfs2023:1925276511",
+   "person": "fsboard:e9e5",
+   "letters": "maccalcano",
+   "presence": 0.8909090909090909
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00065-of-00121",
+   "clip": 318,
+   "video_name": "aslfs2023:2083715586",
+   "person": "fsboard:ca14",
+   "letters": "trabbio",
+   "presence": 0.9019607843137255
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00117-of-00121",
+   "clip": 564,
+   "video_name": "aslfs2023:308147187",
+   "person": "fsboard:e9e5",
+   "letters": "ramslane",
+   "presence": 0.9186046511627907
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00115-of-00121",
+   "clip": 928,
+   "video_name": "aslfs2023:1684047703",
+   "person": "fsboard:4c3d",
+   "letters": "vylam",
+   "presence": 0.8543046357615894
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00017-of-00121",
+   "clip": 465,
+   "video_name": "aslfs2023:510051436",
+   "person": "fsboard:4c3d",
+   "letters": "callformoredetails",
+   "presence": 0.9267241379310345
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00079-of-00121",
+   "clip": 282,
+   "video_name": "aslfs2023:1313908010",
+   "person": "fsboard:e9e5",
+   "letters": "dimensionerdk",
+   "presence": 0.9148936170212766
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00079-of-00121",
+   "clip": 69,
+   "video_name": "aslfs2023:1306918199",
+   "person": "fsboard:e9e5",
+   "letters": "crosbystreetsoho",
+   "presence": 0.8571428571428571
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00061-of-00121",
+   "clip": 804,
+   "video_name": "aslfs2023:222305642",
+   "person": "fsboard:ca14",
+   "letters": "faithwayroad",
+   "presence": 0.9479166666666666
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00093-of-00121",
+   "clip": 620,
+   "video_name": "aslfs2023:86031772",
+   "person": "fsboard:e9e5",
+   "letters": "burnellparksdrive",
+   "presence": 0.9090909090909091
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00099-of-00121",
+   "clip": 10,
+   "video_name": "aslfs2023:1054260725",
+   "person": "fsboard:4c3d",
+   "letters": "ricohaf",
+   "presence": 0.8868778280542986
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00082-of-00121",
+   "clip": 244,
+   "video_name": "aslfs2023:1629929294",
+   "person": "fsboard:bf49",
+   "letters": "adriadrake",
+   "presence": 0.8631578947368421
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00061-of-00121",
+   "clip": 586,
+   "video_name": "aslfs2023:215769049",
+   "person": "fsboard:e9e5",
+   "letters": "boxweeddr",
+   "presence": 0.8666666666666667
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00074-of-00121",
+   "clip": 201,
+   "video_name": "aslfs2023:932605374",
+   "person": "fsboard:e9e5",
+   "letters": "felipebennett",
+   "presence": 0.8666666666666667
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00112-of-00121",
+   "clip": 966,
+   "video_name": "aslfs2023:542049866",
+   "person": "fsboard:e9e5",
+   "letters": "ojohnsonroad",
+   "presence": 0.9333333333333333
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00070-of-00121",
+   "clip": 481,
+   "video_name": "aslfs2023:1542531186",
+   "person": "fsboard:4c3d",
+   "letters": "jaymemercado",
+   "presence": 0.8717948717948718
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00107-of-00121",
+   "clip": 470,
+   "video_name": "aslfs2023:432978941",
+   "person": "fsboard:4c3d",
+   "letters": "leafyislandcom",
+   "presence": 0.9361702127659575
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00063-of-00121",
+   "clip": 841,
+   "video_name": "aslfs2023:1426152927",
+   "person": "fsboard:e9e5",
+   "letters": "ajawest",
+   "presence": 0.9361702127659575
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00102-of-00121",
+   "clip": 250,
+   "video_name": "aslfs2023:2146409134",
+   "person": "fsboard:4c3d",
+   "letters": "florazante",
+   "presence": 0.8838383838383839
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00116-of-00121",
+   "clip": 23,
+   "video_name": "aslfs2023:1686995646",
+   "person": "fsboard:4c3d",
+   "letters": "prettyemirin",
+   "presence": 0.919047619047619
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00056-of-00121",
+   "clip": 403,
+   "video_name": "aslfs2023:1861080052",
+   "person": "fsboard:e9e5",
+   "letters": "elainamack",
+   "presence": 0.8596491228070176
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00106-of-00121",
+   "clip": 396,
+   "video_name": "aslfs2023:1893657519",
+   "person": "fsboard:e9e5",
+   "letters": "carmenlucas",
+   "presence": 0.9538461538461539
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00109-of-00121",
+   "clip": 912,
+   "video_name": "aslfs2023:1460972477",
+   "person": "fsboard:4c3d",
+   "letters": "heinis",
+   "presence": 0.900497512437811
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00117-of-00121",
+   "clip": 67,
+   "video_name": "aslfs2023:291622821",
+   "person": "fsboard:ca14",
+   "letters": "cassandradejesus",
+   "presence": 0.9105691056910569
+  },
+  {
+   "shard": "aslfs2023-train.arrow-00109-of-00121",
+   "clip": 565,
+   "video_name": "aslfs2023:1450251910",
+   "person": "fsboard:e9e5",
+   "letters": "fountainparkdrn",
+   "presence": 0.9611650485436893
+  }
+ ],
+ "fresh_persons": [
+  "fsboard:0d7b",
+  "fsboard:2a7a",
+  "fsboard:4c3d",
+  "fsboard:7c12",
+  "fsboard:bf49",
+  "fsboard:ca14",
+  "fsboard:e9e5",
+  "fsboard:eac7"
+ ],
+ "clips_containing": {
+  "B": 13,
+  "F": 12,
+  "G": 7,
+  "H": 12,
+  "J": 7,
+  "K": 18,
+  "M": 22,
+  "P": 10,
+  "Q": 0,
+  "U": 13,
+  "V": 8,
+  "W": 10,
+  "X": 3,
+  "Y": 20,
+  "Z": 5
+ },
+ "scan_train_persons": 94
+}
