@@ -1,0 +1,34 @@
+{
+ "note": "Counts from shard indexes and FSboard metadata only; no landmark array or model reading of these persons.",
+ "route_a_test": {
+  "persons": 11,
+  "clips": 10304,
+  "clips_3plus_letters_1_5_to_8_s": 6495,
+  "status": "held out from v3 training; read once at source level by v3's declared validation (G1); never used in any transfer work",
+  "licence": "Kaggle asl-fingerspelling competition data, CC BY 4.0 under the competition rules (private R2 only, no raw redistribution, attribute Google)"
+ },
+ "fsboard_train_not_in_competition": {
+  "signers": {
+   "e2ca": 775,
+   "fa10": 952,
+   "b16e": 9
+  },
+  "clips_fs": 1736,
+  "status": "FSboard train split, absent from the competition data (so never in our cache), never used; landmarks in FSboard's release are the broken layout, so videos would be fetched and extracted with our extractor (as G0)",
+  "licence": "FSboard, CC BY 4.0 (attribute Google / Georg et al.)"
+ },
+ "route_a_dev": {
+  "persons": 7,
+  "clips": 8613,
+  "status": "used for v3 model selection: not recommended"
+ },
+ "route_a_train": {
+  "persons": 94,
+  "status": "all used: rt-v1 44, diagnostic 14, rt-v2 28, GI-R2 8"
+ },
+ "excluded": {
+  "persons": 5,
+  "status": "mapped to FSboard validation/test or parity: never usable"
+ },
+ "supplemental": "the competition's supplemental_landmarks are already inside the 121-shard cache (53 of its files) and its participants are among the 117; it is not a separate population"
+}
