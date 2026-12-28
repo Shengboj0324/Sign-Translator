@@ -191,7 +191,7 @@ def slowed(rec, pose, left, right, times, prompt: str, rate: float):
     return (*out, new_t, stretch)
 
 
-def source_state(rec, pose, left, right, times, sample_id: str):
+def source_state(rec, pose, left, right, times, sample_id: str, smooth_sigma_frames: float = 0.):
     """The grading geometry with a REAL hand: the authored fingerspelling placement (fingerspelling.SPELL_WRIST and
     SPELL_POLE from the right shoulder, the left arm at its authored rest) plus the source wrist's own small
     displacement, carrying the source's hand shape and orientation (relative to the camera) on the right hand; then
@@ -199,6 +199,10 @@ def source_state(rec, pose, left, right, times, sample_id: str):
     from contextlib import contextmanager
     from signtranslator.generation import fingerspelling as fs
     local, move, decision = source_hand(rec, pose, left, right)
+    if smooth_sigma_frames > 0:          # the smoothness control: the real hand smoothed toward authored smoothness
+        from scipy.ndimage import gaussian_filter1d
+        local = gaussian_filter1d(local, smooth_sigma_frames, axis=0, mode="nearest")
+        move = gaussian_filter1d(move, smooth_sigma_frames, axis=0, mode="nearest")
     shoulder = np.array([-fs.SHOULDER_HALF, fs.SHOULDER_HEIGHT, 0.])
     base = shoulder + np.asarray(fs.SPELL_WRIST)
     pole = shoulder + np.asarray(fs.SPELL_POLE)
