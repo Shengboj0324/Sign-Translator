@@ -215,15 +215,241 @@ def cmd_smooth(args) -> int:
     return 0
 
 
+# ---- smoothness-v2 (pre-registered: reports/fingerspelling_v3r_smoothness_v2.md) -----------------------------------
+
+SV2 = dict(clips=60, quantile=0.95, grid=(0., .5, 1., 1.5, 2., 2.5, 3., 4., 5., 6., 8.), gap_hi_max=0.10,
+           max_empty=0.05, stretch_range=(0.5, 4.0))
+SV2_PREFIX = "training-runs/fingerspelling-l1-v3/render-transfer/smoothness-v2"
+SV2_SIGMA_FILE = ROOT / "reports" / "fingerspelling_v3r_smoothness_v2_sigma.json"
+
+
+def velocity_bandwidth(local: np.ndarray, fps: float, q: float = SV2["quantile"]) -> float | None:
+    """The frequency (Hz) below which ``q`` of the hand shape's velocity power lies: wrist-relative points in units of
+    the median wrist -> middle-MCP length, resampled to 30 fps, frame differences, Hann-windowed power spectrum summed
+    over points and axes. None for fewer than 16 frames."""
+    from signtranslator.data_engineering import fingerspelling_features as FF
+    rel = np.asarray(local, dtype=np.float64)
+    rel = rel - rel[:, :1]
+    unit = np.median(np.linalg.norm(rel[:, 9], axis=-1))
+    x = FF.resample_landmarks((rel / unit).astype(np.float32), fps).astype(np.float64)
+    v = np.diff(x, axis=0).reshape(len(x) - 1, -1)
+    if len(v) < 16:
+        return None
+    v = (v - v.mean(0)) * np.hanning(len(v))[:, None]
+    power = (np.abs(np.fft.rfft(v, axis=0)) ** 2).sum(1)
+    freqs = np.fft.rfftfreq(len(v), 1 / FF.TARGET_FPS)
+    cum = np.cumsum(power)
+    return float(freqs[int(np.searchsorted(cum, q * cum[-1]))])
+
+
+def _shape_30(local: np.ndarray, fps: float) -> np.ndarray:
+    from signtranslator.data_engineering import fingerspelling_features as FF
+    rel = np.asarray(local, dtype=np.float64)
+    rel = rel - rel[:, :1]
+    unit = np.median(np.linalg.norm(rel[:, 9], axis=-1))
+    x = rel / unit
+    if abs(fps - FF.TARGET_FPS) > 1e-6:
+        x = FF.resample_landmarks(x.astype(np.float32), fps).astype(np.float64)
+    return x.reshape(len(x), -1)
+
+
+def jerk_ratio(local: np.ndarray, fps: float) -> float | None:
+    """The registered smoothness statistic: sqrt(mean |third difference|^2 / mean |first difference|^2) of the hand
+    shape (wrist-relative, in wrist -> middle-MCP units) at 30 fps. Dimensionless; white jitter gives sqrt(10) = 3.16,
+    slow smooth motion approaches 0. None for fewer than 8 frames."""
+    x = _shape_30(local, fps)
+    if len(x) < 8:
+        return None
+    v, j = np.diff(x, axis=0), np.diff(x, 3, axis=0)
+    return float(np.sqrt((j ** 2).sum(1).mean() / max((v ** 2).sum(1).mean(), 1e-12)))
+
+
+def hold_step(local: np.ndarray, fps: float) -> float | None:
+    """Information: the median frame-to-frame shape change over the slowest quarter of frames (jitter while holding)."""
+    x = _shape_30(local, fps)
+    if len(x) < 8:
+        return None
+    step = np.linalg.norm(np.diff(x, axis=0), axis=1)
+    return float(np.median(np.sort(step)[:max(1, len(step) // 4)]))
+
+
+def authored_reference() -> dict:
+    """The authored alphabet's letter rate (median letters/s over the grading words' cores, default timing) and its
+    smoothness: the median jerk ratio over the same cores, sampled directly at 30 fps (no resampling); velocity
+    bandwidth and hold step as information."""
+    import fingerspelling_v3r_grade as G
+    from signtranslator.generation import fingerspelling as fs
+    rates, jr, bands, holds = {}, {}, {}, {}
+    for w in G.WORDS:
+        rates[w] = fs.spell(w).record["letters_per_second"]
+        tl = fs.timeline(w, fps=30.)
+        pts = np.stack([fs.world_hand(k) - k.wrist for k in tl["keys"]])[tl["lo"]:tl["hi"] + 1]
+        jr[w], bands[w], holds[w] = jerk_ratio(pts, 30.), velocity_bandwidth(pts, 30.), hold_step(pts, 30.)
+    med = lambda d: float(np.median([v for v in d.values() if v is not None]))      # noqa: E731
+    return dict(letters_per_second=med(rates), jerk_ratio=med(jr), bandwidth_hz=med(bands), hold_step=med(holds),
+                per_word=dict(rates=rates, jerk_ratio=jr, bandwidth_hz=bands, hold_step=holds),
+                alphabet_spec_sha256=fs.spec_sha256())
+
+
+def stretched_hand(rec, pose, left, right, times, span, authored_rate: float):
+    """The source spelling hand (render_transfer.source_hand) time-stretched so its letters run at the authored rate:
+    ``span`` = (letters, seconds) of the spelled span; returns (local, move, decision, new_times, stretch)."""
+    import fingerspelling_render_transfer as T
+    from signtranslator.data_engineering import fingerspelling_features as FF
+    local, move, decision = T.source_hand(rec, pose, left, right)
+    letters, seconds = span
+    k = float(np.clip(letters / seconds / authored_rate, *SV2["stretch_range"]))
+    t = np.asarray(times, dtype=np.float64)
+    local2 = FF.resample_landmarks(local.astype(np.float32), rec["fps"], stretch=k, times=t).astype(np.float64)
+    move2 = FF.resample_landmarks(move[:, None, :].astype(np.float32), rec["fps"], stretch=k, times=t)[:, 0].astype(np.float64)
+    return local2, move2, dict(decision, stretch=k), np.arange(len(local2)) / FF.TARGET_FPS, k
+
+
+def spelled_span(aligned_entry, e, times) -> tuple[int, float]:
+    """(letters, seconds) of the spelled span: from the v2 alignment (first letter's first frame to the last letter's
+    last frame, 30 fps); without an alignment, the whole clip."""
+    import fingerspelling_l1 as L1
+    import fingerspelling_l1_v3 as V3
+    from signtranslator.data_engineering import fingerspelling_features as FF
+    toks = V3.letter_tokens(e)
+    if aligned_entry is not None and toks:
+        sp = aligned_entry["spans"]
+        return len(toks), (sp[toks[-1]]["last"] - sp[toks[0]]["first"] + 1) / FF.TARGET_FPS
+    t = np.asarray(times, dtype=np.float64)
+    return len(L1.letters_only(e.prompt)), float(t[-1] - t[0])
+
+
+def sv2_sources(split_dir: Path, authored_rate: float):
+    import fingerspelling_l1 as L1
+    import fingerspelling_l1_v3 as V3
+    import fingerspelling_render_transfer as T
+    T.configure("v2")
+    sel = json.loads(T.SELECTION_FILE.read_text())
+    c, names, d = T.corpus(split_dir)
+    items = sel["gate"][:SV2["clips"]]
+    entries = [T.find(c, names, i) for i in items]
+    v2 = V3.load_v2_checkpoint(L1.r2_store(), "cpu")
+    aligned = V3.align_entries(v2, c, entries, "cpu")["entries"]
+    out = []
+    for item, e in zip(items, entries):
+        rec, pose, left, right = c.shards[e.shard].clip(e.clip)
+        times = c.shards[e.shard].times(e.clip)
+        span = spelled_span(aligned.get(f"{e.shard}:{e.clip}"), e, times)
+        local, move, decision, new_t, k = stretched_hand(rec, pose, left, right, times, span, authored_rate)
+        out.append(dict(item=item, e=e, rec=rec, pose=pose, left=left, right=right, hand=(local, move, decision),
+                        times=new_t, stretch=k, span=span))
+    return out, d
+
+
+def cmd_sigma_v2(args) -> int:
+    from scipy.ndimage import gaussian_filter1d
+    ref = authored_reference()
+    src, _ = sv2_sources(Path(args.split_dir), ref["letters_per_second"])
+    grid = {}
+    for sig in SV2["grid"]:
+        sm = [gaussian_filter1d(s["hand"][0], sig, axis=0, mode="nearest") if sig else s["hand"][0] for s in src]
+        stat = lambda f: float(np.median([b for b in (f(x, 30.) for x in sm) if b is not None]))  # noqa: E731
+        grid[str(sig)] = dict(jerk_ratio=stat(jerk_ratio), bandwidth_hz=stat(velocity_bandwidth), hold_step=stat(hold_step))
+    reach = [g for g in SV2["grid"] if grid[str(g)]["jerk_ratio"] <= ref["jerk_ratio"]]
+    out = dict(authored=ref, source_by_sigma=grid, sigma_frames=reach[0] if reach else SV2["grid"][-1],
+               reached=bool(reach), stretch=dict(median=float(np.median([s["stretch"] for s in src])),
+                                                 min=float(min(s["stretch"] for s in src)),
+                                                 max=float(max(s["stretch"] for s in src))),
+               source_letters_per_second_median=float(np.median([s["span"][0] / s["span"][1] for s in src])),
+               clips=len(src))
+    Path(args.out).write_text(json.dumps(out, indent=1, default=float) + "\n")
+    print(json.dumps({k: v for k, v in out.items() if k != "authored"}, default=float),
+          {k: ref[k] for k in ("letters_per_second", "jerk_ratio", "bandwidth_hz", "hold_step")})
+    return 0
+
+
+def cmd_smooth_v2(args) -> int:
+    import fingerspelling_l1 as L1
+    import fingerspelling_l1_v3 as V3
+    import fingerspelling_render_transfer as T
+    import fingerspelling_v3r_grade as G
+    from signtranslator.data_engineering import fingerspelling_features as FF
+    from signtranslator.models import fingerspelling_ctc as M
+    sig = json.loads(SV2_SIGMA_FILE.read_text())
+    sigma, authored_rate = sig["sigma_frames"], sig["authored"]["letters_per_second"]
+    store = L1.r2_store()
+    T.once_marker(store, f"{SV2_PREFIX}/render-started.json",
+                  dict(sigma_sha256=hashlib.sha256(SV2_SIGMA_FILE.read_bytes()).hexdigest(),
+                       prereg_sha256=hashlib.sha256((ROOT / "reports" / "fingerspelling_v3r_smoothness_v2.md").read_bytes()).hexdigest()),
+                  resume=args.resume)                                   # BEFORE any render
+    src, d = sv2_sources(Path(args.split_dir), authored_rate)
+    camera = json.loads(T.CAMERA_FILE.read_text())["camera"]
+    av = T.Avatar()
+    work = Path(args.work_dir)
+    for s in src:
+        name = s["item"]["video_name"].replace("/", "_")
+        for arm, sg in (("A", 0.), ("B", sigma)) if sigma > 0 else (("A", 0.),):
+            dd = work / "smoothness-v2" / arm / name
+            if (dd / "hol").exists():
+                continue
+            if dd.exists():
+                import shutil
+                shutil.rmtree(dd)
+            state, _ = T.source_state(s["rec"], s["pose"], s["left"], s["right"], s["times"], s["item"]["video_name"],
+                                      smooth_sigma_frames=sg, hand=s["hand"])
+            motion, _ = av.motion(state)
+            av.render(motion, camera, dd, Path(args.blender), s["times"])
+            T.extract([dd / "render.mp4"], dd / "hol")
+            T.log(f"smoothness-v2 {arm} {name}")
+    v3 = G.load_reader(store)
+
+    def feats(folder: Path, oracle: bool = False):
+        p2, l2, r2, w2, h2, t2 = T.hol_arrays(sorted((folder / "hol").glob("*.npz"))[0])
+        T.selfie_scope_check(folder, (w2, h2))
+        fps = float(1 / np.median(np.diff(t2)))
+        if oracle:
+            o = np.load(folder / "oracle.npz")
+            n = min(len(p2), len(o["left"]))
+            p2, l2, r2, t2 = p2[:n], o["left"][:n], o["right"][:n], t2[:n]
+        return FF.features_v2(p2, l2, r2, w2, h2, fps, times=t2, lowpass_hz=d.get("lowpass_hz"))[0]
+    xs = {k: [] for k in ("ref", "A", "B", "A_oracle", "B_oracle")}
+    refs, persons = [], []
+    for s in src:
+        name = s["item"]["video_name"].replace("/", "_")
+        xs["ref"].append(feats(work / T.WORK_SUBDIR / name))
+        for arm in ("A", "B"):
+            folder = work / "smoothness-v2" / (arm if sigma > 0 else "A")        # sigma 0: B is A (not re-rendered)
+            xs[arm].append(feats(folder))
+            xs[f"{arm}_oracle"].append(feats(folder, oracle=True))
+        refs.append(L1.letters_only(s["e"].prompt))
+        persons.append(s["e"].signer)
+    hy = {k: [L1.letters_only(h) for h in V3.read_features(v3, v, "cpu")] for k, v in xs.items()}
+    primary = T.paired_bootstrap(persons, refs, hy["ref"], hy["B"])
+    out = dict(prereg="reports/fingerspelling_v3r_smoothness_v2.md", sigma_frames=sigma, authored_rate=authored_rate,
+               clips=len(refs), persons=primary["persons"],
+               cer={k: M.cer(refs, v) for k, v in hy.items()},
+               empty_share={k: float(np.mean([not h for h in v])) for k, v in hy.items()},
+               primary_B_vs_rtv2=primary,
+               info_A_vs_rtv2=T.paired_bootstrap(persons, refs, hy["ref"], hy["A"]),
+               info_B_vs_A=T.paired_bootstrap(persons, refs, hy["A"], hy["B"]),
+               stretch=dict(median=float(np.median([s["stretch"] for s in src]))),
+               readings=dict(refs=refs, **hy))
+    out["passed"] = dict(gap=primary["gap_hi"] <= SV2["gap_hi_max"], silence=out["empty_share"]["B"] <= SV2["max_empty"])
+    out["all_passed"] = all(out["passed"].values())
+    blob = json.dumps(out, indent=1, sort_keys=True, default=float).encode()
+    L1.put_or_fail(store, f"{SV2_PREFIX}/result.json", blob)
+    Path(args.out).write_bytes(blob + b"\n")
+    print(json.dumps({k: out[k] for k in ("cer", "empty_share", "passed")}, default=float),
+          json.dumps({k: primary[k] for k in ("gap", "gap_hi")}))
+    return 0
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="command", required=True)
-    for name, fn in (("gi-r", cmd_gi_r), ("sigma", cmd_sigma), ("smooth", cmd_smooth)):
+    for name, fn in (("gi-r", cmd_gi_r), ("sigma", cmd_sigma), ("smooth", cmd_smooth), ("sigma-v2", cmd_sigma_v2),
+                     ("smooth-v2", cmd_smooth_v2)):
         c = sub.add_parser(name)
         c.add_argument("--split-dir", required=True)
         c.add_argument("--work-dir")
         c.add_argument("--out", required=True)
         c.add_argument("--rows-out")
+        c.add_argument("--resume", action="store_true")
         c.add_argument("--blender", default="/Applications/Blender.app/Contents/MacOS/Blender")
         c.set_defaults(func=fn)
     args = p.parse_args(argv)

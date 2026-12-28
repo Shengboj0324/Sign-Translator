@@ -175,3 +175,46 @@ def test_supplementary_bounds_match_the_preregistration_and_sigma_rule():
     out = S.authored_sigma([noisy], [smooth[::5]])
     assert out["source_step"] > out["authored_step"] and out["sigma_frames"] > 0
     assert out["grid"][str(out["sigma_frames"])] <= out["authored_step"]
+
+
+def test_velocity_bandwidth_separates_smooth_from_jittery():
+    from scripts import fingerspelling_v3r_supplementary as S
+    rng = np.random.default_rng(1)
+    t = np.arange(120) / 30.
+    base = rng.normal(0, 1, (1, 21, 3)) * .03
+    smooth = base + .01 * np.sin(2 * np.pi * 1.5 * t)[:, None, None] * rng.normal(0, 1, (1, 21, 3))
+    jitter = smooth + rng.normal(0, .002, smooth.shape)
+    assert S.velocity_bandwidth(smooth, 30.) < 3. < S.velocity_bandwidth(jitter, 30.)
+    assert S.velocity_bandwidth(smooth[:10], 30.) is None
+
+
+def test_once_marker_is_once_only(tmp_path):
+    from types import SimpleNamespace
+    store = SimpleNamespace(root=str(tmp_path))
+    assert T.once_marker(store, "a/started.json", dict(x=1)) == "written"
+    with pytest.raises(SystemExit, match="already started"):
+        T.once_marker(store, "a/started.json", dict(x=1))
+    assert T.once_marker(store, "a/started.json", dict(x=1), resume=True) == "resumed"
+
+
+def test_stretch_reaches_the_authored_rate():
+    from scripts import fingerspelling_v3r_supplementary as S
+    n = 91
+    local = np.cumsum(np.random.default_rng(2).normal(0, .001, (n, 21, 3)), axis=0)
+    loc2 = __import__("signtranslator.data_engineering.fingerspelling_features", fromlist=["x"]).resample_landmarks(
+        local.astype(np.float32), 30., stretch=1.5)
+    assert abs(len(loc2) - 136) <= 1                       # 3 s at 1.5x = 4.5 s at 30 fps
+    assert S.SV2["gap_hi_max"] == S.BOUNDS["smooth_gap_hi_max"] and S.SV2["max_empty"] == S.BOUNDS["smooth_max_empty"]
+
+
+def test_jerk_ratio_scale():
+    from scripts import fingerspelling_v3r_supplementary as S
+    rng = np.random.default_rng(3)
+    base = np.zeros((600, 21, 3))
+    base[:, 9, 1] = 1.
+    noisy = base + rng.normal(0, .01, base.shape) * (np.arange(21) != 0)[None, :, None]
+    assert S.jerk_ratio(noisy, 30.) == pytest.approx(np.sqrt(10), rel=.1)
+    t = np.arange(600) / 30.
+    smooth = base.copy()
+    smooth[:, 5:, 0] += .2 * np.sin(2 * np.pi * .5 * t)[:, None]
+    assert S.jerk_ratio(smooth, 30.) < .05 and S.hold_step(base, 30.) == 0

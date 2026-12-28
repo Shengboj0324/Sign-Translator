@@ -191,14 +191,14 @@ def slowed(rec, pose, left, right, times, prompt: str, rate: float):
     return (*out, new_t, stretch)
 
 
-def source_state(rec, pose, left, right, times, sample_id: str, smooth_sigma_frames: float = 0.):
+def source_state(rec, pose, left, right, times, sample_id: str, smooth_sigma_frames: float = 0., hand=None):
     """The grading geometry with a REAL hand: the authored fingerspelling placement (fingerspelling.SPELL_WRIST and
     SPELL_POLE from the right shoulder, the left arm at its authored rest) plus the source wrist's own small
     displacement, carrying the source's hand shape and orientation (relative to the camera) on the right hand; then
     the project's landmark IK, as fingerspelling.build_state builds authored words."""
     from contextlib import contextmanager
     from signtranslator.generation import fingerspelling as fs
-    local, move, decision = source_hand(rec, pose, left, right)
+    local, move, decision = hand if hand is not None else source_hand(rec, pose, left, right)
     if smooth_sigma_frames > 0:          # the smoothness control: the real hand smoothed toward authored smoothness
         from scipy.ndimage import gaussian_filter1d
         local = gaussian_filter1d(local, smooth_sigma_frames, axis=0, mode="nearest")
@@ -412,18 +412,25 @@ def cmd_verify(args) -> int:
 MARKER_PREFIX = "training-runs/fingerspelling-l1-v3/render-transfer"
 
 
+def once_marker(store, key: str, fields: dict, resume: bool = False) -> str:
+    """A once-only start marker, written BEFORE any render of a draw (write-once). Returns ``written`` for a new start;
+    a marker already there means the draw was started before: refused unless ``resume`` (``resumed``)."""
+    from signtranslator.data_engineering.fsboard import put_once
+    payload = json.dumps(dict(fields, started_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())),
+                         sort_keys=True).encode()
+    status = put_once(store, key, payload)
+    if status == "written":
+        return "written"
+    if not resume:
+        raise SystemExit(f"ALERT {key} exists: this draw was already started (read once; --resume continues it)")
+    return "resumed"
+
+
 def render_marker(store, version: str, resume: bool) -> str:
-    """A render-transfer draw is rendered once: a write-once marker BEFORE any render (future versions; rt-v1 and rt-v2
-    predate it). ``--resume`` continues a started draw (the marker stays); a new draw without it is refused."""
-    import fingerspelling_l1 as L1
+    """A render-transfer draw is rendered once (future versions; rt-v1 and rt-v2 predate the marker)."""
     key = f"{MARKER_PREFIX}/{version}/render-started.json"
-    if store.exists(key):
-        if not resume:
-            raise SystemExit(f"ALERT {key} exists: this draw was already started (use --resume to continue it)")
-        return key
-    payload = json.dumps(dict(version=version, selection_sha256=hashlib.sha256(SELECTION_FILE.read_bytes()).hexdigest(),
-                              started_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))).encode()
-    L1.put_or_fail(store, key, payload)
+    once_marker(store, key, dict(version=version,
+                                 selection_sha256=hashlib.sha256(SELECTION_FILE.read_bytes()).hexdigest()), resume)
     return key
 
 

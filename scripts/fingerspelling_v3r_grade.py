@@ -413,10 +413,8 @@ def cmd_grade(args) -> int:
     prefix = pre["result_prefix"]
     stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
     if args.phase == "final":
-        marker = json.dumps(dict(rule_sha256=pre["rule_sha256"], code_digest=code_digest(),
-                                 alphabet_spec_sha256=pre["alphabet_spec_sha256"], started_utc=stamp)).encode()
-        if L1.put_or_fail(store, f"{prefix}/started.json", marker) != "written":
-            raise SystemExit("ALERT the FINAL grade of this alphabet version was already started: it is read once")
+        T.once_marker(store, f"{prefix}/started.json", dict(rule_sha256=pre["rule_sha256"], code_digest=code_digest(),
+                                                            alphabet_spec_sha256=pre["alphabet_spec_sha256"]))
     spec = pre["spec"]
     camera = json.loads(CAMERA_FILE.read_text())["camera"]
     model = load_reader(store)
