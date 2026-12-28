@@ -265,11 +265,17 @@ def test_the_committed_set_figures_agree_with_the_code():
     assert power["set_sha256"] == Y.SET_SHA and power["sentences"] == Y.SET_SENTENCES and power["reps"] == 1000
 
 
-def test_the_rule_is_a_draft_and_names_its_constants():
+def test_the_rule_is_declared_and_names_its_constants(tmp_path):
     text = Y.RULE.read_text()
-    assert "DRAFT" in text.upper()[:4000]
+    assert "DRAFT" not in text.upper()[:4000] and "**Declared 2026-12-28 04:40 UTC**" in text
+    sha = hashlib.sha256(Y.RULE.read_bytes()).hexdigest()
+    assert Y.check_declared(sha) == sha                                   # declared 2026-12-28 04:40 UTC
     with pytest.raises(SystemExit):
-        Y.check_declared(hashlib.sha256(Y.RULE.read_bytes()).hexdigest())
+        Y.check_declared("0" * 64)
+    draft = tmp_path / "rule.md"
+    draft.write_text("**DRAFT: not yet declared.**\n" + text)
+    with pytest.raises(SystemExit):
+        Y.check_declared(hashlib.sha256(draft.read_bytes()).hexdigest(), rule=draft)
     for value in (Y.SET_SHA, "2,216", "at most 3 per video", "−0.015", "−0.03", "−0.50", "−0.02", "10,000", "2.5%", "0.01716", "0.01763",
                   "0.02031", "motivated by", "ae79cc64"):
         assert value in text, value

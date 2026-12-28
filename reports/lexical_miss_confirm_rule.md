@@ -1,11 +1,8 @@
 # Lexical-miss confirmation read ("L-confirm"): rule
 
-**DRAFT: not yet declared.** Written 2026-12-27 (UTC) for independent review. Nothing has been launched, and no instrument has read any of this rule's sentences. Declaring it means:
-- replace this paragraph with a `**Declared YYYY-MM-DD HH:MM UTC**` line (read `date -u` first);
-- commit;
-- give the job the file's SHA-256 as `LC_DECLARED`.
+**Declared 2026-12-28 04:40 UTC** (after an independent review and a re-review; nothing launched and no instrument had read any of this rule's sentences before this line). The job is given this file's SHA-256 as `LC_DECLARED`.
 
-The job refuses a declared read unless the file passes `lexical_miss_confirm_read.check_declared` (no "draft" in its first 4,000 bytes; the SHA-256 the job is given).
+The job refuses a declared read unless the file passes `lexical_miss_confirm_read.check_declared` (its opening 4,000 bytes carry the declaration and no unfinished-status marker; the SHA-256 the job is given).
 
 **Disclosure: why this read exists.** The declared lexical-miss read (rule `reports/lexical_miss_rule.md`, declared 2026-12-27 04:05 UTC; verdict `ae79cc64…`) did **not** adopt lever L. Every guard passed except W5's wrist floor:
 - R+P's six wrist readings lie outside the real-signer span;
