@@ -35,7 +35,27 @@ sys.path.insert(0, str(ROOT / "scripts"))
 SALT = "l1v3r-transfer-v1:"
 GATE_N, CAL_N = 200, 8
 SHARDS = 20
+SHARD_LO = 0
 MIN_LETTERS, MIN_SECONDS, MAX_SECONDS, MIN_PRESENCE = 3, 1.5, 8.0, 0.5
+PERSONS = None                       # rt-v2: only these persons may be drawn
+WORK_SUBDIR = "gate"
+#: rt-v2 (2026-12-28; reports/fingerspelling_render_transfer_gate_v2.md): a NEW salt, shards 00020-00059, only the
+#: persons the committed split (reports/fingerspelling_render_transfer_persons_v2.json) leaves to rt-v2 (none of rt-v1's
+#: 44, none of the 14 diagnostic persons), and source clips whose spelling hand is present on >= 85% of frames (the
+#: diagnosis: interpolating the swapped style's missing frames carries most of rt-v1's loss; graded renders have no gaps).
+VERSIONS = dict(
+    v1=dict(),
+    v2=dict(SALT="l1v3r-transfer-v2:", SHARDS=60, SHARD_LO=20, MIN_PRESENCE=0.85, CAL_N=0, WORK_SUBDIR="gate-v2",
+            SELECTION_FILE=ROOT / "reports" / "fingerspelling_render_transfer_selection_v2.json",
+            PERSONS="reports/fingerspelling_render_transfer_persons_v2.json"))
+
+
+def configure(version: str) -> None:
+    g = globals()
+    for k, v in VERSIONS[version].items():
+        g[k] = v
+    if g["PERSONS"]:
+        g["PERSONS"] = set(json.loads((ROOT / g["PERSONS"]).read_text())["rt_v2_eligible"])
 V3_CHECKPOINT_KEY = "training-runs/fingerspelling-l1-v3/runs/l1v3-a/checkpoints/epoch-106.pt"
 V3_CHECKPOINT_SHA256 = "6ff25828430c2ed9b0162fbaeee4127f9c063406eda2455631b38a1d69b3bd84"
 CAMERA_FILE = ROOT / "reports" / "fingerspelling_selfie_camera.json"
@@ -56,8 +76,8 @@ def corpus(split_dir: Path):
     d = V2.localise(cfg, split_dir)
     store = L1.r2_store()
     keys = sorted(k for k in store.list(L1.cache_prefix(d["studies"][0], "train", d.get("cache_root"))) if k.endswith(".npz"))
-    names = [k.rsplit("/", 1)[-1][:-4] for k in keys[:SHARDS]]
-    c = L1.Corpus([store.get(k) for k in keys[:SHARDS]], {"train", "dev"}, d, stretch_max=cfg["augment"]["stretch"][1])
+    names = [k.rsplit("/", 1)[-1][:-4] for k in keys[SHARD_LO:SHARDS]]
+    c = L1.Corpus([store.get(k) for k in keys[SHARD_LO:SHARDS]], {"train", "dev"}, d, stretch_max=cfg["augment"]["stretch"][1])
     return c, names, d
 
 
@@ -72,7 +92,8 @@ def eligible(c, e) -> bool:
     seconds = (rec["frames"] - 1) / rec["fps"] if rec["fps"] else 0.
     _, _, left, right = c.shards[e.shard].clip(e.clip)
     hand = left if FF.dominant_slot_v2(np.asarray(left), np.asarray(right)) == "left" else right
-    return (e.split == "train" and len(L1.letters_only(e.prompt)) >= MIN_LETTERS and MIN_SECONDS <= seconds <= MAX_SECONDS
+    return (e.split == "train" and (PERSONS is None or e.signer in PERSONS)
+            and len(L1.letters_only(e.prompt)) >= MIN_LETTERS and MIN_SECONDS <= seconds <= MAX_SECONDS
             and float(FF.present(np.asarray(hand)).mean()) >= MIN_PRESENCE)
 
 
@@ -86,7 +107,8 @@ def select(c, names) -> dict:
                                frames=rec["frames"], fps=rec["fps"]))
             if len(picked) >= GATE_N + CAL_N:
                 break
-    return dict(rule=dict(salt=SALT, shards=f"aslfs2023 train cache 00000-{SHARDS - 1:05d}", split="Route A train",
+    return dict(rule=dict(salt=SALT, shards=f"aslfs2023 train cache {SHARD_LO:05d}-{SHARDS - 1:05d}", split="Route A train",
+                          persons="all" if PERSONS is None else f"{len(PERSONS)} rt-v2-eligible persons",
                           min_letters=MIN_LETTERS, seconds=[MIN_SECONDS, MAX_SECONDS], min_spelling_hand_presence=MIN_PRESENCE),
                 gate=picked[:GATE_N], calibration=picked[GATE_N:])
 
@@ -105,12 +127,23 @@ FACE_WIDTH_M = .15
 HAND_LENGTH_M = .0965
 
 
-def interpolate_track(hand: np.ndarray) -> np.ndarray | None:
-    """Missing frames of a (T, 21, 3) track linearly interpolated (held at the ends); None if never present."""
+#: How missing source hand frames are filled before driving the avatar: ``linear`` (rt-v1: in-between shapes are
+#: invented across a gap) or ``nearest`` (each missing frame takes the nearest valid frame: no shape is invented).
+GAP_FILL = "linear"
+
+
+def interpolate_track(hand: np.ndarray, mode: str | None = None) -> np.ndarray | None:
+    """Missing frames of a (T, 21, 3) track filled (``GAP_FILL``; the ends held); None if never present."""
     ok = np.isfinite(hand).all(axis=(1, 2))
     if not ok.any():
         return None
     idx, good = np.arange(len(hand)), np.flatnonzero(ok)
+    if (mode or GAP_FILL) == "nearest":
+        pos = np.searchsorted(good, idx).clip(0, len(good) - 1)
+        prev = good[(pos - 1).clip(0, len(good) - 1)]
+        nxt = good[pos]
+        pick = np.where(np.abs(idx - prev) <= np.abs(nxt - idx), prev, nxt)
+        return np.asarray(hand, dtype=np.float64)[pick]
     out = np.empty_like(hand, dtype=np.float64)
     for j in range(hand.shape[1]):
         for q in range(hand.shape[2]):
@@ -374,7 +407,7 @@ def cmd_render(args) -> int:
     camera = json.loads(CAMERA_FILE.read_text())["camera"]
     c, names, _ = corpus(Path(args.split_dir))
     av = Avatar()
-    work = Path(args.work_dir) / "gate"
+    work = Path(args.work_dir) / WORK_SUBDIR
     done = 0
     for item in sel["gate"][: args.limit or None]:
         d = work / item["video_name"].replace("/", "_")
@@ -467,7 +500,7 @@ def cmd_read(args) -> int:
     v2 = V3.load_v2_checkpoint(store, "cpu")
     rows, failed = [], 0
     for item in sel["gate"]:
-        dd = Path(args.work_dir) / "gate" / item["video_name"].replace("/", "_")
+        dd = Path(args.work_dir) / WORK_SUBDIR / item["video_name"].replace("/", "_")
         hol = sorted((dd / "hol").glob("*.npz")) if (dd / "hol").exists() else []
         if not hol:
             failed += 1
@@ -540,7 +573,9 @@ def main(argv=None) -> int:
         c.add_argument("--camera")
         c.add_argument("--blender", default="/Applications/Blender.app/Contents/MacOS/Blender")
         c.set_defaults(func=fn)
+        c.add_argument("--version", choices=sorted(VERSIONS), default="v1")
     args = p.parse_args(argv)
+    configure(args.version)
     return args.func(args)
 
 

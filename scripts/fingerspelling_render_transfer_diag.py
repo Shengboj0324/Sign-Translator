@@ -91,21 +91,22 @@ def reproportion(hand: np.ndarray, ratios: np.ndarray) -> np.ndarray:
     return out
 
 
-def place(points_xy: np.ndarray, src_hand: np.ndarray, mirrored: bool) -> np.ndarray:
-    """(T, 21, 2) hand points (image-like, y down, any scale) placed at the source hand's wrist with its median size,
-    in the source's normalised image coordinates; mirrored back when the source hand was mirrored. z = 0."""
+def place(points_xy: np.ndarray, src_hand: np.ndarray, mirrored: bool, width: float, height: float) -> np.ndarray:
+    """(T, 21, 2) hand points (image-like, y down, isotropic, any scale) placed at the source hand's wrist with its
+    median size, in the source's normalised image coordinates (sized in PIXELS, so the aspect is kept); mirrored back
+    when the source hand was mirrored. z = 0."""
     p = points_xy - points_xy[:, :1]
     if mirrored:
         p = p * np.array([-1., 1.])
     ok = np.isfinite(src_hand).all(axis=(1, 2))
-    src = src_hand[..., :2]
+    src = src_hand[..., :2] * np.array([width, height])
     size_src = np.median(np.linalg.norm(src[ok, 9] - src[ok, 0], axis=-1))
     size = np.median(np.linalg.norm(p[:, 9], axis=-1))
     wrist = np.where(ok[:, None], src[:, 0], np.nan)
     idx, good = np.arange(len(wrist)), np.flatnonzero(ok)
     for q in range(2):
         wrist[:, q] = np.interp(idx, good, wrist[good, q])
-    out = wrist[:, None] + p * (size_src / size)
+    out = (wrist[:, None] + p * (size_src / size)) / np.array([width, height])
     return np.concatenate([out, np.zeros(out.shape[:-1] + (1,))], axis=-1).astype(np.float32)
 
 
@@ -135,7 +136,7 @@ def run_clip(av, c, e, model, d, rig_ratios):
     names, pos, _ = skeleton_positions(state)
     ix = [names.index("RightHand")] + [names.index(f"RightHand{f}{k}") for f in FINGERS for k in (1, 2, 3, 4)]
     sk = pos[:, ix]                                                       # y-up metres; image: (x, -y)
-    s2 = place(np.stack([sk[..., 0], -sk[..., 1]], -1), src, cc["mirrored"])
+    s2 = place(np.stack([sk[..., 0], -sk[..., 1]], -1), src, cc["mirrored"], w, h)
     xs["S2"] = feats(s2)
     s2m = s2.copy()
     s2m[~present] = np.nan
@@ -145,7 +146,7 @@ def run_clip(av, c, e, model, d, rig_ratios):
         motion, _ = av.motion(state, motion_filter=filt)
         g = forward_kinematics(av.rig, motion.local_rotations)
         rp = av.hand_points(g, "Right")
-        s3 = place(np.stack([rp[..., 0], -rp[..., 1]], -1), src, cc["mirrored"])
+        s3 = place(np.stack([rp[..., 0], -rp[..., 1]], -1), src, cc["mirrored"], w, h)
         xs[tag] = feats(s3)
         if filt:
             s3m = s3.copy()
@@ -163,7 +164,7 @@ def run_clip(av, c, e, model, d, rig_ratios):
     g = forward_kinematics(av.rig, motion.local_rotations)
     rp = av.hand_points(g, "Right")
     srcs = np.asarray(sl_ if slot == "left" else sr, dtype=np.float32)
-    s3s = place(np.stack([rp[..., 0], -rp[..., 1]], -1), srcs, cc["mirrored"])
+    s3s = place(np.stack([rp[..., 0], -rp[..., 1]], -1), srcs, cc["mirrored"], w, h)
     l, r = (s3s, np.full_like(s3s, np.nan)) if slot == "left" else (np.full_like(s3s, np.nan), s3s)
     xs["S3s"], _ = FF.features_v2(sp, l, r, w, h, 30., times=st, lowpass_hz=d.get("lowpass_hz"))
     reads = dict(zip(xs, V3.read_features(model, list(xs.values()), "cpu")))
