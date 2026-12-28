@@ -23,7 +23,7 @@ The `grade` command refuses unless:
 - the camera, Blender version and EEVEE settings equal their pins below;
 - the v3 checkpoint's SHA equals its pin.
 
-Code digest: `<filled at declaration>` (draft value 2026-12-28: `6029e049e121ec7ae83bf8ab68dde252fe9a0d1a2583621d90386e71f295e3d2`)
+Code digest: `<filled at declaration>` (draft value 2026-12-28: `8754569f5d1910c681243e057e8702641692255a13ce6cc1abcea6ca67097fa3`)
 
 Render pins (checked by `grade`):
 - camera_sha256: `c4743e429f2dc0b19d63f4f233011c3c6475c059fab3cbd94b826914a62af285`
