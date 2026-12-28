@@ -341,7 +341,7 @@ def sv2_sources(split_dir: Path, authored_rate: float):
         span = spelled_span(aligned.get(f"{e.shard}:{e.clip}"), e, times)
         local, move, decision, new_t, k = stretched_hand(rec, pose, left, right, times, span, authored_rate)
         out.append(dict(item=item, e=e, rec=rec, pose=pose, left=left, right=right, hand=(local, move, decision),
-                        times=new_t, stretch=k, span=span))
+                        times=new_t, stretch=k, span=span, aligned=aligned.get(f"{e.shard}:{e.clip}")))
     return out, d
 
 
