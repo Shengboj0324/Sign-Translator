@@ -29,7 +29,7 @@ The `grade` command refuses unless:
 - the camera, Blender version and EEVEE settings equal their pins below;
 - the v3 checkpoint's SHA equals its pin.
 
-Code digest: `<filled at declaration>` (draft value 2026-12-28: `8754569f5d1910c681243e057e8702641692255a13ce6cc1abcea6ca67097fa3`)
+Code digest: `<filled at declaration>` (draft value 2026-12-28: `974868c8a18af771b85eb9c6feccaf5ec5b1f8961474964abbfcaa3bb2196f62`)
 
 Render pins (checked by `grade`):
 - camera_sha256: `c4743e429f2dc0b19d63f4f233011c3c6475c059fab3cbd94b826914a62af285`
@@ -365,6 +365,22 @@ The values are written in the spec.
 - A READABLE letter reads in the reader's own domain only (§0).
 
 ## 4. Disclosures
+
+**Render nondeterminism and parallel rendering** (2026-12-28).
+- **EEVEE is not bit-deterministic.** Two serial renders of the same bundle differ in about 5% of pixels, by up to 31
+  levels.
+- **The reading is nearly stable.** The first 60 rt-v2 clips were re-rendered and read again
+  (`reports/fingerspelling_v3r_render_repeat.json`):
+  - 56 of 60 readings were identical;
+  - the CER between the two runs' readings was 0.005;
+  - the corpus CER was unchanged (0.0997 both times).
+- **Parallel rendering** goes through `scripts/render_pool.py` (`--workers`, default 4; inside the code digest).
+  - The state, retargeting and bundle are bit-identical whatever the worker count. The test compares bundle hashes for
+    1 and 4 workers.
+  - Results are assembled in the jobs' order, and grade readings are taken in the spec's order.
+  - Measured on the repeat: about 25 s per clip of wall time with 4 workers, against about 45 s serially. Peak per
+    worker was 1.2 GB, plus 0.9 GB for its Blender or extractor child; all project processes peaked at 9.9 GB.
+
 
 **About the RT clips and their readings:**
 - **The RT clips are training clips.** v3 learned them (L0 is near 0). RT measures the avatar path's loss, not

@@ -42,7 +42,7 @@ V3_CHECKPOINT_KEY = "training-runs/fingerspelling-l1-v3/runs/l1v3-a/checkpoints/
 V3_CHECKPOINT_SHA256 = "6ff25828430c2ed9b0162fbaeee4127f9c063406eda2455631b38a1d69b3bd84"
 #: The grading path the declaration pins (their bytes; the authored alphabet itself is graded, not pinned: its
 #: spec hash names the result).
-CODE_FILES = ("scripts/fingerspelling_v3r_grade.py", "scripts/render_avatar.py", "scripts/fingerspelling_render.py",
+CODE_FILES = ("scripts/fingerspelling_v3r_grade.py", "scripts/render_pool.py", "scripts/render_avatar.py", "scripts/fingerspelling_render.py",
               "scripts/fingerspelling_render_transfer.py", "scripts/legacy_holistic_v3.py",
               "scripts/fingerspelling_landmarks_v3.py", "signtranslator/data_engineering/fingerspelling_features.py",
               "scripts/fingerspelling_l1_v3.py", "scripts/fingerspelling_l1_v2.py", "scripts/fingerspelling_l1.py",
@@ -380,20 +380,24 @@ def preflight(store, phase: str, declared_sha: str, blender: Path) -> dict:
                 result_prefix=f"{RUN_PREFIX}/grades/{alphabet[:16]}/{phase}")
 
 
-def render_and_read(av, item, variant, camera, work: Path, blender: Path, model) -> str:
+def render_job(item, variant, camera, out_dir: Path, blender: Path) -> dict:
+    """The render job of one item under one variant (rendered by render_pool, any worker, any order)."""
+    state = item_state(item, variant)
+    return dict(state=state, camera=variant_camera(camera, variant), out_dir=str(out_dir), blender=str(blender),
+                times=np.asarray(state.timestamps))
+
+
+def read_render(out_dir: Path, expected_camera: dict, model) -> str:
+    """The scope check, then frozen v3's letters-only reading of one rendered item."""
     import fingerspelling_l1 as L1
     import fingerspelling_l1_v3 as V3
     import fingerspelling_render_transfer as T
     from signtranslator.data_engineering import fingerspelling_features as FF
-    state = item_state(item, variant)
-    motion, _ = av.motion(state)
-    cam = variant_camera(camera, variant)
-    d = work
-    av.render(motion, cam, d, blender, np.asarray(state.timestamps))
-    bundle_camera = json.loads((d / "camera.json").read_text())
-    out = T.extract([d / "render.mp4"], d / "hol")[0]
-    pose, left, right, w, h, t = T.hol_arrays(out)
-    check_selfie(bundle_camera, (w, h), cam)
+    if (out_dir / "failed.txt").exists():
+        raise SystemExit(f"ALERT render failed: {out_dir} ({(out_dir / 'failed.txt').read_text()[:200]})")
+    bundle_camera = json.loads((out_dir / "camera.json").read_text())
+    pose, left, right, w, h, t = T.hol_arrays(sorted((out_dir / "hol").glob("*.npz"))[0])
+    check_selfie(bundle_camera, (w, h), expected_camera)
     x, _ = FF.features_v2(pose, left, right, w, h, float(1 / np.median(np.diff(t))), times=t, lowpass_hz=12.0)
     return L1.letters_only(V3.read_features(model, [x], "cpu")[0])
 
@@ -417,15 +421,20 @@ def cmd_grade(args) -> int:
                                                             alphabet_spec_sha256=pre["alphabet_spec_sha256"]))
     spec = pre["spec"]
     camera = json.loads(CAMERA_FILE.read_text())["camera"]
-    model = load_reader(store)
-    av = T.Avatar()
-    readings = {}
+    import render_pool
+    plan = []
     for item in spec["items"]:
-        readings[item["id"]] = []
         for k, variant in enumerate(spec["variants"][args.phase][item["id"]]):
             d = Path(args.work_dir) / args.phase / stamp / f"{item['id'].replace(':', '_')}-{k}"
-            readings[item["id"]].append(render_and_read(av, item, variant, camera, d, Path(args.blender), model))
+            plan.append((item, variant, d))
+    results = render_pool.run([render_job(item, v, camera, d, Path(args.blender)) for item, v, d in plan],
+                              args.workers, log=T.log)
+    model = load_reader(store)
+    readings = {}
+    for item, variant, d in plan:                       # read in the spec's order, whatever order renders finished in
+        readings.setdefault(item["id"], []).append(read_render(d, variant_camera(camera, variant), model))
     result = dict(phase=args.phase, rule_sha256=pre["rule_sha256"], code_digest=code_digest(),
+                  render_memory=render_pool.memory_summary(results),
                   alphabet_spec_sha256=pre["alphabet_spec_sha256"], spec_sha256=hashlib.sha256(SPEC_FILE.read_bytes()).hexdigest(),
                   readings=readings, verdicts=verdicts(readings, spec), utc=stamp)
     key = f"{prefix}/result.json" if args.phase == "final" else f"{prefix}/{stamp}/result.json"
@@ -454,6 +463,7 @@ def main(argv=None) -> int:
         c.add_argument("--declared-sha", required=True)
         c.add_argument("--work-dir")
         c.add_argument("--blender", default="/Applications/Blender.app/Contents/MacOS/Blender")
+        c.add_argument("--workers", type=int, default=4)
         c.set_defaults(func=fn)
     args = p.parse_args(argv)
     return args.func(args)

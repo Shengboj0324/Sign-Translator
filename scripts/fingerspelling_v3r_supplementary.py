@@ -177,19 +177,23 @@ def cmd_smooth(args) -> int:
     c, names, d = T.corpus(Path(args.split_dir))
     store = L1.r2_store()
     camera = json.loads(T.CAMERA_FILE.read_text())["camera"]
-    v3 = G.load_reader(store)
-    av = T.Avatar()
-    refs, orig, smooth, persons = [], [], [], []
+    import render_pool
+    jobs = []
     for item in sel["gate"][:SMOOTH_N]:
+        dd = Path(args.work_dir) / "smooth" / item["video_name"].replace("/", "_")
+        if (dd / "hol").exists():
+            continue
         e = T.find(c, names, item)
         rec, pose, left, right = c.shards[e.shard].clip(e.clip)
         times = c.shards[e.shard].times(e.clip)
+        state, _ = T.source_state(rec, pose, left, right, times, item["video_name"], smooth_sigma_frames=sigma)
+        jobs.append(dict(state=state, camera=camera, out_dir=str(dd), blender=str(args.blender), times=times))
+    render_pool.run(jobs, args.workers, log=T.log)
+    v3 = G.load_reader(store)
+    refs, orig, smooth, persons = [], [], [], []
+    for item in sel["gate"][:SMOOTH_N]:
+        e = T.find(c, names, item)
         dd = Path(args.work_dir) / "smooth" / item["video_name"].replace("/", "_")
-        if not (dd / "hol").exists():
-            state, _ = T.source_state(rec, pose, left, right, times, item["video_name"], smooth_sigma_frames=sigma)
-            motion, _ = av.motion(state)
-            av.render(motion, camera, dd, Path(args.blender), times)
-            T.extract([dd / "render.mp4"], dd / "hol")
         xs = []
         for folder in (Path(args.work_dir) / T.WORK_SUBDIR / item["video_name"].replace("/", "_"), dd):
             p2, l2, r2, w2, h2, t2 = T.hol_arrays(sorted((folder / "hol").glob("*.npz"))[0])
@@ -379,8 +383,9 @@ def cmd_smooth_v2(args) -> int:
                   resume=args.resume)                                   # BEFORE any render
     src, d = sv2_sources(Path(args.split_dir), authored_rate)
     camera = json.loads(T.CAMERA_FILE.read_text())["camera"]
-    av = T.Avatar()
+    import render_pool
     work = Path(args.work_dir)
+    jobs = []
     for s in src:
         name = s["item"]["video_name"].replace("/", "_")
         for arm, sg in (("A", 0.), ("B", sigma)) if sigma > 0 else (("A", 0.),):
@@ -392,10 +397,8 @@ def cmd_smooth_v2(args) -> int:
                 shutil.rmtree(dd)
             state, _ = T.source_state(s["rec"], s["pose"], s["left"], s["right"], s["times"], s["item"]["video_name"],
                                       smooth_sigma_frames=sg, hand=s["hand"])
-            motion, _ = av.motion(state)
-            av.render(motion, camera, dd, Path(args.blender), s["times"])
-            T.extract([dd / "render.mp4"], dd / "hol")
-            T.log(f"smoothness-v2 {arm} {name}")
+            jobs.append(dict(state=state, camera=camera, out_dir=str(dd), blender=str(args.blender), times=s["times"]))
+    render_pool.run(jobs, args.workers, log=T.log)
     v3 = G.load_reader(store)
 
     def feats(folder: Path, oracle: bool = False):
@@ -439,17 +442,74 @@ def cmd_smooth_v2(args) -> int:
     return 0
 
 
+def cmd_repeat(args) -> int:
+    """Diagnostic (no gate): re-render the first 60 rt-v2 clips exactly as rt-v2 did (same states, camera, render path),
+    with the worker pool, read them with frozen v3, and compare with the readings of the original rt-v2 renders
+    (stored by smoothness-v2). Measures how far EEVEE's run-to-run nondeterminism moves the reader, and the pool's
+    wall time."""
+    import time as _time
+    import fingerspelling_l1 as L1
+    import fingerspelling_l1_v3 as V3
+    import fingerspelling_render_transfer as T
+    import fingerspelling_v3r_grade as G
+    import render_pool
+    from signtranslator.data_engineering import fingerspelling_features as FF
+    from signtranslator.models import fingerspelling_ctc as M
+    T.configure("v2")
+    sel = json.loads(T.SELECTION_FILE.read_text())
+    c, names, d = T.corpus(Path(args.split_dir))
+    camera = json.loads(T.CAMERA_FILE.read_text())["camera"]
+    items = sel["gate"][:SV2["clips"]]
+    work = Path(args.work_dir) / "repeat-rt-v2"
+    jobs = []
+    for item in items:
+        dd = work / item["video_name"].replace("/", "_")
+        if (dd / "hol").exists():
+            continue
+        e = T.find(c, names, item)
+        rec, pose, left, right = c.shards[e.shard].clip(e.clip)
+        times = c.shards[e.shard].times(e.clip)
+        state, _ = T.source_state(rec, pose, left, right, times, item["video_name"])
+        jobs.append(dict(state=state, camera=camera, out_dir=str(dd), blender=str(args.blender), times=times))
+    t0 = _time.time()
+    results = render_pool.run(jobs, args.workers, log=T.log)
+    wall = _time.time() - t0
+    v3 = G.load_reader(L1.r2_store())
+    xs, refs = [], []
+    for item in items:
+        dd = work / item["video_name"].replace("/", "_")
+        p2, l2, r2, w2, h2, t2 = T.hol_arrays(sorted((dd / "hol").glob("*.npz"))[0])
+        T.selfie_scope_check(dd, (w2, h2))
+        xs.append(FF.features_v2(p2, l2, r2, w2, h2, float(1 / np.median(np.diff(t2))), times=t2,
+                                 lowpass_hz=d.get("lowpass_hz"))[0])
+        refs.append(L1.letters_only(T.find(c, names, item).prompt))
+    again = [L1.letters_only(h) for h in V3.read_features(v3, xs, "cpu")]
+    first = json.loads((ROOT / "reports" / "fingerspelling_v3r_smoothness_v2.json").read_text())["readings"]
+    assert first["refs"] == refs
+    orig = first["ref"]
+    out = dict(clips=len(items), workers=args.workers, rendered=len(jobs), wall_seconds=round(wall, 1),
+               seconds_per_clip_wall=round(wall / max(len(jobs), 1), 1), memory=render_pool.memory_summary(results),
+               mean_job_seconds=round(float(np.mean([r["seconds"] for r in results if r.get("ok")])), 1) if results else None,
+               cer_original=M.cer(refs, orig), cer_repeat=M.cer(refs, again),
+               identical_readings=int(sum(a == b for a, b in zip(orig, again))),
+               reading_cer_between_runs=M.cer(orig, again))
+    Path(args.out).write_text(json.dumps(out, indent=1, default=float) + "\n")
+    print(json.dumps(out, default=float))
+    return 0
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="command", required=True)
     for name, fn in (("gi-r", cmd_gi_r), ("sigma", cmd_sigma), ("smooth", cmd_smooth), ("sigma-v2", cmd_sigma_v2),
-                     ("smooth-v2", cmd_smooth_v2)):
+                     ("smooth-v2", cmd_smooth_v2), ("repeat", cmd_repeat)):
         c = sub.add_parser(name)
         c.add_argument("--split-dir", required=True)
         c.add_argument("--work-dir")
         c.add_argument("--out", required=True)
         c.add_argument("--rows-out")
         c.add_argument("--resume", action="store_true")
+        c.add_argument("--workers", type=int, default=4)
         c.add_argument("--blender", default="/Applications/Blender.app/Contents/MacOS/Blender")
         c.set_defaults(func=fn)
     args = p.parse_args(argv)

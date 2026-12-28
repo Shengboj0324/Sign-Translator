@@ -278,7 +278,7 @@ class Avatar:
             self.rig, retargeted, self.attachments, out_dir / "bundle.npz",
             deleted_vertices=self.wardrobe.body_deleted_vertices, skin_uvs=self.uvs,
             skin_texture=self.wardrobe.skin_texture, extra=dict(source="render-transfer gate (training clip)"))
-        add_selfie_camera(out_dir / "bundle.npz", camera)
+        bundle_sha256 = add_selfie_camera(out_dir / "bundle.npz", camera)
         with np.load(out_dir / "bundle.npz", allow_pickle=False) as z:          # what Blender will read, kept as proof
             (out_dir / "camera.json").write_text(str(z["camera.selfie"]))
         run_blender(blender, out_dir / "bundle.npz", out_dir / "frames", camera["width"], out_dir / "blender.log")
@@ -295,12 +295,12 @@ class Avatar:
         import shutil
         shutil.rmtree(out_dir / "frames")
         (out_dir / "bundle.npz").unlink()
-        return dict(frames=len(images))
+        return dict(frames=len(images), bundle_sha256=bundle_sha256)
 
 
-def extract(videos, out_dir: Path) -> list[Path]:
+def extract(videos, out_dir: Path, workers: int = 3) -> list[Path]:
     from fingerspelling_landmarks_v3 import extract as ex
-    return ex(videos, out_dir, workers=3, rotation="auto", target_fps=30.)
+    return ex(videos, out_dir, workers=workers, rotation="auto", target_fps=30.)
 
 
 def hol_arrays(path: Path):
@@ -441,34 +441,35 @@ def cmd_render(args) -> int:
     sel = json.loads(SELECTION_FILE.read_text())
     camera = json.loads(CAMERA_FILE.read_text())["camera"]
     c, names, _ = corpus(Path(args.split_dir))
-    av = Avatar()
+    import render_pool
     work = Path(args.work_dir) / WORK_SUBDIR
-    done = 0
+    jobs, records = [], []
     for item in sel["gate"][: args.limit or None]:
         d = work / item["video_name"].replace("/", "_")
         if (d / "hol").exists():
             continue
+        if d.exists():
+            import shutil
+            shutil.rmtree(d)
         try:
             e = find(c, names, item)
             rec, pose, left, right = c.shards[e.shard].clip(e.clip)
             times = c.shards[e.shard].times(e.clip)
             state, report = source_state(rec, pose, left, right, times, item["video_name"])
-            motion, collision = av.motion(state)
-            if d.exists():
-                import shutil
-                shutil.rmtree(d)
-            av.render(motion, camera, d, Path(args.blender), times)
-            extract([d / "render.mp4"], d / "hol")
-            (d / "record.json").write_text(json.dumps(dict(item=item, state_report=report,
-                                                           collision={k: v for k, v in collision.items()
-                                                                      if not isinstance(v, (list, dict))}),
-                                                      default=float) + "\n")
         except Exception as error:                     # counted: the gate needs >= MIN_READ clips
             d.mkdir(parents=True, exist_ok=True)
             (d / "failed.txt").write_text(repr(error))
             log(f"FAILED {item['video_name']}: {error!r}")
-        done += 1
-        log(f"rendered {done}")
+            continue
+        jobs.append(dict(state=state, camera=camera, out_dir=str(d), blender=str(args.blender), times=times))
+        records.append(dict(item=item, state_report=report))
+    results = render_pool.run(jobs, args.workers, log=log)
+    for job, record, info in zip(jobs, records, results):
+        if info.get("ok"):
+            (Path(job["out_dir"]) / "record.json").write_text(json.dumps(dict(record, collision=info.get("collision")),
+                                                                         default=float) + "\n")
+    log(json.dumps(dict(rendered=sum(bool(r.get("ok")) for r in results), failed=sum(not r.get("ok") for r in results),
+                        **render_pool.memory_summary(results))))
     return 0
 
 
@@ -627,6 +628,7 @@ def main(argv=None) -> int:
         c.set_defaults(func=fn)
         c.add_argument("--version", choices=sorted(VERSIONS), default="v1")
         c.add_argument("--resume", action="store_true")
+        c.add_argument("--workers", type=int, default=4)
     args = p.parse_args(argv)
     configure(args.version)
     return args.func(args)

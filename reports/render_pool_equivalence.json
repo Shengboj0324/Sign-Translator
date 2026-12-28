@@ -1,0 +1,15 @@
+{
+ "serial_seconds": 61.7,
+ "parallel_seconds": 37.6,
+ "speedup": 1.64,
+ "serial": {
+  "peak_worker_gb": 1.01,
+  "peak_child_gb": 0.68,
+  "mean_seconds": 15.0
+ },
+ "parallel": {
+  "peak_worker_gb": 0.96,
+  "peak_child_gb": 0.67,
+  "mean_seconds": 30.3
+ }
+}

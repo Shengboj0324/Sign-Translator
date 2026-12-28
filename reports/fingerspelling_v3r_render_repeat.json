@@ -1,0 +1,17 @@
+{
+ "clips": 60,
+ "workers": 4,
+ "rendered": 60,
+ "wall_seconds": 1515.6,
+ "seconds_per_clip_wall": 25.3,
+ "memory": {
+  "peak_worker_gb": 1.22,
+  "peak_child_gb": 0.93,
+  "mean_seconds": 99.4
+ },
+ "mean_job_seconds": 99.4,
+ "cer_original": 0.09966777408637874,
+ "cer_repeat": 0.09966777408637874,
+ "identical_readings": 56,
+ "reading_cer_between_runs": 0.004700352526439483
+}
