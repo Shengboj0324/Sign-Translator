@@ -1,0 +1,8 @@
+{
+ "note": "Diagnostic after the smoothness control's single read (not a gate; no bound moved). Same 60 rt-v2 clips, frozen v3, source landmarks (no render) with both hands' image landmarks Gaussian-smoothed along time at the given sigma (frames at the source rate, ~30 fps), gaps linearly bridged before smoothing.",
+ "letters_per_second_median": 2.733,
+ "source_landmarks_smoothed_cer": {"sigma_0": 0.009, "sigma_1": 0.009, "sigma_2": 0.020, "sigma_5": 0.298},
+ "source_landmarks_smoothed_empty_share": {"sigma_5": 0.033},
+ "render_cer": {"rt_v2_unsmoothed": 0.100, "smoothed_sigma_5": 0.504},
+ "reading": "At 2.7 letters/s a sigma of 5 frames (FWHM ~0.39 s, about one letter period) blurs neighbouring letters into each other: the smoothing alone, without any render, raises CER from 0.009 to 0.298. The pre-registered sigma rule matched the authored alphabet's per-frame shape-step, which is low partly because authored spelling is slower (0.41-0.54 s per letter) with exact holds, so the control conflated smoothness with temporal blur of content. The reader tolerates sigma 2 (CER 0.020)."
+}

@@ -183,7 +183,34 @@ source but not on the render.
 authored handshape. The render path loses real E, R, O and D too. These four letters are reported with a **render-path
 caveat**. Whole words keep their RT error floor.
 
-**Smoothness control:** `<result pending at the time of writing>`.
+**Smoothness control: FAIL.** The sigma was fixed by its rule at a476122: 5.0 frames, matching the authored per-frame
+shape-step of 0.022. Result: `reports/fingerspelling_v3r_smoothness.json`.
+
+| Measure | Result | Bound | Verdict |
+|---|---|---|---|
+| paired gap (smoothed render CER 0.504 − rt-v2 render CER 0.100), 60 clips, 19 persons | 0.404, upper bound 0.483 | ≤ 0.10 | **FAIL** |
+| empty smoothed readings | 5.0% | ≤ 5% | pass |
+
+**Diagnostic** (`reports/fingerspelling_v3r_smoothness_diag.json`; not a gate, and no bound moved): the same 60
+clips' source landmarks were smoothed with no render.
+
+| Source smoothing | CER |
+|---|---|
+| sigma 0 | 0.009 |
+| sigma 1 | 0.009 |
+| sigma 2 | 0.020 |
+| sigma 5 | **0.298** |
+
+- **The smoothing alone causes most of the failure.** The clips run at a median of 2.7 letters per second. A sigma of 5
+  frames is about one letter period wide, so it blurs neighbouring letters together.
+- **The sigma rule picked that width because authored spelling is slower.** Authored letters last 0.41–0.54 s with
+  exact holds, so the rule matched a per-frame step that is low partly for that reason. The control therefore mixed
+  smoothness with blurring of content.
+- **What the control does and does not show:**
+  - The reader is **not shown** to read smooth hand motion. That stays **open**.
+  - The reader **is** robust to smoothing up to sigma 2 on source landmarks.
+  - A control that separates the two would first stretch each source to the authored letter rate and then match the
+    step. It is **not run**: running it needs a fresh pre-registration and the reviewer's decision.
 
 ### 2.3 Failed and out of scope (disclosed)
 

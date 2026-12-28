@@ -1,0 +1,22 @@
+{
+ "bounds": {
+  "gi_r_lower_min": 0.7,
+  "gi_r_gap_hi_max": 0.15,
+  "gi_r_min_crops": 150,
+  "smooth_gap_hi_max": 0.1,
+  "smooth_max_empty": 0.05
+ },
+ "sigma_frames": 5.0,
+ "clips": 60,
+ "persons": 19,
+ "cer_original_render": 0.09966777408637874,
+ "cer_smoothed_render": 0.5038759689922481,
+ "gap": 0.40420819490586934,
+ "gap_hi": 0.48280123809986925,
+ "smoothed_empty_share": 0.05,
+ "passed": {
+  "gap": false,
+  "silence": true
+ },
+ "all_passed": false
+}
