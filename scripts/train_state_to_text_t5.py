@@ -48,6 +48,7 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from signtranslator.data.keypoint_shards import collate_keypoints  # noqa: E402
 from signtranslator.data.state_text_dataset import StateTextDataset  # noqa: E402
+from signtranslator.data.guarded_state_text_dataset import GuardedStateTextDataset as StateTextDataset  # noqa: E402,F811 (DailyMoth training guard)
 from signtranslator.generation import bt_corpora as bt  # noqa: E402
 from signtranslator.generation.motion_to_text import corpus_bleu  # noqa: E402
 from signtranslator.generation.state_to_text_t5 import (KIND, LICENCE, TEMPLATE_FIELDS, StateToT5Config,  # noqa: E402

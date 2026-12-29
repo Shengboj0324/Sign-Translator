@@ -39,6 +39,7 @@ sys.path.insert(0, str(ROOT))
 from signtranslator.data.text_motion_dataset import (  # noqa: E402
     DirectoryStore, R2Store, TextMotionDataset, collate_text_motion,
 )
+from signtranslator.data.guarded_datasets import GuardedTextMotionDataset as TextMotionDataset  # noqa: E402,F811 (DailyMoth training guard)
 from signtranslator.data_engineering.corpus_manifest import ContentCache, load_manifest  # noqa: E402
 from signtranslator.generation.canonical_state import channel_bindings_from_state  # noqa: E402
 from signtranslator.generation.text_to_motion import TextToMotion, TextToMotionConfig, training_loss  # noqa: E402

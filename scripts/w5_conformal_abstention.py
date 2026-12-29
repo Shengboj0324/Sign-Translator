@@ -29,6 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from signtranslator.data.manifest_dataset import ManifestMotionDataset  # noqa: E402
+from signtranslator.data.guarded_datasets import GuardedManifestMotionDataset as ManifestMotionDataset  # noqa: E402,F811 (DailyMoth training guard)
 from signtranslator.data_engineering.corpus_manifest import ContentCache, load_manifest  # noqa: E402
 from signtranslator.generation.conformal_abstention import (  # noqa: E402
     evaluate_abstention, fit_conformal_bound, span_error_and_difficulty,
