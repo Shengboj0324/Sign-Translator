@@ -139,7 +139,8 @@ VIDEO_SOURCES = {
     "openasl": TEXT_SOURCES["openasl"][0], "r10": TEXT_SOURCES["r10"][0], "r14b": TEXT_SOURCES["r14b"][0], "r19": TEXT_SOURCES["r19"][0],
 }
 FLEURS_META = ("acquisition/2026-10-17-v1/fleurs-asl-v1/metadata.json", "d9eeeffacf24e6c20ad1f01629a70225158ef5a67df17348bc49d667eedda1c6")
-FLEURS_EXPECTED = {"texts": 332, "clips": 448}          # counted 2026-12-28 against the G4 manifest only
+FLEURS_EXPECTED = {"texts": 333, "clips": 450}   # 332 / 448 by the plan's count, plus FLEURS' shortened text of FLORES devtest id 32
+                                                 # (outside G4; its English matches no 2M-Flores text, so the plan missed it)
 TEXT_FIELDS = ("text", "translation", "english", "sentence", "eng", "raw-text", "caption")
 YOUTUBE_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 _REFUSED_WORDS = ("reserve", "how2sign_test", "how2sign_realigned_test", "test_rgb", "test_raw", "/c00")

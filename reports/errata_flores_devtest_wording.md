@@ -45,4 +45,4 @@ The error is in the description of devtest's freshness only.
 
 - Any later set drawn from FLORES devtest must treat the 614 G4 texts as **read by v2**.
 - The FLEURS-ASL devtest unseen-signer stratum (`fleurs-devtest-fresh-v1`, report only; coordinator decision 2026-12-28) uses
-  only texts outside the G4 manifest: 332 texts, 448 clips by FLEURS' five interpreters.
+  only texts outside the G4 manifest. That is 333 texts and 450 clips, by the 3 FLEURS interpreters who signed them: the plan's 332 / 448 plus one sentence (FLORES devtest id 32) whose FLEURS English is a shortened variant.

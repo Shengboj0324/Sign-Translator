@@ -224,10 +224,15 @@ index: FLORES devtest is added after the FLEURS stratum is drawn.
   - **the test set holds exactly 2,000, or the build fails.**
 - **Dev:** the same on the dev-week rows, salt `dm70-fresh-v1|dev`, at most 1,000. Its k and shortfall are recorded.
 - **Complete-sentence stratum:** not drawn; a flag (§2).
-- **FLEURS stratum:** every eligible devtest clip, ordered by SHA-256(`fleurs-devtest-fresh-v1|` + example id). Expected 332
-  texts / 448 clips; the set records whether that held. Not capped: units are interpreter and document clusters.
+- **FLEURS stratum:** every eligible devtest clip, ordered by SHA-256(`fleurs-devtest-fresh-v1|` + example id). Expected **333
+  texts / 450 clips**; the set records whether that held.
+  - The plan's 332 / 448 matched FLEURS texts to 2M-Flores texts.
+  - FLEURS' sentence for FLORES devtest id 32 has a shortened English (18 tokens against 42), so it matched nothing and was
+    left out.
+  - Its counterpart is outside G4 and its text near nothing excluded, so it is as fresh as the rest. The dry build found it
+    (2 clips). Not capped: units are interpreter and document clusters.
 - **Payload:** each set stores the code commit, whether the two scripts differ from that commit (`code_dirty`) and their
-  SHA-256 (`code_sha256`). It also stores the day salt and share, the counts by reason, every pin and the protected copies'
+  SHA-256 (`code_sha256`). It also stores the week salt and share, the counts by reason, every pin and the protected copies'
   SHA-256.
 
 ## 6. Video and signer checks (`video_checks`; the build refuses on any failure)
@@ -283,14 +288,83 @@ index: FLORES devtest is added after the FLEURS stratum is drawn.
   - report only.
 - The fingerspelling grader has read FLEURS letter landmarks; no meaning instrument has read these texts.
 
+## 9b. Dry build (2026-12-29, code 14d023e, not uploaded, nothing pinned as final)
+
+Run on the Mac with the secret. Counts only were printed; no caption, record or protected text was shown. Peak memory
+5.13 GB, 40 s.
+
+**Test (decision set):**
+- **Sentences:** exactly 2,000, from 230 episodes on 228 days.
+- **k:** initial and final k = 9; no fallback; no raise.
+- **Eligible:** 5,143 of 5,733 clips.
+- **Supply by cap:** k 8 gives 1,839, k 9 gives 2,067, k 10 gives 2,294, k 20 gives 4,278.
+- **Slack at k = 9:** 67 clips. Hand-presence refusals above 67 raise k to 10 (§5), which supplies 227 more.
+- **Dropped by reason:**
+
+  | Reason | Clips |
+  |---|---:|
+  | repeated | 178 |
+  | exact | 105 |
+  | one-edit | 214 |
+  | containment | 13 |
+  | Jaccard | 0 |
+  | tokens | 69 |
+  | seconds | 11 |
+  | protected | 0 |
+
+- **Complete-sentence stratum:** 228 of the 2,000.
+
+**Dev (development pool only):**
+- **Sentences:** 927, from 48 episodes on 48 days (12 weeks); k = 20 with fallback; shortfall 73.
+- **Eligible:** 1,130 of 1,241 clips.
+- **Dropped by reason:**
+
+  | Reason | Clips |
+  |---|---:|
+  | repeated | 26 |
+  | exact | 30 |
+  | one-edit | 35 |
+  | containment | 2 |
+  | equal or near a test-pool text | 2 |
+  | tokens | 16 |
+
+- **Complete-sentence stratum:** 117 of the 927.
+
+**FLEURS stratum (report only):**
+- 450 clips, 333 texts, 3 interpreters.
+- 660 devtest clips read by G4; none excluded otherwise.
+- The previous constant (332 / 448) did not match. It is corrected above.
+
+**Protected sets:**
+- **No caption was dropped by the protected tests alone** (`excluded_protected-*` = 0). Their texts are also in r10, which
+  catches them first.
+- So this build reproduces without the secret (§4).
+
+**Exclusion sources (normalised texts):**
+
+| Source | Texts |
+|---|---:|
+| UWB translations | 350,370 |
+| r19 | 204,266 |
+| r14b | 132,824 |
+| r10 | 129,023 |
+| OpenASL | 86,126 |
+| DailyMoth train | 39,799 |
+| STEM | 37,352 |
+| ASLLRP English | 2,277 |
+| G4 | 1,252 |
+| FLORES devtest | 1,012 |
+| FLORES dev | 997 |
+| Earlier read sets | as pinned |
+
 ## 10. Before declaration (checklist)
 
 1. Done: DM70 `MANIFEST.json` stored and verified, and its SHA pinned.
 2. Done: `SOURCE_VIDEO_RE` and `DATE_RE` fixed, the fragment question decided (option A plus the report-only stratum), and
    the day split defined.
 3. Re-review of this text and the code (review 1's blocking items 1–3 and should-fixes addressed).
-4. `protect` with a secret outside the repository; the copies' SHAs pinned.
-5. Dry build: counts only, sets not uploaded.
+4. Done: `protect` run with a secret outside the repository, and the copies' SHAs pinned.
+5. Done: dry build, counts only, sets not uploaded (§9b).
 6. Extraction and quality filter (§7).
 7. Sets uploaded write-once and their SHAs pinned.
 8. Declaration commit.
