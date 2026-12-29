@@ -6,17 +6,19 @@ sentences every Round 20 composition decision was developed on, sha `d311703b…
 the reserve, the rater draws, How2Sign test and c00 were not opened. RC0's pinned files are untouched; the new code is opt-in and
 nothing in RC0 or any declared read calls it.
 
-## 0. Answer
+## 0. Answer (revised 2026-12-29 after the independent review, `reports/wrist_composition_review.md`)
 
 | Question | Answer |
 |---|---|
-| How fast is RC0 v5 on D20? | Raw pooled **1.660** sw/s (1.89× D20 real 0.878), left **1.706** (2.37× real 0.720), right **1.615** (1.55× real 1.040). The v5 ledger (OpenASL, declared reads) reads 1.623 / 1.697 / 1.549: D20 reproduces it within 0.04. |
-| Where does it come from? | Mean speed is path ÷ time. RC0 v5 on D20 is already **1.39× real's length**, so the excess is **path**, not hurry. Per side, the left wrist's path is 41% joins, 42% annotated sign, **11% lead margin** (approach from rest, the fastest region: 2.6 sw/s in 7% of the steps) and 7% trail margin. Word cores are squeezed 1.65× in time (path kept 0.89). One-handed signs (42% of words) still move the generated left wrist at 0.72 sw/s, real signers' whole-sentence left average; joins in and out of one-handed signs carry 68% of the left join path. Lever L adds +0.006 pooled, +0.011 left on D20 overall. |
-| What do learned / minimum-jerk transitions do? | At a fixed length they **cannot** lower the mean (path ≥ chord); the stored local read had them raise it 15–21% and cost 0.057 nats. The literature that does lower speed does it by **cutting rest excursions** (Sign Stitching, arXiv 2405.07663), **holding the weak hand**, or **adding time** (distance-based join durations, phrase-final lengthening). |
-| Best change on the evidence | **Travel trim** of the 0.1 s core margins (`wrist_composition.travel_trim_window`): drop margin frames whose wrists are more than τ shoulder widths from the sign's own first/last pose. At **τ = 0.2**: wrist −6.5% pooled, −5.4% left, −7.6% right at the same length; v1 margin **+0.006** [−0.001, +0.013], sentence-specific **+0.013** [+0.004, +0.022], spotting −0.009 [−0.017, −0.001]. Projected onto the v5 ledger: 1.518 / 1.605 / 1.432, **all inside the span, left by only 0.010**. Smaller τ lowers the wrist more but spotting falls past −0.02 at τ ≤ 0.15. Backup: τ 0.2 plus phrase-final lengthening (×1.67 on the last sign, +8.8% length): −12.2% / −11.2% / −13.2%, projected 1.425 / 1.508 / 1.344, v1 +0.006, spotting −0.009, sentence-specific −0.010 [−0.022, +0.003]. The DRAFT read (section 5) chooses between them on the fresh dev set, then reads one on the fresh test set. |
-| Weak-hand hold | Lowers left wrist speed most (−23%, right untouched) but **costs v1 0.075 nats and 10.5 spotting points**; gentler versions still cost 0.009–0.021 nats. Not a v1-neutral lever; a rater question. |
+| How fast is RC0 v5? | D20: raw pooled **1.660** sw/s (1.89× D20 real), left **1.706** (2.37×), right **1.615**. Second development set (600 spent OpenASL captions, 4 draws): 1.594 / 1.669 / 1.518. The v5 ledger (same OpenASL set, 2,216 captions, 32 draws): 1.623 / 1.697 / 1.549. |
+| Where does it come from? | Mean speed is path ÷ time, and RC0 v5 already runs 1.39× real's length, so the excess is **path**. Left wrist path (D20): joins 41%, annotated sign 42%, lead margin 11% (the fastest motion, 2.6 sw/s), trail 7%. Joins are almost straight (path/chord 1.036 left): **straightening them could remove at most 1.4% of left path**; their path is set by the core endpoints and only moves with them or with more time. One-handed signs still move the generated left wrist at 0.72 sw/s. |
+| What do transitions do? | Minimum-jerk or learned joins cannot lower mean speed at a fixed length (path ≥ chord); stored read: +15–21% wrist, −0.057 nats. Joins timed by distance (Spoken2Sign, arXiv 2401.04730; arXiv 2307.06124) lower speed only by adding time, about one-for-one (−6.9% at +6.2% length), and time costs v1's sentence-specific margin. |
+| The lever now proposed | **Left-margin freeze at τ 0.1 (FL0.1)**: in each word core's 0.1 s margins, only the non-dominant (left) arm, wrist and fingers are held at the pose of the outermost margin frame within 0.1 shoulder widths of the sign's own first/last left-wrist position; frames, timing and the dominant hand are untouched. On the second development set (two-way intervals over 4 draws × 220 videos): left **−8.6%**, pooled −4.5%, right 0; v1 margin −0.0077 [−0.0129, −0.0018], sentence-specific −0.0011 [−0.0070, +0.0046], spotting −0.0012 [−0.0064, +0.0042]. Chosen by a rule committed before that read finished (`reports/wrist_composition/arm_choice_rule.txt`, 20:52 UTC): it is the only same-length form whose three bounds clear the declared bars. Its dev levels, 1.522 / 1.526 / 1.518, are inside the span by 0.024 / 0.089 / 0.090. |
+| What happened to the 0.2 trim? | On the second set it fails the spotting bar (2.5th percentile −0.0207) and sits at the margin and specific bars (−0.0147, −0.0144); D20's one draw (+0.006, +0.013) was optimistic. It is not proposed. |
+| Release bar | **Not established by anything here.** The ledger judges the adopted arm's level on its own read's set (DM70 test), which nobody has measured; the OpenASL dev levels say FL0.1 would bring the same set inside the span. |
+| Chance of adoption (clustered power, review B3) | Stage B guards for FL0.1 on DM70 test (16 draws, 230 episodes): margin passes with 0.98 / 0.78 / 0.49 at within-episode share 0 / 0.2 / 0.5; specific ≥ 0.92; spotting ≥ 0.99. Adoption through both stages ≈ **0.97 / 0.67 / 0.32**. The margin guard is the limit, and no feasible size fixes it (its SE is held by the 230 episodes). The OpenASL data put the within-video share near 0. |
 
-Every number above is **one word draw on D20 with automatic readers**: a development simulation, not evidence for adoption.
+Every figure is an automatic reader's, on development material; nothing is declared.
 
 ## 1. Data, method and checks
 
@@ -139,7 +141,7 @@ the project's own ASLLRP measurement (final signs keep 0.583 of their sign-fitte
 
 ## 4. Three composition changes, with offline simulation (task 3)
 
-Code: `signtranslator/generation/wrist_composition.py` (opt-in; tests `tests/test_wrist_composition.py`, 9 tests, `-W error`).
+Code: `signtranslator/generation/wrist_composition.py` (opt-in; tests in §8, `-W error`).
 
 1. **D1, travel trim** (`travel_trim_window(wrists, valid, lo, hi, lo0, hi0, tau)`): each core keeps its annotated sign (margin
    0) and, from each 0.1 s margin, only the frames whose wrists (both, in the clip's own normalisation) stay within τ of the
@@ -233,94 +235,177 @@ Same build and readers as rounds 1–2 (D20, 498 sentences, one draw; `read_roun
 ᵒ own-word recall only (round 1); the other rows are the guard's own − next. Own-only drops run about 1.5× the guard's, so the
 τ 0.1 and margin-0 points sit lower on the guard's scale (about −0.024 and −0.031) than shown; the curve's shape is unchanged.
 
-**The pick: D1 at τ = 0.2**, the only trim with spotting clear of −0.02 and every v1 reading non-negative; it is the best-supported
-single change. Its weakness is size: projected left 1.605 against the span's top 1.615. **The backup: D1 τ 0.2 + D3** (−11%
-left, projected 1.508, length +8.8%), whose risk is the sentence-specific margin (−0.010 [−0.022, +0.003]). Both go to the dev
-stage below; the test stage reads one.
+**The pick on D20 was D1 at τ = 0.2** (the only trim with spotting clear of −0.02 on that one draw), with τ 0.2 + D3 as a backup.
+**Both are superseded by section 4.5**, where the same forms were re-read on a second development set with draw variance.
 
-## 5. DRAFT declared-read plan (task 4; not declared)
+### 4.5 Second development set: joins, per-hand freeze, and the trim re-read (after review B4/B5)
 
-**Status: DRAFT. Not declared, no time stamp, nothing launched, no fresh sentence opened.** It may be declared only after (i)
-independent reviews of this rule and of the code (the trim inside the composition, the pod job, the verdict), (ii) the code pinned
-as the declaring commit, (iii) the stamp written with the clock read at that moment. Style and statistics follow the L-confirm
-read (`reports/lexical_miss_confirm_rule.md`) and W5 (`reports/w5_variant_rule.md`). Evaluation only: nothing trains.
+**Material (`scripts/wrist_comp/devset.py`):** 600 captions of the L-confirm read's 2,216 OpenASL captions (spent: read once by
+that adoption read, verdict final), taken video by video in SHA-256("wrist-dev-v1:" + video) order, 220 videos; RC0 v5's own
+R+P+L words and T* frames from that read's stored entries; **dev draws 217–220** from its stored caches (stacked, timed and
+L-confirm parts, best of 16), so draws 201–216 (stage B's) and 221–228 (stage A's) are untouched. Every form is composed by one
+engine (`engine.compose_variant`; the base equals `meaning_pack_read.compose_at` bit for bit on every checked caption), finger
+filter on. Reads: v1 (own, partner caption, blank at each form's own length) and recogniser v2 spotting as **own − next-caption
+recall** for every form (N2). Intervals: the two-way bootstrap over draws × videos (`modality_read.resamples`/`twoway`, 2,000
+resamples, seed 0), the declared reads' own.
+
+**Step 1, motion only (no instrument), all 2,400 caption-draws:** join and freeze candidates.
+
+| Form | What | Length | Pooled ×base | Left ×base | Right ×base |
+|---|---|---|---|---|---|
+| A1 | trim τ 0.2 | 1.000 | 0.922 | 0.938 | 0.904 |
+| A2 | trim τ 0.2 + final lengthening | 1.103 | 0.858 | 0.874 | 0.841 |
+| FL0 | left-margin freeze, τ 0 | 1.000 | 0.933 | **0.873** | 1.000 |
+| FB0.2 | both-hand margin freeze, τ 0.2 (time kept, hands decoupled) | 1.000 | 0.939 | 0.951 | 0.925 |
+| A1 + FL0 | | 1.000 | 0.884 | 0.865 | 0.904 |
+| JD1.5 / JD2 / JD2.5 / JD3 | joins timed by distance, join speed ≤ v sw/s | 1.139 / 1.062 / 1.027 / 1.012 | 0.863 / 0.931 / 0.967 / 0.985 | ≈ pooled | ≈ pooled |
+| A1 + JD2.5 | | 1.028 | 0.891 | 0.906 | 0.875 |
+
+Per-draw SDs of the ratios are 0.001–0.011. **Joins:** distance-timed joins lower speed in proportion to the time they add (the
+path/time identity), so they are a time lever. Straightening the joins is bounded at 1.4% of left path (D20, path/chord 1.036).
+**The weak hand's margins are the large meaning-light path:** freezing only the left arm through the margins (FL0) removes 12.7% of
+left speed at no length cost, more than the whole trim does for the left.
+
+**Step 2, read (v1 and spotting), forms fixed from step 1 before any read:** A1, A2, FL0, FL0.1 (left freeze at τ 0.1, the gentle
+version), A1 + FL0, A1 + JD2.5; the choice rule for the DRAFT read was committed at 20:52 UTC, before this read finished
+(`reports/wrist_composition/arm_choice_rule.txt`).
+
+| Form | Pooled / left / right ×base | Dev raw levels (inside span by) | Margin (2.5%, 97.5%) | Specific | Spotting (own − next) | Eligible |
+|---|---|---|---|---|---|---|
+| A1 trim τ 0.2 | 0.922 / 0.938 / 0.904 | 1.469 / 1.566 / 1.373 (+0.077 / +0.049 / +0.236) | −0.0070 [−0.0147, +0.0005] | −0.0058 [−0.0144, +0.0036] | −0.0102 [**−0.0207**, −0.0005] | no (spotting) |
+| A2 τ 0.2 + final | 0.858 / 0.874 / 0.841 | 1.368 / 1.459 / 1.277 | −0.0087 [**−0.0172**, −0.0006] | **−0.0313** [−0.0412, −0.0210] | −0.0017 [−0.0172, +0.0138] | no |
+| FL0 left freeze τ 0 | 0.933 / 0.873 / 1.000 | 1.487 / 1.457 / 1.518 | −0.0144 [**−0.0216**, −0.0065] | −0.0025 [−0.0104, +0.0060] | −0.0038 [−0.0106, +0.0033] | no (margin) |
+| **FL0.1 left freeze τ 0.1** | **0.955 / 0.914 / 1.000** | **1.522 / 1.526 / 1.518 (+0.024 / +0.089 / +0.090)** | **−0.0077 [−0.0129, −0.0018]** | **−0.0011 [−0.0070, +0.0046]** | **−0.0012 [−0.0064, +0.0042]** | **yes** |
+| A1 + FL0 | 0.884 / 0.865 / 0.904 | 1.409 / 1.444 / 1.373 | −0.0127 [**−0.0229**, −0.0023] | −0.0072 [**−0.0171**, +0.0034] | −0.0120 [**−0.0229**, −0.0014] | no |
+| A1 + JD2.5 | 0.891 / 0.906 / 0.875 | 1.420 / 1.513 / 1.328 | −0.0085 [**−0.0177**, +0.0004] | −0.0125 [**−0.0229**, −0.0014] | −0.0102 [**−0.0205**, −0.0011] | no |
+
+Base (RC0 v5) levels on this set: 1.594 / 1.669 / 1.518 (pooled and left outside the span by 0.048 and 0.054). Bold bounds fail
+the declared bars (margin and specific −0.015, spotting −0.02).
+
+**Reading.**
+- **The 0.2 trim does not transfer.** D20's one draw read it +0.006 nats and −0.009 spotting; with four draws and video clustering
+  on OpenASL it reads −0.007 and −0.010, and spotting's bound crosses −0.02. Selection on one D20 draw (section 6) is the likely
+  cause.
+- **Every lever that adds time costs the sentence-specific margin** (A2 −0.031, A1 + JD2.5 −0.012), as on D20.
+- **FL0.1 is the one eligible form**: it removes 8.6% of left speed and 4.5% pooled with the dominant hand, the timing and the sign
+  frames untouched, and costs v1 0.008 nats on the margin and nothing resolvable on specificity or spotting. It brings this set's
+  three raw levels inside the span with more than delta (0.017 / 0.018 / 0.020) of room. The full freeze (FL0) doubles the left
+  effect but costs 0.014 nats.
+- **What FL0.1 is, linguistically:** the non-dominant hand stops rising out of and dropping back to rest around each sign (the
+  citation clip's epenthesis); it is the margin-only, partial form of the weak-hand hold, whose full version cost 0.075 nats.
+
+## 5. DRAFT declared-read plan (task 4; not declared; rewritten after review B1–B5)
+
+**Status: DRAFT. Not declared, no time stamp, nothing launched, no DM70 sentence, state or report opened.** Declaring needs: the
+pod job (not written yet) built on the code below; an independent review of this rule and that code, and its fixes; **both stages
+declared in one commit**, with no edit between them; the stamp written with the clock read at that moment. Stage B's job reads the
+stored stage-A verdict's `choice` field and refuses if it is absent or not `go`. Evaluation only: nothing trains.
+
+**Code that exists now:** `signtranslator/generation/wrist_composition.py` (`freeze_margin_clip`, `freeze_pieces`, the trim helpers,
+`variant_key`, `state_digest`); `scripts/wrist_comp/engine.py` (`compose_variant`, the variant-keyed `VariantCache`, `check_texts`);
+`scripts/wrist_comp/stage_guard.py` (the two-stage store guard); `scripts/wrist_comp/power_wrist.py`; tests
+`tests/test_wrist_composition.py`, `tests/test_wrist_composition_review.py`, `tests/test_wrist_comp_engine.py`,
+`tests/test_wrist_stage_guard.py`.
 
 ### 5.1 Question
 
-On fresh DM70 sentences no instrument has read, does RC0 v5 with the travel trim lower the wrist (pooled and left) while staying
-non-inferior on instrument v1's likelihood margin and keeping every meaning guard? If so, the trim joins RC0 as a new candidate
-(candidate v6; RC0 v5's pinned files untouched) and the wrist-drift ledger gains its row.
+On fresh DailyMoth captions no instrument has read, is RC0 v5 with the left-margin freeze (FL0.1) non-inferior to RC0 v5 on
+instrument v1's likelihood margin, keeping every guard, while lowering the pooled and left wrist speed? If so it joins RC0 as a new
+candidate (candidate v6, RC0 v5's pinned files untouched), and the wrist-drift ledger gains its row at the arm's DM70 levels.
 
-### 5.2 Forms (fixed now, from D20 only)
+### 5.2 Forms
 
-| Form | What | Plan and length |
+| Form | What | Frames |
 |---|---|---|
-| **B** (base) | RC0 candidate v5 (`configs/rc0/candidate_v5.json`, canonical `36b40096…`, switch on), R+P+L words at T* frames, cores margin 0.1, finger filter (5 Hz, order 4) | RC0's |
-| **A1** | B with every core window cut by `travel_trim_window(…, tau=0.2)` on the word's own clip (lead and trail; annotated sign always kept) | **B's plan and frames exactly** (so B's blank serves both) |
-| **A2** | A1 with `final_lengthening(plan, 1.67)` on the last sign | +round(0.67 × last core) frames; its own blank |
-| report only | margin 0 (W5's V1, the calibration lever) | B's |
+| **B** = R+P+L | RC0 candidate v5 (`configs/rc0/candidate_v5.json`, canonical `36b40096…`, switch on), T*, margin 0.1, finger filter E | RC0's |
+| **FL0.1** | B with every word clip's margin frames frozen on the left arm chain and fingers beyond 0.1 shoulder widths of the sign's own first/last left-wrist position (`compose_variant(..., {"freeze": {"left": 0.1}})`) | B's exactly; B's blank serves both |
+| Stage B only, from the held baseline rule (`reports/fresh_baseline_rule.md`, branch `fresh-baseline-read` `4d926c1`, merged here) | R+P (v4), official, the one-time real and blank reference, the 64-sentence cross-check | as that rule |
 
-Words, plans, draws and seeds are shared by every form of a draw; the read checks each form's words and plan against B's
-(A1: equal; A2: equal but the last core).
+- **State reuse (review B2):** the meaning pack read's key `(words, groups, frames)` would serve B's state as FL0.1's. The job
+  composes through `engine.compose_variant` with reuse keyed by `wrist_composition.variant_key` (the variant included) and records
+  each state's `state_digest`; it refuses if FL0.1's digest equals B's on more sentences than its words allow (sentences whose
+  margins hold no far left frame are legitimately identical: 3.2% of the development captions). Tested: `test_cache_never_serves_
+  the_base_state_to_a_variant`; a mutant dropping the variant from the key is killed by it.
+- **Candidate v6's entry point** needs the same variant-aware engine: `rc_translate`'s compose checks compare against `compose_at`
+  bit for bit, so they must compare against `compose_variant` with the configured variant instead (N9).
+- **Texts (N3):** the job asserts, per sentence, that the reader's reference and partner texts are the plan's (`engine.check_texts`).
 
-### 5.3 Stage A: development, `dm70-fresh-v1-dev` (927 sentences, pinned `40af85a6…`)
+### 5.3 Stage A: `dm70-fresh-v1-dev` (927 captions in 48 episodes, pinned `40af85a6…`)
 
-- **Draws:** 8 fresh word draws with the official recipe (best of 16 by v3d, gains on; seeds `rerank_seeds(draw_seed(entry, K),
-  16)` for K in a new range); the pod's reproduction check first (the a10 cache's official arm, 32 clips, exact).
-- **Reads:** v1 (likelihood own, deranged, blank at each length; beam-4 BLEU), recogniser v2 spotting (own and next-sentence
-  recall), the six wrist readings, for B, A1, A2 and margin 0.
-- **Purpose:** transfer of the D20 effects and choice between A1 and A2 by the rule below. **Nothing is adopted at stage A**, and
-  its sentences never enter stage B.
-- **Choice rule (declared now, applied mechanically to stage A's point estimates, two-way bootstrap as in 5.5):**
-  1. A form is *eligible* if its margin, sentence-specific margin and spotting differences from B have point estimates at least
-     −0.005, −0.005 and −0.012, and its BLEU difference at least −0.25.
-  2. **A1** is chosen if eligible and its three raw means on the dev set lie inside the real-signer span (W5's pinned span) by at
-     least delta (the project-wide guard's: 0.01716 / 0.01763 / 0.02031).
-  3. Else **A2** if eligible and its three raw means lie inside the span by at least delta.
-  4. Else the eligible form with the larger pooled reduction, labelled "does not reach the span".
-  5. Else **no-go**: stage B is not run; the dev numbers are reported and the trim is closed under this rule.
+- **Draws 221–228** (8; their stacked and timed caches are stored, plus an extra cache for the dev entries they lack, official
+  recipe), disjoint from stage B's 201–216 and from the development reads' 217–220 (`stage_guard.check_draws`).
+- **Store guard mode A** (`stage_guard.allowed(key, "A", names=...)`): the dev set and its clips' states and reports; never the
+  test set, FLEURS or their states; everything else as the baseline's guard allows. Tested.
+- **Reads:** B and FL0.1 by v1 (own, partner, blank at B's length) and recogniser v2 (own − next), the six wrist readings.
+- **Go rule (declared now, mechanical, on point estimates: N10):** go if FL0.1 − B has margin ≥ −0.015, sentence-specific ≥ −0.015,
+  spotting ≥ −0.02, and pooled and left wrist differences ≤ −delta (−0.01716, −0.01763). Otherwise **no-go**: stage B is not run,
+  the dev numbers are reported, and the freeze is closed under this rule. FL0.1's dev raw levels against the span are reported
+  beside the decision; they decide nothing.
+- **Nothing is adopted at stage A**, and its sentences never enter stage B.
 
-### 5.4 Stage B: declared read, `dm70-fresh-v1-test` (2,000 sentences, pinned `e637ff87…`)
+### 5.4 Stage B: `dm70-fresh-v1-test` (2,000 captions in 230 episodes, pinned `e637ff87…`), embedding the held baseline
 
-- **Forms:** B and the stage-A choice (one arm, so no multiplicity correction); margin 0 report only.
-- **Draws:** 32 fresh draws (a new seed range, disjoint from stage A's).
-- **Primary:** v1 likelihood margin over the blank at the form's own length, arm − B, per draw and sentence, mean over draws of
-  the mean over sentences. **Non-inferiority: one-sided 97.5% lower bound above −0.015 nats.** Superiority reported only if the
-  lower bound is above 0.
-- **Guards** (each must hold):
-  - sentence-specific margin (own − deranged), lower bound above −0.015;
+- **Draws 201–216**, the baseline's 16 (its pinned stacked and timed caches plus its 290-entry extra cache per draw). Store guard
+  mode B: the baseline's guard exactly, and only after stage A's verdict is stored (`stage_guard.allowed(key, "B", stage_a_done=...)`).
+- **FL0.1 is composed on the natural set only** (2,000); FLEURS keeps the baseline's forms, report only.
+- **Primary:** v1 likelihood margin over the blank at the form's own length, FL0.1 − B, per draw and caption, mean over draws of
+  the mean over captions; two-way bootstrap over draws × episodes, 10,000 resamples, seed 0. **Non-inferiority: one-sided 97.5%
+  lower bound (`lower_adjusted` at 0.025) above −0.015 nats.** Superiority reported only if the bound is above 0 (not expected).
+- **Guards (each must hold):**
+  - sentence-specific margin (own − partner), one-sided 97.5% lower bound above −0.015;
   - BLEU, paired corpus-BLEU difference, lower bound above −0.50;
-  - recogniser v2 spotting, own-word minus next-sentence recall, 95% lower bound above −0.02;
-  - **the project-wide wrist guard** (`wrist_guard_history.side_rule`, delta 2.5% of the span's width, raw readings deciding,
-    3 Hz reported), which a lowering lever holds unless the right wrist falls far below the span.
-- **Wrist aim** (why the lever exists; must hold): the upper 97.5% bounds of the pooled and left raw differences below
-  **−delta** (−0.01716 and −0.01763). The arm's six readings against the span and the ledger updated with this row are reported;
-  the release bar is met only if every raw reading of the ledger lies inside the span.
-- **Adoption:** primary non-inferiority, every guard and the wrist aim. Refusals, void conditions, write-once keys and
-  reproduction checks as in the L-confirm rule.
+  - recogniser v2 spotting (own − next recall): **the 2.5th percentile of the two-way bootstrap (`ci95[0]`, i.e. one-sided
+    97.5%, as `meaning_pack_read` computes it: N7)** above −0.02;
+  - the project-wide wrist guard (`wrist_guard_history.side_rule`, delta 2.5% of the span's width), **which is not binding for this
+    lever** (N8): FL0.1 leaves the right wrist exactly unchanged and lowers the others, and the guard fails a lowering reading only
+    if it starts inside the span and falls more than delta below its bottom.
+- **Wrist aim (must hold; the binding wrist criterion):** the one-sided 97.5% upper bounds of the pooled and left raw differences
+  below −delta (−0.01716, −0.01763). Development: −0.072 and −0.144 with bounds near −0.067 and −0.135.
+- **Adoption:** primary non-inferiority, every guard and the wrist aim.
+- **The release bar** is judged by the ledger on FL0.1's own DM70-test levels (`wrist_guard_history.ledger` takes the adopted arm's
+  level on its read's set), and is met only if all three raw readings are inside the span. No D20 or OpenASL figure here supports
+  "release bar met" on DM70 (B4); the OpenASL development levels (1.522 / 1.526 / 1.518) say only that the same lever would bring
+  that set inside.
 
-### 5.5 Statistics and power
+### 5.5 Power, with episode clustering (review B3; `scripts/wrist_comp/power_wrist.py`, `reports/wrist_composition/power_FL0.1.json`)
 
-Two-way percentile bootstrap (draws × videos), 10,000 resamples, seed 0, one-sided 97.5%, as `lexical_miss_confirm_read`.
-From D20's one draw (per-sentence SDs of the A1 − B differences: margin 0.084, specific 0.106, spotting 0.092; W5's per-draw SDs
-of margin 0's differences, 0.009 nats and 0.013 spotting) and 2,000 × 32: SE about 0.0025 (margin), 0.003 (specific), 0.003
-(spotting). If D20's points transfer (+0.006, +0.013, −0.009), the primary and the specific guard pass with probability near 1,
-spotting with about 0.94, the wrist aim near 1. A2's specific guard (point −0.010, SD 0.145) passes with about 0.5 at stage B,
-which is why stage A prefers A1.
+The baseline's planning model (D = truth + sentence + draw, a share ρ of the sentence variance common to an episode) and its two-way
+bootstrap, on DM70 test's own structure (2,000 captions, 230 episodes, 16 draws) and on a model of the dev pool (927 captions, 48
+episodes, 8 draws), 200 simulated reads × 1,000 resamples each. Inputs: FL0.1's second-development figures (truth, per-caption SD,
+per-draw SD): margin −0.0077, 0.0747, 0.0041; specific −0.0011, 0.0888, 0.0035; spotting −0.0012, 0.0907, 0.0027. The OpenASL
+within-video share was estimated at about 0 (0.00–0.01); ρ 0.2 and 0.5 are the baseline's planning values.
 
-### 5.6 Compute (estimates from the L-confirm read's measured rates; nothing has run)
+| Guard | Stage B pass, ρ = 0 / 0.2 / 0.5 | Stage B SE | Stage A go (point ≥ bar), ρ = 0 / 0.2 / 0.5 |
+|---|---|---|---|
+| margin (bound > −0.015) | **0.98 / 0.78 / 0.49** | 0.0020 / 0.0029 / 0.0038 | 1.00 / 0.88 / 0.80 |
+| sentence-specific | 1.00 / 0.99 / 0.92 | 0.0022 / 0.0033 / 0.0045 | 1.00 / 0.99 / 0.92 |
+| spotting (ci95[0] > −0.02) | 1.00 / 1.00 / 1.00 | 0.0021 / 0.0033 / 0.0045 | 1.00 / 1.00 / 0.98 |
+| wrist aim | ≈ 1 at every ρ (effect −0.072 pooled, −0.144 left, against −0.017) | | ≈ 1 |
+| **Adoption through both stages** (product; guards positively correlated, so at least this) | **≈ 0.97 / 0.67 / 0.32** | | |
 
-| Stage | Caches | Reads | L40S-hours | Cost at $1.09/h |
-|---|---|---|---|---|
-| A, dev (927 × 8 draws, 4 forms + blanks) | DM70-dev entries × 16 per draw | about 4 × 927 per draw | about 20–30 | about $25–35 |
-| B, test (2,000 × 32 draws, 2 forms + blank) | DM70-test entries × 16 per draw | about 2 × 2,000 per draw | about 110–150 | about $120–165 |
+- **Stage A outcomes:** go with probability about 0.99 / 0.87 / 0.71; no-go otherwise, almost always on the margin.
+- **The margin guard limits the read, and no feasible size moves it:** its SE is held by the 230 episodes (more draws change it by
+  under 0.0002), and the true effect (−0.0077) sits halfway to the bar. Power reaches 0.8 only if the within-episode share is below
+  about 0.2. The review's other lever, looser stage-A thresholds, cannot help stage B; the stage-A thresholds are already the
+  bars themselves.
+- **For comparison, the 0.2 trim (A1)** would be adopted through both stages with about 0.47 / 0.07 / 0.01 at the same three shares (its margin,
+  specific and spotting each sit near their bars on the second development set).
 
-Five L40S at $5.45/h stay under the $6/h cap; stage B's wall time about 25–30 h.
+### 5.6 Compute (from the held baseline's measured rates: 1.8–2.6 s per caption-form read, 2,892 cache samples per L40S-hour)
+
+| Item | Estimate |
+|---|---|
+| Stage B, baseline part per draw | 5,949 reads (3.0–4.3 h) + its 290-entry extra cache (1.6 h): 4.6–5.9 h |
+| Stage B, FL0.1 per draw | 2,000 reads, its blank B's: 1.0–1.4 h |
+| Stage B, 16 draws | 90–117 L40S-h, plus the reference (2.5–3.6 h, on a freed pod) and smokes (3.6 h): **96–124 L40S-h, $105–135** (1.5× worst case $203) |
+| Stage B wall time | busiest pod (4 draws) 23–30 h: **at the 30 h per-pod budget at the upper rate**. Declared now: if the smoke's measured rate projects more than 29.5 h on the busiest pod, draw 216 is dropped (15 draws, decided from the smoke alone, before any draw is read); the margin's SE does not depend on the draws |
+| Stage A, 8 draws | extra cache 0.8–1.6 h and 1,854 reads (0.9–1.3 h) per draw: 14–24 h plus smokes (3 h): **17–27 L40S-h, $19–29**; wall time 4–7 h on five pods |
+| Both stages | **about 113–151 L40S-hours, $124–164**; five L40S at $5.45/h, under the $6/h cap |
 
 ### 5.7 What the read does not touch
 
-C20, the reserve, rater draws, How2Sign test, c00, FLEURS (report-only stratum, not read here), and RC0's pinned files. The trim
-code enters the composition only through a new candidate configuration and its own code pins.
+C20, the reserve, rater draws, How2Sign test, c00, RC0's pinned files and the avatar digest. The dev set only in stage A; the test
+set only in stage B and only after stage A's stored go.
 
 ## 6. Limits and selection history (rewritten after review B5)
 
@@ -355,15 +440,41 @@ code enters the composition only through a new candidate configuration and its o
   the walk stops at the first far frame; the distance is to the sign's first/last pose, not the step size. The review's tests pin
   all four.
 
-## 7. Files and provenance
+## 7. Response to the independent review (`reports/wrist_composition_review.md`, 19ce2f5)
 
-Branch `wrist-composition-research` (worktree `~/src/st-wrist-comp`), from main `a770331`.
+| Finding | What was done |
+|---|---|
+| **B1** baseline embedding | The held baseline (`fresh-baseline-read` 4d926c1) is merged; stage B uses its 16 draws 201–216, its forms, reference and cross-check; margin 0 dropped from stage B; the arm on the natural set only; cost from its measured rates (§5.6), with the 30 h per-pod limit handled by a declared 15-draw fallback; stage A gets draws 221–228 and its own store-guard mode (`stage_guard.py`, tested) |
+| **B2** state reuse | `variant_key` (variant in the key), `engine.VariantCache`, `state_digest`; tests; the mutant that drops the variant is killed; the job's digest check and candidate v6's variant-aware compose check are specified (§5.2) |
+| **B3** clustered power | `power_wrist.py`: the baseline's model and two-way bootstrap on DM70 test's 230 episodes and the dev pool's 48; adoption ≈ 0.97 / 0.67 / 0.32 at ρ 0 / 0.2 / 0.5, limited by the margin guard; not raisable to 0.8 at ρ ≥ 0.2 by any feasible size (§5.5) |
+| **B4** bigger lever, ledger framing | Joins analysed (straightening ≤ 1.4% of left path; distance-timed joins are a time lever with the time levers' sentence-specific cost); per-hand margin freeze found; read with draw variance on a second development set; FL0.1 chosen by a pre-committed rule; projection labelled "not the ledger's level" everywhere; no release-bar claim (§0, §4.5, §5.4) |
+| **B5** selection history | §6 rewritten (what was read on D20, when arms were added, about 20 forms on one draw); D20 brackets labelled one-draw; D20 treated as exhausted; new choices on the second development set only |
+| N1 | `nested_windows` clamp inside `trim_window`/`trim_pieces`/`freeze_margin_clip`; tested |
+| N2 | Spotting rows labelled by definition (ᵒ = own only); calibration restated; every new read uses own − next |
+| N3 | `engine.check_texts`; `read_dev.py` calls it; the job must (§5.2) |
+| N4 | Semantics stated (§6); the per-hand freeze decouples the hands |
+| N5 | Held pose taken from the nearest tracked frame, else the run's tracked medoid, else the run is skipped; the strict xfail is now a passing test |
+| N6 | `final_lengthening` updates `scale`; `FPS` used by `distance_joins` |
+| N7 | Spotting guard stated as the 2.5th percentile (one-sided 97.5%), as the code computes it |
+| N8 | The project-wide wrist guard is stated as non-binding; the wrist aim is the binding criterion |
+| N9 | One helper (`wrist_composition.trim_pieces`/`trim_window`) in every script; the refactored `decompose.py` reproduces its stored rows exactly (3 of 3 sentences, every variant); `engine.compose_variant` for the job |
+| N10 | Stage A's rule states it compares point estimates |
+| Mutation run | 31 of 31 mutants killed by the four test files (7 new mutants for the new code) |
 
-- Code: `signtranslator/generation/wrist_composition.py`; `scripts/wrist_comp/` (`d20_plan.py`, `gen_missing.py`,
-  `decompose.py`, `analyse.py`, `read_v1.py`, `read_v1_hold.py`, `spot.py`, `analyse_v1.py`, `read_round2.py`,
-  `read_round3.py`, `analyse_r2.py`); `tests/test_wrist_composition.py`. `wrist_composition.py` gained `source`, `strength` and
-  `final_hold` after `decompose.py`, `read_v1.py` and `spot.py` ran; their defaults are unchanged.
-- Summaries (committed, no sentence text): `reports/wrist_composition/analysis.json`, `v1_summary.json`, `hold_summary.json`,
-  `r2_summary.json`, `r3_summary.json`.
-- Per-sentence rows (contain D20 text; not committed, regenerable deterministically): scratchpad `wristcomp/`
-  (`d20_plan.json` `8f179264…`, `dec_*.json`, `v1_*.json`, `v1hold_0.json`, `spot_*.json`, `r2_*.json`, `r3_*.json`).
+## 8. Files and provenance
+
+Branch `wrist-composition-research` (worktree `~/src/st-wrist-comp`), from main `a770331`, with `fresh-baseline-read` 4d926c1
+merged.
+
+- Code: `signtranslator/generation/wrist_composition.py`; `scripts/wrist_comp/` (D20 rounds: `d20_plan.py`, `gen_missing.py`,
+  `decompose.py`, `analyse.py`, `read_v1.py`, `read_v1_hold.py`, `spot.py`, `analyse_v1.py`, `read_round2.py`, `read_round3.py`,
+  `analyse_r2.py`; second development set: `devset.py`, `read_dev.py`, `analyse_dev.py`; the read: `engine.py`, `stage_guard.py`,
+  `power_wrist.py`; review: `review_mutants.py`); tests `tests/test_wrist_composition.py`, `tests/test_wrist_composition_review.py`,
+  `tests/test_wrist_comp_engine.py`, `tests/test_wrist_stage_guard.py`. The D20 scripts ran before the N9 refactor; the refactor
+  reproduces their stored rows.
+- Summaries (committed, no caption text): `reports/wrist_composition/analysis.json`, `v1_summary.json`, `hold_summary.json`,
+  `r2_summary.json`, `r3_summary.json` (D20); `devmot_summary.json`, `devread_summary.json` (second development set);
+  `power_in_FL0.1.json`, `power_FL0.1.json`, `power_in_A1.json`, `power_A1.json`; `arm_choice_rule.txt` (committed 1f81d25,
+  before the second development read finished).
+- Per-caption rows (contain caption text; not committed, regenerable deterministically): scratchpad `wristcomp/` (`d20_plan.json`
+  `8f179264…`, `dec_*`, `v1_*`, `v1hold_0`, `spot_*`, `r2_*`, `r3_*` on D20; `devmot_217…220`, `devread_0…1920` on the second set).

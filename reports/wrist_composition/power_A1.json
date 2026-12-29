@@ -1,0 +1,147 @@
+{
+ "kind": "wrist-read-power",
+ "reps": 200,
+ "boot": 1000,
+ "test": {
+  "sentences": 2000,
+  "clusters": 230,
+  "draws": 16
+ },
+ "dev": {
+  "sentences": 927,
+  "clusters": 48,
+  "draws": 8,
+  "note": "model of the dev pool"
+ },
+ "bars": {
+  "margin": [
+   "lower_adjusted",
+   -0.015
+  ],
+  "specific": [
+   "lower_adjusted",
+   -0.015
+  ],
+  "spotting": [
+   "ci95_low",
+   -0.02
+  ]
+ },
+ "stage_a_thresholds": {
+  "margin": -0.015,
+  "specific": -0.015,
+  "spotting": -0.02
+ },
+ "arms": {
+  "A1": {
+   "margin-rho0": {
+    "stage_b_pass": 0.84,
+    "stage_b_se": 0.00275,
+    "stage_a_eligible": 0.96,
+    "stage_a_se": 0.00393,
+    "truth": -0.007025,
+    "sd": 0.10938,
+    "draw_sd": 0.00512,
+    "rho": 0.0
+   },
+   "margin-rho0.2": {
+    "stage_b_pass": 0.535,
+    "stage_b_se": 0.0041,
+    "stage_a_eligible": 0.8,
+    "stage_a_se": 0.00785,
+    "truth": -0.007025,
+    "sd": 0.10938,
+    "draw_sd": 0.00512,
+    "rho": 0.0
+   },
+   "margin-rho0.5": {
+    "stage_b_pass": 0.265,
+    "stage_b_se": 0.00555,
+    "stage_a_eligible": 0.72,
+    "stage_a_se": 0.01144,
+    "truth": -0.007025,
+    "sd": 0.10938,
+    "draw_sd": 0.00512,
+    "rho": 0.0
+   },
+   "specific-rho0": {
+    "stage_b_pass": 0.785,
+    "stage_b_se": 0.0034,
+    "stage_a_eligible": 0.955,
+    "stage_a_se": 0.00487,
+    "truth": -0.005828,
+    "sd": 0.14132,
+    "draw_sd": 0.00507,
+    "rho": 0.0
+   },
+   "specific-rho0.2": {
+    "stage_b_pass": 0.45,
+    "stage_b_se": 0.0052,
+    "stage_a_eligible": 0.76,
+    "stage_a_se": 0.01003,
+    "truth": -0.005828,
+    "sd": 0.14132,
+    "draw_sd": 0.00507,
+    "rho": 0.0
+   },
+   "specific-rho0.5": {
+    "stage_b_pass": 0.22,
+    "stage_b_se": 0.00709,
+    "stage_a_eligible": 0.68,
+    "stage_a_se": 0.01471,
+    "truth": -0.005828,
+    "sd": 0.14132,
+    "draw_sd": 0.00507,
+    "rho": 0.0
+   },
+   "spotting-rho0": {
+    "stage_b_pass": 0.81,
+    "stage_b_se": 0.00349,
+    "stage_a_eligible": 0.96,
+    "stage_a_se": 0.00493,
+    "truth": -0.010239,
+    "sd": 0.11349,
+    "draw_sd": 0.00981,
+    "rho": 0.0
+   },
+   "spotting-rho0.2": {
+    "stage_b_pass": 0.57,
+    "stage_b_se": 0.00471,
+    "stage_a_eligible": 0.83,
+    "stage_a_se": 0.00861,
+    "truth": -0.010239,
+    "sd": 0.11349,
+    "draw_sd": 0.00981,
+    "rho": 0.0
+   },
+   "spotting-rho0.5": {
+    "stage_b_pass": 0.345,
+    "stage_b_se": 0.0061,
+    "stage_a_eligible": 0.77,
+    "stage_a_se": 0.01219,
+    "truth": -0.010239,
+    "sd": 0.11349,
+    "draw_sd": 0.00981,
+    "rho": 0.0
+   },
+   "joint-rho0": {
+    "stage_b_all_guards": 0.534,
+    "stage_a_eligible_all": 0.88,
+    "adoption_if_chosen": 0.47,
+    "note": "products: guards treated as independent (they are positively correlated, so the joint is at least the product)"
+   },
+   "joint-rho0.2": {
+    "stage_b_all_guards": 0.137,
+    "stage_a_eligible_all": 0.505,
+    "adoption_if_chosen": 0.069,
+    "note": "products: guards treated as independent (they are positively correlated, so the joint is at least the product)"
+   },
+   "joint-rho0.5": {
+    "stage_b_all_guards": 0.02,
+    "stage_a_eligible_all": 0.377,
+    "adoption_if_chosen": 0.008,
+    "note": "products: guards treated as independent (they are positively correlated, so the joint is at least the product)"
+   }
+  }
+ }
+}

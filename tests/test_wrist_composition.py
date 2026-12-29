@@ -220,6 +220,8 @@ def test_distance_joins_cap_join_speed_and_keep_cores():
     for k, g in enumerate(out["gaps"]):
         d = np.max(np.linalg.norm(w[spans[k + 1][0]] - w[spans[k][1]], axis=-1))
         assert d * 24 / (g + 1) <= .5 + 1e-9 or g == plan["gaps"][k]
+        if g > plan["gaps"][k]:
+            assert d * 24 / g > .5                                                # the fewest frames that keep the join at v
     assert wc.distance_joins(plan, s, v=1e6)["gaps"] == plan["gaps"]
     with pytest.raises(ValueError):
         wc.distance_joins(plan, s, v=0)
@@ -239,3 +241,18 @@ def test_final_lengthening_updates_scale():
     plan = dict(cores=[6, 9, 12], gaps=[3, 4], lead=0, trail=0, frames=34, body_planned=40., scale=.85)
     out = wc.final_lengthening(plan, 1.5)
     assert out["scale"] == round(40 / 40., 4)
+
+
+def test_freeze_judges_each_side_on_its_own_wrist():
+    """A still left arm (torso still too) beside a moving right arm: the left freeze must find every left margin frame near and
+    change nothing; judged on both wrists, the moving right hand would make it freeze."""
+    clip = random_state(20, seed=43)
+    clip = _still_torso(clip, clip)
+    labels = list(clip.channels["body"].labels)
+    body = clip.channels["body"].values.copy()
+    for j in wc.SIDE_ARM["left"]:
+        body[:, labels.index(j)] = body[0, labels.index(j)]
+    clip = replace(clip, channels=dict(clip.channels, body=replace(clip.channels["body"], values=body)))
+    w, ok = wc.clip_wrists(clip)
+    assert np.allclose(w[:, 0], w[0, 0]) and not np.allclose(w[:, 1], w[0, 1])
+    assert wc.freeze_margin_clip(clip, 2, 17, 6, 12, {"left": 1e-6}) is clip

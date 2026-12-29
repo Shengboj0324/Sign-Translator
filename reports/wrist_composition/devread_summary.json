@@ -1,0 +1,771 @@
+{
+ "kind": "wrist-dev-summary",
+ "draws": [
+  217,
+  218,
+  219,
+  220
+ ],
+ "captions": 600,
+ "videos": 220,
+ "reads": true,
+ "forms": {
+  "base": {
+   "length_vs_base": 1.0,
+   "identical_to_base": 1.0,
+   "pooled": {
+    "level": 1.5935,
+    "rel": 1.0,
+    "rel_per_draw": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "rel_draw_sd": 0.0,
+    "diff": 0.0,
+    "diff_ci": [
+     0.0,
+     0.0
+    ],
+    "projected_not_ledger": 1.623,
+    "projected_inside": false,
+    "dev_level_inside_by": -0.0478
+   },
+   "left": {
+    "level": 1.6693,
+    "rel": 1.0,
+    "rel_per_draw": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "rel_draw_sd": 0.0,
+    "diff": 0.0,
+    "diff_ci": [
+     0.0,
+     0.0
+    ],
+    "projected_not_ledger": 1.6972,
+    "projected_inside": false,
+    "dev_level_inside_by": -0.0542
+   },
+   "right": {
+    "level": 1.5177,
+    "rel": 1.0,
+    "rel_per_draw": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "rel_draw_sd": 0.0,
+    "diff": 0.0,
+    "diff_ci": [
+     0.0,
+     0.0
+    ],
+    "projected_not_ledger": 1.5489,
+    "projected_inside": true,
+    "dev_level_inside_by": 0.0905
+   }
+  },
+  "A1": {
+   "length_vs_base": 1.0,
+   "identical_to_base": 0.0387,
+   "pooled": {
+    "level": 1.4691,
+    "rel": 0.9219,
+    "rel_per_draw": [
+     0.9189,
+     0.9233,
+     0.9291,
+     0.9167
+    ],
+    "rel_draw_sd": 0.0055,
+    "diff": -0.124388,
+    "diff_ci": [
+     -0.135683,
+     -0.113246
+    ],
+    "projected_not_ledger": 1.4963,
+    "projected_inside": true,
+    "dev_level_inside_by": 0.0766
+   },
+   "left": {
+    "level": 1.5657,
+    "rel": 0.938,
+    "rel_per_draw": [
+     0.9385,
+     0.9392,
+     0.9389,
+     0.9354
+    ],
+    "rel_draw_sd": 0.0018,
+    "diff": -0.103543,
+    "diff_ci": [
+     -0.112177,
+     -0.095916
+    ],
+    "projected_not_ledger": 1.5919,
+    "projected_inside": true,
+    "dev_level_inside_by": 0.0493
+   },
+   "right": {
+    "level": 1.3725,
+    "rel": 0.9043,
+    "rel_per_draw": [
+     0.8974,
+     0.9055,
+     0.9181,
+     0.8971
+    ],
+    "rel_draw_sd": 0.0099,
+    "diff": -0.145233,
+    "diff_ci": [
+     -0.163218,
+     -0.126733
+    ],
+    "projected_not_ledger": 1.4006,
+    "projected_inside": true,
+    "dev_level_inside_by": 0.2357
+   },
+   "margin": {
+    "diff": -0.007025,
+    "lower_adjusted": -0.01466,
+    "ci95": [
+     -0.01466,
+     0.000477
+    ],
+    "se": 0.003832,
+    "per_draw": [
+     -0.012448,
+     -0.003435,
+     -0.001947,
+     -0.010271
+    ],
+    "sd": 0.10938,
+    "draw_sd": 0.00512,
+    "rho": 0.0
+   },
+   "specific": {
+    "diff": -0.005828,
+    "lower_adjusted": -0.014378,
+    "ci95": [
+     -0.014378,
+     0.003598
+    ],
+    "se": 0.004602,
+    "per_draw": [
+     -0.006805,
+     0.001501,
+     -0.007907,
+     -0.0101
+    ],
+    "sd": 0.14132,
+    "draw_sd": 0.00507,
+    "rho": 0.0
+   },
+   "spotting": {
+    "diff": -0.010239,
+    "lower_adjusted": -0.020716,
+    "ci95": [
+     -0.020716,
+     -0.000525
+    ],
+    "se": 0.005244,
+    "per_draw": [
+     -0.022967,
+     -0.008235,
+     -0.010588,
+     0.000834
+    ],
+    "sd": 0.11349,
+    "draw_sd": 0.00981,
+    "rho": 0.0
+   }
+  },
+  "A2": {
+   "length_vs_base": 1.1026,
+   "identical_to_base": 0.0,
+   "pooled": {
+    "level": 1.3678,
+    "rel": 0.8584,
+    "rel_per_draw": [
+     0.856,
+     0.8592,
+     0.8653,
+     0.8532
+    ],
+    "rel_draw_sd": 0.0052,
+    "diff": -0.225686,
+    "diff_ci": [
+     -0.24164,
+     -0.211878
+    ],
+    "projected_not_ledger": 1.3931,
+    "projected_inside": true,
+    "dev_level_inside_by": 0.1779
+   },
+   "left": {
+    "level": 1.4586,
+    "rel": 0.8738,
+    "rel_per_draw": [
+     0.8748,
+     0.8744,
+     0.875,
+     0.8711
+    ],
+    "rel_draw_sd": 0.0018,
+    "diff": -0.210648,
+    "diff_ci": [
+     -0.223588,
+     -0.199427
+    ],
+    "projected_not_ledger": 1.483,
+    "projected_inside": true,
+    "dev_level_inside_by": 0.1565
+   },
+   "right": {
+    "level": 1.277,
+    "rel": 0.8414,
+    "rel_per_draw": [
+     0.8355,
+     0.8422,
+     0.8543,
+     0.8344
+    ],
+    "rel_draw_sd": 0.0091,
+    "diff": -0.240724,
+    "diff_ci": [
+     -0.262499,
+     -0.219588
+    ],
+    "projected_not_ledger": 1.3032,
+    "projected_inside": true,
+    "dev_level_inside_by": 0.3312
+   },
+   "margin": {
+    "diff": -0.008737,
+    "lower_adjusted": -0.017163,
+    "ci95": [
+     -0.017163,
+     -0.000643
+    ],
+    "se": 0.004279,
+    "per_draw": [
+     -0.012473,
+     -0.007813,
+     -0.003424,
+     -0.011239
+    ],
+    "sd": 0.131,
+    "draw_sd": 0.00405,
+    "rho": 0.005
+   },
+   "specific": {
+    "diff": -0.031268,
+    "lower_adjusted": -0.041209,
+    "ci95": [
+     -0.041209,
+     -0.02104
+    ],
+    "se": 0.00513,
+    "per_draw": [
+     -0.029812,
+     -0.028082,
+     -0.034186,
+     -0.03299
+    ],
+    "sd": 0.1655,
+    "draw_sd": 0.00281,
+    "rho": 0.0
+   },
+   "spotting": {
+    "diff": -0.001731,
+    "lower_adjusted": -0.017221,
+    "ci95": [
+     -0.017221,
+     0.013833
+    ],
+    "se": 0.007892,
+    "per_draw": [
+     -0.021274,
+     -6.8e-05,
+     -0.002446,
+     0.016863
+    ],
+    "sd": 0.13876,
+    "draw_sd": 0.01561,
+    "rho": 0.0
+   }
+  },
+  "FL0": {
+   "length_vs_base": 1.0,
+   "identical_to_base": 0.0,
+   "pooled": {
+    "level": 1.4871,
+    "rel": 0.9333,
+    "rel_per_draw": [
+     0.9359,
+     0.9315,
+     0.9318,
+     0.9338
+    ],
+    "rel_draw_sd": 0.002,
+    "diff": -0.106355,
+    "diff_ci": [
+     -0.112391,
+     -0.100663
+    ],
+    "projected_not_ledger": 1.5147,
+    "projected_inside": true,
+    "dev_level_inside_by": 0.0585
+   },
+   "left": {
+    "level": 1.4565,
+    "rel": 0.8726,
+    "rel_per_draw": [
+     0.8772,
+     0.8706,
+     0.8717,
+     0.8709
+    ],
+    "rel_draw_sd": 0.0031,
+    "diff": -0.21271,
+    "diff_ci": [
+     -0.224782,
+     -0.201326
+    ],
+    "projected_not_ledger": 1.4809,
+    "projected_inside": true,
+    "dev_level_inside_by": 0.1585
+   },
+   "right": {
+    "level": 1.5177,
+    "rel": 1.0,
+    "rel_per_draw": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "rel_draw_sd": 0.0,
+    "diff": 0.0,
+    "diff_ci": [
+     0.0,
+     0.0
+    ],
+    "projected_not_ledger": 1.5489,
+    "projected_inside": true,
+    "dev_level_inside_by": 0.0905
+   },
+   "margin": {
+    "diff": -0.014448,
+    "lower_adjusted": -0.02156,
+    "ci95": [
+     -0.02156,
+     -0.006494
+    ],
+    "se": 0.003849,
+    "per_draw": [
+     -0.021854,
+     -0.013028,
+     -0.005875,
+     -0.017035
+    ],
+    "sd": 0.09656,
+    "draw_sd": 0.00676,
+    "rho": 0.0
+   },
+   "specific": {
+    "diff": -0.002497,
+    "lower_adjusted": -0.010357,
+    "ci95": [
+     -0.010357,
+     0.006049
+    ],
+    "se": 0.00414,
+    "per_draw": [
+     -0.001043,
+     -0.001861,
+     0.001298,
+     -0.008381
+    ],
+    "sd": 0.13045,
+    "draw_sd": 0.00415,
+    "rho": 0.0
+   },
+   "spotting": {
+    "diff": -0.003838,
+    "lower_adjusted": -0.010558,
+    "ci95": [
+     -0.010558,
+     0.003309
+    ],
+    "se": 0.003491,
+    "per_draw": [
+     -0.005126,
+     -0.007751,
+     -8.4e-05,
+     -0.002392
+    ],
+    "sd": 0.11894,
+    "draw_sd": 0.00332,
+    "rho": 0.0
+   }
+  },
+  "FL0.1": {
+   "length_vs_base": 1.0,
+   "identical_to_base": 0.0321,
+   "pooled": {
+    "level": 1.5217,
+    "rel": 0.9549,
+    "rel_per_draw": [
+     0.9552,
+     0.9544,
+     0.9535,
+     0.9565
+    ],
+    "rel_draw_sd": 0.0013,
+    "diff": -0.071819,
+    "diff_ci": [
+     -0.076607,
+     -0.067413
+    ],
+    "projected_not_ledger": 1.5499,
+    "projected_inside": false,
+    "dev_level_inside_by": 0.024
+   },
+   "left": {
+    "level": 1.5256,
+    "rel": 0.914,
+    "rel_per_draw": [
+     0.9142,
+     0.9139,
+     0.9125,
+     0.9152
+    ],
+    "rel_draw_sd": 0.0011,
+    "diff": -0.143638,
+    "diff_ci": [
+     -0.153213,
+     -0.134827
+    ],
+    "projected_not_ledger": 1.5511,
+    "projected_inside": true,
+    "dev_level_inside_by": 0.0894
+   },
+   "right": {
+    "level": 1.5177,
+    "rel": 1.0,
+    "rel_per_draw": [
+     1.0,
+     1.0,
+     1.0,
+     1.0
+    ],
+    "rel_draw_sd": 0.0,
+    "diff": 0.0,
+    "diff_ci": [
+     0.0,
+     0.0
+    ],
+    "projected_not_ledger": 1.5489,
+    "projected_inside": true,
+    "dev_level_inside_by": 0.0905
+   },
+   "margin": {
+    "diff": -0.007687,
+    "lower_adjusted": -0.012933,
+    "ci95": [
+     -0.012933,
+     -0.00178
+    ],
+    "se": 0.00281,
+    "per_draw": [
+     -0.010426,
+     -0.00703,
+     -0.002141,
+     -0.011154
+    ],
+    "sd": 0.07471,
+    "draw_sd": 0.00411,
+    "rho": 0.0
+   },
+   "specific": {
+    "diff": -0.001133,
+    "lower_adjusted": -0.006977,
+    "ci95": [
+     -0.006977,
+     0.004562
+    ],
+    "se": 0.002947,
+    "per_draw": [
+     0.001938,
+     -0.002955,
+     0.001713,
+     -0.005228
+    ],
+    "sd": 0.08884,
+    "draw_sd": 0.00354,
+    "rho": 0.011
+   },
+   "spotting": {
+    "diff": -0.001168,
+    "lower_adjusted": -0.006448,
+    "ci95": [
+     -0.006448,
+     0.004224
+    ],
+    "se": 0.002735,
+    "per_draw": [
+     6.3e-05,
+     -0.004988,
+     0.001266,
+     -0.001012
+    ],
+    "sd": 0.09067,
+    "draw_sd": 0.00271,
+    "rho": 0.0
+   }
+  },
+  "A1+FL0": {
+   "length_vs_base": 1.0,
+   "identical_to_base": 0.0,
+   "pooled": {
+    "level": 1.4085,
+    "rel": 0.8839,
+    "rel_per_draw": [
+     0.8834,
+     0.8835,
+     0.8896,
+     0.8792
+    ],
+    "rel_draw_sd": 0.0043,
+    "diff": -0.185023,
+    "diff_ci": [
+     -0.197233,
+     -0.173483
+    ],
+    "projected_not_ledger": 1.4346,
+    "projected_inside": true,
+    "dev_level_inside_by": 0.1372
+   },
+   "left": {
+    "level": 1.4444,
+    "rel": 0.8653,
+    "rel_per_draw": [
+     0.8707,
+     0.8639,
+     0.8646,
+     0.8622
+    ],
+    "rel_draw_sd": 0.0037,
+    "diff": -0.224814,
+    "diff_ci": [
+     -0.237915,
+     -0.212508
+    ],
+    "projected_not_ledger": 1.4686,
+    "projected_inside": true,
+    "dev_level_inside_by": 0.1706
+   },
+   "right": {
+    "level": 1.3725,
+    "rel": 0.9043,
+    "rel_per_draw": [
+     0.8974,
+     0.9055,
+     0.9181,
+     0.8971
+    ],
+    "rel_draw_sd": 0.0099,
+    "diff": -0.145233,
+    "diff_ci": [
+     -0.163218,
+     -0.126733
+    ],
+    "projected_not_ledger": 1.4006,
+    "projected_inside": true,
+    "dev_level_inside_by": 0.2357
+   },
+   "margin": {
+    "diff": -0.012718,
+    "lower_adjusted": -0.022861,
+    "ci95": [
+     -0.022861,
+     -0.002326
+    ],
+    "se": 0.005238,
+    "per_draw": [
+     -0.023277,
+     -0.009239,
+     -0.002613,
+     -0.015743
+    ],
+    "sd": 0.12976,
+    "draw_sd": 0.00885,
+    "rho": 0.0
+   },
+   "specific": {
+    "diff": -0.007219,
+    "lower_adjusted": -0.017051,
+    "ci95": [
+     -0.017051,
+     0.003371
+    ],
+    "se": 0.005194,
+    "per_draw": [
+     -0.01171,
+     -0.003535,
+     -0.002323,
+     -0.01131
+    ],
+    "sd": 0.16751,
+    "draw_sd": 0.00498,
+    "rho": 0.0
+   },
+   "spotting": {
+    "diff": -0.012012,
+    "lower_adjusted": -0.022948,
+    "ci95": [
+     -0.022948,
+     -0.001352
+    ],
+    "se": 0.005358,
+    "per_draw": [
+     -0.02179,
+     -0.017949,
+     -0.003927,
+     -0.004379
+    ],
+    "sd": 0.13462,
+    "draw_sd": 0.00921,
+    "rho": 0.0
+   }
+  },
+  "A1+JD2.5": {
+   "length_vs_base": 1.0275,
+   "identical_to_base": 0.0358,
+   "pooled": {
+    "level": 1.4204,
+    "rel": 0.8914,
+    "rel_per_draw": [
+     0.8908,
+     0.8918,
+     0.9006,
+     0.8827
+    ],
+    "rel_draw_sd": 0.0073,
+    "diff": -0.173109,
+    "diff_ci": [
+     -0.190061,
+     -0.157595
+    ],
+    "projected_not_ledger": 1.4467,
+    "projected_inside": true,
+    "dev_level_inside_by": 0.1253
+   },
+   "left": {
+    "level": 1.5129,
+    "rel": 0.9063,
+    "rel_per_draw": [
+     0.9093,
+     0.9065,
+     0.9096,
+     0.9001
+    ],
+    "rel_draw_sd": 0.0044,
+    "diff": -0.156359,
+    "diff_ci": [
+     -0.16992,
+     -0.144284
+    ],
+    "projected_not_ledger": 1.5382,
+    "projected_inside": true,
+    "dev_level_inside_by": 0.1022
+   },
+   "right": {
+    "level": 1.3279,
+    "rel": 0.8749,
+    "rel_per_draw": [
+     0.8706,
+     0.8753,
+     0.8903,
+     0.8644
+    ],
+    "rel_draw_sd": 0.011,
+    "diff": -0.189858,
+    "diff_ci": [
+     -0.213094,
+     -0.167936
+    ],
+    "projected_not_ledger": 1.3551,
+    "projected_inside": true,
+    "dev_level_inside_by": 0.2803
+   },
+   "margin": {
+    "diff": -0.008534,
+    "lower_adjusted": -0.017734,
+    "ci95": [
+     -0.017734,
+     0.000398
+    ],
+    "se": 0.004547,
+    "per_draw": [
+     -0.015707,
+     -0.002873,
+     -0.004275,
+     -0.011278
+    ],
+    "sd": 0.12285,
+    "draw_sd": 0.00603,
+    "rho": 0.028
+   },
+   "specific": {
+    "diff": -0.012453,
+    "lower_adjusted": -0.022912,
+    "ci95": [
+     -0.022912,
+     -0.001423
+    ],
+    "se": 0.005417,
+    "per_draw": [
+     -0.016648,
+     -0.00485,
+     -0.0115,
+     -0.016814
+    ],
+    "sd": 0.15821,
+    "draw_sd": 0.00564,
+    "rho": 0.012
+   },
+   "spotting": {
+    "diff": -0.010173,
+    "lower_adjusted": -0.020458,
+    "ci95": [
+     -0.020458,
+     -0.001052
+    ],
+    "se": 0.004908,
+    "per_draw": [
+     -0.021909,
+     -0.008908,
+     -0.006883,
+     -0.002989
+    ],
+    "sd": 0.12303,
+    "draw_sd": 0.0082,
+    "rho": 0.0
+   }
+  }
+ },
+ "base_level": {
+  "pooled": 1.5935,
+  "left": 1.6693,
+  "right": 1.5177
+ },
+ "base_level_note": "RC0 v5 on these 600 captions; the v5 ledger's level (1.623 / 1.697 / 1.549) is R+P+L on all 2,216 captions of the same set at 32 draws"
+}
