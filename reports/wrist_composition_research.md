@@ -302,6 +302,9 @@ the declared bars (margin and specific −0.015, spotting −0.02).
 > the stage-B verdict, falling back to v5), and the R2 dry run (`reports/wrist_freeze_dry_run.json`, counts only: dev 927 captions in 48
 > episodes, 1,854 reads per draw, 116 extra entries; test 2,000 + 450, 8,399 reads per draw, 290 extra entries, stage B's store closed
 > until stage A's go). Where this section and the rule differ, the rule holds.
+> After the second review (`reports/wrist_freeze_review.md`): stage B reads **15 draws (201–215)**, three per pod, with no smoke-rate
+> fallback; at 15 draws the margin guard passes with 0.97 / 0.75 / 0.51 and adoption is about 0.97 / 0.64 / 0.32 at a within-episode share
+> of 0 / 0.2 / 0.5; stage B costs 91–119 L40S-h plus the reference.
 
 **Status: DRAFT. Not declared, no time stamp, nothing launched, no DM70 sentence, state or report opened.** Declaring needs: the
 pod job (not written yet) built on the code below; an independent review of this rule and that code, and its fixes; **both stages

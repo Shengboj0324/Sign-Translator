@@ -1,5 +1,4 @@
 {
- "commit": "pending-declaring-commit",
  "files": {
   "scripts/round15_stage2.py": "7d38e8affcdc809853558b7af90116f90e171f69c65e9082f36816860eb28b9f",
   "scripts/round20_lib.py": "85e478f6bfab50055cd646e92d53577f6a8a460f399e755c34648389c7894d88",

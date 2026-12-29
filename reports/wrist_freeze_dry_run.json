@@ -1,6 +1,6 @@
 {
  "kind": "wrist-freeze-read-dry-run",
- "note": "counts only, read-only, no instrument; run 2026-12-29 on R2 (stage B's store gate closed: its sets read raw for counts)",
+ "note": "counts only, read-only, no instrument; rerun 2026-12-29 after review e800fda (stage B pinned to 15 draws); stage B's store gate closed: its sets read raw for counts",
  "stage_a": {
   "base": {
    "candidate_v4_sha256": "26539f4c7313dd884a51cdfa1827fa1a6d3466a38b7894e5cc3f20df31346b6b",
@@ -100,21 +100,21 @@
   },
   "cost": {
    "busiest_pod_hours": [
-    23.8,
-    31.3
+    18.0,
+    23.6
    ],
    "dollars": [
-    105,
-    138
+    99,
+    129
    ],
-   "draws": 16,
+   "draws": 15,
    "hours_per_draw": [
     5.8,
     7.67
    ],
    "l40s_hours": [
-    96.5,
-    126.3
+    90.7,
+    118.7
    ],
    "note": "stage B adds the baseline's one-time reference (2.5-3.6 h) on a freed pod"
   },
@@ -150,7 +150,7 @@
   "signs_per_caption": 5.157,
   "stage": "B",
   "stage_b_gate": "closed: the test set is refused until stage A's stored verdict says go",
-  "stored_caches_complete": 16,
+  "stored_caches_complete": 15,
   "timing_misses": 0
  }
 }

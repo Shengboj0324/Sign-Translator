@@ -5,8 +5,8 @@ Two stages, declared together:
 - **Stage A** (``--stage A``): ``dm70-fresh-v1-dev`` (927 captions, 48 episodes), draws 221-228; forms R+P+L (RC0 v5) and FL0.1; a
   mechanical go / no-go on point estimates. Nothing is adopted.
 - **Stage B** (``--stage B``): ``dm70-fresh-v1-test`` (2,000 captions, 230 episodes) and the FLEURS stratum, the held fresh baseline
-  (``scripts/fresh_baseline_read.py``) embedded: R+P, R+P+L, official, FL0.1 on the baseline's draws 201-216 (201-215 when the smoke's
-  measured rate says the busiest pod would pass its budget: ``draws-decision``), the one-time real and blank reference, the baseline's
+  (``scripts/fresh_baseline_read.py``) embedded: R+P, R+P+L, official, FL0.1 on draws 201-215 (15 of the baseline's 16: three per pod,
+  so every pod stays inside its 30 h budget; the margin's SE is held by the episodes, not the draws), the one-time real and blank reference, the baseline's
   report-only section; the decision FL0.1 against R+P+L. **Refused until stage A's stored verdict says go**: before that its store
   opens no key of the fresh sets.
 
@@ -19,7 +19,6 @@ exactly where the freeze holds a frame (review B2).
     python scripts/wrist_freeze_read.py --stage A|B dry-run                         real R2, read-only, counts only: no instrument
     python scripts/wrist_freeze_read.py --stage A|B inputs | entries | plan | preflight | start | run-draw | control | smoke-check |
         upload | recover-draw | others | upload-log | exists | index-sha | extra-prefix        the engine's steps, on this stage
-    python scripts/wrist_freeze_read.py --stage B draws-decision --smoke-shard F --seconds S       once, from a smoke's run-draw
     python scripts/wrist_freeze_read.py --stage B stage-a-go                        exit 0 only if stage A's stored verdict says go
     python scripts/wrist_freeze_read.py --stage B reference-start | run-reference   the baseline's one-time reference
     python scripts/wrist_freeze_read.py --stage A|B verdict --declared-sha SHA --output-file W/verdict/verdict.json
@@ -73,12 +72,9 @@ SETS_OF = {"A": {"natural": (F.FINAL_SETS["dm70-fresh-v1-dev"][0], F.FINAL_SETS[
 STRATA_OF = {"A": ("natural",), "B": FB.STRATA}
 # ---- draws and pods ----------------------------------------------------------------------------------------------------------
 DRAWS_A = SG.STAGE_A_DRAWS                              # 221-228
-DRAWS_B = SG.STAGE_B_DRAWS                              # 201-216, the held baseline's
-FALLBACK_DRAWS_B = DRAWS_B[:15]                         # 201-215
+DRAWS_B = SG.STAGE_B_DRAWS                              # 201-215: 15 of the held baseline's 16 (3 per pod)
 SMOKE_DRAW = {"A": DRAWS_A[0], "B": DRAWS_B[0]}
 PODS_N = 5
-BUDGET_HOURS = 30.
-FALLBACK_ABOVE_HOURS = 29.5                             # the smoke's projection of the busiest pod above this: 15 draws
 #: stage B per draw, from the dry run (text only, committed): reads (the baseline's 5,949 and FL0.1 on every caption) and the extra cache
 STAGE_B_READS_PER_DRAW = 5949 + 2450
 STAGE_B_EXTRA_ENTRIES = 290
@@ -93,11 +89,9 @@ AIM_SIDES = ("pooled", "left")
 BOOT = FB.BOOT
 ALPHA = FB.ALPHA
 STAGE_A_VERDICT_KEY = f"{PREFIXES['A']}/verdict.json"
-DRAWS_DECISION_KEY = f"{PREFIXES['B']}/inputs/draws.json"
 
 STAGE: str | None = None
 _STAGE_A_GO = False
-_DRAWS_B_DECIDED: tuple | None = None
 _FB_ALLOWED = FB.allowed
 _FB_TIMING_RECORD = FB.timing_record
 _FB_CHECK_TIMING = FB.check_timing
@@ -126,10 +120,15 @@ def rule_sha256() -> str:
 
 
 def check_declared(sha: str | None, *, rule: Path | None = None) -> str:
+    """The declared rule's SHA-256, or refuse: the file passes ``tok_rt_read.check_declared`` (no draft or not-yet-declared marker in its
+    first 4,000 bytes, SHA-256 ``sha``) AND carries its ``Declared YYYY-MM-DD HH:MM UTC`` line there (review B1)."""
     import tok_rt_read as T
     if not sha:
         raise SystemExit("no declared rule: set WF_DECLARED to the SHA-256 of reports/wrist_freeze_rule.md")
-    return T.check_declared(sha, rule=rule or RULE)
+    digest = T.check_declared(sha, rule=rule or RULE)
+    if declared_time(rule) is None:
+        raise SystemExit(f"{rule or RULE} has no 'Declared YYYY-MM-DD HH:MM UTC' line in its first 4,000 bytes: the rule is not declared")
+    return digest
 
 
 def declared_time(rule: Path | None = None) -> str | None:
@@ -161,26 +160,20 @@ def stage_a_verdict_go(raw: bytes | None, *, declared: str | None = None, digest
     return True, "stage A says go"
 
 
-def draws_b() -> tuple:
-    return _DRAWS_B_DECIDED if _DRAWS_B_DECIDED is not None else DRAWS_B
-
-
 def configure(stage: str, inner=None) -> None:
-    """Set the stage. Stage B reads, from the raw store, stage A's verdict (its fresh-set keys open only if it says go) and the stored
-    draws decision (16 draws until one is stored)."""
-    global STAGE, _STAGE_A_GO, _DRAWS_B_DECIDED
+    """Set the stage. Stage B reads stage A's verdict from the raw store: its fresh-set keys open only if that verdict says go under
+    this rule file and this code (review N1)."""
+    global STAGE, _STAGE_A_GO
     if stage not in STAGES:
         raise SystemExit(f"--stage must be one of {STAGES}")
-    STAGE, _STAGE_A_GO, _DRAWS_B_DECIDED = stage, False, None
+    STAGE, _STAGE_A_GO = stage, False
     if stage == "B" and inner is not None:
         raw = inner.get(STAGE_A_VERDICT_KEY) if inner.exists(STAGE_A_VERDICT_KEY) else None
-        _STAGE_A_GO = stage_a_verdict_go(raw)[0]
-        if inner.exists(DRAWS_DECISION_KEY):
-            _DRAWS_B_DECIDED = tuple(json.loads(inner.get(DRAWS_DECISION_KEY))["draws"])
+        _STAGE_A_GO = stage_a_verdict_go(raw, declared=rule_sha256(), digest=code_digest())[0]
 
 
 def stage_draws() -> tuple:
-    return DRAWS_A if STAGE == "A" else draws_b()
+    return DRAWS_A if STAGE == "A" else DRAWS_B
 
 
 def allowed(key: str, names: frozenset | None = None, mode: str = "read") -> bool:
@@ -313,13 +306,9 @@ def control_rows(shard: dict, plan: dict, entries: dict, *, draw: int, smoke: bo
 
 
 def make_plan(store, *, smoke: bool = False) -> dict:
-    """The engine's plan, with the stage, the variant and (stage B) the stored draws decision; stage B's declared plan refuses until the
-    draws decision is stored."""
-    if STAGE == "B" and not smoke and _DRAWS_B_DECIDED is None:
-        raise SystemExit(f"{DRAWS_DECISION_KEY} is not stored: run draws-decision from a smoke first")
+    """The engine's plan, with the stage and the variant."""
     plan = _MPR_MAKE_PLAN(store, smoke=smoke)
-    return dict(plan, stage=STAGE, variant=VARIANT, probe=PROBE,
-                draws_decision=None if (smoke or STAGE == "A") else dict(key=DRAWS_DECISION_KEY, draws=list(draws_b())))
+    return dict(plan, stage=STAGE, variant=VARIANT, probe=PROBE)
 
 
 # ---- the rebinding -------------------------------------------------------------------------------------------------------------
@@ -381,45 +370,6 @@ def run_stage_a_go(args) -> int:
     return 0 if ok else 1
 
 
-def smoke_reads(shard: dict) -> int:
-    """The form reads a smoke draw made (every read form of every caption; a copy is not a read)."""
-    return sum(1 for r in shard["rows"] for x in r["forms"].values() if x.get("copied_from") is None)
-
-
-def draws_decision(seconds: float, reads: int) -> dict:
-    """The 15-draw fallback, from a smoke's measured rate alone: the busiest pod's hours at 16 draws (4 on pod 0) = 4 x (the stage's
-    reads per draw x seconds per read + its extra cache) + a smoke; above ``FALLBACK_ABOVE_HOURS``: draws 201-215 (3 per pod)."""
-    if reads <= 0 or seconds <= 0:
-        raise SystemExit("a smoke with no read or no time decides nothing")
-    per_read = seconds / reads
-    cache_h = STAGE_B_EXTRA_ENTRIES * CACHE_N / CACHE_SAMPLES_PER_HOUR
-    per_draw = STAGE_B_READS_PER_DRAW * per_read / 3600 + cache_h
-    busiest = max(len(DRAWS_B[p::PODS_N]) for p in range(PODS_N))
-    projected = busiest * per_draw + SMOKE_HOURS
-    draws = list(DRAWS_B) if projected <= FALLBACK_ABOVE_HOURS else list(FALLBACK_DRAWS_B)
-    return dict(kind=f"{PROBE}-draws-decision", seconds_per_read=round(per_read, 4), smoke_seconds=round(seconds, 1), smoke_reads=reads,
-                hours_per_draw=round(per_draw, 3), busiest_pod_draws_at_16=busiest, projected_busiest_hours_at_16=round(projected, 2),
-                limit_hours=FALLBACK_ABOVE_HOURS, draws=draws)
-
-
-def run_draws_decision(args) -> int:
-    """Stage B, once (write-once): the draws decision from one smoke's ``run-draw`` (its shard and wall seconds)."""
-    from tok_probes import environment
-    if STAGE != "B":
-        raise SystemExit("the draws decision is stage B's")
-    store = FB.open_store(args.store)
-    if store.exists(DRAWS_DECISION_KEY):
-        print(json.dumps(dict(draws_decision="stands")), flush=True)
-        return 0
-    shard = json.loads(Path(args.smoke_shard).read_text())
-    if not shard.get("smoke") or shard.get("draw") != SMOKE_DRAW["B"]:
-        raise SystemExit("the decision reads a stage-B smoke's draw only")
-    body = dict(draws_decision(float(args.seconds), smoke_reads(shard)), code_digest=code_digest(), environment=environment())
-    store.put(DRAWS_DECISION_KEY, json.dumps(body, indent=1, sort_keys=True).encode())
-    print(json.dumps(dict(draws=len(body["draws"]))), flush=True)       # counts only
-    return 0
-
-
 def _diff(shards, f, field, idx, rs):
     return M.twoway(FB.matrix(shards, None, f, field, idx) - FB.matrix(shards, None, V5, field, idx), rs, level=ALPHA)
 
@@ -468,6 +418,8 @@ def verdict(plan: dict, shards: dict, controls: dict, records: list[dict], *, de
     only) beside it."""
     draws = stage_draws()
     present = _refusals(shards, controls, declared)
+    if declared_time() is None:
+        raise SystemExit("the rule carries no declaration line: no verdict (review B1)")
     out = dict(kind=f"{PROBE}-stage-{STAGE.lower()}-verdict", stage=STAGE, forms=list(FORMS_OF[STAGE]), decision=list(DECISION), draws=list(draws),
                draws_read=present, sentences=len(records), code_digest=code_digest(), plan_sha256=plan.get("_sha256"),
                base_timing=plan.get("base_timing"), declared_rule_sha256=declared, declared_utc=declared_time(),
@@ -477,7 +429,6 @@ def verdict(plan: dict, shards: dict, controls: dict, records: list[dict], *, de
         if not ok:
             raise SystemExit(f"stage B has no verdict: {why}")
         out["stage_a"] = dict(key=STAGE_A_VERDICT_KEY, sha256=hashlib.sha256(stage_a_raw).hexdigest())
-        out["draws_decision"] = plan.get("draws_decision")
     void = MPR.void_reasons(plan, {k: shards[k] for k in present}, controls, records)
     missing = [k for k in draws if k not in present]
     if void:
@@ -626,7 +577,7 @@ ENGINE_COMMANDS = {"entries": "run_entries", "plan": "run_plan", "preflight": "r
                    "control": "run_control", "smoke-check": "run_smoke_check", "upload": "run_upload", "recover-draw": "run_recover_draw",
                    "others": "run_others", "upload-log": "run_upload_log", "exists": "run_exists", "index-sha": "run_index_sha",
                    "extra-prefix": "run_extra_prefix"}
-OWN = {"inputs": run_inputs, "dry-run": run_dry_run, "verdict": run_verdict, "stage-a-go": run_stage_a_go, "draws-decision": run_draws_decision}
+OWN = {"inputs": run_inputs, "dry-run": run_dry_run, "verdict": run_verdict, "stage-a-go": run_stage_a_go}
 REFERENCE_COMMANDS = {"reference-start": "run_reference_start", "run-reference": "run_reference"}
 
 
@@ -634,7 +585,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = FB.build_parser()
     p.description = __doc__.split("\n\n")[0]
     sub = next(a for a in p._actions if isinstance(a, argparse._SubParsersAction))
-    for name in ("verdict", "stage-a-go", "draws-decision"):        # the engine's own verdict is not this read's
+    for name in ("verdict", "stage-a-go"):                          # the engine's own verdict is not this read's
         sub.choices.pop(name, None)
     v = sub.add_parser("verdict")
     v.add_argument("--declared-sha", required=True)
@@ -642,10 +593,7 @@ def build_parser() -> argparse.ArgumentParser:
     v.add_argument("--bootstrap", type=int, default=BOOT)
     g = sub.add_parser("stage-a-go")
     g.add_argument("--declared-sha")
-    d = sub.add_parser("draws-decision")
-    d.add_argument("--smoke-shard", required=True)
-    d.add_argument("--seconds", type=float, required=True)
-    for q in (v, g, d):
+    for q in (v, g):
         q.add_argument("--store", default="r2")
     return p
 

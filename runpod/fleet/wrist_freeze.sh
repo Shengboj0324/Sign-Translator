@@ -7,8 +7,7 @@
 #   WF_STAGE=A WF_PHASE=draws WF_POD=<0-4> WF_DECLARED=<sha256> bash ...                           stage A: smoke, then this pod's draws
 #   WF_STAGE=A WF_PHASE=verdict WF_DECLARED=<sha256> bash ...                                      stage A's go / no-go (CPU)
 #   WF_STAGE=B WF_PHASE=draws WF_POD=<0-4> WF_DECLARED=<sha256> bash ...                           stage B (refused until stage A says go):
-#                                                                                                  smoke, the draws decision (once, from the
-#                                                                                                  smoke alone), then this pod's draws
+#                                                                                                  smoke, then this pod's 3 draws (201-215)
 #   WF_STAGE=B WF_PHASE=reference WF_DECLARED=<sha256> bash ...                                    the baseline's one-time real and blank
 #   WF_STAGE=B WF_PHASE=verdict WF_DECLARED=<sha256> bash ...                                      stage B's verdict (CPU), verdict.json last
 #   RERUN_CAUSE / ABANDONED_RUNS / RECOVER_DRAWS                                                     as the fresh baseline's job
@@ -39,7 +38,7 @@ BUDGET_SECONDS=${BUDGET_SECONDS:-108000}
 STEP_TIMEOUT=${STEP_TIMEOUT:-1800}
 CHECK_TIMEOUT=${CHECK_TIMEOUT:-3600}
 CACHE_TIMEOUT=${CACHE_TIMEOUT:-10800}
-RUN_TIMEOUT=${RUN_TIMEOUT:-21600}
+if [ "$STAGE" = B ]; then RUN_TIMEOUT=${RUN_TIMEOUT:-36000}; else RUN_TIMEOUT=${RUN_TIMEOUT:-21600}; fi   # stage B: 8,399 reads a draw
 REFERENCE_TIMEOUT=${REFERENCE_TIMEOUT:-21600}
 CONTROL_TIMEOUT=${CONTROL_TIMEOUT:-900}
 UPLOAD_TIMEOUT=${UPLOAD_TIMEOUT:-1200}
@@ -222,27 +221,12 @@ code=$?
 run entries --smoke --output-file "$SMOKE_OUT/entries.json" --extra-file "$SMOKE_OUT/extra.json" || { alert "smoke entries failed"; done_ 2; }
 run plan --smoke --output-file "$SMOKE_OUT/plan.json" || { alert "smoke plan failed (the stored caches of draw 201 pinned and complete?)"; done_ 2; }
 cache $SMOKE_DRAW "$D/smoke/cache-$RUN" "$SMOKE_OUT/extra.json" 4 4 || { alert "smoke cache failed"; done_ 2; }
-SMOKE_T0=$(date +%s)
 read_draw $SMOKE_DRAW "$SMOKE_OUT/draw$SMOKE_DRAW" "$SMOKE_OUT/plan.json" "$SMOKE_OUT/entries.json" "$D/smoke/cache-$RUN" --smoke || { alert "smoke failed"; done_ 2; }
-SMOKE_SECONDS=$(( $(date +%s) - SMOKE_T0 ))
 run_in "$UPLOAD_TIMEOUT" upload --out-dir "$SMOKE_OUT" --prefix "$D/smoke/$RUN" || { alert "smoke upload failed"; done_ 2; }
 if [ "${SMOKE:-0}" = 1 ]; then
   step echo "SMOKE done"
   done_ 0
 fi
-if [ "$STAGE" = B ]; then      # the 15-draw fallback, decided once (write-once), by pod 0 from its own smoke's rate alone, before any draw
-  if [ "$POD" = 0 ]; then
-    run draws-decision --smoke-shard "$SMOKE_OUT/draw$SMOKE_DRAW/run-draw$SMOKE_DRAW.json" --seconds "$SMOKE_SECONDS" \
-      || { alert "the draws decision failed"; done_ 1; }
-  else                         # every other pod waits for pod 0's stored decision (its pods and draws depend on it)
-    waited=0
-    until stored "$D/inputs/draws.json"; do
-      [ "$waited" -lt "${DECISION_WAIT:-7200}" ] || { alert "no draws decision from pod 0 after $waited s"; done_ 1; }
-      sleep 60; waited=$(( waited + 60 ))
-    done
-  fi
-fi
-
 # ---- the declared read -----------------------------------------------------------------------------------------------------------
 [ -n "${WF_DECLARED:-}" ] || { alert "WF_DECLARED is not set: no declared read without the declared rule's SHA-256"; done_ 1; }
 E=$W/inputs-$RUN

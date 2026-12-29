@@ -1,11 +1,11 @@
 # Left-margin freeze read: rule (two stages)
 
-**Status: written for independent review; no declaration line yet.** Nothing has launched, and no instrument has read any sentence,
-state or clip of the fresh sets. Declaring needs: an independent review of this text and of the code, and its fixes; one commit that
-adds the declaration line (`Declared YYYY-MM-DD HH:MM UTC`, the time read from `date -u`) at the top of this file for **both stages
-together**; that commit's SHA-256 of this file given to every job as `WF_DECLARED`; a bundle frozen at that commit (`make_bundle_at.sh`,
-launched with `BUNDLE=`, never `POD=`, `GPU_STRICT=1`). The jobs refuse a declared read unless this file's first 4,000 bytes carry no
-review marker and its SHA-256 is `WF_DECLARED` (`wrist_freeze_read.check_declared`).
+**Status: NOT YET DECLARED.** Nothing has launched, and no instrument has read any sentence, state or clip of the fresh sets. Declaring
+needs: the independent reviews of this text and of the code, and their fixes; one commit that replaces this status line with the
+declaration line (`Declared YYYY-MM-DD HH:MM UTC`, the time read from `date -u`) for **both stages together**; that commit's SHA-256 of
+this file given to every job as `WF_DECLARED`; a bundle frozen at that commit (`make_bundle_at.sh`, launched with `BUNDLE=`, never `POD=`,
+`GPU_STRICT=1`). The jobs refuse a declared read unless this file's first 4,000 bytes carry no not-declared marker **and do carry the
+declaration line**, and its SHA-256 is `WF_DECLARED` (`wrist_freeze_read.check_declared`); the verdicts refuse a rule without the line.
 
 Eval only: nothing trains. Code: `scripts/wrist_freeze_read.py` (the read, both stages), `runpod/fleet/wrist_freeze.sh` (the job),
 `scripts/wrist_comp/engine.py` (the variant engine), `scripts/wrist_comp/stage_guard.py` (the two-stage store guard),
@@ -48,18 +48,20 @@ other channel are R+P+L's. The finger filter follows, as on R+P+L.
 | Stage | Set | Captions | Clusters | Draws | Pods |
 |---|---|---:|---:|---|---|
 | A | `dm70-fresh-v1-dev` `40af85a6…` | 927 | 48 episodes | 221–228 (8) | 2, 2, 2, 1, 1 |
-| B | `dm70-fresh-v1-test` `e637ff87…` (+ FLEURS `95f3e82b…`, report only) | 2,000 (+450) | 230 episodes | 201–216 (16), or 201–215 by the draws decision | 4, 3, 3, 3, 3 (or 3 each) |
+| B | `dm70-fresh-v1-test` `e637ff87…` (+ FLEURS `95f3e82b…`, report only) | 2,000 (+450) | 230 episodes | 201–215 (15) | 3 each |
 
 - **Stage A's store** (`stage_guard`, mode A) opens the dev set and its clips' states and reports, never the test set or FLEURS.
 - **Stage B's store** is the baseline's guard (the dev set refused) and **opens no key of the fresh-set prefix until stage A's stored
   verdict says go** (`wrist_freeze_read.configure`, `allowed`). Stage B's job also runs `stage-a-go` under `WF_DECLARED` first and stops
   (status 4) otherwise, and its verdict refuses unless stage A's verdict is go under the same rule and code.
 - **Draws:** stage A's 221–228 hold stored stacked and timed caches; each stage builds an extra cache of the entries those lack, with
-  the official recipe. They are disjoint from stage B's 201–216 (the baseline's) and from the development reads' 217–220.
-- **The 15-draw fallback** (`draws-decision`): pod 0 of stage B, after its smoke (How2Sign c02 train captions, draw 201's caches; no
-  fresh sentence), divides the smoke draw's wall seconds by its reads and projects the busiest pod at 16 draws: 4 × (8,399 reads ×
-  seconds per read + 290 extra entries × 16 / 2,892 per hour) + 0.6 h. Above **29.5 h** the read uses draws 201–215 (3 per pod). The
-  decision is stored once (`stage-b/inputs/draws.json`) before any declared draw; every other pod waits for it; the plan names it.
+  the official recipe. They are disjoint from stage B's 201–215 and from the development reads' 217–220.
+- **Stage B reads 15 of the held baseline's 16 draws (201–215), fixed now (review N2).** At 16 draws pod 0 would hold 4 and run
+  23.8–31.3 h, past the 30 h per-pod budget at the slow end of the measured rate; at 15 every pod holds 3 (18.0–23.6 h). The margin's
+  standard error is held by the 230 episodes, not the draws (section 7). This departs from the baseline rule's 16 draws; its report-only
+  section is computed on the same 15. No pod waits on another and nothing depends on a smoke's timing.
+- **Timeouts:** stage B's `run-draw` gets 36,000 s by default (8,399 reads at up to 2.6 s each plus loading), stage A's 21,600 s; every
+  step is also capped by the pod's 30 h budget.
 
 ## 4. Instruments and measures
 
@@ -97,9 +99,10 @@ On the 2,000 natural captions, FL0.1 − R+P+L:
 
 ## 7. Power (from `reports/wrist_composition_research.md` §5.5)
 
-The baseline's planning model and two-way bootstrap on DM70 test's 230 episodes, with FL0.1's second-development figures: the margin
-guard passes with 0.98 / 0.78 / 0.49 at a within-episode share of 0 / 0.2 / 0.5, the other guards at 0.92 or more; adoption through
-both stages about 0.97 / 0.67 / 0.32. The development data put the share near 0. The margin guard is the limit, and no feasible size
+The baseline's planning model and two-way bootstrap on DM70 test's 230 episodes and **15 draws**, with FL0.1's second-development
+figures (`reports/wrist_composition/power_FL0.1_15draws.json`): the margin guard passes with 0.97 / 0.75 / 0.51 at a within-episode share
+of 0 / 0.2 / 0.5 (SE 0.0020 / 0.0028 / 0.0038, the same as at 16 draws), the other guards at 0.89 or more; adoption through both stages
+about 0.97 / 0.64 / 0.32. The development data put the share near 0. The margin guard is the limit, and no feasible size
 moves it.
 
 ## 8. Compute (the baseline's measured rates: 1.8–2.6 s per caption-form read, 2,892 cache samples per L40S-hour)
@@ -107,16 +110,15 @@ moves it.
 | Stage | Per draw (dry run, `reports/wrist_freeze_dry_run.json`) | Total | Cost at $1.09/h |
 |---|---|---|---|
 | A (8 draws) | 1,854 reads (R+P+L and FL0.1 on 927 captions) + a 116-entry extra cache: 1.6–2.0 h | 16–19 h with smokes; busiest pod 3.7–4.6 h | about $18–21 |
-| B (16 draws) | 8,399 reads (the baseline's 5,949 and FL0.1 on 2,450) + a 290-entry extra cache: 5.8–7.7 h | 97–126 h with smokes, plus the reference 2.5–3.6 h | about $108–142 |
+| B (15 draws) | 8,399 reads (the baseline's 5,949 and FL0.1 on 2,450) + a 290-entry extra cache: 5.8–7.7 h | 91–119 h with smokes, plus the reference 2.5–3.6 h | about $102–134 |
 
-Five L40S at $5.45/h, under the $6/h cap; stage B's busiest pod at 16 draws is 23.8–31.3 h, hence the 15-draw fallback (section 3).
+Five L40S at $5.45/h, under the $6/h cap; stage B's busiest pod (3 draws) runs 18.0–23.6 h, inside the 30 h budget.
 
 ## 9. Launch (after the declaration only, no other project pod running)
 
 ```
 bash make_bundle_at.sh <c> code-wf-<c>.tgz
 # stage A
-BUNDLE=code-wf-<c>.tgz GPU_STRICT=1 GPU="NVIDIA L40S" DISK=150 DCS="SECURE:" bash run_job_pod.sh wfa-smoke "WF_STAGE=A WF_PHASE=draws WF_POD=0 SMOKE=1 bash runpod/fleet/wrist_freeze.sh"
 for p in 0 1 2 3 4; do
   BUNDLE=code-wf-<c>.tgz GPU_STRICT=1 GPU="NVIDIA L40S" DISK=150 DCS="SECURE:" bash run_job_pod.sh wfa-p$p "WF_STAGE=A WF_PHASE=draws WF_POD=$p WF_DECLARED=<sha256> bash runpod/fleet/wrist_freeze.sh" &
 done; wait
@@ -125,7 +127,7 @@ BUNDLE=code-wf-<c>.tgz CPU=8 DISK=50 bash run_job_pod.sh wfa-verdict "WF_STAGE=A
 BUNDLE=code-wf-<c>.tgz GPU_STRICT=1 GPU="NVIDIA L40S" DISK=150 DCS="SECURE:" bash run_job_pod.sh wfb-p0 "WF_STAGE=B WF_PHASE=draws WF_POD=0 WF_DECLARED=<sha256> bash runpod/fleet/wrist_freeze.sh" &
 for p in 1 2 3 4; do
   BUNDLE=code-wf-<c>.tgz GPU_STRICT=1 GPU="NVIDIA L40S" DISK=150 DCS="SECURE:" bash run_job_pod.sh wfb-p$p "WF_STAGE=B WF_PHASE=draws WF_POD=$p WF_DECLARED=<sha256> bash runpod/fleet/wrist_freeze.sh" &
-done; wait   # the reference starts on the first pod freed (five pods at most)
+done; wait   # the reference starts only after all five draw pods have ended (five pods at most, $5.45/h); every pod runs its own smoke first
 BUNDLE=code-wf-<c>.tgz GPU_STRICT=1 GPU="NVIDIA L40S" DISK=150 DCS="SECURE:" bash run_job_pod.sh wfb-ref "WF_STAGE=B WF_PHASE=reference WF_DECLARED=<sha256> bash runpod/fleet/wrist_freeze.sh"
 BUNDLE=code-wf-<c>.tgz CPU=8 DISK=50 bash run_job_pod.sh wfb-verdict "WF_STAGE=B WF_PHASE=verdict WF_DECLARED=<sha256> bash runpod/fleet/wrist_freeze.sh"
 ```

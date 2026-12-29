@@ -30,10 +30,15 @@ DEV_TEXTS = ["We eat rice.", "She said we will go home.", "The dog will eat rice
 WR = {"raw": {"pooled": 1.6, "left": 1.7, "right": 1.5}, "3hz": {"pooled": 1.2, "left": 1.3, "right": 1.1}}
 
 
+REAL_DECLARED_TIME = WF.declared_time
+
+
 @pytest.fixture(autouse=True)
-def _restore_stage():
+def _restore_stage(monkeypatch):
+    # the verdicts refuse a rule without its declaration line (review B1); the rule here is not declared, so these tests stand in a line
+    monkeypatch.setattr(WF, "declared_time", lambda rule=None: "2026-12-30 00:00 UTC")
     yield
-    WF.STAGE, WF._STAGE_A_GO, WF._DRAWS_B_DECIDED = None, False, None
+    WF.STAGE, WF._STAGE_A_GO = None, False
 
 
 # ---- store guards --------------------------------------------------------------------------------------------------------------
@@ -56,7 +61,9 @@ def test_stage_b_opens_no_fresh_set_key_before_stage_a_says_go(tmp_path):
     for body, ok in ((dict(kind=f"{WF.PROBE}-stage-a-verdict", stage="A", void=False, go=False, choice="no-go"), False),
                      (dict(kind=f"{WF.PROBE}-stage-a-verdict", stage="A", void=True, go=True, choice="go"), False),
                      (dict(kind="other", stage="A", void=False, go=True, choice="go"), False),
-                     (dict(kind=f"{WF.PROBE}-stage-a-verdict", stage="A", void=False, go=True, choice="go"), True)):
+                     (dict(kind=f"{WF.PROBE}-stage-a-verdict", stage="A", void=False, go=True, choice="go"), False),   # no rule, no code
+                     (dict(kind=f"{WF.PROBE}-stage-a-verdict", stage="A", void=False, go=True, choice="go", declared_rule_sha256=WF.rule_sha256(),
+                           code_digest=WF.code_digest()), True)):
         inner.put(WF.STAGE_A_VERDICT_KEY, json.dumps(body).encode())
         WF.configure("B", inner)
         assert WF.allowed(TEST_KEY) is ok and not WF.allowed(DEV_KEY)
@@ -129,18 +136,11 @@ def TFB_state(frames, shift=0.):
     return s
 
 
-# ---- the draws decision ------------------------------------------------------------------------------------------------------
+# ---- stage B's draws ----------------------------------------------------------------------------------------------------------
 
-def test_the_draws_decision_falls_back_to_15_above_the_limit():
-    fast = WF.draws_decision(seconds=1.8 * 100, reads=100)
-    slow = WF.draws_decision(seconds=2.6 * 100, reads=100)
-    assert fast["draws"] == list(WF.DRAWS_B) and fast["projected_busiest_hours_at_16"] <= WF.FALLBACK_ABOVE_HOURS
-    assert slow["draws"] == list(WF.FALLBACK_DRAWS_B) and slow["projected_busiest_hours_at_16"] > WF.FALLBACK_ABOVE_HOURS
-    per = 4 * (WF.STAGE_B_READS_PER_DRAW * 2.6 / 3600 + 290 * 16 / 2892) + .6
-    assert slow["projected_busiest_hours_at_16"] == pytest.approx(per, abs=.01)
-    with pytest.raises(SystemExit):
-        WF.draws_decision(seconds=10, reads=0)
-    assert max(len(WF.FALLBACK_DRAWS_B[p::5]) for p in range(5)) == 3 and max(len(WF.DRAWS_B[p::5]) for p in range(5)) == 4
+def test_stage_b_is_pinned_to_15_draws_three_per_pod():
+    assert WF.DRAWS_B == tuple(range(201, 216)) and max(len(WF.DRAWS_B[p::5]) for p in range(5)) == 3
+    assert not set(WF.DRAWS_A) & set(WF.DRAWS_B)
 
 
 # ---- end to end, both stages ---------------------------------------------------------------------------------------------------
@@ -215,12 +215,6 @@ def _stage(e, w, stage, capsys, declared):
     assert e.main("--stage", stage, "control", "--draw", str(smoke_draw), "--plan", str(sm / "plan.json"), "--entries", str(sm / "entries.json"),
                   "--dir", str(sm / f"draw{smoke_draw}"), "--output-file", str(sm / f"draw{smoke_draw}" / "control.json"), "--smoke") == 0
     assert json.loads((sm / f"draw{smoke_draw}" / "control.json").read_text())["reproduced"] is True
-    if stage == "B":
-        assert e.main("--stage", "B", "draws-decision", "--smoke-shard", str(sm / f"draw{smoke_draw}" / f"run-draw{smoke_draw}.json"),
-                      "--seconds", "1") == 0
-        assert e.main("--stage", "B", "draws-decision", "--smoke-shard", str(sm / f"draw{smoke_draw}" / f"run-draw{smoke_draw}.json"),
-                      "--seconds", "1000000") == 0                      # stored once: a second decision changes nothing
-        assert json.loads(e.inner.get(WF.DRAWS_DECISION_KEY))["draws"] == list(WF.DRAWS_B)
     E = w / f"inputs{stage}"
     E.mkdir()
     assert e.main("--stage", stage, "entries", "--output-file", str(E / "entries.json"), "--extra-file", str(E / "extra.json"), "--store-key",
@@ -296,7 +290,7 @@ def test_both_stages_end_to_end_go_then_adopted(tmp_path, monkeypatch, capsys):
     assert code_b == 0 and b["void"] is False and b["adopted"] is True and b["superior"] is False and b["decision"] == [WF.FREEZE, WF.V5]
     assert b["checks"] == {k: True for k in b["checks"]} and b["stage_a"]["key"] == WF.STAGE_A_VERDICT_KEY
     assert b["baseline"]["kind"] == f"{WF.PROBE}-report" and b["baseline"]["void"] is False and b["baseline"]["adopts"] is None
-    assert b["ledger_row"]["arm_level"]["left"] == pytest.approx(1.55) and b["draws_decision"]["draws"] == list(WF.DRAWS_B)
+    assert b["ledger_row"]["arm_level"]["left"] == pytest.approx(1.55)
 
 
 def test_stage_a_says_no_go_when_the_margin_falls_and_stage_b_never_runs(tmp_path, monkeypatch, capsys):
@@ -384,14 +378,15 @@ def test_the_verdict_refuses_another_rule_and_a_missing_draw(monkeypatch):
 
 # ---- the rule and the job --------------------------------------------------------------------------------------------------------
 
-def test_the_rule_passes_check_declared_and_carries_no_declaration_line():
-    import tok_rt_read as T
+def test_the_undeclared_rule_is_refused_and_names_its_constants(monkeypatch):
+    monkeypatch.setattr(WF, "declared_time", REAL_DECLARED_TIME)
     sha = hashlib.sha256(WF.RULE.read_bytes()).hexdigest()
-    assert T.check_declared(sha, rule=WF.RULE) == sha
+    with pytest.raises(SystemExit, match="not yet declared"):
+        WF.check_declared(sha)
     head = WF.RULE.read_text()[:4000]
-    assert "draft" not in head.lower() and WF.declared_time() is None
+    assert "draft" not in head.lower() and "NOT YET DECLARED" in head and WF.declared_time() is None
     text = WF.RULE.read_text()
-    for needle in ("−0.015", "−0.50", "−0.02", "29.5 h", "221–228", "201–216", "201–215", "BUNDLE=", "GPU_STRICT=1", "stage-a-go"):
+    for needle in ("−0.015", "−0.50", "−0.02", "221–228", "201–215", "36,000 s", "BUNDLE=", "GPU_STRICT=1", "stage-a-go"):
         assert needle in text, needle
 
 
@@ -400,8 +395,9 @@ def test_the_job_parses_and_gates_stage_b_on_stage_a():
     job = JOB.read_text()
     assert "FB_" not in job and "WRIST-FREEZE-DONE" in job
     assert job.index("run stage-a-go") < job.index("run inputs")                     # the gate comes before any store read
-    assert job.index('run draws-decision') < job.index("run entries --output-file")    # the decision before the declared read
-    assert 'if [ "$POD" = 0 ]; then' in job and "DECISION_WAIT" in job
+    assert "draws-decision" not in job and "DECISION_WAIT" not in job                 # no pod waits on another (review N2/N3)
+    assert 'if [ "$STAGE" = B ]; then RUN_TIMEOUT=${RUN_TIMEOUT:-36000}' in job
+    assert 36000 >= 1.4 * WF.STAGE_B_READS_PER_DRAW * 2.6                              # review B2: the slow end, with loading
     assert "quiet \"run-draw$k-$RUN\"" in job                                           # the draw's figures go to the pod's disk only
 
 
@@ -418,8 +414,10 @@ MUTANTS = [
     ("the wrist aim on the lower bound", "**{f\"wrist_aim_{s}\": raw[s][\"upper\"] < -WRIST_DELTA[s] for s in AIM_SIDES})",
      "**{f\"wrist_aim_{s}\": raw[s][\"lower\"] < -WRIST_DELTA[s] for s in AIM_SIDES})"),
     ("stage A's no-go ignored", "    if v.get(\"choice\") != \"go\" or v.get(\"go\") is not True:", "    if False:"),
-    ("the fallback at any projection", "draws = list(DRAWS_B) if projected <= FALLBACK_ABOVE_HOURS else list(FALLBACK_DRAWS_B)",
-     "draws = list(FALLBACK_DRAWS_B)"),
+    ("the declaration line not required", "    if declared_time(rule) is None:\n        raise SystemExit(f\"{rule or RULE} has no",
+     "    if False:\n        raise SystemExit(f\"{rule or RULE} has no"),
+    ("configure opens on a go of any rule or code", "stage_a_verdict_go(raw, declared=rule_sha256(), digest=code_digest())[0]",
+     "stage_a_verdict_go(raw)[0]"),
     ("the copy check dropped", "        if same and held:", "        if False:"),
     ("the spotting guard on the point", "spotting=fig[\"spotting\"][\"ci95\"][0] > SPOT_FLOOR,", "spotting=fig[\"spotting\"][\"difference\"] > SPOT_FLOOR,"),
 ]
@@ -449,8 +447,22 @@ def battery(mod, monkeypatch) -> bool:
                 return False
         if WFm.stage_a_verdict_go(json.dumps(dict(kind=f"{WFm.PROBE}-stage-a-verdict", stage="A", void=False, go=False, choice="no-go")).encode())[0]:
             return False
-        if WFm.draws_decision(seconds=100., reads=100)["draws"] != list(WFm.DRAWS_B):
-            return False
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            from signtranslator.data.text_motion_dataset import DirectoryStore
+            inner = DirectoryStore(Path(d))
+            inner.put(WFm.STAGE_A_VERDICT_KEY, json.dumps(dict(kind=f"{WFm.PROBE}-stage-a-verdict", stage="A", void=False, go=True,
+                                                               choice="go", declared_rule_sha256="E" * 64, code_digest="x")).encode())
+            WFm.configure("B", inner)
+            if WFm.allowed(TEST_KEY):
+                return False
+            rule = Path(d) / "rule.md"
+            rule.write_text(WFm.RULE.read_text().replace("NOT YET DECLARED", "awaiting its declaration"))
+            try:
+                WFm.check_declared(hashlib.sha256(rule.read_bytes()).hexdigest(), rule=rule)
+                return False
+            except SystemExit:
+                pass
         with pytest.MonkeyPatch.context() as mp:
             mp.setattr(WFm, "_MPR_CONTROL_ROWS", lambda *a, **k: [])
             if not WFm.control_rows(dict(rows=[_row("a", "a", 3)]), {}, {}, draw=221):
@@ -471,6 +483,7 @@ def battery(mod, monkeypatch) -> bool:
                     c["code_digest"] = WFm.code_digest()
                 raw = json.dumps(dict(kind=f"{WFm.PROBE}-stage-a-verdict", stage="A", void=False, go=True, choice="go",
                                       declared_rule_sha256="D" * 64, code_digest=WFm.code_digest())).encode()
+                mp.setattr(WFm, "declared_time", lambda rule=None: "2026-12-30 00:00 UTC")
                 with WFm.bound():
                     v = WFm.verdict(dict(_sha256="P"), shards, controls, records, declared="D" * 64, entries={}, boot=300, stage_a_raw=raw)
                 if v["adopted"] or v["checks"][key]:
@@ -479,7 +492,7 @@ def battery(mod, monkeypatch) -> bool:
     except Exception:
         return False
     finally:
-        mod.STAGE, mod._STAGE_A_GO, mod._DRAWS_B_DECIDED = None, False, None
+        mod.STAGE, mod._STAGE_A_GO = None, False
 
 
 def test_the_battery_holds_on_the_code(monkeypatch):
@@ -517,4 +530,4 @@ def test_the_committed_dry_run_agrees_with_the_code():
     assert a["reads_per_draw"] == {WF.V5: 927, WF.FREEZE: 927} and a["stored_caches_complete"] == len(WF.DRAWS_A)
     assert b["reads_total"] == WF.STAGE_B_READS_PER_DRAW and b["extra"] == WF.STAGE_B_EXTRA_ENTRIES and b["timing_misses"] == 0
     assert b["stage_b_gate"].startswith("closed") and b["clusters"] == {"natural": 230, "fleurs": 165}
-    assert b["reads_per_draw"][WF.FREEZE] == 2450 and b["stored_caches_complete"] == len(WF.DRAWS_B)
+    assert b["reads_per_draw"][WF.FREEZE] == 2450 and b["stored_caches_complete"] == len(WF.DRAWS_B) == 15

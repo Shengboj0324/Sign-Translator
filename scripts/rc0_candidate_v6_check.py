@@ -1,11 +1,11 @@
 """RC0 candidate v6 (``configs/rc0/candidate_v6.json``: candidate v5 with FL0.1, the left-margin freeze): its configuration and code pins.
 
     python scripts/rc0_candidate_v6_check.py config                 write configs/rc0/candidate_v6.json from candidate v5 (+ FL0.1)
-    python scripts/rc0_candidate_v6_check.py pins --commit C        write configs/rc0/candidate_v6_code_pins.json (each file's SHA-256 here)
+    python scripts/rc0_candidate_v6_check.py pins                   write configs/rc0/candidate_v6_code_pins.json (each file's SHA-256 here)
     python scripts/rc0_candidate_v6_check.py shas                   the canonical SHA-256 of the configuration and the pins file's SHA-256
 
-At the wrist freeze read's declaring commit the pins are rewritten with that commit and both SHA-256s pinned in ``rc_translate``
-(``CANDIDATE_V6_CONFIG_SHA256``, ``WF_CODE_PINS_SHA256``); the verdict's and the rule's SHA-256s are pinned only once each exists.
+The pins carry no commit (a commit cannot name its own hash, review N6): they are the files' bytes, and ``WF_CODE_PINS_SHA256`` pins the
+list; they are rewritten only if a pinned file changes. The verdict's and the rule's SHA-256s are pinned only once each exists.
 """
 from __future__ import annotations
 
@@ -49,15 +49,14 @@ def main(argv=None) -> int:
     p = argparse.ArgumentParser()
     sub = p.add_subparsers(dest="command", required=True)
     sub.add_parser("config")
-    pins = sub.add_parser("pins")
-    pins.add_argument("--commit", required=True)
+    sub.add_parser("pins")
     sub.add_parser("shas")
     args = p.parse_args(argv)
     import scripts.rc_translate as rc
     if args.command == "config":
         Path(rc.CANDIDATE_V6).write_text(json.dumps(v6_config(), indent=1) + "\n")
     elif args.command == "pins":
-        body = dict(kind="rc0-candidate-v6-code-pins", commit=args.commit,
+        body = dict(kind="rc0-candidate-v6-code-pins",
                     files={f: hashlib.sha256((ROOT / f).read_bytes()).hexdigest() for f in WF_CODE_FILES})
         Path(rc.WF_CODE_PINS).write_text(json.dumps(body, indent=1, sort_keys=True) + "\n")
     print(json.dumps(dict(config_sha256=rc.canonical_sha256(json.loads(Path(rc.CANDIDATE_V6).read_text())) if Path(rc.CANDIDATE_V6).exists() else None,

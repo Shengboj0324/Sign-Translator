@@ -416,10 +416,10 @@ WF_OUTCOME = "FL0.1 passes"
 WF_VARIANT = {"freeze": {"left": 0.1}}
 WF_MODULE = "signtranslator.generation.wrist_composition"
 WF_ENGINE = "scripts/wrist_comp/engine.py"
-#: the code FL0.1's composition runs (the freeze, the engine and what they call beyond candidate v5's pins), each file's SHA-256 at the
-#: wrist freeze read's declaring commit; the list itself pinned by SHA-256. Any difference switches candidate v6 off (``wfreeze_switch``).
+#: the code FL0.1's composition runs (the freeze, the engine and what they call beyond candidate v5's pins), each file's SHA-256; the list
+#: itself pinned by SHA-256. Any difference switches candidate v6 off (``wfreeze_switch``).
 WF_CODE_PINS = ROOT / "configs" / "rc0" / "candidate_v6_code_pins.json"
-WF_CODE_PINS_SHA256 = "fa1e9b9dfa2180d3aa0c1e0ecc0e75de98da750815afc44ae21fca6ee6aa21f0"   # rewritten at the declaring commit
+WF_CODE_PINS_SHA256 = "b2746830984b3820fc2012b1352ec6c0bd56328fd41830aeda6e73ccc440256d"   # rewritten only if a pinned file changes
 WF_CODE_ROOT = ROOT
 #: the stores the switch may read the verdict from (``--store``): R2 only, never a local directory or a cached copy
 SWITCH_STORES = ("r2",)
@@ -1638,14 +1638,15 @@ def lmiss_code_misses(root: Path | None = None) -> list[str]:
 
 
 def wfreeze_code_pins() -> dict:
-    """``{path: SHA-256}`` of ``WF_CODE_PINS``, refused (ValueError) unless the file is the one pinned in code (``WF_CODE_PINS_SHA256``) and
-    names the read's declaring commit."""
+    """``{path: SHA-256}`` of ``WF_CODE_PINS``, refused (ValueError) unless the file is the one pinned in code (``WF_CODE_PINS_SHA256``),
+    of its kind, with exactly the files and nothing else (no commit field: a commit cannot carry its own hash, review N6)."""
     raw = Path(WF_CODE_PINS).read_bytes()
     if hashlib.sha256(raw).hexdigest() != WF_CODE_PINS_SHA256:
         raise ValueError("not the code pins pinned in code (WF_CODE_PINS_SHA256)")
     body = json.loads(raw)
-    if not isinstance(body.get("files"), dict) or not body["files"]:
-        raise ValueError("no pinned files")
+    if set(body) != {"kind", "files"} or body.get("kind") != "rc0-candidate-v6-code-pins" or not isinstance(body["files"], dict) \
+            or not body["files"]:
+        raise ValueError("not candidate v6's code pins (kind and files only)")
     return dict(body["files"])
 
 

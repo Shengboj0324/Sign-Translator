@@ -21,12 +21,15 @@ import test_fresh_baseline_read as TFB  # noqa: E402
 WR = {"raw": {"pooled": 1.6, "left": 1.7, "right": 1.5}, "3hz": {"pooled": 1.2, "left": 1.3, "right": 1.1}}
 DECLARED = "D" * 64
 TEST_KEY = F.FINAL_SETS["dm70-fresh-v1-test"][0]
+REAL_DECLARED_TIME = WF.declared_time
 
 
 @pytest.fixture(autouse=True)
-def _restore_stage():
+def _restore_stage(monkeypatch):
+    # the verdicts refuse a rule without its declaration line (review B1): these tests read a declared rule
+    monkeypatch.setattr(WF, "declared_time", lambda rule=None: "2026-12-30 00:00 UTC")
     yield
-    WF.STAGE, WF._STAGE_A_GO, WF._DRAWS_B_DECIDED = None, False, None
+    WF.STAGE, WF._STAGE_A_GO = None, False
 
 
 def build(stage, records, *, margin=lambda i, r: -.005, wrist=-.15, right=0., draw_sd=0., seed=0, hyp=None, base_hyp=None,
@@ -171,7 +174,6 @@ def test_stage_b_store_lists_and_reads_nothing_of_the_fresh_sets_before_go(tmp_p
             store.put(f"{WF.PREFIXES['A']}/verdict.json", b"{}")
 
 
-@pytest.mark.xfail(strict=True, reason="review N1 (open): configure() opens the fresh sets on any stored go, not only one of this rule and code")
 def test_stage_b_store_stays_closed_on_a_go_verdict_of_another_rule_or_code(tmp_path):
     from signtranslator.data.text_motion_dataset import DirectoryStore
     inner = DirectoryStore(tmp_path / "s")
@@ -182,44 +184,36 @@ def test_stage_b_store_stays_closed_on_a_go_verdict_of_another_rule_or_code(tmp_
 
 # ---- the declared-rule gate ---------------------------------------------------------------------------------------------------
 
-@pytest.mark.xfail(strict=True, reason="review B1 (open): the undeclared rule passes check_declared (no declaration line is required)")
-def test_check_declared_refuses_a_rule_without_its_declaration_line(tmp_path):
+def test_check_declared_refuses_a_rule_without_its_declaration_line(tmp_path, monkeypatch):
+    monkeypatch.setattr(WF, "declared_time", REAL_DECLARED_TIME)
     rule = tmp_path / "rule.md"
     text = WF.RULE.read_text()
     text = "\n".join(line for line in text.splitlines() if not WF.MPR.DECLARED_LINE.match(line)) + "\n"
+    text = text.replace("NOT YET DECLARED", "awaiting its declaration")               # past tok_rt_read's marker: the line itself must be required
     rule.write_text(text)
     sha = hashlib.sha256(rule.read_bytes()).hexdigest()
     with pytest.raises(SystemExit):
         WF.check_declared(sha, rule=rule)
 
 
-def test_check_declared_accepts_the_rule_once_declared(tmp_path):
+def test_check_declared_accepts_the_rule_once_declared(tmp_path, monkeypatch):
+    monkeypatch.setattr(WF, "declared_time", REAL_DECLARED_TIME)
     rule = tmp_path / "rule.md"
     body = WF.RULE.read_text()
     if WF.declared_time() is None:
-        body = "**Declared 2026-12-30 00:00 UTC**\n\n" + body
+        body = "**Declared 2026-12-30 00:00 UTC**\n\n" + body.replace("**Status: NOT YET DECLARED.**", "**Status: declared.**")
     rule.write_text(body)
     sha = hashlib.sha256(rule.read_bytes()).hexdigest()
     assert WF.check_declared(sha, rule=rule) == sha and WF.declared_time(rule) == "2026-12-30 00:00 UTC"
 
 
-# ---- the 15-draw fallback ---------------------------------------------------------------------------------------------------
+# ---- stage B's draws: pinned to 15 (the coordinator's decision on review N2/N3; no smoke-rate fallback) -------------------------------
 
-def test_the_draws_decision_is_inclusive_at_its_limit(monkeypatch):
-    exact = 4 * (WF.STAGE_B_READS_PER_DRAW * 2.2 / 3600 + WF.STAGE_B_EXTRA_ENTRIES * WF.CACHE_N / WF.CACHE_SAMPLES_PER_HOUR) + WF.SMOKE_HOURS
-    assert WF.draws_decision(seconds=2.2 * 100, reads=100)["projected_busiest_hours_at_16"] == pytest.approx(exact, abs=.005)
-    monkeypatch.setattr(WF, "FALLBACK_ABOVE_HOURS", exact + 1e-9)
-    assert WF.draws_decision(seconds=2.2 * 100, reads=100)["draws"] == list(WF.DRAWS_B)
-    monkeypatch.setattr(WF, "FALLBACK_ABOVE_HOURS", exact - 1e-6)
-    assert WF.draws_decision(seconds=2.2 * 100, reads=100)["draws"] == list(WF.FALLBACK_DRAWS_B)
-
-
-def test_a_smoke_with_its_fixed_start_up_time_selects_15_draws():
-    """Review N2: the smoke's wall seconds (job: SMOKE_T0 before index-sha, run-draw and control, three processes, model and cache
-    loading) over its ~24 reads. Even a fast pod (1.8 s per read) with 60 s of fixed time projects above 29.5 h: 15 draws."""
-    reads = 4 * 6
-    assert WF.draws_decision(seconds=reads * 1.8 + 60, reads=reads)["draws"] == list(WF.FALLBACK_DRAWS_B)
-    assert WF.draws_decision(seconds=reads * 1.8, reads=reads)["draws"] == list(WF.DRAWS_B)
+def test_stage_b_reads_draws_201_to_215_three_per_pod():
+    WF.configure("B")
+    assert WF.stage_draws() == tuple(range(201, 216)) == WF.DRAWS_B
+    assert [len(WF.DRAWS_B[p::WF.PODS_N]) for p in range(WF.PODS_N)] == [3] * 5
+    assert not hasattr(WF, "draws_decision") and "draws-decision" not in WF.OWN
 
 
 # ---- added after the review's first mutation run (survivors of the suites above) ----------------------------------------------
@@ -252,19 +246,6 @@ def test_the_verdict_refuses_a_set_not_at_its_pinned_size(monkeypatch, stage):
     with WF.bound():
         with pytest.raises(SystemExit, match="pinned sizes"):
             WF.verdict(dict(_sha256="P"), shards, controls, recs, declared=DECLARED, entries={}, boot=100, stage_a_raw=a_verdict())
-
-
-def test_the_draws_decision_keeps_16_draws_at_exactly_its_limit(monkeypatch):
-    seconds, reads = 2.2 * 100, 100
-    per_draw = WF.STAGE_B_READS_PER_DRAW * (seconds / reads) / 3600 + WF.STAGE_B_EXTRA_ENTRIES * WF.CACHE_N / WF.CACHE_SAMPLES_PER_HOUR
-    monkeypatch.setattr(WF, "FALLBACK_ABOVE_HOURS", 4 * per_draw + WF.SMOKE_HOURS)        # the code's own arithmetic: equal, not above
-    assert WF.draws_decision(seconds=seconds, reads=reads)["draws"] == list(WF.DRAWS_B)
-
-
-def test_stage_b_declared_plan_refuses_without_the_stored_draws_decision():
-    WF.configure("B")
-    with pytest.raises(SystemExit, match="draws-decision"):
-        WF.make_plan(None)
 
 
 class _Store:
