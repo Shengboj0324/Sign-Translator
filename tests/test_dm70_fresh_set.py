@@ -176,3 +176,10 @@ def test_complete_sentence_stratum_is_a_flag_not_a_draw():
     assert [r["clip"] for r in marked] == ["a", "b", "c"]                            # same records, same order
     assert [r["complete_sentence"] for r in marked] == [True, False, True]
     assert counts == dict(complete_sentence=2, complete_sentence_videos=2)
+
+
+def test_manifest_pinned_and_splits_under_the_canonical_prefix():
+    assert F.DM70_MANIFEST == ("acquisition/2026-10-17-v1/dailymoth-70h-v1/MANIFEST.json",
+                               "3e5136e0a1c8712f69b7a3b9b1d8c4bb46bb75f7e2b38692205124e52a27608f")
+    assert all(k.startswith("acquisition/2026-10-17-v1/dailymoth-70h-v1/manifests/") for k in F.DM70_SPLIT_TSV.values())
+    assert not F.allowed_read("acquisition/2026-12-29-v1/dailymoth-70h-full/raw/unblurred_clips.tar.gz")   # the mirror is not read

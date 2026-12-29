@@ -45,7 +45,7 @@ R20 = f"{O}/round20"
 OUT_PREFIX = f"{R20}/dm70-fresh-v1"
 DM70 = "acquisition/2026-10-17-v1/dailymoth-70h-v1"
 #: the DM70 MANIFEST.json, pinned after acquisition (scripts/acquire_dm70.py)
-DM70_MANIFEST = (f"{DM70}/MANIFEST.json", PENDING)
+DM70_MANIFEST = (f"{DM70}/MANIFEST.json", "3e5136e0a1c8712f69b7a3b9b1d8c4bb46bb75f7e2b38692205124e52a27608f")   # written 2026-12-29; 6,980 objects, verify 0 bad
 DM70_SPLIT_TSV = {s: f"{DM70}/manifests/dailymoth-70h/manifests/{s}.tsv" for s in ("test", "val")}   # as stored 2026-12-28
 #: Clip names (stored manifests, 2026-12-28): ``<7-digit global index>-<source video>.mp4``; the source video is the episode's
 #: posting date ``Y.M.D`` with an optional segment suffix (``_d``, ``_top``, ``_political``, ...), e.g. ``0000006-2022.6.14.mp4``.

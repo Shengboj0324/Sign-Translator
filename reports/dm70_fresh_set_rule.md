@@ -27,8 +27,31 @@ It does not decide any lever. Each later read declares its own question, margins
 - the 614 FLORES devtest texts of the G4 manifest (read by instrument v2: `reports/errata_flores_devtest_wording.md`).
 
 **Store:**
-- DM70 sits under `acquisition/2026-10-17-v1/dailymoth-70h-v1/`. `MANIFEST.json` is pinned here once acquired:
-  **PENDING**.
+- **Canonical for val and test: `acquisition/2026-10-17-v1/dailymoth-70h-v1/`.**
+  - `MANIFEST.json` sha256 `3e5136e0a1c8712f69b7a3b9b1d8c4bb46bb75f7e2b38692205124e52a27608f`, written last on 2026-12-29.
+  - It lists 6,980 objects: 2,789 val and 4,185 test clips (per-clip SHA-256 and size), 5 manifest TSVs and the manifests
+    archive.
+  - Both archive MD5s match the README. `verify` found 0 bad objects. No train clip is stored (41,412 train members were
+    streamed through and discarded).
+  - The builder reads the split TSVs only through this MANIFEST's per-object SHA-256
+    (`manifests/dailymoth-70h/manifests/{val,test}.tsv`).
+- **The full mirror `acquisition/2026-12-29-v1/dailymoth-70h-full/` (job `dm70-full`) overlaps it completely and is not
+  canonical for evaluation.**
+  - It stores the same archives whole: `manifests.tar.gz` and `unblurred_clips.tar.gz`, with the same MD5s, plus
+    `raw_videos.tar.gz`.
+  - So it **contains every val and test clip**, and in `raw_videos` **the full source video of all 278 evaluation episodes**.
+  - Evaluation reads use only the canonical prefix.
+- **Training use of DailyMoth (any prefix)** must go through the training-use rule in `signtranslator/data/dailymoth.py`
+  (branch `data-needs-sources`, commit e8a6916, tests `tests/test_dailymoth_training_use.py`). It does three things:
+  - `training_clips` drops every train clip whose episode, or broadcast day, is one of the 278 val/test episodes. That keeps
+    20,491 of 41,412 train clips (35.59 h).
+  - `assert_training_safe` refuses any training list that holds one.
+  - `check_expected` stops a builder whose manifests differ.
+- **Not yet covered by that module: `raw_videos.tar.gz`.** Raw videos are whole episodes, and their names carry no clip index.
+  - A builder of raw-video segments must drop the raw video of every evaluation episode or day, and every segment cut from
+    one.
+  - The module's `episode_of` refuses a name without `-`. A raw-video builder therefore fails closed until a raw-video
+    function and test are added; that is recorded for the data-needs branch.
 - The sets are written once to `acquisition/2026-10-17-v1/youtube-asl-v1/round20/dm70-fresh-v1/inputs/<set>.json`, and
   their SHA-256 values are pinned here before declaration: **PENDING**.
 
