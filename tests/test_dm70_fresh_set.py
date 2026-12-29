@@ -369,3 +369,12 @@ def test_protected_copy_with_another_secret_fails(world):
 def test_protected_text_refused_even_if_listed_among_public_pins(monkeypatch):
     monkeypatch.setitem(F.PUBLIC_READ_SETS, "c20-by-mistake", F.PROTECTED_SETS["c20"])
     assert not F.allowed_read(F.PROTECTED_SETS["c20"][0])
+
+
+def test_final_sets_pinned():
+    assert {k: v[1] for k, v in F.FINAL_SETS.items()} == {
+        "dm70-fresh-v1-test": "e637ff87e81946c31630fd0ca0d0fb926396be580b8613a27a999fc935e7e369",
+        "dm70-fresh-v1-dev": "40af85a65c703633e087f5a99fbff59d7093bd0948c0e8cef7f12704a0c83737",
+        "fleurs-devtest-fresh-v1": "95f3e82b4c1653d6ef380275d30319175f07f2dbac140ab11c0752d20bf2a951"}
+    assert all(k.startswith(f"{F.OUT_PREFIX}/inputs/") for k, _ in F.FINAL_SETS.values())
+    assert all(F.allowed_read(k) for k, _ in F.FINAL_SETS.values())

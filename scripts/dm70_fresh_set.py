@@ -139,6 +139,13 @@ VIDEO_SOURCES = {
     "youtube-sl-25": ("acquisition/2026-10-30-v1/youtube-sl-25/youtube-sl-25-metadata.csv", "79e8d2c35b0d3ed31b7e3c32348a1ce64513ca0ef217d7c1cbbd6b14410e7f08"),
     "openasl": TEXT_SOURCES["openasl"][0], "r10": TEXT_SOURCES["r10"][0], "r14b": TEXT_SOURCES["r14b"][0], "r19": TEXT_SOURCES["r19"][0],
 }
+#: the final sets, built from the extraction's refused.json (empty) and uploaded write-once on 2026-12-29 (code 9820fbd)
+FINAL_SETS = {
+    "dm70-fresh-v1-test": (f"{OUT_PREFIX}/inputs/dm70-fresh-v1-test.json", "e637ff87e81946c31630fd0ca0d0fb926396be580b8613a27a999fc935e7e369"),
+    "dm70-fresh-v1-dev": (f"{OUT_PREFIX}/inputs/dm70-fresh-v1-dev.json", "40af85a65c703633e087f5a99fbff59d7093bd0948c0e8cef7f12704a0c83737"),
+    "fleurs-devtest-fresh-v1": (f"{OUT_PREFIX}/inputs/fleurs-devtest-fresh-v1.json", "95f3e82b4c1653d6ef380275d30319175f07f2dbac140ab11c0752d20bf2a951"),
+}
+EXTRACTION_DONE = (f"{OUT_PREFIX}/extraction/DONE.json", None)     # its test/dev list hashes equal the final sets' (checked at upload)
 PLAN_KEY = f"{OUT_PREFIX}/extraction/plan.json"      # written once by ``plan --upload``; read by scripts/dm70_extract.py
 FLEURS_META = ("acquisition/2026-10-17-v1/fleurs-asl-v1/metadata.json", "d9eeeffacf24e6c20ad1f01629a70225158ef5a67df17348bc49d667eedda1c6")
 FLEURS_EXPECTED = {"texts": 333, "clips": 450}   # 332 / 448 by the plan's count, plus FLEURS' shortened text of FLORES devtest id 32

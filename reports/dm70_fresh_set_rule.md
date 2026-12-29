@@ -61,8 +61,17 @@ They do not support claims of unseen signers or of a new domain.
     one.
   - The module's `episode_of` refuses a name without `-`. A raw-video builder therefore fails closed until a raw-video
     function and test are added; that is recorded for the data-needs branch.
-- The sets are written once to `acquisition/2026-10-17-v1/youtube-asl-v1/round20/dm70-fresh-v1/inputs/<set>.json`, and
-  their SHA-256 values are pinned here before declaration: **PENDING**.
+- **The sets are written once** to `acquisition/2026-10-17-v1/youtube-asl-v1/round20/dm70-fresh-v1/inputs/<set>.json`
+  (2026-12-29, code `9820fbd`, `code_dirty` false) and pinned in `FINAL_SETS`:
+
+  | Set | Sentences | SHA-256 |
+  |---|---:|---|
+  | `dm70-fresh-v1-test` | 2,000 | `e637ff87e81946c31630fd0ca0d0fb926396be580b8613a27a999fc935e7e369` |
+  | `dm70-fresh-v1-dev` | 927 | `40af85a65c703633e087f5a99fbff59d7093bd0948c0e8cef7f12704a0c83737` |
+  | `fleurs-devtest-fresh-v1` | 450 | `95f3e82b4c1653d6ef380275d30319175f07f2dbac140ab11c0752d20bf2a951` |
+
+  - Extraction plan: `extraction/plan.json`, `8f5ee121…`.
+  - Refusals: `extraction/refused.json` is empty, `4f53cda1…`.
 
 ## 2. Clip names, source videos and dates (fixed 2026-12-28 from the stored manifest names; no caption read by any model)
 
@@ -380,6 +389,36 @@ Run on the Mac with the secret. Counts only were printed; no caption, record or 
 | FLORES dev | 997 |
 | Earlier read sets | as pinned |
 
+## 9c. Final build (2026-12-29, code 9820fbd, uploaded and pinned)
+
+**Hand-presence extraction** (`extraction/DONE.json`):
+- One pass. 2,927 DailyMoth clips (2,000 test, 927 dev) and 450 FLEURS clips were extracted.
+- **No refusal**, by extraction failure or by hand presence < 0.5. k stayed at 9 with no raise; dev k is 20.
+
+**The build:**
+- Run with that empty `refused.json`.
+- It reproduced the extraction's lists exactly: the test and dev clip-list SHA-256 equal `DONE.json`'s, and FLEURS has 450
+  clips. The three sets were then uploaded once, and each stored object was re-read byte-identical.
+
+**Final counts.** They equal §9b's dry build, since there were no refusals:
+
+| | Test | Dev |
+|---|---|---|
+| Sentences | 2,000 | 927 |
+| Episodes / days | 230 / 228 | 48 / 48 |
+| k | 9 | 20 |
+| Eligible clips | 5,143 of 5,733 | 1,130 of 1,241 |
+| Excluded: exact / one-edit / containment | 105 / 214 / 13 | 30 / 35 / 2 |
+| Excluded: protected | 0 | 0 |
+| Repeated | 178 | 26 |
+| Outside 3–40 tokens | 69 | 16 |
+| Outside 1–20 s | 11 | 0 |
+| Equal or near a test-pool text | — | 2 |
+| Complete-sentence stratum | 228 | 117 |
+
+- Dev falls 73 short of 1,000.
+- **FLEURS:** 450 clips, 333 texts, 3 interpreters, 220 document videos; it matches the expected counts.
+
 ## 10. Before declaration (checklist)
 
 1. Done: DM70 `MANIFEST.json` stored and verified, and its SHA pinned.
@@ -388,6 +427,6 @@ Run on the Mac with the secret. Counts only were printed; no caption, record or 
 3. Re-review of this text and the code (review 1's blocking items 1–3 and should-fixes addressed).
 4. Done: `protect` run with a secret outside the repository, and the copies' SHAs pinned.
 5. Done: dry build, counts only, sets not uploaded (§9b).
-6. Extraction and quality filter (§7).
-7. Sets uploaded write-once and their SHAs pinned.
+6. Done: extraction and quality filter (§7, §9c): no refusal.
+7. Done: sets uploaded write-once and their SHAs pinned (§1, §9c).
 8. Declaration commit.
