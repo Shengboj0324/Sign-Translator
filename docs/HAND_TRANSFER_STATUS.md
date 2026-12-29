@@ -108,3 +108,19 @@ rig's do not.
 ## Correction (2026-12-29)
 
 `scripts/hand_transfer_diag.py` `cache_states` picked each generated word's state by sorting the pick sizes as text, so "8" sorted after "16" and the best-of-8 state was used instead of the product's best-of-16 for words whose cache holds both. This affects only report-only numbers: the development measure of thumb displacement on 100 generated RC0 v4 words, the development demo renders, and the adoption test's report-only generated-signing measure. The adoption decision (T1-T3, V2) read letter crops from real clips and did not use these states. The picker now takes the largest pick numerically.
+
+## Redesign (2026-12-29, development only)
+
+`docs/research/hand_redesign.md` holds the literature, a rig audit, a root-cause plan per merge, three ranked designs,
+a draft declared-test template and the development numbers.
+
+**Measured on the rig oracle, non-fit persons:**
+- Rotation-only fixes on today's rig are capped at about V4's level:
+  - D1 (`signtranslator/hand_transfer/anatomical.py`, `scripts/render_avatar_hand.py --hand-redesign d1`) reads 0.831
+    against V4's 0.834;
+  - even a fit to the true source positions reads only 0.826.
+- Rebuilding the rig's joint placement, D2 (preview only, needs a re-rigged mesh), reads 0.852, against 0.781 today.
+  It fixes E → O, D → L and the L/O precision.
+- A and R stay open.
+
+**Next:** D2 plus a thumb-opposition feature, then a fresh population of about 30 persons, then Deaf raters.
