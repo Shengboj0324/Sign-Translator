@@ -1,9 +1,8 @@
-# DRAFT, not declared: selection rule for the fresh held-out sets `dm70-fresh-v1` and `fleurs-devtest-fresh-v1`
+# Selection rule for the fresh held-out sets `dm70-fresh-v1` and `fleurs-devtest-fresh-v1`
 
-**Status: DRAFT.**
-- Not declared and nothing built. The first independent review (of f264064) was "not ready"; this text answers it and waits
-  for re-review.
-- No instrument has read, and none may read, any sentence of these sets before declaration.
+**Status: DECLARED 2026-12-29 12:38 UTC.**
+- Declared after an independent review, two re-reviews and a final check, with the sets built and pinned (§1, §9c): test `e637ff87…`, dev `40af85a6…`, FLEURS stratum `95f3e82b…`.
+- No instrument read any sentence, state or clip of these sets before this line. States exist only from the hand-presence extraction (extractor only).
 - Code: `scripts/dm70_fresh_set.py` (tests `tests/test_dm70_fresh_set.py`).
 - Plan: `reports/research/fresh_eval_set_plan.md` §4.
 

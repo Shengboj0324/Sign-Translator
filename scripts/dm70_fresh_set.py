@@ -1,4 +1,4 @@
-"""Fresh held-out sentence sets from DailyMoth-70h (rule DRAFT, not declared: ``reports/dm70_fresh_set_rule.md``), and the FLEURS-ASL
+"""Fresh held-out sentence sets from DailyMoth-70h (rule declared 2026-12-29 12:38 UTC: ``reports/dm70_fresh_set_rule.md``), and the FLEURS-ASL
 devtest unseen-signer stratum (report only). Text and metadata only: no instrument, no state, no extraction is read here.
 
 **Claim** these sets support: fresh text; fresh videos posted after every video the project's models trained on; a **seen host**;
