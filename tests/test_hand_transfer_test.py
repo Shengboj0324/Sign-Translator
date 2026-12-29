@@ -118,6 +118,9 @@ def test_the_rule_is_declared_2026_12_28_1404(tmp_path):
     assert hashlib.sha256(H.RULE_FILE.read_bytes()).hexdigest() == "406eabaa74ca804893cd6b92d0ef2f4c0b937d4c513bdd684d14808c05945b03"
     pinned = re.search(r"Code digest:\s*`([0-9a-f]{64})`", text).group(1)
     root = Path(H.ROOT)
+    probe = subprocess.run(["git", "cat-file", "-e", f"{DECLARED_COMMIT}^{{commit}}"], cwd=root, capture_output=True)
+    if probe.returncode != 0:                                      # a content-only archive (CI clean-archive) has no git history
+        pytest.skip(f"git history with {DECLARED_COMMIT} is not available")
     for f in H.CODE_FILES:                                         # the code exactly as the declared run executed it
         blob = subprocess.run(["git", "show", f"{DECLARED_COMMIT}:{f}"], cwd=root, capture_output=True, check=True).stdout
         (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)

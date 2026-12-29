@@ -309,7 +309,7 @@ from scripts import asl_fingerspelling_2023 as AF  # noqa: E402
 
 
 def competition_table(seqs, frames=6, shifted=False, seed=0):
-    import pyarrow as pa
+    pa = pytest.importorskip("pyarrow")
     rng = np.random.default_rng(seed)
     cols = {"sequence_id": [], "frame": []}
     parts = {}
