@@ -1,10 +1,8 @@
-# RC0 candidate v5: draft text for the model card and README (NOT applied)
+# RC0 candidate v5: draft text for the model card and README (applied 2026-12-29)
 
-Status: **draft, waiting for the L-confirm verdict.** Nothing here is in `docs/MODEL_CARD.md` or `docs/RC0_README_DRAFT.md` yet.
-Apply it only if the stored L-confirm verdict (`round20/lexical-miss-confirm/verdict.json`) is adopted **and** superior and its
-SHA-256 has been pinned as `LC_VERDICT_SHA256` in `scripts/rc_translate.py`. If the verdict is adopted but not superior, or not
-adopted, candidate v5 stays off, RC0 stays candidate v4, and only the "Lever L" results row below is added, with the verdict's
-outcome.
+Status: **applied 2026-12-29.** The L-confirm verdict (`70e997e4…`, stored 2026-12-29 10:35 UTC) is adopted and superior;
+`LC_VERDICT_SHA256` is pinned, and the text below, filled from the verdict, is now in `docs/MODEL_CARD.md` (summary, sections 1,
+2, 5 and 8) and `docs/RC0_README_DRAFT.md`. This file is kept as the record of the draft written before the verdict.
 
 Placeholders, each filled from the stored verdict (never rounded differently from the verdict file):
 

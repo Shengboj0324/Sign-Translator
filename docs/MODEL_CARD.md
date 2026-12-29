@@ -1,7 +1,7 @@
 # Model card: Sign-Translator release candidate 0 (RC0)
 
-> **RC0 (2026-12-26): the official configuration + finger filter + timed vocabulary fixes + timing floor and cap +
-> modality mapping + meaning guard.** The vocabulary fixes sign the negation of *n't* contractions as NOT, digits as number signs and 17
+> **RC0 (2026-12-29): the official configuration + finger filter + timed vocabulary fixes + timing floor and cap +
+> modality mapping + lever L for vocabulary misses + meaning guard.** The vocabulary fixes sign the negation of *n't* contractions as NOT, digits as number signs and 17
 > gate-admitted words, and each added sign gets its own time. A declared read on 800 fresh sentences found that form
 > (RC0 of 2026-12-24) non-inferior to the official one on every automatic reading, and better on likelihood, BLEU and the
 > sentence-specific margin, with the wrist-speed guard passed (section 5). Of its likelihood gain over the official form
@@ -30,6 +30,18 @@
 > that count is text only and follows from the mapping by construction. **No Deaf reviewer has evaluated it**, and no
 > fluent signer has confirmed that FUTURE, MUST, MAYBE, SHOULD or CANNOT read as intended. The meaning guard flags what is
 > still lost (units, questions, names, suggestions signed with NOT) instead of hiding it (section 6).
+>
+> **Lever L for vocabulary misses (2026-12-29)** signs some English words the vocabulary lacks with a sign it has: an
+> irregular past tense or plural by its base word from a fixed table (*said* as SAY, *made* as MAKE, *told* as TELL), and
+> 934 other words by a curated concept map whose every entry is justified against an ASL-LEX or ASL Signbank gloss
+> (*conference* as MEETING, *information* as INFORM); never for names, fixed phrases, modals or ambiguous forms. A first
+> declared read (2,400 fresh sentences) failed only the old wrist floor; a confirmation read on **2,216 more fresh
+> sentences** × 32 word draws, with that floor replaced by a wrist non-inferiority guard derived from earlier reads only,
+> found it **non-inferior and better**: likelihood margin over blank **+0.0478** (95% lower bound +0.0411), of which the
+> output's own likelihood **+0.0306** (lower bound +0.0242) and the blank +0.0172; sentence-specific margin +0.0429 (lower
+> bound +0.0358); BLEU −0.0225 (lower bound −0.0408, guard passed); wrist guard passed. Unlike the modality mapping, most
+> of the gain is in the output itself. On the 944 sentences it changes, the margin rose by +0.112 (lower bound +0.097).
+> Automatic readers only: whether signers read MEETING for *conference* as intended is untested (section 5).
 
 **Status: research release candidate, not a translator.** No Deaf reader has evaluated any output. Every score below
 comes from automatic instruments, which can't judge comprehension or ASL grammar, and the instruments disagree with each
@@ -41,10 +53,11 @@ publicly releasable (section 3).
 | | |
 |---|---|
 | Realistic score (official form, predicted timing) | **2.03 BLEU** on v1, mean of 24 fresh D20 draws, against **2.85** for real one-camera signing on the same set (section 5). This is the official form's; RC0's own form has been read only against it, on OpenASL (next row) |
-| What ships as RC0 | Candidate v4 (`configs/rc0/candidate_v4.json`, the default `--config rc0`): the official configuration, every pin unchanged, plus the finger filter, the vocabulary fixes with each added sign given its own time, that time capped and floored (the timing floor and cap), the modality mapping with its CANNOT fallback, and the meaning guard. No face or head layer, no clock-time mapping, no fingerspelled names. Until 2026-12-26 RC0 was candidate v3, the same without the modality mapping; until 2026-12-25, candidate v2, also without the floor and cap |
+| What ships as RC0 | Candidate v5 (`configs/rc0/candidate_v5.json`, the default `--config rc0`): the official configuration, every pin unchanged, plus the finger filter, the vocabulary fixes with each added sign given its own time, that time capped and floored (the timing floor and cap), the modality mapping with its CANNOT fallback, lever L for vocabulary misses (irregular inflections and a curated concept map), and the meaning guard. No face or head layer, no clock-time mapping, no fingerspelled names. Until 2026-12-29 RC0 was candidate v4, the same without lever L; until 2026-12-26, candidate v3, also without the modality mapping; until 2026-12-25, candidate v2, also without the floor and cap |
 | Timed vocabulary fixes (official + finger filter + timed fixes) | **Adopted.** On 800 fresh OpenASL sentences × 32 word draws: likelihood margin over blank **+0.0126** (95% lower bound +0.0081: non-inferior and better), BLEU +0.077 (lower bound +0.020), sentence-specific margin +0.0089 (lower bound +0.0040), word spotting −0.0002, wrist-speed guard passed (section 5). Automatic readers only |
 | Timing floor and cap (on top of the timed fixes) | **Adopted: non-inferior, not better.** On 800 more fresh OpenASL sentences × 32 word draws, against the timed fixes alone: likelihood margin over blank **−0.0034** (95% lower bound −0.0070; non-inferiority margin −0.015), BLEU −0.005, sentence-specific margin −0.0081 (lower bound −0.0119), word spotting +0.0066 (lower bound +0.0044), raw pooled wrist speed 1.694 → 1.629; sentences over twice the official length 0.5% → 0.13%. The reader scores the slower signs slightly lower (section 5). Automatic readers only |
 | Modality mapping with its CANNOT fallback (on top of the floor and cap) | **Adopted: non-inferior (superiority report only), mostly through the blank.** On 800 more fresh OpenASL sentences × 32 word draws, against RC0 of 2026-12-25: likelihood margin over blank **+0.0047** (95% lower bound +0.0021), of which the output's own likelihood +0.0010 (lower bound −0.0012, not significant) and the blank −0.0037; BLEU −0.0019 (lower bound −0.019), sentence-specific margin +0.0026 (lower bound −0.0005), word spotting +0.0008 (lower bound −0.0003), wrist guard passed (raw pooled 1.632 → 1.631). On the 899 sentences it changes: margin **+0.041** (lower bound +0.030), own likelihood −0.0070, blank −0.048; missing modals 314 → 9, critical items not missing 63% → 81% (meaning guard v2, text only). Automatic readers only; no Deaf reviewer |
+| Lever L for vocabulary misses (on top of the modality mapping) | **Adopted: non-inferior and better.** A first read on 2,400 fresh OpenASL sentences passed every guard except the old wrist floor, so it was not adopted. A confirmation read on 2,216 more fresh sentences × 32 word draws, against RC0 of 2026-12-26, with the floor replaced (for every later read) by a side-dependent wrist non-inferiority guard whose margin comes from earlier reads only: likelihood margin over blank **+0.0478** (95% lower bound +0.0411), own likelihood +0.0306 (lower bound +0.0242), blank +0.0172; sentence-specific margin +0.0429 (lower bound +0.0358); BLEU −0.0225 (lower bound −0.0408; guard margin −0.5, passed); word spotting +0.0002 (lower bound −0.0016, passed); wrist guard passed (base raw pooled 1.624, left 1.692, right 1.555; arm minus base +0.0020, +0.0079, −0.0040). On the 944 sentences it changes: margin **+0.112** (lower bound +0.097), own likelihood +0.072. Content words the reader recovers (report only): 7.3% → 7.7% overall, 1.7% → 8.6% of the words L maps. Automatic readers only; no Deaf reviewer |
 | Untimed vocabulary fixes (the stacked candidate) | **Not shipped.** Better reader scores, but it failed the wrist-speed guard twice: the added signs were squeezed into the same predicted length (section 5) |
 | Negation | The *n't* contractions are now signed with NOT (2 of the 10 demo sentences become complete). The fix has no scope, so a suggestion ("Why don't you sit down?") is signed WHY NOT SIT DOWN; the meaning guard labels that **incomplete**. Whether signers read the result as intended is untested (section 6) |
 | Modality | **Mapped since 2026-12-26** to FUTURE, MUST, MAYBE, SHOULD and CANNOT where the English has a modal the vocabulary can sign; on How2Sign training text, critical modal uses missing fall from 2,586 to 594 of 6,419, and 1,838 become uncertain: signed by mapped signs a signer has not confirmed (meaning guard v2). *would*, *had better* and *could* meaning past ability stay unmapped (CAN is not among the gate's recognised targets). Whether signers read the mapped signs as intended is untested (section 6) |
@@ -71,7 +84,7 @@ Every number in this card is copied from a recorded read. The source is named be
 `scripts/rc_translate.py "English sentence" --out video.mp4` turns one English sentence into a short video of a 3D
 avatar. It writes a JSON record with the configuration, its hashes, the model ids, the code digest and the timings. RC0
 is the official configuration (steps 1 to 4) plus the finger filter, the timed vocabulary fixes, the timing floor and cap,
-the modality mapping and the meaning guard (item 8, candidate v4). The guard reads only the word plan; the record and the
+the modality mapping, lever L for vocabulary misses and the meaning guard (item 9, candidate v5). The guard reads only the word plan; the record and the
 printed line say what meaning was lost.
 
 1. **Word plan.** The sentence is matched against a fixed vocabulary of single isolated signs: 2,378 entries, the "r10"
@@ -143,7 +156,7 @@ printed line say what meaning was lost.
    only the first does, `--config rc0-candidate-v3` runs candidate v2; if neither, the official form with the meaning
    guard. Each fallback is printed, named on the output line (`form: rc0-candidate-v2 (FALLBACK: <reason>)`) and recorded.
 
-8. **RC0: candidate v4** (`--config rc0`, the default, also `--config rc0-candidate-v4`; `configs/rc0/candidate_v4.json`;
+8. **Candidate v4** (`--config rc0-candidate-v4`; RC0 from 2026-12-26 to 2026-12-29; `configs/rc0/candidate_v4.json`;
    section 8): candidate v3, every other field unchanged, with **P, the modality mapping and its CANNOT fallback**, in the
    word plan (`signtranslator/generation/meaning_pack.py`):
    - **the mapping** (`vocabulary_expansion.map_modality`, unchanged): a modal the word plan would drop is signed by a
@@ -163,9 +176,35 @@ printed line say what meaning was lost.
    (`reports/rc0_candidate_v4_reproduction.json`). On the demo, "She can't come to the party tonight." becomes SHE CANNOT
    COME PARTY TONIGHT (candidate v3: SHE NOT COME …, which reads "she does not come"). It runs only when **three** stored
    verdicts pinned in the code switch it on: candidate v3's two and the meaning pack read's. All three do (section 5). If
-   the meaning pack check fails, `--config rc0` runs candidate v3; if the floor and cap check fails too, candidate v2; if
-   all fail, the official form with the meaning guard. Each fallback is printed, named on the output line (`form:
-   rc0-candidate-v3 (FALLBACK: <reason>)`) and recorded.
+   the meaning pack check fails, `--config rc0-candidate-v4` runs candidate v3; if the floor and cap check fails too,
+   candidate v2; if all fail, the official form with the meaning guard. Each fallback is printed, named on the output line
+   (`form: rc0-candidate-v3 (FALLBACK: <reason>)`) and recorded.
+
+9. **RC0: candidate v5** (`--config rc0`, the default, also `--config rc0-candidate-v5`; `configs/rc0/candidate_v5.json`;
+   section 8): candidate v4, every other field unchanged, with **L, lever L for vocabulary misses**, in the word plan
+   (`signtranslator/generation/lexical_miss.py`). After candidate v4 has planned a sentence, a single content word the
+   vocabulary does not hold is mapped to an existing sign:
+   - **irregular inflections** from a fixed, committed table (*said* → SAY, *made* → MAKE, *thought* → THINK, *told* → TELL);
+   - **concept mappings** from a curated table (concept map v2.1, 934 English words, each justified against an ASL-LEX or
+     ASL Signbank gloss and its English translation, never chosen from a reader's output), e.g. *conference* → MEETING,
+     *information* → INFORM;
+   - **never** for a name (capitalised, a detected proper noun or a known name), a fixed phrase, a passive *done*, a modal,
+     an ambiguous form (*left*, *leaves*, *lives*, …) or a stop word.
+   The plan is the lexical-miss read's decision arm R+P+L, computed by that read's own code (`lexical_miss_read.selection`,
+   its `timing_record` at the floor and cap, the meaning pack read's `compose_at`). Over the confirmation read's 2,216
+   stored sentences the entry point gives the words and frames the read recorded for every one (944 of them changed by L;
+   `reports/rc0_candidate_v5_golden_verify.json`). L changes none of the 18 demo sentences; on sentences written to show
+   it, "He said they made dinner." becomes SAY MAKE DINNER (candidate v4: DINNER) and "She told me about the conference."
+   SHE TELL ABOUT MEETING (candidate v4: SHE ABOUT; `reports/rc0_candidate_v5_demo_golden.json`). It runs only when
+   **four** stored verdicts pinned in the code switch it on: candidate v4's three and the confirmation read's, which must
+   be adopted **and** better than candidate v4. All four do (section 5). If the L check fails, `--config rc0` runs
+   candidate v4; then candidate v3, v2 and the official form, as above. Each fallback is printed, named on the output line
+   (`form: rc0-candidate-v4 (FALLBACK: <reason>)`) and recorded.
+
+   Known limits: the reader is scored against English, so a mapped sign (MEETING for *conference*) may get less credit
+   than it deserves; the vocabulary's clip for a mapped gloss may be a different variant from the lexical source's sign;
+   some mappings are broad (*community* → CITY); the concept map uses ASL-LEX (CC BY-NC) and ASL Signbank glosses (their
+   own terms), recorded in `reports/release_licence_audit.md`.
 
 This is the **official composition form**: W14b, best of 16, decoder gains on, margin 0.1, predicted timing (plan,
 "Rater read 1: tool fixes and the official arm's export", 2026-11-02 21:17 UTC). The entry point rebuilds all 260 of
@@ -178,7 +217,9 @@ SHA-256).
   (loci), no classifiers and no role shift. RC0 has no grammatical facial expression; the NMM layer, which is not part
   of RC0 and is unevaluated, adds only a negation headshake and question brows. Word-for-word English order isn't ASL.
 - **It doesn't sign words outside its vocabulary.** Unknown words are dropped, and so are most pronouns ("I", "you",
-  "it") and names. RC0 signs *n't* as NOT and digits as number signs on the recognition gate's targets; other numbers
+  "it") and names. Lever L maps some missing words to a sign the vocabulary has (an irregular form to its base word, a
+  word to a curated concept sign); a mapped sign may be a different variant from the one a signer would use, and a
+  word with no mapping is still dropped. RC0 signs *n't* as NOT and digits as number signs on the recognition gate's targets; other numbers
   and units (*o'clock*) can still be lost. There is no fingerspelling. The meaning guard reports a dropped negation,
   modal or number (and, with version 2, a question, suggestion or name) instead of letting it pass silently.
 - **It doesn't handle speech, more than one sentence of context, or ASL-to-English.**
@@ -401,6 +442,60 @@ understands the modal signs, still less that people do. The meaning guard's gain
 only and follows from the mapping by construction; mapped modals stay "uncertain" in the trace until a fluent signer
 confirms them. **No Deaf reviewer has evaluated it**, and whether FUTURE, MUST, MAYBE, SHOULD or CANNOT read as the English
 intends is untested.
+
+**Lever L for vocabulary misses (2026-12-29): adopted, now RC0; non-inferior and better, mostly in the output.** On RC0 v3's
+outputs, 47% of the content words the reader missed were words the vocabulary lacks (`reports/evaluator_diagnostics.md`).
+Lever L maps a missing single content word to an existing sign by a fixed irregular-inflection table or a curated concept map
+(section 1, item 9; the form R+P+L), against RC0 of 2026-12-26 (R+P), both timed by the floor and cap. **A first declared read**
+(`reports/lexical_miss_rule.md`, declared 2026-12-27 04:05 UTC; 2,400 fresh OpenASL sentences × 32 draws) passed every guard
+except W5's wrist floor, a comparison of point means with no interval that a base already outside the real-signer span fails
+on any increase, however small; L was not adopted. **A confirmation read** (`reports/lexical_miss_confirm_rule.md`, declared
+2026-12-28 04:40 UTC, before any of its sentences was read) asked the same question once more on **2,216 fresh OpenASL
+sentences** (from the same video population, outside every text and clip of the earlier reads, the first L read's included)
+× **32 word draws**, with the same lever frozen, the same guards and thresholds, and the wrist floor replaced by a
+side-dependent non-inferiority guard: for each raw wrist reading, the one-sided 97.5% bootstrap bound of arm minus base on
+the side away from the real-signer span must stay within 2.5% of the span's width (derived from the earlier declared reads'
+stored wrist readings only). That guard replaces W5's floor for every later declared read. The redesign was motivated by L's
+first result; the margin's derivation does not use that read's numbers.
+
+| Lexical-miss confirmation read, instrument v1, floor and cap timing | Value |
+|---|---|
+| Likelihood margin over blank, R+P+L minus R+P (primary; non-inferiority margin −0.015) | **+0.0478**, 95% lower bound **+0.0411**: non-inferior and, by the rule, superior |
+| Of which: the output's own likelihood | **+0.0306** (lower bound +0.0242) |
+| Of which: the blank reference, at each form's own length | its likelihood −0.0172, which raises the margin by +0.0172 |
+| Changed subset (944 sentences), likelihood margin (guard, margin −0.03) | **+0.112**, lower bound +0.097: passed. Own likelihood +0.072 (lower bound +0.057), blank −0.040 |
+| Changed subset, sentence-specific margin (guard, margin −0.03) | +0.101, lower bound +0.084: passed |
+| Sentence-specific margin (guard, natural set) | +0.0429, lower bound +0.0358: passed |
+| Word spotting, recogniser v2 (guard) | +0.0002, lower bound −0.0016: passed |
+| BLEU (guard, margin −0.5) | −0.0225 (lower bound −0.0408): passed |
+| Wrist guard (raw readings; delta 0.0172 pooled, 0.0176 left, 0.0203 right) | Passed. Base above the span on pooled (1.624) and left (1.692): upper bounds of arm minus base +0.0060 and +0.0131, within delta. Base inside on the right (1.555): arm minus base −0.0040, bounds −0.0076 to −0.0002, within the span plus delta |
+| W5's wrist floor (report only under this rule) | Fails: the left raw mean rises 1.692 → 1.697 |
+| Content words the reader recovers (report only) | All content words: 7.3% → 7.7%. The 1,359 words L maps: 1.7% → 8.6% (14.1% counting a synonym of the reference word) |
+| Verdict | **Adopted and superior:** L may join RC0 candidate v4; candidate v5 cites this verdict (`70e997e4…`) and the first read's (`ae79cc64…`) |
+
+**The wrist drift ledger** (report only; `reports/wrist_drift_ledger_v5.json`, from `rc0_candidate_v5_check.py ledger`) adds up
+each adopted lever's change in mean raw wrist speed, each measured on its own read's sentences:
+
+| Lever | Change, raw pooled / left / right | Cumulative |
+|---|---|---|
+| Finger filter | not measured (finger channels only) | |
+| Timed vocabulary fixes | −0.0063 / −0.0062 / −0.0063 | −0.0063 / −0.0062 / −0.0063 |
+| Timing floor and cap | −0.0642 / −0.0682 / −0.0603 | −0.0705 / −0.0744 / −0.0666 |
+| Modality mapping | −0.0015 / −0.0039 / +0.0008 | −0.0720 / −0.0783 / −0.0658 |
+| Lever L | **−0.0006 / +0.0053 / −0.0065** | **−0.0726 / −0.0730 / −0.0723** |
+
+After L the readings are 1.623 / 1.697 / 1.549: pooled and left stay above the real-signer span (by 0.077 and 0.082); the
+right is inside. The release bar
+(every reading inside the span) is **not met**. The ledger's change is the difference of the read's mean readings, as for
+every row; the guard's bootstrap differences above are per sentence and draw, so the two differ slightly.
+
+**What this does and does not show.** Unlike the modality mapping, most of L's gain is in the output's own likelihood, not
+the blank: the reader finds the generated signing more likely given the English when the missing words are signed by a
+mapped sign. BLEU moves slightly down (within its guard), which is expected when MEETING stands for *conference*: BLEU counts
+the reader's English words against the reference, and a mapped concept is often read back as a different word. The content
+words the reader recovers rise mostly on the mapped words themselves. It is **not** evidence that people read the mapped
+signs as the English intends: a check sheet of the 50 most frequent mappings for a fluent signer is ready
+(`reports/concept_map_signer_check.md`) but not yet filled in, and **no Deaf reviewer has evaluated the output**.
 
 All of these are automatic reader scores. A higher likelihood or BLEU is not evidence that a person understands the
 output better.
@@ -628,8 +723,8 @@ score. The file's own canonical hash is pinned too (`CANDIDATE_V3_CONFIG_SHA256`
 adopt their form, so candidate v3 is switched on. If the timing floor and cap check fails but candidate v2's holds,
 `rc0-candidate-v3` runs candidate v2; if candidate v2's fails too, the official configuration with the meaning guard.
 
-**RC0: candidate v4** (`configs/rc0/candidate_v4.json`; `--config rc0`, the default of `translate`, and
-`--config rc0-candidate-v4`) is candidate v3 with one more component; the code refuses it if any other field differs
+**Candidate v4** (`configs/rc0/candidate_v4.json`; `--config rc0-candidate-v4`; RC0 from 2026-12-26 to 2026-12-29 and now
+RC0's first fallback) is candidate v3 with one more component; the code refuses it if any other field differs
 from the pinned candidate v3 file. Its own canonical SHA-256 is pinned too (`CANDIDATE_V4_CONFIG_SHA256`, `26539f4c…`).
 
 | Component | Provenance pinned in the configuration | Checked |
@@ -651,12 +746,38 @@ code digest is the verdict's). The files are read as bytes before any of them is
 switches candidate v4 off and `rc0` falls back to candidate v3, visibly, rather than stopping. Tests recompute the import
 closure (it must equal the pinned set) and every hash from the commit. A committed golden (`reports/rc0_candidate_v4_golden.json`: per stored sentence, its id and a hash of the words and frames the read
 measured for R+P; no text) was reproduced on all 1,803 sentences through the entry point's own plan path on the pinned
-code (`reports/rc0_candidate_v4_golden_verify.json`), and a test holds that verification to the pinned code. All three stored verdicts adopt their form, so `rc0` runs candidate v4. **The fallback chain:** if
-the meaning pack check fails but candidate v3's holds, `rc0` runs candidate v3; if the timing floor and cap check fails
+code (`reports/rc0_candidate_v4_golden_verify.json`), and a test holds that verification to the pinned code. All three stored verdicts adopt their form, so `rc0-candidate-v4` runs candidate v4. **The fallback chain:** if
+the meaning pack check fails but candidate v3's holds, it runs candidate v3; if the timing floor and cap check fails
 too but candidate v2's holds, candidate v2; if all fail, the official configuration with the meaning guard. Each step
 prints why on stderr, names the form that ran on the output line (`form: rc0-candidate-v3 (FALLBACK: <reason>)`,
 `form: rc0-candidate-v2 (FALLBACK: <reason>)`, `form: official (FALLBACK: <reason>)`) and records `form` and
 `config.fallback` (with `to`); `--require-switch` exits non-zero instead.
+
+**RC0: candidate v5** (`configs/rc0/candidate_v5.json`; `--config rc0`, the default of `translate`, and
+`--config rc0-candidate-v5`) is candidate v4 with one more component; the code refuses it if any other field differs from
+the pinned candidate v4 file. Its own canonical SHA-256 is pinned too (`CANDIDATE_V5_CONFIG_SHA256`, `36b40096…`).
+
+| Component | Provenance pinned in the configuration | Checked |
+|---|---|---|
+| `lexical_miss` (L: the irregular table and concept map v2.1, any official entry; the read's form R+P+L) | The function (`lexical_miss.map_misses`) and module, the form R+P+L with targets "any", base timing T*; the concept map (file, `15e91012…`, tag v2.1) and the irregular table's hash (`e2b4ebb8…`); candidate v4 by name and canonical hash (`26539f4c…`); the confirmation read's stored plan (`8ef5c296…`); its verdict (key, kind, rule `02ea51ed…`, decision R+P+L against R+P; its SHA-256 is pinned in the code only, `LC_VERDICT_SHA256`, `70e997e4…`); the first lexical-miss read's verdict (`ae79cc64…`, rule `e8e5545a…`, not adopted), cited | Load: everything the code pins. Bundle build: the concept map and irregular table here must be the frozen ones. Every sentence: the word plan is the read's own selection of R+P+L; its frames the read's own timing code and checks at T*, with the base R+P checked equal to candidate v4's form; the composed state must equal the read's own composition bit for bit and every plan core must be at least its floor, or nothing is written |
+
+**Its switch.** Candidate v5 runs only if **all four** verdicts switch it on: candidate v4's switch, exactly as above, and the
+stored confirmation verdict, read from R2 only and never from a cached copy, with the SHA-256 pinned in the code
+(`70e997e4…`), the declared rule's (`02ea51ed…`), read by the pinned code (digest `3182cf73…`), not void, `adopted` true
+**and superior** (`primary.superior` and `headline.superiority_claimed`), decision "R+P+L against R+P", an outcome that
+opens "R+P+L passes the confirmation", read on candidate v4 at T* under the pinned timing floor and cap and meaning pack
+verdicts, and under the plan pinned in the code, whose base, finger filter, gates, RC0, selection, frozen lever, timing
+constants and "no NMM" are the configuration's; the first lexical-miss read's verdict must be stored with its pinned
+bytes; no void marker may stand under the read's `void/`. Only identity, void, adoption, superiority, outcome and plan
+fields are read, never a score. The code that makes R+P+L's words and frames must be byte for byte the code the read ran
+(`configs/rc0/candidate_v5_code_pins.json`, pinned by SHA-256 in the code: 184 files, the plan path's import closure plus
+the concept map, each hashed at the read's declaring commit `c5bf8d6`; candidate v4's 177 files are among them, with the
+same bytes). An edited or broken file switches candidate v5 off and `rc0` falls back to candidate v4, visibly. A committed
+golden of the read's 2,216 stored sentences was reproduced on every one through the entry point's plan path on the pinned
+code (`reports/rc0_candidate_v5_golden_verify.json`), and the switch, read from R2 as `translate` reads it, was on
+(`reports/rc0_candidate_v5_switch.json`). **The fallback chain:** the L check fails → candidate v4; candidate v4's fails
+too → candidate v3; then candidate v2; then the official configuration with the meaning guard, each named on the output
+line (`form: rc0-candidate-v4 (FALLBACK: <reason>)`) and recorded.
 
 Coming changes plug in by configuration, once a declared read adopts them:
 - **The clock-time mapping and fingerspelled names** (the meaning pack's C and S) were read beside the modality mapping,

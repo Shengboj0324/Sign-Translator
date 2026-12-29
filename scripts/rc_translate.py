@@ -122,7 +122,7 @@ official configuration with the meaning guard. ``--require-switch`` exits non-ze
 ``--allow-candidate``. ``scripts/rc0_candidate_v3_check.py`` re-composes the T* read's train smoke sentences both ways.
 
 **RC0 candidate v4** (``--config rc0-candidate-v4``, ``configs/rc0/candidate_v4.json``; ``--config rc0``, translate's
-default, names the same file since 2026-12-26): candidate v3, every field unchanged (``mpack_base_errors``), with P, the
+default, named the same file from 2026-12-26 until candidate v5): candidate v3, every field unchanged (``mpack_base_errors``), with P, the
 meaning pack's modality mapping with its inability (CANNOT) fallback (reports/meaning_pack_rule.md), in the word plan. The
 plan is the meaning pack read's own decision arm R+P: ``plan_text`` calls ``meaning_pack_read.selection(text, res, "R+P")``,
 i.e. ``meaning_pack.pack_selection`` on the r10 vocabulary with the free fixes' options on the union of gate v1's and gate
@@ -149,7 +149,8 @@ ways; ``reports/rc0_candidate_v4_golden.json`` (``rc0_candidate_v4_check.py gold
 the words and frames the read measured for R+P (ids and hashes only), which a test recomputes through this entry point's
 plan path when R2 is reachable.
 
-**RC0 candidate v5** (``--config rc0-candidate-v5``, ``configs/rc0/candidate_v5.json``; prepared 2026-12-28, NOT switched on):
+**RC0 candidate v5** (``--config rc0-candidate-v5``, ``configs/rc0/candidate_v5.json``; ``--config rc0``, translate's
+default, names the same file since 2026-12-29):
 candidate v4, every field unchanged (``lmiss_base_errors``), with L, lever L for vocabulary misses (reports/lexical_miss_confirm_rule.md),
 in the word plan: ``plan_text`` calls ``lexical_miss_read.selection(text, res, "R+P+L")``, i.e. candidate v4's R+P rows followed by
 ``lexical_miss.map_misses`` (the irregular-inflection table and the curated concept map v2.1, to any official entry), frozen as the
@@ -163,9 +164,10 @@ the declared rule's, read by the pinned code digest, not void, ``adopted`` true 
 ``headline.superiority_claimed``), decision ``["R+P+L", "R+P"]``, an outcome that lets L join, base candidate v4 at T*, under the
 pinned plan (``LC_PLAN_*``) whose form is this configuration's; the first lexical-miss read's verdict (not adopted) must be stored
 with its pinned bytes. The plan path's code must be byte for byte the code the read ran (``LC_CODE_PINS``, its import closure plus
-the concept map, at c5bf8d6). **Until the verdict is stored, ``LC_VERDICT_SHA256`` is None**: candidate v5 is refused (``--config
-rc0-candidate-v5`` stops unless ``--allow-candidate``) and ``rc0`` names candidate v4, exactly as before. Once it is pinned,
-``rc0`` names candidate v5, which falls back to candidate v4 (then v3, v2, official) when its switch is off, visibly.
+the concept map, at c5bf8d6). The L-confirm verdict was stored 2026-12-29 10:35 UTC (adopted, superior on the duration-matched
+margin) and is pinned (``70e997e4…``), so ``rc0`` names candidate v5, which falls back to candidate v4 (then v3, v2, official)
+when its switch is off, visibly. Were ``LC_VERDICT_SHA256`` None, candidate v5 would be refused (``--config rc0-candidate-v5``
+stops unless ``--allow-candidate``) and ``rc0`` would name candidate v4.
 ``scripts/rc0_candidate_v5_check.py`` writes the code pins, the golden of the L-confirm read's stored sentences and the demo
 golden.
 
@@ -227,12 +229,13 @@ CANDIDATE_V4 = ROOT / "configs" / "rc0" / "candidate_v4.json"
 #: verdict, pinned by ``LC_VERDICT_SHA256``, and candidate v4's three verdicts switch it on (``lmiss_switch``), else falls back
 #: to candidate v4, v3, v2 or the official configuration with the meaning guard. Refused while ``LC_VERDICT_SHA256`` is unpinned.
 CANDIDATE_V5 = ROOT / "configs" / "rc0" / "candidate_v5.json"
-#: the L-confirm read's verdict (round20/lexical-miss-confirm/verdict.json), its SHA-256: None until the verdict is stored and
-#: read (fill it then, in this one line). While None, candidate v5 is refused (``lmiss_switch``: off; ``--config
-#: rc0-candidate-v5`` without ``--allow-candidate`` stops) and ``rc0`` names candidate v4, exactly as before candidate v5 existed
-LC_VERDICT_SHA256: str | None = None
-#: ``rc0`` (translate's default): RC0 as it ships, i.e. candidate v4 when its three switches are on, else its fallback; once
-#: ``LC_VERDICT_SHA256`` is pinned, candidate v5 when its four switches are on, else its fallback (candidate v4 first)
+#: the L-confirm read's verdict (round20/lexical-miss-confirm/verdict.json), its SHA-256: stored 2026-12-29 10:35 UTC, adopted,
+#: superior (primary.superior and headline.superiority_claimed true), read and checked against every condition of ``lmiss_switch``
+#: before it was pinned here. Were it None, candidate v5 would be refused (``lmiss_switch``: off; ``--config rc0-candidate-v5``
+#: without ``--allow-candidate`` stops) and ``rc0`` would name candidate v4
+LC_VERDICT_SHA256: str | None = "70e997e42cda66151604de4ebf27a499003f69f3d2bec88ef96a1475227081a9"
+#: ``rc0`` (translate's default): RC0 as it ships, i.e. candidate v5 when its four switches are on, else its fallback (candidate
+#: v4 first); with ``LC_VERDICT_SHA256`` None it would be candidate v4 (when its three switches are on, else its fallback)
 RC0_ALIAS = "rc0"
 RC0_TARGET = CANDIDATE_V5 if LC_VERDICT_SHA256 else CANDIDATE_V4
 CONFIG_ALIASES = {"rc0-official": DEFAULT_CONFIG, "rc0-candidate": CANDIDATE_V1, "rc0-candidate-v2": CANDIDATE_V2,

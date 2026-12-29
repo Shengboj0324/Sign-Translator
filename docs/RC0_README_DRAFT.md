@@ -2,16 +2,19 @@
 
 *This is a draft of a section for the README. It is not yet part of the README.*
 
-> **RC0 (2026-12-26) is the official configuration + finger filter + timed vocabulary fixes + timing floor and cap +
-> modality mapping + meaning guard.** The vocabulary fixes sign *n't* as NOT, digits as number signs and 17 gate-admitted words, and each
+> **RC0 (2026-12-29) is the official configuration + finger filter + timed vocabulary fixes + timing floor and cap +
+> modality mapping + lever L for vocabulary misses + meaning guard.** The vocabulary fixes sign *n't* as NOT, digits as number signs and 17 gate-admitted words, and each
 > added sign gets its own time. On 800 fresh sentences an automatic reader found the timed fixes non-inferior to the
 > official form, and better, with wrists no faster. The timing floor and cap then limits that added time to 1.75 times the
 > official length and keeps each sign at least about a third of its own length; on 800 more fresh sentences the same
 > reader found it non-inferior, not better (it scores the slower signs slightly lower). The modality mapping then signs
 > modals the plan used to drop (FUTURE, MUST, MAYBE, SHOULD, and CANNOT for *can't* meaning inability); on 800 more fresh
 > sentences the reader found it non-inferior (+0.0047, lower bound +0.0021; the lower bound is also above zero, but the
-> rule counts superiority as report only), and most of that gain comes from the blank reference, not from the output. No Deaf reader has evaluated any of them. The meaning guard flags what is
-> still lost instead of hiding it.
+> rule counts superiority as report only), and most of that gain comes from the blank reference, not from the output.
+> Lever L then signs some words the vocabulary lacks with a sign it has: an irregular form by its base word (*said* as
+> SAY) and a curated concept map (*conference* as MEETING); on 2,216 more fresh sentences the reader found it non-inferior
+> and better (+0.0478, lower bound +0.0411), most of it in the output itself, with BLEU slightly lower (−0.0225, within
+> its guard). No Deaf reader has evaluated any of them. The meaning guard flags what is still lost instead of hiding it.
 
 ## Try it: English to an avatar video
 
@@ -28,9 +31,9 @@ nice python scripts/rc_translate.py "I don't have any money." --out money.mp4   
 nice python scripts/rc_translate.py "I don't have any money." --config rc0-official --meaning-guard --out official.mp4
 ```
 
-RC0 runs only because the three declared reads that adopted it left stored verdicts, which the code checks (by their
-pinned SHA-256) on every run. If the modality mapping's check failed, `--config rc0` would print why and fall back to RC0
-without it (`rc0-candidate-v3`); if the timing floor and cap's check failed too, to the timed fixes alone
+RC0 runs only because the four declared reads that adopted it left stored verdicts, which the code checks (by their
+pinned SHA-256) on every run. If lever L's check failed, `--config rc0` would print why and fall back to RC0 without it
+(`rc0-candidate-v4`); if the modality mapping's check failed too, to RC0 without that (`rc0-candidate-v3`); if the timing floor and cap's check failed too, to the timed fixes alone
 (`rc0-candidate-v2`); if the timed fixes' check failed as well, to the official form with the meaning guard.
 `--require-switch` makes it exit instead. `--config rc0-official` always runs the official form.
 
@@ -38,11 +41,11 @@ After the record's path, each run prints the output and its meaning summary on o
 
 ```
 money.json
-money.mp4	meaning: COMPLETE	form: rc0-candidate-v4
+money.mp4	meaning: COMPLETE	form: rc0-candidate-v5
 ```
 
-The last field names the form that ran: `rc0-candidate-v4` (RC0), `rc0-official`, `rc0-candidate-v3 (FALLBACK: <reason>)`
-when the modality mapping's check failed, `rc0-candidate-v2 (FALLBACK: <reason>)` when the timing floor and cap's check
+The last field names the form that ran: `rc0-candidate-v5` (RC0), `rc0-official`, `rc0-candidate-v4 (FALLBACK: <reason>)`
+when lever L's check failed, `rc0-candidate-v3 (FALLBACK: <reason>)` when the modality mapping's check failed too, `rc0-candidate-v2 (FALLBACK: <reason>)` when the timing floor and cap's check
 failed too, or `official (FALLBACK: <reason>)` when the timed fixes' check failed as well;
 the record holds the same in `form`. `--from-state` re-renders a stored state without reading
 the store or the check (`form: stored state re-rendered (official avatar settings)`).
@@ -57,8 +60,8 @@ The command writes:
 - `money.json`: the record, with:
   - the sentence and which words were signed or dropped;
   - the meaning guard's verdict and the missing items, with the full trace in `money.meaning_trace.json`;
-  - the official and the floored-and-capped frame counts, each sign's core and its floor, and the modals the mapping
-    signed beside the words and frames RC0 would have without it;
+  - the official and the floored-and-capped frame counts, each sign's core and its floor, the modals the mapping signed
+    and the words lever L mapped, beside the words and frames RC0 would have without them;
   - each word's source;
   - the frame plan and the predicted length;
   - the configuration and its SHA-256;
@@ -152,7 +155,10 @@ python scripts/rc_translate.py verify --count 260                        # rebui
 ### Limits
 
 - **English word order, not ASL grammar.** About half of the score's margin over blank comes from English order alone.
-- **Lost words.** The vocabulary covers 57.7% of content words on the development set. Pronouns and names are usually
+- **Lost words.** The vocabulary covers 57.7% of content words on the development set. Lever L signs some missing words
+  with an existing sign (an irregular form by its base word, a word by a curated concept sign such as MEETING for
+  *conference*); a mapped sign can be a different variant from the one a signer would use, some mappings are broad
+  (*community* as CITY), and nobody has yet checked them with a fluent signer. Pronouns and names are usually
   dropped, and **names are not fingerspelled** (the recognition gate refused spelling). Units such as *o'clock* can be
   lost, and clock times are not mapped (a clock-time mapping was read beside the modality mapping, report only); the
   meaning guard reports them.
@@ -178,11 +184,13 @@ python scripts/rc_translate.py verify --count 260                        # rebui
 
 ### Configuration
 
-The default is RC0, `configs/rc0/candidate_v4.json` (`--config rc0`, also `--config rc0-candidate-v4`): the official
+The default is RC0, `configs/rc0/candidate_v5.json` (`--config rc0`, also `--config rc0-candidate-v5`): the official
 form, every pin unchanged, plus the finger filter, the timed vocabulary fixes, the timing floor and cap, the modality
-mapping with its CANNOT fallback and the meaning guard. It switches on only with the three verdicts pinned in the code,
-the timed vocabulary read's, the timing floor and cap read's and the meaning pack read's, read from the project's store on
-every run; otherwise it falls back, visibly, to `configs/rc0/candidate_v3.json` (`--config rc0-candidate-v3`: the same
+mapping with its CANNOT fallback, lever L for vocabulary misses (irregular inflections and a curated concept map) and the
+meaning guard. It switches on only with the four verdicts pinned in the code, the timed vocabulary read's, the timing
+floor and cap read's, the meaning pack read's and the lexical-miss confirmation read's, read from the project's store on
+every run; otherwise it falls back, visibly, to `configs/rc0/candidate_v4.json` (`--config rc0-candidate-v4`: the same
+without lever L, RC0 until 2026-12-29), to `configs/rc0/candidate_v3.json` (`--config rc0-candidate-v3`: the same
 without the modality mapping, RC0 until 2026-12-26), to `configs/rc0/candidate_v2.json` (`--config rc0-candidate-v2`:
 also without the floor and cap, RC0 until 2026-12-25) or to the official form with the meaning guard. The official configuration is `configs/rc0/official.json`
 (`--config rc0-official`). The earlier stacked candidate, `configs/rc0/candidate_v1.json` (`--config rc0-candidate`:

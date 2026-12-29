@@ -1,9 +1,9 @@
 """RC0 candidate v5 (``configs/rc0/candidate_v5.json``): candidate v4 with L, lever L for vocabulary misses (the irregular table and
 concept map v2.1, frozen at 7558cbb), in the word plan: the lexical-miss read's decision arm R+P+L (``lexical_miss_read.selection``,
-its bound ``timing_record``, the meaning pack read's ``compose_at``; reports/lexical_miss_confirm_rule.md). Prepared, NOT switched on:
-``rc_translate.LC_VERDICT_SHA256`` is None until the L-confirm verdict is stored, so candidate v5 is refused and ``rc0`` stays
-candidate v4. Once pinned, ``lmiss_switch`` switches it on only when the L-confirm verdict (adopted AND superior) and candidate v4's
-three verdicts hold; otherwise ``rc0`` falls back to candidate v4 (then v3, v2, official), visibly. Uses the synthetic world of
+its bound ``timing_record``, the meaning pack read's ``compose_at``; reports/lexical_miss_confirm_rule.md). Switched on since
+2026-12-29: the L-confirm verdict is pinned (``rc_translate.LC_VERDICT_SHA256``) and ``rc0`` names candidate v5. ``lmiss_switch``
+switches it on only when the L-confirm verdict (adopted AND superior) and candidate v4's three verdicts hold; otherwise ``rc0`` falls
+back to candidate v4 (then v3, v2, official), visibly; with the pin unset, candidate v5 would be refused and ``rc0`` candidate v4. Uses the synthetic world of
 tests/test_rc0_candidate_v4.py (its candidate v4 and fixture verdicts in a DirectoryStore; no real verdict is read)."""
 import copy
 import hashlib
@@ -72,33 +72,51 @@ def test_the_committed_v5_is_v4_plus_l_with_the_reads_pins():
 
 # ---- v4 unchanged by default ----------------------------------------------------------------------------------------------
 
-def test_by_default_rc0_is_still_v4_unchanged():
-    """``LC_VERDICT_SHA256`` is None: rc0 names candidate v4, whose file, pins, code and verdicts are those it shipped with."""
-    assert rc.LC_VERDICT_SHA256 is None and rc.RC0_TARGET == rc.CANDIDATE_V4
-    assert rc.CONFIG_ALIASES["rc0"] == rc.CONFIG_ALIASES["rc0-candidate-v4"] == rc.CANDIDATE_V4
-    assert rc.parse_args(["x", "--out", "v.mp4"]).config == "rc0" and rc.config_path("rc0") == rc.CANDIDATE_V4
+#: the stored L-confirm verdict (2026-12-29 10:35 UTC: adopted, superior), pinned in rc_translate
+PINNED_LC_VERDICT = "70e997e42cda66151604de4ebf27a499003f69f3d2bec88ef96a1475227081a9"
+
+
+def test_rc0_now_names_v5_and_v4_is_unchanged_beside_it():
+    """The L-confirm verdict is pinned: rc0 (translate's default) names candidate v5. Candidate v4 is still reachable by name, with
+    the file, pins, code and verdicts it shipped with, and is the first fallback."""
+    assert rc.LC_VERDICT_SHA256 == PINNED_LC_VERDICT and rc.RC0_TARGET == rc.CANDIDATE_V5 == CANDIDATE_V5
+    assert rc.CONFIG_ALIASES["rc0"] == rc.CONFIG_ALIASES["rc0-candidate-v5"] == CANDIDATE_V5
+    assert rc.CONFIG_ALIASES["rc0-candidate-v4"] == rc.CANDIDATE_V4
+    assert rc.parse_args(["x", "--out", "v.mp4"]).config == "rc0" and rc.config_path("rc0") == CANDIDATE_V5
     assert rc.CANDIDATE_V4_CONFIG_SHA256 == "26539f4c7313dd884a51cdfa1827fa1a6d3466a38b7894e5cc3f20df31346b6b"
     assert rc.canonical_sha256(json.loads(rc.CANDIDATE_V4.read_text())) == rc.CANDIDATE_V4_CONFIG_SHA256
     assert rc.MP_CODE_PINS_SHA256 == "5f0b763a1dae0a563f408a1c40990e578813c90b78134395cf7640d95dc78149" and rc.mpack_code_misses() == []
     assert rc.MP_VERDICT_SHA256 == "47a4347e0e225da94cdea6094e7b0da397f82574b9f4034ca6d532b0b8b6c1bf"
+    assert rc.lmiss_code_misses() == []
     v4, _ = rc.load_config(rc.CANDIDATE_V4, allow_candidate=True)
     assert not rc.is_lmiss(v4) and rc.pinned_candidate_sha256(v4) == rc.CANDIDATE_V4_CONFIG_SHA256
 
 
-def test_pinning_the_verdict_is_what_makes_rc0_name_v5():
-    """The module, executed with ``LC_VERDICT_SHA256`` filled in (the one line to change after the verdict), names candidate v5
-    as rc0; as committed it names candidate v4."""
+def test_the_committed_switch_read_found_v5_on_with_the_pinned_verdict():
+    """``rc0_candidate_v5_check.py switch`` read the switch from R2 as translate does (this suite runs without R2 credentials):
+    on, under the pinned verdict, config and code, every verdict of the chain on."""
+    r = json.loads((ROOT / "reports" / "rc0_candidate_v5_switch.json").read_text())
+    assert r["on"] is True and r["lc_verdict_sha256_pinned"] == rc.LC_VERDICT_SHA256 and r["rc0"] == "configs/rc0/candidate_v5.json"
+    assert r["config_sha256"] == rc.CANDIDATE_V5_CONFIG_SHA256 and r["code_pins_sha256"] == rc.LC_CODE_PINS_SHA256 and r["code_misses"] == []
+    assert [(x["key"], x["sha256"], x["on"]) for x in r["chain"]] == [
+        (rc.LC_VERDICT_KEY, rc.LC_VERDICT_SHA256, True), (rc.MP_VERDICT_KEY, rc.MP_VERDICT_SHA256, True),
+        (rc.TSTAR_VERDICT_KEY, rc.TSTAR_VERDICT_SHA256, True), (rc.TIMED_VERDICT_KEY, rc.TIMED_VERDICT_SHA256, True)]
+    assert r["plan_sha256"] == rc.LC_PLAN_SHA256
+
+
+def test_unpinning_the_verdict_would_make_rc0_name_v4_again():
+    """The module executed with ``LC_VERDICT_SHA256`` None names candidate v4 as rc0; as committed (pinned) candidate v5."""
     src = (ROOT / "scripts" / "rc_translate.py").read_text()
-    line = "LC_VERDICT_SHA256: str | None = None\n"
+    line = f'LC_VERDICT_SHA256: str | None = "{PINNED_LC_VERDICT}"\n'
     assert src.count(line) == 1
-    for value, target in ((None, "candidate_v4.json"), ("a" * 64, "candidate_v5.json")):
+    for text, target in ((src, "candidate_v5.json"), (src.replace(line, "LC_VERDICT_SHA256: str | None = None\n"), "candidate_v4.json")):
         ns = dict(__name__="rc_translate_probe", __file__=str(ROOT / "scripts" / "rc_translate.py"))
-        exec(compile(src if value is None else src.replace(line, f'LC_VERDICT_SHA256: str | None = "{value}"\n'), "rc_probe", "exec"), ns)
+        exec(compile(text, "rc_probe", "exec"), ns)
         assert ns["CONFIG_ALIASES"]["rc0"].name == target and ns["RC0_TARGET"].name == target
 
 
-def test_rc0_in_the_world_runs_v4_and_never_reads_l(t4, monkeypatch, capsys):
-    """In the synthetic world (candidate v4 switched on), rc0 runs candidate v4, bit for bit as before, and L's switch is never read."""
+def test_rc0_pointing_at_v4_runs_v4_and_never_reads_l(t4, monkeypatch, capsys):
+    """Candidate v4 named directly (the world points rc0 at its v4) runs bit for bit as before, and L's switch is never read."""
     def no_l(*a, **k):
         raise AssertionError("L's switch is read only for candidate v5")
     monkeypatch.setattr(rc, "lmiss_switch", no_l)
@@ -257,6 +275,21 @@ def test_v5_is_refused_while_the_verdict_is_not_pinned(t5, capsys):
     # --allow-candidate runs it as an unswitched candidate, and the record says so
     _, rec = run(t5, TEXT, "allowed", "--config", "rc0-candidate-v5", "--allow-candidate")
     assert rec["config"]["name"] == "rc0-candidate-v5-test" and "not adopted by a declared read" in rec["warnings"][0]
+
+
+def test_an_altered_l_verdict_makes_rc0_fall_back_to_v4_visibly(t5, capsys):
+    """The stored verdict's bytes changed after pinning (here: adopted and superior kept, one note added): its SHA-256 is no longer
+    the pinned one, so rc0 runs candidate v4 and says why; the same for an altered verdict that says it is not superior."""
+    pinned = rc.LC_VERDICT_SHA256
+    put(t5["store"], LC_KEY, lc_verdict(t5, note="edited after pinning"))
+    assert rc.LC_VERDICT_SHA256 == pinned
+    out, rec = run(t5, TEXT, "altered", "--sample-id", SID)
+    reason = "the stored L-confirm verdict is not the one pinned in code (LC_VERDICT_SHA256)"
+    assert rec["form"] == f"{t5['v4']['name']} (FALLBACK: {reason})" and "Falling back to RC0 candidate v4" in capsys.readouterr().err
+    assert rec["config"]["fallback"]["switch"]["sha256"] != pinned and "lexical_miss" not in rec
+    t5["install"](lc_verdict(t5, primary=dict(superior=False, passes=True), headline=dict(superiority_claimed=False)))
+    _, rec = run(t5, TEXT, "not-superior", "--sample-id", SID)
+    assert rec["form"].startswith(f"{t5['v4']['name']} (FALLBACK: the L-confirm verdict is not superior")
 
 
 def test_without_the_l_verdict_rc0_falls_back_to_v4_visibly(t5, capsys):

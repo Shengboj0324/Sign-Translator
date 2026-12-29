@@ -5,6 +5,7 @@
     rc0_candidate_v5_check.py golden-verify --output reports/rc0_candidate_v5_golden_verify.json [--work-dir DIR]
     rc0_candidate_v5_check.py demo --output reports/rc0_candidate_v5_demo_golden.json [--work-dir DIR]
     rc0_candidate_v5_check.py ledger [--output reports/wrist_drift_ledger_v5.json]       (only once LC_VERDICT_SHA256 is pinned)
+    rc0_candidate_v5_check.py switch [--output reports/rc0_candidate_v5_switch.json]     (reads the switch from R2, as translate does)
 
 ``pins`` computes candidate v5's plan path's import closure (``rc_translate.lmiss_code_closure``, a fresh process planning
 ``LC_CLOSURE_TEXTS`` on candidate v5's bundle), adds lever L's frozen files (``rc_translate.LC_FROZEN``: the concept map v2.1 is
@@ -27,8 +28,8 @@ candidate v4's and candidate v5's words and frames, the rows L mapped, the conte
 every row is (the verdict's primary wrist means, arm − base). It runs only once the verdict is pinned, and writes a new file:
 reports/wrist_drift_ledger.json is in the L-confirm read's code digest and stays as it is until that read's verdict is stored.
 
-Read-only on R2; nothing is uploaded. Candidate v5 is not switched on (``LC_VERDICT_SHA256`` is None until the L-confirm verdict is
-stored): everything here loads it with ``allow_candidate``, never through its switch.
+Read-only on R2; nothing is uploaded. Everything here except ``switch`` loads candidate v5 with ``allow_candidate``, never through
+its switch.
 """
 from __future__ import annotations
 
@@ -235,6 +236,30 @@ def run_demo(argv) -> int:
     return 0 if report["all_bases_v4"] and report["code_pinned"] else 1
 
 
+def run_switch(argv) -> int:
+    """Read candidate v5's switch from R2 exactly as ``rc_translate`` does (``lmiss_switch`` on the committed candidate v5, the
+    pinned verdicts and code) and write what it found: on or off, the reason, and each verdict's key and SHA-256 (no score)."""
+    p = argparse.ArgumentParser(prog="rc0_candidate_v5_check.py switch")
+    p.add_argument("--output", type=Path, default=ROOT / "reports" / "rc0_candidate_v5_switch.json")
+    p.add_argument("--work-dir", type=Path, default=DEFAULT_WORK)
+    args = p.parse_args(argv)
+    if args.output.exists():
+        raise SystemExit(f"{args.output} exists (write-once)")
+    import scripts.rc_translate as rc
+    config, _ = rc.load_config(rc.CANDIDATE_V5, allow_candidate=True)
+    s = rc.lmiss_switch(rc.open_store("r2", args.work_dir), config, "r2")
+    report = dict(kind="rc0-candidate-v5-switch", on=s["on"], reason=s["reason"], config_sha256=rc.canonical_sha256(config),
+                  rc0=str(rc.CONFIG_ALIASES[rc.RC0_ALIAS].relative_to(ROOT)), lc_verdict_sha256_pinned=rc.LC_VERDICT_SHA256,
+                  code_pins_sha256=rc.LC_CODE_PINS_SHA256, code_misses=rc.lmiss_code_misses(),
+                  chain=[dict(key=x["key"], sha256=x["sha256"], on=x["on"]) for x in rc.switch_chain(s)],
+                  plan_sha256=s["plan_sha256"])
+    from tok_probes import write_report_once
+    write_report_once(args.output, report)
+    print(json.dumps(dict(on=report["on"], rc0=report["rc0"], chain=[(x["key"].split("/")[-2], x["on"]) for x in report["chain"]])),
+          flush=True)
+    return 0 if report["on"] else 1
+
+
 L_LEVER = "L (lexical misses: irregular table, concept map v2.1)"
 
 
@@ -278,7 +303,7 @@ def run_ledger(argv) -> int:
 
 def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else list(argv)
-    fn = dict(pins=run_pins, golden=run_golden, **{"golden-verify": run_golden_verify}, demo=run_demo, ledger=run_ledger)
+    fn = dict(pins=run_pins, golden=run_golden, **{"golden-verify": run_golden_verify}, demo=run_demo, ledger=run_ledger, switch=run_switch)
     if not argv or argv[0] not in fn:
         raise SystemExit(f"usage: rc0_candidate_v5_check.py {{{','.join(fn)}}} ...")
     return fn[argv[0]](argv[1:])
