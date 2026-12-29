@@ -5,6 +5,20 @@ Declaring needs an independent review, its fixes, a commit with the declaration 
 the job as `FB_DECLARED`. The job refuses a declared read while this file reads as a draft in its first 4,000 bytes
 (`fresh_baseline_read.check_declared`; tested).
 
+**HELD (coordinator, 2026-12-29): this read will not run on its own.** Reading `dm70-fresh-v1-test` for a report-only baseline would
+spend the set's first instrument read, and with it the set's freshness for the next adoption test (the wrist and transition fix being
+designed). The code stays as shared machinery; this file stays a DRAFT and is not to be declared as a standalone read. The next
+declared adoption read on `dm70-fresh-v1-test` embeds it, so the baseline comes out of that same read:
+- **Arms:** that read's candidate (or candidates) beside `R+P+L` (v5), `R+P` (v4) and `official`, composed per draw by this engine
+  (`FORMS` extended; the official form unfiltered and never a copy; `copy_source`), on the same sentences and draws.
+- **The one-time reference:** `real` and `blank` (blank at the real length) read once by `run-reference`, under that read's declared
+  rule, with its start marker and reference control, on a pod freed by the draws (never a sixth GPU pod).
+- **The 64-sentence cross-check:** the reference pod re-reads the blank at the official frames on the first `ENV_CHECK` = 64
+  sentences; each must equal every draw's official blank reading within 1e-3, or the read is void (`reference_void`).
+- **What carries over unchanged:** the 224-px real reference with its caveat (§3), 16 draws (§6), the store guard, the text-aware
+  maps, the bootstrap (§7) and this file's levels, differences and gap shares as that read's report-only section. The adoption
+  decision itself (primary, guards, the project-wide wrist guard as a guard) is that read's own rule.
+
 **What this read is.** A report-only baseline of RC0 as it ships (candidate v5), candidate v4 and the official configuration on the
 declared fresh held-out set `dm70-fresh-v1-test`, beside real signing and a duration-matched blank, with the FLEURS unseen-signer
 stratum report only. It uses the declared-read machinery of the lexical-miss and L-confirm reads.
