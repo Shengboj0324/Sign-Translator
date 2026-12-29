@@ -332,6 +332,22 @@ def test_without_the_meaning_pack_verdict_too_v5_falls_back_to_v3_then_v2_then_o
     assert not {"finger_filter", "timed_vocabulary", "timing_floor_cap", "meaning_pack", "lexical_miss"} & set(rec)
 
 
+def test_if_v4_does_not_load_v5_falls_back_to_official_instead_of_stopping(t5, monkeypatch, capsys):
+    """An edited candidate v3 file leaves candidate v4 without a base (it does not load) while candidate v5 still loads: rc0 then
+    falls back, visibly, past candidate v4's whole chain to the official configuration with the meaning guard."""
+    v3 = json.loads(t5["v3path"].read_text())
+    v3["description"] += " (edited)"
+    monkeypatch.setattr(rc, "CANDIDATE_V3", write(t5["tmp"], v3, "v3-edited.json"))
+    with pytest.raises(SystemExit, match="has no base"):
+        rc.load_config(t5["v4path"], allow_candidate=True)
+    rc.load_config(t5["v5path"], allow_candidate=True)
+    _, rec = run(t5, TEXT, "v4-broken", "--sample-id", SID)
+    err = capsys.readouterr().err
+    assert rec["form"].startswith("official (FALLBACK: candidate v4, the form L is built on, does not load")
+    assert "candidate v4's switch is off too: candidate v4 does not load" in err and rec["config"]["fallback"]["to"] == "official"
+    assert rec["meaning_guard"]["version"] == "meaning-trace-v1" and "lexical_miss" not in rec
+
+
 def test_every_way_the_l_verdict_or_plan_can_fail_switches_it_off(t5, monkeypatch):
     cases = [(dict(void=True), "void"), (dict(void=None), "void"), (dict(adopted=False), "did not adopt"),
              (dict(adopted=None), "did not adopt"), (dict(adopted=1), "did not adopt"),
@@ -369,6 +385,30 @@ def test_every_way_the_l_verdict_or_plan_can_fail_switches_it_off(t5, monkeypatc
     # not R2 (a cached or local copy is never read for the switch); the pinned store is a directory here, so only the name is checked
     s = rc.lmiss_switch(rc.open_store(spec(t5), t5["tmp"] / "wstore"), c, "dir:/elsewhere")
     assert s["on"] is False and "only from" in s["reason"]
+
+
+def test_a_cached_copy_of_the_l_verdict_is_never_read(t5):
+    """The switch reads the stored object itself (``store.inner``): a good verdict left in the local object cache does not switch
+    candidate v5 on when the store's object has changed under it (other bytes, or a void verdict)."""
+    store = rc.open_store(spec(t5), t5["tmp"] / "wcache")
+    assert rc.lmiss_switch(store, t5["v5"], spec(t5))["on"] is True
+    store.get(LC_KEY)                                        # a cached copy of the good verdict now exists
+    assert store._path(LC_KEY).exists()
+    put(t5["store"], LC_KEY, lc_verdict(t5, note="changed in the store"))
+    s = rc.lmiss_switch(store, t5["v5"], spec(t5))
+    assert s["on"] is False and "not the one pinned in code (LC_VERDICT_SHA256)" in s["reason"]
+    c = t5["install"](lc_verdict(t5, void=True))             # the pin follows the void verdict: it is read, and refused as void
+    store.directory.joinpath(store._path(LC_KEY).name).write_bytes(json.dumps(lc_verdict(t5)).encode())
+    s = rc.lmiss_switch(store, c, spec(t5))
+    assert s["on"] is False and "void" in s["reason"]
+
+
+def test_not_more_missing_is_a_multiset_inclusion():
+    import scripts.rc0_candidate_v5_check as C
+    assert C.not_more_missing([], []) and C.not_more_missing(["negation"], [])
+    assert not C.not_more_missing([], ["modal"]) and not C.not_more_missing(["a"], ["b"])
+    assert C.not_more_missing([{"type": "modal", "i": 2}, "a"], [{"i": 2, "type": "modal"}])
+    assert not C.not_more_missing(["a"], ["a", "a"])
 
 
 def test_every_plan_field_the_form_depends_on_switches_it_off(t5, monkeypatch):
@@ -481,16 +521,21 @@ def code_copy(root: Path) -> Path:
 
 def test_the_plan_paths_code_is_the_code_the_l_confirm_read_ran(tmp_path):
     pins = rc.lmiss_code_pins()
-    assert rc.lmiss_code_misses() == [] and rc.LC_CODE_COMMIT == "c5bf8d6" and len(pins) == 184
+    assert rc.lmiss_code_misses() == [] and rc.LC_CODE_COMMIT == "c5bf8d6" and len(pins) == 185
     assert hashlib.sha256(rc.LC_CODE_PINS.read_bytes()).hexdigest() == rc.LC_CODE_PINS_SHA256
     body = json.loads(rc.LC_CODE_PINS.read_text())
     assert body["code_digest"] == rc.LC_CODE_DIGEST and body["commit"] == "c5bf8d6" and "scripts/rc_translate.py" not in pins
     assert set(rc.LC_FROZEN) <= set(pins) and all(pins[f] == h for f, h in rc.LC_FROZEN.items())
-    assert {"scripts/lexical_miss_read.py", "signtranslator/generation/concept_map_v2.json"} <= set(pins)
+    assert {"scripts/lexical_miss_read.py", "signtranslator/generation/concept_map_v2.json",
+            "signtranslator/eval/content_lexicon.json"} <= set(pins)          # data files the plan path opens are pinned too
     v4 = rc.mpack_code_pins()                                          # candidate v4's 177 files, the same bytes
     assert set(v4) <= set(pins) and all(pins[f] == v4[f] for f in v4)
     root = code_copy(tmp_path / "code")
     assert rc.lmiss_code_misses(root) == []
+    lex = root / "signtranslator/eval/content_lexicon.json"
+    lex.write_bytes(lex.read_bytes() + b" ")
+    assert rc.lmiss_code_misses(root) == ["signtranslator/eval/content_lexicon.json"]
+    lex.write_bytes((ROOT / "signtranslator/eval/content_lexicon.json").read_bytes())
     cm = root / rc.LC_CONCEPT_FILE
     cm.write_text(cm.read_text().replace('"community"', '"kommunity"', 1))
     assert rc.lmiss_code_misses(root) == [rc.LC_CONCEPT_FILE]
@@ -520,6 +565,13 @@ def test_every_v5_pinned_hash_is_the_files_hash_at_the_l_confirm_commit():
         if out.returncode != 0 or hashlib.sha256(out.stdout).hexdigest() != sha:
             wrong.append(rel)
     assert wrong == []
+
+
+def test_the_closure_script_edits_apply_and_record_opened_files():
+    """``lmiss_code_closure`` refuses to run if an edit of ``_CLOSURE_SCRIPT`` no longer applies (a silent no-op would pin
+    candidate v4's closure instead of v5's), and its audit hook records opened data files."""
+    assert all(rc._CLOSURE_SCRIPT.count(old) == 1 for old, _ in rc._LC_CLOSURE_EDITS)
+    assert any("addaudithook" in new for _, new in rc._LC_CLOSURE_EDITS)
 
 
 def test_the_v5_pinned_files_are_the_plan_paths_import_closure_plus_the_frozen_lever(t5):

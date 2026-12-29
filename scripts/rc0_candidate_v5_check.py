@@ -190,6 +190,13 @@ def run_golden_verify(argv) -> int:
     return 0 if report["passed"] and report["code_pinned"] else 1
 
 
+def not_more_missing(before, after) -> bool:
+    """Every critical item missing after (v5) was missing before (v4) too: a multiset inclusion of the items (canonical JSON)."""
+    from collections import Counter
+    key = lambda x: json.dumps(x, sort_keys=True)            # noqa: E731
+    return not (Counter(map(key, after)) - Counter(map(key, before)))
+
+
 def run_demo(argv) -> int:
     p = argparse.ArgumentParser(prog="rc0_candidate_v5_check.py demo")
     p.add_argument("--output", type=Path, required=True)
@@ -200,8 +207,9 @@ def run_demo(argv) -> int:
     import scripts.rc_translate as rc
     import rc0_demo
     from rc0_candidate_v4_check import trace
-    config, bundle, _, _ = bundle_v5(args.work_dir)
-    v4 = rc.without_lmiss(bundle)
+    config, bundle, _, rstore = bundle_v5(args.work_dir)
+    config4, sha4 = rc.load_config(rc.CANDIDATE_V4, allow_candidate=True)        # candidate v4 on its own bundle, not v5's
+    v4, _ = rc.ensure_bundle(argparse.Namespace(bundle=None, work_dir=args.work_dir, store="r2"), config4, sha4, rstore)
     demo_set = json.loads((ROOT / "configs" / "rc0" / "demo_set.json").read_text())
     demo = [dict(id=i, text=t, source="RC0 demo (rc0_demo.V1_PAIRS)") for i, t in rc0_demo.V1_PAIRS]
     demo += [dict(id=s["id"], text=s["text"], source=f"configs/rc0/demo_set.json ({s['source']})") for s in demo_set["sentences"]]
@@ -211,7 +219,7 @@ def run_demo(argv) -> int:
     for d in demo:
         text = d["text"]
         plan4, plan5 = rc.plan_text(v4, text), rc.plan_text(bundle, text)
-        mp = rc.mpack_form(v4, config, text, plan4)
+        mp = rc.mpack_form(v4, config4, text, plan4)
         lm = rc.lmiss_form(bundle, config, text, plan5)
         rows.append(dict(id=d["id"], text=text, source=d["source"],
                          v4=dict(words=plan4["entries"], frames=mp["frames"]),
@@ -225,11 +233,11 @@ def run_demo(argv) -> int:
     code = {rel: hashlib.sha256((ROOT / rel).read_bytes()).hexdigest() for rel in pins}
     report = dict(kind=DEMO_KIND, sentences=len(rows), l_changed=sum(r["l_changes"] for r in rows),
                   all_bases_v4=all(r["base_is_v4"] for r in rows),
-                  no_critical_lost=all(r["guard_v1"]["after"]["critical_missing"] <= r["guard_v1"]["before"]["critical_missing"]
-                                       for r in rows),
+                  no_critical_lost=all(not_more_missing(r["guard_v1"]["before"]["critical_missing"],
+                                                        r["guard_v1"]["after"]["critical_missing"]) for r in rows),
                   config=dict(name=config["name"], sha256=rc.canonical_sha256(config)), switched=False,
-                  note="text only: words and frames of candidate v4 and v5 (v5 loaded with allow_candidate, not switched on); "
-                       "nothing composed or rendered; no instrument read", code_pinned=code == pins, rows=rows)
+                  note="text only: words and frames of candidate v4 (its own configuration and bundle) and v5 (loaded with "
+                       "allow_candidate, not through its switch); nothing composed or rendered; no instrument read", code_pinned=code == pins, rows=rows)
     from tok_probes import write_report_once
     write_report_once(args.output, report)
     print(json.dumps({k: report[k] for k in ("sentences", "l_changed", "all_bases_v4", "no_critical_lost", "code_pinned")}), flush=True)

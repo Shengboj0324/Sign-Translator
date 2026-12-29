@@ -8,7 +8,7 @@
  "kind": "rc0-candidate-v5-demo-golden",
  "l_changed": 6,
  "no_critical_lost": true,
- "note": "text only: words and frames of candidate v4 and v5 (v5 loaded with allow_candidate, not switched on); nothing composed or rendered; no instrument read",
+ "note": "text only: words and frames of candidate v4 (its own configuration and bundle) and v5 (loaded with allow_candidate, not through its switch); nothing composed or rendered; no instrument read",
  "rows": [
   {
    "base_is_v4": true,

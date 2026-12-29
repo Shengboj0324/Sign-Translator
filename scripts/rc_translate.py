@@ -389,7 +389,7 @@ LC_CODE_DIGEST = "3182cf73da7dd00cb070120654955b57c67dafef10b370b691103c57bdade7
 #: candidate v5's plan path runs (``lmiss_code_closure``), each file's SHA-256 at the read's declaring commit c5bf8d6 (code digest
 #: ``LC_CODE_DIGEST``); the list itself pinned by SHA-256. Any difference switches candidate v5 off, visibly (``lmiss_switch``).
 LC_CODE_PINS = ROOT / "configs" / "rc0" / "candidate_v5_code_pins.json"
-LC_CODE_PINS_SHA256 = "f8cb73cc48040db940386ddba4040a0844cbb03bfde89f5fe6d682b3eb7d2dc5"
+LC_CODE_PINS_SHA256 = "00158c53f0bca781b3372497887b39f030e25d9050dbad63e0ea1aaee2f112e8"
 LC_CODE_COMMIT = "c5bf8d6"
 LC_CODE_ROOT = ROOT
 #: the stores the switch may read the verdict from (``--store``): R2 only, never a local directory or a cached copy
@@ -1483,12 +1483,33 @@ LC_CLOSURE_TEXTS = MP_CLOSURE_TEXTS + ("He said they made it.", "The community s
                                        "The work was done.", "Sue told me.", "Thank you so much.", "She left early.")
 
 
+#: ``_CLOSURE_SCRIPT`` as candidate v5's closure runs it: an audit hook records every file the process opens (so data files the
+#: plan path reads, such as the concept map and the content-word lexicon, are found, not only imported modules), the plan path is
+#: ``lmiss_form``, and the opened files under scripts/ and signtranslator/ (outside ``__pycache__``) join the module files
+_LC_CLOSURE_EDITS = (
+    ("import json, sys\n", "import json, sys\n_OPENED = set()\nsys.addaudithook(lambda ev, a: _OPENED.add(a[0]) "
+                           "if ev == 'open' and isinstance(a[0], str) else None)\n"),
+    ("rc.mpack_form(b, c, t, rc.plan_text(b, t))", "rc.lmiss_form(b, c, t, rc.plan_text(b, t))"),
+    ("print(json.dumps(sorted(files)))",
+     "for f in list(_OPENED):\n"
+     "    f = Path(f).resolve()\n"
+     "    if f.is_file() and '__pycache__' not in f.parts and (base / 'scripts' in f.parents or base / 'signtranslator' in f.parents):\n"
+     "        files.add(str(f.relative_to(base)))\n"
+     "print(json.dumps(sorted(files)))"),
+)
+
+
 def lmiss_code_closure(bundle_path, config_path=CANDIDATE_V5, root: Path = ROOT) -> tuple[str, ...]:
-    """Every repo file (scripts/ and signtranslator/) a fresh Python process loads while candidate v5's plan path makes R+P+L's
-    words and frames (``plan_text`` and ``lmiss_form``: the lexical-miss read's ``selection`` and, bound, ``timing_record`` and
-    ``check_timing``; candidate v4's ``mpack_form`` for the base) for ``LC_CLOSURE_TEXTS`` on the bundle at ``bundle_path``;
-    without this entry point itself. Sorted paths relative to ``root``: what ``LC_CODE_PINS`` must pin."""
-    script = _CLOSURE_SCRIPT.replace("rc.mpack_form(b, c, t, rc.plan_text(b, t))", "rc.lmiss_form(b, c, t, rc.plan_text(b, t))")
+    """Every repo file (scripts/ and signtranslator/) a fresh Python process loads or opens while candidate v5's plan path makes
+    R+P+L's words and frames (``plan_text`` and ``lmiss_form``: the lexical-miss read's ``selection`` and, bound, ``timing_record``
+    and ``check_timing``; candidate v4's ``mpack_form`` for the base) for ``LC_CLOSURE_TEXTS`` on the bundle at ``bundle_path``:
+    imported modules and opened data files (``_LC_CLOSURE_EDITS``); without this entry point itself. Sorted paths relative to
+    ``root``: what ``LC_CODE_PINS`` must pin."""
+    script = _CLOSURE_SCRIPT
+    for old, new in _LC_CLOSURE_EDITS:
+        if script.count(old) != 1:
+            raise RuntimeError(f"the closure script no longer holds {old!r} as lmiss_code_closure expects")
+        script = script.replace(old, new)
     out = subprocess.run([sys.executable, "-c", script, str(Path(root).resolve()), str(bundle_path), str(config_path),
                           json.dumps(list(LC_CLOSURE_TEXTS))], capture_output=True, text=True, check=True,
                          env=dict(os.environ, OMP_NUM_THREADS="1", PYTHONDONTWRITEBYTECODE="1"))
@@ -1583,15 +1604,18 @@ def load_switched(spec, *, allow_candidate: bool, store_factory, store_spec: str
     A configuration without ``switch`` loads as ``load_config`` does. One with a switch runs as RC0's candidate only
     when its switch says on (``config_switch``: ``stacked_switch`` for candidate v1, ``timed_switch`` for candidate v2,
     ``tstar_switch`` for candidate v3, i.e. both the timed and the T* verdicts, ``mpack_switch`` for candidate v4, i.e. those
-    two and the meaning pack verdict; no ``--allow-candidate`` needed). Otherwise, named by its alias (``--config
-    rc0-candidate``, ``rc0-candidate-v2``, ``rc0-candidate-v3``, ``rc0-candidate-v4`` or ``rc0``) it falls back, with a
-    message on stderr and ``fallback`` in the record: candidate v4 to candidate v3 when candidate v3's switch is on
-    (``fallback.to`` ``rc0-candidate-v3``); candidate v4 or v3 to candidate v2 when the timed verdict still switches v2 on
+    two and the meaning pack verdict, ``lmiss_switch`` for candidate v5, i.e. those three and the L-confirm verdict; no
+    ``--allow-candidate`` needed). Candidate v5 is refused outright while ``LC_VERDICT_SHA256`` is None (unless
+    ``--allow-candidate``). Otherwise, named by its alias (``--config rc0-candidate``, ``rc0-candidate-v2``,
+    ``rc0-candidate-v3``, ``rc0-candidate-v4``, ``rc0-candidate-v5`` or ``rc0``) it falls back, with a message on stderr and
+    ``fallback`` in the record: candidate v5 to candidate v4 when candidate v4's switch is on (``fallback.to``
+    ``rc0-candidate-v4``), else on as candidate v4 would (if candidate v4 does not even load, to the official configuration);
+    candidate v4 (or v5) to candidate v3 when candidate v3's switch is on (``fallback.to`` ``rc0-candidate-v3``); candidate v4 or v3 to candidate v2 when the timed verdict still switches v2 on
     (``fallback.to`` ``rc0-candidate-v2``); else, like every other candidate, to the official configuration (``fallback.to``
     ``official``; the meaning guard stays on). Named by its path it is refused, unless ``--allow-candidate`` runs it as an
     unswitched candidate. A file whose canonical hash is not its pin (``CANDIDATE_CONFIG_SHA256``,
-    ``CANDIDATE_V2_CONFIG_SHA256``, ``CANDIDATE_V3_CONFIG_SHA256``, ``CANDIDATE_V4_CONFIG_SHA256``: an edited candidate) is
-    refused by its alias.
+    ``CANDIDATE_V2_CONFIG_SHA256``, ``CANDIDATE_V3_CONFIG_SHA256``, ``CANDIDATE_V4_CONFIG_SHA256``,
+    ``CANDIDATE_V5_CONFIG_SHA256``: an edited candidate) is refused by its alias.
     ``require_switch`` (``--require-switch``): stop with a non-zero exit instead of falling back or running unswitched."""
     path = config_path(spec)
     c, sha = load_config(path, allow_candidate=True)
@@ -1616,8 +1640,12 @@ def load_switched(spec, *, allow_candidate: bool, store_factory, store_spec: str
     if str(spec) in CONFIG_ALIASES:
         inner, why = switch, f"{switch['reason']} ({switch['key']})"
         if is_lmiss(c):                        # candidate v5 without the L-confirm verdict: candidate v4, on by its own
-            inner = switch.get("mpack") or mpack_switch(store_factory(), load_config(CANDIDATE_V4, allow_candidate=True)[0],
-                                                        store_spec)
+            inner = switch.get("mpack")
+            if inner is None:
+                try:
+                    inner = mpack_switch(store_factory(), load_config(CANDIDATE_V4, allow_candidate=True)[0], store_spec)
+                except SystemExit as e:        # candidate v4 does not load: nothing of its chain can run
+                    inner = dict(on=False, key=str(CANDIDATE_V4), reason=f"candidate v4 does not load: {e}")
             if inner["on"]:
                 message = (f"{spec} ({c['name']}) is not switched on: {why}. Falling back to RC0 candidate v4 "
                            f"({CANDIDATE_V4}): lever L (the irregular table and concept map v2.1) is off; the finger filter, the "
@@ -3134,11 +3162,13 @@ def parse_args(argv=None):
     for q in (t, b, v):
         q.add_argument("--config", default=RC0_ALIAS if q is t else str(DEFAULT_CONFIG),
                        help="a configuration file, or a name: rc0 (translate's default: RC0 as it ships, i.e. candidate "
-                       "v4, configs/rc0/candidate_v4.json, when the three stored verdicts pinned in the code, the timed "
-                       "vocabulary read's, the timing floor and cap read's and the meaning pack read's, switch it on; else "
-                       "candidate v3 when the first two do; else candidate v2 when the timed verdict alone does; else the "
-                       "official configuration with the meaning guard; each fallback with a message), rc0-candidate-v4 "
-                       "(the same as rc0), rc0-candidate-v3 (configs/rc0/candidate_v3.json, switched on by the timed and "
+                       "v5, configs/rc0/candidate_v5.json, when the four stored verdicts pinned in the code, the timed "
+                       "vocabulary read's, the timing floor and cap read's, the meaning pack read's and the L-confirm "
+                       "read's, switch it on; else candidate v4 when the first three do; else candidate v3 when the first "
+                       "two do; else candidate v2 when the timed verdict alone does; else the official configuration with "
+                       "the meaning guard; each fallback with a message), rc0-candidate-v5 (the same as rc0), "
+                       "rc0-candidate-v4 (configs/rc0/candidate_v4.json, switched on by the first three verdicts, else "
+                       "candidate v3, v2 or the official configuration), rc0-candidate-v3 (configs/rc0/candidate_v3.json, switched on by the timed and "
                        "T* verdicts, else candidate v2 or the official configuration), rc0-official (the official "
                        "configuration; build-bundle's and verify's default), rc0-candidate-v2 (configs/rc0/candidate_v2.json, "
                        "switched on by the timed verdict, else the official configuration), or rc0-candidate "

@@ -486,8 +486,10 @@ each adopted lever's change in mean raw wrist speed, each measured on its own re
 
 After L the readings are 1.623 / 1.697 / 1.549: pooled and left stay above the real-signer span (by 0.077 and 0.082); the
 right is inside. The release bar
-(every reading inside the span) is **not met**. The ledger's change is the difference of the read's mean readings, as for
-every row; the guard's bootstrap differences above are per sentence and draw, so the two differ slightly.
+(every reading inside the span) is **not met**. The ledger's change is, as for every row, the difference of each form's mean
+over its own readings. The guard instead pairs each sentence and draw and leaves out the pairs where either form has no
+reading (for example a sentence of which the base signed no word, which only L's form reads), so its differences above
+(+0.0020 / +0.0079 / −0.0040) differ from the ledger's.
 
 **What this does and does not show.** Unlike the modality mapping, most of L's gain is in the output's own likelihood, not
 the blank: the reader finds the generated signing more likely given the English when the missing words are signed by a
@@ -770,8 +772,8 @@ verdicts, and under the plan pinned in the code, whose base, finger filter, gate
 constants and "no NMM" are the configuration's; the first lexical-miss read's verdict must be stored with its pinned
 bytes; no void marker may stand under the read's `void/`. Only identity, void, adoption, superiority, outcome and plan
 fields are read, never a score. The code that makes R+P+L's words and frames must be byte for byte the code the read ran
-(`configs/rc0/candidate_v5_code_pins.json`, pinned by SHA-256 in the code: 184 files, the plan path's import closure plus
-the concept map, each hashed at the read's declaring commit `c5bf8d6`; candidate v4's 177 files are among them, with the
+(`configs/rc0/candidate_v5_code_pins.json`, pinned by SHA-256 in the code: 185 files, every file the plan path imports or
+opens, the concept map and the content-word lexicon included, each hashed at the read's declaring commit `c5bf8d6`; candidate v4's 177 files are among them, with the
 same bytes). An edited or broken file switches candidate v5 off and `rc0` falls back to candidate v4, visibly. A committed
 golden of the read's 2,216 stored sentences was reproduced on every one through the entry point's plan path on the pinned
 code (`reports/rc0_candidate_v5_golden_verify.json`), and the switch, read from R2 as `translate` reads it, was on

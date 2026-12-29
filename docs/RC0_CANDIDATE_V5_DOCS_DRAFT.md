@@ -17,6 +17,7 @@ Placeholders, each filled from the stored verdict (never rounded differently fro
 | `{{CHANGED_MARGIN}}`, `{{CHANGED_N}}` | `primary.changed_subset` margin difference and its sentence count |
 | `{{RECALL_BASE}}`, `{{RECALL_ARM}}` | report-only content-word recall, R+P and R+P+L |
 | `{{WRIST_P}}`, `{{WRIST_L}}`, `{{WRIST_R}}` | `primary.wrist_guard.readings.raw.{pooled,left,right}`: base → arm, and the bound against delta |
+| `{{MET_OR_NOT}}` | the ledger's `release_bar.met` (met / not met) |
 | `{{LEDGER_P}}`, `{{LEDGER_L}}`, `{{LEDGER_R}}` | cumulative drift after L (`rc0_candidate_v5_check.py ledger` → `reports/wrist_drift_ledger_v5.json`) |
 
 ## 1. Model card, summary table: replace the "What ships as RC0" row

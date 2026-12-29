@@ -22,7 +22,7 @@
   }
  ],
  "code_misses": [],
- "code_pins_sha256": "f8cb73cc48040db940386ddba4040a0844cbb03bfde89f5fe6d682b3eb7d2dc5",
+ "code_pins_sha256": "00158c53f0bca781b3372497887b39f030e25d9050dbad63e0ea1aaee2f112e8",
  "config_sha256": "36b4009632ec1388dbc82d9d774515cdfb0f56caf0af589a21d5322e254578de",
  "kind": "rc0-candidate-v5-switch",
  "lc_verdict_sha256_pinned": "70e997e42cda66151604de4ebf27a499003f69f3d2bec88ef96a1475227081a9",

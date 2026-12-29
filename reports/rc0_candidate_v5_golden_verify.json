@@ -1,6 +1,6 @@
 {
  "code_pinned": true,
- "code_pins_sha256": "f8cb73cc48040db940386ddba4040a0844cbb03bfde89f5fe6d682b3eb7d2dc5",
+ "code_pins_sha256": "00158c53f0bca781b3372497887b39f030e25d9050dbad63e0ea1aaee2f112e8",
  "code_sha256": {
   "scripts/evaluator_diagnostics.py": "5d5a0cc00f178628b36b6a9f6bad1bd8709e9b5b56cbc7af68df31ad4e215789",
   "scripts/lexical_miss_read.py": "9e62171b69e7e1abee297e3bf1aa5f234ec3d70b969572b7ca7f9a13a0d7d222",
@@ -64,6 +64,7 @@
   "signtranslator/diffusion_gen/part_aware.py": "e11abbaa92eb578c42c4920c3fb99005032a37752d50a439d7ba0968a1f48e19",
   "signtranslator/diffusion_gen/schedule.py": "3cac88037d5fdf34ecb455225b636084f1028e7fb2fe6271a4cd6d8822429379",
   "signtranslator/eval/__init__.py": "3d5e02723f63c4602329e4bf4ab7c6f5b94326d5b01da9c529b02318b3ef8d5b",
+  "signtranslator/eval/content_lexicon.json": "022ac1c58531e271c3551e6198adfdafe417a23220499b03bd9acac92f27d937",
   "signtranslator/eval/content_words.py": "af271da108ad94e866a8b98ed4118ab36775e9515d897e2f55b86f717356120f",
   "signtranslator/eval/metrics.py": "9b30d8d4e77666e7c67567454ea806c46773ef8ee31b806da0cc8ec651155d3b",
   "signtranslator/generation/__init__.py": "af3c9928f8ec08c9b0d486c1d3bb45b4975fda2daa1aa0372d52c0e84fa309fd",
