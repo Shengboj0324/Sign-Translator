@@ -265,6 +265,8 @@ def load_listing(src: Source, path: Path | None = None) -> list[dict]:
         elif not isinstance(r.get("bytes"), int) or r["bytes"] <= 0:
             raise SystemExit(f"ALERT listing row without a size {r}")
         seen.add(r["path"])
+    if src.kind == "signbank":
+        check_signbank_rows(rows)
     return rows
 
 
@@ -348,6 +350,51 @@ def read_page(response) -> bytes:
         return body
 
 
+#: store-key characters of a Signbank file name; every other character becomes "_" (``signbank_row``)
+KEY_SAFE = re.compile(r"[^A-Za-z0-9._()-]")
+
+
+def signbank_row(src: Source, video_src: str, gid: int, gloss: str) -> dict:
+    """A listing row from a page's ``src`` attribute, as served in HTML (``DON&#x27;T-KNOW-113.mp4``):
+    - the URL is the HTML-unescaped path, percent-encoded (``/`` and ``()`` kept): ``DON%27T-KNOW-113.mp4``;
+    - the store path is ``ASL/<id>/<name>`` with the unescaped name's characters outside ``[A-Za-z0-9._()-]`` replaced by ``_``
+      (``DON'T-KNOW-113.mp4`` -> ``DON_T-KNOW-113.mp4``, ``&=claps-1949.mp4`` -> ``__claps-1949.mp4``, ``CENTRAL AMERICA-3178.mp4``
+      -> ``CENTRAL_AMERICA-3178.mp4``); the entry id keeps it unique, and a name already inside that set maps to itself, so the
+      3,489 files stored on 2026-12-29 keep their keys. ``source_name`` keeps the unescaped name when it differs."""
+    path = html.unescape(video_src)
+    name = PurePosixPath(path).name
+    safe = KEY_SAFE.sub("_", name)
+    row = dict(path=f"ASL/{gid}/{safe}", url=src.base_url + urllib.parse.quote(path, safe="/()"), size_at_fetch=True, gloss=gloss,
+               gloss_id=gid)
+    if safe != name:
+        row["source_name"] = name
+    return row
+
+
+def normalise_signbank_listing(src: Source, rows: list[dict]) -> tuple[list[dict], list[str]]:
+    """Re-derive every row of a listing frozen before ``signbank_row`` (HTML-escaped names): (rows, paths that changed). Rows whose
+    name was already safe come back identical, so stored files are untouched."""
+    prefix = src.base_url
+    out, changed = [], []
+    for r in rows:
+        raw = urllib.parse.unquote(r["url"][len(prefix):]) if r["url"].startswith(prefix) else None
+        if raw is None:
+            raise SystemExit(f"ALERT {r['url']} is not a {prefix} URL")
+        new = signbank_row(src, raw, r["gloss_id"], r["gloss"])
+        if new != r:
+            changed.append(r["path"])
+        out.append(new)
+    return out, changed
+
+
+def check_signbank_rows(rows: list[dict]) -> None:
+    """Fail closed on any row whose store name is unsafe or whose URL still holds an HTML entity or a raw space."""
+    for r in rows:
+        name = PurePosixPath(r["path"]).name
+        if KEY_SAFE.search(name) or re.search(r"&(#x?[0-9a-fA-F]+|amp|quot|lt|gt|apos);", r["url"]) or " " in r["url"]:
+            raise SystemExit(f"ALERT unsafe Signbank listing row {r['path']!r} {r['url']!r}")
+
+
 def list_signbank(src: Source, opener=open_url, log=print, limit: int = 0, checkpoint: Path | None = None) -> list[dict]:
     """ECV ids -> each public entry page's video path. Entries without a video on their page are skipped. No HEAD requests: the size
     is taken from the server's Content-Length when the file is streamed (``size_at_fetch``), which halves the requests."""
@@ -370,8 +417,7 @@ def list_signbank(src: Source, opener=open_url, log=print, limit: int = 0, check
             cp.add(str(gid), [])
             continue
         m = VIDEO_SRC.search(page)
-        rows = [dict(path=f"ASL/{gid}/{PurePosixPath(m.group(1)).name}", url=src.base_url + m.group(1), size_at_fetch=True,
-                     gloss=gloss, gloss_id=gid)] if m else []
+        rows = [signbank_row(src, m.group(1), gid, gloss)] if m else []
         cp.add(str(gid), rows)
         if n % 200 == 0:
             got = sum(len(v) for v in cp.done.values())
@@ -611,7 +657,7 @@ def one(src: Source, row: dict, store, opener=open_url, robots: Robots | None = 
     rec = dict(schema="open-source-record-1", source=src.slug, path=row["path"], key=key, url=row["url"], stored_earlier=earlier,
                licence=src.licence, published_checksums={k: row[k] for k in ("sha256", "md5", "git_sha1") if row.get(k)},
                acquired_utc=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"), **facts,
-               **{k: row[k] for k in ("gloss", "gloss_id") if k in row})
+               **{k: row[k] for k in ("gloss", "gloss_id", "source_name") if k in row})
     store.put(rk, json.dumps(rec, indent=0, sort_keys=True).encode())
     return dict(file=row["path"], status="stored_earlier_verified" if earlier else "stored", bytes=facts["bytes"], sha256=facts["sha256"])
 
@@ -742,7 +788,7 @@ def verify(src: Source, store, *, full: bool = False, sample: int = 0, log=print
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("command", choices=("sources", "list", "plan", "run", "verify"))
+    p.add_argument("command", choices=("sources", "list", "normalise-listing", "plan", "run", "verify"))
     p.add_argument("slug", nargs="?")
     p.add_argument("--store", default="r2")
     p.add_argument("--parallel", type=int, default=4)
@@ -762,6 +808,16 @@ def main(argv=None) -> int:
     if a.command == "list":
         cp = Path(a.checkpoint).expanduser() if a.checkpoint else Path.home() / ".sign-translator-ops" / "listing-checkpoints" / f"{src.slug}.jsonl"
         print(f"listing written: {write_listing(src, build_listing(src, checkpoint=cp))}")
+        return 0
+    if a.command == "normalise-listing":
+        if src.kind != "signbank":
+            raise SystemExit("normalise-listing applies to the Signbank listing only")
+        path = listing_path(src)
+        raw_rows = [json.loads(x) for x in read_text(path).splitlines() if x.strip()]
+        rows, changed = normalise_signbank_listing(src, raw_rows)
+        check_signbank_rows(rows)
+        path.write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in sorted(rows, key=lambda r: r["path"])))
+        print(f"{len(changed)} of {len(rows)} rows re-derived (HTML-unescaped, percent-encoded URL, safe store name): {changed}")
         return 0
     rows = load_listing(src)
     if a.command == "plan":

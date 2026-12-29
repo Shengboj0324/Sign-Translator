@@ -320,3 +320,49 @@ def test_large_listings_are_gzip_and_deterministic(world, monkeypatch):
     first = p.read_bytes()
     A.write_listing(src, world["rows"])
     assert p.read_bytes() == first and len(A.load_listing(src)) == 3
+
+
+SB = "https://aslsignbank.com"
+
+
+def test_signbank_escaped_names_get_unescaped_urls_and_safe_keys():
+    src = A.SOURCES["aslsignbank-videos"]
+    row = A.signbank_row(src, "/dictionary/protected_media/glossvideo/ASL/DO/DON&#x27;T-KNOW-113.mp4", 113, "DON'T-KNOW")
+    assert row["url"] == SB + "/dictionary/protected_media/glossvideo/ASL/DO/DON%27T-KNOW-113.mp4"
+    assert row["path"] == "ASL/113/DON_T-KNOW-113.mp4" and row["source_name"] == "DON'T-KNOW-113.mp4"
+    amp = A.signbank_row(src, "/dictionary/protected_media/glossvideo/ASL/&amp;=/&amp;=claps-1949.mp4", 1949, "&=claps")
+    assert amp["url"].endswith("/ASL/%26%3D/%26%3Dclaps-1949.mp4") and amp["path"] == "ASL/1949/__claps-1949.mp4"
+    space = A.signbank_row(src, "/dictionary/protected_media/glossvideo/ASL/CE/CENTRAL AMERICA-3178.mp4", 3178, "CENTRAL AMERICA")
+    assert space["url"].endswith("/CENTRAL%20AMERICA-3178.mp4") and space["path"] == "ASL/3178/CENTRAL_AMERICA-3178.mp4"
+    plain = A.signbank_row(src, "/dictionary/protected_media/glossvideo/ASL/i(/i(umm)-1793.mp4", 1793, "i(umm)")
+    assert plain == dict(path="ASL/1793/i(umm)-1793.mp4", url=SB + "/dictionary/protected_media/glossvideo/ASL/i(/i(umm)-1793.mp4",
+                         size_at_fetch=True, gloss="i(umm)", gloss_id=1793)          # safe names keep their stored keys
+
+
+def test_signbank_listing_normalisation_changes_only_escaped_rows_and_is_idempotent():
+    src = A.SOURCES["aslsignbank-videos"]
+    old = [dict(path="ASL/115/DON&#x27;T-MIND-115.mp4", url=SB + "/dictionary/protected_media/glossvideo/ASL/DO/DON&#x27;T-MIND-115.mp4",
+                size_at_fetch=True, gloss="DON'T-MIND", gloss_id=115),
+           dict(path="ASL/2040/ABHOR-2040.mp4", url=SB + "/dictionary/protected_media/glossvideo/ASL/AB/ABHOR-2040.mp4",
+                size_at_fetch=True, gloss="ABHOR", gloss_id=2040)]
+    with pytest.raises(SystemExit):
+        A.check_signbank_rows(old)
+    new, changed = A.normalise_signbank_listing(src, old)
+    assert changed == ["ASL/115/DON&#x27;T-MIND-115.mp4"] and new[1] == old[1]
+    assert new[0]["path"] == "ASL/115/DON_T-MIND-115.mp4" and new[0]["url"].endswith("/DON%27T-MIND-115.mp4")
+    A.check_signbank_rows(new)
+    assert A.normalise_signbank_listing(src, new) == (new, [])
+
+
+def test_lister_unescapes_page_attributes(monkeypatch):
+    src = dataclasses.replace(A.SOURCES["aslsignbank-videos"], list_interval=0)
+    ecv = '<CV_ENTRY_ML CVE_ID="115" EXT_REF="x"><CVE_VALUE DESCRIPTION="">DON&#x27;T-MIND</CVE_VALUE></CV_ENTRY_ML>'
+    files = {SB + "/static/ecv/asl.ecv": ecv.encode(),
+             SB + "/dictionary/gloss/115.html": b'<video src="/dictionary/protected_media/glossvideo/ASL/DO/DON&#x27;T-MIND-115.mp4">'}
+    rows = A.list_signbank(src, opener=Web(files, step=None), log=quiet)
+    assert rows[0]["path"] == "ASL/115/DON_T-MIND-115.mp4" and "%27" in rows[0]["url"] and rows[0]["gloss"] == "DON'T-MIND"
+
+
+def test_committed_signbank_listing_is_clean():
+    rows = A.load_listing(A.SOURCES["aslsignbank-videos"])
+    assert len(rows) == 3509 and sum(1 for r in rows if "source_name" in r) == 20
