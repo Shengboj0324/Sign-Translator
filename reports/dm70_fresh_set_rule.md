@@ -260,6 +260,29 @@ index: FLORES devtest is added after the FLEURS stratum is drawn.
   exactly 2,000.
 - **No instrument output enters the filter.**
 
+**The job** (`scripts/dm70_extract.py`, tests `tests/test_dm70_extract.py`; launcher `runpod/fleet/dm70_extract_launch.sh`):
+- **Input:** an extraction plan written once by `dm70_fresh_set.py plan --upload` (`dm70-fresh-v1/extraction/plan.json`, pinned by
+  its SHA-256). It holds every eligible test and dev clip name and episode, in its set's hashed order, plus the stored clip keys
+  and the FLEURS clips with their spans. It holds no caption, and the job needs no secret.
+- **Each pass:**
+  - redraw test (`draw_exact`: exactly 2,000, recorded k raises) and dev (`draw` at dev's k), skipping refused clips;
+  - extract every drawn clip not yet extracted;
+  - refuse a clip on an extraction failure or a hand presence below 0.5.
+- **Stopping:** the passes repeat until one adds nothing. Then all FLEURS stratum clips are extracted (report only; no
+  replacement).
+- **Extractor:** the YouTube-ASL recipe (MediaPipe Tasks with ROI crops, models checked against their pinned SHA-256, arm
+  recovery with upright chest and root). DailyMoth clips are read as stored (224 × 224, 24 fps). FLEURS clips are cut and
+  re-encoded to 720p at 24 fps.
+- **No instrument:** the job imports no instrument or reader. The test checks the import closure in a fresh interpreter, and
+  checks the imports statically.
+- **Writes**, once each, under `dm70-fresh-v1/extraction/`:
+  - `reports|states|landmarks/{dm70,fleurs}/…`;
+  - `refused.json`, the build's `--refused` input;
+  - `log.json`, with every pass;
+  - `DONE.json`, last. It holds the final test and dev clip lists' SHA-256 values, k and the refusals by cause.
+- The final `build --refused refused.json` must reproduce the same test and dev lists. Both use the same rows and the same draw
+  code.
+
 ## 8. The store guard (`GuardedStore`)
 
 - **Reads allowed (build):** the public pins, the DM70 manifests through `MANIFEST.json`, the FLEURS metadata, and this

@@ -40,6 +40,7 @@ never YouTube ids. Date disjointness is established only against the project's o
 videos the project never downloaded (instrument v1's UWB pretraining); text exclusion covers their captions.
 
     python scripts/dm70_fresh_set.py protect --store r2 --secret-file ~/.sign-translator-ops/dm70_protect.key [--upload]
+    python scripts/dm70_fresh_set.py plan --store r2 --secret-file ... [--upload]     # clip order for scripts/dm70_extract.py
     python scripts/dm70_fresh_set.py build --store r2 --secret-file ... [--refused refused.json] [--upload]
     python scripts/dm70_fresh_set.py measure-index --store r2 [--skip r10]      # memory of the plaintext index (dry, no set)
 """
@@ -138,6 +139,7 @@ VIDEO_SOURCES = {
     "youtube-sl-25": ("acquisition/2026-10-30-v1/youtube-sl-25/youtube-sl-25-metadata.csv", "79e8d2c35b0d3ed31b7e3c32348a1ce64513ca0ef217d7c1cbbd6b14410e7f08"),
     "openasl": TEXT_SOURCES["openasl"][0], "r10": TEXT_SOURCES["r10"][0], "r14b": TEXT_SOURCES["r14b"][0], "r19": TEXT_SOURCES["r19"][0],
 }
+PLAN_KEY = f"{OUT_PREFIX}/extraction/plan.json"      # written once by ``plan --upload``; read by scripts/dm70_extract.py
 FLEURS_META = ("acquisition/2026-10-17-v1/fleurs-asl-v1/metadata.json", "d9eeeffacf24e6c20ad1f01629a70225158ef5a67df17348bc49d667eedda1c6")
 FLEURS_EXPECTED = {"texts": 333, "clips": 450}   # 332 / 448 by the plan's count, plus FLEURS' shortened text of FLORES devtest id 32
                                                  # (outside G4; its English matches no 2M-Flores text, so the plan missed it)
@@ -626,8 +628,9 @@ def payload(name: str, chosen: list[dict], counts: dict, extra: dict) -> dict:
                 records=[{f: r[f] for f in r if f != "key"} for r in chosen], **extra)
 
 
-def build(store, secret: bytes, refused: frozenset = frozenset(), upload: bool = False, log=print) -> dict:
-    """Both DM70 sets and the FLEURS stratum from pinned inputs. Prints counts only. Fails unless the test set holds exactly N_TEST."""
+def prepare(store, secret: bytes) -> dict:
+    """Everything before the draw: the pooled rows, the week split, the exclusions, the eligible test and dev rows, the FLEURS
+    stratum. Shared by ``build`` and ``extraction_plan`` (so both see exactly the same eligible rows)."""
     m = json.loads(pinned(store, DM70_MANIFEST))
     shas = {o["key"]: o["sha256"] for o in m["objects"]}
     rows = [r for s in ("val", "test") for r in dm70_rows(pinned(store, (DM70_SPLIT_TSV[s], shas[DM70_SPLIT_TSV[s]])), s)]
@@ -635,21 +638,43 @@ def build(store, secret: bytes, refused: frozenset = frozenset(), upload: bool =
     texts = exclusions(store)
     texts["dm70-train"] = train
     prot, prot_counts = protected_index(store, secret)
-    # One plain index (memory: about 4.5 GB without r10, measured 2026-12-29): first without FLORES devtest for the FLEURS stratum
+    # One plain index (memory: 5.13 GB peak in the dry build of 2026-12-29): first without FLORES devtest for the FLEURS stratum
     # (whose texts those are), then FLORES devtest is added for DailyMoth.
     plain = NearIndex(tuple(t.split()) for name, v in texts.items() if name != "flores-devtest" for t in v)
     fl, fc = fleurs_stratum(json.loads(pinned(store, FLEURS_META)), Matcher(plain, prot, secret), texts["g4"])
     for t in texts["flores-devtest"]:
         plain.add(tuple(t.split()))
     matcher = Matcher(plain, prot, secret)
-    ids = video_id_sets(store)
     sides = split_weeks(rows)
     if {r["week"] for r in sides["test"]} & {r["week"] for r in sides["dev"]}:
         raise SystemExit("a week on both sides")                      # cannot happen: week_side is a function of the week
-    sstats = split_stats(sides)
     test_rows, test_counts = eligible(sides["test"], matcher)
     test_pool = NearIndex(tuple(r["key"].split()) for r in test_rows)
     dev_rows, dev_counts = eligible(sides["dev"], matcher, also=test_pool)
+    return dict(sides=sides, sstats=split_stats(sides), texts=texts, prot_counts=prot_counts, fl=fl, fc=fc, test_rows=test_rows,
+                test_counts=test_counts, dev_rows=dev_rows, dev_counts=dev_counts, clip_keys={o["clip"]: (o["key"], o["sha256"])
+                                                                                               for o in m["objects"] if o.get("kind") == "clip"})
+
+
+def extraction_plan(prep: dict) -> dict:
+    """What the extraction job needs and nothing more: clip names and episodes in each set's own hashed order (every eligible row,
+    so refusals can be replaced in order), the stored clip keys, and the FLEURS clips with their spans. No caption."""
+    def ordered(rows, salt):
+        return [[r["clip"], r["video"]] for r in order(rows, salt)]
+    names = {r["clip"].rsplit(".", 1)[0] for r in prep["test_rows"] + prep["dev_rows"]}
+    return dict(kind="dm70-fresh-v1-extraction-plan", n_test=N_TEST, n_dev=N_DEV, k_max=K_MAX, salt_test=SALT_TEST, salt_dev=SALT_DEV,
+                min_hand_presence=QUALITY_MIN_HAND_PRESENCE, dm70_manifest=DM70_MANIFEST[1], fleurs_meta=FLEURS_META[1],
+                test=ordered(prep["test_rows"], SALT_TEST), dev=ordered(prep["dev_rows"], SALT_DEV),
+                clip_keys={c: list(v) for c, v in prep["clip_keys"].items() if c in names},
+                fleurs=[dict(id=r["id"], video=r["video"], start=r["start"], end=r["end"]) for r in prep["fl"]], **code_identity())
+
+
+def build(store, secret: bytes, refused: frozenset = frozenset(), upload: bool = False, log=print) -> dict:
+    """Both DM70 sets and the FLEURS stratum from pinned inputs. Prints counts only. Fails unless the test set holds exactly N_TEST."""
+    prep = prepare(store, secret)
+    sides, sstats, texts, prot_counts, fl, fc = (prep[k] for k in ("sides", "sstats", "texts", "prot_counts", "fl", "fc"))
+    test_rows, test_counts, dev_rows, dev_counts = (prep[k] for k in ("test_rows", "test_counts", "dev_rows", "dev_counts"))
+    ids = video_id_sets(store)
     common = dict(source="DailyMoth-70h unblurred clips (Meta SSVP-SLT), val and test pooled, split by hashed ISO week",
                   licence="CC BY-NC 4.0; evaluation only", seen_signer=True, week_salt=SALT_WEEKS, test_week_share=TEST_WEEK_SHARE,
                   split=sstats, claim="fresh text; fresh videos posted after every current training video; seen host; dev and test "
@@ -705,7 +730,7 @@ def measure_index(store, skip=(), log=print) -> dict:
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("command", choices=("protect", "build", "measure-index"))
+    p.add_argument("command", choices=("protect", "plan", "build", "measure-index"))
     p.add_argument("--store", default="r2")
     p.add_argument("--secret-file")
     p.add_argument("--refused", help="JSON list of clip names refused by the hand-presence filter")
@@ -722,6 +747,14 @@ def main(argv=None) -> int:
     secret = read_secret(a.secret_file)
     if a.command == "protect":
         protect(GuardedStore(raw, "protect"), secret, upload=a.upload)   # reads only the protected pins; writes under this prefix
+        return 0
+    if a.command == "plan":
+        body = set_bytes(extraction_plan(prepare(GuardedStore(raw), secret)))
+        plan = json.loads(body)
+        print(f"plan: test {len(plan['test'])} eligible, dev {len(plan['dev'])}, fleurs {len(plan['fleurs'])}, "
+              f"sha256 {hashlib.sha256(body).hexdigest()}")
+        if a.upload:
+            GuardedStore(raw).put(PLAN_KEY, body)
         return 0
     refused = frozenset(json.loads(Path(a.refused).read_text())) if a.refused else frozenset()
     build(GuardedStore(raw), secret, refused, upload=a.upload)
