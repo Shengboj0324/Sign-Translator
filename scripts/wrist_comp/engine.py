@@ -66,6 +66,9 @@ def compose_variant(b: dict, res: dict, states: dict, words, groups, frames: int
         rec["windows"] = [(p["lo"], p["hi"]) for p in pieces]
     elif "freeze" in v:
         parts = parts_from_pieces(WC.freeze_pieces(words, states, material["segments"], cores0, v["freeze"]))
+        rec["frozen_frames"] = sum(WC.frozen_margin_frames(states[w], int(s["lo"]), int(s["hi"]), int(cores0(w, states[w])["lo"]),
+                                                           int(cores0(w, states[w])["hi"]), v["freeze"])
+                                   for w, s in zip(words, material["segments"]))
     if "final" in v:
         plan = WC.final_lengthening(plan, float(v["final"]))
     state = render(parts, plan, sample_id=sample_id)
@@ -74,7 +77,8 @@ def compose_variant(b: dict, res: dict, states: dict, words, groups, frames: int
         state = render(parts, plan, sample_id=sample_id)
     if len(state.timestamps) != plan["frames"]:
         raise SystemExit("rendered length differs from the plan")
-    rec.update(frames=int(plan["frames"]), cores=[int(x) for x in plan["cores"]], gaps=[int(x) for x in plan["gaps"]])
+    rec.update(frames=int(plan["frames"]), cores=[int(x) for x in plan["cores"]], gaps=[int(x) for x in plan["gaps"]],
+               fit=plan.get("fit"), window_frames=[int(b_ - a + 1) for a, b_ in rec["windows"]])
     return state, rec
 
 

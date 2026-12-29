@@ -237,10 +237,15 @@ LC_VERDICT_SHA256: str | None = "70e997e42cda66151604de4ebf27a499003f69f3d2bec88
 #: ``rc0`` (translate's default): RC0 as it ships, i.e. candidate v5 when its four switches are on, else its fallback (candidate
 #: v4 first); with ``LC_VERDICT_SHA256`` None it would be candidate v4 (when its three switches are on, else its fallback)
 RC0_ALIAS = "rc0"
+#: RC0 candidate v6 (candidate v5 with FL0.1, the left-margin freeze, in the composition; reports/wrist_freeze_rule.md): runs only when
+#: the wrist freeze read's stage-B verdict, pinned by ``WF_VERDICT_SHA256``, and candidate v5's four verdicts switch it on
+#: (``wfreeze_switch``); its alias falls back to candidate v5 first (then v5's own chain), visibly. Opt-in: ``rc0`` still names
+#: candidate v5, and only a later commit that pins the stored verdict moves it.
+CANDIDATE_V6 = ROOT / "configs" / "rc0" / "candidate_v6.json"
 RC0_TARGET = CANDIDATE_V5 if LC_VERDICT_SHA256 else CANDIDATE_V4
 CONFIG_ALIASES = {"rc0-official": DEFAULT_CONFIG, "rc0-candidate": CANDIDATE_V1, "rc0-candidate-v2": CANDIDATE_V2,
                   "rc0-candidate-v3": CANDIDATE_V3, "rc0-candidate-v4": CANDIDATE_V4, "rc0-candidate-v5": CANDIDATE_V5,
-                  RC0_ALIAS: RC0_TARGET}
+                  "rc0-candidate-v6": CANDIDATE_V6, RC0_ALIAS: RC0_TARGET}
 #: the configuration's optional components (absent from official.json, so its canonical hash is unchanged)
 COMPONENTS = ("finger_filter", "vocabulary_gate", "meaning_guard", "nmm", "switch")
 #: candidate v2's further component (V_t's timing)
@@ -252,7 +257,9 @@ TSTAR_COMPONENTS = ("timing_floor_cap",)
 MPACK_COMPONENTS = ("meaning_pack",)
 #: candidate v5's further component (L: lever L for vocabulary misses)
 LMISS_COMPONENTS = ("lexical_miss",)
-ALL_COMPONENTS = COMPONENTS + TIMED_COMPONENTS + TSTAR_COMPONENTS + MPACK_COMPONENTS + LMISS_COMPONENTS
+#: candidate v6's further component (FL0.1: the left-margin freeze in the composition)
+WFREEZE_COMPONENTS = ("wrist_freeze",)
+ALL_COMPONENTS = COMPONENTS + TIMED_COMPONENTS + TSTAR_COMPONENTS + MPACK_COMPONENTS + LMISS_COMPONENTS + WFREEZE_COMPONENTS
 #: W2(b)'s filters (``w2b_finger_read.FILTERS``; a test holds them equal): name -> (cutoff Hz, Butterworth order)
 FINGER_FILTERS = {"E": (5.0, 4), "W": (1.9, 1)}
 LEVER_COMPONENT = {"F": "finger_filter", "V": "vocabulary_gate"}   # the stacked read's composed levers -> component
@@ -392,6 +399,28 @@ LC_CODE_PINS = ROOT / "configs" / "rc0" / "candidate_v5_code_pins.json"
 LC_CODE_PINS_SHA256 = "00158c53f0bca781b3372497887b39f030e25d9050dbad63e0ea1aaee2f112e8"
 LC_CODE_COMMIT = "c5bf8d6"
 LC_CODE_ROOT = ROOT
+#: ---- candidate v6 (FL0.1) pins: the wrist freeze read's stage-B verdict, its declared rule and the freeze's code ------------------
+CANDIDATE_V5_NAME = "rc0-candidate-v5"
+CANDIDATE_V6_NAME = "rc0-candidate-v6"
+#: the canonical SHA-256 of configs/rc0/candidate_v6.json (an edited candidate v6 is refused by its alias)
+CANDIDATE_V6_CONFIG_SHA256 = "bd657e748da84f332b4fe8f76517fd1703ab6a17fcfb60dbbda36f716a79840d"
+WF_VERDICT_KEY = "acquisition/2026-10-17-v1/youtube-asl-v1/round20/wrist-freeze-read/stage-b/verdict.json"
+WF_VERDICT_KIND = "wrist-freeze-read-stage-b-verdict"
+WF_RULE_NAME = "reports/wrist_freeze_rule.md"
+#: the declared rule's SHA-256 and the stored stage-B verdict's, pinned in code only once each exists; until then candidate v6 is off
+#: and its alias runs candidate v5
+WF_RULE_SHA256: str | None = None
+WF_VERDICT_SHA256: str | None = None
+WF_DECISION = ("R+P+L+FL0.1", "R+P+L")
+WF_OUTCOME = "FL0.1 passes"
+WF_VARIANT = {"freeze": {"left": 0.1}}
+WF_MODULE = "signtranslator.generation.wrist_composition"
+WF_ENGINE = "scripts/wrist_comp/engine.py"
+#: the code FL0.1's composition runs (the freeze, the engine and what they call beyond candidate v5's pins), each file's SHA-256 at the
+#: wrist freeze read's declaring commit; the list itself pinned by SHA-256. Any difference switches candidate v6 off (``wfreeze_switch``).
+WF_CODE_PINS = ROOT / "configs" / "rc0" / "candidate_v6_code_pins.json"
+WF_CODE_PINS_SHA256 = "fa1e9b9dfa2180d3aa0c1e0ecc0e75de98da750815afc44ae21fca6ee6aa21f0"   # rewritten at the declaring commit
+WF_CODE_ROOT = ROOT
 #: the stores the switch may read the verdict from (``--store``): R2 only, never a local directory or a cached copy
 SWITCH_STORES = ("r2",)
 CONSENSUS_BODY = (0, 1, 2, 3, 4, 5, 6, 27)                     # scripts/phase3/lever23.py: arm chain, each hand's wrist point
@@ -467,6 +496,8 @@ def component_errors(c: dict) -> list[str]:
         else:
             errors.append("timing_floor_cap replaces V_t's timing: it needs the timed vocabulary read's form and switch "
                           f"(switch.kind {TIMED_VERDICT_KIND})")
+    if "wrist_freeze" in c:
+        errors += wfreeze_component_errors(c) if "lexical_miss" in c else ["wrist_freeze is built on candidate v5: it needs lexical_miss"]
     if "meaning_pack" in c:
         if is_tstar(c):
             errors += mpack_component_errors(c)
@@ -774,13 +805,69 @@ LMISS_OWN_FIELDS = ("name", "description", "sources", "lexical_miss")
 def lmiss_base_errors(c: dict) -> list[str]:
     """Candidate v5 is candidate v4 plus L: every other field must equal the pinned candidate v4's (``CANDIDATE_V4``, itself
     checked against ``CANDIDATE_V4_CONFIG_SHA256``, and v4 against v3 by ``mpack_base_errors``)."""
-    if "lexical_miss" not in c:
+    if "lexical_miss" not in c or "wrist_freeze" in c:     # candidate v6 is checked against candidate v5 (wfreeze_base_errors)
         return []
     v4 = json.loads(Path(CANDIDATE_V4).read_text())
     if canonical_sha256(v4) != CANDIDATE_V4_CONFIG_SHA256 or v4.get("name") != CANDIDATE_V4_NAME:
         return [f"{CANDIDATE_V4} is not the pinned candidate v4 (CANDIDATE_V4_CONFIG_SHA256): candidate v5 has no base"]
     differ = sorted(k for k in set(c) | set(v4) if k not in LMISS_OWN_FIELDS and c.get(k) != v4.get(k))
     return [f"candidate v5 must be candidate v4 plus L only: {differ} differ from {CANDIDATE_V4}"] if differ else []
+
+
+# ---- candidate v6: FL0.1, the left-margin freeze, on candidate v5 ------------------------------------------------------------------
+
+def is_wfreeze(c) -> bool:
+    """Candidate v6: candidate v5 (``is_lmiss``) with FL0.1 (``wrist_freeze``), switched by five verdicts."""
+    return is_lmiss(c) and "wrist_freeze" in c
+
+
+WFREEZE_KEYS = {"rule", "module", "engine", "variant", "base_candidate", "verdict"}
+
+
+def wfreeze_component_errors(c: dict) -> list[str]:
+    """Candidate v6's FL0.1 component: the rule, the module and the engine, the variant, the candidate it is built on (candidate v5, by
+    name and canonical SHA-256) and the stage-B verdict (key, kind, decision; its SHA-256 and the declared rule's are pinned in code
+    only, ``WF_VERDICT_SHA256`` and ``WF_RULE_SHA256``)."""
+    m = c["wrist_freeze"]
+    if not isinstance(m, dict) or set(m) != WFREEZE_KEYS:
+        return [f"wrist_freeze: exactly {sorted(WFREEZE_KEYS)}"]
+    errors = []
+    if m["rule"] != WF_RULE_NAME or m["module"] != WF_MODULE or m["engine"] != WF_ENGINE:
+        errors.append(f"wrist_freeze: rule {WF_RULE_NAME}, module {WF_MODULE}, engine {WF_ENGINE}")
+    if m["variant"] != WF_VARIANT:
+        errors.append(f"wrist_freeze.variant: {WF_VARIANT} (FL0.1)")
+    errors += _pin("wrist_freeze.base_candidate", m["base_candidate"], dict(name="text", sha256="sha"))
+    errors += _pin("wrist_freeze.verdict", m["verdict"], dict(key="key", kind="text", decision="decision"))
+    if isinstance(m["verdict"], dict) and m["verdict"].get("decision") != list(WF_DECISION):
+        errors.append(f"wrist_freeze.verdict.decision: {list(WF_DECISION)}")
+    return errors
+
+
+def wfreeze_code_errors(c: dict) -> list[str]:
+    """Candidate v6's pins against the code here: the verdict named is the one pinned in code (``WF_VERDICT_*``) and the base candidate
+    is candidate v5 as pinned (``CANDIDATE_V5_CONFIG_SHA256``)."""
+    m, errors = c["wrist_freeze"], []
+    if (m["verdict"].get("key"), m["verdict"].get("kind")) != (WF_VERDICT_KEY, WF_VERDICT_KIND):
+        errors.append("wrist_freeze.verdict: not the stage-B verdict pinned in code (WF_VERDICT_KEY, WF_VERDICT_KIND)")
+    if m["base_candidate"] != dict(name=CANDIDATE_V5_NAME, sha256=CANDIDATE_V5_CONFIG_SHA256):
+        errors.append("wrist_freeze.base_candidate: not candidate v5 as pinned in code (CANDIDATE_V5_CONFIG_SHA256)")
+    return errors
+
+
+#: the fields a candidate v6 may differ from candidate v5 in
+WFREEZE_OWN_FIELDS = ("name", "description", "sources", "wrist_freeze")
+
+
+def wfreeze_base_errors(c: dict) -> list[str]:
+    """Candidate v6 is candidate v5 plus FL0.1: every other field must equal the pinned candidate v5's (``CANDIDATE_V5``, itself checked
+    against ``CANDIDATE_V5_CONFIG_SHA256``, and v5 against v4 by ``lmiss_base_errors``)."""
+    if "wrist_freeze" not in c:
+        return []
+    v5 = json.loads(Path(CANDIDATE_V5).read_text())
+    if canonical_sha256(v5) != CANDIDATE_V5_CONFIG_SHA256 or v5.get("name") != CANDIDATE_V5_NAME:
+        return [f"{CANDIDATE_V5} is not the pinned candidate v5 (CANDIDATE_V5_CONFIG_SHA256): candidate v6 has no base"]
+    differ = sorted(k for k in set(c) | set(v5) if k not in WFREEZE_OWN_FIELDS and c.get(k) != v5.get(k))
+    return [f"candidate v6 must be candidate v5 plus FL0.1 only: {differ} differ from {CANDIDATE_V5}"] if differ else []
 
 
 def component_code_errors(c: dict) -> list[str]:
@@ -807,6 +894,8 @@ def component_code_errors(c: dict) -> list[str]:
             errors += mpack_code_errors(c)
         if is_lmiss(c):
             errors += lmiss_code_errors(c)
+        if is_wfreeze(c):
+            errors += wfreeze_code_errors(c)
     elif "switch" in c:
         s = c["switch"]
         want = dict(verdict_key=STACKED_VERDICT_KEY, kind=STACKED_VERDICT_KIND, declared_rule_sha256=STACKED_RULE_SHA256)
@@ -924,7 +1013,8 @@ def load_config(path, *, allow_candidate: bool = False) -> tuple[dict, str]:
         raise SystemExit(f"{path}: not JSON ({e})")
     errors = config_errors(c)
     if not errors:
-        errors = component_code_errors(c) + base_errors(c) + tstar_base_errors(c) + mpack_base_errors(c) + lmiss_base_errors(c)
+        errors = (component_code_errors(c) + base_errors(c) + tstar_base_errors(c) + mpack_base_errors(c) + lmiss_base_errors(c)
+                  + wfreeze_base_errors(c))
     if errors:
         raise SystemExit(f"{path}: " + "; ".join(errors))
     if not is_official(c) and not allow_candidate:
@@ -1547,9 +1637,105 @@ def lmiss_code_misses(root: Path | None = None) -> list[str]:
     return out
 
 
+def wfreeze_code_pins() -> dict:
+    """``{path: SHA-256}`` of ``WF_CODE_PINS``, refused (ValueError) unless the file is the one pinned in code (``WF_CODE_PINS_SHA256``) and
+    names the read's declaring commit."""
+    raw = Path(WF_CODE_PINS).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != WF_CODE_PINS_SHA256:
+        raise ValueError("not the code pins pinned in code (WF_CODE_PINS_SHA256)")
+    body = json.loads(raw)
+    if not isinstance(body.get("files"), dict) or not body["files"]:
+        raise ValueError("no pinned files")
+    return dict(body["files"])
+
+
+def wfreeze_code_misses(root: Path | None = None) -> list[str]:
+    """The files of ``WF_CODE_PINS`` whose bytes here are not the pinned ones (missing or edited); bytes only, nothing imported."""
+    root = WF_CODE_ROOT if root is None else root
+    try:
+        pins = wfreeze_code_pins()
+    except (OSError, ValueError) as e:
+        return [f"{Path(WF_CODE_PINS).name} ({e})"]
+    out = []
+    for rel, sha in pins.items():
+        try:
+            if hashlib.sha256((Path(root) / rel).read_bytes()).hexdigest() != sha:
+                out.append(rel)
+        except OSError:
+            out.append(rel)
+    return out
+
+
+def wfreeze_switch(store, config: dict, store_spec: str = "r2") -> dict:
+    """Whether candidate v6 is switched on: candidate v5's switch (``lmiss_switch`` on the pinned candidate v5: its four verdicts) AND the
+    wrist freeze read's stage-B verdict (reports/wrist_freeze_rule.md).
+
+    Reads the stage-B verdict only for its identity (``kind``, ``stage``, ``declared_rule_sha256``), ``void``, ``adopted``, ``decision``
+    and ``outcome``; no score is read, returned or printed. On only if: ``WF_RULE_SHA256`` and ``WF_VERDICT_SHA256`` are pinned (None
+    until the rule is declared and the verdict stored: off); the configuration is the pinned candidate v6 (``CANDIDATE_V6_CONFIG_SHA256``)
+    naming the verdict pinned in code; the store is R2, read straight; candidate v5 loads and its switch is on; the freeze's code is byte
+    for byte the pinned code (``WF_CODE_PINS``); no void marker stands under the stage-B prefix's ``void/``; the stored verdict's SHA-256 is
+    ``WF_VERDICT_SHA256``; it is the declared read's stage B, not void, adopted, decision ``WF_DECISION``, outcome opening with
+    ``WF_OUTCOME``. Returns ``{on, reason, key, sha256, store, decision, lmiss}`` (``lmiss``: candidate v5's switch, or None)."""
+    m = config["wrist_freeze"]
+    v = m["verdict"]
+    key = v["key"]
+    out = dict(on=False, key=key, sha256=None, store=str(store_spec), decision=list(v["decision"]), lmiss=None)
+    if canonical_sha256(config) != CANDIDATE_V6_CONFIG_SHA256:
+        return dict(out, reason="the configuration is not the pinned candidate v6 (CANDIDATE_V6_CONFIG_SHA256)")
+    if (key, v["kind"]) != (WF_VERDICT_KEY, WF_VERDICT_KIND):
+        return dict(out, reason="the configuration does not name the stage-B verdict pinned in code")
+    if str(store_spec) not in SWITCH_STORES:
+        return dict(out, reason=f"the switch reads the verdicts only from {list(SWITCH_STORES)}, not --store {store_spec}")
+    changed = wfreeze_code_misses()                 # bytes only, before anything of the freeze is imported
+    try:
+        v5, _ = load_config(CANDIDATE_V5, allow_candidate=True)
+    except SystemExit as e:
+        return dict(out, reason=f"candidate v5, the form FL0.1 is built on, does not load: {e}")
+    lmiss = lmiss_switch(store, v5, store_spec)
+    out["lmiss"] = lmiss
+    if not WF_RULE_SHA256 or not WF_VERDICT_SHA256:
+        return dict(out, reason="the wrist freeze read's stage-B verdict is not pinned in code yet (WF_RULE_SHA256, WF_VERDICT_SHA256): "
+                                "candidate v6 waits for it")
+    if changed:
+        return dict(out, reason=f"the freeze's code is not the pinned code (WF_CODE_PINS): {changed[:5]}{' and more' if len(changed) > 5 else ''} differ")
+    if not lmiss["on"]:
+        return dict(out, reason=f"candidate v5's switch is off: {lmiss['reason']}")
+    store = getattr(store, "inner", store)          # never a cached copy: the stored object itself
+    prefix = key.rsplit("/", 1)[0]
+    if store.list(f"{prefix}/void/"):
+        return dict(out, reason=f"a void marker stands under {prefix}/void/: the read is void")
+    if not store.exists(key):
+        return dict(out, reason="no stage-B verdict is stored")
+    raw = store.get(key)
+    out["sha256"] = hashlib.sha256(raw).hexdigest()
+    if out["sha256"] != WF_VERDICT_SHA256:
+        return dict(out, reason="the stored stage-B verdict is not the one pinned in code (WF_VERDICT_SHA256)")
+    try:
+        verdict = json.loads(raw)
+    except json.JSONDecodeError:
+        return dict(out, reason="the stored stage-B verdict is not JSON")
+    if not isinstance(verdict, dict) or verdict.get("kind") != WF_VERDICT_KIND or verdict.get("stage") != "B" \
+            or verdict.get("declared_rule_sha256") != WF_RULE_SHA256:
+        return dict(out, reason="the stored object is not the declared wrist freeze read's stage-B verdict")
+    if verdict.get("void") is not False:
+        return dict(out, reason="the stage-B verdict is void: nothing is adopted, RC0 keeps candidate v5")
+    if verdict.get("adopted") is not True:
+        return dict(out, reason="the stage-B verdict did not adopt FL0.1: RC0 keeps candidate v5")
+    if verdict.get("decision") != list(WF_DECISION) or v["decision"] != list(WF_DECISION):
+        return dict(out, reason=f"the stage-B verdict's decision is not {list(WF_DECISION)}")
+    outcome = verdict.get("outcome")
+    if not (isinstance(outcome, str) and outcome.startswith(WF_OUTCOME)):
+        return dict(out, reason=f"the stage-B verdict's outcome does not open with {WF_OUTCOME!r}")
+    return dict(out, on=True, reason="the wrist freeze read's stage B adopted FL0.1 (the left-margin freeze), and candidate v5's four "
+                                     "verdicts stand")
+
+
 def config_switch(store, config: dict, store_spec: str = "r2") -> dict:
-    """The switch of a switched configuration: four reads' for candidate v5, three for candidate v4, two for candidate v3, the
-    timed read's for candidate v2, the stacked read's otherwise."""
+    """The switch of a switched configuration: five reads' for candidate v6, four for candidate v5, three for candidate v4, two for
+    candidate v3, the timed read's for candidate v2, the stacked read's otherwise."""
+    if is_wfreeze(config):
+        return wfreeze_switch(store, config, store_spec)
     if is_lmiss(config):
         return lmiss_switch(store, config, store_spec)
     if is_mpack(config):
@@ -1561,6 +1747,8 @@ def config_switch(store, config: dict, store_spec: str = "r2") -> dict:
 
 def pinned_candidate_sha256(config: dict) -> str:
     """The canonical SHA-256 a switched configuration named by an alias must have."""
+    if is_wfreeze(config):
+        return CANDIDATE_V6_CONFIG_SHA256
     if is_lmiss(config):
         return CANDIDATE_V5_CONFIG_SHA256
     if is_mpack(config):
@@ -1571,12 +1759,14 @@ def pinned_candidate_sha256(config: dict) -> str:
 
 
 def pin_name(config: dict) -> str:
-    return ("CANDIDATE_V5_CONFIG_SHA256" if is_lmiss(config) else "CANDIDATE_V4_CONFIG_SHA256" if is_mpack(config) else "CANDIDATE_V3_CONFIG_SHA256" if is_tstar(config)
+    return ("CANDIDATE_V6_CONFIG_SHA256" if is_wfreeze(config) else "CANDIDATE_V5_CONFIG_SHA256" if is_lmiss(config) else "CANDIDATE_V4_CONFIG_SHA256" if is_mpack(config) else "CANDIDATE_V3_CONFIG_SHA256" if is_tstar(config)
             else "CANDIDATE_V2_CONFIG_SHA256" if is_timed(config) else "CANDIDATE_CONFIG_SHA256")
 
 
 def switch_source(config: dict) -> str:
     """The verdict(s) a switched configuration is switched on by, as the messages name them."""
+    if is_wfreeze(config):
+        return "wrist freeze read stage B, L-confirm read, meaning pack read, timing floor and cap read and timed vocabulary read verdicts"
     if is_lmiss(config):
         return "L-confirm read, meaning pack read, timing floor and cap read and timed vocabulary read verdicts"
     if is_mpack(config):
@@ -1590,7 +1780,7 @@ def switch_chain(switch: dict) -> list[dict]:
     """The verdicts a switch read, outermost first: candidate v5's own, then candidate v4's (``mpack``), candidate v3's
     (``tstar``), then candidate v2's (``timed``)."""
     out, s = [switch], switch
-    for k in ("mpack", "tstar", "timed"):
+    for k in ("lmiss", "mpack", "tstar", "timed"):
         if s.get(k):
             out.append(s[k])
             s = s[k]
@@ -1637,6 +1827,14 @@ def load_switched(spec, *, allow_candidate: bool, store_factory, store_spec: str
         raise SystemExit(f"--require-switch: {path} ({c['name']}) is not switched on: {switch['reason']}")
     if switch["on"] or allow_candidate:
         return c, sha, switch, None
+    if str(spec) in CONFIG_ALIASES and is_wfreeze(c):   # candidate v6 without the stage-B verdict: candidate v5 first, then v5's chain
+        message = (f"{spec} ({c['name']}) is not switched on: {switch['reason']} ({switch['key']}). Falling back to RC0 candidate v5 "
+                   f"({CANDIDATE_V5}): FL0.1, the left-margin freeze, is off; everything of candidate v5 stays as its own switch allows.")
+        print(message, file=sys.stderr, flush=True)
+        c5, sha5, switch5, fb5 = load_switched("rc0-candidate-v5", allow_candidate=False, store_factory=store_factory,
+                                               store_spec=store_spec)
+        return c5, sha5, switch5, dict(requested=str(spec), requested_name=c["name"], requested_path=str(path), requested_file_sha256=sha,
+                                       switch=switch, message=message, to=c5["name"], path=str(CANDIDATE_V5), then=fb5)
     if str(spec) in CONFIG_ALIASES:
         inner, why = switch, f"{switch['reason']} ({switch['key']})"
         if is_lmiss(c):                        # candidate v5 without the L-confirm verdict: candidate v4, on by its own
@@ -1702,6 +1900,10 @@ def load_switched(spec, *, allow_candidate: bool, store_factory, store_spec: str
         return official, official_sha, None, dict(requested=str(spec), requested_name=c["name"], requested_path=str(path),
                                                   requested_file_sha256=sha, switch=switch, message=message,
                                                   to="official", path=str(DEFAULT_CONFIG))
+    if is_wfreeze(c):
+        raise SystemExit(f"{path} ({c['name']}) is a candidate switched on only by the wrist freeze read's stage-B verdict together with "
+                         f"candidate v5's four, which do not switch it on: {switch['reason']}; --config rc0-candidate-v6 falls back to "
+                         "candidate v5 (then its chain), or give --allow-candidate to run it as an unswitched candidate (the record says so)")
     if is_lmiss(c):
         raise SystemExit(f"{path} ({c['name']}) is a candidate switched on only by the L-confirm read's verdict together with "
                          f"candidate v4's three, which do not switch it on: {switch['reason']}; --config rc0-candidate-v5 falls "
@@ -2456,6 +2658,31 @@ def lmiss_compose_check(bundle: dict, config: dict, states: dict, lm: dict, stat
         raise SystemExit("the R+P+L composition's cores are not the read's, or one is below its floor: refused")
 
 
+def wfreeze_compose(bundle: dict, config: dict, states: dict, lm: dict, state, frame_plan: dict, *, sample_id: str):
+    """(state, record) of candidate v6: FL0.1 composed by the wrist freeze read's engine (``engine.compose_variant`` with the configured
+    variant) on exactly R+P+L's words and frames. Refused unless the engine's base (no variant) is R+P+L's checked state bit for bit,
+    the variant is FL0.1's, and its plan, cores and frames are R+P+L's: the variant-aware compose check."""
+    sys.path.insert(0, str(ROOT / "scripts" / "wrist_comp"))
+    import engine as ENG
+    from signtranslator.generation import wrist_composition as WC
+    variant = config["wrist_freeze"]["variant"]
+    if variant != WF_VARIANT:
+        raise SystemExit(f"wrist_freeze.variant {variant}: FL0.1 is {WF_VARIANT}")
+    b, res = read_views(bundle)
+    margin = float(config["composition"]["core_margin"])
+    words = lm["words"]
+    base, _ = ENG.compose_variant(b, res, states, words, [None] * len(words), lm["frames"], None, margin=margin, sample_id=sample_id)
+    if WC.state_digest(base) != WC.state_digest(state):
+        raise SystemExit("the wrist freeze engine's base is not R+P+L's checked composition: refused")
+    frozen, rec = ENG.compose_variant(b, res, states, words, [None] * len(words), lm["frames"], variant, margin=margin, sample_id=sample_id)
+    if rec["frames"] != frame_plan["frames"] or rec["cores"] != [int(x) for x in frame_plan["cores"]] or len(frozen.timestamps) != len(state.timestamps):
+        raise SystemExit("FL0.1's plan is not R+P+L's: refused")
+    if (WC.state_digest(frozen) == WC.state_digest(state)) != (int(rec.get("frozen_frames") or 0) == 0):
+        raise SystemExit("FL0.1's state and its frozen frames disagree (a copy where the freeze held a frame, or a change where it held none)")
+    return frozen, dict(variant=variant, frozen_frames=int(rec.get("frozen_frames") or 0), base_state_sha256=WC.state_digest(state),
+                        state_sha256=WC.state_digest(frozen), checked_against="engine.compose_variant (the wrist freeze read's engine)")
+
+
 def consensus_choice(states, scale=None) -> dict:
     """The draw whose composed motion is nearest the others (phase 3's lever 2): v1-view points, normalised; per pair the
     frame-aligned mean distance of the body points and of the hand-local points, each divided by ``scale`` (default:
@@ -2960,6 +3187,9 @@ def translate(args) -> dict:
             if lm:                                    # L: the lexical-miss read's own composition of R+P+L, bit for bit
                 lmiss_compose_check(bundle, config, states, lm, state, frame_plan, sample_id=sid)
                 rec["lexical_miss"] = dict(lm, checked_against="meaning_pack_read.compose_at (the lexical-miss read's engine)")
+                if "wrist_freeze" in config:          # FL0.1: the wrist freeze read's engine on R+P+L's words, plan and frames
+                    state, wf = wfreeze_compose(bundle, config, states, lm, state, frame_plan, sample_id=sid)
+                    rec["wrist_freeze"] = wf
             elif mp:                                    # P: the meaning pack read's own composition of R+P, bit for bit
                 mpack_compose_check(bundle, config, states, mp, state, frame_plan, sample_id=sid)
                 rec["meaning_pack"] = dict(mp, checked_against="meaning_pack_read.compose_at")

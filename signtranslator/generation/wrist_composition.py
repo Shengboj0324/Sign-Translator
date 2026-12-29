@@ -281,6 +281,22 @@ SIDE_ARM = {"left": ("LeftUpperArm", "LeftForearm", "LeftHand"), "right": ("Righ
 SIDE_FINGERS = {"left": "left_hand", "right": "right_hand"}
 
 
+def frozen_margin_frames(clip, lo: int, hi: int, lo0: int, hi0: int, tau: dict) -> int:
+    """How many (margin frame, side) pairs ``freeze_margin_clip`` holds for these arguments (0: it changes nothing)."""
+    lo0, hi0 = nested_windows(lo, hi, lo0, hi0)
+    w, ok = clip_wrists(clip)
+    n = 0
+    for j, side in enumerate(("left", "right")):
+        t = tau.get(side)
+        if t is None:
+            continue
+        only = ok.copy()
+        only[:, 1 - j] = False
+        a, b = travel_trim_window(w, only, lo, hi, lo0, hi0, t)
+        n += (a - lo) + (hi - b)
+    return n
+
+
 def freeze_margin_clip(clip, lo: int, hi: int, lo0: int, hi0: int, tau: dict):
     """``clip`` with, per side whose ``tau[side]`` is set, that side's arm chain and fingers held at the pose of the first (lead) or
     last (trail) margin frame within ``tau[side]`` of the sign's own pose on that side alone, over the margin frames beyond it.

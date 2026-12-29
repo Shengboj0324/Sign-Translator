@@ -1,0 +1,156 @@
+{
+ "kind": "wrist-freeze-read-dry-run",
+ "note": "counts only, read-only, no instrument; run 2026-12-29 on R2 (stage B's store gate closed: its sets read raw for counts)",
+ "stage_a": {
+  "base": {
+   "candidate_v4_sha256": "26539f4c7313dd884a51cdfa1827fa1a6d3466a38b7894e5cc3f20df31346b6b",
+   "candidate_v5_sha256": "36b4009632ec1388dbc82d9d774515cdfb0f56caf0af589a21d5322e254578de",
+   "lc_verdict": {
+    "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/verdict.json",
+    "sha256": "70e997e42cda66151604de4ebf27a499003f69f3d2bec88ef96a1475227081a9"
+   },
+   "lm_verdict": {
+    "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-read/verdict.json",
+    "sha256": "ae79cc64573e9df9ad6f349d8d61b9eccfd0f1739c5077851795061dcae8f4ce"
+   },
+   "meaning_pack_verdict": {
+    "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/meaning-pack-read/verdict.json",
+    "sha256": "47a4347e0e225da94cdea6094e7b0da397f82574b9f4034ca6d532b0b8b6c1bf"
+   },
+   "rc0": "rc0-candidate-v5",
+   "timing": "tstar",
+   "tstar_verdict": {
+    "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/timing-floor-cap-read/verdict.json",
+    "sha256": "2a86ab5669fe62e800573e7e5f936937a478f7bc496bfe5403c338b05a80ecfe"
+   }
+  },
+  "clusters": {
+   "natural": 48
+  },
+  "cost": {
+   "busiest_pod_hours": [
+    3.7,
+    4.6
+   ],
+   "dollars": [
+    18,
+    21
+   ],
+   "draws": 8,
+   "hours_per_draw": [
+    1.57,
+    1.98
+   ],
+   "l40s_hours": [
+    16.2,
+    19.4
+   ],
+   "note": "stage B adds the baseline's one-time reference (2.5-3.6 h) on a freed pod"
+  },
+  "empty": {
+   "R+P+L": 16,
+   "R+P+L+FL0.1": 16
+  },
+  "entries": 749,
+  "extra": 116,
+  "frames_mean": 85.54,
+  "kind": "wrist-freeze-read-dry-run",
+  "reads_per_draw": {
+   "R+P+L": 927,
+   "R+P+L+FL0.1": 927
+  },
+  "reads_total": 1854,
+  "sets": {
+   "natural": {
+    "pinned": 927,
+    "records": 927
+   }
+  },
+  "signs_per_caption": 3.83,
+  "stage": "A",
+  "stored_caches_complete": 8,
+  "timing_misses": 0
+ },
+ "stage_b": {
+  "base": {
+   "candidate_v4_sha256": "26539f4c7313dd884a51cdfa1827fa1a6d3466a38b7894e5cc3f20df31346b6b",
+   "candidate_v5_sha256": "36b4009632ec1388dbc82d9d774515cdfb0f56caf0af589a21d5322e254578de",
+   "lc_verdict": {
+    "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/verdict.json",
+    "sha256": "70e997e42cda66151604de4ebf27a499003f69f3d2bec88ef96a1475227081a9"
+   },
+   "lm_verdict": {
+    "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-read/verdict.json",
+    "sha256": "ae79cc64573e9df9ad6f349d8d61b9eccfd0f1739c5077851795061dcae8f4ce"
+   },
+   "meaning_pack_verdict": {
+    "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/meaning-pack-read/verdict.json",
+    "sha256": "47a4347e0e225da94cdea6094e7b0da397f82574b9f4034ca6d532b0b8b6c1bf"
+   },
+   "rc0": "rc0-candidate-v5",
+   "timing": "tstar",
+   "tstar_verdict": {
+    "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/timing-floor-cap-read/verdict.json",
+    "sha256": "2a86ab5669fe62e800573e7e5f936937a478f7bc496bfe5403c338b05a80ecfe"
+   }
+  },
+  "clusters": {
+   "fleurs": 165,
+   "natural": 230
+  },
+  "cost": {
+   "busiest_pod_hours": [
+    23.8,
+    31.3
+   ],
+   "dollars": [
+    105,
+    138
+   ],
+   "draws": 16,
+   "hours_per_draw": [
+    5.8,
+    7.67
+   ],
+   "l40s_hours": [
+    96.5,
+    126.3
+   ],
+   "note": "stage B adds the baseline's one-time reference (2.5-3.6 h) on a freed pod"
+  },
+  "empty": {
+   "R+P": 54,
+   "R+P+L": 34,
+   "R+P+L+FL0.1": 34,
+   "official": 57
+  },
+  "entries": 1225,
+  "extra": 290,
+  "frames_mean": 121.02,
+  "kind": "wrist-freeze-read-dry-run",
+  "reads_per_draw": {
+   "R+P": 2450,
+   "R+P+L": 1049,
+   "R+P+L+FL0.1": 2450,
+   "official": 2450
+  },
+  "reads_total": 8399,
+  "sets": {
+   "fleurs": {
+    "pinned": 450,
+    "records": 450,
+    "sha256_ok": true
+   },
+   "natural": {
+    "pinned": 2000,
+    "records": 2000,
+    "sha256_ok": true
+   }
+  },
+  "signs_per_caption": 5.157,
+  "stage": "B",
+  "stage_b_gate": "closed: the test set is refused until stage A's stored verdict says go",
+  "stored_caches_complete": 16,
+  "timing_misses": 0
+ }
+}

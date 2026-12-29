@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 
 STAGES = ("A", "B")
-PREFIX = "acquisition/2026-10-17-v1/youtube-asl-v1/round20/wrist-trim-read"
+PREFIX = "acquisition/2026-10-17-v1/youtube-asl-v1/round20/wrist-freeze-read"
 STAGE_A_VERDICT = f"{PREFIX}/stage-a/verdict.json"
 STAGE_B_DRAWS = tuple(range(201, 217))       # the held fresh baseline's 16 draws (its rule section 6)
 STAGE_A_DRAWS = tuple(range(221, 229))       # 8 draws: their stacked and timed caches are stored; disjoint from stage B's 201-216

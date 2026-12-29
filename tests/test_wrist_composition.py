@@ -256,3 +256,13 @@ def test_freeze_judges_each_side_on_its_own_wrist():
     w, ok = wc.clip_wrists(clip)
     assert np.allclose(w[:, 0], w[0, 0]) and not np.allclose(w[:, 1], w[0, 1])
     assert wc.freeze_margin_clip(clip, 2, 17, 6, 12, {"left": 1e-6}) is clip
+
+
+def test_frozen_margin_frames_counts_what_the_freeze_holds():
+    clip = random_state(20, seed=44)
+    assert wc.frozen_margin_frames(clip, 2, 17, 6, 12, {"left": 0.}) == (6 - 2) + (17 - 12)
+    assert wc.frozen_margin_frames(clip, 2, 17, 6, 12, {"left": 1e6}) == 0
+    assert wc.frozen_margin_frames(clip, 2, 17, 6, 12, {}) == 0
+    n = wc.frozen_margin_frames(clip, 2, 17, 6, 12, {"left": .1})
+    out = wc.freeze_margin_clip(clip, 2, 17, 6, 12, {"left": .1})
+    assert (n == 0) == (out is clip)

@@ -296,6 +296,13 @@ the declared bars (margin and specific −0.015, spotting −0.02).
 
 ## 5. DRAFT declared-read plan (task 4; not declared; rewritten after review B1–B5)
 
+> **Built (2026-12-29, after the coordinator's decision to proceed with FL0.1):** the rule is `reports/wrist_freeze_rule.md` (written for
+> independent review, no declaration line; `check_declared` passes on it locally), the read `scripts/wrist_freeze_read.py` (both stages,
+> the held baseline embedded), the job `runpod/fleet/wrist_freeze.sh`, candidate v6 (`configs/rc0/candidate_v6.json`, opt-in, switched by
+> the stage-B verdict, falling back to v5), and the R2 dry run (`reports/wrist_freeze_dry_run.json`, counts only: dev 927 captions in 48
+> episodes, 1,854 reads per draw, 116 extra entries; test 2,000 + 450, 8,399 reads per draw, 290 extra entries, stage B's store closed
+> until stage A's go). Where this section and the rule differ, the rule holds.
+
 **Status: DRAFT. Not declared, no time stamp, nothing launched, no DM70 sentence, state or report opened.** Declaring needs: the
 pod job (not written yet) built on the code below; an independent review of this rule and that code, and its fixes; **both stages
 declared in one commit**, with no edit between them; the stamp written with the clock read at that moment. Stage B's job reads the

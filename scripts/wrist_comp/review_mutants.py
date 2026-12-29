@@ -55,9 +55,11 @@ MUTANTS = [
     ("variant_key: variant dropped (B2)", "    return tuple(words), tuple(groups), int(frames), v\n", "    return tuple(words), tuple(groups), int(frames)\n"),
     ("nested_windows: no clamp (N1)", "a = min(max(int(lo0), lo), hi)", "a = int(lo0)"),
     ("trim_window: trail uses the lead tau", "tau if tau_trail is None else tau_trail", "tau"),
-    ("freeze: the other side not masked", "only[:, 1 - j] = False", "pass"),
+    ("freeze: the other side not masked", "only[:, 1 - j] = False\n        a, b = travel_trim_window(w, only, lo, hi, lo0, hi0, t)\n        cols",
+     "pass\n        a, b = travel_trim_window(w, only, lo, hi, lo0, hi0, t)\n        cols"),
     ("freeze: trail held at the window's end, not the near frame", "(range(b + 1, hi + 1), b)", "(range(b + 1, hi + 1), hi)"),
     ("distance_joins: one frame too many", "int(np.ceil(d * FPS / v)) - 1", "int(np.ceil(d * FPS / v))"),
+    ("frozen_margin_frames: trail not counted", "n += (a - lo) + (hi - b)", "n += (a - lo)"),
     ("final_hold: holds the first frame", "np.full(int(frames), len(state.timestamps) - 1, dtype=int)", "np.full(int(frames), 0, dtype=int)"),
 ]
 
