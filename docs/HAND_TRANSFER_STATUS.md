@@ -95,6 +95,14 @@ rig's do not.
 | Hold-out videos and extractions (FSboard e2ca, fa10) | `acquisition/2026-10-17-v1/fsboard-holdout-v1/` (MANIFEST verified) |
 | Development renders | `renders/hand-transfer-dev/`, `renders/hand-transfer-dev-v2/` |
 
+**Correction (2026-12-29): the V2 check was vacuous.**
+- The second reader, frozen v2, cannot read isolated-letter crops. It was never trained on isolated or held letters;
+  v3 added them.
+- In this test it read today's crops at 0.029 and the fix's at 0.025 (per-letter means in `decision.V2.per_letter`),
+  so "V2 pass" checked nothing.
+- **The NOT ADOPTED verdict stands:** it rests on T1.
+- Later rules need a second reader that reads isolated crops (`reports/hand_redesign_declared_test_draft.md` §3).
+
 ## Next options
 
 1. **A rig whose palm can follow the hand:** movable thumb base (CMC) and knuckle arch in the avatar itself, rather
@@ -108,3 +116,29 @@ rig's do not.
 ## Correction (2026-12-29)
 
 `scripts/hand_transfer_diag.py` `cache_states` picked each generated word's state by sorting the pick sizes as text, so "8" sorted after "16" and the best-of-8 state was used instead of the product's best-of-16 for words whose cache holds both. This affects only report-only numbers: the development measure of thumb displacement on 100 generated RC0 v4 words, the development demo renders, and the adoption test's report-only generated-signing measure. The adoption decision (T1-T3, V2) read letter crops from real clips and did not use these states. The picker now takes the largest pick numerically.
+
+## Redesign (2026-12-29, development only)
+
+`docs/research/hand_redesign.md` holds the literature, a rig audit, a root-cause plan per merge, three ranked designs,
+a draft declared-test template and the development numbers.
+
+**Measured on the rig oracle, non-fit persons:**
+- Rotation-only fixes on today's rig are capped at about V4's level:
+  - D1 (`signtranslator/hand_transfer/anatomical.py`, `scripts/render_avatar_hand.py --hand-redesign d1`) reads 0.831
+    against V4's 0.834;
+  - even a fit to the true source positions reads only 0.826.
+- Rebuilding the rig's joint placement, D2 (preview only, needs a re-rigged mesh), reads 0.852, against 0.781 today.
+  It fixes E → O, D → L and the L/O precision.
+- A and R stay open.
+
+**Avatar v2 built (2026-12-29, development).**
+- The hand rig is rebuilt: knuckle pivots at MediaPipe proportions inside the unchanged CC0 mesh, calibrated hinge
+  axes, re-skinned with thumb-web smoothing (`signtranslator/avatar_v2/`).
+- On rendered video (40 development clips) the v2 rig alone reads 0.876, against today's 0.825, and its mesh deforms
+  better than today's.
+- The D3 thumb fits gained on the rig oracle (up to 0.884) but not on the mesh: O was read as E.
+- **The render-transfer prerequisite is not met.** The single pre-registered fresh run (40 new clips) gave a
+  difference of gaps of +0.016, interval [−0.033, +0.061]: FAIL, as pre-registered.
+- On those renders v2 still read 0.865 against today's 0.816 (A fell from 0.97 to 0.79).
+- **Plain v2 is a research candidate.** The hand work now waits on the Deaf-rater handshape check's evidence.
+- The draft declared test (30 FSboard validation and test persons) is `reports/hand_redesign_declared_test_draft.md`.

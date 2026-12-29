@@ -1,0 +1,303 @@
+{
+ "fit_on": "the diagnostic (FIT) persons only (development; 13 of the 14 have eligible clips)",
+ "persons": 13,
+ "clips": 159,
+ "frames": 24586,
+ "convention": "right hand; axis in the parent's anatomical frame (y parent bone, x palm x made perpendicular, z = x \u00d7 y palmar)",
+ "joints": {
+  "finger1-2": {
+   "axis": [
+    -0.30597227963310264,
+    -5.5073396886968385e-19,
+    0.9520404214612541
+   ],
+   "frames": 7339,
+   "tilt_deg": 107.81666813473521,
+   "ranges": {
+    "flexion_lo": -0.12605817401116895,
+    "flexion_hi": 1.0206900977861328,
+    "sideways_lo": -0.30933277456342423,
+    "sideways_hi": 0.18252243541572294,
+    "sideways_median": -0.054539208237752664,
+    "percentiles": [
+     2.0,
+     98.0
+    ]
+   },
+   "uncalibrated_sideways_median": 0.266708617729499
+  },
+  "finger1-3": {
+   "axis": [
+    -0.25092448250737864,
+    -1.3951241497662476e-19,
+    0.9680066653068068
+   ],
+   "frames": 12301,
+   "tilt_deg": 104.5322250313161,
+   "ranges": {
+    "flexion_lo": -0.31265545274348777,
+    "flexion_hi": 1.4008007179560473,
+    "sideways_lo": -0.37960623761175943,
+    "sideways_hi": 0.31225784407923934,
+    "sideways_median": -0.024110935648657857,
+    "percentiles": [
+     2.0,
+     98.0
+    ]
+   },
+   "uncalibrated_sideways_median": 0.35456750403161347
+  },
+  "finger2-1": {
+   "axis": [
+    0.9791982345175514,
+    9.847141310424765e-20,
+    0.20290593268238982
+   ],
+   "frames": 10956,
+   "tilt_deg": 11.706941733059942,
+   "ranges": {
+    "flexion_lo": 0.0432074367451413,
+    "flexion_hi": 1.2230973658454254,
+    "sideways_lo": -0.6345470265476767,
+    "sideways_hi": 0.4795545792807425,
+    "sideways_median": 0.10037346233550393,
+    "percentiles": [
+     2.0,
+     98.0
+    ]
+   },
+   "uncalibrated_sideways_median": 0.15478768638482024
+  },
+  "finger3-1": {
+   "axis": [
+    0.9572966071945297,
+    -1.6695267976955856e-19,
+    -0.2891076025528248
+   ],
+   "frames": 10905,
+   "tilt_deg": 16.804537036337564,
+   "ranges": {
+    "flexion_lo": -0.08646587341972889,
+    "flexion_hi": 1.7813138896973517,
+    "sideways_lo": -0.3916240951608785,
+    "sideways_hi": 0.546112320825785,
+    "sideways_median": 0.12280123454897315,
+    "percentiles": [
+     2.0,
+     98.0
+    ]
+   },
+   "uncalibrated_sideways_median": 0.05723856018212477
+  },
+  "finger4-1": {
+   "axis": [
+    0.9267192265499574,
+    8.133776509551652e-20,
+    -0.37575454108054207
+   ],
+   "frames": 14087,
+   "tilt_deg": 22.070955756586255,
+   "ranges": {
+    "flexion_lo": -0.04804029635666316,
+    "flexion_hi": 2.0637090360724666,
+    "sideways_lo": -0.30990314454174456,
+    "sideways_hi": 0.5436846047884483,
+    "sideways_median": 0.026966097614819363,
+    "percentiles": [
+     2.0,
+     98.0
+    ]
+   },
+   "uncalibrated_sideways_median": -0.11542236834850655
+  },
+  "finger5-1": {
+   "axis": [
+    0.7823118432011521,
+    -2.749405318795722e-19,
+    -0.6228869720801808
+   ],
+   "frames": 15499,
+   "tilt_deg": 38.52726433174683,
+   "ranges": {
+    "flexion_lo": -0.15793260840152143,
+    "flexion_hi": 2.2228889543512937,
+    "sideways_lo": -0.2708678433052346,
+    "sideways_hi": 0.6997675122874011,
+    "sideways_median": -0.008388485174586072,
+    "percentiles": [
+     2.0,
+     98.0
+    ]
+   },
+   "uncalibrated_sideways_median": -0.3359746482008156
+  },
+  "finger2-2": {
+   "axis": [
+    0.979857986162875,
+    -4.683708573495314e-22,
+    -0.199695585711941
+   ],
+   "frames": 10881,
+   "tilt_deg": 11.519158283471093,
+   "ranges": {
+    "flexion_lo": -0.12656994834407148,
+    "flexion_hi": 2.1959528410897784,
+    "sideways_lo": -0.37893313925256134,
+    "sideways_hi": 0.7318380735225167,
+    "sideways_median": 0.03659804807636819,
+    "percentiles": [
+     2.0,
+     98.0
+    ]
+   },
+   "uncalibrated_sideways_median": -0.005056373167549678
+  },
+  "finger3-2": {
+   "axis": [
+    0.9772114876581741,
+    4.719729835890141e-19,
+    -0.21226801075267623
+   ],
+   "frames": 12884,
+   "tilt_deg": 12.255296671596279,
+   "ranges": {
+    "flexion_lo": -0.06750189267087757,
+    "flexion_hi": 2.408846105845403,
+    "sideways_lo": -0.4956310642647898,
+    "sideways_hi": 0.876472553220067,
+    "sideways_median": -0.00305555379222454,
+    "percentiles": [
+     2.0,
+     98.0
+    ]
+   },
+   "uncalibrated_sideways_median": -0.07839449779266461
+  },
+  "finger4-2": {
+   "axis": [
+    0.9883984033986988,
+    -4.4506140533194315e-19,
+    -0.1518834953472664
+   ],
+   "frames": 15354,
+   "tilt_deg": 8.736093675146078,
+   "ranges": {
+    "flexion_lo": -0.006485247768437371,
+    "flexion_hi": 2.5972938470828137,
+    "sideways_lo": -0.7089997830925654,
+    "sideways_hi": 0.726114017935882,
+    "sideways_median": -0.0558959710468399,
+    "percentiles": [
+     2.0,
+     98.0
+    ]
+   },
+   "uncalibrated_sideways_median": -0.14247258334628715
+  },
+  "finger5-2": {
+   "axis": [
+    0.9571467513905377,
+    7.473803349729831e-19,
+    -0.2896033430444824
+   ],
+   "frames": 15544,
+   "tilt_deg": 16.834210243584423,
+   "ranges": {
+    "flexion_lo": -0.24617696670589134,
+    "flexion_hi": 2.5973759428587804,
+    "sideways_lo": -0.8045883937305678,
+    "sideways_hi": 0.7336113444453688,
+    "sideways_median": -0.11462428679958331,
+    "percentiles": [
+     2.0,
+     98.0
+    ]
+   },
+   "uncalibrated_sideways_median": -0.20361834113287783
+  },
+  "finger2-3": {
+   "axis": [
+    0.9576227188995634,
+    -7.258617461537706e-19,
+    0.28802556873897134
+   ],
+   "frames": 7600,
+   "tilt_deg": 16.739786565253667,
+   "ranges": {
+    "flexion_lo": -0.253069690927381,
+    "flexion_hi": 1.2754464625755864,
+    "sideways_lo": -0.4738713500926853,
+    "sideways_hi": 0.4215030750271043,
+    "sideways_median": 0.0070677978350659814,
+    "percentiles": [
+     2.0,
+     98.0
+    ]
+   },
+   "uncalibrated_sideways_median": 0.02846657461611556
+  },
+  "finger3-3": {
+   "axis": [
+    0.893501645721268,
+    3.231518226328444e-19,
+    0.4490599170415744
+   ],
+   "frames": 7671,
+   "tilt_deg": 26.683385187003907,
+   "ranges": {
+    "flexion_lo": -0.2599806968803172,
+    "flexion_hi": 1.1890701582744108,
+    "sideways_lo": -0.6147017135349448,
+    "sideways_hi": 0.35528862877815726,
+    "sideways_median": -0.024809628973731526,
+    "percentiles": [
+     2.0,
+     98.0
+    ]
+   },
+   "uncalibrated_sideways_median": 0.0278475182599707
+  },
+  "finger4-3": {
+   "axis": [
+    0.8935183475762447,
+    5.916290086909927e-19,
+    0.44902668355523956
+   ],
+   "frames": 7520,
+   "tilt_deg": 26.681254110113418,
+   "ranges": {
+    "flexion_lo": -0.24457416409292315,
+    "flexion_hi": 1.1604549327855729,
+    "sideways_lo": -0.6485080788887432,
+    "sideways_hi": 0.26212264694617676,
+    "sideways_median": -0.0787011676233782,
+    "percentiles": [
+     2.0,
+     98.0
+    ]
+   },
+   "uncalibrated_sideways_median": 0.028000707424337253
+  },
+  "finger5-3": {
+   "axis": [
+    0.8305149876565002,
+    1.708354225879373e-19,
+    0.5569962794112032
+   ],
+   "frames": 7866,
+   "tilt_deg": 33.84832391898102,
+   "ranges": {
+    "flexion_lo": -0.33964966421806536,
+    "flexion_hi": 1.191044517544654,
+    "sideways_lo": -0.788502068829977,
+    "sideways_hi": 0.2657266245366224,
+    "sideways_median": -0.06950593367955482,
+    "percentiles": [
+     2.0,
+     98.0
+    ]
+   },
+   "uncalibrated_sideways_median": 0.023322046449233778
+  }
+ }
+}
