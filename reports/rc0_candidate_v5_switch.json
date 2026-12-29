@@ -1,0 +1,33 @@
+{
+ "chain": [
+  {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/verdict.json",
+   "on": true,
+   "sha256": "70e997e42cda66151604de4ebf27a499003f69f3d2bec88ef96a1475227081a9"
+  },
+  {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/meaning-pack-read/verdict.json",
+   "on": true,
+   "sha256": "47a4347e0e225da94cdea6094e7b0da397f82574b9f4034ca6d532b0b8b6c1bf"
+  },
+  {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/timing-floor-cap-read/verdict.json",
+   "on": true,
+   "sha256": "2a86ab5669fe62e800573e7e5f936937a478f7bc496bfe5403c338b05a80ecfe"
+  },
+  {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/timed-vocab-read/verdict.json",
+   "on": true,
+   "sha256": "09c0d858f26a6bd4b19ae29f4818468ad966333d3baf93d88f8f672ee790f1d8"
+  }
+ ],
+ "code_misses": [],
+ "code_pins_sha256": "00158c53f0bca781b3372497887b39f030e25d9050dbad63e0ea1aaee2f112e8",
+ "config_sha256": "36b4009632ec1388dbc82d9d774515cdfb0f56caf0af589a21d5322e254578de",
+ "kind": "rc0-candidate-v5-switch",
+ "lc_verdict_sha256_pinned": "70e997e42cda66151604de4ebf27a499003f69f3d2bec88ef96a1475227081a9",
+ "on": true,
+ "plan_sha256": "8ef5c296982fbc7c428780181ee76c7e9d957595a506c4dac86dd41ec8632c98",
+ "rc0": "configs/rc0/candidate_v5.json",
+ "reason": "the timed vocabulary, timing floor and cap, meaning pack and L-confirm verdicts adopted B+F+Vt, B+F+Vt*, R+P and R+P+L (lever L: irregular table and concept map v2.1, superior)"
+}

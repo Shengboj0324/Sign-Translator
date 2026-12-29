@@ -420,8 +420,9 @@ generated again; every word clip has the same SHA-256 as in candidate v2's state
 
 # RC0 demo v4: RC0 as it now ships (rendered 2026-12-26)
 
-**What RC0 is now.** RC0 is candidate v4 (`configs/rc0/candidate_v4.json`), the default of `rc_translate.py`
-(`--config rc0`): candidate v3 (RC0 demo v3 above), every other setting unchanged, with the **modality mapping** in the
+**What RC0 was from 2026-12-26 to 2026-12-29.** RC0 was candidate v4 (`configs/rc0/candidate_v4.json`), then the default of
+`rc_translate.py` (`--config rc0`; since 2026-12-29 RC0 is candidate v5, candidate v4 with lever L for vocabulary misses,
+`docs/MODEL_CARD.md` section 1 item 9): candidate v3 (RC0 demo v3 above), every other setting unchanged, with the **modality mapping** in the
 word plan:
 - a modal the plan would drop is signed by a vocabulary sign the recognition gates passed: *will*, *gonna* and *going to*
   as FUTURE; *have to* and *must* as MUST; *may* and *might* as MAYBE; *should* as SHOULD;
