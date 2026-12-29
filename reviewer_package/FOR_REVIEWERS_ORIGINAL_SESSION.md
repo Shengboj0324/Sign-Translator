@@ -37,7 +37,7 @@ This is a research project. It is not for sale and makes no money.
 
 - **No.** Taking part is your choice.
 - You can **stop at any time**, even in the middle, without giving a reason.
-- You are still paid for the time you spent: [amount and how you are paid].
+- You are still paid for the time you spent: $35 per hour, [how you are paid].
 
 ## What happens to my answers?
 

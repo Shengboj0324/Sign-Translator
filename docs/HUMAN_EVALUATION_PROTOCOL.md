@@ -114,7 +114,7 @@ Reviewers are Deaf signers fluent in ASL, or hearing signers with an equivalent 
 example NIC/RID certification or ASL teaching credentials).
 - Record each reviewer's qualification privately; it does not go in the sheet.
 - Reviewers are told the purpose and how their answers are used, and that they may stop at any time.
-- They are paid for all work, including the pilot.
+- They are paid for all work, including the pilot, at $35 per hour (owner's decision, 2026-12-29).
 - On the sheet each is a 64-hex key, never a name. The owner generates it and enters it; the reviewer sees only a short code.
 - ASLLRP material is research-only: packets go only to contracted reviewers, under the DAI terms, and are not
   redistributed.
