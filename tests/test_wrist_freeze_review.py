@@ -389,3 +389,15 @@ def test_the_engine_freezes_against_the_margin_0_sign_window(monkeypatch):
     want = sum(WC.frozen_margin_frames(states[w], 2, 17, 6, 12, {"left": 0.}) for w in ("a", "b"))
     assert rec["frozen_frames"] == want > 0 and len(frozen.timestamps) == len(base.timestamps) == 40
     assert WC.state_digest(frozen) != WC.state_digest(base)
+
+
+# ---- re-review of acf2345 (N1 closed): each half of the store gate's check on its own -------------------------------------------
+
+@pytest.mark.parametrize("rule_ok, code_ok", [(True, False), (False, True), (True, True)])
+def test_stage_b_store_needs_both_this_rule_and_this_code(tmp_path, rule_ok, code_ok):
+    from signtranslator.data.text_motion_dataset import DirectoryStore
+    inner = DirectoryStore(tmp_path / "s")
+    inner.put(WF.STAGE_A_VERDICT_KEY, a_verdict(declared=WF.rule_sha256() if rule_ok else "E" * 64,
+                                                digest=WF.code_digest() if code_ok else "x" * 64))
+    WF.configure("B", inner)
+    assert WF.allowed(TEST_KEY) is (rule_ok and code_ok)

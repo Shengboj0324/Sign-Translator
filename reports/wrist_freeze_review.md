@@ -182,3 +182,41 @@ tests/test_rc_translate_candidate_v6_review.py`.
 1. Fix B1 and B2 (and preferably N1, N2); turn the two xfail tests into plain tests.
 2. Update §3/§7/§9 for N2 and N7; rerun the dry run if the draws change.
 3. Declaring commit: the declaration line (time from `date -u`), the new rule SHA-256 as `WF_DECLARED`, the bundle at that commit.
+
+## Re-review of the fixes (head `acf2345`, written 2026-12-29 23:38 UTC)
+
+Scope: `dd77e3a` and `acf2345` (the B1, B2, N1, N2/N3, N6 and N7 fixes) and what they touch. Same conditions as above: Mac, no pod,
+nothing declared; mutants run in an isolated worktree at `acf2345`.
+
+| Finding | Fix | Status |
+|---|---|---|
+| B1 undeclared rule passes the gate | `check_declared` also requires the `Declared … UTC` line in the first 4,000 bytes; both verdicts refuse without it; the rule's head is back to `NOT YET DECLARED` | **closed.** The current rule is refused (by the marker, and the line test refuses it with the marker removed); a copy with the line and no marker passes. Within `bound()` the engine's and the baseline's `check_declared` are this one in both stages, so preflight, the reference and both verdicts are gated. No line in the rule's head matches the declaration pattern by accident. |
+| B2 stage-B run timeout | `RUN_TIMEOUT` 36,000 s for stage B (21,600 s for A), set after `STAGE`; `within` still caps at the 30 h budget | **closed** (tested on the job text; mutant to 21,600 killed) |
+| N1 store opens on any go | `configure` checks the stage-A verdict against `rule_sha256()` and `code_digest()` | **closed.** The review adds a test of each half alone (right rule with other code, other rule with this code: both stay closed); two mutants that dropped one half survived the author's test and are now killed. |
+| N2/N3 near-certain fallback, idle waits | stage B pinned to draws 201–215 (3 per pod); `draws-decision`, the pods' wait and the plan's decision field removed | **closed.** Inside `bound()` stage B's engine sees draws 201–215 and pods of 3. Stale wording only: `stage_guard.py` line 25 still says stage B's draws are "201-216", and the docstrings of `tests/test_wrist_freeze_read.py` still mention "the draws decision" (harmless). |
+| N6 pins' commit placeholder | pins carry `kind` and `files` only, checked; `WF_CODE_PINS_SHA256` re-pinned (`b2746830…`); every pinned file's bytes match | **closed.** The review adds a test for a pins file with only its kind changed (mutant "kind not checked" survived, now killed). |
+| N7 launch text | standalone stage-A smoke pod dropped; reference after all five draw pods | **closed** |
+
+**Power and cost at 15 draws** (`reports/wrist_composition/power_FL0.1_15draws.json`, 200 replicates): margin guard 0.97 / 0.745 /
+0.505 at a within-episode share of 0 / 0.2 / 0.5 (16 draws: 0.975 / 0.775 / 0.49; SE 0.00196 / 0.00284 / 0.0038 against 0.00195 /
+0.00285 / 0.00383, so the drop is simulation noise); adoption 0.965 / 0.642 / 0.317 as the rule states. Stage B: 15 × (5.8–7.67) + 6 ×
+0.6 = 90.7–118.7 L40S-h, $99–129, plus the reference 2.5–3.6 h (≈ $3–4; the rule's $102–134 includes it); busiest pod 3 × (5.8–7.67) +
+0.6 = 18.0–23.6 h, inside 30 h. Five L40S at $5.45/h, under the $6/h cap. In all about $120–155 if stage A says go.
+
+**Dry run rerun on `acf2345`** (R2, counts only): equal to the committed `reports/wrist_freeze_dry_run.json` in every field (stage A
+unchanged; stage B 15 draws, 15 stored caches complete, 8,399 reads per draw, 290 extra entries, the gate closed); only the code digest
+differs (`f0e4c042…`, left out of the committed file). The read's R2 prefix still holds 0 keys.
+
+**RC0 untouched:** against `main`, `candidate_v1`–`v5.json`, `official.json`, `candidate_v5_code_pins.json` and the avatar code are
+unchanged; `CANDIDATE_V5_CONFIG_SHA256` `36b40096…` and `LC_CODE_PINS_SHA256` `00158c53…` as on main; the avatar digest `5ea19db3…`
+in every config; `candidate_v6.json` unchanged since the review (`bd657e74…`).
+
+**Mutants:** the author's `scripts/wrist_comp/review_mutants_freeze.py`: **49 of 49 killed**. The review's 7 further mutants of the fixes:
+4 killed at once (check_declared reading the module rule instead of the given file, stage B at 14 draws, the 6 h timeout restored, the
+verdict's line check dropped); 3 survived (each half of the N1 check alone, the pins' kind check), killed by the tests added now
+(`test_stage_b_store_needs_both_this_rule_and_this_code`, `test_the_pins_file_of_another_kind_is_refused`). Targeted suites (the read,
+the review, v6, the freeze, engine, guard, DailyMoth guard, v4, v5, the baseline) pass with `-W error`.
+
+**Verdict: ready to declare.** No blocking finding remains. At the declaring commit: replace the `NOT YET DECLARED` status line with
+`Declared YYYY-MM-DD HH:MM UTC` (from `date -u`), pass that commit's SHA-256 of the rule as `WF_DECLARED`, freeze the bundle at that
+commit, and keep no other project pod running during the read.

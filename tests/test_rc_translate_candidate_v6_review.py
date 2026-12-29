@@ -29,3 +29,16 @@ def test_the_compose_check_refuses_a_freeze_whose_count_and_state_disagree(t6, m
     monkeypatch.setattr(ENG, "compose_variant", lying)
     with pytest.raises(SystemExit, match="disagree"):
         run(t6, TEXT, "lying", "--config", "rc0-candidate-v6", "--sample-id", SID)
+
+
+def test_the_pins_file_of_another_kind_is_refused(tmp_path, monkeypatch):
+    """Re-review of N6: a pins file with only its kind changed, at its own pinned hash, switches v6 off."""
+    import hashlib
+    import json
+    import scripts.rc_translate as rc
+    body = json.loads(rc.WF_CODE_PINS.read_text())
+    edited = tmp_path / "pins.json"
+    edited.write_text(json.dumps(dict(body, kind="rc0-candidate-v5-code-pins")))
+    monkeypatch.setattr(rc, "WF_CODE_PINS", edited)
+    monkeypatch.setattr(rc, "WF_CODE_PINS_SHA256", hashlib.sha256(edited.read_bytes()).hexdigest())
+    assert any("kind and files only" in m for m in rc.wfreeze_code_misses())
