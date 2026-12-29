@@ -242,3 +242,14 @@ def test_the_compose_check_refuses_a_base_that_is_not_v5s(t6, monkeypatch):
     monkeypatch.setattr(ENG, "compose_variant", shifted)
     with pytest.raises(SystemExit, match="not R\\+P\\+L's checked composition"):
         run(t6, TEXT, "shifted", "--config", "rc0-candidate-v6", "--sample-id", SID)
+
+
+def test_the_pins_file_carries_kind_and_files_only(tmp_path, monkeypatch):
+    """Review N6: no unchecked commit placeholder; a pins file with any other field is refused even at its own pinned hash."""
+    body = json.loads(rc.WF_CODE_PINS.read_text())
+    assert set(body) == {"kind", "files"} and body["kind"] == "rc0-candidate-v6-code-pins"
+    edited = tmp_path / "pins.json"
+    edited.write_text(json.dumps(dict(body, commit="pending")))
+    monkeypatch.setattr(rc, "WF_CODE_PINS", edited)
+    monkeypatch.setattr(rc, "WF_CODE_PINS_SHA256", hashlib.sha256(edited.read_bytes()).hexdigest())
+    assert any("kind and files only" in m for m in rc.wfreeze_code_misses())

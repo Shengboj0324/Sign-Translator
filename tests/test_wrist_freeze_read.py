@@ -531,3 +531,10 @@ def test_the_committed_dry_run_agrees_with_the_code():
     assert b["reads_total"] == WF.STAGE_B_READS_PER_DRAW and b["extra"] == WF.STAGE_B_EXTRA_ENTRIES and b["timing_misses"] == 0
     assert b["stage_b_gate"].startswith("closed") and b["clusters"] == {"natural": 230, "fleurs": 165}
     assert b["reads_per_draw"][WF.FREEZE] == 2450 and b["stored_caches_complete"] == len(WF.DRAWS_B) == 15
+
+
+@pytest.mark.parametrize("stage", ["A", "B"])
+def test_the_verdict_refuses_a_rule_without_its_declaration_line(monkeypatch, stage):
+    monkeypatch.setattr(WF, "declared_time", lambda rule=None: None)
+    with pytest.raises(SystemExit, match="declaration line"):
+        _verdict(stage, monkeypatch)
