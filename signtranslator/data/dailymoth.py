@@ -284,15 +284,35 @@ def guarded_fetch(fetch):
 
 # ---- captions: exact and near-duplicate check against the pinned evaluation sets --------------------------------------------------
 
-#: {name: sha256 of the set's text file} for the evaluation sets every DailyMoth training caption is checked against. Empty until the
-#: fresh set's dev/test files are frozen and declared; until then :func:`caption_leak_check` refuses to run (no training may start).
-PINNED_EVAL_TEXT_SETS: dict = {}
+#: {name: sha256 of the set's file} for the evaluation sets every DailyMoth training caption is checked against: the fresh held-out
+#: sets declared 2026-12-29 12:38 UTC (branch fresh-eval-set-plan 158bdf7), stored under ``PINNED_EVAL_TEXT_KEYS``.
+PINNED_EVAL_TEXT_SETS: dict = {
+    "dm70-fresh-v1-test": "e637ff87e81946c31630fd0ca0d0fb926396be580b8613a27a999fc935e7e369",
+    "dm70-fresh-v1-dev": "40af85a65c703633e087f5a99fbff59d7093bd0948c0e8cef7f12704a0c83737",
+    "fleurs-devtest-fresh-v1": "95f3e82b4c1653d6ef380275d30319175f07f2dbac140ab11c0752d20bf2a951",
+}
+PINNED_EVAL_TEXT_KEYS: dict = {n: f"acquisition/2026-10-17-v1/youtube-asl-v1/round20/dm70-fresh-v1/inputs/{n}.json"
+                               for n in PINNED_EVAL_TEXT_SETS}
 NEAR_MIN_TOKENS, JACCARD, SHINGLE = 4, 0.8, 5          # dm70_fresh_set.py's rule (exact, one-edit, word 5-gram Jaccard >= 0.8)
 
 
 def text_key(text: str) -> str:
     from ..generation.compositional import normalise
     return " ".join(normalise(text))
+
+
+def eval_texts(raw: bytes) -> list[str]:
+    """The captions of an evaluation set file: a sentence-set JSON's ``records[].text`` (the fresh sets' format), else the last
+    tab-separated field of each line (split TSVs). A JSON document without ``records`` texts raises (fail closed)."""
+    text = raw.decode("utf-8")
+    if text.lstrip().startswith(("{", "[")):
+        doc = json.loads(text)
+        records = doc.get("records") if isinstance(doc, dict) else doc
+        out = [r["text"] for r in (records or []) if isinstance(r, dict) and isinstance(r.get("text"), str)]
+        if not out:
+            raise ValueError("evaluation set JSON without records[].text")
+        return out
+    return [line.split("\t")[-1] for line in text.splitlines() if line.strip()]
 
 
 def _one_edit(tokens: tuple) -> set:
@@ -316,8 +336,8 @@ def caption_leak_check(train_captions, eval_sets: dict, pinned: dict | None = No
         raw = eval_sets.get(name)
         if raw is None or hashlib.sha256(raw).hexdigest() != digest:
             raise ValueError(f"evaluation set {name}: missing or not the pinned bytes")
-        for line in raw.decode("utf-8").splitlines():
-            k = text_key(line.split("\t")[-1])
+        for caption in eval_texts(raw):
+            k = text_key(caption)
             if not k:
                 continue
             exact[k] = name

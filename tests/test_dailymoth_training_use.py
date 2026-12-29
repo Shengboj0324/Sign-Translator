@@ -265,6 +265,8 @@ def test_training_datasets_wrap_fetch():
 
 def test_caption_leak_check_requires_pinned_sets_and_catches_near_duplicates():
     with pytest.raises(RuntimeError):
+        D.caption_leak_check(["hello"], {}, pinned={})
+    with pytest.raises(ValueError):                                   # the declared sets are pinned: they must be supplied
         D.caption_leak_check(["hello"], {})
     ev = "x\t1.0\tAll entrances to Yellowstone were closed today\n".encode()
     pinned = {"fresh-dev": hashlib.sha256(ev).hexdigest()}
@@ -342,3 +344,41 @@ def test_mutation_an_eval_clip_reaching_the_builder_stops_it(mirror, monkeypatch
         B.run(store, log=lambda *a, **k: None, expected=dict(train_clips_kept=3), expected_raw=3)
     assert not store.exists(B.OUT + "/MANIFEST.json")
     assert not any("2022.6.14" in p for p in store.list(B.OUT))
+
+
+
+def test_pinned_sets_are_the_declared_fresh_sets():
+    assert set(D.PINNED_EVAL_TEXT_SETS) == {"dm70-fresh-v1-test", "dm70-fresh-v1-dev", "fleurs-devtest-fresh-v1"}
+    assert all(k.endswith(f"/dm70-fresh-v1/inputs/{n}.json") for n, k in D.PINNED_EVAL_TEXT_KEYS.items())
+
+
+def test_eval_texts_reads_sentence_set_json_and_tsv():
+    import json
+    doc = json.dumps(dict(kind="dm70-fresh-set", records=[dict(clip="c1", text="Here are today's top stories."),
+                                                          dict(clip="c2", text="It is Tuesday, June 14.")])).encode()
+    assert D.eval_texts(doc) == ["Here are today's top stories.", "It is Tuesday, June 14."]
+    assert D.eval_texts(b"0000001-2022.6.14.mp4\t3.6\tIt is Tuesday.\n") == ["It is Tuesday."]
+    with pytest.raises(ValueError):
+        D.eval_texts(b'{"records": []}')
+
+
+def test_exact_caption_of_a_stored_format_set_is_caught():
+    import json
+    doc = json.dumps(dict(kind="dm70-fresh-set", counts={}, records=[
+        dict(clip="0000006-2022.6.14", text="All entrances to Yellowstone were closed", split="test", day="2022.6.14")])).encode()
+    pinned = {"set": hashlib.sha256(doc).hexdigest()}
+    with pytest.raises(ValueError, match="exact"):
+        D.caption_leak_check(["All entrances to Yellowstone were closed!"], {"set": doc}, pinned=pinned)
+    assert D.caption_leak_check(["Snow is expected in Denver"], {"set": doc}, pinned=pinned)["checked"] == 1
+
+
+def test_real_fresh_sets_against_all_dailymoth_train_captions():
+    """DM70_FRESH_SETS: a folder with the three pinned set files (R2 PINNED_EVAL_TEXT_KEYS); DM70_MANIFESTS: train.tsv."""
+    import os
+    sets_dir, man = os.environ.get("DM70_FRESH_SETS"), os.environ.get("DM70_MANIFESTS")
+    if not sets_dir or not man:
+        pytest.skip("DM70_FRESH_SETS / DM70_MANIFESTS not set")
+    sets = {n: (Path(sets_dir) / f"{n}.json").read_bytes() for n in D.PINNED_EVAL_TEXT_SETS}
+    captions = [line.split("\t")[-1] for line in (Path(man) / "train.tsv").read_text().splitlines() if line.strip()]
+    assert len(captions) == 41412
+    assert D.caption_leak_check(captions, sets)["matches"] == []
