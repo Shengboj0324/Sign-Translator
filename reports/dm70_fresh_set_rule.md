@@ -32,17 +32,43 @@ It does not decide any lever. Each later read declares its own question, margins
 - The sets are written once to `acquisition/2026-10-17-v1/youtube-asl-v1/round20/dm70-fresh-v1/inputs/<set>.json`, and
   their SHA-256 values are pinned here before declaration: **PENDING**.
 
-## 2. Fixed before the build, from the stored manifests only (PENDING)
+## 2. Clip names, source videos and dates (fixed 2026-12-28 from the stored manifest names; no caption read by any model)
 
-Both items are fixed from clip and video **names** alone, recorded here with the commit that fixes them, before `build`
-runs. Until then `build` refuses.
+**The stored archive.**
+- `manifests.tar.gz` holds `dailymoth-70h/manifests/{manifest,srt_data,train,val,test}.tsv`.
+- The split files have **no header** and three columns: `video_name`, `duration` and `caption`.
+- `manifest.tsv` holds all clips with that header.
+- `srt_data.tsv` holds `video_name, start, end, caption` per source video.
 
-1. **`SOURCE_VIDEO_RE`:** the clip-name pattern whose `video` group names the clip's source video, as in the manifests
-   and the segment-timestamp file.
-2. **`DATE_RE` (or a pinned name-to-date table from the manifests archive):** each source video's posting date.
+**Clip names** have the form `<7-digit global index>-<source video>.mp4`, for example `0000006-2022.6.14.mp4`.
+- The source video is the episode's posting date `Y.M.D`, with an optional segment suffix such as `_d`, `_top` or
+  `_political`.
+- `SOURCE_VIDEO_RE = ^\d{7}-(?P<video>\d{4}\.\d{1,2}\.\d{1,2}(?:_[A-Za-z0-9]+)*)\.mp4$`
+- `DATE_RE = ^(?P<y>\d{4})\.(?P<m>\d{1,2})\.(?P<d>\d{1,2})(?:_|$)`
 
-If the stored manifests do not identify a posting date for every val/test source video, the set is **not built**. The
-plan's date argument (paper: val/test videos posted after January 2022) is then put to the coordinator. It is not assumed.
+**Measured on the stored names:**
+
+| Split | Clips | Source videos | Dates | Clips per video |
+|---|---:|---:|---|---|
+| val | 2,789 | 278 | 2022-02-01 to 2023-04-27 | median 10, max 19 |
+| test | 4,185 | the same 278 | 2022-02-01 to 2023-04-27 | median 15, max 29 |
+| train | 41,412 | 496 | 2021-01-04 to 2023-04-27 | holds the 278 too |
+
+- Every val/test name matches the pattern.
+- Val and test share no clip but share every video. The set builder treats them as one video population: dev and test are
+  **caption-disjoint, not video-disjoint**.
+- Before exclusions, the cap that supplies 2,000 test clips is **k = 8** per video; for 1,000 dev clips it is k = 4.
+
+**Open question for the coordinator, before declaration: caption fragments.**
+- DM70 clips are SRT caption segments. Only **642 of 4,185 test** captions (450 of 2,789 val) start with a capital and end
+  in `.`, `!` or `?`. Most are fragments of a sentence, for example a clause or an aside.
+- The OpenASL reads also used caption units, but this share is lower.
+- Fragments cannot be rejoined into whole sentences from val/test alone, because neighbouring segments of a sentence fall in
+  train.
+- **Option A (the default in the code):** keep the fragments, as the OpenASL reads did. Set 2,000, k = 8.
+- **Option B:** a declared complete-sentence stratum (capital start and terminal punctuation). At most ~640 test and ~450 val
+  sentences, before exclusions.
+- The choice must be fixed in this section before any build.
 
 ## 3. Eligibility (`eligible`, in this order; text and manifest metadata only)
 
@@ -131,7 +157,7 @@ Near-duplicates are **dropped**, not just reported.
 ## 10. Before declaration (checklist)
 
 1. DM70 `MANIFEST.json` stored and verified; its SHA pinned in §1 and the code.
-2. `SOURCE_VIDEO_RE` and `DATE_RE` fixed from names (§2).
+2. `SOURCE_VIDEO_RE` and `DATE_RE` are fixed (§2). Decide between the fragment options A and B in §2.
 3. Dry build: counts only, sets not uploaded.
 4. Independent review of this rule, the code and the counts.
 5. Extraction and quality filter (§7).

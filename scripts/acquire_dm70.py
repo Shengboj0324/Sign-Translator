@@ -2,13 +2,15 @@
 
 Source: Meta's SSVP-SLT release (README of github.com/facebookresearch/ssvp_slt: "DailyMoth-70h is released under a CC-BY-NC 4.0
 license"). Two archives, each checked against the README's MD5 and the server's Content-Length:
-- ``manifests.tar.gz`` (3,753,921 B): stored as is, and every regular member stored under ``manifests/``;
+- ``manifests.tar.gz`` (3,753,921 B): stored as is, and every regular member stored under ``manifests/`` (the archive's own paths:
+  ``manifests/dailymoth-70h/manifests/{manifest,srt_data,train,val,test}.tsv``);
 - ``unblurred_clips.tar.gz`` (5,198,903,564 B): streamed once, never written to disk. Only members whose clip name is in the
   ``val`` or ``test`` manifest are stored (``unblurred_clips/<split>/<member path>``). **No train clip is stored**: train
   members pass through the stream (the archive cannot be fetched by split) and are discarded unread.
   Faces are not blurred in this archive, which keeps the non-manual channel; the blurred archive is not fetched.
 
-Write-once: an existing key is accepted only if its bytes hash to the same SHA-256 (a resumed run), else the run stops.
+Write-once: an existing key is accepted only if its bytes hash to the same SHA-256 (a resumed run: the first launch of
+2026-12-28 stored the manifests, then stopped on the header check), else the run stops.
 Every stored object's size is checked against the store afterwards. ``LICENCE.txt`` and ``SOURCE.json`` follow, and
 ``MANIFEST.json`` is written **last**, only if both archive MD5s and byte counts match and every val/test clip was found.
 A set without ``MANIFEST.json`` is incomplete and must not be used.
@@ -110,13 +112,31 @@ def clip_name(path: str) -> str:
     return base
 
 
+#: The stored archive (2026-12-28): ``dailymoth-70h/manifests/{train,val,test}.tsv`` have **no header** and three columns
+#: (``video_name``, ``duration``, ``caption``), e.g. ``0000006-2022.6.14.mp4<TAB>6.333<TAB>...``; ``manifest.tsv`` (all clips) has that
+#: header; ``srt_data.tsv`` holds ``video_name, start, end, caption`` per source video.
+SPLIT_COLUMNS = ("video_name", "duration", "caption")
+
+
+def split_rows(raw: bytes) -> list[dict]:
+    """Rows of a split TSV: three tab-separated columns, an optional ``video_name`` header line skipped."""
+    out = []
+    for i, cols in enumerate(csv.reader(io.StringIO(raw.decode("utf-8")), delimiter="\t", quoting=csv.QUOTE_NONE)):
+        if not cols:
+            continue
+        if i == 0 and cols[0] == "video_name":
+            continue
+        if len(cols) != len(SPLIT_COLUMNS):
+            raise SystemExit(f"ALERT a split manifest row has {len(cols)} columns, not {len(SPLIT_COLUMNS)}")
+        out.append(dict(zip(SPLIT_COLUMNS, cols)))
+    if not out:
+        raise SystemExit("ALERT an empty split manifest")
+    return out
+
+
 def manifest_clips(raw: bytes) -> list[str]:
-    """``video_name`` column of an SSVP-SLT manifest TSV (header ``video_name``, ``duration``, ``caption``; or the raw form with
-    ``start_time``/``end_time``)."""
-    rows = list(csv.DictReader(io.StringIO(raw.decode("utf-8")), delimiter="\t", quoting=csv.QUOTE_NONE))
-    if not rows or "video_name" not in rows[0]:
-        raise SystemExit("ALERT a split manifest has no video_name column")
-    names = [clip_name(r["video_name"]) for r in rows]
+    """Clip names (``video_name`` without its suffix) of a split manifest."""
+    names = [clip_name(r["video_name"]) for r in split_rows(raw)]
     if len(set(names)) != len(names):
         raise SystemExit("ALERT a split manifest repeats a video_name")
     return names

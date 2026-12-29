@@ -82,8 +82,8 @@ def test_dm70_rows_pattern_pending_and_parse():
         F.dm70_rows(raw, "test", None)
     got = F.dm70_rows(raw, "test", r"(?P<video>.+)_\d+$")
     assert got == [dict(clip="VID1_0001", video="VID1", text="Hello", seconds=2.5, split="test")]
-    raw2 = b"video_name\tstart_time\tend_time\tcaption\nVID1_0001\t1.0\t4.0\tHi\n"
-    assert F.dm70_rows(raw2, "val", r"(?P<video>.+)_\d+$")[0]["seconds"] == 3.0
+    with pytest.raises(SystemExit):                                                  # four columns: not a split manifest
+        F.dm70_rows(b"VID1_0001\t1.0\t4.0\tHi\n", "val", r"(?P<video>.+)_\d+$")
     with pytest.raises(SystemExit):
         F.dm70_rows(raw, "test", r"(?P<video>nomatch)$")
 
@@ -150,3 +150,16 @@ def test_pins_match_the_reads_that_used_them():
     assert F.TEXT_SOURCES["stem"][0] == M.STEM and F.TEXT_SOURCES["g4"][0] == S.G4_MANIFEST
     assert F.TEXT_SOURCES["flores-dev"][0] == S.FLORES_DEV and F.TEXT_SOURCES["flores-devtest"][0] == M.FLORES_DEVTEST
     assert F.TEXT_SOURCES["openasl"][0] == M.OPENASL and F.VIDEO_SOURCES["youtube-asl"] == M.YOUTUBE_ASL_IDS
+
+
+def test_real_clip_names_and_dates():
+    raw = b"0000006-2022.6.14.mp4\t6.333\tplaceholder\n0012345-2023.4.27_d.mp4\t2.0\tplaceholder\n"
+    got = F.dm70_rows(raw, "val")
+    assert [r["video"] for r in got] == ["2022.6.14", "2023.4.27_d"] and got[0]["seconds"] == 6.333
+    assert F.video_date("2022.6.14") == "20220614" and F.video_date("2023.4.27_d") == "20230427"
+    assert F.video_date("2022.12.1_top") == "20221201"
+    with pytest.raises(SystemExit):
+        F.video_checks([dict(video="2021.12.30")], {})                              # before the floor
+    assert F.video_checks([dict(video="2022.2.1"), dict(video="2022.6.14_political")], {"youtube-asl": set()})["before_floor"] == 0
+    with pytest.raises(SystemExit):
+        F.dm70_rows(b"0000006-2022.6.14.mov\t1\tx\n", "val")                       # not the stored name form

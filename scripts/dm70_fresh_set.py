@@ -46,10 +46,13 @@ OUT_PREFIX = f"{R20}/dm70-fresh-v1"
 DM70 = "acquisition/2026-10-17-v1/dailymoth-70h-v1"
 #: the DM70 MANIFEST.json, pinned after acquisition (scripts/acquire_dm70.py)
 DM70_MANIFEST = (f"{DM70}/MANIFEST.json", PENDING)
-DM70_SPLIT_TSV = {"test": f"{DM70}/manifests/manifests/test.tsv", "val": f"{DM70}/manifests/manifests/val.tsv"}   # confirmed from MANIFEST
-#: clip name -> source video id, and source video id -> posting date (YYYYMMDD): fixed in the rule after the names are seen
-SOURCE_VIDEO_RE: str | None = None
-DATE_RE: str | None = None
+DM70_SPLIT_TSV = {s: f"{DM70}/manifests/dailymoth-70h/manifests/{s}.tsv" for s in ("test", "val")}   # as stored 2026-12-28
+#: Clip names (stored manifests, 2026-12-28): ``<7-digit global index>-<source video>.mp4``; the source video is the episode's
+#: posting date ``Y.M.D`` with an optional segment suffix (``_d``, ``_top``, ``_political``, ...), e.g. ``0000006-2022.6.14.mp4``.
+#: Every val/test name matches (val 2,789 / 278 videos, test 4,185 / 278 videos, the same 278 videos; dated 2022-02-01 to
+#: 2023-04-27); train holds those videos too (nothing trains on DM70).
+SOURCE_VIDEO_RE: str | None = r"^\d{7}-(?P<video>\d{4}\.\d{1,2}\.\d{1,2}(?:_[A-Za-z0-9]+)*)\.mp4$"
+DATE_RE: str | None = r"^(?P<y>\d{4})\.(?P<m>\d{1,2})\.(?P<d>\d{1,2})(?:_|$)"
 
 SALT_TEST, SALT_DEV, SALT_FLEURS = "dm70-fresh-v1", "dm70-fresh-v1|dev", "fleurs-devtest-fresh-v1"
 N_TEST, N_DEV, K_MAX = 2000, 1000, 20
@@ -271,17 +274,18 @@ def video_id_sets(store) -> dict[str, set]:
 # ---- DM70 rows, eligibility, draw -----------------------------------------------------------------------------------------------
 
 def dm70_rows(raw: bytes, split: str, source_re: str | None = SOURCE_VIDEO_RE) -> list[dict]:
-    """Manifest TSV rows -> [{clip, video, text, seconds, split}] in manifest order. ``duration`` or ``end_time - start_time``."""
+    """Split TSV rows -> [{clip, video, text, seconds, split}] in manifest order. The stored split files have no header and three
+    columns (``video_name``, ``duration``, ``caption``); a ``video_name`` header line, if present, is skipped."""
     if source_re is None:
         raise SystemExit("SOURCE_VIDEO_RE is PENDING: the rule fixes the clip-name pattern before any build")
+    from acquire_dm70 import split_rows
     pat = re.compile(source_re)
     out = []
-    for r in csv.DictReader(io.StringIO(raw.decode("utf-8")), delimiter="\t", quoting=csv.QUOTE_NONE):
+    for r in split_rows(raw):
         m = pat.match(r["video_name"])
         if not m:
             raise SystemExit(f"clip name {r['video_name']!r} does not match SOURCE_VIDEO_RE")
-        sec = float(r["duration"]) if r.get("duration") not in (None, "") else float(r["end_time"]) - float(r["start_time"])
-        out.append(dict(clip=r["video_name"], video=m.group("video"), text=r.get("caption") or "", seconds=sec, split=split))
+        out.append(dict(clip=r["video_name"], video=m.group("video"), text=r["caption"], seconds=float(r["duration"]), split=split))
     return out
 
 
@@ -342,12 +346,16 @@ def choose_k(rows: list[dict], n: int, k_max: int = K_MAX) -> int:
 
 
 def video_date(video: str, date_re: str | None = DATE_RE) -> str:
+    """YYYYMMDD from a source video name: groups ``y``, ``m``, ``d`` (or one ``date`` group already in that form)."""
     if date_re is None:
         raise SystemExit("DATE_RE is PENDING: the rule fixes how a source video's posting date is read")
     m = re.search(date_re, video)
     if not m:
         raise SystemExit(f"no posting date in source video {video!r}")
-    return m.group("date")
+    g = m.groupdict()
+    if g.get("y"):
+        return f"{int(g['y']):04d}{int(g['m']):02d}{int(g['d']):02d}"
+    return g["date"]
 
 
 def video_checks(chosen: list[dict], id_sets: dict[str, set], date_re: str | None = DATE_RE) -> dict:
