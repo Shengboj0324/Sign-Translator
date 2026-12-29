@@ -4,6 +4,20 @@
 repository files, R2 listings and dataset metadata (counts only). How2Sign test, c00, C20, the reserve and the rater draw were
 not opened. FLORES devtest and FLEURS-ASL texts were counted but not printed or read by any model.
 
+**Update (2026-12-28, coordinator decisions).**
+- **DailyMoth-70h val/test:** acquisition approved, relayed by the coordinator. The job is built:
+  - `scripts/acquire_dm70.py` and `runpod/fleet/acquire_dm70.sh`;
+  - target `acquisition/2026-10-17-v1/dailymoth-70h-v1/`, write-once, `MANIFEST.json` last.
+  - **Not launched yet.** Two open points:
+    - `https://dl.fbaipublicfiles.com/robots.txt` reads "User-agent: * / Disallow: /". The publisher's README and download
+      script point users to these exact files. The job fetches two named files once and crawls nothing, but the robots
+      question needs an explicit decision.
+    - The owner's go must reach this job directly.
+- **FLEURS-ASL devtest:** adopted as a report-only unseen-signer stratum (332 texts).
+- **STEM Wiki:** not now. **YouTube-SL-25:** deferred.
+- **Erratum:** `reports/errata_flores_devtest_wording.md`.
+- **Selection rule DRAFT:** `reports/dm70_fresh_set_rule.md`; code `scripts/dm70_fresh_set.py`.
+
 ## 0. Summary
 
 - **The OpenASL pool is out of fresh videos, not out of captions.** About 14,500 eligible OpenASL captions are still unread,
