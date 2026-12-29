@@ -13,8 +13,9 @@ evaluation episodes and must never be cut into training data (:func:`raw_videos_
 Clip names are ``<7-digit index>-<episode>.mp4``; the episode is ``YYYY.M.D`` optionally followed by a suffix (``2021.1.4_political``,
 ``2023.4.24_d``). Split TSVs are tab-separated ``video_name, duration, caption`` with an optional ``video_name`` header line.
 
-**Guard.** :func:`guard_training_records` is called by every training dataset (``TextMotionDataset`` for ``train``,
-``ManifestMotionDataset`` for ``train``, ``StateTextDataset`` with ``training``): any record that comes from DailyMoth (corpus or
+**Guard.** :func:`guard_training_records` is called by the guarded training datasets (``signtranslator.data.guarded_datasets``:
+subclasses of ``TextMotionDataset``, ``ManifestMotionDataset``, ``StateTextDataset`` and the recogniser's ``GlossMotionDataset``, which
+every training entry point binds under the base names; the base modules stay untouched because RC0 pins them): any record that comes from DailyMoth (corpus or
 source naming it) must name its episode (``source.episode``, ``source.clip``, ``source.raw_video`` or a clip-shaped ``sign``) and that
 episode, and its broadcast day, must be outside the frozen evaluation set ``data/dailymoth_eval_episodes.json`` (278 episodes,
 SHA-pinned). A DailyMoth record without a derivable episode is refused (fail closed). ``tests/test_dailymoth_training_use.py`` also

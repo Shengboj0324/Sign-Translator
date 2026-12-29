@@ -42,10 +42,6 @@ class ManifestMotionDataset(Dataset):
         self.records = [r for r in manifest["records"]
                         if member(r) and usable_channels(r, kind)
                         and required <= set(usable_channels(r, kind))]
-        if partition == "train":
-            from .dailymoth import guard_training_records, guarded_fetch
-            guard_training_records(self.records)   # DailyMoth evaluation episodes never train (data/dailymoth.py)
-            fetch = guarded_fetch(fetch)           # and training never reads a DailyMoth mirror
         self.kind, self.cache, self.fetch = kind, cache, fetch
 
     def __len__(self) -> int:

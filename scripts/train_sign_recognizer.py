@@ -69,6 +69,7 @@ from signtranslator.data_engineering.corpus_manifest import ContentCache, load_m
 from signtranslator.generation.canonical_state import channel_bindings_from_state  # noqa: E402
 from signtranslator.generation.sign_recognizer import (GlossMotionDataset, augment_sign, SignRecognizer,  # noqa: E402
                                                        SignRecognizerConfig, collate_gloss_motion, top_k_accuracy)
+from signtranslator.generation.guarded_gloss_dataset import GuardedGlossMotionDataset as GlossMotionDataset  # noqa: E402,F811 (DailyMoth training guard)
 from signtranslator.generation.text_to_motion import TextToMotionConfig  # noqa: E402
 from signtranslator.training.weight_ema import WeightEMA  # noqa: E402
 from train_text_to_motion import lr_at, make_store, to_device  # noqa: E402

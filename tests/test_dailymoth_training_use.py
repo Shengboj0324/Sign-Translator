@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import sys
-from pathlib import Path
+from pathlib import Path, PurePath
 
 import pytest
 
@@ -171,18 +171,83 @@ def test_mutation_an_eval_episode_slipping_through_is_caught(mutant, monkeypatch
     assert not oracle(guard)
 
 
-def test_training_datasets_call_the_guard():
-    from signtranslator.data.text_motion_dataset import TextMotionDataset
-    from signtranslator.data.state_text_dataset import StateTextDataset
+def test_guarded_datasets_refuse_eval_records_and_leave_evaluation_alone():
+    from signtranslator.data.guarded_datasets import GuardedManifestMotionDataset, GuardedTextMotionDataset
     rec = dict(dm(clip=f"0000006-{EVAL_EP}.mp4"), continuous=dict(status="converted", state_sha256="0" * 64,
                                                                available_channels=["body"]))
     with pytest.raises(ValueError, match="DailyMoth"):
-        TextMotionDataset(dict(records=[rec]), partition="train", cache=None, fetch=None)
-    TextMotionDataset(dict(records=[dict(rec, partition="val")]), partition="val", cache=None, fetch=None)   # evaluation reads are fine
+        GuardedTextMotionDataset(dict(records=[rec]), partition="train", cache=None, fetch=None)
+    GuardedTextMotionDataset(dict(records=[dict(rec, partition="val")]), partition="val", cache=None, fetch=None)   # evaluation reads
+    skel = dict(rec, performer_sha256="p1", skeleton=dict(state_sha256="0" * 64, marker_validation="passed", available_channels=["body"]))
+    manifest = dict(records=[skel], split=dict(train_performer_sha256="p1", test_performer_sha256=["p2"]))
+    with pytest.raises(ValueError, match="DailyMoth"):
+        GuardedManifestMotionDataset(manifest, "skeleton", partition="train", cache=None, fetch=None)
+
+
+def test_base_dataset_modules_are_untouched_by_the_guard():
+    """RC0 v4/v5 pin manifest_dataset.py (and the RC loads the others): the guard lives in guarded_datasets.py only."""
     import inspect
-    from signtranslator.data import manifest_dataset
-    for cls in (StateTextDataset, manifest_dataset.ManifestMotionDataset, TextMotionDataset):
-        assert "guard_training_records" in inspect.getsource(cls.__init__)
+    from signtranslator.data import manifest_dataset, state_text_dataset, text_motion_dataset
+    from signtranslator.generation import sign_recognizer
+    for module in (manifest_dataset, state_text_dataset, text_motion_dataset, sign_recognizer):
+        assert "dailymoth" not in inspect.getsource(module).lower()
+
+
+def _bindings(path):
+    """{name: module} of a script's top-level ``from X import name [as alias]`` statements, last binding wins."""
+    import ast
+    out = {}
+    for node in ast.parse(path.read_text()).body:
+        if isinstance(node, ast.ImportFrom):
+            for a in node.names:
+                out[a.asname or a.name] = (node.module, a.name)
+    return out
+
+
+TRAINING_ENTRY_POINTS = ("scripts/w5_conformal_abstention.py",)     # plus every scripts/train_*.py
+
+
+def test_training_entry_points_bind_the_guarded_datasets():
+    """Every training entry point (scripts/train_*.py and the listed scripts) that uses one of the four dataset classes must bind
+    its name to the guarded subclass, so a DailyMoth evaluation episode can never reach a training loop."""
+    from signtranslator.data.guarded_datasets import GUARDED
+    files = sorted(set((ROOT / "scripts").glob("train_*.py")) | {ROOT / p for p in TRAINING_ENTRY_POINTS})
+    offenders, checked = [], 0
+    for f in files:
+        text = f.read_text()
+        b = _bindings(f)
+        for name in GUARDED:
+            if f"{name}(" not in text:
+                continue
+            checked += 1
+            if b.get(name) != (GUARDED[name], f"Guarded{name}"):
+                offenders.append(f"{f.relative_to(ROOT)}: {name} bound to {b.get(name)}")
+    assert checked >= 9 and offenders == [], offenders
+
+
+def test_mutation_an_unguarded_training_script_is_caught(tmp_path):
+    f = tmp_path / "train_new_model.py"
+    f.write_text("from signtranslator.data.text_motion_dataset import TextMotionDataset\n"
+                 "ds = TextMotionDataset(m, partition='train', cache=c, fetch=g)\n")
+    assert _bindings(f)["TextMotionDataset"] != ("signtranslator.data.guarded_datasets", "GuardedTextMotionDataset")
+    f.write_text("from signtranslator.data.text_motion_dataset import TextMotionDataset\n"
+                 "from signtranslator.data.guarded_datasets import GuardedTextMotionDataset as TextMotionDataset\n")
+    assert _bindings(f)["TextMotionDataset"] == ("signtranslator.data.guarded_datasets", "GuardedTextMotionDataset")
+
+
+#: evaluation-side modules that read DailyMoth val/test on purpose (the fresh-set builder and its extraction); never training
+EVALUATION_ONLY = {"scripts/dm70_fresh_set.py", "scripts/dm70_extract.py"}
+
+
+def test_evaluation_only_modules_never_build_training_data():
+    import ast
+    for rel in sorted(EVALUATION_ONLY):
+        tree = ast.parse((ROOT / rel).read_text())
+        assert not PurePath(rel).name.startswith("train_")
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", "")) in (
+                    "TextMotionDataset", "ManifestMotionDataset", "StateTextDataset", "GlossMotionDataset"):
+                raise AssertionError(f"{rel} constructs a training dataset")
 
 
 def test_every_module_touching_dailymoth_data_goes_through_the_filter():
@@ -190,6 +255,7 @@ def test_every_module_touching_dailymoth_data_goes_through_the_filter():
     unless it only acquires bytes into the store (listed)."""
     import re
     acquisition_only = {"scripts/acquire_open_sources.py", "scripts/acquire_dm70.py"}
+    acquisition_only |= EVALUATION_ONLY
     offenders = []
     for base in ("scripts", "signtranslator"):
         for f in sorted((ROOT / base).rglob("*.py")):
@@ -197,7 +263,7 @@ def test_every_module_touching_dailymoth_data_goes_through_the_filter():
             text = f.read_text(errors="replace")
             if rel == "signtranslator/data/dailymoth.py" or rel in acquisition_only or not re.search(r"daily-?moth|dm70", text, re.I):
                 continue
-            if not re.search(r"(from|import)\s+[\w.]*\bdailymoth\b|from \.dailymoth import|data\.dailymoth", text):
+            if not re.search(r"(from|import)\s+[\w.]*\bdailymoth\b|from \.dailymoth import|data\.dailymoth|\bguarded_[a-z_]+ import Guarded|guarded_datasets import guard\b", text):
                 offenders.append(rel)
     assert offenders == [], f"modules reading DailyMoth data without signtranslator.data.dailymoth: {offenders}"
 
@@ -252,15 +318,14 @@ def test_training_reads_never_touch_a_mirror():
     assert isinstance(pickle.loads(pickle.dumps(D.GuardedFetch(len))), D.GuardedFetch)
 
 
-def test_training_datasets_wrap_fetch():
-    from signtranslator.data.text_motion_dataset import TextMotionDataset
-    ds = TextMotionDataset(dict(records=[]), partition="train", cache=None, fetch=lambda k: b"")
+def test_guarded_datasets_wrap_fetch_for_training_only():
+    import pickle
+    from signtranslator.data.guarded_datasets import GuardedTextMotionDataset
+    ds = GuardedTextMotionDataset(dict(records=[]), partition="train", cache=None, fetch=len)
     assert isinstance(ds.fetch, D.GuardedFetch)
-    ev = TextMotionDataset(dict(records=[]), partition="val", cache=None, fetch=len)
+    ev = GuardedTextMotionDataset(dict(records=[]), partition="val", cache=None, fetch=len)
     assert ev.fetch is len                                     # evaluation reads are not wrapped
-    import inspect
-    from signtranslator.generation import sign_recognizer
-    assert "guarded_fetch" in inspect.getsource(sign_recognizer.GlossMotionDataset.__init__)
+    assert isinstance(pickle.loads(pickle.dumps(ds)), GuardedTextMotionDataset)   # data-loader workers (spawn) get it intact
 
 
 def test_caption_leak_check_requires_pinned_sets_and_catches_near_duplicates():
@@ -382,3 +447,23 @@ def test_real_fresh_sets_against_all_dailymoth_train_captions():
     captions = [line.split("\t")[-1] for line in (Path(man) / "train.tsv").read_text().splitlines() if line.strip()]
     assert len(captions) == 41412
     assert D.caption_leak_check(captions, sets)["matches"] == []
+
+
+def test_every_guarded_class_subclasses_its_base_and_guards():
+    import importlib
+    import inspect
+    from signtranslator.data.guarded_datasets import GUARDED
+    for name, module in GUARDED.items():
+        cls = getattr(importlib.import_module(module), f"Guarded{name}")
+        assert cls.__mro__[1].__name__ == name and "guard(self" in inspect.getsource(cls.__init__)
+
+
+def test_text_to_motion_does_not_pull_instrument_modules():
+    """train_text_to_motion (imported by evaluation jobs for make_store) must not import bt_corpora or sign_recognizer through the
+    guard (dm70_extract.py's import-closure rule)."""
+    import subprocess
+    code = ("import sys; sys.path[:0]=['scripts','.']; import train_text_to_motion; "
+            "bad=[m for m in sys.modules if m.endswith(('bt_corpora','sign_recognizer','guarded_gloss_dataset','guarded_state_text_dataset'))]; "
+            "print(bad); assert not bad")
+    r = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr

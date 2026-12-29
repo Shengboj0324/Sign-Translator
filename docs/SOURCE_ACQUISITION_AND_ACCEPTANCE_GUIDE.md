@@ -143,7 +143,9 @@ The existing local binding specifically expects `2_I_Have_a_Dream_720_CokelyAFSP
    - `episode_of_any` parses clips, raw members and segments, and raises on anything else. Every caller fails closed.
 2. **Training reads only the filtered prefix.**
    - `scripts/build_dm70_train_filtered.py` writes `acquisition/2026-12-29-v1/dailymoth-train-filtered/`: allowed clips, allowed raw videos, the allowed manifest rows, and `MANIFEST.json` last, with the counts checked. Builder: prepared; whether it has run is in the R2 listing.
-   - Every training dataset wraps its `fetch` in `GuardedFetch`: `TextMotionDataset` and `ManifestMotionDataset` for `train`, `StateTextDataset` with `training`, and the recogniser's `GlossMotionDataset` for `train`.
+   - The guard lives in `signtranslator/data/guarded_datasets.py`, as subclasses of `TextMotionDataset`, `ManifestMotionDataset`, `StateTextDataset` and the recogniser's `GlossMotionDataset`. The base modules are unchanged, because RC0 v4/v5 pin `manifest_dataset.py`.
+   - Every training entry point (`scripts/train_*.py`, `scripts/w5_conformal_abstention.py`) binds the guarded classes under the base names; a test enforces this.
+   - For training partitions, the guarded classes wrap `fetch` in `GuardedFetch`.
    - `GuardedFetch` refuses any read under either DailyMoth mirror, and any filtered-prefix key of an evaluation episode.
 3. **Name check.** `assert_training_safe` checks clips, raw-video members and segments alike.
 4. **Captions.**
@@ -151,7 +153,7 @@ The existing local binding specifically expects `2_I_Have_a_Dream_720_CokelyAFSP
    - It **refuses to run until `PINNED_EVAL_TEXT_SETS` names the frozen fresh dev/test files by SHA-256**. No DailyMoth caption can be cleared before then.
 5. **Days, not just episodes.** The fresh set's dev and test will be day-disjoint (80/20 of the broadcast days over val+test). The exclusion already covers **every** val+test day, not only the 278 episodes.
 6. **Instruments too.** The same guard and the same filtered prefix apply to any recogniser, back-translator or other instrument trained on DailyMoth.
-7. **Static check.** A test requires every Python module that mentions DailyMoth to use `signtranslator.data.dailymoth`. Acquisition-only scripts are listed and exempt.
+7. **Static checks.** One test requires every Python module that mentions DailyMoth to use `signtranslator.data.dailymoth` (acquisition-only scripts are listed and exempt). Another requires every training entry point to bind the guarded dataset classes.
 8. **Frozen evaluation set.** `data/dailymoth_eval_episodes.json` holds the 278 episodes. The code pins its SHA-256 (`d335328e…`); a changed file stops every guard.
 
 ## Rig assets and evaluation resources

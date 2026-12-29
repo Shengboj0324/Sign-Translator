@@ -30,6 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from signtranslator.data.text_motion_dataset import TextMotionDataset, collate_text_motion  # noqa: E402
+from signtranslator.data.guarded_datasets import GuardedTextMotionDataset as TextMotionDataset  # noqa: E402,F811 (DailyMoth training guard)
 from signtranslator.data_engineering.corpus_manifest import ContentCache, load_manifest  # noqa: E402
 from signtranslator.generation.canonical_state import channel_bindings_from_state  # noqa: E402
 from signtranslator.generation.text_motion_retrieval import (  # noqa: E402
