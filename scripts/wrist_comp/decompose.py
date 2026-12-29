@@ -246,12 +246,7 @@ def main(argv=None) -> int:
         m0 =cached_material(job, states, cores=cores00, rule=dict(CORE_RULE, margin=0.))
         put("margin0", render(m0["parts"], plan, sample_id=sid), frames)
         for tau in (.05, .1, .2):
-            pieces, kept = [], 0
-            for w, s, w0 in zip(words, segs, win0):
-                cw, cok = WC.clip_wrists(states[w])
-                lo, hi = WC.travel_trim_window(cw, cok, s["lo"], s["hi"], w0["lo"], w0["hi"], tau)
-                kept += (lo - s["lo"]) + (s["hi"] - hi)
-                pieces.append(dict(state=states[w], lo=lo, hi=hi))
+            pieces, kept = WC.trim_pieces(words, states, segs, cores00, tau)
             put(f"trim{tau}", render(parts_from_pieces(pieces), plan, sample_id=sid), frames)
             var[f"trim{tau}"]["trimmed_frames"] = kept
         lex1 = [r["type"] == "one" for r in wrows]
@@ -266,11 +261,7 @@ def main(argv=None) -> int:
         fl = render(material["parts"], fplan, sample_id=sid)
         put("final_lengthen", fl, fplan["frames"])
         put("hold_lex+final", WC.weak_hand_hold(fl, fplan, lex1), fplan["frames"])
-        pieces = []
-        for w, s, w0 in zip(words, segs, win0):
-            cw, cok = WC.clip_wrists(states[w])
-            lo, hi = WC.travel_trim_window(cw, cok, s["lo"], s["hi"], w0["lo"], w0["hi"], .1)
-            pieces.append(dict(state=states[w], lo=lo, hi=hi))
+        pieces, _ = WC.trim_pieces(words, states, segs, cores00, .1)
         tparts = parts_from_pieces(pieces)
         tt = render(tparts, plan, sample_id=sid)
         put("hold_lex+trim0.1", WC.weak_hand_hold(tt, plan, lex1), frames)

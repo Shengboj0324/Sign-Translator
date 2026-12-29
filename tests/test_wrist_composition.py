@@ -158,3 +158,84 @@ def test_final_hold_appends_still_frames():
         np.testing.assert_array_equal(h.channels[name].values[:T], c.values)
         assert np.allclose(h.channels[name].values[T:], c.values[-1][None])
     assert wc.final_hold(s, 0) is s
+
+
+# ---- review fixes: nesting clamp (N1), one trim helper (N9), per-hand freeze, distance joins, variant key (B2) ------------------
+
+def test_nested_windows_clamps_a_window_that_does_not_nest():
+    assert wc.nested_windows(5, 20, 3, 22) == (5, 20)
+    assert wc.nested_windows(5, 20, 8, 12) == (8, 12)
+    assert wc.nested_windows(5, 20, 25, 30) == (20, 20)
+    assert wc.nested_windows(5, 20, 9, 7) == (9, 9)
+    with pytest.raises(ValueError):
+        wc.nested_windows(5, 4, 5, 5)
+
+
+def test_trim_pieces_equals_the_window_walk_and_never_raises_on_floored_windows():
+    clips = {f"w{k}": random_state(20, seed=30 + k) for k in range(3)}
+    words = list(clips)
+    segs = [dict(lo=2, hi=17), dict(lo=1, hi=18), dict(lo=3, hi=16)]
+    cores0 = lambda w, c: dict(lo=5, hi=13)                                       # noqa: E731
+    pieces, cut = wc.trim_pieces(words, clips, segs, cores0, .2)
+    for w, s, p in zip(words, segs, pieces):
+        cw, cok = wc.clip_wrists(clips[w])
+        assert (p["lo"], p["hi"]) == wc.travel_trim_window(cw, cok, s["lo"], s["hi"], 5, 13, .2)
+        assert p["state"] is clips[w]
+    assert cut == sum((p["lo"] - s["lo"]) + (s["hi"] - p["hi"]) for s, p in zip(segs, pieces))
+    floored = lambda w, c: dict(lo=0, hi=19)                                      # noqa: E731  (wider than the 0.1 window: N1)
+    pieces, cut = wc.trim_pieces(words, clips, segs, floored, .2)
+    assert cut == 0 and all((p["lo"], p["hi"]) == (s["lo"], s["hi"]) for s, p in zip(segs, pieces))
+    asym, _ = wc.trim_pieces(words, clips, segs, cores0, .1, tau_trail=.3)
+    for w, s, p in zip(words, segs, asym):
+        a, _ = wc.trim_window(clips[w], s["lo"], s["hi"], 5, 13, .1)
+        _, b = wc.trim_window(clips[w], s["lo"], s["hi"], 5, 13, .3)
+        assert (p["lo"], p["hi"]) == (a, b)
+
+
+def test_freeze_margin_holds_one_arm_only_and_keeps_frames():
+    clip = random_state(20, seed=41)
+    labels = list(clip.channels["body"].labels)
+    left = [labels.index(j) for j in wc.SIDE_ARM["left"]]
+    right = [labels.index(j) for j in wc.SIDE_ARM["right"]]
+    out = wc.freeze_margin_clip(clip, 2, 17, 6, 12, {"left": 0.})
+    assert len(out.timestamps) == len(clip.timestamps)
+    v0, v1 = clip.channels["body"].values, out.channels["body"].values
+    np.testing.assert_array_equal(v1[:, right], v0[:, right])                    # the other arm untouched
+    np.testing.assert_array_equal(v1[6:13], v0[6:13])                            # the sign untouched
+    assert np.allclose(v1[2:6][:, left], v0[6][left][None])                      # lead margin held at the sign's first pose
+    assert np.allclose(v1[13:18][:, left], v0[12][left][None])                   # trail margin held at its last pose
+    np.testing.assert_array_equal(v1[:2], v0[:2])                                # outside the window untouched
+    assert np.allclose(out.channels["left_hand"].values[2:6], clip.channels["left_hand"].values[6][None])
+    assert out.channels["right_hand"] is clip.channels["right_hand"]
+    assert wc.freeze_margin_clip(clip, 2, 17, 6, 12, {}) is clip
+
+
+def test_distance_joins_cap_join_speed_and_keep_cores():
+    s, plan = _sentence(n_words=4, seed=5)
+    out = wc.distance_joins(plan, s, v=.5)
+    assert out["cores"] == plan["cores"] and all(g1 >= g0 for g0, g1 in zip(plan["gaps"], out["gaps"]))
+    assert out["frames"] == sum(out["cores"]) + sum(out["gaps"])
+    w, ok = wc.clip_wrists(s)
+    spans = wc.core_spans(plan)
+    for k, g in enumerate(out["gaps"]):
+        d = np.max(np.linalg.norm(w[spans[k + 1][0]] - w[spans[k][1]], axis=-1))
+        assert d * 24 / (g + 1) <= .5 + 1e-9 or g == plan["gaps"][k]
+    assert wc.distance_joins(plan, s, v=1e6)["gaps"] == plan["gaps"]
+    with pytest.raises(ValueError):
+        wc.distance_joins(plan, s, v=0)
+
+
+def test_variant_key_separates_a_trimmed_arm_from_the_base():
+    base = wc.variant_key(["a", "b"], [None, None], 40, None)
+    assert base == wc.variant_key(["a", "b"], [None, None], 40, {})
+    trim = wc.variant_key(["a", "b"], [None, None], 40, {"trim": .2})
+    assert trim != base and trim != wc.variant_key(["a", "b"], [None, None], 40, {"trim": .15})
+    s, plan = _sentence(n_words=3, seed=6)
+    assert wc.state_digest(s) == wc.state_digest(s)
+    assert wc.state_digest(wc.final_hold(s, 1)) != wc.state_digest(s)
+
+
+def test_final_lengthening_updates_scale():
+    plan = dict(cores=[6, 9, 12], gaps=[3, 4], lead=0, trail=0, frames=34, body_planned=40., scale=.85)
+    out = wc.final_lengthening(plan, 1.5)
+    assert out["scale"] == round(40 / 40., 4)

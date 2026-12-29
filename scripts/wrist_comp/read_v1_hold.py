@@ -107,12 +107,7 @@ def main(argv=None) -> int:
         assert plan["frames"] == frames and [int(x) for x in plan["cores"]] == pr["plan_cores"]
         sid = f"round15-eval-core_crossfade@predicted:{i}"
         base = render(material["parts"], plan, sample_id=sid)
-        pieces = []
-        for w, s in zip(words, material["segments"]):
-            w0 = cores00(w, states[w])
-            cw, cok = WC.clip_wrists(states[w])
-            lo, hi = WC.travel_trim_window(cw, cok, s["lo"], s["hi"], w0["lo"], w0["hi"], .1)
-            pieces.append(dict(state=states[w], lo=lo, hi=hi))
+        pieces, _ = WC.trim_pieces(words, states, material["segments"], cores00, .1)
         trim = render(parts_from_pieces(pieces), plan, sample_id=sid)
         lex1 = [types.get(w, "unknown") == "one" for w in words]
         out = {"base": base, "hold_lex": WC.weak_hand_hold(base, plan, lex1),

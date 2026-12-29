@@ -111,19 +111,8 @@ def main(argv=None) -> int:
         assert plan["frames"] == frames and [int(x) for x in plan["cores"]] == pr["plan_cores"]
         sid = f"round15-eval-core_crossfade@predicted:{i}"
         base = render(material["parts"], plan, sample_id=sid)
-        wins = []
-        for w, s in zip(words, material["segments"]):
-            w0 = cores00(w, states[w])
-            cw, cok = WC.clip_wrists(states[w])
-            wins.append((w, s, w0, cw, cok))
-
         def trimmed(lead_tau, trail_tau):
-            pieces = []
-            for w, s, w0, cw, cok in wins:
-                lo, _ = WC.travel_trim_window(cw, cok, s["lo"], s["hi"], w0["lo"], w0["hi"], lead_tau)
-                _, hi = WC.travel_trim_window(cw, cok, s["lo"], s["hi"], w0["lo"], w0["hi"], trail_tau)
-                pieces.append(dict(state=states[w], lo=lo, hi=hi))
-            return parts_from_pieces(pieces)
+            return parts_from_pieces(WC.trim_pieces(words, states, material["segments"], cores00, lead_tau, trail_tau)[0])
         fplan = WC.final_lengthening(plan)
         added = fplan["frames"] - frames
         t15, tas = trimmed(.15, .15), trimmed(.1, .2)

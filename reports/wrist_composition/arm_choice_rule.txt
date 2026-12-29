@@ -1,0 +1,9 @@
+Written 2026-12-29 20:52 UTC (committed before the second development read finished).
+Arm choice rule for the DRAFT read, written before the second development read (devread_*) finished and before any of its
+instrument figures was seen. Among the read forms other than the base (A1, A2, FL0, FL0.1, A1+FL0, A1+JD2.5) on the second
+development set (600 OpenASL captions, draws 217-220, two-way bootstrap over draws and videos):
+1. eligible: margin one-sided 97.5% bound above -0.015, sentence-specific above -0.015, spotting (own - next) 2.5th percentile
+   above -0.02, BLEU not read;
+2. among eligible forms of the base's length (A1, FL0, FL0.1, A1+FL0), the one with the largest pooled+left mean reduction
+   is stage A's first arm; the eligible length-changing form with the largest reduction (A2 or A1+JD2.5), if any, is its second;
+3. if no same-length form is eligible, A1 stays the first arm and the plan says so.

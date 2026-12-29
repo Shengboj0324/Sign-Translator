@@ -1,8 +1,8 @@
 """Adversarial tests from the independent review of the wrist composition research (``reports/wrist_composition_review.md``).
 
 Each test pins a behaviour of ``signtranslator.generation.wrist_composition`` that ``tests/test_wrist_composition.py`` leaves free: in
-the review's mutation run, 15 of 24 source mutants survived that suite; every test here kills at least one of them. One test is a
-strict xfail: it records a defect of the weak-hand hold (a held pose copied from an invalid frame), which no declared read uses."""
+the review's mutation run, 15 of 24 source mutants survived that suite; every test here kills at least one of them. One test was a
+strict xfail recording a defect of the weak-hand hold (a held pose copied from an invalid frame, N5); the fix makes it a plain test."""
 from dataclasses import replace
 
 import numpy as np
@@ -180,9 +180,6 @@ def test_hold_zeroes_invalid_frames():
     assert np.all(h.channels["body"].values[t][cols] == 0.)
 
 
-@pytest.mark.xfail(strict=True, raises=ValueError,
-                   reason="review finding N5: the held pose is copied from the source frame even where that frame's left arm is "
-                          "untracked (zero payload), so tracked frames receive a zero rotation and the state fails validation")
 def test_hold_never_takes_its_pose_from_an_untracked_frame():
     s, plan = _sentence(3, seed=11)
     cols = _cols(s)

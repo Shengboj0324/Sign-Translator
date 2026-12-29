@@ -35,12 +35,17 @@ Every number above is **one word draw on D20 with automatic readers**: a develop
   on in every instrument read.
 - **Readers (local, one draw):** instrument v1 (`back-translator-kp2d-uwb-ft-v1`, memory-mapped, teacher-forced per-token
   likelihood of the own and of the stored deranged reference, blank at each form's own length); recogniser v2 spotting
-  (`round15_compose_eval`'s windows 0.6/0.9/1.2 s, hop 0.1 s, top 5). **Calibration:** margin 0 (W5's V1) on this base reads
-  −0.005 nats [−0.018, +0.007] and **−4.6 spotting points** [−5.8, −3.4]; W5's declared 24-draw read of the same lever on the
-  official form read −0.010 nats and −4.7 points. The local read tracks the declared one.
+  (`round15_compose_eval`'s windows 0.6/0.9/1.2 s, hop 0.1 s, top 5). **Calibration (corrected after review N2):** margin 0 (W5's
+  V1) on this base reads −0.005 nats [−0.018, +0.007], close to W5's declared 24-draw −0.010 nats on the official form. Its local
+  spotting figure (−4.6 points) is **own-word recall only** (round 1's definition), while W5's −4.7 is the guard's own − next
+  recall; own-only drops run about 1.5× the guard's (τ 0.2: −0.0135 against −0.0092), so the two are not the same measure and the
+  spotting calibration is not established by this comparison.
 - **Handedness:** ASL-LEX 2.0 `SignType.2.0` (pinned `signdata.csv`, `080ecc3d…`), two-handed = any type but OneHanded, as
   `wrist_guard_history.sign_types`; 557 of 4,968 word uses have no ASL-LEX gloss ("unknown").
-- **Intervals:** 2,000 sentence resamples, `numpy.random.default_rng(0)`, paired on the same sentences.
+- **Intervals (D20 rounds 1–3):** 2,000 sentence resamples, `numpy.random.default_rng(0)`, paired on the same sentences: **sentence
+  resamples only, one word draw; draw variance not included.** With W5's per-draw SDs (0.009 nats, 0.013 spotting) a one-draw
+  estimate's uncertainty is roughly 2–3× wider than these brackets (review B5). Section 4.5 repeats the main forms on a second
+  development set at four draws with two-way (draws × videos) intervals.
 - **Projection to the ledger:** each variant's D20 ratio to the base times the v5 ledger's level (OpenASL). An approximation: D20
   and OpenASL differ, and the ratio's interval covers D20 sampling only.
 
@@ -147,7 +152,7 @@ Code: `signtranslator/generation/wrist_composition.py` (opt-in; tests `tests/tes
 3. **D3, phrase-final lengthening** (`final_lengthening(plan, 1.67)`): the last sign gets 1.67× its planned core frames
    (ASLLRP's final/medial ratio), resampled slower; `final_hold` (the last frame held as long) is its control.
 
-### 4.1 Wrist (D20, 498 sentences, same words and plans; projected = v5 ledger × D20 ratio)
+### 4.1 Wrist (D20, 498 sentences, same words and plans; "projected" = v5 ledger × D20 ratio, NOT the ledger's level: B4)
 
 | Form | Length | Pooled ×base | Left ×base | Right ×base | Projected pooled / left / right | Inside (of 3) |
 |---|---|---|---|---|---|---|
@@ -170,21 +175,23 @@ Bootstrap intervals on the ratios are ±0.4–0.6% (`analysis.json`, `r2_summary
 ### 4.2 Meaning (local, one draw, paired on the same sentences)
 
 Margin = v1 per-token likelihood of the own reference minus the blank's at the form's own length; specific = own minus deranged
-reference; spotting = recogniser v2 own-word recall (round 2–3: own minus next-sentence recall, as the declared guard reads it).
+reference. Spotting has **two definitions here (review N2)**: rows marked ᵒ are round 1's own-word recall only; unmarked rows are
+rounds 2–3's own minus next-sentence recall, the declared guard's. Own-only drops run about 1.5× the guard's. Brackets: sentence
+resamples only, one draw, no draw variance.
 The declared reads' bars, for orientation only: margin and specific lower bound above −0.015, spotting above −0.02.
 
 | Form | Margin vs RC0 v5 (nats) | Specific vs RC0 v5 | Spotting vs RC0 v5 |
 |---|---|---|---|
-| margin 0 (calibration) | −0.005 [−0.018, +0.007] | +0.001 [−0.016, +0.018] | **−0.046 [−0.058, −0.034]** |
-| D1 trim τ 0.1 | +0.004 [−0.005, +0.015] | +0.009 [−0.004, +0.023] | **−0.036 [−0.047, −0.026]** |
+| margin 0 (calibration) | −0.005 [−0.018, +0.007] | +0.001 [−0.016, +0.018] | **−0.046 [−0.058, −0.034]** ᵒ |
+| D1 trim τ 0.1 | +0.004 [−0.005, +0.015] | +0.009 [−0.004, +0.023] | **−0.036 [−0.047, −0.026]** ᵒ |
 | **D1 trim τ 0.2** | **+0.006 [−0.001, +0.013]** | **+0.013 [+0.004, +0.022]** | −0.009 [−0.017, −0.001] |
 | D1 trim lead τ 0.1 | +0.001 [−0.008, +0.011] | +0.006 [−0.005, +0.018] | −0.012 [−0.023, −0.002] |
 | D1 trim lead τ 0.2 | +0.006 [−0.001, +0.013] | +0.011 [+0.003, +0.020] | −0.008 [−0.015, −0.000] |
-| D2 hold, perseverate, full | **−0.075 [−0.094, −0.057]** | −0.061 [−0.080, −0.042] | **−0.105 [−0.120, −0.091]** |
+| D2 hold, perseverate, full | **−0.075 [−0.094, −0.057]** | −0.061 [−0.080, −0.042] | **−0.105 [−0.120, −0.091]** ᵒ |
 | D2 hold, medoid, full (248) | −0.021 [−0.049, −0.003] | −0.014 [−0.026, −0.002] | not read |
 | D2 hold, perseverate, half (248) | −0.013 [−0.034, +0.003] | −0.001 [−0.018, +0.016] | not read |
 | D2 hold, medoid, half (248) | −0.009 [−0.028, +0.003] | −0.002 [−0.010, +0.005] | not read |
-| D3 final lengthening | +0.001 [−0.005, +0.008] | **−0.021 [−0.029, −0.013]** | +0.002 [−0.004, +0.006] |
+| D3 final lengthening | +0.001 [−0.005, +0.008] | **−0.021 [−0.029, −0.013]** | +0.002 [−0.004, +0.006] ᵒ |
 | D3 control: final hold | +0.001 [−0.005, +0.008] | −0.024 [−0.034, −0.015] | +0.005 [+0.002, +0.008] |
 | tempo ×1.07 | +0.001 [−0.005, +0.007] | −0.015 [−0.022, −0.008] | +0.005 [−0.003, +0.013] |
 | **D1 τ 0.2 + D3** | **+0.006 [−0.003, +0.015]** | −0.010 [−0.022, +0.003] | −0.009 [−0.018, +0.001] |
@@ -220,8 +227,11 @@ Same build and readers as rounds 1–2 (D20, 498 sentences, one draw; `read_roun
 |---|---|---|---|---|---|
 | 0.20 | −6.5% | −5.4% | −0.009 | +0.006 | +0.013 |
 | 0.15 | −9.1% | −7.6% | −0.020 | +0.007 | +0.012 |
-| 0.10 | −12.5% | −10.9% | −0.036 | +0.004 | +0.009 |
-| 0 (margin 0) | −17.5% | −15.4% | −0.046 | −0.005 | +0.001 |
+| 0.10 | −12.5% | −10.9% | −0.036 ᵒ | +0.004 | +0.009 |
+| 0 (margin 0) | −17.5% | −15.4% | −0.046 ᵒ | −0.005 | +0.001 |
+
+ᵒ own-word recall only (round 1); the other rows are the guard's own − next. Own-only drops run about 1.5× the guard's, so the
+τ 0.1 and margin-0 points sit lower on the guard's scale (about −0.024 and −0.031) than shown; the curve's shape is unchanged.
 
 **The pick: D1 at τ = 0.2**, the only trim with spotting clear of −0.02 and every v1 reading non-negative; it is the best-supported
 single change. Its weakness is size: projected left 1.605 against the span's top 1.615. **The backup: D1 τ 0.2 + D3** (−11%
@@ -312,16 +322,38 @@ Five L40S at $5.45/h stay under the $6/h cap; stage B's wall time about 25–30 
 C20, the reserve, rater draws, How2Sign test, c00, FLEURS (report-only stratum, not read here), and RC0's pinned files. The trim
 code enters the composition only through a new candidate configuration and its own code pins.
 
-## 6. Limits
+## 6. Limits and selection history (rewritten after review B5)
 
-- One word draw, one set (D20, reused for years of development), automatic readers only. The local read tracks W5's declared
-  read for margin 0 (−0.005 vs −0.010 nats; −4.6 vs −4.7 points), but one draw's intervals are wide (±0.01 nats).
-- The projection multiplies OpenASL's ledger level by a D20 ratio; the DM70 sets' own base level is unknown until read.
-- The travel threshold is in the metric's own 2D units; τ was not tuned on the instruments beyond the four values shown
-  (0.05, 0.1, 0.15, 0.2), all motion-only before any read.
+**What was read, and when (D20, one word draw, the a10 cache plus 24 locally generated words):**
+- **Round 1** (`read_v1.py`, `spot.py`; v1 on 498 sentences, recogniser v2 own-word recall on 493): base, margin 0, trim τ 0.1,
+  weak-hand hold (perseverate) alone and with τ 0.1, final lengthening. τ 0.05 and 0.2 were computed **motion only** in the
+  decomposition (`decompose.py`) and not read in round 1.
+- **Round 1b** (`read_v1_hold.py`, 248 sentences, v1 only): four hold variants (medoid, half strength, medoid half, medoid + τ 0.1),
+  added **after** round 1 showed the full hold's cost.
+- **Round 2** (`read_round2.py`, own − next spotting from here on): τ 0.2, lead-only τ 0.1 and 0.2, final hold, tempo ×1.07,
+  τ 0.2 + final lengthening, added **after** round 1 showed τ 0.1's spotting cost.
+- **Round 3** (`read_round3.py`): τ 0.15, asymmetric lead 0.1 / trail 0.2, each alone and with final lengthening, added **after**
+  round 2.
+- **In all, about 20 forms were read by an instrument on the same single draw of D20.** τ 0.2 was chosen because it was the only
+  trim whose spotting point and interval stayed clear of −0.02, the same bar the declared guard uses. The family is paired on one
+  draw and monotone in τ, so the selection bias on the chosen point is probably small, but it is not zero, and one draw's brackets
+  understate the uncertainty 2–3× (B5).
+- **From here, D20 is exhausted for selection.** Every later choice (section 4.5) was made on a second development set (the
+  spent L-confirm OpenASL captions, draws 217–220), and the DRAFT read fixes τ = 0.2 for both stages: no further selection happens
+  on the fresh dev set except the declared mechanical choice of section 5.3.
+
+**Other limits:**
+- Automatic readers only. The local read tracks W5's declared read for margin 0 on v1 (−0.005 vs −0.010 nats); spotting is not
+  calibrated by that comparison (N2).
+- **No D20 or OpenASL projection is the ledger's level** (B4): `wrist_guard_history.ledger` takes the adopted arm's level on its
+  own read's set, so the release bar would be judged on the arm's DM70-test levels, which no one has measured.
 - Recogniser v2's spotting rewards citation-form approach; the guard protects against losing signs, but part of what it
   penalises here is the epenthesis real continuous signing drops.
 - ASL-LEX types 89% of the word uses; the hold treats the rest as two-handed.
+- **Trim semantics (review N4):** a frame is kept only if *every* tracked wrist is within τ of the sign's pose, so a drifting weak
+  hand cuts the dominant hand's approach too (the per-hand freeze of section 4.5 decouples them); untracked frames count as near;
+  the walk stops at the first far frame; the distance is to the sign's first/last pose, not the step size. The review's tests pin
+  all four.
 
 ## 7. Files and provenance
 

@@ -87,6 +87,11 @@ def _medoid(values: np.ndarray) -> int:
 HOLD_SOURCES = ("perseverate", "medoid")
 
 
+def _tracked_frame(tracked: np.ndarray, frames) -> int | None:
+    """The first frame of ``frames`` whose held channels are all tracked, or None."""
+    return next((int(t) for t in frames if tracked[t]), None)
+
+
 def weak_hand_hold(state, plan: dict, one_handed, *, fingers: bool = True, source: str = "perseverate", strength: float = 1.):
     """``state`` (rendered from ``plan``) with the left arm chain (and, with ``fingers``, the left fingers) held still over every
     run of one-handed signs, and the joins touching a run re-bridged on those channels (module docstring). Signs flagged
@@ -116,17 +121,26 @@ def weak_hand_hold(state, plan: dict, one_handed, *, fingers: bool = True, sourc
     if fingers and LEFT_FINGERS in state.channels:
         c = state.channels[LEFT_FINGERS]
         work[LEFT_FINGERS] = (c.values.copy(), list(range(c.values.shape[1])), CHANNELS[LEFT_FINGERS][0])
+    tracked = body.valid[:, cols].all(axis=1)
+    if LEFT_FINGERS in work:
+        tracked &= state.channels[LEFT_FINGERS].valid.all(axis=1)
     held = np.zeros(T, bool)
     for a, b in runs:
         s, e = spans[a][0], spans[b][1]
         if e < s:
             continue
+        src = None
         if source == "perseverate" and a > 0 and spans[a - 1][1] >= spans[a - 1][0]:
-            src = spans[a - 1][1]                                    # perseveration: the preceding two-handed sign's last frame
-        elif source == "perseverate" and b + 1 < len(spans) and spans[b + 1][1] >= spans[b + 1][0]:
-            src = spans[b + 1][0]                                    # anticipation: the following two-handed sign's first frame
-        else:
+            # perseveration: the preceding two-handed sign's last frame, else its last tracked frame (review N5)
+            src = _tracked_frame(tracked, range(spans[a - 1][1], spans[a - 1][0] - 1, -1))
+        if src is None and source == "perseverate" and b + 1 < len(spans) and spans[b + 1][1] >= spans[b + 1][0]:
+            # anticipation: the following two-handed sign's first (tracked) frame
+            src = _tracked_frame(tracked, range(spans[b + 1][0], spans[b + 1][1] + 1))
+        if src is None:
             frames = np.concatenate([np.arange(spans[k][0], spans[k][1] + 1) for k in range(a, b + 1)])
+            frames = frames[tracked[frames]]
+            if not len(frames):
+                continue                                             # no tracked left arm anywhere: the run is left as it is
             src = int(frames[_medoid(work["body"][0][frames][:, cols])])
         for name, (v, cc, kind) in work.items():
             pose = v[src][cc].copy()
@@ -206,7 +220,10 @@ def final_lengthening(plan: dict, factor: float = FINAL_LENGTHENING) -> dict:
     new = max(cores[k], int(round(cores[k] * float(factor))))
     added = new - cores[k]
     cores[k] = new
-    return dict(plan, cores=cores, frames=int(plan["frames"]) + added, final_lengthening=dict(factor=float(factor), added=added))
+    frames = int(plan["frames"]) + added
+    body = plan.get("body_planned")
+    return dict(plan, cores=cores, frames=frames, scale=round(frames / body, 4) if body else plan.get("scale"),
+                final_lengthening=dict(factor=float(factor), added=added))
 
 
 def final_hold(state, frames: int):
@@ -218,3 +235,140 @@ def final_hold(state, frames: int):
         return state
     tail = take_frames(state, np.full(int(frames), len(state.timestamps) - 1, dtype=int))
     return concatenate([state, tail], 0, sample_id=state.sample_id)
+
+
+
+# ---- one implementation of the trim for every script and job (review N1, N9) -------------------------------------------------------
+
+def nested_windows(lo: int, hi: int, lo0: int, hi0: int) -> tuple[int, int]:
+    """(lo0', hi0'): the annotated window clamped into [lo, hi] so that lo <= lo0' <= hi0' <= hi. A floored or widened core (e.g. a
+    ``min_seconds`` pronoun) can be widened from different starts at margin 0 and 0.1, and then need not nest (review N1)."""
+    if hi < lo:
+        raise ValueError("an empty core window")
+    a = min(max(int(lo0), lo), hi)
+    b = min(max(int(hi0), a), hi)
+    return a, b
+
+
+def trim_window(clip, lo: int, hi: int, lo0: int, hi0: int, tau: float, tau_trail: float | None = None) -> tuple[int, int]:
+    """The travel-trimmed window of one word: ``travel_trim_window`` on the clip's own wrists, the lead margin at ``tau`` and the
+    trail margin at ``tau_trail`` (default ``tau``), the annotated window clamped first (``nested_windows``)."""
+    lo0, hi0 = nested_windows(lo, hi, lo0, hi0)
+    w, ok = clip_wrists(clip)
+    a, _ = travel_trim_window(w, ok, lo, hi, lo0, hi0, tau)
+    _, b = travel_trim_window(w, ok, lo, hi, lo0, hi0, tau if tau_trail is None else tau_trail)
+    return a, b
+
+
+def trim_pieces(words, states: dict, segments, cores0, tau: float, tau_trail: float | None = None) -> tuple[list[dict], int]:
+    """(pieces, frames cut): each word's clip (``states[word]``) cut to its travel-trimmed window. ``segments``: the base material's
+    windows at margin 0.1 (``round20_lib.cached_material(...)["segments"]``, each with ``lo`` and ``hi``); ``cores0(word, clip)``: the
+    sign-fitted window at margin 0 (``round15_stage2.sign_core`` with ``margin=0``). The plan is not touched: the caller renders the
+    pieces with the base's plan (T* floors stay those of the margin-0.1 windows), so the length is the base's."""
+    pieces, cut = [], 0
+    for w, s in zip(words, segments):
+        clip = states[w]
+        w0 = cores0(w, clip)
+        a, b = trim_window(clip, int(s["lo"]), int(s["hi"]), int(w0["lo"]), int(w0["hi"]), tau, tau_trail)
+        cut += (a - int(s["lo"])) + (int(s["hi"]) - b)
+        pieces.append(dict(state=clip, lo=a, hi=b))
+    return pieces, cut
+
+
+# ---- per-hand margin freeze --------------------------------------------------------------------------------------------------------
+
+SIDE_ARM = {"left": ("LeftUpperArm", "LeftForearm", "LeftHand"), "right": ("RightUpperArm", "RightForearm", "RightHand")}
+SIDE_FINGERS = {"left": "left_hand", "right": "right_hand"}
+
+
+def freeze_margin_clip(clip, lo: int, hi: int, lo0: int, hi0: int, tau: dict):
+    """``clip`` with, per side whose ``tau[side]`` is set, that side's arm chain and fingers held at the pose of the first (lead) or
+    last (trail) margin frame within ``tau[side]`` of the sign's own pose on that side alone, over the margin frames beyond it.
+    The frames, the window and the other side are unchanged, so the composed timing is the base's and only that arm's approach
+    and return path goes."""
+    lo0, hi0 = nested_windows(lo, hi, lo0, hi0)
+    w, ok = clip_wrists(clip)
+    labels = list(clip.channels["body"].labels)
+    out = dict(clip.channels)
+    body = clip.channels["body"].values.copy()
+    changed = False
+    for j, side in enumerate(("left", "right")):
+        t = tau.get(side)
+        if t is None:
+            continue
+        only = ok.copy()
+        only[:, 1 - j] = False
+        a, b = travel_trim_window(w, only, lo, hi, lo0, hi0, t)
+        cols = [labels.index(x) for x in SIDE_ARM[side]]
+        fname = SIDE_FINGERS[side]
+        fv = out[fname].values.copy() if fname in out else None
+        for rng, src in ((range(lo, a), a), (range(b + 1, hi + 1), b)):
+            for f in rng:
+                body[f][cols] = body[src][cols]
+                if fv is not None:
+                    fv[f] = fv[src]
+                changed = True
+        if fv is not None:
+            c = out[fname]
+            out[fname] = replace(c, values=np.where(c.valid[..., None], fv, 0.).astype(c.values.dtype))
+    if not changed:
+        return clip
+    c = clip.channels["body"]
+    out["body"] = replace(c, values=np.where(c.valid[..., None], body, 0.).astype(c.values.dtype))
+    return replace(clip, channels=out)
+
+
+def freeze_pieces(words, states: dict, segments, cores0, tau: dict) -> list[dict]:
+    """Pieces with each word's clip margin-frozen (``freeze_margin_clip``) and the base's windows (margin 0.1) unchanged."""
+    out = []
+    for w, s in zip(words, segments):
+        clip = states[w]
+        w0 = cores0(w, clip)
+        out.append(dict(state=freeze_margin_clip(clip, int(s["lo"]), int(s["hi"]), int(w0["lo"]), int(w0["hi"]), tau),
+                        lo=int(s["lo"]), hi=int(s["hi"])))
+    return out
+
+
+# ---- joins timed by distance (adds time) ---------------------------------------------------------------------------------------------
+
+def distance_joins(plan: dict, state, v: float) -> dict:
+    """``plan`` (the plan ``state`` was rendered from) with each join raised to at least ceil(d x 24 / v) - 1 frames, d the larger
+    2D wrist displacement between the cores it joins (``clip_wrists`` of the rendered sentence: the metric's own view), so that no
+    join's straight-line wrist speed exceeds ``v`` shoulder widths per second (Spoken2Sign, arXiv 2401.04730, and the Portuguese
+    Sign Language timing, arXiv 2307.06124, tie join time to distance). Cores keep their frames; the sentence grows."""
+    if v <= 0:
+        raise ValueError("v must be positive")
+    w, ok = clip_wrists(state)
+    spans = core_spans(plan)
+    gaps = [int(g) for g in plan["gaps"]]
+    for k in range(len(gaps)):
+        a, b = spans[k][1], spans[k + 1][0]
+        if a < spans[k][0] or b > spans[k + 1][1]:
+            continue
+        good = ok[a] & ok[b]
+        d = float(np.max(np.linalg.norm(w[b] - w[a], axis=-1)[good])) if good.any() else 0.
+        gaps[k] = max(gaps[k], int(np.ceil(d * FPS / v)) - 1)
+    added = sum(gaps) - sum(int(g) for g in plan["gaps"])
+    return dict(plan, gaps=gaps, frames=int(plan["frames"]) + added, distance_joins=dict(v=float(v), added=added))
+
+
+# ---- the state key of a composed form (review B2) -----------------------------------------------------------------------------------
+
+def variant_key(words, groups, frames: int, variant: dict | None) -> tuple:
+    """The key under which a composed state may be reused: the meaning pack read's (words, groups, frames) **and** the composition
+    variant (trim, freeze, lengthening, join timing; None or {} for the base). Two forms share a state only if every part is equal;
+    the meaning pack read's own key, without the variant, would serve the base's state as a trimmed arm's (same words and frames)."""
+    v = tuple(sorted((k, repr(x)) for k, x in (variant or {}).items()))
+    return tuple(words), tuple(groups), int(frames), v
+
+
+def state_digest(state) -> str:
+    """SHA-256 of a state's timestamps and every channel's values and validity: the content a reuse must match."""
+    import hashlib
+    h = hashlib.sha256(np.ascontiguousarray(state.timestamps, dtype=np.float64).tobytes())
+    for name in sorted(state.channels):
+        c = state.channels[name]
+        h.update(name.encode())
+        h.update(np.ascontiguousarray(c.values).tobytes())
+        h.update(np.ascontiguousarray(c.valid).tobytes())
+    return h.hexdigest()
