@@ -1,0 +1,240 @@
+"""scripts/acquire_open_sources.py on fake sources: byte-exact mirror, publisher checksums, write-once, resume, robots and the owner flag,
+MANIFEST.json last, listing builders (Hugging Face tree, ASL Signbank pages) and polite backoff. No network."""
+from __future__ import annotations
+
+import dataclasses
+import hashlib
+import io
+import json
+import sys
+import urllib.error
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
+
+import acquire_open_sources as A  # noqa: E402
+from signtranslator.data.text_motion_dataset import DirectoryStore  # noqa: E402
+
+
+class FakeResponse:
+    def __init__(self, data: bytes, step: int | None = None, length: int | None = None, status: int = 200, headers=None) -> None:
+        self.body, self.step, self.status = io.BytesIO(data), step, status
+        self.headers = {"Content-Length": str(len(data) if length is None else length), **(headers or {})}
+
+    def read(self, n: int = -1) -> bytes:
+        if self.step is not None and (n is None or n < 0 or n > self.step):
+            n = self.step
+        return self.body.read(n)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def http_error(url, code, headers=None):
+    return urllib.error.HTTPError(url, code, "x", headers or {}, None)
+
+
+class Web:
+    """url -> bytes; robots per host; records every request."""
+
+    def __init__(self, files: dict, robots: dict | None = None, step: int | None = 7) -> None:
+        self.files, self.robots, self.step, self.calls = dict(files), robots or {}, step, []
+
+    def __call__(self, url, method="GET", timeout=0):
+        self.calls.append((method, url))
+        if url.endswith("/robots.txt"):
+            host = url[: -len("/robots.txt")]
+            if host not in self.robots:
+                raise http_error(url, 404)
+            return FakeResponse(self.robots[host].encode())
+        if url not in self.files:
+            raise http_error(url, 404)
+        data = self.files[url]
+        if method == "HEAD":
+            return FakeResponse(b"", length=len(data))
+        return FakeResponse(data, step=self.step)
+
+
+def quiet(*a, **k):
+    pass
+
+
+def git_sha1(b: bytes) -> str:
+    return hashlib.sha1(b"blob %d\0" % len(b) + b).hexdigest()
+
+
+def make_source(**kw) -> A.Source:
+    base = A.SOURCES["gigahands-hand-poses"]
+    return dataclasses.replace(base, slug="test-src", prefix="acq/test-src", **kw)
+
+
+@pytest.fixture
+def world(tmp_path, monkeypatch):
+    monkeypatch.setattr(A, "LISTINGS", tmp_path / "listings")
+    monkeypatch.setattr(A, "PART_SIZE", 64)                 # a 'multipart' smoke file exists among small fakes
+    payloads = {"a/small.bin": b"s" * 10, "a/mid.bin": bytes(range(256)) * 2, "b/big.bin": b"B" * 900}
+    files = {f"https://h.example/{p}": d for p, d in payloads.items()}
+    rows = [dict(path=p, url=f"https://h.example/{p}", bytes=len(d), sha256=hashlib.sha256(d).hexdigest()) for p, d in payloads.items()]
+    rows[0] = dict(rows[0], sha256=None, git_sha1=git_sha1(payloads["a/small.bin"]))
+    rows[1] = dict(rows[1], sha256=None, md5=hashlib.md5(payloads["a/mid.bin"]).hexdigest())
+    rows = [{k: v for k, v in r.items() if v is not None} for r in rows]
+    store = DirectoryStore(tmp_path / "store")
+    return dict(store=store, web=Web(files), rows=rows, payloads=payloads, src=make_source())
+
+
+def test_run_mirrors_byte_exact_and_writes_manifest_last(world):
+    src, store = world["src"], world["store"]
+    assert A.run(src, store, world["rows"], opener=world["web"], log=quiet, pause=0) == 0
+    for p, d in world["payloads"].items():
+        assert store.get(f"acq/test-src/raw/{p}") == d
+        rec = json.loads(store.get(f"acq/test-src/records/{p}.json"))
+        assert rec["sha256"] == hashlib.sha256(d).hexdigest() and rec["git_sha1"] == git_sha1(d)
+    m = json.loads(store.get("acq/test-src/MANIFEST.json"))
+    assert m["files"] == 3 and m["bytes"] == sum(map(len, world["payloads"].values()))
+    assert store.exists("acq/test-src/LICENCE.txt") and store.exists("acq/test-src/SOURCE.json")
+    assert b"CC BY-NC 4.0" in store.get("acq/test-src/LICENCE.txt")
+    assert A.verify(src, store, full=True, log=quiet) == 0
+
+
+def test_resume_skips_recorded_files_and_refetches_missing(world):
+    src, store, web = world["src"], world["store"], world["web"]
+    A.run(src, store, world["rows"], opener=web, log=quiet, pause=0)
+    (Path(store.root) / "acq/test-src/MANIFEST.json").unlink()
+    (Path(store.root) / "acq/test-src/records/b/big.bin.json").unlink()
+    web.calls.clear()
+    assert A.run(src, store, world["rows"], opener=web, log=quiet, pause=0) == 0
+    fetched = [u for m, u in web.calls if m == "GET" and not u.endswith("robots.txt")]
+    assert fetched == ["https://h.example/b/big.bin"]             # stored without a record: re-streamed and compared, not re-uploaded
+
+
+def test_manifest_present_means_nothing_to_do(world):
+    A.run(world["src"], world["store"], world["rows"], opener=world["web"], log=quiet, pause=0)
+    world["web"].calls.clear()
+    assert A.run(world["src"], world["store"], world["rows"], opener=world["web"], log=quiet, pause=0) == 0
+    assert all(u.endswith("robots.txt") for _, u in world["web"].calls)
+
+
+def test_write_once_refuses_different_stored_bytes(world):
+    src, store = world["src"], world["store"]
+    store.put("acq/test-src/raw/b/big.bin", b"X" * 900)
+    assert A.run(src, store, world["rows"], opener=world["web"], log=quiet, pause=0) == 2
+    assert store.get("acq/test-src/raw/b/big.bin") == b"X" * 900
+    assert not store.exists("acq/test-src/MANIFEST.json")
+
+
+@pytest.mark.parametrize("field", ["sha256", "md5", "git_sha1"])
+def test_publisher_checksum_mismatch_stops_and_leaves_no_object(world, field):
+    rows = [dict(r) for r in world["rows"]]
+    target = next(r for r in rows if field in r)
+    target[field] = "0" * len(target[field])
+    assert A.run(world["src"], world["store"], rows, opener=world["web"], log=quiet, pause=0) == 2
+    assert not world["store"].exists(A.raw_key(world["src"], target))
+    assert not world["store"].exists(A.record_key(world["src"], target))
+    assert not world["store"].exists("acq/test-src/MANIFEST.json")
+
+
+def test_size_change_is_a_source_change_without_retry(world):
+    rows = [dict(r) for r in world["rows"]]
+    rows[2]["bytes"] += 1
+    rows[2].pop("sha256")
+    web = world["web"]
+    assert A.run(world["src"], world["store"], rows, opener=web, log=quiet, pause=0) == 2
+    assert sum(1 for m, u in web.calls if u.endswith("big.bin")) == 1
+
+
+def test_short_reads_still_give_exact_parts():
+    data = bytes(range(200)) * 3
+    tee = A.Tee(FakeResponse(data, step=5), len(data))
+    assert tee.read(64) == data[:64] and tee.read(64) == data[64:128]
+    rest = tee.read()
+    assert data[:128] + rest == data and tee.sha256.hexdigest() == hashlib.sha256(data).hexdigest()
+    assert tee.git.hexdigest() == git_sha1(data)
+
+
+def test_robots_disallow_refuses_the_run(world):
+    web = Web(world["web"].files, robots={"https://h.example": "User-agent: *\nDisallow: /b/\n"})
+    assert A.run(world["src"], world["store"], world["rows"], opener=web, log=quiet, pause=0) == 3
+    assert not any(m == "GET" and "/a/" in u for m, u in web.calls)
+
+
+def test_owner_flag_required_and_honoured(world):
+    src = dataclasses.replace(world["src"], requires_owner_flag="host robots.txt disallows all; publisher links the files")
+    web = Web(world["web"].files, robots={"https://h.example": "User-agent: *\nDisallow: /\n"})
+    assert A.run(src, world["store"], world["rows"], opener=web, log=quiet, pause=0) == 3
+    assert not world["store"].exists("acq/test-src/raw/a/small.bin")
+    assert A.run(src, world["store"], world["rows"], opener=web, log=quiet, pause=0, owner_approved=True) == 0
+
+
+def test_dm70_and_popsign_v21_need_the_owner_flag():
+    assert A.SOURCES["dm70-full"].requires_owner_flag and A.SOURCES["popsign-v2.1-new"].requires_owner_flag
+    assert not A.SOURCES["mysign"].requires_owner_flag
+
+
+def test_listing_is_write_once_and_rejects_bad_paths(world, tmp_path):
+    src = world["src"]
+    A.write_listing(src, world["rows"])
+    A.write_listing(src, list(reversed(world["rows"])))           # same content: accepted
+    with pytest.raises(SystemExit):
+        A.write_listing(src, world["rows"][:2])
+    bad = tmp_path / "bad.jsonl"
+    bad.write_text(json.dumps(dict(path="../x", url="u", bytes=1)) + "\n")
+    with pytest.raises(SystemExit):
+        A.load_listing(src, bad)
+
+
+def test_committed_listings_load_with_checksums():
+    for slug in ("dm70-full", "gigahands-hand-poses", "mysign", "studio-galt"):
+        rows = A.load_listing(A.SOURCES[slug])
+        assert rows and all(any(k in r for k in ("sha256", "md5", "git_sha1")) for r in rows)
+    assert sum(r["bytes"] for r in A.load_listing(A.SOURCES["dm70-full"])) == 23_804_661_159 + 5_198_903_564 + 3_753_921
+
+
+def test_list_hf_reads_lfs_and_git_ids(monkeypatch):
+    src = make_source(hf_repo="o/r", hf_revision="abc", hf_paths=("hand_poses/",))
+    tree = [dict(type="file", path="hand_poses/p1.tar.gz", size=5, oid="g1", lfs=dict(oid="f" * 64, size=5)),
+            dict(type="file", path="README.md", size=3, oid="g2"),
+            dict(type="directory", path="hand_poses")]
+    web = Web({"https://huggingface.co/api/datasets/o/r/tree/abc?recursive=true&expand=false": json.dumps(tree).encode()}, step=None)
+    monkeypatch.setattr(A.time, "sleep", lambda s: None)
+    rows = A.list_hf(src, opener=web)
+    assert rows == [dict(path="hand_poses/p1.tar.gz", bytes=5, sha256="f" * 64,
+                         url="https://huggingface.co/datasets/o/r/resolve/abc/hand_poses/p1.tar.gz")]
+
+
+def test_list_signbank_keeps_public_videos_only(monkeypatch):
+    src = dataclasses.replace(A.SOURCES["aslsignbank-videos"], list_interval=0)
+    ecv = ('<CV_ENTRY_ML CVE_ID="2040" EXT_REF="x"><CVE_VALUE DESCRIPTION="abhor">ABHOR</CVE_VALUE></CV_ENTRY_ML>'
+           '<CV_ENTRY_ML CVE_ID="7" EXT_REF="x"><CVE_VALUE DESCRIPTION="">HIDDEN</CVE_VALUE></CV_ENTRY_ML>')
+    files = {"https://aslsignbank.com/static/ecv/asl.ecv": ecv.encode(),
+             "https://aslsignbank.com/dictionary/gloss/2040.html": b'<video src="/dictionary/protected_media/glossvideo/ASL/AB/ABHOR-2040.mp4">',
+             "https://aslsignbank.com/dictionary/gloss/7.html": b"<p>login</p>",
+             "https://aslsignbank.com/dictionary/protected_media/glossvideo/ASL/AB/ABHOR-2040.mp4": b"v" * 1234}
+    rows = A.list_signbank(src, opener=Web(files, step=None), log=quiet)
+    assert rows == [dict(path="ASL/2040/ABHOR-2040.mp4", bytes=1234, gloss="ABHOR", gloss_id=2040,
+                         url="https://aslsignbank.com/dictionary/protected_media/glossvideo/ASL/AB/ABHOR-2040.mp4")]
+
+
+def test_polite_backs_off_on_503_then_gives_up():
+    sleeps, calls = [], []
+
+    def opener(url, method="GET", timeout=0):
+        calls.append(url)
+        if url.endswith("robots.txt"):
+            raise http_error(url, 404)
+        raise http_error(url, 503, {"Retry-After": "7"})
+    polite = A.Polite(0, opener, sleep=sleeps.append, max_backoffs=2)
+    with pytest.raises(urllib.error.HTTPError):
+        polite.get("https://x.example/a")
+    assert sleeps.count(7.0) == 2 and len([c for c in calls if c.endswith("/a")]) == 3
+
+
+def test_unreadable_robots_denies():
+    def opener(url, method="GET", timeout=0):
+        raise http_error(url, 500)
+    assert not A.Robots(opener).allowed("https://x.example/a")

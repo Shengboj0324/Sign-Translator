@@ -1,0 +1,3 @@
+{"bytes": 3753921, "md5": "69e500cc5cfad3133c4b589428865472", "path": "manifests.tar.gz", "url": "https://dl.fbaipublicfiles.com/dailymoth-70h/manifests.tar.gz"}
+{"bytes": 23804661159, "md5": "875ffe4eeac3a37e50b4202c2b4996d2", "path": "raw_videos.tar.gz", "url": "https://dl.fbaipublicfiles.com/dailymoth-70h/raw_videos.tar.gz"}
+{"bytes": 5198903564, "md5": "3e69046f6cf415cec89c3544d0523325", "path": "unblurred_clips.tar.gz", "url": "https://dl.fbaipublicfiles.com/dailymoth-70h/unblurred_clips.tar.gz"}
