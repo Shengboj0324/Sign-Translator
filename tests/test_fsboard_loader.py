@@ -12,7 +12,14 @@ from signtranslator.data.text_motion_dataset import DirectoryStore
 from signtranslator.data_engineering import fsboard as F
 
 # per-test markers (a missing optional package skips only the tests that need it, never the whole module)
-needs_protobuf = pytest.mark.skipif(importlib.util.find_spec("google.protobuf") is None, reason="protobuf not installed")
+def _has_module(name: str) -> bool:
+    try:                                   # find_spec raises (not returns None) when a parent package, e.g. google, is missing
+        return importlib.util.find_spec(name) is not None
+    except ModuleNotFoundError:
+        return False
+
+
+needs_protobuf = pytest.mark.skipif(not _has_module("google.protobuf"), reason="protobuf not installed")
 needs_pyarrow = pytest.mark.skipif(importlib.util.find_spec("pyarrow") is None, reason="pyarrow not installed")
 
 
