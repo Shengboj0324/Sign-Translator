@@ -111,6 +111,30 @@ The existing local binding specifically expects `2_I_Have_a_Dream_720_CokelyAFSP
 | [Finnish Sign Language motion corpus index](https://www.sign-lang.uni-hamburg.de/lrec/data/finslmocapcorpus.html) | Methods reference for synchronized acquisition | Different language; not ASL supervision or a substitute for the current gate |
 | [LibriSpeech](https://www.openslr.org/12) | Later audio front-end testing on English read speech | Not paired speech-to-ASL data and not sufficient for spontaneous speech, noise or accent acceptance |
 
+## DailyMoth-70h: training-use rule (2026-12-29)
+
+**The rule.** DailyMoth-70h (Meta, CC BY-NC 4.0; one native Deaf signer; R2 `acquisition/2026-10-17-v1/dailymoth-70h-v1/` for val/test and `acquisition/2026-12-29-v1/dailymoth-70h-full/` for all splits) may enter training **only** as train-split clips whose episode is outside the 278 val/test episodes:
+
+| | Clips | Hours |
+|---|---:|---:|
+| Train split | 41,412 | 65.8 |
+| **Allowed for training** | **20,491** | **35.59** |
+
+**Why.**
+- Val and test are the project's fresh held-out evaluation pool (`reports/research/fresh_eval_set_plan.md`).
+- The publisher drew val/test clips from the same source videos as train. All 278 val/test episodes (2022-02-01 to 2023-04-27) also hold train clips: 30.2 h of train.
+- Training on those clips would leak evaluation episodes, their stories and their captions.
+
+**How builders apply it** (`signtranslator/data/dailymoth.py`, tests in `tests/test_dailymoth_training_use.py`):
+- Call `training_clips(train, val, test)`. It drops every clip whose episode, or broadcast day, is a val/test episode's.
+- Call `check_expected(summary)`. It stops if the manifests are not the stored ones: 278 / 20,491 / 35.59.
+- Call `assert_training_safe(names, eval_episodes(val, test))` on the final clip list.
+
+**Even then:**
+- The fresh-evaluation set becomes a *seen-signer, unseen-episode* set. Any read must say so.
+- The fresh-set rule's exact, one-edit and 5-gram exclusions must also run against the DailyMoth train captions that enter training.
+- Use `raw_videos.tar.gz` for pose extraction. The clips are 224×224 crops.
+
 ## Rig assets and evaluation resources
 
 [MakeHuman licensing](https://static.makehumancommunity.org/about/license.html) is relevant to the already acquired rig assets. Preserve the pinned asset inventory and inspect the exact asset's terms. Downloading another mesh does not resolve contact, palm orientation or expression fidelity.

@@ -215,9 +215,81 @@ def test_list_signbank_keeps_public_videos_only(monkeypatch):
              "https://aslsignbank.com/dictionary/gloss/2040.html": b'<video src="/dictionary/protected_media/glossvideo/ASL/AB/ABHOR-2040.mp4">',
              "https://aslsignbank.com/dictionary/gloss/7.html": b"<p>login</p>",
              "https://aslsignbank.com/dictionary/protected_media/glossvideo/ASL/AB/ABHOR-2040.mp4": b"v" * 1234}
-    rows = A.list_signbank(src, opener=Web(files, step=None), log=quiet)
-    assert rows == [dict(path="ASL/2040/ABHOR-2040.mp4", bytes=1234, gloss="ABHOR", gloss_id=2040,
+    web = Web(files, step=None)
+    rows = A.list_signbank(src, opener=web, log=quiet)
+    assert rows == [dict(path="ASL/2040/ABHOR-2040.mp4", size_at_fetch=True, gloss="ABHOR", gloss_id=2040,
                          url="https://aslsignbank.com/dictionary/protected_media/glossvideo/ASL/AB/ABHOR-2040.mp4")]
+    assert not any(m == "HEAD" for m, _ in web.calls)                  # no per-video request while listing
+
+
+def test_listing_checkpoint_resumes_without_refetching(tmp_path):
+    src = dataclasses.replace(A.SOURCES["aslsignbank-videos"], list_interval=0)
+    ecv = "".join(f'<CV_ENTRY_ML CVE_ID="{i}" EXT_REF="x"><CVE_VALUE DESCRIPTION="">G{i}</CVE_VALUE></CV_ENTRY_ML>' for i in (1, 2))
+    files = {"https://aslsignbank.com/static/ecv/asl.ecv": ecv.encode(),
+             "https://aslsignbank.com/dictionary/gloss/1.html": b'src="/dictionary/protected_media/glossvideo/ASL/G1/G1-1.mp4"',
+             "https://aslsignbank.com/dictionary/gloss/2.html": b'src="/dictionary/protected_media/glossvideo/ASL/G2/G2-2.mp4"'}
+    cp = tmp_path / "cp.jsonl"
+    first = A.list_signbank(src, opener=Web(files, step=None), log=quiet, checkpoint=cp)
+    web = Web(files, step=None)
+    again = A.list_signbank(src, opener=web, log=quiet, checkpoint=cp)
+    assert again == first and len(first) == 2
+    assert not any("/gloss/" in u for _, u in web.calls)
+
+
+class Truncated(FakeResponse):
+    def read(self, n: int = -1) -> bytes:
+        import http.client
+        data = self.body.read()
+        raise http.client.IncompleteRead(data, 5514)
+
+
+ROW = ('<tr><td class="n"><a href="{n}/">{n}</a>/</td><td class="m">2025-Jan-23 02:57:57</td><td class="s">{s}</td>'
+       '<td class="t">video/mp4</td></tr>\n')
+
+
+def test_dirindex_reads_lighttpd_rows_and_accepts_a_missing_footer():
+    src = dataclasses.replace(A.SOURCES["popsign-v2.1-new"], list_interval=0)
+    page = ('<tr><td class="n"><a href="../">..</a>/</td><td class="m">&nbsp;</td><td class="s">- &nbsp;</td>'
+            '<td class="t">Directory</td></tr>\n' + ROW.format(n="p1-tractor-1.mp4", s="2.2M") + ROW.format(n="p2-tractor-2.mp4", s="900K"))
+
+    def opener(url, method="GET", timeout=0):
+        if url.endswith("robots.txt"):
+            raise http_error(url, 404)
+        if url.endswith("/train/tractor/"):
+            return Truncated(page.encode())
+        raise http_error(url, 404)
+    rows = A.list_dirindex(src, opener=opener, signs=["tractor"], log=quiet)
+    base = "https://signdata.cc.gatech.edu/data/popsign_v2_1/game/train/tractor/"
+    assert rows == [dict(path="game/train/tractor/p1-tractor-1.mp4", url=base + "p1-tractor-1.mp4", size_at_fetch=True,
+                         approx_bytes=int(2.2 * 1024 ** 2)),
+                    dict(path="game/train/tractor/p2-tractor-2.mp4", url=base + "p2-tractor-2.mp4", size_at_fetch=True,
+                         approx_bytes=900 * 1024)]
+
+
+def test_truncated_page_cut_mid_row_is_refused():
+    import http.client
+    with pytest.raises(http.client.IncompleteRead):
+        A.read_page(Truncated(b"<tr><td>half"))
+
+
+def test_size_at_fetch_rows_take_the_servers_length_and_check_the_index_size(world):
+    src, store = world["src"], world["store"]
+    rows = [dict(path=r["path"], url=r["url"], size_at_fetch=True, approx_bytes=len(world["payloads"][r["path"]])) for r in world["rows"]]
+    assert A.run(src, store, rows, opener=world["web"], log=quiet, pause=0) == 0
+    rec = json.loads(store.get("acq/test-src/records/b/big.bin.json"))
+    assert rec["bytes"] == 900 and A.verify(src, store, full=True, log=quiet) == 0
+    off = [dict(r, approx_bytes=5000) if r["path"] == "b/big.bin" else r for r in rows]
+    (Path(store.root) / "acq/test-src/MANIFEST.json").unlink()
+    (Path(store.root) / "acq/test-src/records/b/big.bin.json").unlink()
+    (Path(store.root) / "acq/test-src/raw/b/big.bin").unlink()
+    assert A.run(src, store, off, opener=world["web"], log=quiet, pause=0) == 2
+
+
+def test_listing_row_cannot_have_both_size_and_size_at_fetch(tmp_path):
+    bad = tmp_path / "bad.jsonl"
+    bad.write_text(json.dumps(dict(path="x", url="u", bytes=1, size_at_fetch=True)) + "\n")
+    with pytest.raises(SystemExit):
+        A.load_listing(A.SOURCES["mysign"], bad)
 
 
 def test_polite_backs_off_on_503_then_gives_up():

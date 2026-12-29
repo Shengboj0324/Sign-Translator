@@ -36,6 +36,7 @@ import dataclasses
 import datetime
 import hashlib
 import html
+import http.client
 import json
 from pathlib import Path, PurePosixPath
 import re
@@ -248,7 +249,10 @@ def load_listing(src: Source, path: Path | None = None) -> list[dict]:
         p = PurePosixPath(r["path"])
         if not r["path"] or p.is_absolute() or ".." in p.parts or r["path"] in seen:
             raise SystemExit(f"ALERT bad or repeated listing path {r['path']!r}")
-        if not isinstance(r.get("bytes"), int) or r["bytes"] <= 0:
+        if r.get("size_at_fetch") is True:
+            if "bytes" in r:
+                raise SystemExit(f"ALERT listing row with both a size and size_at_fetch {r}")
+        elif not isinstance(r.get("bytes"), int) or r["bytes"] <= 0:
             raise SystemExit(f"ALERT listing row without a size {r}")
         seen.add(r["path"])
     return rows
@@ -298,76 +302,121 @@ ECV_ENTRY = re.compile(r'<CV_ENTRY_ML CVE_ID="(\d+)"[^>]*>.*?<CVE_VALUE[^>]*>([^
 VIDEO_SRC = re.compile(r'src="(/dictionary/protected_media/glossvideo/[^"]+\.mp4)"')
 
 
-def list_signbank(src: Source, opener=open_url, log=print, limit: int = 0) -> list[dict]:
-    """ECV ids -> each public entry page's video path -> HEAD for its size. Entries without a video on their page are skipped."""
+class Checkpoint:
+    """Append-only JSONL of finished listing units ({"unit": ..., "rows": [...]}) so an interrupted listing resumes where it stopped."""
+
+    def __init__(self, path: Path | None) -> None:
+        self.path, self.done = path, {}
+        if path is not None and path.exists():
+            for line in path.read_text().splitlines():
+                if line.strip():
+                    x = json.loads(line)
+                    self.done[x["unit"]] = x["rows"]
+
+    def add(self, unit: str, rows: list[dict]) -> None:
+        self.done[unit] = rows
+        if self.path is not None:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            with self.path.open("a") as f:
+                f.write(json.dumps(dict(unit=unit, rows=rows), sort_keys=True) + "\n")
+
+
+def read_page(response) -> bytes:
+    """The body; a short body is accepted only when its declared length is missing a constant footer (PopSign's lighttpd index
+    declares 5,514 bytes more than it sends: every row arrives, the footer does not), i.e. it ends at a complete table row."""
+    try:
+        return response.read()
+    except http.client.IncompleteRead as error:
+        body = bytes(error.partial)
+        if not body.rstrip().endswith(b"</tr>"):
+            raise
+        return body
+
+
+def list_signbank(src: Source, opener=open_url, log=print, limit: int = 0, checkpoint: Path | None = None) -> list[dict]:
+    """ECV ids -> each public entry page's video path. Entries without a video on their page are skipped. No HEAD requests: the size
+    is taken from the server's Content-Length when the file is streamed (``size_at_fetch``), which halves the requests."""
     polite = Polite(src.list_interval, opener)
     with polite.get(f"{src.base_url}/static/ecv/asl.ecv") as r:
         ecv = r.read().decode("utf-8")
     entries = [(int(i), html.unescape(g).strip()) for i, g in ECV_ENTRY.findall(ecv)]
     if limit:
         entries = entries[:limit]
-    rows, skipped = [], 0
+    cp = Checkpoint(checkpoint)
     for n, (gid, gloss) in enumerate(entries, 1):
+        if str(gid) in cp.done:
+            continue
         try:
             with polite.get(f"{src.base_url}/dictionary/gloss/{gid}.html") as r:
                 page = r.read().decode("utf-8", "replace")
-        except urllib.error.HTTPError:
-            skipped += 1
+        except urllib.error.HTTPError as error:
+            if error.code in (429, 503) or error.code >= 500:
+                raise
+            cp.add(str(gid), [])
             continue
         m = VIDEO_SRC.search(page)
-        if not m:
-            skipped += 1
-            continue
-        url = src.base_url + m.group(1)
-        with polite.get(url, method="HEAD") as h:
-            size = int(h.headers.get("Content-Length") or 0)
-        if size <= 0:
-            skipped += 1
-            continue
-        rows.append(dict(path=f"ASL/{gid}/{PurePosixPath(m.group(1)).name}", url=url, bytes=size, gloss=gloss, gloss_id=gid))
+        rows = [dict(path=f"ASL/{gid}/{PurePosixPath(m.group(1)).name}", url=src.base_url + m.group(1), size_at_fetch=True,
+                     gloss=gloss, gloss_id=gid)] if m else []
+        cp.add(str(gid), rows)
         if n % 200 == 0:
-            log(f"signbank listing {n}/{len(entries)}: {len(rows)} videos, {skipped} without a public video", flush=True)
-    return rows
+            got = sum(len(v) for v in cp.done.values())
+            log(f"signbank listing {n}/{len(entries)}: {got} videos, {len(cp.done) - got} without a public video", flush=True)
+    return [r for gid, _ in entries for r in cp.done.get(str(gid), [])]
 
 
-INDEX_ROW = re.compile(r'<a href="([^"?][^"]*)">')
+INDEX_ROW = re.compile(r'<a href="([^"?/][^"]*?)/?">[^<]*</a>/?</td><td class="m">[^<]*</td><td class="s">([^<]*)</td>'
+                       r'<td class="t">([^<]*)</td>')
+SIZE = re.compile(r"([0-9.]+)\s*([KMGT]?)")
 
 
-def list_dirindex(src: Source, opener=open_url, signs: list[str] | None = None, log=print) -> list[dict]:
-    """Apache directory indexes ``<base>/<split>/<sign>/``, restricted to ``signs``; a HEAD per file gives its size."""
+def approx_bytes(text: str) -> int | None:
+    m = SIZE.fullmatch(text.replace("&nbsp;", "").strip())
+    if not m:
+        return None
+    return int(float(m.group(1)) * 1024 ** " KMGT".index(m.group(2) or " "))
+
+
+def list_dirindex(src: Source, opener=open_url, signs: list[str] | None = None, log=print, checkpoint: Path | None = None) -> list[dict]:
+    """Directory indexes ``<base>/<split>/<sign>/`` of the official host (lighttpd), restricted to ``signs``: one request per sign
+    and split, no per-file HEAD (the index's rounded size is kept as ``approx_bytes``; the exact size is the Content-Length checked
+    when the file is streamed). A missing sign/split directory (404) is recorded as empty."""
     polite = Polite(src.list_interval, opener)
     signs = signs if signs is not None else [x.strip() for x in (LISTINGS / "popsign_v2_1_new_signs.txt").read_text().splitlines() if x.strip()]
-    rows = []
+    cp = Checkpoint(checkpoint)
     for split in ("train", "val", "test"):
         for sign in signs:
+            unit = f"{split}/{sign}"
+            if unit in cp.done:
+                continue
             base = f"{src.base_url}{split}/{urllib.parse.quote(sign)}/"
             try:
                 with polite.get(base) as r:
-                    page = r.read().decode("utf-8", "replace")
+                    page = read_page(r).decode("utf-8", "replace")
             except urllib.error.HTTPError as error:
                 if error.code == 404:
+                    cp.add(unit, [])
                     continue
                 raise
-            for href in INDEX_ROW.findall(page):
+            rows = []
+            for href, size, kind in INDEX_ROW.findall(page):
                 name = urllib.parse.unquote(href)
-                if "/" in name or not name.lower().endswith(".mp4"):
+                if "/" in name or not name.lower().endswith(".mp4") or kind.strip() != "video/mp4":
                     continue
-                with polite.get(base + href, method="HEAD") as h:
-                    size = int(h.headers.get("Content-Length") or 0)
-                rows.append(dict(path=f"game/{split}/{sign}/{name}", url=base + href, bytes=size))
-        log(f"popsign v2.1 listing: {split} done, {len(rows)} files", flush=True)
-    return [r for r in rows if r["bytes"] > 0]
+                rows.append(dict(path=f"game/{split}/{sign}/{name}", url=base + href, size_at_fetch=True, approx_bytes=approx_bytes(size)))
+            cp.add(unit, rows)
+        log(f"popsign v2.1 listing: {split} done, {sum(len(v) for v in cp.done.values())} files", flush=True)
+    return [r for split in ("train", "val", "test") for sign in signs for r in cp.done.get(f"{split}/{sign}", [])]
 
 
-def build_listing(src: Source, opener=open_url, log=print) -> list[dict]:
+def build_listing(src: Source, opener=open_url, log=print, checkpoint: Path | None = None) -> list[dict]:
     if src.kind == "static":
         return list_static(src)
     if src.kind == "hf":
         return list_hf(src, opener)
     if src.kind == "signbank":
-        return list_signbank(src, opener, log)
+        return list_signbank(src, opener, log, checkpoint=checkpoint)
     if src.kind == "dirindex":
-        return list_dirindex(src, opener, log=log)
+        return list_dirindex(src, opener, log=log, checkpoint=checkpoint)
     raise ValueError(src.kind)
 
 
@@ -474,6 +523,30 @@ def check_published(row: dict, facts: dict) -> None:
             raise SourceChanged(f"{row['path']}: {field} {got}, publisher {row[field]}")
 
 
+def size_hint(row: dict) -> int:
+    """Bytes for ordering and planning: the listed size, else the index's rounded size (``size_at_fetch`` rows), else 0."""
+    return row.get("bytes") or row.get("approx_bytes") or 0
+
+
+#: a ``size_at_fetch`` file whose Content-Length is this far from the index's rounded size counts as a changed source
+APPROX_TOLERANCE = .15
+
+
+def expected_size(row: dict, length) -> int:
+    """The size a stream must have: the listing's, or for a ``size_at_fetch`` row the server's Content-Length (required, and
+    within ``APPROX_TOLERANCE`` of the index's rounded size when the listing has one)."""
+    if not row.get("size_at_fetch"):
+        if length is not None and int(length) != row["bytes"]:
+            raise SourceChanged(f"{row['url']}: Content-Length {length}, listing {row['bytes']}")
+        return row["bytes"]
+    if length is None or int(length) <= 0:
+        raise RuntimeError(f"{row['url']}: no Content-Length for a size_at_fetch file")
+    approx = row.get("approx_bytes")
+    if approx and abs(int(length) - approx) > APPROX_TOLERANCE * approx + 1024:
+        raise SourceChanged(f"{row['url']}: Content-Length {length}, index about {approx}")
+    return int(length)
+
+
 def fetch(row: dict, store, key: str | None, opener=open_url, robots: Robots | None = None) -> dict:
     if robots is not None and not robots.allowed(row["url"]):
         raise SourceChanged(f"{row['url']}: disallowed by robots.txt")
@@ -488,12 +561,11 @@ def fetch(row: dict, store, key: str | None, opener=open_url, robots: Robots | N
         if status != 200:
             raise RuntimeError(f"{row['url']}: HTTP {status}")
         length = response.headers.get("Content-Length") if hasattr(response, "headers") else None
-        if length is not None and int(length) != row["bytes"]:
-            raise SourceChanged(f"{row['url']}: Content-Length {length}, listing {row['bytes']}")
-        tee = Tee(response, row["bytes"])
+        size = expected_size(row, length)
+        tee = Tee(response, size)
         stream_into(store, key, tee)
-    if tee.bytes != row["bytes"]:
-        raise RuntimeError(f"{row['url']}: {tee.bytes} bytes read, listing {row['bytes']}")
+    if tee.bytes != size:
+        raise RuntimeError(f"{row['url']}: {tee.bytes} bytes read, expected {size}")
     facts = dict(bytes=tee.bytes, sha256=tee.sha256.hexdigest(), md5=tee.md5.hexdigest(), git_sha1=tee.git.hexdigest())
     return facts
 
@@ -502,9 +574,10 @@ def one(src: Source, row: dict, store, opener=open_url, robots: Robots | None = 
     rk, key = record_key(src, row), raw_key(src, row)
     if store.exists(rk):
         rec = json.loads(store.get(rk))
-        if rec["bytes"] != row["bytes"] or not store.exists(key) or object_size(store, key) != row["bytes"]:
+        if (not row.get("size_at_fetch") and rec["bytes"] != row["bytes"]) or not store.exists(key) \
+                or object_size(store, key) != rec["bytes"]:
             raise SourceChanged(f"{row['path']}: record or stored object disagrees with the listing")
-        return dict(file=row["path"], status="already_present", bytes=row["bytes"])
+        return dict(file=row["path"], status="already_present", bytes=rec["bytes"])
     earlier = store.exists(key)
     if earlier:
         facts = fetch(row, store, None, opener, robots)
@@ -518,14 +591,14 @@ def one(src: Source, row: dict, store, opener=open_url, robots: Robots | None = 
         if not earlier:                    # bytes that fail the publisher's checksum never stay under the key (no record exists yet)
             delete_object(store, key)
         raise
-    if object_size(store, key) != row["bytes"]:
-        raise RuntimeError(f"{key}: stored size differs from the listing")
+    if object_size(store, key) != facts["bytes"]:
+        raise RuntimeError(f"{key}: stored size differs from the stream")
     rec = dict(schema="open-source-record-1", source=src.slug, path=row["path"], key=key, url=row["url"], stored_earlier=earlier,
                licence=src.licence, published_checksums={k: row[k] for k in ("sha256", "md5", "git_sha1") if row.get(k)},
                acquired_utc=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"), **facts,
                **{k: row[k] for k in ("gloss", "gloss_id") if k in row})
     store.put(rk, json.dumps(rec, indent=0, sort_keys=True).encode())
-    return dict(file=row["path"], status="stored_earlier_verified" if earlier else "stored", bytes=row["bytes"], sha256=facts["sha256"])
+    return dict(file=row["path"], status="stored_earlier_verified" if earlier else "stored", bytes=facts["bytes"], sha256=facts["sha256"])
 
 
 def one_with_retries(src, row, store, opener=open_url, robots=None, attempts: int = ATTEMPTS, pause: float = 30., log=print) -> dict:
@@ -568,11 +641,11 @@ def run(src: Source, store, rows: list[dict], *, parallel: int = 4, opener=open_
         log(f"{src.prefix}/MANIFEST.json exists: nothing to do (use verify)")
         return 0
     todo = [r for r in rows if not store.exists(record_key(src, r))]
-    log(f"{src.slug}: {len(rows)} listed, {len(rows) - len(todo)} recorded, {len(todo)} to fetch ({sum(r['bytes'] for r in todo) / 1e9:.2f} GB)",
+    log(f"{src.slug}: {len(rows)} listed, {len(rows) - len(todo)} recorded, {len(todo)} to fetch (about {sum(size_hint(r) for r in todo) / 1e9:.2f} GB)",
         flush=True)
-    by_size = sorted(todo, key=lambda r: (r["bytes"], r["path"]))
-    first = by_size[:1] + [r for r in by_size[1:] if r["bytes"] > 2 * PART_SIZE][:1]
-    rest = sorted((r for r in by_size if r not in first), key=lambda r: (-r["bytes"], r["path"]))
+    by_size = sorted(todo, key=lambda r: (size_hint(r), r["path"]))
+    first = by_size[:1] + [r for r in by_size[1:] if size_hint(r) > 2 * PART_SIZE][:1]
+    rest = sorted((r for r in by_size if r not in first), key=lambda r: (-size_hint(r), r["path"]))
     for r in first:
         res = one_with_retries(src, r, store, opener, per_file_robots, pause=pause, log=log)
         log(json.dumps(res), flush=True)
@@ -618,7 +691,7 @@ def finish(src: Source, store, rows: list[dict], log=print) -> int:
             continue
         raw = store.get(rk)
         rec = json.loads(raw)
-        if rec["bytes"] != r["bytes"] or object_size(store, key) != r["bytes"]:
+        if (not r.get("size_at_fetch") and rec["bytes"] != r["bytes"]) or object_size(store, key) != rec["bytes"]:
             problems.append(f"{r['path']}: size differs")
         for field in ("sha256", "md5", "git_sha1"):
             if r.get(field) and rec[field] != r[field]:
@@ -660,22 +733,24 @@ def main(argv=None) -> int:
     p.add_argument("--parallel", type=int, default=4)
     p.add_argument("--owner-approved-direct-links", action="store_true",
                    help="only for a source whose requires_owner_flag the owner has approved in writing")
+    p.add_argument("--checkpoint", help="list: resumable progress file (default ~/.sign-translator-ops/listing-checkpoints/<slug>.jsonl)")
     p.add_argument("--full", action="store_true")
     p.add_argument("--sample", type=int, default=40)
     a = p.parse_args(argv)
     if a.command == "sources":
         for s in SOURCES.values():
             rows = load_listing(s) if listing_path(s).exists() else []
-            print(f"{s.slug:22} {s.licence:16} {len(rows):6} files {sum(r['bytes'] for r in rows) / 1e9:8.2f} GB  "
+            print(f"{s.slug:22} {s.licence:16} {len(rows):6} files {sum(size_hint(r) for r in rows) / 1e9:8.2f} GB  "
                   f"{'OWNER FLAG' if s.requires_owner_flag else ''}  {s.title}")
         return 0
     src = SOURCES[a.slug]
     if a.command == "list":
-        print(f"listing written: {write_listing(src, build_listing(src))}")
+        cp = Path(a.checkpoint).expanduser() if a.checkpoint else Path.home() / ".sign-translator-ops" / "listing-checkpoints" / f"{src.slug}.jsonl"
+        print(f"listing written: {write_listing(src, build_listing(src, checkpoint=cp))}")
         return 0
     rows = load_listing(src)
     if a.command == "plan":
-        print(f"{src.slug}: {len(rows)} files, {sum(r['bytes'] for r in rows) / 1e9:.2f} GB -> {src.prefix}/ ({src.licence})")
+        print(f"{src.slug}: {len(rows)} files, {sum(size_hint(r) for r in rows) / 1e9:.2f} GB -> {src.prefix}/ ({src.licence})")
         if src.requires_owner_flag:
             print(f"needs the owner's flag: {src.requires_owner_flag}")
         return 0

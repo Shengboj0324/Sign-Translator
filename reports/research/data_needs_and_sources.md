@@ -21,6 +21,21 @@ Written 2026-12-29 (UTC). Research and preparation only. Everything was done on 
 | `data/lexical_lists/popsign_v2_1_glosses.txt` | PopSign v2.1's 562 signs |
 | `tests/test_acquire_open_sources.py` (18 tests), `tests/test_data_needs_curve.py` (7 tests) | Tests for the two scripts |
 
+## Update 2026-12-29 (UTC): the owner's decisions
+
+The owner approved A1–A8; the coordinator relayed the approval.
+
+- **A1 DailyMoth.** Approved, with option (a): train only on the 20,491 train clips (**35.59 h**) whose episode, and broadcast day, is outside the 278 val/test episodes.
+  - The rule is in `docs/SOURCE_ACQUISITION_AND_ACCEPTANCE_GUIDE.md`.
+  - The code is `signtranslator/data/dailymoth.py`. It was checked against the stored manifests: 278 / 20,491 / 35.59.
+  - The clean continuous total is therefore about 52 + 35.6 ≈ **88 h**.
+- **A2 ASL Signbank and A3 PopSign v2.1.** The listings are being built on the Mac, politely and sequentially. `robots.txt` was respected: 404, so there are no rules.
+  - **PopSign v2.1 files are publicly served on the official open host.** Its lighttpd directory pages declare 5,514 bytes more than they send: every row arrives, the footer does not. The lister accepts a page only if it ends at a complete row.
+  - Neither lister makes per-file requests. File sizes are taken from the Content-Length when each file is streamed (`size_at_fetch`). For PopSign, that size must match the index's rounded size within 15%.
+- **A4–A6.** Launched by the coordinator from `d33cad5`.
+- **A7.** `reports/research/commissioned_recordings_plan.md` and `commissioned_sign_list.csv`.
+- **A8.** `reports/research/lawyer_questions_addendum.md`.
+
 ---
 
 ## 0. Summary
