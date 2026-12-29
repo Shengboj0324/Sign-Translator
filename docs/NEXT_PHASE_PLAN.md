@@ -7244,3 +7244,7 @@ It also records conflicts: a negation sign or headshake added to a suggestion or
 | Conflicts | 0 | 1 | 10 | 10 |
 
 Modality stays the main loss: "have to" consists only of stop words, and will, could, may and might are not in r10. These counts are rule-based and unvalidated: no Deaf reader has judged them.
+
+### ASLLRP permission confirmed for the clean build (2026-12-29)
+
+Carol Neidle (ASLLRP, Boston University) replied on 2026-12-29 at 19:55 UTC, copying Dimitris Metaxas, that the plan "looks basically OK". Her October permission to release non-commercial research weights trained in part on ASLLRP / DAI 2 data therefore also covers the clean retrain, in which ASLLRP (ASLLVD, the continuous-signing corpus and the Sign Bank annotations) is a much larger share of the training data, including the motion generator and its vocabulary. Data, video and annotations are still never redistributed. The attribution wording in `scripts/build_model_card.py` is approved, with plain links: DAI 2 https://dai.cs.rutgers.edu/dai/s/dai, the Sign Bank https://dai.cs.rutgers.edu/dai/s/signbank, and the ASLLVD paper (Neidle, Thangali and Sclaroff, LREC 2012) at https://www.sign-lang.uni-hamburg.de/lrec/pub/12011.html. The links she called incorrect were the redirect wrappers Gmail had added to the sent email; the repository already had the plain links. The clean-retrain plan's main licence blocker is cleared; the lawyer review is still planned for the other datasets.

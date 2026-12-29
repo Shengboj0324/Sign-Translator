@@ -260,7 +260,7 @@ This read is diagnostic. It can't clear the release bar, because signers and wri
 - **Independent contact.** Every form lists you alone. Should a rater have someone other than the researcher to contact?
 - **Per-rater rows.** `report.json` holds per-rater rows (§6), so it can't be committed as "aggregate", and the forms promise totals.
 - **Training use.** The consent form makes training use optional, while protocol §7 says misunderstood sentences become the next round's fine-tuning set. Do the sentences count, apart from the rater's own words?
-- **Attribution and the partial disclosure.** `FOR_REVIEWERS.md` names How2Sign and ASLLVD and says motion was estimated from recordings, as the licence's "state changes" asks. Does that fit the disclosure the board settles? The ASLLVD line follows the model card's attribution, which still awaits ASLLRP's review.
+- **Attribution and the partial disclosure.** `FOR_REVIEWERS.md` names How2Sign and ASLLVD and says motion was estimated from recordings, as the licence's "state changes" asks. Does that fit the disclosure the board settles? The ASLLVD line follows the model card's attribution, which ASLLRP (Carol Neidle) approved on 2026-12-29.
 
 **What changed for raters:**
 - **Two stages.** They watch, then give the translation (English or gloss), negation, grammar and naturalness answers on the form or in ASL, and you enter that sheet. Only then do they get the four answer options. The options gave negation away: guessing from text alone scored 63.6% on negated sentences. Use `docs/HUMAN_EVALUATION_REVIEWER_GUIDE_TWO_STAGE.md`.

@@ -31,7 +31,8 @@ CITATIONS = {
                "plus the citation given on each dataset's DAI page."),
     "ASLLVD": ("C. Neidle, A. Thangali and S. Sclaroff (2012), 'Challenges in Development of the American Sign Language Lexicon "
                "Video Dataset (ASLLVD) Corpus', 5th Workshop on the Representation and Processing of Sign Languages: "
-               "Interactions between Corpus and Lexicon, LREC 2012, Istanbul, Turkey, May 27, 2012; ASLLRP ASL Sign Bank: "
+               "Interactions between Corpus and Lexicon, LREC 2012, Istanbul, Turkey, May 27, 2012, "
+               "https://www.sign-lang.uni-hamburg.de/lrec/pub/12011.html; ASLLRP ASL Sign Bank: "
                "https://dai.cs.rutgers.edu/dai/s/signbank."),
     "ASL Citizen": "Desai et al., ASL Citizen: A Community-Sourced Dataset for Advancing Isolated Sign Language Recognition, NeurIPS 2023 Datasets.",
     "YouTube-ASL": "Uthus, Tanzer, Georg, YouTube-ASL: A Large-Scale, Open-Domain American Sign Language-English Parallel Corpus, NeurIPS 2023 (arXiv:2306.15162).",
@@ -41,16 +42,18 @@ CITATIONS = {
 }
 
 
-# requested by Carol Neidle (ASLLRP), 2026-10-23/24; wording to be reviewed again by ASLLRP before any distribution
+# requested by Carol Neidle (ASLLRP), 2026-10-23/24; wording approved by her on 2026-12-29 19:55 UTC ("basically OK"),
+# with the plain DAI / Sign Bank URLs and the LREC 2012 link for the ASLLVD paper; the same email confirms the
+# non-commercial weights permission also covers the clean build in which ASLLRP is a larger share
 ASLLRP_ATTRIBUTION = (
     "**ASLLRP attribution.** This model was trained in part on data from the American Sign Language Linguistic Research "
     "Project (ASLLRP), Boston University, obtained through the Data Access Interface (DAI 2, "
     "https://dai.cs.rutgers.edu/dai/s/dai) and the ASLLRP ASL Sign Bank (https://dai.cs.rutgers.edu/dai/s/signbank), under "
     "the ASLLRP Sign Bank Data Terms of Use. We thank Carol Neidle, Dimitris Metaxas and the ASLLRP team. No data, video or "
     "annotation is redistributed. Please cite C. Neidle, A. Opoku and D. Metaxas (2022), arXiv:2201.07899; C. Neidle, "
-    "A. Thangali and S. Sclaroff (2012), LREC 2012 workshop (ASLLVD); and each DAI dataset used (the ASLLRP continuous "
-    "signing corpus and the RIT sentence collection) as its DAI page specifies. *This wording awaits ASLLRP's review "
-    "before distribution.*")
+    "A. Thangali and S. Sclaroff (2012), Challenges in Development of the American Sign Language Lexicon Video Dataset "
+    "(ASLLVD) Corpus, LREC 2012 workshop, https://www.sign-lang.uni-hamburg.de/lrec/pub/12011.html; and each DAI "
+    "dataset used (the ASLLRP continuous signing corpus and the RIT sentence collection) as its DAI page specifies.")
 
 
 # guidance from the YouTube-ASL / YouTube-SL-25 authors (Manfred Georg, Google), email of 2026-10-29 22:02 UTC; the
