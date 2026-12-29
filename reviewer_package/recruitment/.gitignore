@@ -1,0 +1,17 @@
+# Filled recruitment records never enter the repo. Only blank templates are tracked.
+*_PRIVATE*
+*_private*
+*-filled*
+*_filled*
+signup_responses*
+signups*
+screening_notes*
+contact_log*
+receipts/
+videos/
+*.mov
+*.mp4
+*.m4v
+*.webm
+*.xlsx
+FLYER.html

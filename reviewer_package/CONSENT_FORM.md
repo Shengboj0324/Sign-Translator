@@ -40,7 +40,7 @@ Please tick each box you agree with.
 
 ## Payment
 
-[Amount, how and when it is paid.]
+$35 per hour, for all the time you spend on this study, even if you stop early. [How and when it is paid.]
 
 ## Signatures
 
