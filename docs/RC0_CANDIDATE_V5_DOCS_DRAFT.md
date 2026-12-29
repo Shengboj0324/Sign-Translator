@@ -75,7 +75,7 @@ in the code, whose base, finger filter, gates, RC0, selection, frozen lever, tim
 configuration's; the first lexical-miss read's verdict must be stored with its pinned bytes; no void marker may stand under the
 read's `void/`. Only identity, void, adoption, superiority, outcome and plan fields are read, never a score. The code that makes
 R+P+L's words and frames must be byte for byte the code the read ran (`configs/rc0/candidate_v5_code_pins.json`, pinned by SHA-256
-in the code: 184 files, the plan path's import closure plus the concept map, each hashed at the read's declaring commit `c5bf8d6`;
+in the code: 184 files when drafted, 185 as applied (the content-word lexicon, a data file the plan path opens, was added after review), each hashed at the read's declaring commit `c5bf8d6`;
 candidate v4's 177 files are among them, with the same bytes). An edited or broken file switches candidate v5 off and `rc0`
 falls back to candidate v4, visibly. **The fallback chain:** L-confirm check fails → candidate v4; candidate v4's fails too →
 candidate v3; then candidate v2; then the official configuration with the meaning guard.

@@ -1643,9 +1643,11 @@ def load_switched(spec, *, allow_candidate: bool, store_factory, store_spec: str
             inner = switch.get("mpack")
             if inner is None:
                 try:
-                    inner = mpack_switch(store_factory(), load_config(CANDIDATE_V4, allow_candidate=True)[0], store_spec)
+                    v4c = load_config(CANDIDATE_V4, allow_candidate=True)[0]
                 except SystemExit as e:        # candidate v4 does not load: nothing of its chain can run
-                    inner = dict(on=False, key=str(CANDIDATE_V4), reason=f"candidate v4 does not load: {e}")
+                    v4c, inner = None, dict(on=False, key=str(CANDIDATE_V4), reason=f"candidate v4 does not load: {e}")
+                if v4c is not None:
+                    inner = mpack_switch(store_factory(), v4c, store_spec)
             if inner["on"]:
                 message = (f"{spec} ({c['name']}) is not switched on: {why}. Falling back to RC0 candidate v4 "
                            f"({CANDIDATE_V4}): lever L (the irregular table and concept map v2.1) is off; the finger filter, the "
