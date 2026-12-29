@@ -52,7 +52,7 @@ def test_the_committed_v4_is_v3_plus_p_with_the_reads_pins():
     assert not rc.is_mpack(v3) and not rc.is_official(c)
     assert {k for k in set(c) | set(v3) if c.get(k) != v3.get(k)} == {"name", "description", "sources", "meaning_pack"}
     assert rc.canonical_sha256(c) == rc.CANDIDATE_V4_CONFIG_SHA256
-    assert rc.CONFIG_ALIASES["rc0"] == rc.CONFIG_ALIASES["rc0-candidate-v4"] == CANDIDATE_V4 == rc.CANDIDATE_V4
+    assert rc.CONFIG_ALIASES["rc0-candidate-v4"] == CANDIDATE_V4 == rc.CANDIDATE_V4      # rc0 names candidate v5 since 2026-12-29
     assert rc.CONFIG_ALIASES["rc0-candidate-v3"] == rc.CANDIDATE_V3 and rc.CONFIG_ALIASES["rc0-official"] == rc.DEFAULT_CONFIG
     with pytest.raises(SystemExit, match="--allow-candidate"):
         rc.load_config(CANDIDATE_V4)
@@ -85,9 +85,12 @@ def test_the_committed_v4_is_v3_plus_p_with_the_reads_pins():
     assert rc.TSTAR_VERDICT_SHA256 == "2a86ab5669fe62e800573e7e5f936937a478f7bc496bfe5403c338b05a80ecfe"
 
 
-def test_translate_defaults_to_rc0_which_is_now_v4():
+def test_translate_defaults_to_rc0_which_named_v4_until_v5():
+    """rc0 named candidate v4 from 2026-12-26 until the L-confirm verdict was pinned (2026-12-29); it names candidate v5 now and
+    candidate v4 is its first fallback (tests/test_rc0_candidate_v5.py)."""
     assert rc.parse_args(["x", "--out", "v.mp4"]).config == rc.RC0_ALIAS == "rc0"
-    assert rc.config_path("rc0") == rc.CANDIDATE_V4 and rc.config_path("rc0-candidate-v3") == rc.CANDIDATE_V3
+    assert rc.config_path("rc0") == (rc.CANDIDATE_V5 if rc.LC_VERDICT_SHA256 else rc.CANDIDATE_V4) == rc.CANDIDATE_V5
+    assert rc.config_path("rc0-candidate-v4") == rc.CANDIDATE_V4 and rc.config_path("rc0-candidate-v3") == rc.CANDIDATE_V3
 
 
 @pytest.mark.parametrize("change, message", [
