@@ -127,8 +127,11 @@ PROTECTED_SETS = {
     "c20": (f"{R20}/c20.json", "24ac16f220139365af2bc7a62e7555ab88d13e9adb9b0a5f078c8b4107f72956"),
     "rater-draw": (f"{R20}/rater-read-1/w14b-n16-predicted/index.json", "1fec2287838e34392b9c11ff821b1ccc76ac55f70c9b7e86fa75a4f97af34d06"),
 }
-#: the hashed copies, pinned once ``protect`` has stored them
-PROTECTED_COPIES = {name: (f"{OUT_PREFIX}/protected/{name}.json", PENDING) for name in PROTECTED_SETS}
+#: the hashed copies, stored by ``protect --upload`` on 2026-12-29 (c20: 997 texts; rater-draw: 260 texts)
+PROTECTED_COPIES = {
+    "c20": (f"{OUT_PREFIX}/protected/c20.json", "8a83f2052f4808cab59955e4e745a6232745e34af440fb663f50e37958fd2500"),
+    "rater-draw": (f"{OUT_PREFIX}/protected/rater-draw.json", "3a341b6d0e8c9f23e7053ecc8168a5d9d1a05223a230b73d592d2980adef8059"),
+}
 #: video-id lists (the YouTube-id check, vacuous for DailyMoth's date-named episodes, kept as a guard)
 VIDEO_SOURCES = {
     "youtube-asl": (f"{O}/youtube_asl_video_ids.txt", "ca5622737279afc33b1f9ddfa585b5e8bd284f1be458c461e10887b03e519191"),

@@ -107,8 +107,12 @@ They do not support claims of unseen signers or of a new domain.
   The dev∪test text deduplication (§3) removes repeated or near-repeated captions across that boundary.
 - Before exclusions, the test cap that supplies 2,000 is k = 9 (pinned by the same test). Dev cannot reach 1,000 even at
   k = 20, so it takes every eligible clip at k = 20 and records the shortfall.
-- The training-use module (§1) excludes train clips by evaluation episode and day. It does not exclude by week; adding that
-  would give the same protection on the training side.
+- **Optional, training side:** the training-use module (`signtranslator/data/dailymoth.py`, branch `data-needs-sources`)
+  already excludes every train clip of an evaluation episode or day, which is what the evaluation needs.
+  - Excluding the train clips of every **evaluation ISO week** as well would keep stories that straddle a week out of
+    training too.
+  - That is a stricter `excluded()` over `iso_week(day_of(episode))` against the weeks of the val and test episodes.
+  - It is not required.
 
 **Caption fragments: decided by the coordinator on 2026-12-28 (option A, plus a report-only stratum).**
 - DM70 clips are SRT caption segments, so most are fragments of a sentence.
@@ -175,8 +179,12 @@ Every reason is counted and stored with the set.
 - `build` never opens the two files: the store guard refuses them even if they are listed among the public pins (tested).
   It hashes each caption's tokens with the same secret and runs all four tests on the hashed tokens. Per-token hashing keeps
   token equality, so the tests behave as on plain text.
-- Reports give counts by reason only (`excluded_protected-*`). The copies' SHA-256 values are pinned in the code before any
-  build: **PENDING** until `protect` runs.
+- Reports give counts by reason only (`excluded_protected-*`).
+- **Copies stored by `protect --upload` on 2026-12-29 and pinned** (`PROTECTED_COPIES`):
+  - `dm70-fresh-v1/protected/c20.json`: 997 texts, sha256 `8a83f2052f4808cab59955e4e745a6232745e34af440fb663f50e37958fd2500`;
+  - `dm70-fresh-v1/protected/rater-draw.json`: 260 texts, sha256 `3a341b6d0e8c9f23e7053ecc8168a5d9d1a05223a230b73d592d2980adef8059`.
+- The secret is kept outside the repository, with a backup beside it and a private copy in the store. The path is held by
+  the coordinator.
 - r10 still holds every How2Sign text, these included, as in every earlier read. It carries no set labels.
 
 **Notes on the secret and the hashed copies (review 2, item 4):**
