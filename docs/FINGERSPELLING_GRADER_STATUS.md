@@ -63,6 +63,24 @@ Each read below had its bounds committed before it ran, and ran once. All result
 2. **Any future render-based grading** must first show that the hand transfer adds no letter confusion beyond the
    source.
 
+## Route B retired (2026-12-29)
+
+**L1 v2's Route B is retired** (coordinator's decision, 2026-12-29). Route B was the fallback that would have trained
+on FSboard's released landmarks and used FSboard's validation split as its untouched in-domain test.
+
+**Why:**
+- **Route A worked.** v2 and v3 were trained and validated on the competition data, so Route B was never needed or
+  run.
+- **Its premise was wrong.** The v2 rule says the validation split has no videos. The complete Kaggle listing shows
+  12,022 validation videos (erratum `reports/errata_l1_v2_route_b_videos.md`).
+- **The persons are needed elsewhere.** The 30 FSboard validation and test persons (Route A's `heldout_persons`) are
+  the population of the avatar v2 hand-redesign adoption test (`reports/hand_redesign_declared_test_draft.md`). That
+  test is a transfer read with the frozen v3 reader, including v3's source-level read of the same crops.
+
+**Afterwards these persons are no longer unread.** No later L1 version may use them as an untouched test set. The
+FSboard test split was already retired by the v2 rule after L1 v1's read. The L1 v4 design does not use them: it tests
+on the Route A test persons, the 0bea G0 videos and held-out asl-signs participants.
+
 ## Branches (merged into `main`)
 
 `worktree-agent-a185d84d3f10cc61c` (v1), `fingerspelling-l1-v2-diagnosis` (v2, diagnosis, erratum),

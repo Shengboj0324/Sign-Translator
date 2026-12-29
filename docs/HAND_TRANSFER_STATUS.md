@@ -95,6 +95,14 @@ rig's do not.
 | Hold-out videos and extractions (FSboard e2ca, fa10) | `acquisition/2026-10-17-v1/fsboard-holdout-v1/` (MANIFEST verified) |
 | Development renders | `renders/hand-transfer-dev/`, `renders/hand-transfer-dev-v2/` |
 
+**Correction (2026-12-29): the V2 check was vacuous.**
+- The second reader, frozen v2, cannot read isolated-letter crops. It was never trained on isolated or held letters;
+  v3 added them.
+- In this test it read today's crops at 0.029 and the fix's at 0.025 (per-letter means in `decision.V2.per_letter`),
+  so "V2 pass" checked nothing.
+- **The NOT ADOPTED verdict stands:** it rests on T1.
+- Later rules need a second reader that reads isolated crops (`reports/hand_redesign_declared_test_draft.md` §3).
+
 ## Next options
 
 1. **A rig whose palm can follow the hand:** movable thumb base (CMC) and knuckle arch in the avatar itself, rather
@@ -123,4 +131,12 @@ a draft declared-test template and the development numbers.
   It fixes E → O, D → L and the L/O precision.
 - A and R stay open.
 
-**Next:** D2 plus a thumb-opposition feature, then a fresh population of about 30 persons, then Deaf raters.
+**Avatar v2 built (2026-12-29, development).**
+- The hand rig is rebuilt: knuckle pivots at MediaPipe proportions inside the unchanged CC0 mesh, calibrated hinge
+  axes, re-skinned with thumb-web smoothing (`signtranslator/avatar_v2/`).
+- On rendered video (40 development clips) the v2 rig alone reads 0.876, against today's 0.825, and its mesh deforms
+  better than today's.
+- The D3 thumb fits gained on the rig oracle (up to 0.884) but not on the mesh: O was read as E.
+- The render-transfer prerequisite is not yet met. A single pre-registered fresh run is next
+  (`reports/avatar_v2_render_prereq_fresh.md`).
+- The draft declared test (30 FSboard validation and test persons) is `reports/hand_redesign_declared_test_draft.md`.

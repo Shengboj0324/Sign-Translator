@@ -211,7 +211,7 @@ def test_render_wrapper_off_is_byte_identical_and_d1_changes_both_hands(avatar, 
                                      face_units=avatar.face_units)
     finally:
         retarget.retarget_state = original
-    assert d1.options["anatomical_hand"]["side"] == "Left" and bundle(d1, "d1.npz") != plain
+    assert set(d1.options["anatomical_hand"]) == {"Right", "Left"} and bundle(d1, "d1.npz") != plain
     names = list(avatar.rig.bone_names)
     g0, g1 = (forward_kinematics(avatar.rig, x.local_rotations) for x in (m, d1))
     for bone in ("finger1-1.R", "finger1-1.L"):

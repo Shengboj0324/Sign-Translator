@@ -399,9 +399,11 @@ Results:
 **Rounds and variants:** three development rounds, about 25 stage variants. That is a forking path; everything here
 is development evidence only.
 
-**Second reader.** The harness's `--second-reader` path feeds frozen v2 the v3 config's features. The adoption test
-reads v2 with 12 Hz features. Here v2 reads the source at 0.05, so these readings are invalid. They are dropped, and
-V2 is not measured.
+**Second reader.** Frozen v2 cannot read isolated-letter crops: here it reads the source at 0.05. They are dropped,
+and V2 is not measured. **Correction (2026-12-29 10:50 UTC):** an earlier version blamed a feature mismatch. The cause
+is that v2 was never trained on isolated or held letters (v3 added them). The adoption test's own path (12 Hz) shows
+the same thing: there v2 read today's and the fix's crops at 0.029 and 0.025, so its V2 check was vacuous (progress
+log).
 
 ### 5.2 Round 1: D1 on today's rig, and D2 previews driven by the direction copy
 
@@ -566,8 +568,8 @@ Avatar: `<new avatar version id and its closure digest>` (D2), or `5ea19db3…` 
    dropped; target 30 persons, the test runs only with >= 24 (power: §6 note).
 3. Procedure: once-only start marker; render both arms through the pinned selfie camera; clean re-extraction;
    crops at v2-aligned letter spans (CER <= 0.2, margins 3-10, seed 20261231); read source, today, design with
-   frozen v3 (decides) and frozen v2 (second reader, on 12 Hz features as in hand_transfer_test; NOT the
-   diagnosis harness's --second-reader path, which feeds v2 the v3 config's features); write the result
+   frozen v3 (decides); the second reader must be one that reads isolated letters (frozen v2 reads them at
+   ~3%: see the progress log); write the result
    once to R2.
 4. Decision (decide(), unchanged): T1 per-person accuracy gain t lower bound >= +0.02; T2 per-person
    thumb-merge rate difference upper bound <= -0.35 x today's mean rate; T3 Holm confident harm (>= 20 crops,
@@ -610,3 +612,291 @@ The template for the comparison is the reviewer handshape check (branch `reviewe
 3. per-handshape ratings for ordinary signs, not only letters.
 
 **The default changes only if both the machine test and the rater comparison pass.**
+
+**For avatar v2 specifically** (built 2026-12-29; see the progress log):
+- **Arms:** today (v1) against v2 with the frozen hand fit. Add V4 as a third arm only if the reviewers' first
+  handshape check preferred it.
+- **Items:** the 26 letters and the names of the handshape check, the RC0 v4 signs, and the letters V4 hurt (T, O, P)
+  and v2 still struggles with (Y, R, K).
+- **Questions:** does the hand look like a real hand at rest and in a fist (knuckle position, finger length), and does
+  the thumb look natural across the palm (the thenar skin stretch the mesh check measures)?
+- **The re-skinned mesh is what raters see.** The development mesh check and the render-transfer check (progress log)
+  come first, so raters do not judge an artefact.
+
+---
+
+## Progress log (D2 + D3 thumb build; owner-approved 2026-12-29)
+
+### 2026-12-29 07:55 UTC: step 0, licence check: PASS
+
+**What the renderer loads.** `scripts/render_avatar.py` (`RENDER_ASSETS`) loads only five intake folders under
+`Sign Translator Stage Documentation/evidence/w1-w2-2026-09-26/source-intake/`. Each has an `intake.json` with
+per-file SHA-256s. Nothing else is loaded: no HDRI, no `.blend`, no other textures.
+
+| Folder | Files used | Source and licence |
+|---|---|---|
+| `makehuman` | `base.obj`, `default.mhskel`, `default_weights.mhw` | MakeHuman repo, commit `a8bc2d54`. LICENSE.md §C: the assets ("The base mesh and proxies", "Targets and modifiers", "Textures", "Clothes", "Poses and expressions") "have been released under CC0 1.0 Universal". LICENSE.ASSETS.md is the CC0 1.0 legal text. |
+| `makehuman-eyes`, `makehuman-face` | eye mesh, material and texture; face pose units | same commit, same licence files |
+| `makehuman-mouth` | teeth, tongue (meshes, materials, textures) | MakeHuman system asset pack `makehuman_system_assets_cc0.zip` (SHA `b542127a…`), whose pack page lists the assets as CC0 |
+| `makehuman-system-assets` | hair `short01`, top `male_casualsuit02`, brows `eyebrow002`, lashes `eyelashes01`, skin `young_caucasian_male` and its texture | the same CC0 pack. Each text asset's header: "This asset was explicitly released as CC0 in september 2020". The intake already excludes SMPL-X, MANO and any non-CC0 asset. |
+
+**What CC0 allows.** The waiver covers "the right to reproduce, adapt, distribute" for "any purpose whatsoever"
+(CC0 §1–2). **A re-rigged, re-weighted and re-proportioned derivative may be modified and redistributed.**
+
+**Conditions we keep:**
+- No MakeHuman program code. MakeHuman's own source is AGPL, and we use none: the re-rig is our own scripts plus
+  Blender as a tool.
+- No trademark use (CC0 §4a).
+- Provenance recorded: the derived assets carry the source hashes.
+- The derived assets go outside the intake folders, so RC0's asset hashes are untouched.
+
+### 2026-12-29 08:15 UTC: steps 1–2, rig rebuilt and re-skinned (avatar v2 hand rig); first independent review fixed
+
+**Where the code is.** `signtranslator/avatar_v2/` (`hand_rig.py`, `axes.py`, `thumb_targets.py`) and
+`scripts/avatar_v2_build.py`. The rig is rebuilt from the pinned CC0 assets on every load (about 0.1 s). The load
+fails unless the result matches `reports/avatar_v2_hand_rig.json`: config SHA, rest frames and weights rounded to
+1e-9, and the axes, palm-model, ratio and thumb-model file SHAs.
+
+**Mesh unchanged.** Same vertices, faces and UVs, so no mesh lengthening was needed.
+
+**Joints:**
+- **Finger MCP pivots** move 0.055–0.103 (old palm units) back along each metacarpal, so that each finger's length
+  (new MCP → mesh fingertip) over the new wrist → middle-MCP length equals MediaPipe's median.
+- **Independent confirmation:** the knuckle distances from the wrist then match MediaPipe without being fitted
+  (index 1.034 / 1.037, ring 0.939 / 0.937, little 0.871 / 0.876). The mesh already had human proportions; the joints
+  were misplaced.
+- **PIP and DIP** sit at MediaPipe's segment lengths along the finger. Each is recentred onto the finger's mesh
+  cross-section (the plane bisecting the joint, a Gaussian-weighted centroid, iterated to convergence).
+- **Thumb:** the CMC is kept. MCP and IP are re-spaced the same way (MCP moved out by about 0.1).
+- **Result,** right and left hands, palm frame: every chain bone within 0.01 of MediaPipe's medians.
+
+**Hinge axes** (`configs/avatar_v2/hand_axes_v1.json`; fit persons only, 13 with clips; median-filtered landmarks):
+- Each axis is an unsigned leading-eigenvector estimate of `parent × child` over clearly bent frames.
+- Finger axes tilt 9–34° from the palm's x, growing towards the little finger (the flexion cascade).
+- Thumb hinges use 7,339 and 12,301 frames.
+- These axes become the v2 hinge bones' rest x. MCPs keep the rig's own axes (they have 2 DoF).
+- Ranges: 2nd–98th percentile. MediaPipe depth noise still allows PIP flexion up to about 150°, so the limits catch
+  gross violations only.
+
+**Skin:**
+- Each vertex keeps its total weight on a finger chain (metacarpal plus three phalanges; the thumb's three). That
+  total is redistributed along the new joints with the original blend profile, a smooth step of half-width 0.12 palm
+  units, measured on the original weights.
+- Weights on every other bone are unchanged.
+- The result is a partition of unity. 2,828 vertices change.
+
+**D3 thumb targets** (`configs/avatar_v2/thumb_relations_v1.json`):
+- A quadratic ridge from all 15 bone directions to thumb tip − index PIP, tip − middle PIP, tip − index MCP and
+  IP − index PIP (palm frame). Held-out-person R² 0.82, against 0.64 for palm positions.
+- The fitter pulls the rig's thumb to those offsets from the rig's own fingers (`FitOptions.w_thumb_rel`).
+
+**Render path:** `scripts/render_avatar_v2.py --avatar v2 --hand-fit {off,d1,d3}`.
+- It swaps in the v2 rig for that process. Every rig consumer is built for it.
+- `render_avatar.py` and `signtranslator/avatar_render/` are unchanged.
+- The avatar code digest is `5ea19db3…`; RC0 v4's 177 pins are unchanged (tested).
+
+**Tests** (`tests/test_avatar_v2.py`, `tests/test_avatar_v2_fitting.py`):
+- reproducibility and record;
+- mesh and other bones unchanged;
+- proportions on both hands; signed calibrated axes;
+- each joint deep inside its finger's cross-section hull;
+- a 70° fist deforming no worse than today's rig;
+- weight smoothness across edges;
+- recovery of known hinge axes, including near-z thumb axes;
+- joint-angle reading; left/right limit symmetry;
+- the relational thumb term; the relations mask; mirroring;
+- RC0 isolation.
+
+**Independent review #1** (fresh reviewer given only the code and the diff). Findings and fixes:
+
+| # | Finding | Fix |
+|---|---|---|
+| 1 | Anatomical limits flipped sign on a left hand | measure in the right-hand convention |
+| 2 | The calibration's "+x" filter biased the thumb axes, which are near z | unsigned eigenvector estimator; the thumb now uses 14× more frames |
+| 3 | Untested paths; an unsigned axis test | 6 new tests; signed assertion |
+| 4 | Exact-bit hash check was fragile and partial | rounded hashes; all input files checked; RuntimeError |
+| 5 | Thumb model could be loaded as a palm model | `kind` kept and checked; pairs checked |
+| 6 | Limits too wide | median filter, 2/98 percentiles, documented |
+| 7–9 | Degenerate cases (negative shift, zero segments, empty calibration) | guarded |
+| nits | various | fixed or documented |
+
+One nit remains: the v2 stages read oracle fingertips at the mesh ends, while S0, S3 and V4 use the 0.2 dm oracle
+tip. On today's rig, putting the tips at the mesh ends did not help (S3m 0.761 against 0.781), so this does not
+favour v2.
+
+### 2026-12-29 10:15 UTC: development results of the v2 rig + D3 thumb; mesh study; review #2
+
+**Readability.** Rig oracle, frozen v3, the same crops as §5: 60 non-fit / 12 fit persons. Summaries:
+`reports/hand_redesign_dev_r4_summary.json` and `_r5_summary.json`. Per crop: R2
+`training-runs/hand-transfer/redesign-dev-v1/`.
+
+| Stage | What | Non-fit | Fit |
+|---|---|---|---|
+| S0 | source | 0.935 | 0.918 |
+| S3 | today | 0.781 | 0.724 |
+| V4 | today + V4 | 0.834 | 0.786 |
+| V2D | v2 rig, direction copy | 0.835 | 0.785 |
+| V2F | v2 + D1 fit (palm v2 thumb placement) | 0.862 | 0.833 |
+| V2Tm | v2 + D3 relational thumb, relations' finger points free | 0.883 | 0.847 |
+| **V2T** | v2 + D3, finger points fixed (only the thumb moves) | **0.884** | **0.841** |
+| V2Tc | V2T + every angle capped at 0.8 rad from the direction copy | 0.880 | 0.836 |
+| **V2Tcl** | V2Tc + soft limits on the thumb's calibrated MCP/IP | **0.876** | **0.820** |
+| V2TL / V2FL | all calibrated limits | 0.865 / 0.853 | 0.811 / 0.814 |
+
+**The D3 relational thumb fixes A, which every earlier placement lost.** Non-fit, per letter:
+
+| Letter | Today | V4 | V2F | V2T |
+|---|---|---|---|---|
+| A | 0.96 | 0.94 | 0.79 | 0.94 |
+| E | 0.47 | 0.78 | — | 0.90 |
+| D | 0.31 | 0.31 | — | 0.80 |
+| T | 0.88 | 0.84 | — | 0.93 |
+
+- Precision rises: O from 0.66 (today) and 0.80 (V4) to 0.92; L from 0.85 and 0.79 to 0.96.
+- E→O falls from 83 (today) and 32 (V4) to 5; D→L from 17 and 26 to 1.
+- **Still open:** Y (0.68), R→U (29) and K (33 crops).
+- **Adoption decision as a development forecast** (`decide`, unchanged), V2T against today, non-fit: per-person gain
+  +0.113 (lower bound +0.094), T2 pass, **no confident harm on any letter** (worst K −0.017, A −0.012). Against V4:
+  +0.064 (lower bound +0.042).
+- **Joint limits on every calibrated joint hurt** (V2TL). MediaPipe's own depth noise is in their ranges.
+
+**Mesh** (`scripts/avatar_v2_mesh_check.py`, 30 generated words + 30 development clips, right hand, no render):
+- **The re-skinned v2 deforms like today's rig** (v2 plain: worst edge stretch median 3.20, p90 3.99, against today's
+  3.27 and 4.02).
+- **The D3 fit drives the thumb into poses the thumb-web skin over-stretches** (p90 6.35; 47 of 60 states over 4×).
+  Two causes found and fixed:
+  1. the relations moved the fingers towards the thumb; their finger points are now held fixed;
+  2. there was no thumb range; a cap of 0.8 rad from the direction copy plus soft limits on the thumb's calibrated
+     hinges were added (`d3cl`: p90 4.80, 25 states, about V4's 4.96 and 20).
+- **Thumb-web weight smoothing** (3 Jacobi steps over the 402 web vertices, now part of the v2 build) brings d3cl's
+  worst-stretch median from 4.06 to 3.34, p90 from 5.14 to 3.64 (below today's 4.02), and states over 4× from 11 to 1
+  of 20. Flipped triangles fall from 0.40% to 0.24%. Weights do not move joints, so readability is unchanged.
+
+**Frozen candidate:**
+- the v2 rig (build record `reports/avatar_v2_hand_rig.json`, weights SHA `642a9544…` rounded);
+- the hand fit `d3cl` (`scripts/render_avatar_v2.py --avatar v2 --hand-fit d3cl`): non-fit 0.876, fit 0.820, against
+  V4's 0.834 and 0.786.
+
+**Independent review #2** (fresh reviewer, code and diff only). Findings and fixes:
+
+| Finding | Fix |
+|---|---|
+| Render-transfer resume not tied to the fit | per-fit directories; `render_info.json` checked on resume |
+| Draft rule named the wrong render path | selfie-camera workers named |
+| Prerequisite was unpaired and noise-dominated | paired oracle on identical crops; person-bootstrap gap difference |
+| v2 renders unrecorded | code SHAs; a sidecar written in `finally` |
+| The fit could run on a v1 rig | rig-identity guard |
+| Only one hand's fit was recorded | record per side |
+| Thumb model's hash was wrong | fixed and refitted (same parameters) |
+| The build record could be silently overwritten | refused without `--force` |
+| Mesh metrics | flips added; true polygon edges; one shared face selection |
+| Draft facts | FSboard train = 117 signers; about 1,800 renders; up to 900 fetches; participant 47's evidence; `sensitiveContent` excluded; alignment on the full source |
+
+The stage names changed meaning: r4's `V2T` is r5's `V2Tm`.
+
+### 2026-12-29 10:50 UTC: render-transfer prerequisite FAILS on development data; second reader; FSboard decisions
+
+**Render-transfer check** (`scripts/avatar_v2_render_transfer.py run --clips 40 --fit d3cl`; 40 rt-v2 development
+clips, 508 paired crops, 16 persons; selfie camera; clean re-extraction; frozen v3; the oracle read on identical
+crops):
+
+| Arm | Render | Rig oracle | Oracle − render (95% person-bootstrap) |
+|---|---|---|---|
+| source | 0.951 | — | — |
+| today | 0.825 | 0.787 | −0.037 [−0.060, −0.010] |
+| v2 + d3cl | 0.854 | 0.902 | +0.047 [+0.017, +0.094] |
+
+- **The difference of gaps is +0.085 [+0.039, +0.143]: the ±0.04 prerequisite FAILS.**
+- On renders v2 gains about +0.03 over today (per-person lower bound −0.037).
+- **What survives rendering:** D (0.41 → 0.88), E (0.63 → 0.82), and fewer R → U (15 → 7).
+- **What is lost on the mesh:** O reads as E (10 of 37; oracle 2), A 0.88, T 0.86, N 0.92.
+- Today's render reads *better* than its oracle, probably because the oracle's 0.2 dm fingertips are shorter than the
+  mesh's.
+
+**Decisions (coordinator):** v2 is not ready. Development work continues on the render gap: first separate plain v2
+from the fit, then the O aperture. The prerequisite is unchanged. The FSboard fetch ask is held.
+
+**Second reader.** Frozen v2 reads isolated-letter crops at about 3% on every path, including the declared
+adoption-v1 test, whose V2 check was therefore vacuous (`docs/HAND_TRANSFER_STATUS.md`). Candidates evaluated on these
+development crops (`scripts/second_reader_eval.py`):
+- OpenFS (evaluation only, non-commercial terms accepted by the owner);
+- v2's full-clip CER.
+
+The isolated OpenFS environment was rebuilt from private R2. Code and weights match the documented SHAs. Three
+read-path-only shims were needed (`omegaconf.ListConfig`, empty `pandas` and `sklearn`). It reproduces the stored 0ba8
+sanity readings 40 of 40.
+
+**FSboard (coordinator's decisions):**
+- all 30 validation and test persons are used;
+- L1 Route B is retired (`docs/FINGERSPELLING_GRADER_STATUS.md`);
+- an erratum covers the v2 rule's "no validation videos" (`reports/errata_l1_v2_route_b_videos.md`);
+- the drawn-clips-only fetch is prepared but not run (`scripts/fsboard_valtest_fetch.py`; 1,200 videos, 9.22 GB; list
+  SHA `1675d2e6`).
+
+### 2026-12-29 11:30 UTC: render-level iterations (capped at four by the coordinator); second reader chosen
+
+Render-transfer check on the same 40 rt-v2 development clips (508 paired crops, 16 persons). Today's arm: render
+0.825, oracle 0.787.
+
+| # | v2 arm | Render | Rig oracle | Difference of gaps (95% CI) | O / A / D on renders |
+|---|---|---|---|---|---|
+| 1 | d3cl (D3 thumb, arch, cap, thumb limits) | 0.854 | 0.902 | +0.085 [+0.039, +0.143] | 0.62 / 0.88 / 0.88 |
+| 2 | plain (rig only, direction copy) | **0.876** | 0.864 | **+0.026 [−0.000, +0.048]** | **0.95** / 0.76 / 0.71 |
+| 3 | d3f (d3cl + 0.12 skin floor) | 0.854 | 0.904 | +0.087 [+0.043, +0.141] | 0.65 / 0.88 / 0.88 |
+| 4 | d3s (relations 0.3, 0.4 rad cap, thumb limits, no arch) | see below | | | |
+
+**Findings:**
+- **The rebuilt rig itself transfers to the mesh.** Plain v2's render tracks its oracle within the bound except at
+  the interval's upper end, 0.048 against 0.04.
+- **The D3 fit's oracle gains do not reach the mesh.** O is read as E 9–10 times out of 37. A skin floor at the
+  measured pad radii does not change this, so the cause is not fingertip interpenetration.
+- **The working explanation:** the relational thumb target cannot tell O's open, round thumb placement from E's tucked
+  one on the mesh, and pushes O towards E. The thumb's look on the mesh (pad orientation, the roll this landmark
+  objective cannot set) is the open question.
+- **Coordinator's rule:** stop after variant 4. If the prerequisite still fails, freeze plain v2 (rig only).
+
+**Second reader** (`scripts/second_reader_eval.py`, the same crops and clips):
+
+| Candidate | Reads source isolated crops / clips | Today | d3cl |
+|---|---|---|---|
+| frozen v2, isolated crops | ~3% | — | — |
+| OpenFS `recognizer_fsboard`, isolated crops | 1.4% (25% on the first decoded letter) | — | — |
+| OpenFS `recognizer` (Chicago) | not measured: our export left out the pose its preprocessing checks, so every hand was dropped | — | — |
+| **frozen v2, full-clip CER** | **0.002 CER (39 clips)** | 0.046 | 0.060 |
+
+- OpenFS hallucinates whole phrases from short crops.
+- **Chosen and approved:** v2 full-clip CER on whole renders. V2 fails when the per-person CER change's t lower bound
+  exceeds +0.02. It is disclosed that v2 is also the aligner.
+
+### 2026-12-29 12:10 UTC: variant 4, frozen candidate, final mesh check, fresh prerequisite pre-registered
+
+**Variant 4, d3s:** render 0.860, oracle 0.894, difference of gaps +0.071 [+0.030, +0.125]: FAIL.
+
+**Frozen candidate (coordinator's stopping rule): plain v2** (`render_avatar_v2.py --avatar v2 --hand-fit off`).
+- On renders it is the best arm: 0.876 against today's 0.825; per-person gain +0.036 (lower bound +0.006).
+- O 0.95, E 0.82; D 0.71 (today 0.41); A 0.76 (today 0.95, A → S): the open item.
+- Its prerequisite on the iteration set: +0.026 [−0.000, +0.048]. Not passed.
+- Summary of all four variants: `reports/avatar_v2_render_transfer_summary.json`; per-crop rows in R2
+  `training-runs/hand-transfer/redesign-dev-v1/render-transfer/`.
+
+**Final mesh check** (`reports/avatar_v2_mesh_check.json`: 30 generated words + 30 development clips, final skin with
+thumb-web smoothing):
+
+| Arm | Worst-edge median | p90 | States > 4× | Flipped triangles |
+|---|---|---|---|---|
+| today | 3.27 | 4.02 | 7 | 0.41% |
+| V4 | 3.66 | 4.96 | 20 | 0.38% |
+| **plain v2** | **3.10** | **3.70** | **3** | **0.34%** |
+| v2 d3s | 3.09 | 3.52 | 1 | 0.29% |
+
+**The rebuilt and re-skinned hand deforms better than today's.** After review #3, every arm uses one face set
+(chosen from today's weights); the numbers are identical.
+
+**Fresh prerequisite (coordinator's decision):** one pre-registered run of plain v2 on 40 clips no hand-transfer or
+redesign run has used (rt-v2 gate entries 100–199, new salt). Bound and pairing unchanged; no tuning afterwards. Files:
+`reports/avatar_v2_render_prereq_fresh.md` and `reports/avatar_v2_render_prereq_fresh_draw.json`, committed before
+any render.
+
+**Demo renders:** private R2 `renders/hand-redesign-v2/` (INDEX.json). Three generated RC0 v4 words (children, later,
+guitar) and three development clips, each in four arms (today, V4, v2 plain, v2 d3s). Each item has a 2×2 grid video,
+a right-hand close-up sheet, and mesh and anatomy checks.

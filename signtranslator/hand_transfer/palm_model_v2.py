@@ -71,7 +71,7 @@ class QuadRidgeModel:
     @classmethod
     def from_json(cls, d: dict) -> "QuadRidgeModel":
         return cls(np.asarray(d["mean"]), np.asarray(d["std"]), np.asarray(d["weights"]), float(d["alpha"]),
-                   int(d["frames"]))
+                   int(d["frames"]), kind=d.get("kind", "quad-ridge"))
 
     def sha256(self) -> str:
         return hashlib.sha256(json.dumps(self.to_json(), sort_keys=True).encode()).hexdigest()
@@ -103,20 +103,21 @@ class KNNModel:
         return len(self.x)
 
 
-def _data(hands: list[np.ndarray]):
+def _data(hands: list[np.ndarray], targets=targets_from_points):
     xs, ys = [], []
     for h in hands:
         h = np.asarray(h, dtype=np.float64)
         f, ok = features_all_from_points(h)
-        y = targets_from_points(h)
+        y = targets(h)
         ok &= np.isfinite(f).all(1) & np.isfinite(y).all(1)
         xs.append(f[ok])
         ys.append(y[ok])
     return np.concatenate(xs), np.concatenate(ys)
 
 
-def fit_quad_ridge(hands: list[np.ndarray], alpha: float = 10.0) -> QuadRidgeModel:
-    x, y = _data(hands)
+def fit_quad_ridge(hands: list[np.ndarray], alpha: float = 10.0, targets=targets_from_points) -> QuadRidgeModel:
+    """``targets``: (T, 21, 3) -> (T, K) palm-frame targets (default: the palm offsets of points 1, 5, 13, 17)."""
+    x, y = _data(hands, targets)
     q = _quad(x)
     mean, std = q.mean(0), q.std(0)
     std = np.where(std > 1e-9, std, 1.)
@@ -134,15 +135,17 @@ def fit_knn(hands: list[np.ndarray], k: int = 16) -> KNNModel:
     return KNNModel(((x - mean) / std).astype(np.float64), y, mean, std, k)
 
 
-def r2(model, hands: list[np.ndarray]) -> dict:
+def r2(model, hands: list[np.ndarray], targets=targets_from_points) -> dict:
     """Held-out R² per target (and mean) of ``model`` on the given hands."""
-    x, y = _data(hands)
+    x, y = _data(hands, targets)
     pred = model.predict(x)
     res = ((y - pred) ** 2).sum(0)
     tot = ((y - y.mean(0)) ** 2).sum(0)
     r = 1 - res / tot
-    return dict(r2_per_target=r.round(3).tolist(), r2_mean=float(r.mean()), frames=len(x),
-                targets=[f"point {p} {a}" for p in TARGET_POINTS for a in "xyz"])
+    out = dict(r2_per_target=r.round(3).tolist(), r2_mean=float(r.mean()), frames=len(x))
+    if targets is targets_from_points:
+        out["targets"] = [f"point {p} {a}" for p in TARGET_POINTS for a in "xyz"]
+    return out
 
 
 __all__ = ["QuadRidgeModel", "KNNModel", "fit_quad_ridge", "fit_knn", "r2", "features_all_from_points",

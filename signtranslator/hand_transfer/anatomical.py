@@ -230,6 +230,25 @@ class FitOptions:
     contact_gap: float = 0.08                 # the rig gap a contact pair is pulled to (palm units)
     w_contact: float = 1.5
     arch_index: bool = False                  # also flex the index metacarpal (+-0.2 rad) and fit knuckle 5
+    # D3 relational thumb targets: rig (a - b) towards a given per-frame palm offset, for each (a, b) pair
+    w_thumb_rel: float = 0.0
+    thumb_rel_pairs: tuple = ((4, 6), (4, 10), (4, 5), (3, 6))
+    # True: the relations' finger points are held where the start (direction copy) puts them, so only the thumb
+    # moves to meet them (otherwise the solver may move the fingers towards the thumb)
+    thumb_rel_fixed_fingers: bool = True
+    # a soft cap on how far any angle may move from the direction copy (radians; None: no cap)
+    max_dev: float | None = None
+    w_max_dev: float = 3.0
+    # skin floor (palm units): rig joints of each pair kept at least this far apart, the summed skin thickness at the
+    # thumb and fingertip pads (the relations are learned on landmarks that sit ON the skin; the rig's joints sit
+    # inside the mesh, so a landmark contact asks the joints to interpenetrate and closes the O aperture on the mesh)
+    skin_floor: float | None = None
+    floor_pairs: tuple = ((4, 8), (4, 12), (4, 16), (4, 20), (3, 8), (3, 12), (4, 7), (4, 11))
+    w_floor: float = 3.0
+    # anatomical soft limits on the fitted POINTS: ((joint, axis (3,), a_lo, a_hi, b_lo, b_hi), ...) radians, axes and
+    # joints as signtranslator.avatar_v2.axes (calibrated from data, so independent of the rig's own bone axes)
+    limits: tuple = ()
+    w_limit_anat: float = 0.0
     iterations: int = 20
 
 
@@ -307,6 +326,24 @@ class HandFitter:
             res.append((plan["rel_weight"][..., None] * (rel_rig - plan["rel_want"])).reshape(T, -1))
         if o.w_arch:
             res.append(o.w_arch * (rig[:, self.arch_points] - target[:, self.arch_points]).reshape(T, -1))
+        if o.w_thumb_rel:
+            ref = plan["rig0"] if o.thumb_rel_fixed_fingers else rig
+            for k, (a, b) in enumerate(o.thumb_rel_pairs):
+                res.append(o.w_thumb_rel * (rig[:, a] - ref[:, b] - plan["relations"][:, k]))
+        if o.max_dev is not None:
+            res.append(o.w_max_dev * np.maximum(np.abs(theta - theta0) - o.max_dev, 0.))
+        if o.skin_floor is not None:
+            a_idx, b_idx = zip(*o.floor_pairs)
+            gap = np.linalg.norm(rig[:, list(a_idx)] - rig[:, list(b_idx)], axis=-1)
+            res.append(o.w_floor * np.maximum(o.skin_floor - gap, 0.))
+        if o.w_limit_anat and o.limits:
+            from ..avatar_v2.axes import joint_angles
+            from .compensation import _side_flip
+            right = rig * _side_flip(self.skel.side)              # the calibration's right-hand convention
+            for joint, axis, a_lo, a_hi, b_lo, b_hi in o.limits:
+                a, b = joint_angles(right, joint, np.asarray(axis))
+                res.append(o.w_limit_anat * np.stack([np.maximum(a - a_hi, 0.) + np.maximum(a_lo - a, 0.),
+                                                      np.maximum(b - b_hi, 0.) + np.maximum(b_lo - b, 0.)], 1))
         res.append(self.prior * (theta - theta0))
         res.append(o.w_limit * (np.maximum(theta - self.hi, 0.) + np.maximum(self.lo - theta, 0.)))
         return np.concatenate(res, axis=1)
@@ -329,13 +366,19 @@ class HandFitter:
             weight = np.where(near, o.w_contact, np.where(dist > 2 * o.contact, 0.3 * o.w_relation, weight))
         return dict(scale=scale, rel_points=rel_points, rel_want=want, rel_weight=weight)
 
-    def fit(self, base_local, wrist_rot, wrist_pos, target):
-        """Solve; returns (theta, locals, info). ``target``: (T, 21, 3) palm-frame hand (wrist -> middle-MCP units)."""
+    def fit(self, base_local, wrist_rot, wrist_pos, target, relations=None):
+        """Solve; returns (theta, locals, info). ``target``: (T, 21, 3) palm-frame hand (wrist -> middle-MCP units);
+        ``relations``: (T, K, 3) palm-frame offsets for ``thumb_rel_pairs`` (needed when ``w_thumb_rel``)."""
         T = len(base_local)
         theta0 = self.init_params(base_local, wrist_rot)
         theta = theta0.copy()
         rig0 = self.palm_points(wrist_rot, wrist_pos, self.locals(base_local, theta))
         plan = self.plan(target, rig0)
+        plan["rig0"] = rig0
+        if self.opt.w_thumb_rel:
+            if relations is None or relations.shape != (T, len(self.opt.thumb_rel_pairs), 3):
+                raise ValueError("w_thumb_rel needs (T, K, 3) relations for thumb_rel_pairs")
+            plan["relations"] = relations
         args = (base_local, wrist_rot, wrist_pos, target, theta0, plan)
         r = self.residuals(theta, *args)
         cost = (r ** 2).sum(1)
@@ -382,6 +425,8 @@ def state_target_hand(canonical, model, ratios: np.ndarray, side: str = "Right",
     T = len(frame)
     flip = _side_flip(side)
     if offsets is None:
+        if getattr(model, "kind", "") == "thumb-relations":
+            raise ValueError("a thumb-relations model is not a palm-offset model")
         if getattr(model, "feature_set", "v1") == "all":
             from .palm_model_v2 import features_all_from_canonical as features
         else:
@@ -406,7 +451,7 @@ def state_target_hand(canonical, model, ratios: np.ndarray, side: str = "Right",
 
 
 def fit_motion(rig, retargeted, target_palm: np.ndarray, *, side: str = "Right", skel: HandSkeleton | None = None,
-               options: FitOptions = FitOptions()):
+               options: FitOptions = FitOptions(), relations: np.ndarray | None = None):
     """Fit the rig hand (``skel``, default: the rig's own pivots) to ``target_palm`` (T, 21, 3).
 
     ``target_palm`` all-NaN (or a frame of NaN) leaves those frames at the direction copy (on ``skel``).
@@ -421,10 +466,13 @@ def fit_motion(rig, retargeted, target_palm: np.ndarray, *, side: str = "Right",
     base_local = retargeted.local_rotations[:, ids].copy()
     fitter = HandFitter(skel, options)
     ok = np.isfinite(target_palm).all(axis=(1, 2))
+    if relations is not None:
+        ok &= np.isfinite(relations).all(axis=(1, 2))
     local = base_local.copy()
     info = dict(frames=int(ok.sum()))
     if ok.any():
-        _, loc, inf = fitter.fit(base_local[ok], wrist_rot[ok], wrist_pos[ok], target_palm[ok])
+        _, loc, inf = fitter.fit(base_local[ok], wrist_rot[ok], wrist_pos[ok], target_palm[ok],
+                                 None if relations is None else relations[ok])
         local[ok] = loc
         info.update(cost_start=float(np.median(inf["cost_start"])), cost=float(np.median(inf["cost"])))
     R, P = skel.fk(wrist_rot, wrist_pos, local)
@@ -435,8 +483,9 @@ def fit_motion(rig, retargeted, target_palm: np.ndarray, *, side: str = "Right",
     out[:, ids[1:]] = local[:, 1:]
     target_globals = retargeted.target_globals.copy()
     target_globals[:, ids] = R
-    options_rec = dict(retargeted.options, anatomical_hand=dict(version=VERSION, side=side, **{
-        k: getattr(options, k) for k in FitOptions.__dataclass_fields__}))
+    record = dict(retargeted.options.get("anatomical_hand", {}))        # one entry per hand fitted
+    record[side] = dict(version=VERSION, **{k: getattr(options, k) for k in FitOptions.__dataclass_fields__})
+    options_rec = dict(retargeted.options, anatomical_hand=record)
     return replace(retargeted, local_rotations=out, target_globals=target_globals, options=options_rec), points, info
 
 

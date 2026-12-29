@@ -73,6 +73,46 @@ PLAN = {"A1": ("rig", {}, "tgt"), "A1c": ("rig", dict(w_relation=0.5, contact=CO
         "APff2": ("fingers", {}, "tgt2"), "APff2i": ("fingers", dict(arch_index=True), "tgt2"),
         "APmf2i": ("proportions", dict(arch_index=True), "tgt2"), "APmf2w": ("proportions", dict(w_thumb=0.3), "tgt2")}
 TARGET_STAGES = {"TGT": "tgt", "TGT1": "tgt1", "TGT2": "tgt2"}
+#: Avatar v2 (the rebuilt hand rig, signtranslator.avatar_v2): stage -> fit options (None: direction copy).
+V2_STAGES = {"V2D": None, "V2F": {}, "V2T": dict(w_thumb=0.0, w_thumb_rel=1.0),
+             "V2TA": dict(w_thumb=0.5, w_thumb_rel=1.0), "V2TL": dict(w_thumb=0.0, w_thumb_rel=1.0, w_limit_anat=3.0),
+             "V2FL": dict(w_limit_anat=3.0),
+             # mesh-stretch variants of V2T (render_avatar_v2.FIT_VARIANTS d3p1 / d3p3 / d3lt)
+             "V2Tp1": dict(w_thumb=0.0, w_thumb_rel=1.0, w_prior_thumb=0.1),
+             "V2Tp3": dict(w_thumb=0.0, w_thumb_rel=1.0, w_prior_thumb=0.3),
+             "V2TLt": dict(w_thumb=0.0, w_thumb_rel=1.0, w_limit_anat=3.0, limits="thumb"),
+             "V2Tc": dict(w_thumb=0.0, w_thumb_rel=1.0, max_dev=0.8),
+             "V2Tcl": dict(w_thumb=0.0, w_thumb_rel=1.0, max_dev=0.8, w_limit_anat=3.0, limits="thumb"),
+             "V2Tm": dict(w_thumb=0.0, w_thumb_rel=1.0, thumb_rel_fixed_fingers=False)}
+NEW = NEW + tuple(V2_STAGES)
+_V2 = {}
+
+
+def v2_avatar():
+    """The v2 rig with its own retarget binding, collision field and oracle skeleton (built once per process)."""
+    if not _V2:
+        import avatar_v2_build as B
+        from render_avatar import INTAKE
+        from signtranslator.avatar_render.collision import build_field
+        from signtranslator.avatar_render.makehuman_face import load_makehuman_face_units
+        from signtranslator.avatar_render.makehuman_wardrobe import load_wardrobe
+        from signtranslator.avatar_render.retarget import build_retarget_binding
+        from signtranslator.avatar_v2.hand_rig import tip_lengths
+        from signtranslator.hand_transfer import anatomical as A
+        av, _ = D._avatar()
+        rig, info = B.load_v2(av.rig)
+        wardrobe = load_wardrobe(INTAKE / "makehuman-system-assets", rig)
+        skel = A.HandSkeleton.from_rig(rig, "Right")
+        skel.tip = tip_lengths(info, "Right")
+        skel.description["tip"] = "v2 mesh fingertips"
+        cal = json.loads(B.AXES_FILE.read_text())["joints"]
+        limits = tuple((j, tuple(d["axis"]), d["ranges"]["flexion_lo"], d["ranges"]["flexion_hi"],
+                        d["ranges"]["sideways_lo"], d["ranges"]["sideways_hi"]) for j, d in sorted(cal.items()))
+        _V2.update(rig=rig, info=info, binding=build_retarget_binding(rig),
+                   face_units=load_makehuman_face_units(INTAKE / "makehuman-face", rig),
+                   field=build_field(rig, drawn=wardrobe.attachments), skel=skel, limits=limits,
+                   thumb=B.thumb_model())
+    return _V2
 
 
 def skeletons(rig):
@@ -138,7 +178,7 @@ def stage_hands(job: dict) -> dict:
     def rig_points(m):
         m, _ = apply_correction(av.rig, av.field, m)
         return av.hand_points(forward_kinematics(av.rig, m.local_rotations), "Right")
-    for st in mine:
+    for st in [x for x in mine if x not in V2_STAGES]:
         if st in TARGET_STAGES:
             g = forward_kinematics(av.rig, motion.local_rotations)
             wid = av.index["wrist.R"]
@@ -152,6 +192,35 @@ def stage_hands(job: dict) -> dict:
         m, pts, inf = A.fit_motion(av.rig, motion, target, skel=skel, options=A.FitOptions(**(opts or {})))
         out[st] = placed(rig_points(m) if skel.renderable else pts)
         info[st] = inf
+    v2s = [st for st in mine if st in V2_STAGES]
+    if v2s:
+        from signtranslator.avatar_render.collision import apply_correction as correct
+        from signtranslator.avatar_v2.thumb_targets import predict_relations
+        v2 = v2_avatar()
+        m2 = retarget_state(v2["rig"], v2["binding"], filter_state(filled, FILTER_V1), allow_inferred=True,
+                            face_units=v2["face_units"])
+        tgt2 = A.state_target_hand(m2.canonical, palm_model_v2(), D.bone_ratios(), "Right")
+        relations = predict_relations(v2["thumb"], m2.canonical, "Right")
+        ids = [v2["skel"].rig_index[n] for n in v2["skel"].names]
+
+        def v2_points(m):
+            m, _ = correct(v2["rig"], v2["field"], m)
+            g = forward_kinematics(v2["rig"], m.local_rotations)
+            gh = g[:, ids]
+            return v2["skel"].points(gh[:, :, :3, :3], gh[:, :, :3, 3])
+        for st in v2s:
+            opts = V2_STAGES[st]
+            if opts is None:
+                out[st] = placed(v2_points(m2))
+                continue
+            o = dict(opts)
+            if o.get("w_limit_anat"):
+                o["limits"] = (tuple(x for x in v2["limits"] if x[0] in ("finger1-2", "finger1-3"))
+                               if o.get("limits") == "thumb" else v2["limits"])
+            m, _, inf = A.fit_motion(v2["rig"], m2, tgt2, skel=v2["skel"], options=A.FitOptions(**o),
+                                     relations=relations if o.get("w_thumb_rel") else None)
+            out[st] = placed(v2_points(m))
+            info[st] = inf
     out["fit_info"] = info
     return out
 
@@ -241,21 +310,23 @@ CONFUSIONS = (("s", "a"), ("t", "a"), ("e", "n"), ("m", "n"), ("o", "n"), ("e", 
 
 
 def summarise(result: dict, candidates=("V4", "A1", "AP", "APr", "APm", "A2", "A2r", "APmf", "A1v2", "APmf2", "APmv2",
-                                        "A2v2", "APmf1", "APff2", "APff2i", "APmf2i", "APmf2w"),
+                                        "A2v2", "APmf1", "APff2", "APff2i", "APmf2i", "APmf2w", "V2D", "V2F", "V2T",
+                                        "V2TA", "V2TL", "V2FL", "V2Tp1", "V2Tp3", "V2TLt",
+                                        "V2Tc", "V2Tcl", "V2Tm"),
               today: str = "S3") -> dict:
     """Development summary: per group (fit / non-fit / all) accuracy and named confusions per stage, per-letter
     accuracy and precision for the key letters, which letters are read as L, and the adoption decision
     (``hand_transfer_test.decide``, unchanged) of each candidate against today and against V4 (DEVELOPMENT forecast
     only: development persons have few clips each, so these bounds are wide)."""
     import hand_transfer_test as HTT
-    # The diagnostic harness's --second-reader feeds frozen v2 the v3 config's features (hand_transfer_diag.cmd_run
-    # uses d["lowpass_hz"] for both readers), while v2 reads 12 Hz features (hand_transfer_test); there it reads the
-    # SOURCE at ~0.05. Those readings are invalid and are dropped here (V2 is reported as not measured).
+    # Frozen v2 cannot read isolated-letter crops (never trained on isolated or held letters; v3 added them): it reads
+    # the SOURCE at ~0.05 here, and at ~0.03 on the adoption test's own 12 Hz path. Its readings are dropped (V2 is
+    # reported as not measured).
     crops = [{k: v for k, v in c.items() if k != "read_v2"} for c in result["per_crop"]]
     stages = list(crops[0]["read"])
     out = dict(stages=stages, groups={}, decisions={},
-               note="DEVELOPMENT only. Second-reader (v2) readings of this harness are invalid (feature mismatch) "
-                    "and dropped; V2 is not measured.")
+               note="DEVELOPMENT only. Second-reader (v2) readings are dropped: frozen v2 cannot read isolated-letter "
+                    "crops (~0.03-0.05 on the source); V2 is not measured.")
     for grp in ("nonfit", "fit", "all"):
         sub = [c for c in crops if grp == "all" or c["group"] == grp]
         g = dict(crops=len(sub), persons=len({c["person"] for c in sub}), accuracy={}, accuracy_v2={}, confusions={},
