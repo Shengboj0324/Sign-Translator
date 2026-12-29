@@ -163,3 +163,16 @@ def test_real_clip_names_and_dates():
     assert F.video_checks([dict(video="2022.2.1"), dict(video="2022.6.14_political")], {"youtube-asl": set()})["before_floor"] == 0
     with pytest.raises(SystemExit):
         F.dm70_rows(b"0000006-2022.6.14.mov\t1\tx\n", "val")                       # not the stored name form
+
+
+def test_complete_sentence_stratum_is_a_flag_not_a_draw():
+    assert F.complete_sentence("It is Tuesday, June 14.") and F.complete_sentence("\u201cWe will win!\u201d")
+    assert F.complete_sentence("Is it 5 o'clock?")
+    assert not F.complete_sentence("by raging floodwaters that were powerful enough")
+    assert not F.complete_sentence("\u2014 near Dallas \u2014") and not F.complete_sentence("crested at 13.88 feet,")
+    chosen = [dict(clip="a", video="v1", text="A full one."), dict(clip="b", video="v1", text="and a fragment"),
+              dict(clip="c", video="v2", text="Another one!")]
+    marked, counts = F.mark_complete(chosen)
+    assert [r["clip"] for r in marked] == ["a", "b", "c"]                            # same records, same order
+    assert [r["complete_sentence"] for r in marked] == [True, False, True]
+    assert counts == dict(complete_sentence=2, complete_sentence_videos=2)

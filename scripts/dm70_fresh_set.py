@@ -368,6 +368,24 @@ def video_checks(chosen: list[dict], id_sets: dict[str, set], date_re: str | Non
     return out
 
 
+#: complete-sentence caption (report-only stratum): an optional opening quote or bracket, then a capital or digit; a final . ! or ?,
+#: optionally followed by a closing quote or bracket. Measured on the stored captions: 642 of 4,185 test, 450 of 2,789 val.
+COMPLETE_SENTENCE = (re.compile(r"^[\"\u201c\u2018'(]?[A-Z0-9]"), re.compile(r"[.!?][\"\u201d\u2019')]?$"))
+
+
+def complete_sentence(text: str) -> bool:
+    t = (text or "").strip()
+    return bool(COMPLETE_SENTENCE[0].match(t) and COMPLETE_SENTENCE[1].search(t))
+
+
+def mark_complete(chosen: list[dict]) -> tuple[list[dict], dict]:
+    """Flags each drawn record ``complete_sentence`` (the report-only stratum is the flagged subset of the drawn set; it is not
+    drawn separately and changes no draw)."""
+    out = [dict(r, complete_sentence=complete_sentence(r["text"])) for r in chosen]
+    n = sum(r["complete_sentence"] for r in out)
+    return out, dict(complete_sentence=n, complete_sentence_videos=len({r["video"] for r in out if r["complete_sentence"]}))
+
+
 # ---- FLEURS-ASL devtest stratum (report only) ---------------------------------------------------------------------------------------
 
 def fleurs_stratum(meta: list[dict], index: NearIndex, g4_texts: set) -> tuple[list[dict], dict]:
@@ -419,9 +437,13 @@ def build(store, upload: bool = False, log=print) -> dict:
         k = choose_k(rows, n)
         chosen = draw(rows, n, k, salt)
         vc = video_checks(chosen, ids)
+        chosen, cs = mark_complete(chosen)
+        vc = dict(vc, **cs)
         out[name] = set_bytes(payload(name, chosen, dict(counts, **vc), k, dict(
             source="DailyMoth-70h unblurred clips (Meta SSVP-SLT)", licence="CC BY-NC 4.0; evaluation only", salt=salt,
-            seen_signer=True, pins=dict(dm70_manifest=DM70_MANIFEST[1], text={k2: p[1] for k2, (p, _) in TEXT_SOURCES.items()},
+            seen_signer=True, strata=dict(natural="every record (decision set)",
+                                          complete_sentence="records with complete_sentence true: report only"),
+            development_only=(split == "val"), pins=dict(dm70_manifest=DM70_MANIFEST[1], text={k2: p[1] for k2, (p, _) in TEXT_SOURCES.items()},
                                         read_sets={k2: p[1] for k2, p in READ_SETS.items()}))))
     fl_index = NearIndex(set().union(*(v for k2, v in texts.items() if k2 != "flores-devtest")))
     fl, fc = fleurs_stratum(json.loads(pinned(store, FLEURS_META)), fl_index, texts["g4"])

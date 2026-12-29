@@ -59,16 +59,27 @@ It does not decide any lever. Each later read declares its own question, margins
   **caption-disjoint, not video-disjoint**.
 - Before exclusions, the cap that supplies 2,000 test clips is **k = 8** per video; for 1,000 dev clips it is k = 4.
 
-**Open question for the coordinator, before declaration: caption fragments.**
-- DM70 clips are SRT caption segments. Only **642 of 4,185 test** captions (450 of 2,789 val) start with a capital and end
-  in `.`, `!` or `?`. Most are fragments of a sentence, for example a clause or an aside.
-- The OpenASL reads also used caption units, but this share is lower.
-- Fragments cannot be rejoined into whole sentences from val/test alone, because neighbouring segments of a sentence fall in
-  train.
-- **Option A (the default in the code):** keep the fragments, as the OpenASL reads did. Set 2,000, k = 8.
-- **Option B:** a declared complete-sentence stratum (capital start and terminal punctuation). At most ~640 test and ~450 val
-  sentences, before exclusions.
-- The choice must be fixed in this section before any build.
+**Caption fragments: decided by the coordinator on 2026-12-28 (option A, plus a report-only stratum).**
+- DM70 clips are SRT caption segments, so most are fragments of a sentence.
+- Only **642 of 4,185 test** captions (450 of 2,789 val) are complete sentences by the rule below. Fragments cannot be
+  rejoined from val and test, because neighbouring segments fall in train.
+- **Decision set (`natural`):** every eligible caption, fragments included, as in the OpenASL reads. The draw is §5's 2,000
+  test clips (k = 8 before exclusions). Every declared decision on these sets is made on `natural`.
+- **Report-only stratum (`complete_sentence`):** the drawn records whose caption is a complete sentence. The code applies
+  `complete_sentence`:
+  - an optional opening quote or bracket, then a capital letter or digit;
+  - at the end, `.`, `!` or `?`, optionally followed by a closing quote or bracket.
+
+  This is a **flag on the drawn records**, not a second draw: it changes no draw, and no decision rests on it. Its size is
+  roughly 15% of the set, about 300 test clips, counted and stored with the set.
+
+**Val and test are caption-disjoint, not episode-disjoint.** They share all 278 episodes.
+- **`dm70-fresh-v1-dev` (val) is a development pool only.** Levers may be explored, debugged and probed on it.
+- **Nothing read on test may be tuned on val.** The following are fixed without reference to any val read: margins,
+  thresholds, lever settings, k, filters, and the choice between arms or variants. The one exception is a read rule that
+  declares in advance a development step on val whose outcome is then frozen before the test read; that rule must disclose
+  that dev and test share episodes.
+- A result on val is never reported as held-out evidence.
 
 ## 3. Eligibility (`eligible`, in this order; text and manifest metadata only)
 
@@ -110,7 +121,9 @@ Near-duplicates are **dropped**, not just reported.
   - take at most **k** per source video, the first **2,000**;
   - k is the smallest value from 1 to 20 whose cap supplies 2,000, computed from per-video eligible counts alone;
   - if none does, take every eligible row at k = 20, and the shortfall is stated.
-- **Dev:** the same with salt `dm70-fresh-v1|dev`, at most 1,000, on `val`.
+- **Dev:** the same with salt `dm70-fresh-v1|dev`, at most 1,000, on `val` (k = 4 before exclusions). A development pool only
+  (§2).
+- **Complete-sentence stratum:** not drawn. It is the flagged subset of each drawn set, report only (§2).
 - **FLEURS stratum:** every eligible devtest clip, ordered by SHA-256(`fleurs-devtest-fresh-v1|` + example id). Expected 332
   texts / 448 clips; the set records whether that held. Not capped: units are interpreter and document clusters.
 
@@ -157,7 +170,8 @@ Near-duplicates are **dropped**, not just reported.
 ## 10. Before declaration (checklist)
 
 1. DM70 `MANIFEST.json` stored and verified; its SHA pinned in §1 and the code.
-2. `SOURCE_VIDEO_RE` and `DATE_RE` are fixed (§2). Decide between the fragment options A and B in §2.
+2. `SOURCE_VIDEO_RE` and `DATE_RE` are fixed, and the fragment question is decided: option A plus a report-only
+   complete-sentence stratum (§2).
 3. Dry build: counts only, sets not uploaded.
 4. Independent review of this rule, the code and the counts.
 5. Extraction and quality filter (§7).
