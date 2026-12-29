@@ -1,40 +1,25 @@
-#!/usr/bin/env bash
-# acquire_popsign.sh — PopSign ASL v1.0 (CC BY 4.0) into R2: every game-category training tar (raw, with provenance)
-# and a per-sign selection of up to PER_SIGN clips (distinct participants first), extracted to canonical states as the
-# selections land (extract_video_states.py, default hand crops: phone framing). Resumes. Research builds; attribution
-# kept in every provenance file.
-set -uo pipefail
-source /root/r2env.sh
-export PATH=/root/venv/bin:$PATH OMP_NUM_THREADS=1
-cd /root/work/Sign-Translator
-command -v apt-get > /dev/null && { apt-get update -qq > /dev/null; DEBIAN_FRONTEND=noninteractive apt-get install -y -qq libegl1 libgles2 libgl1 curl > /dev/null; }
-P=acquisition/2026-10-17-v1/popsign-v1
-SIGNS=data/popsign_v1_game_signs.txt
-echo "STAGE acquire $(wc -l < $SIGNS) signs $(date)"
-python scripts/acquire_popsign.py --signs $SIGNS --per-sign ${PER_SIGN:-60} --parallel ${PAR:-3} > /root/acquire.jsonl 2>&1 &
-ACQ=$!
-done_signs=""
-extract_one() {
-  local s=$1 K=$P/selection/game/train/$1.zip
-  local SHA=$(python -c "import os,sys,json; from signtranslator.data.text_motion_dataset import R2Store; print(json.loads(R2Store(os.environ).get(sys.argv[1]+'.provenance.json'))['sha256'])" $K)
-  for pass in 1 2 3; do
-    python scripts/extract_video_states.py --zip-key $K --zip-sha256 $SHA --prefix acquisition/2026-10-17-v1/derived/popsign-v1 \
-      --source-id popsign-v1 --models-dir /root/work/models --workers ${WORKERS:-12} 2>&1 | grep -v -E "^W0000|inference_feedback" | tail -1
-    [ ${PIPESTATUS[0]} -eq 0 ] && return 0
-    sleep 20
-  done
-  echo "FAILED extract $s"
-}
-while true; do
-  alive=0; kill -0 $ACQ 2>/dev/null && alive=1
-  for s in $(grep -o '"sign": "[^"]*", "status": "\(converted\|already_present\)"' /root/acquire.jsonl | sed 's/"sign": "\([^"]*\)".*/\1/'); do
-    case " $done_signs " in *" $s "*) continue;; esac
-    extract_one $s; done_signs="$done_signs $s"
-  done
-  [ $alive = 0 ] && break
-  sleep 30
-done
-wait $ACQ; echo "acquire exit $?"
-echo "signs acquired: $(grep -c '"status": "converted"\|"status": "already_present"' /root/acquire.jsonl); errors: $(grep -c '"status": "error"' /root/acquire.jsonl)"
-python -c "import os,sys; from signtranslator.data.text_motion_dataset import R2Store; R2Store(os.environ).put(sys.argv[1], open(sys.argv[2],'rb').read())" $P/logs/acquire.jsonl /root/acquire.jsonl || true
-echo POPSIGN-DONE
+#!/bin/bash
+# acquire_popsign.sh: launcher for the PopSign ASL v1.0 mirror (scripts/acquire_popsign.py), run from the Mac.
+# One small CPU pod (8 vCPU, no GPU) streams the 1,317 official per-sign tars (1,239,153,041,408 bytes) from
+# signdata.cc.gatech.edu straight into private R2 under acquisition/2026-10-17-v1/popsign-v1/ (no local copy; write-once;
+# a record per tar; LICENCE.txt, SOURCE.json, then MANIFEST.json last), then re-checks the size of every tar and the
+# SHA-256 of a 40-tar sample. A smoke of 3 files (2 single-PUT, 1 multipart) runs before the bulk.
+# Resumable: a relaunch skips every recorded tar. Expected 7-24 h (source measured from the Mac at 7 MB/s per stream,
+# 17 MB/s with 4 streams); pod ~$0.2/h, so ~$2-5. R2 storage ~1.24 TB (~$18.6 a month).
+#
+# Before launching (not automated here):
+#   1. Owner's go for the download (given 2026-12-29 UTC).
+#   2. Total Runpod spend stays <= $6/h with every running pod counted (check the pod list first).
+#
+# Usage (Mac):  COMMIT=<frozen commit of branch popsign-v1-mirror> [PAR=6] bash runpod/fleet/acquire_popsign.sh
+set -euo pipefail
+: "${COMMIT:?set COMMIT to the frozen commit to bundle}"
+OPS=~/.sign-translator-ops
+cd "$OPS"
+B=code-popsign-${COMMIT:0:8}.tgz
+bash make_bundle_at.sh "$COMMIT" "$B"
+source slot_wait.sh
+wait_slot cpu
+CPU=8 DISK=40 BUNDLE="$B" BAD_DCS="US-NC-1 US-MO-1" bash run_job_pod.sh acq-popsign \
+  "python scripts/acquire_popsign.py run --store r2 --parallel ${PAR:-6} && python scripts/acquire_popsign.py verify --store r2 --sample 40" >> job_acq-popsign.log 2>&1
+grep -q "JOB-DONE 0" job_acq-popsign.log && echo "ACQ-POPSIGN-DONE $(date -u +%H:%M) UTC" || echo "ALERT PopSign acquisition did not end cleanly"
