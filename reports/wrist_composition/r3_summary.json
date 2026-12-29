@@ -1,0 +1,251 @@
+{
+ "kind": "wrist-comp-round2-summary",
+ "sentences": 498,
+ "forms": {
+  "base": {
+   "length_vs_base": 1.0,
+   "pooled": {
+    "level": 1.6604,
+    "rel": 1.0,
+    "rel_ci": [
+     1.0,
+     1.0
+    ],
+    "projected": 1.623,
+    "projected_inside": false
+   },
+   "left": {
+    "level": 1.7056,
+    "rel": 1.0,
+    "rel_ci": [
+     1.0,
+     1.0
+    ],
+    "projected": 1.6972,
+    "projected_inside": false
+   },
+   "right": {
+    "level": 1.6151,
+    "rel": 1.0,
+    "rel_ci": [
+     1.0,
+     1.0
+    ],
+    "projected": 1.5489,
+    "projected_inside": true
+   },
+   "margin_vs_base": 0.0,
+   "margin_vs_base_ci": [
+    0.0,
+    0.0
+   ],
+   "specific_vs_base": 0.0,
+   "specific_vs_base_ci": [
+    0.0,
+    0.0
+   ],
+   "spot_own_vs_base": 0.0,
+   "spot_guard_vs_base": 0.0,
+   "spot_guard_vs_base_ci": [
+    0.0,
+    0.0
+   ]
+  },
+  "trim0.15": {
+   "length_vs_base": 1.0,
+   "pooled": {
+    "level": 1.5088,
+    "rel": 0.9087,
+    "rel_ci": [
+     0.9043,
+     0.9128
+    ],
+    "projected": 1.4748,
+    "projected_inside": true
+   },
+   "left": {
+    "level": 1.5758,
+    "rel": 0.9239,
+    "rel_ci": [
+     0.9186,
+     0.9288
+    ],
+    "projected": 1.568,
+    "projected_inside": true
+   },
+   "right": {
+    "level": 1.4417,
+    "rel": 0.8927,
+    "rel_ci": [
+     0.8869,
+     0.8981
+    ],
+    "projected": 1.3826,
+    "projected_inside": true
+   },
+   "margin_vs_base": 0.0073,
+   "margin_vs_base_ci": [
+    -0.0015,
+    0.0166
+   ],
+   "specific_vs_base": 0.0117,
+   "specific_vs_base_ci": [
+    0.0003,
+    0.0239
+   ],
+   "spot_own_vs_base": -0.0317,
+   "spot_guard_vs_base": -0.0203,
+   "spot_guard_vs_base_ci": [
+    -0.0312,
+    -0.0092
+   ]
+  },
+  "trim_l0.1_t0.2": {
+   "length_vs_base": 1.0,
+   "pooled": {
+    "level": 1.4985,
+    "rel": 0.9025,
+    "rel_ci": [
+     0.8981,
+     0.9067
+    ],
+    "projected": 1.4648,
+    "projected_inside": true
+   },
+   "left": {
+    "level": 1.5647,
+    "rel": 0.9174,
+    "rel_ci": [
+     0.9119,
+     0.9227
+    ],
+    "projected": 1.557,
+    "projected_inside": true
+   },
+   "right": {
+    "level": 1.4323,
+    "rel": 0.8869,
+    "rel_ci": [
+     0.8809,
+     0.8921
+    ],
+    "projected": 1.3736,
+    "projected_inside": true
+   },
+   "margin_vs_base": 0.0018,
+   "margin_vs_base_ci": [
+    -0.0074,
+    0.0117
+   ],
+   "specific_vs_base": 0.008,
+   "specific_vs_base_ci": [
+    -0.0042,
+    0.0207
+   ],
+   "spot_own_vs_base": -0.0241,
+   "spot_guard_vs_base": -0.0159,
+   "spot_guard_vs_base_ci": [
+    -0.0265,
+    -0.0051
+   ]
+  },
+  "trim_l0.1_t0.2+final": {
+   "length_vs_base": 1.0877,
+   "pooled": {
+    "level": 1.4068,
+    "rel": 0.8473,
+    "rel_ci": [
+     0.8404,
+     0.8537
+    ],
+    "projected": 1.3751,
+    "projected_inside": true
+   },
+   "left": {
+    "level": 1.4698,
+    "rel": 0.8617,
+    "rel_ci": [
+     0.8544,
+     0.8688
+    ],
+    "projected": 1.4625,
+    "projected_inside": true
+   },
+   "right": {
+    "level": 1.3437,
+    "rel": 0.832,
+    "rel_ci": [
+     0.8242,
+     0.8391
+    ],
+    "projected": 1.2886,
+    "projected_inside": true
+   },
+   "margin_vs_base": 0.0015,
+   "margin_vs_base_ci": [
+    -0.0091,
+    0.013
+   ],
+   "specific_vs_base": -0.0154,
+   "specific_vs_base_ci": [
+    -0.0299,
+    -0.0008
+   ],
+   "spot_own_vs_base": -0.0193,
+   "spot_guard_vs_base": -0.0132,
+   "spot_guard_vs_base_ci": [
+    -0.0241,
+    -0.0024
+   ]
+  },
+  "trim0.15+final": {
+   "length_vs_base": 1.0877,
+   "pooled": {
+    "level": 1.4161,
+    "rel": 0.8529,
+    "rel_ci": [
+     0.846,
+     0.8592
+    ],
+    "projected": 1.3842,
+    "projected_inside": true
+   },
+   "left": {
+    "level": 1.4796,
+    "rel": 0.8675,
+    "rel_ci": [
+     0.8603,
+     0.8742
+    ],
+    "projected": 1.4722,
+    "projected_inside": true
+   },
+   "right": {
+    "level": 1.3526,
+    "rel": 0.8375,
+    "rel_ci": [
+     0.8296,
+     0.8446
+    ],
+    "projected": 1.2971,
+    "projected_inside": true
+   },
+   "margin_vs_base": 0.0061,
+   "margin_vs_base_ci": [
+    -0.0043,
+    0.0172
+   ],
+   "specific_vs_base": -0.0123,
+   "specific_vs_base_ci": [
+    -0.0263,
+    0.0021
+   ],
+   "spot_own_vs_base": -0.0264,
+   "spot_guard_vs_base": -0.0178,
+   "spot_guard_vs_base_ci": [
+    -0.0289,
+    -0.0068
+   ]
+  }
+ }
+}

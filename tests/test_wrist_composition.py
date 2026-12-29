@@ -1,0 +1,160 @@
+"""Wrist composition research changes (signtranslator.generation.wrist_composition, opt-in): the weak-hand hold changes only the
+left arm and fingers, only on one-handed runs and the joins that touch them, holds them still, and leaves a sentence with no
+one-handed sign unchanged; the travel trim nests its windows and keeps margin frames near the sign; phrase-final lengthening adds
+frames to the last sign only."""
+from dataclasses import replace
+
+import numpy as np
+import pytest
+
+from signtranslator.generation import compositional as comp
+from signtranslator.generation import wrist_composition as wc
+from tests.test_transition_model import random_state
+
+
+def _still_torso(state, ref):
+    """``state`` with ``ref``'s first-frame Pelvis and Chest on every frame (the wrist then moves only with the arm)."""
+    body = state.channels["body"]
+    labels = list(body.labels)
+    v = body.values.copy()
+    for j in ("Pelvis", "Chest"):
+        v[:, labels.index(j)] = ref.channels["body"].values[0, labels.index(j)]
+    return replace(state, channels=dict(state.channels, body=replace(body, values=v)))
+
+
+def _sentence(n_words=4, core=6, gap=3, seed=0, still_torso=False):
+    clips = [random_state(core + 4, seed=seed + k) for k in range(n_words)]
+    if still_torso:
+        clips = [_still_torso(c, clips[0]) for c in clips]
+    pieces = [dict(state=c, lo=2, hi=core + 1) for c in clips]
+    parts = comp.parts_from_pieces(pieces)
+    plan = dict(cores=[core] * n_words, gaps=[gap] * (n_words - 1), lead=0, trail=0,
+                frames=core * n_words + gap * (n_words - 1))
+    return comp.render(parts, plan), plan
+
+
+def _left_cols(state):
+    labels = list(state.channels["body"].labels)
+    return [labels.index(j) for j in wc.LEFT_ARM]
+
+
+def test_no_one_handed_sign_is_identity():
+    s, plan = _sentence()
+    assert wc.weak_hand_hold(s, plan, [False] * 4) is s
+
+
+def test_hold_changes_only_left_arm_and_fingers_on_runs_and_their_joins():
+    s, plan = _sentence(n_words=5)
+    flags = [False, True, True, False, False]
+    h = wc.weak_hand_hold(s, plan, flags)
+    spans = wc.core_spans(plan)
+    cols = _left_cols(s)
+    other = [k for k in range(s.channels["body"].values.shape[1]) if k not in cols]
+    for name, c in s.channels.items():
+        if name not in ("body", "left_hand"):
+            assert h.channels[name] is c
+    np.testing.assert_array_equal(h.channels["body"].values[:, other], s.channels["body"].values[:, other])
+    run = slice(spans[1][0], spans[2][1] + 1)
+    held = h.channels["body"].values[run][:, cols]
+    assert np.allclose(held, held[0][None])                                 # still over the run, joins inside included
+    np.testing.assert_allclose(held[0], s.channels["body"].values[spans[0][1]][cols])     # perseveration of sign 0's last pose
+    fingers = h.channels["left_hand"].values[run]
+    assert np.allclose(fingers, fingers[0][None])
+    # untouched: sign 0, the join between signs 3 and 4, and sign 4
+    for k in (0, 3, 4):
+        a, b = spans[k]
+        np.testing.assert_array_equal(h.channels["body"].values[a:b + 1], s.channels["body"].values[a:b + 1])
+    g = slice(spans[3][1] + 1, spans[4][0])
+    np.testing.assert_array_equal(h.channels["body"].values[g], s.channels["body"].values[g])
+
+
+def test_hold_lowers_left_wrist_path_and_keeps_right():
+    s, plan = _sentence(n_words=5, seed=4, still_torso=True)
+    h = wc.weak_hand_hold(s, plan, [False, True, True, True, False])
+    spans = wc.core_spans(plan)
+    w1, _ = wc.clip_wrists(h)
+    run = w1[spans[1][0]:spans[3][1] + 1, 0]
+    assert np.allclose(run, run[0][None])                                    # the left wrist stands still over the run
+    w0, ok0 = wc.clip_wrists(s)
+    w1, ok1 = wc.clip_wrists(h)
+    path = lambda w: np.linalg.norm(np.diff(w, axis=0), axis=-1).sum(0)   # noqa: E731
+    p0, p1 = path(w0), path(w1)
+    assert p1[0] < p0[0]
+    np.testing.assert_allclose(p1[1], p0[1], atol=1e-9)
+
+
+def test_all_one_handed_uses_a_frame_of_the_run():
+    s, plan = _sentence(n_words=3)
+    h = wc.weak_hand_hold(s, plan, [True, True, True])
+    cols = _left_cols(s)
+    held = h.channels["body"].values[:, cols]
+    assert np.allclose(held, held[0][None])
+    assert any(np.allclose(held[0], s.channels["body"].values[t][cols]) for t in range(len(s.timestamps)))
+
+
+def test_travel_trim_nests_and_keeps_near_frames():
+    T = 20
+    w = np.zeros((T, 2, 2))
+    w[:5, :, 1] = -np.linspace(1., .2, 5)[:, None]          # approach from below, ending .2 below the sign start
+    w[5:8, :, 1] = -np.array([.04, .02, 0.])[:, None]          # close to the sign start
+    w[8:15, :, 0] = np.linspace(0, .5, 7)[:, None]            # the sign
+    w[15:, :, 0] = .5
+    w[15:, :, 1] = -np.linspace(.03, .9, 5)[:, None]          # return to rest
+    ok = np.ones((T, 2), bool)
+    lo, hi = wc.travel_trim_window(w, ok, 2, 18, 7, 14, tau=.1)
+    assert (lo, hi) == (5, 15)
+    assert wc.travel_trim_window(w, ok, 2, 18, 7, 14, tau=10.) == (2, 18)
+    assert wc.travel_trim_window(w, ok, 2, 18, 7, 14, tau=0.) == (7, 14)
+    with pytest.raises(ValueError):
+        wc.travel_trim_window(w, ok, 8, 18, 7, 14, tau=.1)
+
+
+def test_final_lengthening_adds_to_the_last_sign_only():
+    plan = dict(cores=[6, 9, 12], gaps=[3, 4], lead=0, trail=0, frames=34)
+    out = wc.final_lengthening(plan, 1.5)
+    assert out["cores"] == [6, 9, 18] and out["gaps"] == [3, 4] and out["frames"] == 40
+    assert wc.final_lengthening(plan, 1.0)["cores"] == plan["cores"]
+    with pytest.raises(ValueError):
+        wc.final_lengthening(plan, .9)
+    s, p = _sentence(n_words=3)
+    parts = comp.parts_from_pieces([dict(state=random_state(10, seed=k), lo=2, hi=7) for k in range(3)])
+    st = comp.render(parts, wc.final_lengthening(p, 1.67))
+    assert len(st.timestamps) == wc.final_lengthening(p, 1.67)["frames"]
+
+
+def test_one_handed_runs():
+    assert wc.one_handed_runs([True, True, False, True, False, False, True]) == [(0, 1), (3, 3), (6, 6)]
+    assert wc.one_handed_runs([]) == []
+
+
+def test_medoid_source_and_partial_strength():
+    s, plan = _sentence(n_words=5, seed=2, still_torso=True)
+    flags = [False, True, True, False, False]
+    spans = wc.core_spans(plan)
+    cols = _left_cols(s)
+    run = slice(spans[1][0], spans[2][1] + 1)
+    m = wc.weak_hand_hold(s, plan, flags, source="medoid")
+    held = m.channels["body"].values[run][:, cols]
+    assert np.allclose(held, held[0][None])
+    assert any(np.allclose(held[0], s.channels["body"].values[t][cols]) for t in range(run.start, run.stop))
+    half = wc.weak_hand_hold(s, plan, flags, strength=.5)
+    w0, _ = wc.clip_wrists(s)
+    wf, _ = wc.clip_wrists(wc.weak_hand_hold(s, plan, flags))
+    wh, _ = wc.clip_wrists(half)
+    path = lambda w: np.linalg.norm(np.diff(w[run, 0], axis=0), axis=-1).sum()   # noqa: E731
+    assert path(wf) < path(wh) < path(w0)
+    with pytest.raises(ValueError):
+        wc.weak_hand_hold(s, plan, flags, strength=0.)
+    with pytest.raises(ValueError):
+        wc.weak_hand_hold(s, plan, flags, source="rest")
+
+
+def test_final_hold_appends_still_frames():
+    s, plan = _sentence(n_words=3)
+    h = wc.final_hold(s, 5)
+    T = len(s.timestamps)
+    assert len(h.timestamps) == T + 5
+    for name, c in s.channels.items():
+        np.testing.assert_array_equal(h.channels[name].values[:T], c.values)
+        assert np.allclose(h.channels[name].values[T:], c.values[-1][None])
+    assert wc.final_hold(s, 0) is s
