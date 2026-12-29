@@ -1,0 +1,57 @@
+@page { size: Letter; margin: 0.45in 0.55in 0.35in 0.55in; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body {
+  font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-size: 12pt;
+  line-height: 1.28;
+  color: #111;
+  margin: 0;
+}
+h1 {
+  font-size: 26pt;
+  line-height: 1.1;
+  margin: 0 0 4pt 0;
+  padding: 8pt 12pt;
+  background: #12355b;
+  color: #fff;
+  border-radius: 6pt;
+}
+h1 + p { font-size: 15pt; margin: 4pt 0 6pt 0; }
+h2 {
+  font-size: 15.5pt;
+  margin: 6pt 0 2pt 0;
+  padding-bottom: 1pt;
+  border-bottom: 2pt solid #12355b;
+  color: #12355b;
+}
+p { margin: 2pt 0; }
+ul { margin: 2pt 0 2pt 0; padding-left: 18pt; }
+li { margin: 1pt 0; }
+strong { color: #000; }
+em { font-size: 11pt; color: #333; }
+.tabs {
+  display: flex;
+  margin-top: 8pt;
+  border-top: 1.5pt dashed #555;
+  height: 1.6in;
+}
+.tab {
+  flex: 1;
+  border-right: 1pt dashed #777;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.tab:last-child { border-right: none; }
+.tab span {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 9.5pt;
+  line-height: 1.15;
+  text-align: center;
+}
+.cut { font-size: 8.5pt; color: #555; text-align: center; margin: 2pt 0 0 0; }
+/* Side-by-side boxes to keep the flyer on one page (pandoc --section-divs gives each h2 a section). */
+#pay, #who-can-take-part { float: left; width: 48%; }
+#pay { margin-right: 4%; }
+#your-privacy { clear: both; }
