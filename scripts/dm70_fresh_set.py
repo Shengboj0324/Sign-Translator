@@ -1,28 +1,44 @@
 """Fresh held-out sentence sets from DailyMoth-70h (rule DRAFT, not declared: ``reports/dm70_fresh_set_rule.md``), and the FLEURS-ASL
 devtest unseen-signer stratum (report only). Text and metadata only: no instrument, no state, no extraction is read here.
 
+**Claim** these sets support: fresh text; fresh videos posted after every video the project's models trained on; a **seen host**;
+dev and test **disjoint by broadcast day**.
+
+**Days** (``split_days``): DailyMoth val and test clips are pooled (6,974 clips, 278 episodes). Each broadcast day (an episode's
+``Y.M.D``, whatever its suffix) goes to test when the first 8 hex digits of SHA-256(``SALT_DAYS`` | day) read below ``TEST_DAY_SHARE``
+of 2^32, else to dev. Dev and test therefore share no day, no episode and no clip.
+
 **Sets** (``build``; each stored write-once under ``OUT_PREFIX/inputs/``):
-- ``dm70-fresh-v1-test``: DailyMoth-70h ``test`` manifest rows, eligible (``eligible``), ordered by SHA-256(``dm70-fresh-v1|`` + clip),
-  at most ``k`` per source video, the first ``N_TEST``. ``k`` is the smallest value up to ``K_MAX`` that supplies ``N_TEST``
-  (``choose_k``), from the manifest alone; if none does, every eligible clip at ``K_MAX``.
-- ``dm70-fresh-v1-dev``: the same on ``val``, salt ``dm70-fresh-v1|dev``, at most ``N_DEV``. Never ``train``.
-- ``fleurs-devtest-fresh-v1`` (report only): FLEURS-ASL devtest clips whose text is in no G4 manifest record and in no excluded
-  source, ordered by SHA-256(``fleurs-devtest-fresh-v1|`` + example id), all of them.
+- ``dm70-fresh-v1-test`` (decision set): the test days' eligible clips (``eligible``), ordered by SHA-256(``SALT_TEST`` | clip), at most
+  ``k`` per episode, **exactly** ``N_TEST`` or the build fails. ``k`` is the smallest value up to ``K_MAX`` that supplies ``N_TEST``
+  from the eligible clips (``choose_k``), fixed before the quality filter. Clips refused by the hand-presence filter (``--refused``)
+  are skipped and replaced by the next in the same order at the same ``k``; refusals and replacements are recorded.
+- ``dm70-fresh-v1-dev`` (development pool only): the same on the dev days, salt ``SALT_DEV``, at most ``N_DEV``. A dev text that is
+  equal or near to any test-day eligible text is dropped from dev.
+- ``complete_sentence`` (report only): a flag on the drawn records, never a draw.
+- ``fleurs-devtest-fresh-v1`` (report only): FLEURS-ASL devtest clips whose text is in no G4 manifest record and not excluded by any
+  source except FLORES devtest (whose texts these are), ordered by SHA-256(``SALT_FLEURS`` | example id).
 
-**Exclusions** (``exclusions``): a text is dropped if its normalised form (``round20_lib.text_key``) equals, or is a near-duplicate of,
-any text of the pinned sources (``TEXT_SOURCES`` and ``READ_SETS``). Near-duplicate: within one token edit when both have at least 4
-tokens (``one_edit_keys``), or word 5-gram Jaccard >= 0.8 (``NearIndex``). The sources cover every How2Sign record (r10: D20, C20, the
-reserve, the 1,000 and the 300 without opening the reserve), the generator's YouTube text (r14b, r19), instrument v1's pretraining text
-(the UWB YouTube-ASL translations), all of OpenASL, ASL STEM Wiki's manifest, the G4 manifest, FLORES dev and devtest (DM70 only), the
-ASLLRP English pairs and every set an earlier declared read used. Texts are hashed to keys and never printed.
+**Exclusions** (``Matcher``): a caption is dropped when its normalised tokens (``round20_lib.text_key``) match any excluded text:
+``exact``; ``one-edit`` (both at least 4 tokens and within one token deletion each of a common sequence: ``one_edit_keys``);
+``jaccard`` (word 5-gram Jaccard >= 0.8); ``containment`` (caption >= 6 tokens and >= 0.8 of its 5-grams in one source text).
+Sources: ``TEXT_SOURCES`` (every How2Sign record via r10, r14b, r19, the UWB translations that pretrained v1, all of OpenASL, the STEM
+manifest, the G4 manifest, FLORES dev and devtest, the ASLLRP English pairs), ``PUBLIC_READ_SETS`` (every set an earlier declared read
+used, except the two below), **every DailyMoth train caption** (``dm70_train_texts``) and the **protected sets** C20 and the rater draw.
 
-**Video checks** (``video_checks``): each DM70 source video's posting date must be on or after ``DATE_FLOOR`` (every YouTube video
-the project trained on was uploaded on or before 2022-01-05), and a source id that is a YouTube id must be in no YouTube-ASL,
-YouTube-SL-25, OpenASL or project manifest list. The clip-name pattern that gives the source video and its date
-(``SOURCE_VIDEO_RE``, ``DATE_RE``) is fixed in the rule after the manifests are stored and **before** any set is built; until then
-``build`` refuses.
+**Protected sets** are never read as text by ``build``. ``protect`` (run once) stores per-token keyed hashes of their texts
+(HMAC-SHA-256 with a secret kept outside the repository; ``--secret-file``); ``build`` hashes each caption's tokens with the same secret
+and runs every test above on hashed tokens. Reports give counts by reason only. (r10 still holds every How2Sign record, those included,
+as every earlier read; it carries no set labels.)
 
-    python scripts/dm70_fresh_set.py build --store r2 [--upload]      # refuses while any pin reads PENDING
+**Video checks** (``video_checks``): every drawn episode is dated on or after ``DATE_FLOOR`` (all 2,922 YouTube videos the project
+trained on were uploaded on or before 2022-01-05). The YouTube-id check is **vacuous for DailyMoth**: its episode names are dates,
+never YouTube ids. Date disjointness is established only against the project's own training videos, not against the YouTube-ASL
+videos the project never downloaded (instrument v1's UWB pretraining); text exclusion covers their captions.
+
+    python scripts/dm70_fresh_set.py protect --store r2 --secret-file ~/.sign-translator-ops/dm70_protect.key [--upload]
+    python scripts/dm70_fresh_set.py build --store r2 --secret-file ... [--refused refused.json] [--upload]
+    python scripts/dm70_fresh_set.py measure-index --store r2 [--skip r10]      # memory of the plaintext index (dry, no set)
 """
 from __future__ import annotations
 
@@ -30,10 +46,12 @@ import argparse
 import collections
 import csv
 import hashlib
+import hmac
 import io
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,25 +62,27 @@ O = "acquisition/2026-10-17-v1/youtube-asl-v1"
 R20 = f"{O}/round20"
 OUT_PREFIX = f"{R20}/dm70-fresh-v1"
 DM70 = "acquisition/2026-10-17-v1/dailymoth-70h-v1"
-#: the DM70 MANIFEST.json, pinned after acquisition (scripts/acquire_dm70.py)
-DM70_MANIFEST = (f"{DM70}/MANIFEST.json", "3e5136e0a1c8712f69b7a3b9b1d8c4bb46bb75f7e2b38692205124e52a27608f")   # written 2026-12-29; 6,980 objects, verify 0 bad
-DM70_SPLIT_TSV = {s: f"{DM70}/manifests/dailymoth-70h/manifests/{s}.tsv" for s in ("test", "val")}   # as stored 2026-12-28
-#: Clip names (stored manifests, 2026-12-28): ``<7-digit global index>-<source video>.mp4``; the source video is the episode's
-#: posting date ``Y.M.D`` with an optional segment suffix (``_d``, ``_top``, ``_political``, ...), e.g. ``0000006-2022.6.14.mp4``.
-#: Every val/test name matches (val 2,789 / 278 videos, test 4,185 / 278 videos, the same 278 videos; dated 2022-02-01 to
-#: 2023-04-27); train holds those videos too (nothing trains on DM70).
-SOURCE_VIDEO_RE: str | None = r"^\d{7}-(?P<video>\d{4}\.\d{1,2}\.\d{1,2}(?:_[A-Za-z0-9]+)*)\.mp4$"
-DATE_RE: str | None = r"^(?P<y>\d{4})\.(?P<m>\d{1,2})\.(?P<d>\d{1,2})(?:_|$)"
+#: the DM70 MANIFEST.json (scripts/acquire_dm70.py), written 2026-12-29: 6,980 objects, verify 0 bad
+DM70_MANIFEST = (f"{DM70}/MANIFEST.json", "3e5136e0a1c8712f69b7a3b9b1d8c4bb46bb75f7e2b38692205124e52a27608f")
+_DM70_TSV = f"{DM70}/manifests/dailymoth-70h/manifests"
+DM70_SPLIT_TSV = {s: f"{_DM70_TSV}/{s}.tsv" for s in ("test", "val")}
+#: DailyMoth captions outside val/test (exclusion source): train.tsv; manifest.tsv and srt_data.tsv minus the val/test captions
+DM70_TRAIN_TSV = {s: f"{_DM70_TSV}/{s}.tsv" for s in ("train", "manifest", "srt_data")}
+#: Clip names: ``<7-digit global index>-<episode>.mp4``; the episode is the posting date ``Y.M.D`` with an optional suffix (``_d``, ...)
+SOURCE_VIDEO_RE = r"^\d{7}-(?P<video>\d{4}\.\d{1,2}\.\d{1,2}(?:_[A-Za-z0-9]+)*)\.mp4$"
+DATE_RE = r"^(?P<y>\d{4})\.(?P<m>\d{1,2})\.(?P<d>\d{1,2})(?:_|$)"
 
+SALT_DAYS, TEST_DAY_SHARE = "dm70-fresh-v1|days", 0.8
 SALT_TEST, SALT_DEV, SALT_FLEURS = "dm70-fresh-v1", "dm70-fresh-v1|dev", "fleurs-devtest-fresh-v1"
 N_TEST, N_DEV, K_MAX = 2000, 1000, 20
 MIN_TOKENS, MAX_TOKENS = 3, 40
 MIN_SECONDS, MAX_SECONDS = 1.0, 20.0
 NEAR_MIN_TOKENS, JACCARD, SHINGLE = 4, 0.8, 5
+CONTAIN, CONTAIN_MIN_TOKENS = 0.8, 6
 DATE_FLOOR = "20220201"
-QUALITY_MIN_HAND_PRESENCE = 0.5       # applied after extraction, before any read (``draw(..., refused=...)``)
+QUALITY_MIN_HAND_PRESENCE = 0.5       # the extraction filter behind ``--refused`` (applied outside this script, before any read)
 
-#: name -> ((key, sha256), format). Formats: json (every text-like value, any depth), csv-sentence, tsv-openasl, json-uwb, json-fleurs.
+#: name -> ((key, sha256), format)
 TEXT_SOURCES = {
     "r10": ((f"{O}/round10-mixed-v1/manifest.json", "ccfd10b8961e95523ac7938c84261c89f22c8ae786af961908fbeba21fa5647a"), "json"),
     "r14b": ((f"{O}/round14b-mixed-v1/manifest.json", "710a3941dce4abf099a336705203a719f441c8cac5847b0e59ed7679d515eb7d"), "json"),
@@ -82,12 +102,9 @@ TEXT_SOURCES = {
     "asllrp-english": (("acquisition/2026-10-17-v1/derived/asllrp-dai2-v1/english-gloss-v1/pairs.json",
                         "91c9f83f8b43252c488181682a7ad4b54a0c5721dbe08194e6ad56c8595390ce"), "json"),
 }
-#: every sentence set an earlier declared read used (texts; the same pins those reads hold). C20 and the rater draw are opened for
-#: their texts only, hashed to keys, never printed.
-READ_SETS = {
+#: every set an earlier declared read used, read as text (the same pins those reads hold)
+PUBLIC_READ_SETS = {
     "d20": (f"{R20}/d20.json", "d311703b748821822f65f8e65c5e6bd81422d5e16231171f0ab1ea54e185dabe"),
-    "c20": (f"{R20}/c20.json", "24ac16f220139365af2bc7a62e7555ab88d13e9adb9b0a5f078c8b4107f72956"),
-    "rater-draw": (f"{R20}/rater-read-1/w14b-n16-predicted/index.json", "1fec2287838e34392b9c11ff821b1ccc76ac55f70c9b7e86fa75a4f97af34d06"),
     "stacked-set": (f"{R20}/stacked-read/inputs/fresh-set.json", "ffc1449c139b01f176669b791df353e81302ad9a86c601e2145c151d92c8a6c2"),
     "modality-set": (f"{R20}/modality-read/inputs/fresh-set.json", "e1d6c3a85f8e8410d7644d7ff10b3eadd86dada05b936e22ce959565c96e3bf0"),
     "timed-natural": (f"{R20}/timed-vocab-read/inputs/fresh-set.json", "790dc77ddc9eb8c08124e4aa32d7278bbf7248f6e1193ac6c14c2a6aa349ceca"),
@@ -102,20 +119,28 @@ READ_SETS = {
     "lexical-miss": (f"{R20}/lexical-miss-read/inputs/fresh-set.json", "91267fa2d743ecf56fc61734c7f94efe21484bd489230163ec0471d1244ec3f3"),
     "lexical-miss-confirm": (f"{R20}/lexical-miss-confirm/inputs/fresh-set.json", "f0b43dabe8a27073a27c80e55d7082d12752011c66e7806266e892efb5300d31"),
 }
-#: video-id lists (DM70 source ids that look like YouTube ids must be in none of them)
+#: protected sets: their text is read only by ``protect``, which stores per-token keyed hashes; ``build`` reads only those copies
+PROTECTED_SETS = {
+    "c20": (f"{R20}/c20.json", "24ac16f220139365af2bc7a62e7555ab88d13e9adb9b0a5f078c8b4107f72956"),
+    "rater-draw": (f"{R20}/rater-read-1/w14b-n16-predicted/index.json", "1fec2287838e34392b9c11ff821b1ccc76ac55f70c9b7e86fa75a4f97af34d06"),
+}
+#: the hashed copies, pinned once ``protect`` has stored them
+PROTECTED_COPIES = {name: (f"{OUT_PREFIX}/protected/{name}.json", PENDING) for name in PROTECTED_SETS}
+#: video-id lists (the YouTube-id check, vacuous for DailyMoth's date-named episodes, kept as a guard)
 VIDEO_SOURCES = {
     "youtube-asl": (f"{O}/youtube_asl_video_ids.txt", "ca5622737279afc33b1f9ddfa585b5e8bd284f1be458c461e10887b03e519191"),
     "youtube-sl-25": ("acquisition/2026-10-30-v1/youtube-sl-25/youtube-sl-25-metadata.csv", "79e8d2c35b0d3ed31b7e3c32348a1ce64513ca0ef217d7c1cbbd6b14410e7f08"),
     "openasl": TEXT_SOURCES["openasl"][0], "r10": TEXT_SOURCES["r10"][0], "r14b": TEXT_SOURCES["r14b"][0], "r19": TEXT_SOURCES["r19"][0],
 }
 FLEURS_META = ("acquisition/2026-10-17-v1/fleurs-asl-v1/metadata.json", "d9eeeffacf24e6c20ad1f01629a70225158ef5a67df17348bc49d667eedda1c6")
-FLEURS_EXPECTED = {"texts": 332, "clips": 448}          # counted 2026-12-28 against the G4 manifest only (reports/research/fresh_eval_set_plan.md)
+FLEURS_EXPECTED = {"texts": 332, "clips": 448}          # counted 2026-12-28 against the G4 manifest only
 TEXT_FIELDS = ("text", "translation", "english", "sentence", "eng", "raw-text", "caption")
 YOUTUBE_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 _REFUSED_WORDS = ("reserve", "how2sign_test", "how2sign_realigned_test", "test_rgb", "test_raw", "/c00")
+KEY_ID_LABEL = b"dm70-fresh-v1|key-id"
 
 
-# ---- text --------------------------------------------------------------------------------------------------------------------------
+# ---- text and near-duplicates -----------------------------------------------------------------------------------------------------
 
 def text_key(text) -> str:
     from round20_lib import text_key as tk
@@ -152,7 +177,9 @@ def source_texts(raw: bytes, fmt: str) -> set:
 
 
 def one_edit_keys(tokens: tuple) -> set:
-    """Deletion neighbourhood: two token sequences within one substitution, insertion or deletion share a key."""
+    """The sequence and its single-token deletions. Two sequences share a key when each is within one token deletion of a common
+    sequence: one substitution, one insertion or deletion, an adjacent transposition, or a one-token shift at the two ends (for
+    example ``x a b c`` and ``a b c y``). That is wider than one Levenshtein edit, by design (exclusion errs wide)."""
     return {tokens} | {tokens[:i] + tokens[i + 1:] for i in range(len(tokens))}
 
 
@@ -161,65 +188,105 @@ def shingles(tokens: tuple, n: int = SHINGLE) -> set:
 
 
 class NearIndex:
-    """Exact keys, one-edit keys (both texts >= ``NEAR_MIN_TOKENS`` tokens) and 5-gram Jaccard >= ``JACCARD``."""
+    """Exact, one-edit, 5-gram Jaccard and 5-gram containment over token tuples (plain words or keyed hashes alike)."""
 
-    def __init__(self, keys) -> None:
+    def __init__(self, items=()) -> None:
         self.exact, self.edit, self.post, self.sh = set(), set(), collections.defaultdict(list), []
-        for k in keys:
-            self.add(k)
+        for t in items:
+            self.add(t)
 
-    def add(self, key: str) -> None:
-        self.exact.add(key)
-        t = tuple(key.split())
-        if len(t) >= NEAR_MIN_TOKENS:
-            self.edit |= one_edit_keys(t)
-        s = shingles(t)
+    def add(self, tokens: tuple) -> None:
+        tokens = tuple(tokens)
+        self.exact.add(tokens)
+        if len(tokens) >= NEAR_MIN_TOKENS:
+            self.edit |= one_edit_keys(tokens)
+        s = shingles(tokens)
         if s:
             i = len(self.sh)
             self.sh.append(s)
             for g in s:
                 self.post[g].append(i)
 
-    def match(self, key: str) -> str | None:
-        """'exact', 'one-edit', 'jaccard' or None."""
-        if key in self.exact:
+    def match(self, tokens: tuple) -> str | None:
+        """'exact', 'one-edit', 'jaccard', 'containment' or None."""
+        tokens = tuple(tokens)
+        if tokens in self.exact:
             return "exact"
-        t = tuple(key.split())
-        if len(t) >= NEAR_MIN_TOKENS and one_edit_keys(t) & self.edit:
+        if len(tokens) >= NEAR_MIN_TOKENS and one_edit_keys(tokens) & self.edit:
             return "one-edit"
-        s = shingles(t)
-        if s:
-            hits = collections.Counter(i for g in s for i in self.post.get(g, ()))
-            for i, inter in hits.items():
-                if inter / len(s | self.sh[i]) >= JACCARD:
-                    return "jaccard"
+        s = shingles(tokens)
+        if not s:
+            return None
+        hits = collections.Counter(i for g in s for i in self.post.get(g, ()))
+        contained = False
+        for i, inter in hits.items():
+            if inter / len(s | self.sh[i]) >= JACCARD:
+                return "jaccard"
+            if len(tokens) >= CONTAIN_MIN_TOKENS and inter / len(s) >= CONTAIN:
+                contained = True
+        return "containment" if contained else None
+
+
+def keyed_tokens(tokens, secret: bytes) -> tuple:
+    return tuple(hmac.new(secret, t.encode(), hashlib.sha256).hexdigest()[:16] for t in tokens)
+
+
+def key_id(secret: bytes) -> str:
+    return hmac.new(secret, KEY_ID_LABEL, hashlib.sha256).hexdigest()[:16]
+
+
+class Matcher:
+    """Plain index over public texts plus an index over the protected sets' keyed-hash tokens. ``match(key)`` -> reason or None."""
+
+    def __init__(self, plain: NearIndex, protected: NearIndex | None = None, secret: bytes | None = None) -> None:
+        if (protected is None) != (secret is None):
+            raise ValueError("a protected index needs its secret")
+        self.plain, self.protected, self.secret = plain, protected, secret
+
+    def match(self, key: str) -> str | None:
+        t = tuple(key.split())
+        why = self.plain.match(t)
+        if why:
+            return why
+        if self.protected is not None:
+            why = self.protected.match(keyed_tokens(t, self.secret))
+            if why:
+                return f"protected-{why}"
         return None
 
 
 # ---- the store ---------------------------------------------------------------------------------------------------------------------
 
-def allowed_read(key: str) -> bool:
+def _pin_keys() -> set:
+    return ({p[0] for p, _ in TEXT_SOURCES.values()} | {p[0] for p in PUBLIC_READ_SETS.values()} | {p[0] for p in VIDEO_SOURCES.values()}
+            | {FLEURS_META[0], DM70_MANIFEST[0]} | set(DM70_SPLIT_TSV.values()) | set(DM70_TRAIN_TSV.values()))
+
+
+def allowed_read(key: str, mode: str = "build") -> bool:
+    """``build``: the public pins, the DM70 manifests, the hashed copies and this prefix; never a protected set's text, a clip, a
+    state, a draw, a cache or a verdict. ``protect``: only the protected sets' pins."""
+    if mode == "protect":
+        return key in {p[0] for p in PROTECTED_SETS.values()}
+    if key in {p[0] for p in PROTECTED_SETS.values()}:
+        return False
     if any(w in key.lower() for w in _REFUSED_WORDS):
         return False
-    pins = {p[0] for p, _ in TEXT_SOURCES.values()} | {p[0] for p in READ_SETS.values()} | {p[0] for p in VIDEO_SOURCES.values()}
-    return key in pins or key == FLEURS_META[0] or key.startswith(f"{DM70}/manifests/") or key == DM70_MANIFEST[0] \
-        or key.startswith(f"{OUT_PREFIX}/")
+    return key in _pin_keys() or key.startswith(f"{OUT_PREFIX}/")
 
 
 class GuardedStore:
-    """Reads only the pins, the DM70 manifests and this prefix (never a clip, state, draw, cache or verdict); writes write-once
-    under ``OUT_PREFIX`` only."""
+    """Reads by ``allowed_read`` for its mode; writes write-once under ``OUT_PREFIX`` only."""
 
-    def __init__(self, store) -> None:
-        self._s = store
+    def __init__(self, store, mode: str = "build") -> None:
+        self._s, self.mode = store, mode
 
     def get(self, key: str) -> bytes:
-        if not allowed_read(key):
-            raise SystemExit(f"{key}: not readable by the fresh-set builder")
+        if not allowed_read(key, self.mode):
+            raise SystemExit(f"{key}: not readable by the fresh-set builder ({self.mode})")
         return self._s.get(key)
 
     def exists(self, key: str) -> bool:
-        return allowed_read(key) and self._s.exists(key)
+        return (allowed_read(key, self.mode) or key.startswith(f"{OUT_PREFIX}/")) and self._s.exists(key)
 
     def put(self, key: str, payload: bytes) -> str:
         if not key.startswith(f"{OUT_PREFIX}/"):
@@ -241,18 +308,87 @@ def pinned(store, pin: tuple[str, str]) -> bytes:
     return raw
 
 
-def exclusions(store, *, flores: bool = True) -> dict[str, set]:
-    """{source: normalised texts}. Each source must yield at least one text."""
+def read_secret(path: str | Path) -> bytes:
+    p = Path(path).expanduser().resolve()
+    if ROOT.resolve() in p.parents:
+        raise SystemExit("the protect secret must be kept outside the repository")
+    secret = p.read_bytes().strip()
+    if len(secret) < 32:
+        raise SystemExit("the protect secret is shorter than 32 bytes")
+    return secret
+
+
+# ---- protected sets ----------------------------------------------------------------------------------------------------------------
+
+def protect(store, secret: bytes, upload: bool = False, log=print) -> dict:
+    """Per-token keyed hashes of the protected sets' normalised texts, sorted (no order, no other field). Prints counts only."""
+    out = {}
+    for name, pin in PROTECTED_SETS.items():
+        texts = json_texts(pinned(store, pin))
+        if not texts:
+            raise SystemExit(f"protected set {name} has no text")
+        hashed = sorted(list(keyed_tokens(t.split(), secret)) for t in texts)
+        body = json.dumps(dict(kind="protected-keyed-tokens", set=name, source_sha256=pin[1], key_id=key_id(secret), texts=hashed),
+                          sort_keys=True).encode()
+        out[name] = body
+        log(f"{name}: {len(hashed)} texts, sha256 {hashlib.sha256(body).hexdigest()}")
+        if upload:
+            store.put(PROTECTED_COPIES[name][0], body)
+    return out
+
+
+def protected_index(store, secret: bytes) -> tuple[NearIndex, dict]:
+    idx, counts = NearIndex(), {}
+    for name, pin in PROTECTED_COPIES.items():
+        body = json.loads(pinned(store, pin))
+        if body.get("key_id") != key_id(secret) or body.get("source_sha256") != PROTECTED_SETS[name][1]:
+            raise SystemExit(f"{name}: hashed copy made with another secret or source")
+        if not body["texts"]:
+            raise SystemExit(f"protected set {name} has no text")
+        for t in body["texts"]:
+            idx.add(tuple(t))
+        counts[name] = len(body["texts"])
+    return idx, counts
+
+
+# ---- public exclusions ---------------------------------------------------------------------------------------------------------------
+
+def exclusions(store, skip=()) -> dict[str, set]:
+    """{source: normalised texts} of ``TEXT_SOURCES`` and ``PUBLIC_READ_SETS``. Each source must yield at least one text."""
     out = {}
     for name, (pin, fmt) in TEXT_SOURCES.items():
-        if not flores and name.startswith("flores"):
-            continue
-        out[name] = source_texts(pinned(store, pin), fmt)
-    for name, pin in READ_SETS.items():
-        out[name] = json_texts(pinned(store, pin))
-    empty = [k for k, v in out.items() if not v]
+        if name not in skip:
+            out[name] = source_texts(pinned(store, pin), fmt)
+    for name, pin in PUBLIC_READ_SETS.items():
+        if name not in skip:
+            out[name] = json_texts(pinned(store, pin))
+    empty = sorted(k for k, v in out.items() if not v)
     if empty:
         raise SystemExit(f"exclusion sources with no text: {empty}")
+    return out
+
+
+def tsv_rows(raw: bytes, columns: int) -> list[list[str]]:
+    rows = [r for r in csv.reader(io.StringIO(raw.decode("utf-8")), delimiter="\t", quoting=csv.QUOTE_NONE) if r]
+    if rows and rows[0][0] == "video_name":
+        rows = rows[1:]
+    if any(len(r) != columns for r in rows):
+        raise SystemExit(f"a DailyMoth TSV row without {columns} columns")
+    return rows
+
+
+def dm70_train_texts(raws: dict[str, bytes], eval_rows: list[dict]) -> set:
+    """Every DailyMoth caption outside val/test: train.tsv's; manifest.tsv's of clips not in val/test; srt_data.tsv's minus one
+    occurrence per val/test caption (a multiset difference: a caption also said elsewhere stays excluded)."""
+    eval_clips = {r["clip"] for r in eval_rows}
+    out = {text_key(r[2]) for r in tsv_rows(raws["train"], 3)}
+    out |= {text_key(r[2]) for r in tsv_rows(raws["manifest"], 3) if r[0] not in eval_clips}
+    srt = collections.Counter(text_key(r[3]) for r in tsv_rows(raws["srt_data"], 4))
+    srt.subtract(collections.Counter(text_key(r["text"]) for r in eval_rows))
+    out |= {k for k, c in srt.items() if c > 0}
+    out.discard("")
+    if not out:
+        raise SystemExit("no DailyMoth train caption")
     return out
 
 
@@ -271,13 +407,10 @@ def video_id_sets(store) -> dict[str, set]:
     return out
 
 
-# ---- DM70 rows, eligibility, draw -----------------------------------------------------------------------------------------------
+# ---- DM70 rows, days, eligibility, draw ---------------------------------------------------------------------------------------------
 
-def dm70_rows(raw: bytes, split: str, source_re: str | None = SOURCE_VIDEO_RE) -> list[dict]:
-    """Split TSV rows -> [{clip, video, text, seconds, split}] in manifest order. The stored split files have no header and three
-    columns (``video_name``, ``duration``, ``caption``); a ``video_name`` header line, if present, is skipped."""
-    if source_re is None:
-        raise SystemExit("SOURCE_VIDEO_RE is PENDING: the rule fixes the clip-name pattern before any build")
+def dm70_rows(raw: bytes, split: str, source_re: str = SOURCE_VIDEO_RE) -> list[dict]:
+    """Split TSV rows -> [{clip, video, day, text, seconds, split}] in manifest order (no header; ``video_name, duration, caption``)."""
     from acquire_dm70 import split_rows
     pat = re.compile(source_re)
     out = []
@@ -285,12 +418,35 @@ def dm70_rows(raw: bytes, split: str, source_re: str | None = SOURCE_VIDEO_RE) -
         m = pat.match(r["video_name"])
         if not m:
             raise SystemExit(f"clip name {r['video_name']!r} does not match SOURCE_VIDEO_RE")
-        out.append(dict(clip=r["video_name"], video=m.group("video"), text=r["caption"], seconds=float(r["duration"]), split=split))
+        video = m.group("video")
+        out.append(dict(clip=r["video_name"], video=video, day=video_date(video), text=r["caption"], seconds=float(r["duration"]),
+                        split=split))
     return out
 
 
-def eligible(rows: list[dict], index: NearIndex) -> tuple[list[dict], dict]:
-    """Non-empty; first of each normalised text; not excluded (exact or near); 3-40 tokens; 1-20 s. Counts per reason."""
+def video_date(video: str, date_re: str = DATE_RE) -> str:
+    """YYYYMMDD from an episode name (groups ``y``, ``m``, ``d``)."""
+    m = re.search(date_re, video)
+    if not m:
+        raise SystemExit(f"no posting date in episode {video!r}")
+    return f"{int(m.group('y')):04d}{int(m.group('m')):02d}{int(m.group('d')):02d}"
+
+
+def day_side(day: str, salt: str = SALT_DAYS, share: float = TEST_DAY_SHARE) -> str:
+    h = int(hashlib.sha256(f"{salt}|{day}".encode()).hexdigest()[:8], 16)
+    return "test" if h < share * 2 ** 32 else "dev"
+
+
+def split_days(rows: list[dict]) -> dict[str, list[dict]]:
+    out = {"test": [], "dev": []}
+    for r in rows:
+        out[day_side(r["day"])].append(r)
+    return out
+
+
+def eligible(rows: list[dict], matcher: Matcher, also: NearIndex | None = None, also_reason: str = "in_test_pool") -> tuple[list, dict]:
+    """Non-empty; first of each normalised text; not excluded (``matcher``; and not equal or near to ``also``, the test pool, for dev);
+    3-40 tokens; 1-20 s. Counts per reason."""
     counts = collections.Counter(rows=len(rows))
     seen, kept = set(), []
     for r in rows:
@@ -302,9 +458,12 @@ def eligible(rows: list[dict], index: NearIndex) -> tuple[list[dict], dict]:
             counts["repeated"] += 1
             continue
         seen.add(k)
-        why = index.match(k)
+        why = matcher.match(k)
         if why:
             counts[f"excluded_{why}"] += 1
+            continue
+        if also is not None and also.match(tuple(k.split())):
+            counts[also_reason] += 1
             continue
         n = len(k.split())
         if not MIN_TOKENS <= n <= MAX_TOKENS:
@@ -322,54 +481,46 @@ def order(rows: list[dict], salt: str, field: str = "clip") -> list[dict]:
     return sorted(rows, key=lambda r: hashlib.sha256(f"{salt}|{r[field]}".encode()).hexdigest())
 
 
-def draw(rows: list[dict], n: int, k: int, salt: str, refused: frozenset = frozenset()) -> list[dict]:
-    """The first ``n`` in hashed order with at most ``k`` per video; ``refused`` clips (failed the quality filter) are skipped and
-    replaced by the next in order."""
-    per, out = collections.Counter(), []
+def draw(rows: list[dict], n: int, k: int, salt: str, refused: frozenset = frozenset()) -> tuple[list[dict], dict]:
+    """The first ``n`` in hashed order with at most ``k`` per episode; a ``refused`` clip is skipped (it does not use the episode's
+    cap) and the next in order takes its place. Returns (records, {refused_skipped, refused_in_pool})."""
+    per, out, skipped = collections.Counter(), [], 0
     for r in order(rows, salt):
-        if r["clip"] in refused or per[r["video"]] >= k:
+        if per[r["video"]] >= k:
+            continue
+        if r["clip"] in refused:
+            skipped += 1
             continue
         per[r["video"]] += 1
         out.append(r)
         if len(out) == n:
             break
-    return out
+    return out, dict(refused_skipped=skipped, refused_in_pool=len(refused & {r["clip"] for r in rows}))
 
 
-def choose_k(rows: list[dict], n: int, k_max: int = K_MAX) -> int:
-    """The smallest k <= k_max whose cap supplies n (from per-video counts alone); else k_max."""
+def choose_k(rows: list[dict], n: int, k_max: int = K_MAX) -> tuple[int, bool]:
+    """(the smallest k <= k_max whose cap supplies n from per-episode counts, fallback): fallback is True when none does (k_max)."""
     per = collections.Counter(r["video"] for r in rows)
     for k in range(1, k_max + 1):
         if sum(min(c, k) for c in per.values()) >= n:
-            return k
-    return k_max
+            return k, False
+    return k_max, True
 
 
-def video_date(video: str, date_re: str | None = DATE_RE) -> str:
-    """YYYYMMDD from a source video name: groups ``y``, ``m``, ``d`` (or one ``date`` group already in that form)."""
-    if date_re is None:
-        raise SystemExit("DATE_RE is PENDING: the rule fixes how a source video's posting date is read")
-    m = re.search(date_re, video)
-    if not m:
-        raise SystemExit(f"no posting date in source video {video!r}")
-    g = m.groupdict()
-    if g.get("y"):
-        return f"{int(g['y']):04d}{int(g['m']):02d}{int(g['d']):02d}"
-    return g["date"]
-
-
-def video_checks(chosen: list[dict], id_sets: dict[str, set], date_re: str | None = DATE_RE) -> dict:
-    """Refuses a drawn clip whose source video predates ``DATE_FLOOR`` or is a YouTube id in any listed source."""
-    early = sorted({r["video"] for r in chosen if video_date(r["video"], date_re) < DATE_FLOOR})
+def video_checks(chosen: list[dict], id_sets: dict[str, set]) -> dict:
+    """Every drawn episode dated on or after ``DATE_FLOOR``; an episode named like a YouTube id in no listed source (vacuous for
+    DailyMoth: its episodes are named by date)."""
+    early = sorted({r["video"] for r in chosen if video_date(r["video"]) < DATE_FLOOR})
     hits = {name: sorted({r["video"] for r in chosen if YOUTUBE_ID.match(r["video"]) and r["video"] in ids}) for name, ids in id_sets.items()}
-    out = dict(videos=len({r["video"] for r in chosen}), before_floor=len(early), youtube_id_hits={k: len(v) for k, v in hits.items()})
+    out = dict(videos=len({r["video"] for r in chosen}), days=len({r["day"] for r in chosen}), before_floor=len(early),
+               youtube_id_check="vacuous: episodes are named by date", youtube_id_hits={k: len(v) for k, v in hits.items()})
     if early or any(hits.values()):
         raise SystemExit(f"video check failed: {out}")
     return out
 
 
-#: complete-sentence caption (report-only stratum): an optional opening quote or bracket, then a capital or digit; a final . ! or ?,
-#: optionally followed by a closing quote or bracket. Measured on the stored captions: 642 of 4,185 test, 450 of 2,789 val.
+# ---- the complete-sentence flag ------------------------------------------------------------------------------------------------------
+
 COMPLETE_SENTENCE = (re.compile(r"^[\"\u201c\u2018'(]?[A-Z0-9]"), re.compile(r"[.!?][\"\u201d\u2019')]?$"))
 
 
@@ -379,8 +530,7 @@ def complete_sentence(text: str) -> bool:
 
 
 def mark_complete(chosen: list[dict]) -> tuple[list[dict], dict]:
-    """Flags each drawn record ``complete_sentence`` (the report-only stratum is the flagged subset of the drawn set; it is not
-    drawn separately and changes no draw)."""
+    """Flags each drawn record ``complete_sentence`` (the report-only stratum is the flagged subset; it changes no draw)."""
     out = [dict(r, complete_sentence=complete_sentence(r["text"])) for r in chosen]
     n = sum(r["complete_sentence"] for r in out)
     return out, dict(complete_sentence=n, complete_sentence_videos=len({r["video"] for r in out if r["complete_sentence"]}))
@@ -388,9 +538,9 @@ def mark_complete(chosen: list[dict]) -> tuple[list[dict], dict]:
 
 # ---- FLEURS-ASL devtest stratum (report only) ---------------------------------------------------------------------------------------
 
-def fleurs_stratum(meta: list[dict], index: NearIndex, g4_texts: set) -> tuple[list[dict], dict]:
-    """FLEURS-ASL devtest clips whose text is not a G4 text and not excluded by ``index`` (which must not hold FLORES devtest, whose
-    texts these are). All of them, in hashed order."""
+def fleurs_stratum(meta: list[dict], matcher: Matcher, g4_texts: set) -> tuple[list[dict], dict]:
+    """FLEURS-ASL devtest clips whose text is not a G4 text and not matched by ``matcher`` (built without FLORES devtest, whose texts
+    these are). All of them, in hashed order."""
     counts = collections.Counter()
     kept = []
     for r in meta:
@@ -401,8 +551,9 @@ def fleurs_stratum(meta: list[dict], index: NearIndex, g4_texts: set) -> tuple[l
         if k in g4_texts:
             counts["g4_read"] += 1
             continue
-        if index.match(k):
-            counts["excluded"] += 1
+        why = matcher.match(k)
+        if why:
+            counts[f"excluded_{why}"] += 1
             continue
         kept.append(dict(id=r["example_id"], text=r["eng"], key=k, signer=r["signer"], document=r["document_id"], video=r["video_name"],
                          start=r["start_time_sec"], end=r["end_time_sec"], fs_terms=len(r["fs_terms"])))
@@ -417,55 +568,122 @@ def set_bytes(payload: dict) -> bytes:
     return json.dumps(payload, indent=1, sort_keys=True, ensure_ascii=False).encode()
 
 
-def payload(name: str, chosen: list[dict], counts: dict, k: int | None, extra: dict) -> dict:
-    return dict(kind="sentence-set", set=name, source=extra.pop("source"), licence=extra.pop("licence"), counts=counts, per_video_cap=k,
-                sentences=len(chosen), videos=len({r.get("video") for r in chosen}),
+def code_identity() -> dict:
+    try:
+        commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+        dirty = bool(subprocess.run(["git", "status", "--porcelain", "--", "scripts/dm70_fresh_set.py", "scripts/acquire_dm70.py"], cwd=ROOT,
+                                    capture_output=True, text=True, check=True).stdout.strip())
+    except (OSError, subprocess.CalledProcessError):
+        commit, dirty = "unknown (no git checkout: see code_sha256)", None
+    return dict(code_commit=commit, code_dirty=dirty,
+                code_sha256={f: hashlib.sha256((ROOT / f).read_bytes()).hexdigest() for f in ("scripts/dm70_fresh_set.py", "scripts/acquire_dm70.py")})
+
+
+def payload(name: str, chosen: list[dict], counts: dict, extra: dict) -> dict:
+    return dict(kind="sentence-set", set=name, counts=counts, sentences=len(chosen), videos=len({r.get("video") for r in chosen}),
                 records=[{f: r[f] for f in r if f != "key"} for r in chosen], **extra)
 
 
-def build(store, upload: bool = False, log=print) -> dict:
-    """Both DM70 sets and the FLEURS stratum, from pinned inputs. Prints counts only."""
+def build(store, secret: bytes, refused: frozenset = frozenset(), upload: bool = False, log=print) -> dict:
+    """Both DM70 sets and the FLEURS stratum from pinned inputs. Prints counts only. Fails unless the test set holds exactly N_TEST."""
     m = json.loads(pinned(store, DM70_MANIFEST))
     shas = {o["key"]: o["sha256"] for o in m["objects"]}
+    rows = [r for s in ("val", "test") for r in dm70_rows(pinned(store, (DM70_SPLIT_TSV[s], shas[DM70_SPLIT_TSV[s]])), s)]
+    train = dm70_train_texts({s: pinned(store, (k, shas[k])) for s, k in DM70_TRAIN_TSV.items()}, rows)
     texts = exclusions(store)
-    index = NearIndex(set().union(*texts.values()))
+    texts["dm70-train"] = train
+    prot, prot_counts = protected_index(store, secret)
+    # One plain index (memory: about 4.5 GB without r10, measured 2026-12-29): first without FLORES devtest for the FLEURS stratum
+    # (whose texts those are), then FLORES devtest is added for DailyMoth.
+    plain = NearIndex(tuple(t.split()) for name, v in texts.items() if name != "flores-devtest" for t in v)
+    fl, fc = fleurs_stratum(json.loads(pinned(store, FLEURS_META)), Matcher(plain, prot, secret), texts["g4"])
+    for t in texts["flores-devtest"]:
+        plain.add(tuple(t.split()))
+    matcher = Matcher(plain, prot, secret)
     ids = video_id_sets(store)
+    days = split_days(rows)
+    if {r["day"] for r in days["test"]} & {r["day"] for r in days["dev"]}:
+        raise SystemExit("a day on both sides")                       # cannot happen: day_side is a function of the day
+    test_rows, test_counts = eligible(days["test"], matcher)
+    test_pool = NearIndex(tuple(r["key"].split()) for r in test_rows)
+    dev_rows, dev_counts = eligible(days["dev"], matcher, also=test_pool)
+    common = dict(source="DailyMoth-70h unblurred clips (Meta SSVP-SLT), val and test pooled, split by broadcast day",
+                  licence="CC BY-NC 4.0; evaluation only", seen_signer=True, day_salt=SALT_DAYS, test_day_share=TEST_DAY_SHARE,
+                  claim="fresh text; fresh videos posted after every current training video; seen host; dev and test day-disjoint",
+                  quality_filter=dict(min_hand_presence=QUALITY_MIN_HAND_PRESENCE, refused=len(refused)),
+                  exclusion_sources={k: len(v) for k, v in texts.items()}, protected_sets=prot_counts,
+                  pins=dict(dm70_manifest=DM70_MANIFEST[1], text={k: p[1] for k, (p, _) in TEXT_SOURCES.items()},
+                            read_sets={k: p[1] for k, p in PUBLIC_READ_SETS.items()},
+                            protected_copies={k: p[1] for k, p in PROTECTED_COPIES.items()}),
+                  strata=dict(natural="every record (decision set)", complete_sentence="records with complete_sentence true: report only"),
+                  **code_identity())
     out = {}
-    for split, salt, n, name in (("test", SALT_TEST, N_TEST, "dm70-fresh-v1-test"), ("val", SALT_DEV, N_DEV, "dm70-fresh-v1-dev")):
-        raw = pinned(store, (DM70_SPLIT_TSV[split], shas[DM70_SPLIT_TSV[split]]))
-        rows, counts = eligible(dm70_rows(raw, split), index)
-        k = choose_k(rows, n)
-        chosen = draw(rows, n, k, salt)
-        vc = video_checks(chosen, ids)
-        chosen, cs = mark_complete(chosen)
-        vc = dict(vc, **cs)
-        out[name] = set_bytes(payload(name, chosen, dict(counts, **vc), k, dict(
-            source="DailyMoth-70h unblurred clips (Meta SSVP-SLT)", licence="CC BY-NC 4.0; evaluation only", salt=salt,
-            seen_signer=True, strata=dict(natural="every record (decision set)",
-                                          complete_sentence="records with complete_sentence true: report only"),
-            development_only=(split == "val"), pins=dict(dm70_manifest=DM70_MANIFEST[1], text={k2: p[1] for k2, (p, _) in TEXT_SOURCES.items()},
-                                        read_sets={k2: p[1] for k2, p in READ_SETS.items()}))))
-    fl_index = NearIndex(set().union(*(v for k2, v in texts.items() if k2 != "flores-devtest")))
-    fl, fc = fleurs_stratum(json.loads(pinned(store, FLEURS_META)), fl_index, texts["g4"])
-    out["fleurs-devtest-fresh-v1"] = set_bytes(payload("fleurs-devtest-fresh-v1", fl, fc, None, dict(
+    k, fallback = choose_k(test_rows, N_TEST)
+    chosen, rstats = draw(test_rows, N_TEST, k, SALT_TEST, refused)
+    if len(chosen) != N_TEST:
+        raise SystemExit(f"test shortfall: {len(chosen)} of {N_TEST} at k={k} (fallback {fallback}, {rstats})")
+    chosen, cs = mark_complete(chosen)
+    out["dm70-fresh-v1-test"] = payload("dm70-fresh-v1-test", chosen, dict(test_counts, **video_checks(chosen, ids), **cs, **rstats),
+                                        dict(common, salt=SALT_TEST, per_video_cap=k, k_fallback=fallback, development_only=False,
+                                             days=sorted({r["day"] for r in days["test"]})))
+    kd, fallback_d = choose_k(dev_rows, N_DEV)
+    dchosen, dstats = draw(dev_rows, N_DEV, kd, SALT_DEV, refused)
+    dchosen, dcs = mark_complete(dchosen)
+    out["dm70-fresh-v1-dev"] = payload("dm70-fresh-v1-dev", dchosen, dict(dev_counts, **video_checks(dchosen, ids), **dcs, **dstats,
+                                                                         shortfall=N_DEV - len(dchosen)),
+                                       dict(common, salt=SALT_DEV, per_video_cap=kd, k_fallback=fallback_d, development_only=True,
+                                            days=sorted({r["day"] for r in days["dev"]})))
+    out["fleurs-devtest-fresh-v1"] = payload("fleurs-devtest-fresh-v1", fl, fc, dict(
         source="FLEURS-ASL devtest (Google)", licence="CC BY-SA 4.0; evaluation only", salt=SALT_FLEURS, report_only=True,
-        seen_signer=False, expected=FLEURS_EXPECTED,
-        matches_expected=(fc.get("texts"), fc.get("clips")) == (FLEURS_EXPECTED["texts"], FLEURS_EXPECTED["clips"]))))
-    for name, b in out.items():
-        log(f"{name}: {json.loads(b)['sentences']} sentences, sha256 {hashlib.sha256(b).hexdigest()}")
+        seen_signer=False, development_only=False, expected=FLEURS_EXPECTED,
+        matches_expected=(fc.get("texts"), fc.get("clips")) == (FLEURS_EXPECTED["texts"], FLEURS_EXPECTED["clips"]), **code_identity()))
+    result = {}
+    for name, p in out.items():
+        b = set_bytes(p)
+        result[name] = b
+        log(f"{name}: {p['sentences']} sentences, sha256 {hashlib.sha256(b).hexdigest()}")
         if upload:
             store.put(f"{OUT_PREFIX}/inputs/{name}.json", b)
+    return result
+
+
+def measure_index(store, skip=(), log=print) -> dict:
+    """Dry: build the plaintext index over the public sources (no DM70 caption, no protected set) and report peak memory."""
+    import resource
+    import time
+    t0 = time.monotonic()
+    texts = exclusions(store, skip=skip)
+    idx = NearIndex(tuple(t.split()) for v in texts.values() for t in v)
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    peak_gb = peak / (2 ** 30 if sys.platform == "darwin" else 2 ** 20)
+    out = dict(texts=sum(len(v) for v in texts.values()), edit_keys=len(idx.edit), shingle_keys=len(idx.post), peak_rss_gb=round(peak_gb, 2),
+               seconds=round(time.monotonic() - t0), skipped=list(skip))
+    log(json.dumps(out))
     return out
 
 
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("command", choices=("build",))
+    p.add_argument("command", choices=("protect", "build", "measure-index"))
     p.add_argument("--store", default="r2")
+    p.add_argument("--secret-file")
+    p.add_argument("--refused", help="JSON list of clip names refused by the hand-presence filter")
+    p.add_argument("--skip", nargs="*", default=[])
     p.add_argument("--upload", action="store_true")
     a = p.parse_args(argv)
     from train_text_to_motion import make_store
-    build(GuardedStore(make_store(a.store)), upload=a.upload)
+    raw = make_store(a.store)
+    if a.command == "measure-index":
+        measure_index(GuardedStore(raw), skip=a.skip)
+        return 0
+    if not a.secret_file:
+        raise SystemExit("--secret-file is required")
+    secret = read_secret(a.secret_file)
+    if a.command == "protect":
+        protect(GuardedStore(raw, "protect"), secret, upload=a.upload)   # reads only the protected pins; writes under this prefix
+        return 0
+    refused = frozenset(json.loads(Path(a.refused).read_text())) if a.refused else frozenset()
+    build(GuardedStore(raw), secret, refused, upload=a.upload)
     return 0
 
 

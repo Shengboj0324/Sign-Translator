@@ -18,6 +18,14 @@ not opened. FLORES devtest and FLEURS-ASL texts were counted but not printed or 
 - **Erratum:** `reports/errata_flores_devtest_wording.md`.
 - **Selection rule DRAFT:** `reports/dm70_fresh_set_rule.md`; code `scripts/dm70_fresh_set.py`.
 
+**Update (2026-12-29, after review 1 of the rule).** The claim the DM70 sets support is: fresh text; fresh videos posted after
+every current training video; a seen host; dev and test disjoint by broadcast day.
+- Dev and test are now split by broadcast day, not by the publisher's val/test labels, which share all 278 episodes.
+- All DailyMoth train captions are excluded.
+- C20 and the rater draw are matched only through keyed-hash copies.
+
+See the rule draft for the details.
+
 ## 0. Summary
 
 - **The OpenASL pool is out of fresh videos, not out of captions.** About 14,500 eligible OpenASL captions are still unread,

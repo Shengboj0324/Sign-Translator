@@ -1,7 +1,8 @@
 # DRAFT, not declared: selection rule for the fresh held-out sets `dm70-fresh-v1` and `fleurs-devtest-fresh-v1`
 
 **Status: DRAFT.**
-- Not declared, not reviewed, nothing built.
+- Not declared and nothing built. The first independent review (of f264064) was "not ready"; this text answers it and waits
+  for re-review.
 - No instrument has read, and none may read, any sentence of these sets before declaration.
 - Code: `scripts/dm70_fresh_set.py` (tests `tests/test_dm70_fresh_set.py`).
 - Plan: `reports/research/fresh_eval_set_plan.md` §4.
@@ -13,16 +14,24 @@
 
 It does not decide any lever. Each later read declares its own question, margins and bootstrap against these pinned sets.
 
+**What the DM70 sets support:**
+- fresh text;
+- fresh videos, posted after every video the project's models trained on;
+- a **seen host**;
+- dev and test **disjoint by broadcast day**.
+
+They do not support claims of unseen signers or of a new domain.
+
 ## 1. Sources
 
 | Set | Source | Licence | Role |
 |---|---|---|---|
-| `dm70-fresh-v1-test` | DailyMoth-70h `test` manifest (Meta SSVP-SLT), unblurred clips | CC BY-NC 4.0, evaluation only | declared-read pool, 2,000 |
-| `dm70-fresh-v1-dev` | DailyMoth-70h `val` manifest | CC BY-NC 4.0, evaluation only | development pool (lever work, probes), ≤ 1,000 |
+| `dm70-fresh-v1-test` | DailyMoth-70h val + test clips (Meta SSVP-SLT, unblurred) on the **test days** (§2) | CC BY-NC 4.0, evaluation only | declared-read pool, **exactly 2,000** |
+| `dm70-fresh-v1-dev` | the same pool on the **dev days** (§2) | CC BY-NC 4.0, evaluation only | development pool only, ≤ 1,000 |
 | `fleurs-devtest-fresh-v1` | FLEURS-ASL devtest (`fleurs-asl-v1/metadata.json`, `d9eeeffa…`) | CC BY-SA 4.0, evaluation only | **report-only** unseen-signer stratum (coordinator, 2026-12-28) |
 
 **Never used:**
-- DailyMoth-70h `train` (not stored);
+- DailyMoth-70h `train` clips (not stored). Train captions serve only as an exclusion source (§4);
 - FLEURS-ASL and FLORES dev (read);
 - the 614 FLORES devtest texts of the G4 manifest (read by instrument v2: `reports/errata_flores_devtest_wording.md`).
 
@@ -78,101 +87,144 @@ It does not decide any lever. Each later read declares its own question, margins
 | train | 41,412 | 496 | 2021-01-04 to 2023-04-27 | holds the 278 too |
 
 - Every val/test name matches the pattern.
-- Val and test share no clip but share every video. The set builder treats them as one video population: dev and test are
-  **caption-disjoint, not video-disjoint**.
-- Before exclusions, the cap that supplies 2,000 test clips is **k = 8** per video; for 1,000 dev clips it is k = 4.
+- The publisher's val and test share all 278 episodes, so they are **not** used as the dev/test split.
+
+**Dev and test are split by broadcast day (reviewer's blocking item 1).**
+- The val and test clips are pooled: 6,974 clips, 278 episodes, 276 days.
+- A day (`Y.M.D` of the episode, whatever its suffix) goes to **test** when the first 8 hex digits of
+  SHA-256(`dm70-fresh-v1|days` + `|` + YYYYMMDD) are below 0.8 × 2^32. Otherwise it goes to **dev** (`day_side`).
+- On the stored names: **test 232 days, 233 episodes, 5,790 clips; dev 44 days, 45 episodes, 1,184 clips.** Dev and test share
+  no day, episode or clip.
+- Before exclusions, the test cap that supplies 2,000 is k = 9. Dev cannot reach 1,000 below k = 20 (1,184 clips before
+  exclusions), so dev takes every eligible clip at k = 20 and records the shortfall.
 
 **Caption fragments: decided by the coordinator on 2026-12-28 (option A, plus a report-only stratum).**
 - DM70 clips are SRT caption segments, so most are fragments of a sentence.
-- Only **642 of 4,185 test** captions (450 of 2,789 val) are complete sentences by the rule below. Fragments cannot be
-  rejoined from val and test, because neighbouring segments fall in train.
-- **Decision set (`natural`):** every eligible caption, fragments included, as in the OpenASL reads. The draw is §5's 2,000
-  test clips (k = 8 before exclusions). Every declared decision on these sets is made on `natural`.
-- **Report-only stratum (`complete_sentence`):** the drawn records whose caption is a complete sentence. The code applies
-  `complete_sentence`:
+- Only 642 of the publisher's 4,185 test captions (450 of 2,789 val) are complete sentences by the rule below. Fragments
+  cannot be rejoined, because neighbouring segments fall in train.
+- **Decision set (`natural`):** every eligible caption, fragments included, as in the OpenASL reads. Every declared decision
+  on these sets is made on `natural`.
+- **Report-only stratum (`complete_sentence`):** the drawn records whose caption is a complete sentence:
   - an optional opening quote or bracket, then a capital letter or digit;
   - at the end, `.`, `!` or `?`, optionally followed by a closing quote or bracket.
 
-  This is a **flag on the drawn records**, not a second draw: it changes no draw, and no decision rests on it. Its size is
-  roughly 15% of the set, about 300 test clips, counted and stored with the set.
+  This is a flag on the drawn records, not a second draw: it changes no draw, and no decision rests on it.
 
-**Val and test are caption-disjoint, not episode-disjoint.** They share all 278 episodes.
-- **`dm70-fresh-v1-dev` (val) is a development pool only.** Levers may be explored, debugged and probed on it.
-- **Nothing read on test may be tuned on val.** The following are fixed without reference to any val read: margins,
-  thresholds, lever settings, k, filters, and the choice between arms or variants. The one exception is a read rule that
-  declares in advance a development step on val whose outcome is then frozen before the test read; that rule must disclose
-  that dev and test share episodes.
-- A result on val is never reported as held-out evidence.
+**Dev is a development pool only.**
+- Levers may be explored, debugged and probed on dev.
+- **Nothing read on test may be tuned on dev.** The following are fixed without reference to any dev read: margins,
+  thresholds, lever settings, k, filters, and the choice between arms or variants.
+- The one exception is a read rule that declares in advance a development step on dev, whose outcome is then frozen before
+  the test read.
+- A dev result is never reported as held-out evidence.
+- Dev and test share the host and the programme's format, but no day.
 
 ## 3. Eligibility (`eligible`, in this order; text and manifest metadata only)
 
 1. non-empty caption;
 2. one row per normalised text (`round20_lib.text_key`), the first in manifest order;
-3. **not excluded** (§4): neither exact nor near any excluded text;
-4. 3–40 tokens;
-5. clip length 1.0–20.0 s (`duration`, or `end_time − start_time`).
+3. **not excluded** (§4): matched by no excluded text under any of the four tests;
+4. **dev only:** not equal or near any eligible test-day caption. A text in both pools is dropped from dev (`in_test_pool`);
+5. 3–40 tokens;
+6. clip length 1.0–20.0 s (`duration`).
 
 Every reason is counted and stored with the set.
 
-## 4. Exclusions (`exclusions`, `NearIndex`): exact, one token edit (both ≥ 4 tokens), or word 5-gram Jaccard ≥ 0.8
+## 4. Exclusions (`Matcher`, `NearIndex`)
 
-**Text sources, each pinned by SHA-256 in the code:**
-- r10, r14b and r19. r10 holds every How2Sign record of every partition, so D20, C20, the reserve, the 1,000 and the 300 are
-  covered **without opening the reserve**.
+**Four tests.** A caption is dropped when, after normalisation (`round20_lib.text_key`), it matches any excluded text by:
+- `exact`;
+- `one-edit`: both have at least 4 tokens, and each is within one token deletion of a common sequence (`one_edit_keys`). That
+  covers one substitution, insertion or deletion, an adjacent transposition, and a one-token shift at the two ends. It is
+  wider than one Levenshtein edit, by design;
+- `jaccard`: word 5-gram Jaccard ≥ 0.8;
+- `containment`: the caption has at least 6 tokens and ≥ 0.8 of its 5-grams occur in one source text (reviewer's should-fix).
+
+**Public text sources, each pinned by SHA-256 in the code:**
+- r10, r14b and r19. r10 holds every How2Sign record of every partition, so the reserve, the 1,000 and the 300 are covered
+  without opening the reserve.
 - The UWB YouTube-ASL translations: instrument v1's pretraining text.
 - All of OpenASL v1.0.
 - The ASL STEM Wiki manifest.
 - The G4 manifest.
-- FLORES dev and devtest. These apply to DM70; the FLEURS stratum uses every source except FLORES devtest, since these are
-  its own texts.
+- FLORES dev and devtest. These apply to DM70; the FLEURS stratum is matched before FLORES devtest joins the index.
 - The ASLLRP English pairs.
+- **Every DailyMoth caption outside val/test** (reviewer's blocking item 2; `dm70_train_texts`), taken from `train.tsv`, from
+  `manifest.tsv` minus the val/test clips, and from `srt_data.tsv` minus one occurrence per val/test caption (a multiset
+  difference).
+- **Every set an earlier declared read used**, except the two protected sets below: D20; the stacked set; the modality set;
+  the timed natural and changed sets; T* natural, changed and capped; the meaning pack's natural, changed, names and clock
+  strata; the lexical-miss set; the L-confirm set.
 
-**Every set an earlier declared read used:**
-- D20, C20 and the rater draw, opened for texts only, hashed and never printed;
-- the stacked set; the modality set; the timed natural and changed sets; T* natural, changed and capped;
-- the meaning pack's natural, changed, names and clock strata;
-- the lexical-miss set; the L-confirm set.
+**Protected sets: C20 and the rater draw, by keyed hashes only.**
+- `protect` runs once. It reads the two pinned files and stores, under `dm70-fresh-v1/protected/`, every normalised text as a
+  list of per-token HMAC-SHA-256 values (16 hex digits). The copies are sorted, with no other field.
+- The secret is kept outside the repository (`--secret-file`; the code refuses a path inside it).
+- `build` never opens the two files: the store guard refuses them even if they are listed among the public pins (tested).
+  It hashes each caption's tokens with the same secret and runs all four tests on the hashed tokens. Per-token hashing keeps
+  token equality, so the tests behave as on plain text.
+- Reports give counts by reason only (`excluded_protected-*`). The copies' SHA-256 values are pinned in the code before any
+  build: **PENDING** until `protect` runs.
+- r10 still holds every How2Sign text, these included, as in every earlier read. It carries no set labels.
 
-`tests/test_dm70_fresh_set.py` checks that these pins equal the ones those reads hold.
+`tests/test_dm70_fresh_set.py` checks that every pin equals the one its read holds, and an end-to-end build on a synthetic
+store excludes one injected caption from every source (public, read sets, protected, DailyMoth train and SRT-only, FLORES
+devtest).
 
-Near-duplicates are **dropped**, not just reported.
+**Memory**, measured 2026-12-29 by `measure-index` without r10: 826,723 texts, a 4.47 GB peak. With r10 and the DailyMoth
+captions it is expected near 5–5.5 GB, so the Mac is enough (the reviewer's bound was 8 GB). The build keeps a single plain
+index: FLORES devtest is added after the FLEURS stratum is drawn.
 
 ## 5. Draw (`choose_k`, `draw`)
 
 - **Test:**
-  - order the eligible rows by SHA-256(`dm70-fresh-v1|` + clip name);
-  - take at most **k** per source video, the first **2,000**;
-  - k is the smallest value from 1 to 20 whose cap supplies 2,000, computed from per-video eligible counts alone;
-  - if none does, take every eligible row at k = 20, and the shortfall is stated.
-- **Dev:** the same with salt `dm70-fresh-v1|dev`, at most 1,000, on `val` (k = 4 before exclusions). A development pool only
-  (§2).
-- **Complete-sentence stratum:** not drawn. It is the flagged subset of each drawn set, report only (§2).
+  - order the eligible test-day rows by SHA-256(`dm70-fresh-v1|` + clip name);
+  - take at most **k** per episode, the first **2,000**;
+  - k is the smallest value from 1 to 20 whose cap supplies 2,000, computed from the eligible rows before the quality filter.
+    It is recorded with `k_fallback`, which is true when no k ≤ 20 supplies 2,000;
+  - **the test set holds exactly 2,000, or the build fails** (`shortfall`).
+- **Dev:** the same on the dev-day rows, salt `dm70-fresh-v1|dev`, at most 1,000. Its k and shortfall are recorded.
+- **Complete-sentence stratum:** not drawn; a flag (§2).
 - **FLEURS stratum:** every eligible devtest clip, ordered by SHA-256(`fleurs-devtest-fresh-v1|` + example id). Expected 332
   texts / 448 clips; the set records whether that held. Not capped: units are interpreter and document clusters.
+- **Payload:** each set stores the code commit, whether the two scripts differ from that commit (`code_dirty`) and their
+  SHA-256 (`code_sha256`). It also stores the day salt and share, the counts by reason, every pin and the protected copies'
+  SHA-256.
 
 ## 6. Video and signer checks (`video_checks`; the build refuses on any failure)
 
-- Every drawn DM70 clip's source video is posted on or after **2022-02-01**. Every YouTube video the project trained on was
-  uploaded on or before 2022-01-05; the dates of all 2,922 stored records were checked on 2026-12-28.
-- A source id with the shape of a YouTube id must be in none of these: YouTube-ASL's ID list, YouTube-SL-25's metadata,
-  OpenASL's `yid`s, or the `video_id`s of r10, r14b and r19.
+- Every drawn DM70 episode is dated on or after **2022-02-01**. Every YouTube video the project trained on was uploaded on or
+  before 2022-01-05; the dates of all 2,922 stored records were checked on 2026-12-28.
+- **Scope of the date argument:** it holds against the project's own training videos. It is not established against the
+  YouTube-ASL videos the project never downloaded, which are in instrument v1's UWB pretraining and whose upload dates are not
+  held. Text exclusion covers their captions.
+- **The YouTube-id check is vacuous for DailyMoth:** its episodes are named by date, never by YouTube id. It is kept only as a
+  guard (`youtube_id_check: vacuous`).
 - **Signers:** DM70 is marked `seen_signer: true`. Its host appears in 182 Daily Moth videos of the generator's data
   (2015-12 to 2021-07) and in v1's UWB pretraining. No DM70 result may be reported as an unseen-signer result. FLEURS is
   `seen_signer: false`.
 
 ## 7. Quality filter (after extraction, before any read)
 
-- A drawn clip whose extracted states have hand presence < 0.5 is refused. It is replaced by the next clip in the same
-  hashed order under the same cap (`draw(..., refused=...)`).
-- The extraction uses the YouTube monocular recipe with its pins.
-- Refusals and replacements are counted and stored, and the final set is pinned after this step.
+- The first build (no refusals) fixes k and the drawn order.
+- Clips are then extracted with the YouTube monocular recipe and its pins. A clip with hand presence < 0.5 is refused.
+- The refused clip names are given to the build (`--refused refused.json`). Each refused clip is skipped without using its
+  episode's cap, and the next clip in the same hashed order at the same k takes its place.
+- Replacement clips are extracted and filtered in turn, until the set is stable.
+- Refusals are recorded (`refused_skipped`, `refused_in_pool`, `quality_filter.refused`). The test set must still hold
+  exactly 2,000.
 - **No instrument output enters the filter.**
 
 ## 8. The store guard (`GuardedStore`)
 
-- **Reads allowed:** the pinned sources, the DM70 manifests and `MANIFEST.json`, the FLEURS metadata, and this prefix.
-- **Reads refused:** any key naming a reserve, How2Sign test or c00; every clip, state, draw, cache, consensus, log and
-  verdict of any read.
+- **Reads allowed (build):** the public pins, the DM70 manifests through `MANIFEST.json`, the FLEURS metadata, and this
+  prefix, including the hashed copies.
+- **Reads refused (build):**
+  - the protected sets' files;
+  - any key naming a reserve, How2Sign test or c00;
+  - the `dailymoth-70h-full` mirror;
+  - every clip, state, draw, cache, consensus, log and verdict of any read.
+- **`protect` mode** reads only the two protected pins.
 - **Writes:** only under this prefix, write-once.
 
 ## 9. Limits, stated before any read
@@ -182,7 +234,8 @@ Near-duplicates are **dropped**, not just reported.
   - a seen signer;
   - the same register as OpenASL;
   - pretrained text components may have seen similar news text;
-  - clustered by video, so later reads bootstrap over videos.
+  - clustered by episode and day, so later reads bootstrap over episodes;
+  - the dev pool is small (44 days) and falls short of 1,000.
 - **FLEURS stratum:**
   - small;
   - out of domain (Wikinews, Wikivoyage, Wikibooks; median ~25 tokens);
@@ -192,11 +245,12 @@ Near-duplicates are **dropped**, not just reported.
 
 ## 10. Before declaration (checklist)
 
-1. DM70 `MANIFEST.json` stored and verified; its SHA pinned in §1 and the code.
-2. `SOURCE_VIDEO_RE` and `DATE_RE` are fixed, and the fragment question is decided: option A plus a report-only
-   complete-sentence stratum (§2).
-3. Dry build: counts only, sets not uploaded.
-4. Independent review of this rule, the code and the counts.
-5. Extraction and quality filter (§7).
-6. Sets uploaded write-once, SHAs pinned.
-7. Declaration commit.
+1. Done: DM70 `MANIFEST.json` stored and verified, and its SHA pinned.
+2. Done: `SOURCE_VIDEO_RE` and `DATE_RE` fixed, the fragment question decided (option A plus the report-only stratum), and
+   the day split defined.
+3. Re-review of this text and the code (review 1's blocking items 1–3 and should-fixes addressed).
+4. `protect` with a secret outside the repository; the copies' SHAs pinned.
+5. Dry build: counts only, sets not uploaded.
+6. Extraction and quality filter (§7).
+7. Sets uploaded write-once and their SHAs pinned.
+8. Declaration commit.
