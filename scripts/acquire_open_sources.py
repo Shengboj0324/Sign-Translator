@@ -237,13 +237,23 @@ class Polite:
 
 # ---------------------------------------------------------------------------------------------------------------- listings
 
+#: listings with more rows are stored gzip-compressed (deterministic: no name, mtime 0), e.g. PopSign v2.1's 140k files
+GZIP_ROWS = 20000
+
+
 def listing_path(src: Source) -> Path:
-    return LISTINGS / f"{src.slug}.jsonl"
+    gz = LISTINGS / f"{src.slug}.jsonl.gz"
+    return gz if gz.exists() else LISTINGS / f"{src.slug}.jsonl"
+
+
+def read_text(path: Path) -> str:
+    import gzip
+    return gzip.decompress(path.read_bytes()).decode() if path.suffix == ".gz" else path.read_text()
 
 
 def load_listing(src: Source, path: Path | None = None) -> list[dict]:
     path = path or listing_path(src)
-    rows = [json.loads(x) for x in path.read_text().splitlines() if x.strip()]
+    rows = [json.loads(x) for x in read_text(path).splitlines() if x.strip()]
     seen = set()
     for r in rows:
         p = PurePosixPath(r["path"])
@@ -260,12 +270,17 @@ def load_listing(src: Source, path: Path | None = None) -> list[dict]:
 
 def write_listing(src: Source, rows: list[dict], path: Path | None = None) -> Path:
     """Write-once: an existing listing is kept if identical, otherwise the call stops (a changed source needs a new slug)."""
-    path = path or listing_path(src)
+    if path is None:
+        path = LISTINGS / (f"{src.slug}.jsonl.gz" if len(rows) > GZIP_ROWS else f"{src.slug}.jsonl")
     payload = "".join(json.dumps(r, sort_keys=True) + "\n" for r in sorted(rows, key=lambda r: r["path"]))
-    if path.exists() and path.read_text() != payload:
+    if path.exists() and read_text(path) != payload:
         raise SystemExit(f"ALERT {path} exists with different content (write-once); the source changed")
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(payload)
+    if path.suffix == ".gz":
+        import gzip
+        path.write_bytes(gzip.compress(payload.encode(), mtime=0))
+    else:
+        path.write_text(payload)
     return path
 
 

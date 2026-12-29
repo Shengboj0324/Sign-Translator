@@ -310,3 +310,13 @@ def test_unreadable_robots_denies():
     def opener(url, method="GET", timeout=0):
         raise http_error(url, 500)
     assert not A.Robots(opener).allowed("https://x.example/a")
+
+
+def test_large_listings_are_gzip_and_deterministic(world, monkeypatch):
+    src = world["src"]
+    monkeypatch.setattr(A, "GZIP_ROWS", 2)
+    p = A.write_listing(src, world["rows"])
+    assert p.name == "test-src.jsonl.gz" and A.listing_path(src) == p
+    first = p.read_bytes()
+    A.write_listing(src, world["rows"])
+    assert p.read_bytes() == first and len(A.load_listing(src)) == 3
