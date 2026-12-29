@@ -235,8 +235,8 @@ def test_mutation_an_unguarded_training_script_is_caught(tmp_path):
     assert _bindings(f)["TextMotionDataset"] == ("signtranslator.data.guarded_datasets", "GuardedTextMotionDataset")
 
 
-#: evaluation-side modules that read DailyMoth val/test on purpose (the fresh-set builder and its extraction); never training
-EVALUATION_ONLY = {"scripts/dm70_fresh_set.py", "scripts/dm70_extract.py"}
+#: evaluation-side modules that read DailyMoth val/test on purpose (the fresh-set builder, its extraction, the fresh baseline read); never training
+EVALUATION_ONLY = {"scripts/dm70_fresh_set.py", "scripts/dm70_extract.py", "scripts/fresh_baseline_read.py"}
 
 
 def test_evaluation_only_modules_never_build_training_data():
