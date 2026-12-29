@@ -479,7 +479,7 @@ def cache_states(store, index_keys: list[str], n: int, work: Path, only=None, sa
         for e in idx["entries"]:
             if e["entry"] in chosen or not e.get("chosen"):
                 continue
-            pick = e["chosen"][sorted(e["chosen"])[-1]]
+            pick = e["chosen"][max(e["chosen"], key=int)]   # numeric: best-of-16, not text-sorted "8" (I062)
             chosen[e["entry"]] = (pick["state_key"], pick["state_sha256"])
     words = sorted((w0 for w0 in chosen if w0 not in set(exclude)),
                    key=lambda w0: _h.sha256(f"{salt}{w0}".encode()).hexdigest())[:n]

@@ -104,3 +104,7 @@ rig's do not.
 3. **Finger bone lengths:** the rig's are much shorter than human proportions, which drives the I/Y confusion.
 4. **Any new fix needs a fresh unread population.** All Route A test/dev persons and fa10 are now read. e2ca has no
    clip eligible under the current rule.
+
+## Correction (2026-12-29)
+
+`scripts/hand_transfer_diag.py` `cache_states` picked each generated word's state by sorting the pick sizes as text, so "8" sorted after "16" and the best-of-8 state was used instead of the product's best-of-16 for words whose cache holds both. This affects only report-only numbers: the development measure of thumb displacement on 100 generated RC0 v4 words, the development demo renders, and the adoption test's report-only generated-signing measure. The adoption decision (T1-T3, V2) read letter crops from real clips and did not use these states. The picker now takes the largest pick numerically.
