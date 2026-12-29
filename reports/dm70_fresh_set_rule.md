@@ -18,7 +18,7 @@ It does not decide any lever. Each later read declares its own question, margins
 - fresh text;
 - fresh videos, posted after every video the project's models trained on;
 - a **seen host**;
-- dev and test **disjoint by broadcast day**.
+- dev and test **disjoint by ISO week**, and so by day and episode too.
 
 They do not support claims of unseen signers or of a new domain.
 
@@ -89,14 +89,26 @@ They do not support claims of unseen signers or of a new domain.
 - Every val/test name matches the pattern.
 - The publisher's val and test share all 278 episodes, so they are **not** used as the dev/test split.
 
-**Dev and test are split by broadcast day (reviewer's blocking item 1).**
-- The val and test clips are pooled: 6,974 clips, 278 episodes, 276 days.
-- A day (`Y.M.D` of the episode, whatever its suffix) goes to **test** when the first 8 hex digits of
-  SHA-256(`dm70-fresh-v1|days` + `|` + YYYYMMDD) are below 0.8 × 2^32. Otherwise it goes to **dev** (`day_side`).
-- On the stored names: **test 232 days, 233 episodes, 5,790 clips; dev 44 days, 45 episodes, 1,184 clips.** Dev and test share
-  no day, episode or clip.
-- Before exclusions, the test cap that supplies 2,000 is k = 9. Dev cannot reach 1,000 below k = 20 (1,184 clips before
-  exclusions), so dev takes every eligible clip at k = 20 and records the shortfall.
+**Dev and test are split by hashed ISO week (review 1, blocking item 1; review 2, item 2).**
+- The val and test clips are pooled: 6,974 clips, 278 episodes, 276 days, 62 ISO weeks.
+- Each ISO week of an episode's broadcast day (`YYYY-Www`, whatever the episode's suffix) goes to **test** when the first 8
+  hex digits of SHA-256(`dm70-fresh-v1|weeks` + `|` + `YYYY-Www`) are below 0.8 × 2^32. Otherwise it goes to **dev**
+  (`week_side`).
+- Weeks rather than days, so that a story continued over consecutive broadcasts rarely sits on both sides.
+- On the stored names (pinned by `test_split_counts_on_the_stored_names`, from `tests/data/dm70_eval_episodes.json`):
+
+  | Side | Weeks | Days | Episodes | Clips (before exclusions) |
+  |---|---:|---:|---:|---:|
+  | test | 50 | 228 | 230 | 5,733 |
+  | dev | 12 | 48 | 48 | 1,241 |
+
+- **Adjacency:** all 12 dev weeks have a test week directly before or after. Week boundaries limit straddling stories but do
+  not remove it: a story running over a weekend into the next week can still have one side in dev and the other in test.
+  The dev∪test text deduplication (§3) removes repeated or near-repeated captions across that boundary.
+- Before exclusions, the test cap that supplies 2,000 is k = 9 (pinned by the same test). Dev cannot reach 1,000 even at
+  k = 20, so it takes every eligible clip at k = 20 and records the shortfall.
+- The training-use module (§1) excludes train clips by evaluation episode and day. It does not exclude by week; adding that
+  would give the same protection on the training side.
 
 **Caption fragments: decided by the coordinator on 2026-12-28 (option A, plus a report-only stratum).**
 - DM70 clips are SRT caption segments, so most are fragments of a sentence.
@@ -117,7 +129,7 @@ They do not support claims of unseen signers or of a new domain.
 - The one exception is a read rule that declares in advance a development step on dev, whose outcome is then frozen before
   the test read.
 - A dev result is never reported as held-out evidence.
-- Dev and test share the host and the programme's format, but no day.
+- Dev and test share the host and the programme's format, but no ISO week.
 
 ## 3. Eligibility (`eligible`, in this order; text and manifest metadata only)
 
@@ -167,6 +179,20 @@ Every reason is counted and stored with the set.
   build: **PENDING** until `protect` runs.
 - r10 still holds every How2Sign text, these included, as in every earlier read. It carries no set labels.
 
+**Notes on the secret and the hashed copies (review 2, item 4):**
+- **Reproducing the sets needs the secret.**
+  - The secret lives outside the repository, with a backup kept separately.
+  - Without it, the protected-set tests cannot be re-run, and a rebuild cannot be checked byte for byte.
+  - Losing it means re-running `protect` with a new secret, which gives new copies and new pins.
+- **A set with zero `excluded_protected-*` counts** in both DM70 sets and the FLEURS stratum reproduces without the secret.
+  Any caption the protected tests would have dropped was already dropped by an earlier test or never existed, so a rebuild
+  with the protected index empty gives the same records. The counts are stored with each set, so this can be checked.
+- **Never publish the hashed copies, and never share the secret.**
+  - Per-token keyed hashing is deterministic: the same word always gives the same hash.
+  - So the copies are a word-level substitution cipher. Token frequencies, sentence lengths and word patterns stay visible,
+    and an English corpus of the same register could recover much of the text.
+  - They protect the texts from the builder, not from an analyst. They stay in the private store.
+
 `tests/test_dm70_fresh_set.py` checks that every pin equals the one its read holds, and an end-to-end build on a synthetic
 store excludes one injected caption from every source (public, read sets, protected, DailyMoth train and SRT-only, FLORES
 devtest).
@@ -178,12 +204,17 @@ index: FLORES devtest is added after the FLEURS stratum is drawn.
 ## 5. Draw (`choose_k`, `draw`)
 
 - **Test:**
-  - order the eligible test-day rows by SHA-256(`dm70-fresh-v1|` + clip name);
+  - order the eligible test-week rows by SHA-256(`dm70-fresh-v1|` + clip name);
   - take at most **k** per episode, the first **2,000**;
-  - k is the smallest value from 1 to 20 whose cap supplies 2,000, computed from the eligible rows before the quality filter.
-    It is recorded with `k_fallback`, which is true when no k ≤ 20 supplies 2,000;
-  - **the test set holds exactly 2,000, or the build fails** (`shortfall`).
-- **Dev:** the same on the dev-day rows, salt `dm70-fresh-v1|dev`, at most 1,000. Its k and shortfall are recorded.
+  - **initial k:** the smallest value from 1 to 20 whose cap supplies 2,000 from the eligible rows, computed before the
+    quality filter. `k_fallback` is true when no k ≤ 20 does;
+  - **shortfall recovery** (review 2, item 1; `draw_exact`): if refusals (§7) leave fewer than 2,000, k is raised by exactly
+    one and the draw is repeated in the same hashed order. Each step is recorded as `k_raised` (from k, to k, drawn before).
+    This repeats until 2,000 are drawn or k = 20, and then the build fails;
+  - **k changes in no other way.** `k_initial`, `k_final` and `k_raised` are stored, and a test checks that k is unchanged
+    when refusals leave slack;
+  - **the test set holds exactly 2,000, or the build fails.**
+- **Dev:** the same on the dev-week rows, salt `dm70-fresh-v1|dev`, at most 1,000. Its k and shortfall are recorded.
 - **Complete-sentence stratum:** not drawn; a flag (§2).
 - **FLEURS stratum:** every eligible devtest clip, ordered by SHA-256(`fleurs-devtest-fresh-v1|` + example id). Expected 332
   texts / 448 clips; the set records whether that held. Not capped: units are interpreter and document clusters.
@@ -209,7 +240,8 @@ index: FLORES devtest is added after the FLEURS stratum is drawn.
 - The first build (no refusals) fixes k and the drawn order.
 - Clips are then extracted with the YouTube monocular recipe and its pins. A clip with hand presence < 0.5 is refused.
 - The refused clip names are given to the build (`--refused refused.json`). Each refused clip is skipped without using its
-  episode's cap, and the next clip in the same hashed order at the same k takes its place.
+  episode's cap, and the next clip in the same hashed order at the same k takes its place. If that leaves fewer than 2,000,
+  §5's shortfall recovery applies.
 - Replacement clips are extracted and filtered in turn, until the set is stable.
 - Refusals are recorded (`refused_skipped`, `refused_in_pool`, `quality_filter.refused`). The test set must still hold
   exactly 2,000.
@@ -235,7 +267,7 @@ index: FLORES devtest is added after the FLEURS stratum is drawn.
   - the same register as OpenASL;
   - pretrained text components may have seen similar news text;
   - clustered by episode and day, so later reads bootstrap over episodes;
-  - the dev pool is small (44 days) and falls short of 1,000.
+  - the dev pool is small (12 weeks) and falls short of 1,000.
 - **FLEURS stratum:**
   - small;
   - out of domain (Wikinews, Wikivoyage, Wikibooks; median ~25 tokens);

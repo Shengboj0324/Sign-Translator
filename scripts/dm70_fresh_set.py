@@ -2,18 +2,21 @@
 devtest unseen-signer stratum (report only). Text and metadata only: no instrument, no state, no extraction is read here.
 
 **Claim** these sets support: fresh text; fresh videos posted after every video the project's models trained on; a **seen host**;
-dev and test **disjoint by broadcast day**.
+dev and test **disjoint by ISO week** (so by day and episode too).
 
-**Days** (``split_days``): DailyMoth val and test clips are pooled (6,974 clips, 278 episodes). Each broadcast day (an episode's
-``Y.M.D``, whatever its suffix) goes to test when the first 8 hex digits of SHA-256(``SALT_DAYS`` | day) read below ``TEST_DAY_SHARE``
-of 2^32, else to dev. Dev and test therefore share no day, no episode and no clip.
+**Weeks** (``split_weeks``): DailyMoth val and test clips are pooled (6,974 clips, 278 episodes). Each ISO week of an episode's
+broadcast day (``Y.M.D``, whatever its suffix) goes to test when the first 8 hex digits of SHA-256(``SALT_WEEKS`` | ``YYYY-Www``) read
+below ``TEST_WEEK_SHARE`` of 2^32, else to dev. A continuing story rarely spans two weeks' broadcasts on different sides. On the
+stored names: test 50 weeks, 228 days, 230 episodes, 5,733 clips; dev 12 weeks, 48 days, 48 episodes, 1,241 clips.
 
 **Sets** (``build``; each stored write-once under ``OUT_PREFIX/inputs/``):
 - ``dm70-fresh-v1-test`` (decision set): the test days' eligible clips (``eligible``), ordered by SHA-256(``SALT_TEST`` | clip), at most
   ``k`` per episode, **exactly** ``N_TEST`` or the build fails. ``k`` is the smallest value up to ``K_MAX`` that supplies ``N_TEST``
   from the eligible clips (``choose_k``), fixed before the quality filter. Clips refused by the hand-presence filter (``--refused``)
-  are skipped and replaced by the next in the same order at the same ``k``; refusals and replacements are recorded.
-- ``dm70-fresh-v1-dev`` (development pool only): the same on the dev days, salt ``SALT_DEV``, at most ``N_DEV``. A dev text that is
+  are skipped and replaced by the next in the same order at the same ``k``. If refusals leave fewer than ``N_TEST``, ``k`` is raised
+  by exactly one and the draw repeated in the same order, recorded step by step (``draw_exact``), until ``N_TEST`` or ``K_MAX``
+  (then the build fails). ``k`` changes in no other way.
+- ``dm70-fresh-v1-dev`` (development pool only): the same on the dev weeks, salt ``SALT_DEV``, at most ``N_DEV``. A dev text that is
   equal or near to any test-day eligible text is dropped from dev.
 - ``complete_sentence`` (report only): a flag on the drawn records, never a draw.
 - ``fleurs-devtest-fresh-v1`` (report only): FLEURS-ASL devtest clips whose text is in no G4 manifest record and not excluded by any
@@ -72,7 +75,7 @@ DM70_TRAIN_TSV = {s: f"{_DM70_TSV}/{s}.tsv" for s in ("train", "manifest", "srt_
 SOURCE_VIDEO_RE = r"^\d{7}-(?P<video>\d{4}\.\d{1,2}\.\d{1,2}(?:_[A-Za-z0-9]+)*)\.mp4$"
 DATE_RE = r"^(?P<y>\d{4})\.(?P<m>\d{1,2})\.(?P<d>\d{1,2})(?:_|$)"
 
-SALT_DAYS, TEST_DAY_SHARE = "dm70-fresh-v1|days", 0.8
+SALT_WEEKS, TEST_WEEK_SHARE = "dm70-fresh-v1|weeks", 0.8
 SALT_TEST, SALT_DEV, SALT_FLEURS = "dm70-fresh-v1", "dm70-fresh-v1|dev", "fleurs-devtest-fresh-v1"
 N_TEST, N_DEV, K_MAX = 2000, 1000, 20
 MIN_TOKENS, MAX_TOKENS = 3, 40
@@ -432,15 +435,35 @@ def video_date(video: str, date_re: str = DATE_RE) -> str:
     return f"{int(m.group('y')):04d}{int(m.group('m')):02d}{int(m.group('d')):02d}"
 
 
-def day_side(day: str, salt: str = SALT_DAYS, share: float = TEST_DAY_SHARE) -> str:
-    h = int(hashlib.sha256(f"{salt}|{day}".encode()).hexdigest()[:8], 16)
+def iso_week(day: str) -> str:
+    """``YYYY-Www`` of a YYYYMMDD day."""
+    import datetime
+    y, w, _ = datetime.date(int(day[:4]), int(day[4:6]), int(day[6:])).isocalendar()
+    return f"{y}-W{w:02d}"
+
+
+def week_side(week: str, salt: str = SALT_WEEKS, share: float = TEST_WEEK_SHARE) -> str:
+    h = int(hashlib.sha256(f"{salt}|{week}".encode()).hexdigest()[:8], 16)
     return "test" if h < share * 2 ** 32 else "dev"
 
 
-def split_days(rows: list[dict]) -> dict[str, list[dict]]:
+def split_weeks(rows: list[dict]) -> dict[str, list[dict]]:
     out = {"test": [], "dev": []}
     for r in rows:
-        out[day_side(r["day"])].append(r)
+        out[week_side(iso_week(r["day"]))].append(dict(r, week=iso_week(r["day"])))
+    return out
+
+
+def split_stats(sides: dict[str, list[dict]]) -> dict:
+    """Weeks, days, episodes, clips per side, and how many dev weeks have a test week right before or after."""
+    import datetime
+    out = {s: dict(weeks=len({r["week"] for r in rr}), days=len({r["day"] for r in rr}), episodes=len({r["video"] for r in rr}),
+                   clips=len(rr)) for s, rr in sides.items()}
+    monday = lambda w: datetime.date.fromisocalendar(int(w[:4]), int(w[6:]), 1)  # noqa: E731
+    test_mondays = {monday(r["week"]) for r in sides["test"]}
+    dev_weeks = {r["week"] for r in sides["dev"]}
+    out["dev_weeks_with_adjacent_test_week"] = sum(1 for w in dev_weeks if {monday(w) - datetime.timedelta(7),
+                                                                              monday(w) + datetime.timedelta(7)} & test_mondays)
     return out
 
 
@@ -505,6 +528,21 @@ def choose_k(rows: list[dict], n: int, k_max: int = K_MAX) -> tuple[int, bool]:
         if sum(min(c, k) for c in per.values()) >= n:
             return k, False
     return k_max, True
+
+
+def draw_exact(rows: list[dict], n: int, salt: str, refused: frozenset = frozenset(), k_max: int = K_MAX) -> tuple[list[dict], dict]:
+    """Exactly ``n`` or SystemExit. ``k`` starts at ``choose_k`` on the rows before any refusal; if refusals leave fewer than ``n``,
+    ``k`` is raised by exactly one and the draw repeated in the same hashed order, each step recorded, up to ``k_max``."""
+    k, fallback = choose_k(rows, n, k_max)
+    k0, steps = k, []
+    chosen, st = draw(rows, n, k, salt, refused)
+    while len(chosen) < n and k < k_max:
+        steps.append(dict(from_k=k, to_k=k + 1, drawn_before=len(chosen)))
+        k += 1
+        chosen, st = draw(rows, n, k, salt, refused)
+    if len(chosen) != n:
+        raise SystemExit(f"test shortfall: {len(chosen)} of {n} at k={k} (initial k {k0}, fallback {fallback}, steps {steps}, {st})")
+    return chosen, dict(st, k_initial=k0, k_final=k, k_fallback=fallback, k_raised=steps)
 
 
 def video_checks(chosen: list[dict], id_sets: dict[str, set]) -> dict:
@@ -601,15 +639,17 @@ def build(store, secret: bytes, refused: frozenset = frozenset(), upload: bool =
         plain.add(tuple(t.split()))
     matcher = Matcher(plain, prot, secret)
     ids = video_id_sets(store)
-    days = split_days(rows)
-    if {r["day"] for r in days["test"]} & {r["day"] for r in days["dev"]}:
-        raise SystemExit("a day on both sides")                       # cannot happen: day_side is a function of the day
-    test_rows, test_counts = eligible(days["test"], matcher)
+    sides = split_weeks(rows)
+    if {r["week"] for r in sides["test"]} & {r["week"] for r in sides["dev"]}:
+        raise SystemExit("a week on both sides")                      # cannot happen: week_side is a function of the week
+    sstats = split_stats(sides)
+    test_rows, test_counts = eligible(sides["test"], matcher)
     test_pool = NearIndex(tuple(r["key"].split()) for r in test_rows)
-    dev_rows, dev_counts = eligible(days["dev"], matcher, also=test_pool)
-    common = dict(source="DailyMoth-70h unblurred clips (Meta SSVP-SLT), val and test pooled, split by broadcast day",
-                  licence="CC BY-NC 4.0; evaluation only", seen_signer=True, day_salt=SALT_DAYS, test_day_share=TEST_DAY_SHARE,
-                  claim="fresh text; fresh videos posted after every current training video; seen host; dev and test day-disjoint",
+    dev_rows, dev_counts = eligible(sides["dev"], matcher, also=test_pool)
+    common = dict(source="DailyMoth-70h unblurred clips (Meta SSVP-SLT), val and test pooled, split by hashed ISO week",
+                  licence="CC BY-NC 4.0; evaluation only", seen_signer=True, week_salt=SALT_WEEKS, test_week_share=TEST_WEEK_SHARE,
+                  split=sstats, claim="fresh text; fresh videos posted after every current training video; seen host; dev and test "
+                                       "disjoint by ISO week",
                   quality_filter=dict(min_hand_presence=QUALITY_MIN_HAND_PRESENCE, refused=len(refused)),
                   exclusion_sources={k: len(v) for k, v in texts.items()}, protected_sets=prot_counts,
                   pins=dict(dm70_manifest=DM70_MANIFEST[1], text={k: p[1] for k, (p, _) in TEXT_SOURCES.items()},
@@ -618,21 +658,18 @@ def build(store, secret: bytes, refused: frozenset = frozenset(), upload: bool =
                   strata=dict(natural="every record (decision set)", complete_sentence="records with complete_sentence true: report only"),
                   **code_identity())
     out = {}
-    k, fallback = choose_k(test_rows, N_TEST)
-    chosen, rstats = draw(test_rows, N_TEST, k, SALT_TEST, refused)
-    if len(chosen) != N_TEST:
-        raise SystemExit(f"test shortfall: {len(chosen)} of {N_TEST} at k={k} (fallback {fallback}, {rstats})")
+    chosen, rstats = draw_exact(test_rows, N_TEST, SALT_TEST, refused)
     chosen, cs = mark_complete(chosen)
     out["dm70-fresh-v1-test"] = payload("dm70-fresh-v1-test", chosen, dict(test_counts, **video_checks(chosen, ids), **cs, **rstats),
-                                        dict(common, salt=SALT_TEST, per_video_cap=k, k_fallback=fallback, development_only=False,
-                                             days=sorted({r["day"] for r in days["test"]})))
+                                        dict(common, salt=SALT_TEST, per_video_cap=rstats["k_final"], k_fallback=rstats["k_fallback"],
+                                             development_only=False, weeks=sorted({r["week"] for r in sides["test"]})))
     kd, fallback_d = choose_k(dev_rows, N_DEV)
     dchosen, dstats = draw(dev_rows, N_DEV, kd, SALT_DEV, refused)
     dchosen, dcs = mark_complete(dchosen)
     out["dm70-fresh-v1-dev"] = payload("dm70-fresh-v1-dev", dchosen, dict(dev_counts, **video_checks(dchosen, ids), **dcs, **dstats,
                                                                          shortfall=N_DEV - len(dchosen)),
                                        dict(common, salt=SALT_DEV, per_video_cap=kd, k_fallback=fallback_d, development_only=True,
-                                            days=sorted({r["day"] for r in days["dev"]})))
+                                            weeks=sorted({r["week"] for r in sides["dev"]})))
     out["fleurs-devtest-fresh-v1"] = payload("fleurs-devtest-fresh-v1", fl, fc, dict(
         source="FLEURS-ASL devtest (Google)", licence="CC BY-SA 4.0; evaluation only", salt=SALT_FLEURS, report_only=True,
         seen_signer=False, development_only=False, expected=FLEURS_EXPECTED,

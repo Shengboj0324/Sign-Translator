@@ -71,15 +71,36 @@ def test_read_secret_refuses_repo_path_and_short(tmp_path):
 
 # ---- days, draw ----------------------------------------------------------------------------------------------------------------------
 
-def test_day_split_is_by_day_and_near_the_share():
-    days = [f"2022{m:02d}{d:02d}" for m in range(2, 13) for d in range(1, 29)]
-    sides = {d: F.day_side(d) for d in days}
-    share = sum(s == "test" for s in sides.values()) / len(days)
-    assert 0.7 < share < 0.9
-    rows = [dict(day=d, clip=f"{i}-{d}") for i, d in enumerate(days * 2)]
-    split = F.split_days(rows)
-    assert not {r["day"] for r in split["test"]} & {r["day"] for r in split["dev"]}
-    assert F.day_side("20220301") == F.day_side("20220301", F.SALT_DAYS)
+def test_salts_and_share_are_pinned():
+    assert (F.SALT_WEEKS, F.TEST_WEEK_SHARE) == ("dm70-fresh-v1|weeks", 0.8)
+    assert (F.SALT_TEST, F.SALT_DEV, F.SALT_FLEURS) == ("dm70-fresh-v1", "dm70-fresh-v1|dev", "fleurs-devtest-fresh-v1")
+    assert (F.N_TEST, F.N_DEV, F.K_MAX) == (2000, 1000, 20)
+
+
+def test_iso_week_and_side():
+    assert F.iso_week("20220103") == "2022-W01" and F.iso_week("20230101") == "2022-W52"
+    assert F.week_side("2022-W10") == F.week_side("2022-W10", F.SALT_WEEKS)
+    weeks = [F.iso_week(f"2022{m:02d}{d:02d}") for m in range(1, 13) for d in (3, 10, 17, 24)]
+    share = sum(F.week_side(w) == "test" for w in set(weeks)) / len(set(weeks))
+    assert 0.6 < share < 0.95
+
+
+def stored_rows():
+    """One row per val/test clip of the stored manifests, rebuilt from per-episode counts (names only, no caption)."""
+    eps = json.loads((ROOT / "tests/data/dm70_eval_episodes.json").read_text())["episodes"]
+    return [dict(video=e, day=F.video_date(e), clip=f"{e}#{s}{i}", split=s) for e, c in eps.items() for s in ("val", "test")
+            for i in range(c[s])]
+
+
+def test_split_counts_on_the_stored_names():
+    rows = stored_rows()
+    assert len(rows) == 6974 and len({r["video"] for r in rows}) == 278
+    st = F.split_stats(F.split_weeks(rows))
+    assert st == {"test": dict(weeks=50, days=228, episodes=230, clips=5733), "dev": dict(weeks=12, days=48, episodes=48, clips=1241),
+                  "dev_weeks_with_adjacent_test_week": 12}
+    sides = F.split_weeks(rows)
+    assert not {r["week"] for r in sides["test"]} & {r["week"] for r in sides["dev"]}
+    assert F.choose_k(sides["test"], F.N_TEST) == (9, False)                       # before exclusions
 
 
 def test_draw_cap_order_refusals():
@@ -91,6 +112,21 @@ def test_draw_cap_order_refusals():
     d2, st2 = F.draw(r, 6, 2, "salt", refused)
     assert d[0] not in d2 and len(d2) == 6 and st2 == dict(refused_skipped=1, refused_in_pool=1)
     assert F.choose_k(r, 6) == (2, False) and F.choose_k(r, 99, k_max=5) == (5, True)
+
+
+def test_draw_exact_raises_k_only_by_recorded_steps():
+    rows = [dict(clip=f"e{e}c{i}", video=f"e{e}") for e in range(5) for i in range(6)]       # 5 episodes x 6 clips
+    d, st = F.draw_exact(rows, 10, "salt")
+    assert st["k_initial"] == st["k_final"] == 2 and st["k_raised"] == [] and len(d) == 10
+    few = frozenset(f"e0c{i}" for i in range(5))                                       # e0 keeps 1 clip: 9 at k=2, so k must rise
+    d2, st2 = F.draw_exact(rows, 10, "salt", few)
+    assert st2["k_initial"] == 2 and st2["k_final"] == 3 and st2["k_raised"] == [dict(from_k=2, to_k=3, drawn_before=9)]
+    assert len(d2) == 10 and not few & {r["clip"] for r in d2}
+    rows3 = rows + [dict(clip=f"x{i}", video=f"x{i}") for i in range(4)]                  # slack: refusals leave k alone
+    d3, st3 = F.draw_exact(rows3, 10, "salt", frozenset(r["clip"] for r in F.draw(rows3, 10, 2, "salt")[0][:2]))
+    assert st3["k_final"] == st3["k_initial"] and st3["k_raised"] == []
+    with pytest.raises(SystemExit, match="shortfall"):
+        F.draw_exact(rows, 10, "salt", frozenset(r["clip"] for r in rows[:25]), k_max=6)
 
 
 def test_video_checks_dates_and_vacuous_youtube_check():
@@ -200,27 +236,31 @@ def world(tmp_path, monkeypatch):
                                              "youtube-sl-25": w.put(f"{S}/sl25.csv", b"AAAAAAAAAAA,ase\n"),
                                              "openasl": ts["openasl"][0], "r10": ts["r10"][0]})
     # DailyMoth: 60 days, 8 clips each, val/test alternating; injected captions on the first test-side days
-    days = [(2022, m, d) for m in (3, 4, 5) for d in range(1, 21)]
-    test_days = [x for x in days if F.day_side(f"{x[0]:04d}{x[1]:02d}{x[2]:02d}") == "test"]
-    dev_days = [x for x in days if F.day_side(f"{x[0]:04d}{x[1]:02d}{x[2]:02d}") == "dev"]
+    import datetime
+    start = datetime.date(2022, 3, 1)
+    days = [(d.year, d.month, d.day) for d in (start + datetime.timedelta(3 * i) for i in range(100))]
+    side = lambda x: F.week_side(F.iso_week(f"{x[0]:04d}{x[1]:02d}{x[2]:02d}"))  # noqa: E731
+    test_days = [x for x in days if side(x) == "test"]
+    dev_days = [x for x in days if side(x) == "dev"]
     assert test_days and dev_days
     rows = {"val": [], "test": []}
     caption = {}
     n = 0
     for y, m, d in days:
-        for i in range(8):
+        for i in range(4):
             n += 1
             clip = f"{n:07d}-{y}.{m}.{d}.mp4"
-            caption[clip] = f"fresh caption {y} {m} {d} number {i}"
+            caption[clip] = phrase(f"clip {clip}").replace("src", "fresh")
             rows["val" if i % 2 else "test"].append(clip)
     inject = (["flores-devtest", "r10", "uwb-translations", "openasl"] + list(F.PUBLIC_READ_SETS) + list(F.PROTECTED_SETS)
               + ["dm70-train", "dm70-srt-only"])
-    test_side = [c for c in rows["test"] + rows["val"] if F.day_side(F.video_date(c.split("-", 1)[1][:-4])) == "test"]
+    clip_side = lambda c: F.week_side(F.iso_week(F.video_date(c.split("-", 1)[1][:-4])))  # noqa: E731
+    test_side = [c for c in rows["test"] + rows["val"] if clip_side(c) == "test"]
     w.injected = {}
     for clip, name in zip(test_side, inject):
         caption[clip] = phrase(name) + " ."
         w.injected[name] = clip
-    dev_side = [c for c in rows["test"] + rows["val"] if F.day_side(F.video_date(c.split("-", 1)[1][:-4])) == "dev"]
+    dev_side = [c for c in rows["test"] + rows["val"] if clip_side(c) == "dev"]
     w.dup_dev = dev_side[0]
     w.dup_test = test_side[len(inject)]
     caption[w.dup_dev] = caption[w.dup_test]                                  # a dev caption equal to a test-day caption
@@ -265,11 +305,17 @@ def test_end_to_end(world):
     test, dev, fleurs = out["dm70-fresh-v1-test"], out["dm70-fresh-v1-dev"], out["fleurs-devtest-fresh-v1"]
     # protected sets: never read as text by build
     assert not set(w.store.reads) & {p[0] for p in F.PROTECTED_SETS.values()}
-    # exactly N_TEST; day-disjoint; dev only from dev days
+    # exactly N_TEST; week-disjoint; dev only from dev weeks
     assert test["sentences"] == F.N_TEST == len(test["records"])
-    tdays, ddays = {r["day"] for r in test["records"]}, {r["day"] for r in dev["records"]}
-    assert not tdays & ddays and not set(test["days"]) & set(dev["days"])
-    assert all(F.day_side(r["day"]) == "dev" for r in dev["records"]) and all(F.day_side(r["day"]) == "test" for r in test["records"])
+    tweeks, dweeks = {r["week"] for r in test["records"]}, {r["week"] for r in dev["records"]}
+    assert dweeks and not tweeks & dweeks and not set(test["weeks"]) & set(dev["weeks"])
+    assert all(F.week_side(r["week"]) == "dev" for r in dev["records"]) and all(F.week_side(r["week"]) == "test" for r in test["records"])
+    assert not {r["day"] for r in test["records"]} & {r["day"] for r in dev["records"]}
+    # each set is drawn in its own salt's order (a test drawn with the dev salt fails here)
+    for recs, salt in ((test["records"], F.SALT_TEST), (dev["records"], F.SALT_DEV)):
+        keys = [hashlib.sha256(f"{salt}|{r['clip']}".encode()).hexdigest() for r in recs]
+        assert keys == sorted(keys)
+    assert test["split"]["test"]["weeks"] >= 1 and "dev_weeks_with_adjacent_test_week" in test["split"]
     # every injected source text (public, read sets, protected, DailyMoth train and srt-only, FLORES devtest) is excluded
     drawn = {r["clip"] for r in test["records"]} | {r["clip"] for r in dev["records"]}
     for name, clip in w.injected.items():
@@ -283,6 +329,7 @@ def test_end_to_end(world):
     assert test["seen_signer"] is True and dev["seen_signer"] is True and fleurs["seen_signer"] is False
     assert test["code_sha256"]["scripts/dm70_fresh_set.py"] == hashlib.sha256((ROOT / "scripts/dm70_fresh_set.py").read_bytes()).hexdigest()
     assert "code_commit" in test and test["per_video_cap"] >= 1 and test["k_fallback"] is False
+    assert test["counts"]["k_raised"] == [] and test["counts"]["k_final"] == test["counts"]["k_initial"] == test["per_video_cap"]
     # FLEURS: FLORES devtest is not in its index (kept); G4's text is dropped
     assert {r["text"] for r in fleurs["records"]} == {phrase("flores-devtest"), "a fresh fleurs sentence here"}
     assert fleurs["counts"]["g4_read"] == 1 and fleurs["report_only"] is True
@@ -295,7 +342,8 @@ def test_refusals_are_replaced_in_order(world):
     second = built(world, refused=refused)["dm70-fresh-v1-test"]
     assert second["sentences"] == F.N_TEST and not refused & {r["clip"] for r in second["records"]}
     assert second["counts"]["refused_skipped"] == 5 and second["quality_filter"]["refused"] == 5
-    assert second["per_video_cap"] == first["per_video_cap"]                       # k is fixed before the filter
+    assert second["per_video_cap"] == first["per_video_cap"]                       # slack: k unchanged by refusals
+    assert second["counts"]["k_raised"] == []
     kept = [r["clip"] for r in first["records"][5:]]
     assert [c for c in (r["clip"] for r in second["records"]) if c in set(kept)] == kept   # survivors keep their order
 
