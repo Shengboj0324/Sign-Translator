@@ -366,3 +366,96 @@ def test_lister_unescapes_page_attributes(monkeypatch):
 def test_committed_signbank_listing_is_clean():
     rows = A.load_listing(A.SOURCES["aslsignbank-videos"])
     assert len(rows) == 3509 and sum(1 for r in rows if "source_name" in r) == 20
+
+
+# ---- stalls, timeouts, backoff, heartbeat ----------------------------------------------------------------------------------------
+
+class Stalled(FakeResponse):
+    def read(self, n: int = -1) -> bytes:
+        raise TimeoutError("The read operation timed out")
+
+
+class Logger:
+    def __init__(self):
+        self.lines = []
+
+    def __call__(self, *a, **k):
+        self.lines.append(" ".join(str(x) for x in a))
+
+
+def test_every_request_has_a_timeout():
+    import inspect
+    assert inspect.signature(A.open_url).parameters["timeout"].default == A.TIMEOUT <= 60
+
+
+def test_stalled_stream_times_out_and_is_retried(world):
+    src, store, row = world["src"], world["store"], world["rows"][2]
+    data = world["payloads"][row["path"]]
+    calls = []
+
+    def opener(url, method="GET", timeout=0):
+        calls.append(url)
+        return Stalled(data) if len(calls) == 1 else FakeResponse(data, step=7)
+    sleeps, log = [], Logger()
+    res = A.one_with_retries(src, row, store, opener, None, pause=3, log=log, sleep=sleeps.append)
+    assert res["status"] == "stored" and len(calls) == 2 and sleeps == [3]
+    assert any('"retry"' in line and "TimeoutError" in line for line in log.lines)
+
+
+def test_trickling_stream_hits_the_file_deadline():
+    t = [0.]
+    tee = A.Tee(FakeResponse(b"x" * 100, step=1), 100, clock=lambda: t[0])
+    assert tee.read(10) == b"x" * 10
+    t[0] = A.FILE_DEADLINE_MIN + 1
+    with pytest.raises(TimeoutError):
+        tee.read(10)
+
+
+def test_503_backs_off_with_retry_after_then_exponentially(world):
+    src, store, row = world["src"], world["store"], world["rows"][2]
+    data = world["payloads"][row["path"]]
+    calls = []
+
+    def opener(url, method="GET", timeout=0):
+        calls.append(url)
+        if len(calls) == 1:
+            raise http_error(url, 503, {"Retry-After": "7"})
+        if len(calls) == 2:
+            raise http_error(url, 503)
+        return FakeResponse(data)
+    sleeps = []
+    res = A.one_with_retries(src, row, store, opener, None, pause=5, log=Logger(), sleep=sleeps.append)
+    assert res["status"] == "stored" and sleeps == [7.0, 10.0]
+
+
+def test_hard_give_up_is_logged(world):
+    src, store, row = world["src"], world["store"], world["rows"][2]
+
+    data = world["payloads"][row["path"]]
+
+    def opener(url, method="GET", timeout=0):
+        return Stalled(data)
+    sleeps, log = [], Logger()
+    res = A.one_with_retries(src, row, store, opener, None, attempts=3, pause=1, log=log, sleep=sleeps.append)
+    assert res["status"] == "error" and len(sleeps) == 2
+    assert any("GIVE-UP" in line for line in log.lines)
+    assert not store.exists(A.record_key(src, row))
+
+
+def test_run_logs_phases_and_heartbeats_while_a_file_is_slow(world):
+    import time as _time
+    src, store, web = world["src"], world["store"], world["web"]
+
+    def slow(url, method="GET", timeout=0):
+        if url.endswith("big.bin"):
+            _time.sleep(0.4)
+        return web(url, method, timeout)
+    log = Logger()
+    assert A.run(src, store, world["rows"], opener=slow, log=log, pause=0, progress_every=0.05) == 0
+    text = "\n".join(log.lines)
+    for marker in ("START test-src", "ROBOTS h.example: all 3 URLs allowed", "RECORDED 0 files", "REQUEST GET https://h.example/",
+                   "RESPONSE 200", "FINISH test-src", "DONE test-src"):
+        assert marker in text, marker
+    assert sum(1 for line in log.lines if line.startswith("PROGRESS")) >= 3
+    first_request = next(i for i, line in enumerate(log.lines) if line.startswith("REQUEST"))
+    assert all(not line.startswith(('{"file"',)) for line in log.lines[:first_request])     # the request is logged before any result

@@ -31,7 +31,8 @@ may decide. Listing builders that fetch pages (ASL Signbank, PopSign v2.1) wait 
 from __future__ import annotations
 
 import argparse
-from concurrent.futures import ThreadPoolExecutor
+import collections
+from concurrent.futures import ThreadPoolExecutor, as_completed
 import dataclasses
 import datetime
 import hashlib
@@ -55,7 +56,13 @@ LISTINGS = ROOT / "data" / "acquisition_listings"
 USER_AGENT = "research-dataset-mirror/1.0"
 CHUNK = 1 << 20
 PART_SIZE = 64 << 20
-ATTEMPTS = 4
+ATTEMPTS = 5
+#: seconds any single socket operation (connect, TLS handshake, each read) may block before it raises (urllib's timeout)
+TIMEOUT = 60
+#: a file stream slower than this on average past FILE_DEADLINE_MIN seconds is abandoned and retried (a trickling stall)
+MIN_RATE, FILE_DEADLINE_MIN = 20_000, 300.
+#: seconds between PROGRESS / HEARTBEAT lines
+PROGRESS_EVERY = 300.
 
 
 @dataclasses.dataclass(frozen=True)
@@ -179,7 +186,7 @@ def _ssl_context():
         return ssl.create_default_context()
 
 
-def open_url(url: str, method: str = "GET", timeout: int = 120):
+def open_url(url: str, method: str = "GET", timeout: float = TIMEOUT):
     request = urllib.request.Request(url, method=method, headers={"User-Agent": USER_AGENT})
     return urllib.request.urlopen(request, timeout=timeout, context=_ssl_context())
 
@@ -490,19 +497,25 @@ class SourceChanged(Exception):
 class Tee:
     """Readable wrapper of an HTTP body: exact-size reads (multipart needs equal middle parts), SHA-256, MD5 and git blob SHA-1."""
 
-    def __init__(self, raw, expected: int) -> None:
-        self.raw, self.expected, self.bytes = raw, expected, 0
+    def __init__(self, raw, expected: int, progress=None, clock=time.monotonic) -> None:
+        self.raw, self.expected, self.bytes, self.progress, self.clock = raw, expected, 0, progress, clock
         self.sha256, self.md5, self.git = hashlib.sha256(), hashlib.md5(), hashlib.sha1(b"blob %d\0" % expected)
+        self.started = clock()
+        self.deadline = max(FILE_DEADLINE_MIN, expected / MIN_RATE)
 
     def read(self, n: int = -1) -> bytes:
         to_end = n is None or n < 0
         parts, got = [], 0
         while to_end or got < n:
+            if self.clock() - self.started > self.deadline:
+                raise TimeoutError(f"file stream past its {self.deadline:.0f} s deadline ({self.bytes + got} of {self.expected} B)")
             piece = self.raw.read(CHUNK if to_end else n - got)
             if not piece:
                 break
             parts.append(piece)
             got += len(piece)
+            if self.progress is not None:
+                self.progress.add_bytes(len(piece))
         chunk = b"".join(parts)
         if chunk:
             self.sha256.update(chunk)
@@ -608,9 +621,11 @@ def expected_size(row: dict, length) -> int:
     return int(length)
 
 
-def fetch(row: dict, store, key: str | None, opener=open_url, robots: Robots | None = None) -> dict:
+def fetch(row: dict, store, key: str | None, opener=open_url, robots: Robots | None = None, progress=None, log=None) -> dict:
     if robots is not None and not robots.allowed(row["url"]):
         raise SourceChanged(f"{row['url']}: disallowed by robots.txt")
+    if log is not None:
+        log(f"REQUEST GET {row['url']}", flush=True)
     try:
         response = opener(row["url"])
     except urllib.error.HTTPError as error:
@@ -623,7 +638,9 @@ def fetch(row: dict, store, key: str | None, opener=open_url, robots: Robots | N
             raise RuntimeError(f"{row['url']}: HTTP {status}")
         length = response.headers.get("Content-Length") if hasattr(response, "headers") else None
         size = expected_size(row, length)
-        tee = Tee(response, size)
+        if log is not None:
+            log(f"RESPONSE {status} Content-Length {length}: streaming to {key or '(verify only)'}", flush=True)
+        tee = Tee(response, size, progress)
         stream_into(store, key, tee)
     if tee.bytes != size:
         raise RuntimeError(f"{row['url']}: {tee.bytes} bytes read, expected {size}")
@@ -631,7 +648,7 @@ def fetch(row: dict, store, key: str | None, opener=open_url, robots: Robots | N
     return facts
 
 
-def one(src: Source, row: dict, store, opener=open_url, robots: Robots | None = None) -> dict:
+def one(src: Source, row: dict, store, opener=open_url, robots: Robots | None = None, progress=None, log=None) -> dict:
     rk, key = record_key(src, row), raw_key(src, row)
     if store.exists(rk):
         rec = json.loads(store.get(rk))
@@ -641,11 +658,11 @@ def one(src: Source, row: dict, store, opener=open_url, robots: Robots | None = 
         return dict(file=row["path"], status="already_present", bytes=rec["bytes"])
     earlier = store.exists(key)
     if earlier:
-        facts = fetch(row, store, None, opener, robots)
+        facts = fetch(row, store, None, opener, robots, progress, log)
         if stored_sha256(store, key) != facts["sha256"]:
             raise SourceChanged(f"ALERT {key}: stored bytes differ from the source stream (write-once)")
     else:
-        facts = fetch(row, store, key, opener, robots)
+        facts = fetch(row, store, key, opener, robots, progress, log)
     try:
         check_published(row, facts)
     except SourceChanged:
@@ -662,67 +679,171 @@ def one(src: Source, row: dict, store, opener=open_url, robots: Robots | None = 
     return dict(file=row["path"], status="stored_earlier_verified" if earlier else "stored", bytes=facts["bytes"], sha256=facts["sha256"])
 
 
-def one_with_retries(src, row, store, opener=open_url, robots=None, attempts: int = ATTEMPTS, pause: float = 30., log=print) -> dict:
-    for attempt in range(1, attempts + 1):
-        try:
-            return one(src, row, store, opener, robots)
-        except SourceChanged as error:
-            return dict(file=row["path"], status="error", error=f"source changed: {error}"[:400], retry=False)
-        except Exception as error:          # noqa: BLE001 - network or store hiccup: the file restarts
-            if attempt == attempts:
-                return dict(file=row["path"], status="error", error=f"{type(error).__name__}: {error}"[:300], attempts=attempts)
-            log(json.dumps(dict(file=row["path"], status="retry", attempt=attempt, error=str(error)[:200])), flush=True)
-            time.sleep(pause * attempt)
-    raise AssertionError("unreachable")
+def backoff_seconds(error, attempt: int, pause: float) -> float:
+    """Retry-After when a 429/503 gives one, else exponential for 5xx/429, else linear (timeouts, resets)."""
+    if isinstance(error, urllib.error.HTTPError) and error.code in (429, 500, 502, 503, 504):
+        retry = error.headers.get("Retry-After") if error.headers else None
+        if retry and str(retry).isdigit():
+            return float(retry)
+        return min(600., pause * 2 ** (attempt - 1))
+    return pause * attempt
+
+
+def one_with_retries(src, row, store, opener=open_url, robots=None, attempts: int = ATTEMPTS, pause: float = 30., log=print,
+                     progress=None, sleep=time.sleep, verbose: bool = False) -> dict:
+    """``one`` with retries on network errors, timeouts and 429/5xx (backoff), and a hard give-up after ``attempts`` (logged)."""
+    if progress is not None:
+        progress.start(row["path"])
+    try:
+        for attempt in range(1, attempts + 1):
+            try:
+                return one(src, row, store, opener, robots, progress, log if verbose else None)
+            except SourceChanged as error:
+                return dict(file=row["path"], status="error", error=f"source changed: {error}"[:400], retry=False)
+            except Exception as error:      # noqa: BLE001 - network, timeout or store hiccup: the file restarts
+                message = f"{type(error).__name__}: {error}"[:300]
+                if attempt == attempts:
+                    log(json.dumps(dict(file=row["path"], status="GIVE-UP", attempts=attempts, error=message)), flush=True)
+                    return dict(file=row["path"], status="error", error=message, attempts=attempts)
+                wait = backoff_seconds(error, attempt, pause)
+                log(json.dumps(dict(file=row["path"], status="retry", attempt=attempt, wait_s=wait, error=message)), flush=True)
+                sleep(wait)
+        raise AssertionError("unreachable")
+    finally:
+        if progress is not None:
+            progress.finish(row["path"])
+
+
+class Progress:
+    """Counters shared by the workers, and a reporter thread that logs a PROGRESS line every ``every`` seconds in every phase, so a
+    silent job is never a live one."""
+
+    def __init__(self, total_files: int, total_bytes: int, log=print, every: float = PROGRESS_EVERY, clock=time.monotonic) -> None:
+        self.total_files, self.total_bytes, self.log, self.every, self.clock = total_files, total_bytes, log, every, clock
+        self.lock, self.bytes, self.done, self.errors = threading.Lock(), 0, 0, 0
+        self.inflight, self.phase, self.started = {}, "starting", clock()
+        self._stop = threading.Event()
+        self._thread = None
+
+    def add_bytes(self, n: int) -> None:
+        with self.lock:
+            self.bytes += n
+
+    def start(self, path: str) -> None:
+        with self.lock:
+            self.inflight[path] = self.clock()
+
+    def finish(self, path: str) -> None:
+        with self.lock:
+            self.inflight.pop(path, None)
+
+    def result(self, ok: bool) -> None:
+        with self.lock:
+            self.done += 1
+            self.errors += 0 if ok else 1
+
+    def line(self) -> str:
+        with self.lock:
+            dt = max(1e-6, self.clock() - self.started)
+            rate = self.bytes / dt
+            oldest = max((self.clock() - t for t in self.inflight.values()), default=0.)
+            eta = (self.total_bytes - self.bytes) / rate / 3600 if rate > 0 and self.total_bytes else float("nan")
+            return (f"PROGRESS phase={self.phase} files {self.done}/{self.total_files} ({self.errors} failed), "
+                    f"{self.bytes / 1e9:.2f} GB streamed, {rate / 1e6:.2f} MB/s, ETA {eta:.1f} h, in flight {len(self.inflight)} "
+                    f"(oldest {oldest:.0f} s), elapsed {dt / 60:.1f} min")
+
+    def __enter__(self):
+        def report():
+            while not self._stop.wait(self.every):
+                self.log(self.line(), flush=True)
+        self._thread = threading.Thread(target=report, daemon=True)
+        self._thread.start()
+        return self
+
+    def __exit__(self, *exc):
+        self._stop.set()
+        self.log(self.line(), flush=True)
+        return False
 
 
 # ---------------------------------------------------------------------------------------------------------------- run, finish
 
-def preflight(src: Source, rows: list[dict], robots: Robots, owner_approved: bool) -> str | None:
-    """None when the run may start, else the reason it may not."""
+def preflight(src: Source, rows: list[dict], robots: Robots, owner_approved: bool, log=print) -> str | None:
+    """None when the run may start, else the reason it may not. Logs the robots result per host."""
     if src.requires_owner_flag and not owner_approved:
         return f"needs --owner-approved-direct-links: {src.requires_owner_flag}"
     if src.requires_owner_flag and owner_approved:
+        log(f"ROBOTS skipped: owner-approved route ({src.requires_owner_flag[:120]})", flush=True)
         return None
+    hosts = collections.Counter()
     for r in rows:                                        # every URL, not one per host: rules can be path-specific
+        host = urllib.parse.urlsplit(r["url"]).netloc
         if not robots.allowed(r["url"]):
-            return f"robots.txt of {urllib.parse.urlsplit(r['url']).netloc} disallows {r['url']}"
+            log(f"ROBOTS {host}: disallows {r['url']}", flush=True)
+            return f"robots.txt of {host} disallows {r['url']}"
+        hosts[host] += 1
+    for host, n in hosts.items():
+        log(f"ROBOTS {host}: all {n} URLs allowed", flush=True)
     return None
 
 
+def recorded_paths(src: Source, store, log=print) -> set:
+    """Paths with a record, from one paginated listing (a HEAD per file for 140k files took hours with no output)."""
+    prefix = f"{src.prefix}/records/"
+    keys = store.list(prefix) if hasattr(store, "list") else []
+    out = {k[len(prefix):-len(".json")] for k in keys if k.endswith(".json")}
+    log(f"RECORDED {len(out)} files already have a record ({prefix})", flush=True)
+    return out
+
+
 def run(src: Source, store, rows: list[dict], *, parallel: int = 4, opener=open_url, log=print, owner_approved: bool = False,
-        pause: float = 30., robots: Robots | None = None) -> int:
+        pause: float = 30., robots: Robots | None = None, progress_every: float = PROGRESS_EVERY, sleep=time.sleep) -> int:
+    log(f"START {src.slug}: {len(rows)} files in the listing (about {sum(size_hint(r) for r in rows) / 1e9:.2f} GB), "
+        f"timeout {TIMEOUT} s per socket operation, {ATTEMPTS} attempts per file, parallel {parallel}", flush=True)
     robots = robots or Robots(opener)
-    why = preflight(src, rows, robots, owner_approved)
+    why = preflight(src, rows, robots, owner_approved, log)
     if why:
         log(f"REFUSED {src.slug}: {why}", flush=True)
         return 3
     per_file_robots = None if (src.requires_owner_flag and owner_approved) else robots
     if store.exists(f"{src.prefix}/MANIFEST.json"):
-        log(f"{src.prefix}/MANIFEST.json exists: nothing to do (use verify)")
+        log(f"{src.prefix}/MANIFEST.json exists: nothing to do (use verify)", flush=True)
         return 0
-    todo = [r for r in rows if not store.exists(record_key(src, r))]
-    log(f"{src.slug}: {len(rows)} listed, {len(rows) - len(todo)} recorded, {len(todo)} to fetch (about {sum(size_hint(r) for r in todo) / 1e9:.2f} GB)",
+    done = recorded_paths(src, store, log)
+    todo = [r for r in rows if r["path"] not in done]
+    total = sum(size_hint(r) for r in todo)
+    log(f"{src.slug}: {len(rows)} listed, {len(rows) - len(todo)} recorded, {len(todo)} to fetch (about {total / 1e9:.2f} GB)",
         flush=True)
     by_size = sorted(todo, key=lambda r: (size_hint(r), r["path"]))
     first = by_size[:1] + [r for r in by_size[1:] if size_hint(r) > 2 * PART_SIZE][:1]
-    rest = sorted((r for r in by_size if r not in first), key=lambda r: (-size_hint(r), r["path"]))
-    for r in first:
-        res = one_with_retries(src, r, store, opener, per_file_robots, pause=pause, log=log)
-        log(json.dumps(res), flush=True)
-        if res["status"] == "error":
-            log(f"ALERT smoke file {r['path']} failed: bulk not started; MANIFEST.json not written", flush=True)
-            return 2
+    chosen = {r["path"] for r in first}
+    rest = sorted((r for r in by_size if r["path"] not in chosen), key=lambda r: (-size_hint(r), r["path"]))
     errors = []
-    with ThreadPoolExecutor(max(1, parallel)) as pool:
-        for res in pool.map(lambda r: one_with_retries(src, r, store, opener, per_file_robots, pause=pause, log=log), rest):
-            if res["status"] == "error":
-                errors.append(res)
+    with Progress(len(todo), total, log, progress_every) as progress:
+        progress.phase = "smoke"
+        for r in first:
+            res = one_with_retries(src, r, store, opener, per_file_robots, pause=pause, log=log, progress=progress, sleep=sleep,
+                                   verbose=True)
+            progress.result(res["status"] != "error")
             log(json.dumps(res), flush=True)
-    if errors:
-        log(f"ALERT {len(errors)} files failed (first: {errors[:3]}); rerun to resume; MANIFEST.json not written", flush=True)
-        return 2
-    return finish(src, store, rows, log)
+            if res["status"] == "error":
+                log(f"ALERT smoke file {r['path']} failed: bulk not started; MANIFEST.json not written", flush=True)
+                return 2
+        progress.phase = "bulk"
+        with ThreadPoolExecutor(max(1, parallel)) as pool:
+            futures = [pool.submit(one_with_retries, src, r, store, opener, per_file_robots, pause=pause, log=log, progress=progress,
+                                   sleep=sleep) for r in rest]
+            for future in as_completed(futures):
+                res = future.result()
+                progress.result(res["status"] != "error")
+                if res["status"] == "error":
+                    errors.append(res)
+                log(json.dumps(res), flush=True)
+        if errors:
+            log(f"ALERT {len(errors)} files failed (first: {errors[:3]}); rerun to resume; MANIFEST.json not written", flush=True)
+            return 2
+        progress.phase = "finish"
+        return finish(src, store, rows, log)
 
 
 def write_once(store, key: str, payload: bytes) -> dict:
@@ -743,22 +864,31 @@ def licence_text(src: Source) -> bytes:
     return "\n".join(lines).encode()
 
 
-def finish(src: Source, store, rows: list[dict], log=print) -> int:
-    problems, objects = [], []
-    for r in rows:
+def finish(src: Source, store, rows: list[dict], log=print, workers: int = 16) -> int:
+    log(f"FINISH {src.slug}: checking {len(rows)} records against the listing and the store", flush=True)
+    recorded = recorded_paths(src, store, log)
+    problems = [f"{r['path']}: no record" for r in rows if r["path"] not in recorded]
+
+    def check(r):
         rk, key = record_key(src, r), raw_key(src, r)
-        if not store.exists(rk):
-            problems.append(f"{r['path']}: no record")
-            continue
         raw = store.get(rk)
         rec = json.loads(raw)
+        bad = []
         if (not r.get("size_at_fetch") and rec["bytes"] != r["bytes"]) or object_size(store, key) != rec["bytes"]:
-            problems.append(f"{r['path']}: size differs")
+            bad.append(f"{r['path']}: size differs")
         for field in ("sha256", "md5", "git_sha1"):
             if r.get(field) and rec[field] != r[field]:
-                problems.append(f"{r['path']}: {field} differs from the publisher's")
-        objects.append(dict(key=key, bytes=rec["bytes"], sha256=rec["sha256"], md5=rec["md5"], record_key=rk,
-                            record_sha256=hashlib.sha256(raw).hexdigest()))
+                bad.append(f"{r['path']}: {field} differs from the publisher's")
+        return bad, dict(key=key, bytes=rec["bytes"], sha256=rec["sha256"], md5=rec["md5"], record_key=rk,
+                         record_sha256=hashlib.sha256(raw).hexdigest())
+    objects = []
+    if not problems:
+        with ThreadPoolExecutor(workers) as pool:
+            for i, (bad, obj) in enumerate(pool.map(check, rows), 1):
+                problems += bad
+                objects.append(obj)
+                if i % 10000 == 0:
+                    log(f"FINISH checked {i}/{len(rows)}", flush=True)
     if problems:
         log(f"ALERT {len(problems)} problems (first: {problems[:5]}); MANIFEST.json not written", flush=True)
         return 1
@@ -798,6 +928,10 @@ def main(argv=None) -> int:
     p.add_argument("--full", action="store_true")
     p.add_argument("--sample", type=int, default=40)
     a = p.parse_args(argv)
+    try:
+        sys.stdout.reconfigure(line_buffering=True)       # job.out shows every line at once, even without flush=True
+    except AttributeError:
+        pass
     if a.command == "sources":
         for s in SOURCES.values():
             rows = load_listing(s) if listing_path(s).exists() else []
@@ -820,6 +954,8 @@ def main(argv=None) -> int:
         print(f"{len(changed)} of {len(rows)} rows re-derived (HTML-unescaped, percent-encoded URL, safe store name): {changed}")
         return 0
     rows = load_listing(src)
+    print(f"LISTING {listing_path(src).name}: {len(rows)} files, about {sum(size_hint(r) for r in rows) / 1e9:.2f} GB, "
+          f"sha256 {hashlib.sha256(listing_path(src).read_bytes()).hexdigest()[:16]}", flush=True)
     if a.command == "plan":
         print(f"{src.slug}: {len(rows)} files, {sum(size_hint(r) for r in rows) / 1e9:.2f} GB -> {src.prefix}/ ({src.licence})")
         if src.requires_owner_flag:
