@@ -137,6 +137,8 @@ a draft declared-test template and the development numbers.
 - On rendered video (40 development clips) the v2 rig alone reads 0.876, against today's 0.825, and its mesh deforms
   better than today's.
 - The D3 thumb fits gained on the rig oracle (up to 0.884) but not on the mesh: O was read as E.
-- The render-transfer prerequisite is not yet met. A single pre-registered fresh run is next
-  (`reports/avatar_v2_render_prereq_fresh.md`).
+- **The render-transfer prerequisite is not met.** The single pre-registered fresh run (40 new clips) gave a
+  difference of gaps of +0.016, interval [−0.033, +0.061]: FAIL, as pre-registered.
+- On those renders v2 still read 0.865 against today's 0.816 (A fell from 0.97 to 0.79).
+- **Plain v2 is a research candidate.** The hand work now waits on the Deaf-rater handshape check's evidence.
 - The draft declared test (30 FSboard validation and test persons) is `reports/hand_redesign_declared_test_draft.md`.

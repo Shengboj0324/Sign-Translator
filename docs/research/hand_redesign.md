@@ -900,3 +900,44 @@ any render.
 **Demo renders:** private R2 `renders/hand-redesign-v2/` (INDEX.json). Three generated RC0 v4 words (children, later,
 guitar) and three development clips, each in four arms (today, V4, v2 plain, v2 d3s). Each item has a 2×2 grid video,
 a right-hand close-up sheet, and mesh and anatomy checks.
+
+### 2026-12-29 14:50 UTC: the pre-registered fresh prerequisite run: FAIL (valid). Plain v2 stays a research candidate
+
+**The run:**
+- Pre-registered in `reports/avatar_v2_render_prereq_fresh.md` (commit `1fedf85`); run once;
+- R2 once-marker and result `training-runs/hand-transfer/redesign-dev-v1/render-prereq-fresh/result.json`, SHA
+  `df74b869…`. Summary: `reports/avatar_v2_render_prereq_fresh_result_summary.json`;
+- 40 fresh rt-v2 clips, 489 paired crops, 15 persons;
+- no render failed; clean tree at `1fedf85`; draw `813f1c20…`.
+
+| Arm | Render | Rig oracle | Oracle − render |
+|---|---|---|---|
+| source | 0.959 | — | — |
+| today | 0.816 | 0.789 | −0.027 [−0.063, +0.013] |
+| plain v2 | 0.865 | 0.855 | −0.010 [−0.049, +0.022] |
+
+**Difference of gaps:** +0.016, 95% interval **[−0.033, +0.061]**. **FAIL:** the upper end is over +0.04. The mean is
+inside the bound and smaller than on the iteration set (+0.026), but 15 persons do not make an interval narrow enough
+to show the bound. Nothing is tuned (pre-registered).
+
+**On renders, plain v2 is again ahead of today:** per-person gain +0.052 (lower bound +0.014), and `decide`'s T3
+declares no harm.
+
+| Letter (crops) | Today | Plain v2 |
+|---|---|---|
+| E (63) | 0.62 | 0.78 |
+| D (15) | 0.40 | 0.67 |
+| O (47) | 0.79 | 0.89 |
+| M (19) | 0.63 | 0.74 |
+| W (18) | 0.83 | 1.00 |
+| **A (34)** | **0.97** | **0.79** (A → S) |
+
+**What follows (pre-registered, coordinator's decision):**
+- **Plain v2 stays a research candidate.** It is not declarable now, and the FSboard download ask is not renewed.
+- **The hand work moves to the Deaf-rater handshape check's evidence first** (branch `reviewer-handshape-check-v1`).
+  For the raters, v2 would be shown beside today and V4 only once the coordinator decides.
+- **Two lessons for any later attempt** (not acted on here):
+  1. the prerequisite's precision is limited by the number of persons. About 15–16 persons give an interval width
+     of about ±0.047, so the ±0.04 bound needs about 25 or more persons at the observed spread;
+  2. today's and v2's oracles use different fingertip definitions (disclosed). An oracle with identical tip
+     conventions would measure the mesh alone.

@@ -6,7 +6,14 @@ Status: **DRAFT, NOT DECLARED** (2026-12-29).
 (`render_avatar_v2.py --avatar v2 --hand-fit off`: rebuilt joints and skin, the direction copy, no hand fit). The four
 render-level variants are in `reports/avatar_v2_render_transfer_summary.json`.
 
-**Not ready.** The prerequisite (§1) is not met on development data:
+**Not ready; plain v2 is a research candidate.** The pre-registered FRESH prerequisite run (2026-12-29 14:49 UTC;
+40 new clips, 15 persons, 489 crops; R2 result `df74b869…`) **FAILED, validly**:
+- the difference of gaps is +0.016, interval [−0.033, +0.061]; the upper end is over +0.04;
+- on renders plain v2 led today (0.865 against 0.816; per-person +0.052, lower bound +0.014);
+- per the pre-registration, nothing is tuned, the FSboard ask is not renewed, and the hand work moves to the Deaf-rater
+  evidence first.
+
+Earlier, on the iteration set, the prerequisite was also not met:
 - **the frozen candidate:** difference of gaps +0.026, 95% interval [−0.000, +0.048]; the upper end is over +0.04;
 - **the D3 fit variants failed clearly** (+0.071 to +0.087).
 
