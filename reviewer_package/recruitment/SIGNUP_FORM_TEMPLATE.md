@@ -14,7 +14,7 @@
 
 ## Questions
 
-**Intro text:** Thank you for your interest. This form takes about 5 minutes. You can also sign up by email, text, or by sending me an ASL video: [project email] · Text/VRS [number]. Your answers are private. Only I [and my adult supervisor] can see them.
+**Intro text:** Thank you for your interest. Reviewers are paid $35 per hour, in short sessions of about 30 to 60 minutes, at home any time, or at a public library. This form takes about 5 minutes. You can also sign up by email, text, or by sending me an ASL video: [project email] · Text/VRS [number]. Your answers are private. Only I [and my adult supervisor] can see them.
 
 ### Section 1: About you
 
@@ -50,7 +50,7 @@
 15. **May I keep these answers to contact you about this study?** (checkbox, required) "Yes. Keep my answers privately, only to contact me about this study. If I am not chosen, delete them by [date]."
 16. **How did you hear about this study?** (multiple choice, optional: list the organisations you contacted · A friend · Other: ___) Used only to thank the organisations.
 
-**Confirmation message:** Thank you! I will contact you within [number] days. You can also send me questions, or an ASL video, at [project email] or Text/VRS [number]. Signing up doesn't commit you to anything.
+**Confirmation message:** Thank you! I will contact you within [number] days. Before you agree to anything, I will tell you exactly how much time your part takes in total, and the pay ($35 per hour). You can also send me questions, or an ASL video, at [project email] or Text/VRS [number]. Signing up doesn't commit you to anything.
 
 ## What the form must not ask
 
@@ -60,6 +60,6 @@
 
 ## After a response arrives
 
-1. Within the time promised, reply in the person's preferred mode.
+1. Within the time promised, reply in the person's preferred mode, with the exact total time for the role you have in mind and the pay.
 2. Screen them with `SCREENING_CHECKLIST.md`.
 3. Give a code and add a row to your private copy of `tracker_template.csv`; put their name and contact only in your private copy of `name_key_template.csv`.

@@ -14,9 +14,9 @@ I am a high-school student researcher in the Bay Area. I am building a computer 
 
 ## Where and when?
 
-- At home, on your phone or computer, at your own pace. Or meet me at a public library.
-- Each session is 30 to 60 minutes. You choose when.
-- The total time depends on the job. I tell you the exact time before you agree. For example, the first review is about 2½ hours, over several sessions.
+- Short sessions: about 30 to 60 minutes each.
+- At home, on your phone or computer, any time you like. Or meet me at a public library.
+- Before you agree, I tell you exactly how much time your part takes.
 
 ## Pay
 

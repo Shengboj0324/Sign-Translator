@@ -35,8 +35,8 @@ You are under 18 and you will be meeting adults you don't know, handling money a
 
 ## 3. Payment
 
-- **Rate:** one figure, the same on the flyer, consent forms and `FOR_REVIEWERS.md`. The flyer says $35 per hour; `OPERATOR_GUIDE.md` §10 budgets at an assumed $40. Settle it with the board.
-- **Budget at $35 per hour,** before consent, instructions, practice and breaks: pilot 8 raters × 2.5 h ≈ **$700**; main read 9 × 8.3 h ≈ **$2,615**; checker [number of recordings] × 2 min; plus interpreters, a Deaf adviser and the ASL flyer video. Count everything as paid time: the protocol pays for all work, including the pilot, and pays for time spent even when someone stops.
+- **Rate:** $35 per hour, everywhere (owner's decision, 2026-12-29): flyer, consent forms, `FOR_REVIEWERS.md`, `CHECKER_GUIDE.md`, `OPERATOR_GUIDE.md` §10 and the protocol. Tell the board the rate with the rest of the study.
+- **Budget at $35 per hour,** before consent, instructions, practice and breaks: pilot 20 rater hours (8 × 2.5 h) ≈ **$700**; main read 75 rater hours (9 × about 8.3 h) ≈ **$2,625**, the same figures as `OPERATOR_GUIDE.md` §10; checker [number of recordings] × 2 min; plus interpreters, a Deaf adviser and the ASL flyer video. Count everything as paid time: the protocol pays for all work, including the pilot, and pays for time spent even when someone stops.
 - **How:** through your parent or guardian, because a minor usually can't hold the accounts or sign the agreements involved. Common methods: check, an electronic payment from your parent's account, or gift cards. Let the reviewer choose among the options you offer. Gift cards are convenient but less flexible; ask the board whether they are acceptable.
 - **When:** say when payment is made, for example within 7 days of each part, and keep to it.
 - **Receipts:** give a receipt for every payment, showing the reviewer's code, date, hours, rate, amount and method, signed by you and your parent. Keep the copy with the name key, privately. Record `receipt_id` and the amounts in the tracker.

@@ -32,8 +32,8 @@ The study needs **18 people**: 8 pilot raters (R01 is the first), 9 main raters,
 
 ## Points to settle before printing
 
-- **Time.** The flyer says sessions of 30 to 60 minutes and gives the pilot's total, about 2½ hours (`FOR_REVIEWERS.md`). A main-read rater's total is about 8.3 hours (`OPERATOR_GUIDE.md` §10). The checker's depends on the number of recordings. Tell each person their own total before they agree.
-- **Pay.** The flyer says $35 per hour. `OPERATOR_GUIDE.md` §10 budgets at an assumed $40 per hour. Settle one figure with the board, and use it everywhere: flyer, consent forms, `FOR_REVIEWERS.md`.
+- **Time (owner's decision, 2026-12-29).** The flyer, the script and the coordinator email lead with short sessions, about 30 to 60 minutes each, at home, any time, and say only that each person is told their exact total before they agree. The totals themselves are given at screening and before consent (`SCREENING_CHECKLIST.md` §5, `SIGNUP_FORM_TEMPLATE.md`): pilot about 2.5 hours (`FOR_REVIEWERS.md`), main read about 8.3 hours (`OPERATOR_GUIDE.md` §10), checker by the number of recordings. Informed consent needs that figure.
+- **Pay (owner's decision, 2026-12-29).** $35 per hour everywhere: this kit, the consent forms, `FOR_REVIEWERS.md`, `CHECKER_GUIDE.md`, `OPERATOR_GUIDE.md` §10's budget and the protocol §4. Payment method and timing are still to fill in.
 - **Hearing certified raters** (RID/NIC or ASL teaching credentials) are allowed by the protocol, but the amendment that reports them apart is still a draft. The flyer recruits Deaf signers only. Contact interpreters' groups for raters only after the board decides.
 
 ## Tracker columns

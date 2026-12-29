@@ -26,7 +26,7 @@ You do not need a computer. [Owner's name] plays the recordings, writes down you
 
 ## Time
 
-About [number] recordings, at about 2 minutes each. You get a break about every 15 minutes, and you can ask for one at any time. You can stop at any time, and you are paid for the time you spent: [amount and how you are paid].
+About [number] recordings, at about 2 minutes each. You get a break about every 15 minutes, and you can ask for one at any time. You can stop at any time, and you are paid for the time you spent: $35 per hour, [how you are paid].
 
 ---
 

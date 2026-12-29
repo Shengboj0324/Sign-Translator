@@ -55,8 +55,8 @@ Ask, and record yes/no. A "yes" is not always a rejection: flag it and decide by
 ## 5. Before consent
 
 - [ ] The board's decision is in, and the consent form version it approved is the one you use.
-- [ ] Total time for their role told to them: pilot about 2.5 hours; main read about 8.3 hours (`OPERATOR_GUIDE.md` §10); checker [number of recordings] × about 2 minutes.
-- [ ] Pay rate, method and timing told to them (`SAFETY_AND_ETHICS.md` §3).
+- [ ] **Exact total time for their role told to them, before they agree** (the flyer gives only the session length): pilot about 2.5 hours; main read about 8.3 hours (`OPERATOR_GUIDE.md` §10); checker [number of recordings] × about 2 minutes. Plus consent, instructions and practice, all paid.
+- [ ] Pay told to them: $35 per hour for all time spent, and the method and timing (`SAFETY_AND_ETHICS.md` §3).
 - [ ] Code assigned (R02, R03 … for raters; a separate code for the checker) and entered in the tracker. The 64-hex key is generated later by you, never shown to them.
 - [ ] Interpreter booked, if needed.
 

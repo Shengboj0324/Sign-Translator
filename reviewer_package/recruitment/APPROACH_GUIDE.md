@@ -56,7 +56,7 @@ Approach **organisations and their coordinators first**, not individual Deaf peo
 
 **30-second version (written or interpreted):**
 
-> Hi, my name is [name]. I'm a high-school student researcher in the Bay Area. I'm building a computer program that shows English sentences in ASL. I need Deaf ASL signers to watch short videos and tell me honestly what they understand. It's paid, $35 an hour, and you can do it at home or meet at a library. Your name is never on your answers. Here's a flyer. You can contact me by email, text or an ASL video. Thank you for your time.
+> Hi, my name is [name]. I'm a high-school student researcher in the Bay Area. I'm building a computer program that shows English sentences in ASL. I need Deaf ASL signers to watch short videos and tell me honestly what they understand. It's paid, $35 an hour, in short sessions of about 30 to 60 minutes, at home any time you like, or we can meet at a library. Your name is never on your answers. Here's a flyer. You can contact me by email, text or an ASL video. Thank you for your time.
 
 **Likely questions, with honest answers**
 
@@ -69,7 +69,7 @@ Approach **organisations and their coordinators first**, not individual Deaf peo
 | What will I watch, exactly? | Short videos, one sentence each. Some may be very good, some hard to follow or poor, and some of that is on purpose. Answer honestly; there are no wrong answers. (Say no more than `FOR_REVIEWERS.md` does about the pilot's design.) |
 | Who pays you? Is it a company? | [Your honest answer.] It is non-commercial research. |
 | What happens to my answers? | They are private, with a code instead of your name. Results are shared only as totals. You can ask for your answers to be deleted until [date]. |
-| How long does it take? | Sessions of 30 to 60 minutes, when you choose. Your total depends on the job, and you'll know it before you agree. |
+| How long does it take? | Short sessions, about 30 to 60 minutes each, at home, whenever you like. Before you agree, I tell you exactly how much time your part takes. (Give the exact total at screening, from `SCREENING_CHECKLIST.md` §5, not in a recruiting conversation.) |
 | Who checks your study? | [Review board name], and my adult supervisor, [name]. |
 | Can my friend or partner do it too? | Yes, please pass on the flyer. They sign up themselves. If you live together, tell me, because reviewers must work separately (`SCREENING_CHECKLIST.md`). |
 | I don't like this kind of technology. | Thank them for saying so. Ask if they would share what worries them, if they want to. Write it down (with no name) and take it seriously. Don't argue. |
@@ -91,7 +91,7 @@ Approach **organisations and their coordinators first**, not individual Deaf peo
 >
 > My name is [name]. I am a high-school student researcher in the Bay Area, working with my adult supervisor, [name and role], who is copied here.
 >
-> I am building a computer program that shows English sentences in ASL, as a non-commercial research project. Before I make any claim about it, I need Deaf ASL signers to watch short videos and tell me honestly what they understand. Reviewers are paid $35 per hour for all their time, can work at home at their own pace or meet at a public library, and stay anonymous in the results. [The study is reviewed by (board name).]
+> I am building a computer program that shows English sentences in ASL, as a non-commercial research project. Before I make any claim about it, I need Deaf ASL signers to watch short videos and tell me honestly what they understand. Reviewers are paid $35 per hour for all their time, work in short sessions of about 30 to 60 minutes at home whenever they like, or meet at a public library, and stay anonymous in the results. [The study is reviewed by (board name).]
 >
 > Would you be willing to share the attached flyer with your community, for example on a board, in a newsletter or on social media? If you would like changes first, or would rather not share it, I completely understand. I would also welcome any advice on doing this in a way that respects the community.
 >
