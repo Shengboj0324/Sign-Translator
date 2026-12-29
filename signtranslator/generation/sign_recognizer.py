@@ -60,6 +60,10 @@ class GlossMotionDataset(Dataset):
         self.records = [r for r in manifest["records"] if keep(r)]
         for r in self.records:
             check_loadable(r)                        # no test record, no How2Sign signer 9, ever
+        if partition == "train":                     # DailyMoth evaluation episodes never train an instrument either
+            from ..data.dailymoth import guard_training_records, guarded_fetch
+            guard_training_records(self.records)
+            fetch = guarded_fetch(fetch)
         self.labels, self.cache, self.fetch = labels, cache, fetch
         self.fps, self.augment = fps, augment        # corpora differ in frame rate: resample before the model sees frames
         self.template, self.recon_p, self.decoded = template, float(recon_p), bool(decoded)

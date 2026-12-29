@@ -40,6 +40,10 @@ class TextMotionDataset(Dataset):
                    if r.get("partition") == partition and r.get("text") and usable_channels(r, "continuous")]
         if max_seconds is not None:
             records = [r for r in records if r["continuous"].get("seconds", 0.) <= max_seconds]
+        if partition == "train":
+            from .dailymoth import guard_training_records, guarded_fetch
+            guard_training_records(records)        # DailyMoth evaluation episodes never train (data/dailymoth.py)
+            fetch = guarded_fetch(fetch)           # and training never reads a DailyMoth mirror
         self.records, self.cache, self.fetch, self.fps, self.augment = records, cache, fetch, fps, augment
         self.template = template
         self.word_spans, self.max_text_bytes = word_spans, max_text_bytes

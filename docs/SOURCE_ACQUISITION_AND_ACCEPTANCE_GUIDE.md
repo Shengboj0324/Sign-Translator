@@ -135,6 +135,25 @@ The existing local binding specifically expects `2_I_Have_a_Dream_720_CokelyAFSP
 - The fresh-set rule's exact, one-edit and 5-gram exclusions must also run against the DailyMoth train captions that enter training.
 - Use `raw_videos.tar.gz` for pose extraction. The clips are 224×224 crops.
 
+**Reviewer's requirements (2026-12-29).** Each is enforced in code and covered by `tests/test_dailymoth_training_use.py`.
+
+1. **Raw videos and segments.**
+   - `raw_videos_for_training` drops the raw video of every val/test episode and of every val/test broadcast day: 278 of 496 refused, 218 kept on the stored manifests.
+   - A segment cut from a raw video is named `<episode>@<start ms>-<end ms>` (`segment_name`).
+   - `episode_of_any` parses clips, raw members and segments, and raises on anything else. Every caller fails closed.
+2. **Training reads only the filtered prefix.**
+   - `scripts/build_dm70_train_filtered.py` writes `acquisition/2026-12-29-v1/dailymoth-train-filtered/`: allowed clips, allowed raw videos, the allowed manifest rows, and `MANIFEST.json` last, with the counts checked. Builder: prepared; whether it has run is in the R2 listing.
+   - Every training dataset wraps its `fetch` in `GuardedFetch`: `TextMotionDataset` and `ManifestMotionDataset` for `train`, `StateTextDataset` with `training`, and the recogniser's `GlossMotionDataset` for `train`.
+   - `GuardedFetch` refuses any read under either DailyMoth mirror, and any filtered-prefix key of an evaluation episode.
+3. **Name check.** `assert_training_safe` checks clips, raw-video members and segments alike.
+4. **Captions.**
+   - `caption_leak_check` refuses any training caption that equals, is one token edit from, or shares word 5-gram Jaccard ≥ 0.8 with a caption of a pinned evaluation set. These are `dm70_fresh_set.py`'s thresholds.
+   - It **refuses to run until `PINNED_EVAL_TEXT_SETS` names the frozen fresh dev/test files by SHA-256**. No DailyMoth caption can be cleared before then.
+5. **Days, not just episodes.** The fresh set's dev and test will be day-disjoint (80/20 of the broadcast days over val+test). The exclusion already covers **every** val+test day, not only the 278 episodes.
+6. **Instruments too.** The same guard and the same filtered prefix apply to any recogniser, back-translator or other instrument trained on DailyMoth.
+7. **Static check.** A test requires every Python module that mentions DailyMoth to use `signtranslator.data.dailymoth`. Acquisition-only scripts are listed and exempt.
+8. **Frozen evaluation set.** `data/dailymoth_eval_episodes.json` holds the 278 episodes. The code pins its SHA-256 (`d335328e…`); a changed file stops every guard.
+
 ## Rig assets and evaluation resources
 
 [MakeHuman licensing](https://static.makehumancommunity.org/about/license.html) is relevant to the already acquired rig assets. Preserve the pinned asset inventory and inspect the exact asset's terms. Downloading another mesh does not resolve contact, palm orientation or expression fidelity.

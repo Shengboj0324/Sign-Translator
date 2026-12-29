@@ -52,6 +52,10 @@ class StateTextDataset(Dataset):
         self.records = list(records)
         for r in self.records:
             check_loadable_bt(r, training=training)
+        if training:
+            from .dailymoth import guard_training_records, guarded_fetch
+            guard_training_records(self.records)   # DailyMoth evaluation episodes never train (data/dailymoth.py)
+            fetch = guarded_fetch(fetch)           # and training never reads a DailyMoth mirror
         from ..generation.state_to_text_t5 import layout_template
         self.config, self.cache, self.fetch, self.training = config, cache, fetch, training
         self.augment, self.recon_p, self.validity_dropout = augment, float(recon_p), float(validity_dropout)
