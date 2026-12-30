@@ -1,0 +1,168 @@
+{
+ "kind": "wrist-comp-v1-summary",
+ "sentences": 498,
+ "forms": {
+  "base": {
+   "margin": 0.1059,
+   "margin_ci": [
+    0.0737,
+    0.1408
+   ],
+   "margin_vs_base": 0.0,
+   "margin_vs_base_ci": [
+    0.0,
+    0.0
+   ],
+   "specific": 0.5897,
+   "specific_vs_base": 0.0,
+   "specific_vs_base_ci": [
+    0.0,
+    0.0
+   ]
+  },
+  "margin0": {
+   "margin": 0.1009,
+   "margin_ci": [
+    0.0696,
+    0.1338
+   ],
+   "margin_vs_base": -0.0051,
+   "margin_vs_base_ci": [
+    -0.0178,
+    0.0069
+   ],
+   "specific": 0.5908,
+   "specific_vs_base": 0.0012,
+   "specific_vs_base_ci": [
+    -0.016,
+    0.0176
+   ]
+  },
+  "trim0.1": {
+   "margin": 0.1103,
+   "margin_ci": [
+    0.0774,
+    0.1437
+   ],
+   "margin_vs_base": 0.0044,
+   "margin_vs_base_ci": [
+    -0.0052,
+    0.0147
+   ],
+   "specific": 0.5987,
+   "specific_vs_base": 0.0091,
+   "specific_vs_base_ci": [
+    -0.0041,
+    0.0226
+   ]
+  },
+  "hold_lex": {
+   "margin": 0.0311,
+   "margin_ci": [
+    -0.0024,
+    0.0658
+   ],
+   "margin_vs_base": -0.0749,
+   "margin_vs_base_ci": [
+    -0.0943,
+    -0.0569
+   ],
+   "specific": 0.5284,
+   "specific_vs_base": -0.0613,
+   "specific_vs_base_ci": [
+    -0.0803,
+    -0.0421
+   ]
+  },
+  "hold_lex+trim0.1": {
+   "margin": 0.0353,
+   "margin_ci": [
+    0.0001,
+    0.0711
+   ],
+   "margin_vs_base": -0.0706,
+   "margin_vs_base_ci": [
+    -0.0919,
+    -0.0498
+   ],
+   "specific": 0.531,
+   "specific_vs_base": -0.0587,
+   "specific_vs_base_ci": [
+    -0.0821,
+    -0.0354
+   ]
+  },
+  "final_lengthen": {
+   "margin": 0.1073,
+   "margin_ci": [
+    0.0754,
+    0.1422
+   ],
+   "margin_vs_base": 0.0013,
+   "margin_vs_base_ci": [
+    -0.0049,
+    0.0075
+   ],
+   "specific": 0.5692,
+   "specific_vs_base": -0.0205,
+   "specific_vs_base_ci": [
+    -0.0291,
+    -0.0125
+   ]
+  }
+ },
+ "blank_final_minus_blank": -0.0251,
+ "spotting": {
+  "sentences": 493,
+  "forms": {
+   "base": {
+    "recall": 0.4591,
+    "vs_base": 0.0,
+    "vs_base_ci": [
+     0.0,
+     0.0
+    ]
+   },
+   "margin0": {
+    "recall": 0.4133,
+    "vs_base": -0.0457,
+    "vs_base_ci": [
+     -0.0575,
+     -0.0343
+    ]
+   },
+   "trim0.1": {
+    "recall": 0.4231,
+    "vs_base": -0.036,
+    "vs_base_ci": [
+     -0.0466,
+     -0.0259
+    ]
+   },
+   "hold_lex": {
+    "recall": 0.3539,
+    "vs_base": -0.1052,
+    "vs_base_ci": [
+     -0.1202,
+     -0.0906
+    ]
+   },
+   "hold_lex+trim0.1": {
+    "recall": 0.316,
+    "vs_base": -0.1431,
+    "vs_base_ci": [
+     -0.1595,
+     -0.1273
+    ]
+   },
+   "final_lengthen": {
+    "recall": 0.4605,
+    "vs_base": 0.0015,
+    "vs_base_ci": [
+     -0.0041,
+     0.0063
+    ]
+   }
+  }
+ }
+}

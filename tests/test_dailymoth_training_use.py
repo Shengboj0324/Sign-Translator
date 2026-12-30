@@ -235,8 +235,14 @@ def test_mutation_an_unguarded_training_script_is_caught(tmp_path):
     assert _bindings(f)["TextMotionDataset"] == ("signtranslator.data.guarded_datasets", "GuardedTextMotionDataset")
 
 
-#: evaluation-side modules that read DailyMoth val/test on purpose (the fresh-set builder and its extraction); never training
-EVALUATION_ONLY = {"scripts/dm70_fresh_set.py", "scripts/dm70_extract.py"}
+#: evaluation-side modules that read DailyMoth val/test on purpose (the fresh-set builder, its extraction, the fresh baseline read); never training
+EVALUATION_ONLY = {"scripts/dm70_fresh_set.py", "scripts/dm70_extract.py", "scripts/fresh_baseline_read.py",
+                   # the wrist freeze read (two stages on the fresh dev and test sets) and its guard; the wrist research's dev-set and
+                   # power scripts name DM70 only in text (OpenASL material; the declared set rule's counts)
+                   "scripts/wrist_freeze_read.py", "scripts/wrist_comp/stage_guard.py", "scripts/wrist_comp/devset.py",
+                   "scripts/wrist_comp/power_wrist.py",
+                   # candidate v6's check reads only the stored stage-B verdict and names the set in the ledger row
+                   "scripts/rc0_candidate_v6_check.py"}
 
 
 def test_evaluation_only_modules_never_build_training_data():

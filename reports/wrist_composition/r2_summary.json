@@ -1,0 +1,349 @@
+{
+ "kind": "wrist-comp-round2-summary",
+ "sentences": 498,
+ "forms": {
+  "base": {
+   "length_vs_base": 1.0,
+   "pooled": {
+    "level": 1.6604,
+    "rel": 1.0,
+    "rel_ci": [
+     1.0,
+     1.0
+    ],
+    "projected": 1.623,
+    "projected_inside": false
+   },
+   "left": {
+    "level": 1.7056,
+    "rel": 1.0,
+    "rel_ci": [
+     1.0,
+     1.0
+    ],
+    "projected": 1.6972,
+    "projected_inside": false
+   },
+   "right": {
+    "level": 1.6151,
+    "rel": 1.0,
+    "rel_ci": [
+     1.0,
+     1.0
+    ],
+    "projected": 1.5489,
+    "projected_inside": true
+   },
+   "margin_vs_base": 0.0,
+   "margin_vs_base_ci": [
+    0.0,
+    0.0
+   ],
+   "specific_vs_base": 0.0,
+   "specific_vs_base_ci": [
+    0.0,
+    0.0
+   ],
+   "spot_own_vs_base": 0.0,
+   "spot_guard_vs_base": 0.0,
+   "spot_guard_vs_base_ci": [
+    0.0,
+    0.0
+   ]
+  },
+  "trim0.2": {
+   "length_vs_base": 1.0,
+   "pooled": {
+    "level": 1.553,
+    "rel": 0.9353,
+    "rel_ci": [
+     0.9317,
+     0.9387
+    ],
+    "projected": 1.5181,
+    "projected_inside": true
+   },
+   "left": {
+    "level": 1.6129,
+    "rel": 0.9456,
+    "rel_ci": [
+     0.9411,
+     0.9499
+    ],
+    "projected": 1.6049,
+    "projected_inside": true
+   },
+   "right": {
+    "level": 1.4931,
+    "rel": 0.9245,
+    "rel_ci": [
+     0.9201,
+     0.9286
+    ],
+    "projected": 1.4319,
+    "projected_inside": true
+   },
+   "margin_vs_base": 0.0061,
+   "margin_vs_base_ci": [
+    -0.0013,
+    0.0134
+   ],
+   "specific_vs_base": 0.0128,
+   "specific_vs_base_ci": [
+    0.0035,
+    0.0223
+   ],
+   "spot_own_vs_base": -0.0135,
+   "spot_guard_vs_base": -0.0092,
+   "spot_guard_vs_base_ci": [
+    -0.0172,
+    -0.001
+   ]
+  },
+  "trim_lead0.1": {
+   "length_vs_base": 1.0,
+   "pooled": {
+    "level": 1.5185,
+    "rel": 0.9145,
+    "rel_ci": [
+     0.9103,
+     0.9187
+    ],
+    "projected": 1.4843,
+    "projected_inside": true
+   },
+   "left": {
+    "level": 1.5794,
+    "rel": 0.926,
+    "rel_ci": [
+     0.9209,
+     0.9309
+    ],
+    "projected": 1.5716,
+    "projected_inside": true
+   },
+   "right": {
+    "level": 1.4575,
+    "rel": 0.9024,
+    "rel_ci": [
+     0.8969,
+     0.9076
+    ],
+    "projected": 1.3978,
+    "projected_inside": true
+   },
+   "margin_vs_base": 0.0012,
+   "margin_vs_base_ci": [
+    -0.0082,
+    0.0114
+   ],
+   "specific_vs_base": 0.0063,
+   "specific_vs_base_ci": [
+    -0.005,
+    0.0184
+   ],
+   "spot_own_vs_base": -0.0204,
+   "spot_guard_vs_base": -0.012,
+   "spot_guard_vs_base_ci": [
+    -0.0225,
+    -0.0016
+   ]
+  },
+  "trim_lead0.2": {
+   "length_vs_base": 1.0,
+   "pooled": {
+    "level": 1.5727,
+    "rel": 0.9472,
+    "rel_ci": [
+     0.9441,
+     0.9502
+    ],
+    "projected": 1.5373,
+    "projected_inside": true
+   },
+   "left": {
+    "level": 1.6273,
+    "rel": 0.9541,
+    "rel_ci": [
+     0.9499,
+     0.9578
+    ],
+    "projected": 1.6192,
+    "projected_inside": false
+   },
+   "right": {
+    "level": 1.5181,
+    "rel": 0.94,
+    "rel_ci": [
+     0.9359,
+     0.9438
+    ],
+    "projected": 1.4559,
+    "projected_inside": true
+   },
+   "margin_vs_base": 0.0058,
+   "margin_vs_base_ci": [
+    -0.0009,
+    0.0128
+   ],
+   "specific_vs_base": 0.0114,
+   "specific_vs_base_ci": [
+    0.0032,
+    0.0199
+   ],
+   "spot_own_vs_base": -0.0132,
+   "spot_guard_vs_base": -0.0076,
+   "spot_guard_vs_base_ci": [
+    -0.0152,
+    -0.0001
+   ]
+  },
+  "final_hold": {
+   "length_vs_base": 1.0877,
+   "pooled": {
+    "level": 1.5505,
+    "rel": 0.9338,
+    "rel_ci": [
+     0.9281,
+     0.9389
+    ],
+    "projected": 1.5156,
+    "projected_inside": true
+   },
+   "left": {
+    "level": 1.5937,
+    "rel": 0.9344,
+    "rel_ci": [
+     0.9286,
+     0.9394
+    ],
+    "projected": 1.5858,
+    "projected_inside": true
+   },
+   "right": {
+    "level": 1.5072,
+    "rel": 0.9332,
+    "rel_ci": [
+     0.9274,
+     0.9385
+    ],
+    "projected": 1.4454,
+    "projected_inside": true
+   },
+   "margin_vs_base": 0.0012,
+   "margin_vs_base_ci": [
+    -0.0052,
+    0.0077
+   ],
+   "specific_vs_base": -0.024,
+   "specific_vs_base_ci": [
+    -0.0343,
+    -0.0147
+   ],
+   "spot_own_vs_base": 0.0068,
+   "spot_guard_vs_base": 0.005,
+   "spot_guard_vs_base_ci": [
+    0.0022,
+    0.0083
+   ]
+  },
+  "tempo1.07": {
+   "length_vs_base": 1.0698,
+   "pooled": {
+    "level": 1.5585,
+    "rel": 0.9386,
+    "rel_ci": [
+     0.9378,
+     0.9395
+    ],
+    "projected": 1.5234,
+    "projected_inside": true
+   },
+   "left": {
+    "level": 1.6001,
+    "rel": 0.9382,
+    "rel_ci": [
+     0.9372,
+     0.9391
+    ],
+    "projected": 1.5922,
+    "projected_inside": true
+   },
+   "right": {
+    "level": 1.5168,
+    "rel": 0.9392,
+    "rel_ci": [
+     0.9382,
+     0.9401
+    ],
+    "projected": 1.4546,
+    "projected_inside": true
+   },
+   "margin_vs_base": 0.001,
+   "margin_vs_base_ci": [
+    -0.0051,
+    0.0071
+   ],
+   "specific_vs_base": -0.0149,
+   "specific_vs_base_ci": [
+    -0.0221,
+    -0.0077
+   ],
+   "spot_own_vs_base": 0.0082,
+   "spot_guard_vs_base": 0.0054,
+   "spot_guard_vs_base_ci": [
+    -0.0025,
+    0.0128
+   ]
+  },
+  "trim0.2+final": {
+   "length_vs_base": 1.0877,
+   "pooled": {
+    "level": 1.4582,
+    "rel": 0.8782,
+    "rel_ci": [
+     0.8717,
+     0.8844
+    ],
+    "projected": 1.4254,
+    "projected_inside": true
+   },
+   "left": {
+    "level": 1.5152,
+    "rel": 0.8883,
+    "rel_ci": [
+     0.8816,
+     0.8949
+    ],
+    "projected": 1.5076,
+    "projected_inside": true
+   },
+   "right": {
+    "level": 1.4012,
+    "rel": 0.8676,
+    "rel_ci": [
+     0.8607,
+     0.8743
+    ],
+    "projected": 1.3437,
+    "projected_inside": true
+   },
+   "margin_vs_base": 0.0058,
+   "margin_vs_base_ci": [
+    -0.0032,
+    0.0154
+   ],
+   "specific_vs_base": -0.0096,
+   "specific_vs_base_ci": [
+    -0.0221,
+    0.0033
+   ],
+   "spot_own_vs_base": -0.0108,
+   "spot_guard_vs_base": -0.0086,
+   "spot_guard_vs_base_ci": [
+    -0.0182,
+    0.001
+   ]
+  }
+ }
+}

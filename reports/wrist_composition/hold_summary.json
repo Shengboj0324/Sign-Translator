@@ -1,0 +1,164 @@
+{
+ "kind": "wrist-comp-hold-summary",
+ "sentences": 248,
+ "clips": "D20 0-249 (248 with words)",
+ "note": "report only; one draw; v1 likelihood margin over the blank at T*; no spotting in this run",
+ "forms": {
+  "base": {
+   "wrist": {
+    "pooled": {
+     "rel": 1.0,
+     "projected": 1.623
+    },
+    "left": {
+     "rel": 1.0,
+     "projected": 1.6972
+    },
+    "right": {
+     "rel": 1.0,
+     "projected": 1.5489
+    }
+   },
+   "margin_vs_base": 0.0,
+   "margin_vs_base_ci": [
+    0.0,
+    0.0
+   ],
+   "specific_vs_base": 0.0,
+   "specific_vs_base_ci": [
+    0.0,
+    0.0
+   ]
+  },
+  "hold_lex": {
+   "wrist": {
+    "pooled": {
+     "rel": 0.8837,
+     "projected": 1.4342
+    },
+    "left": {
+     "rel": 0.7739,
+     "projected": 1.3135
+    },
+    "right": {
+     "rel": 1.0,
+     "projected": 1.5489
+    }
+   },
+   "margin_vs_base": -0.0762,
+   "margin_vs_base_ci": [
+    -0.1084,
+    -0.0505
+   ],
+   "specific_vs_base": -0.0606,
+   "specific_vs_base_ci": [
+    -0.0865,
+    -0.0352
+   ]
+  },
+  "hold_medoid": {
+   "wrist": {
+    "pooled": {
+     "rel": 0.9451,
+     "projected": 1.5339
+    },
+    "left": {
+     "rel": 0.8933,
+     "projected": 1.5162
+    },
+    "right": {
+     "rel": 1.0,
+     "projected": 1.5489
+    }
+   },
+   "margin_vs_base": -0.0213,
+   "margin_vs_base_ci": [
+    -0.0493,
+    -0.0031
+   ],
+   "specific_vs_base": -0.0136,
+   "specific_vs_base_ci": [
+    -0.0257,
+    -0.0023
+   ]
+  },
+  "hold_lex_half": {
+   "wrist": {
+    "pooled": {
+     "rel": 0.9413,
+     "projected": 1.5277
+    },
+    "left": {
+     "rel": 0.8859,
+     "projected": 1.5035
+    },
+    "right": {
+     "rel": 1.0,
+     "projected": 1.5489
+    }
+   },
+   "margin_vs_base": -0.013,
+   "margin_vs_base_ci": [
+    -0.0336,
+    0.0028
+   ],
+   "specific_vs_base": -0.0011,
+   "specific_vs_base_ci": [
+    -0.0175,
+    0.0155
+   ]
+  },
+  "hold_medoid_half": {
+   "wrist": {
+    "pooled": {
+     "rel": 0.9669,
+     "projected": 1.5693
+    },
+    "left": {
+     "rel": 0.9357,
+     "projected": 1.588
+    },
+    "right": {
+     "rel": 1.0,
+     "projected": 1.5489
+    }
+   },
+   "margin_vs_base": -0.0094,
+   "margin_vs_base_ci": [
+    -0.0284,
+    0.0025
+   ],
+   "specific_vs_base": -0.0024,
+   "specific_vs_base_ci": [
+    -0.0101,
+    0.005
+   ]
+  },
+  "hold_medoid+trim0.1": {
+   "wrist": {
+    "pooled": {
+     "rel": 0.8324,
+     "projected": 1.351
+    },
+    "left": {
+     "rel": 0.8004,
+     "projected": 1.3584
+    },
+    "right": {
+     "rel": 0.8663,
+     "projected": 1.3418
+    }
+   },
+   "margin_vs_base": -0.0128,
+   "margin_vs_base_ci": [
+    -0.0445,
+    0.0117
+   ],
+   "specific_vs_base": -0.0138,
+   "specific_vs_base_ci": [
+    -0.0368,
+    0.0082
+   ]
+  }
+ }
+}

@@ -1,0 +1,13 @@
+{
+ "files": {
+  "scripts/round15_stage2.py": "7d38e8affcdc809853558b7af90116f90e171f69c65e9082f36816860eb28b9f",
+  "scripts/round20_lib.py": "85e478f6bfab50055cd646e92d53577f6a8a460f399e755c34648389c7894d88",
+  "scripts/wrist_comp/engine.py": "59e5e7d9e7912b4be54896b3219c7f522da70a4469b43d5f6aa0cea7066ed4be",
+  "signtranslator/data/keypoints2d.py": "0495aafcdb7d1dbf6102f734b9965176e0c9f67ad2ec98c1b1d7d8d35aec0303",
+  "signtranslator/generation/canonical_skeleton.py": "f2d8fa397eafc19b2c3d1b8d303aed83b33a1a6b5f9ff7f4ae19fc9142179c6e",
+  "signtranslator/generation/composition_v2.py": "8014232147c2af55d85b2c5a6001ceb05837cbfeab150b6b9e489752ac0eeba5",
+  "signtranslator/generation/compositional.py": "d72bf32423810ceec41893a9de19c2662ce330b70e5aa5be4489b7043613ea7b",
+  "signtranslator/generation/wrist_composition.py": "3fc386d16f27048855c91115c894a956c88cdd4a35dc5e715fb0c8e8900e6528"
+ },
+ "kind": "rc0-candidate-v6-code-pins"
+}

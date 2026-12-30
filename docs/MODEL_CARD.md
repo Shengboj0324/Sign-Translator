@@ -1,7 +1,7 @@
 # Model card: Sign-Translator release candidate 0 (RC0)
 
-> **RC0 (2026-12-29): the official configuration + finger filter + timed vocabulary fixes + timing floor and cap +
-> modality mapping + lever L for vocabulary misses + meaning guard.** The vocabulary fixes sign the negation of *n't* contractions as NOT, digits as number signs and 17
+> **RC0 (2026-12-30): the official configuration + finger filter + timed vocabulary fixes + timing floor and cap +
+> modality mapping + lever L for vocabulary misses + left-margin freeze (FL0.1) + meaning guard.** The vocabulary fixes sign the negation of *n't* contractions as NOT, digits as number signs and 17
 > gate-admitted words, and each added sign gets its own time. A declared read on 800 fresh sentences found that form
 > (RC0 of 2026-12-24) non-inferior to the official one on every automatic reading, and better on likelihood, BLEU and the
 > sentence-specific margin, with the wrist-speed guard passed (section 5). Of its likelihood gain over the official form
@@ -42,6 +42,21 @@
 > bound +0.0358); BLEU −0.0225 (lower bound −0.0408, guard passed); wrist guard passed. Unlike the modality mapping, most
 > of the gain is in the output itself. On the 944 sentences it changes, the margin rose by +0.112 (lower bound +0.097).
 > Automatic readers only: whether signers read MEETING for *conference* as intended is untested (section 5).
+>
+> **The left-margin freeze, FL0.1 (2026-12-30)** holds the left arm and fingers still in the 0.1 s margin around each
+> word's sign, at the pose nearest the sign's own first or last left-wrist position (within 0.1 shoulder widths), so the
+> left hand no longer travels in and out of every word. It changes the motion only, never the words or the timing. A
+> declared two-stage read (development set, then **2,000 fresh DailyMoth news sentences** × 15 word draws; 450 FLEURS
+> sentences were reported beside, deciding nothing) found it **non-inferior, not better**: likelihood margin over blank **−0.0073** (95% interval −0.0103 to −0.0044;
+> non-inferiority margin −0.015), sentence-specific margin +0.0006, word spotting −0.0035 (lower bound −0.0068, guard
+> −0.02), BLEU −0.0007 (guard −0.50); the project-wide wrist guard passed and both wrist aims were met. Raw wrist speed
+> (shoulder widths per second) went from **1.486 to 1.420 pooled and 1.532 to 1.400 left**; the right, 1.440, is
+> unchanged. All three readings are inside the real-signer span on that set (DailyMoth news; its host was seen in
+> training, while the release bar is defined on unseen signers). **On that set RC0 v5 was already inside the span (1.486 /
+> 1.532 / 1.440), so the freeze lowers the wrists there but is not what puts them inside; on the OpenASL sentences where
+> RC0 v5 read 1.623 / 1.697 / 1.549, the same change would leave the pooled reading at about 1.557, still above the span's
+> top (1.546)** (section 5). The release bar's comprehension conditions are unmeasured. The reader scores the slower left hand slightly
+> lower, as it scored the floor's slower signs. Whether the held left hand looks natural is unevaluated.
 
 **Status: research release candidate, not a translator.** No Deaf reader has evaluated any output. Every score below
 comes from automatic instruments, which can't judge comprehension or ASL grammar, and the instruments disagree with each
@@ -53,11 +68,12 @@ publicly releasable (section 3).
 | | |
 |---|---|
 | Realistic score (official form, predicted timing) | **2.03 BLEU** on v1, mean of 24 fresh D20 draws, against **2.85** for real one-camera signing on the same set (section 5). This is the official form's; RC0's own form has been read only against it, on OpenASL (next row) |
-| What ships as RC0 | Candidate v5 (`configs/rc0/candidate_v5.json`, the default `--config rc0`): the official configuration, every pin unchanged, plus the finger filter, the vocabulary fixes with each added sign given its own time, that time capped and floored (the timing floor and cap), the modality mapping with its CANNOT fallback, lever L for vocabulary misses (irregular inflections and a curated concept map), and the meaning guard. No face or head layer, no clock-time mapping, no fingerspelled names. Until 2026-12-29 RC0 was candidate v4, the same without lever L; until 2026-12-26, candidate v3, also without the modality mapping; until 2026-12-25, candidate v2, also without the floor and cap |
+| What ships as RC0 | Candidate v6 (`configs/rc0/candidate_v6.json`, the default `--config rc0`): the official configuration, every pin unchanged, plus the finger filter, the vocabulary fixes with each added sign given its own time, that time capped and floored (the timing floor and cap), the modality mapping with its CANNOT fallback, lever L for vocabulary misses (irregular inflections and a curated concept map), the left-margin freeze FL0.1 in the composition, and the meaning guard. No face or head layer, no clock-time mapping, no fingerspelled names. Until 2026-12-30 RC0 was candidate v5, the same without the freeze; until 2026-12-29, candidate v4, the same without lever L; until 2026-12-26, candidate v3, also without the modality mapping; until 2026-12-25, candidate v2, also without the floor and cap |
 | Timed vocabulary fixes (official + finger filter + timed fixes) | **Adopted.** On 800 fresh OpenASL sentences × 32 word draws: likelihood margin over blank **+0.0126** (95% lower bound +0.0081: non-inferior and better), BLEU +0.077 (lower bound +0.020), sentence-specific margin +0.0089 (lower bound +0.0040), word spotting −0.0002, wrist-speed guard passed (section 5). Automatic readers only |
 | Timing floor and cap (on top of the timed fixes) | **Adopted: non-inferior, not better.** On 800 more fresh OpenASL sentences × 32 word draws, against the timed fixes alone: likelihood margin over blank **−0.0034** (95% lower bound −0.0070; non-inferiority margin −0.015), BLEU −0.005, sentence-specific margin −0.0081 (lower bound −0.0119), word spotting +0.0066 (lower bound +0.0044), raw pooled wrist speed 1.694 → 1.629; sentences over twice the official length 0.5% → 0.13%. The reader scores the slower signs slightly lower (section 5). Automatic readers only |
 | Modality mapping with its CANNOT fallback (on top of the floor and cap) | **Adopted: non-inferior (superiority report only), mostly through the blank.** On 800 more fresh OpenASL sentences × 32 word draws, against RC0 of 2026-12-25: likelihood margin over blank **+0.0047** (95% lower bound +0.0021), of which the output's own likelihood +0.0010 (lower bound −0.0012, not significant) and the blank −0.0037; BLEU −0.0019 (lower bound −0.019), sentence-specific margin +0.0026 (lower bound −0.0005), word spotting +0.0008 (lower bound −0.0003), wrist guard passed (raw pooled 1.632 → 1.631). On the 899 sentences it changes: margin **+0.041** (lower bound +0.030), own likelihood −0.0070, blank −0.048; missing modals 314 → 9, critical items not missing 63% → 81% (meaning guard v2, text only). Automatic readers only; no Deaf reviewer |
 | Lever L for vocabulary misses (on top of the modality mapping) | **Adopted: non-inferior and better.** A first read on 2,400 fresh OpenASL sentences passed every guard except the old wrist floor, so it was not adopted. A confirmation read on 2,216 more fresh sentences × 32 word draws, against RC0 of 2026-12-26, with the floor replaced (for every later read) by a side-dependent wrist non-inferiority guard whose margin comes from earlier reads only: likelihood margin over blank **+0.0478** (95% lower bound +0.0411), own likelihood +0.0306 (lower bound +0.0242), blank +0.0172; sentence-specific margin +0.0429 (lower bound +0.0358); BLEU −0.0225 (lower bound −0.0408; guard margin −0.5, passed); word spotting +0.0002 (lower bound −0.0016, passed); wrist guard passed (base raw pooled 1.624, left 1.692, right 1.555; arm minus base +0.0020, +0.0079, −0.0040). On the 944 sentences it changes: margin **+0.112** (lower bound +0.097), own likelihood +0.072. Content words the reader recovers (report only): 7.3% → 7.7% overall, 1.7% → 8.6% of the words L maps. Automatic readers only; no Deaf reviewer |
+| Left-margin freeze FL0.1 (on top of lever L) | **Adopted: non-inferior, not better.** Two-stage declared read; stage B on 2,000 fresh DailyMoth sentences × 15 word draws (450 FLEURS sentences reported beside, deciding nothing), against RC0 of 2026-12-29: likelihood margin over blank **−0.0073** (95% interval −0.0103 to −0.0044; margin −0.015), sentence-specific margin +0.0006 (−0.0019 to +0.0032), word spotting −0.0035 (lower bound −0.0068; guard −0.02), BLEU −0.0007 (−0.040 to +0.033; guard −0.50), project-wide wrist guard passed, wrist aims met. Raw wrist speed 1.486 → **1.420** pooled, 1.532 → **1.400** left, right 1.440 unchanged: all inside the real-signer span on that set, **where RC0 v5 was already inside**; on v5's OpenASL levels the same change would leave pooled at about 1.557, above the span's top 1.546 (section 5). Automatic readers only; no Deaf reviewer |
 | Untimed vocabulary fixes (the stacked candidate) | **Not shipped.** Better reader scores, but it failed the wrist-speed guard twice: the added signs were squeezed into the same predicted length (section 5) |
 | Negation | The *n't* contractions are now signed with NOT (2 of the 10 demo sentences become complete). The fix has no scope, so a suggestion ("Why don't you sit down?") is signed WHY NOT SIT DOWN; the meaning guard labels that **incomplete**. Whether signers read the result as intended is untested (section 6) |
 | Modality | **Mapped since 2026-12-26** to FUTURE, MUST, MAYBE, SHOULD and CANNOT where the English has a modal the vocabulary can sign; on How2Sign training text, critical modal uses missing fall from 2,586 to 594 of 6,419, and 1,838 become uncertain: signed by mapped signs a signer has not confirmed (meaning guard v2). *would*, *had better* and *could* meaning past ability stay unmapped (CAN is not among the gate's recognised targets). Whether signers read the mapped signs as intended is untested (section 6) |
@@ -180,7 +196,7 @@ printed line say what meaning was lost.
    candidate v2; if all fail, the official form with the meaning guard. Each fallback is printed, named on the output line
    (`form: rc0-candidate-v3 (FALLBACK: <reason>)`) and recorded.
 
-9. **RC0: candidate v5** (`--config rc0`, the default, also `--config rc0-candidate-v5`; `configs/rc0/candidate_v5.json`;
+9. **Candidate v5** (`--config rc0-candidate-v5`, RC0 from 2026-12-29 until 2026-12-30; `configs/rc0/candidate_v5.json`;
    section 8): candidate v4, every other field unchanged, with **L, lever L for vocabulary misses**, in the word plan
    (`signtranslator/generation/lexical_miss.py`). After candidate v4 has planned a sentence, a single content word the
    vocabulary does not hold is mapped to an existing sign:
@@ -205,6 +221,16 @@ printed line say what meaning was lost.
    than it deserves; the vocabulary's clip for a mapped gloss may be a different variant from the lexical source's sign;
    some mappings are broad (*community* → CITY); the concept map uses ASL-LEX (CC BY-NC) and ASL Signbank glosses (their
    own terms), recorded in `reports/release_licence_audit.md`.
+
+10. **RC0: candidate v6** (`--config rc0`, the default, also `--config rc0-candidate-v6`; `configs/rc0/candidate_v6.json`;
+   section 8): candidate v5, every other field unchanged, with **FL0.1, the left-margin freeze**, in the composition
+   (`signtranslator/generation/wrist_composition.py`). In each word clip's 0.1 s margin, the left arm chain and the left
+   fingers are held at the pose of the outermost margin frame within 0.1 shoulder widths of the sign's own first (or last)
+   left-wrist position. The words, the timing and the right hand are candidate v5's. It runs only when **five** stored
+   verdicts pinned in the code switch it on: candidate v5's four and the wrist freeze read's stage-B verdict
+   (`788e7403…`, rule `8eb6f61f…`), which must be adopted. All five do (`reports/rc0_candidate_v6_switch.json`). If the
+   freeze check fails, `--config rc0` runs candidate v5; then candidate v4, v3, v2 and the official form, as above. Each
+   fallback is printed, named on the output line (`form: rc0-candidate-v5 (FALLBACK: <reason>)`) and recorded.
 
 This is the **official composition form**: W14b, best of 16, decoder gains on, margin 0.1, predicted timing (plan,
 "Rater read 1: tool fixes and the official arm's export", 2026-11-02 21:17 UTC). The entry point rebuilds all 260 of
@@ -491,6 +517,54 @@ over its own readings. The guard instead pairs each sentence and draw and leaves
 reading (for example a sentence of which the base signed no word, which only L's form reads), so its differences above
 (+0.0020 / +0.0079 / −0.0040) differ from the ledger's.
 
+**The left-margin freeze, FL0.1 (2026-12-30): adopted, non-inferior, not better.** The wrist excess after L was path, not
+timing: RC0 v5 already ran at 1.39 times real length, and its wrist path was longest in the margins around each word, where
+the left hand travelled to and from rest (`reports/wrist_composition_research.md`). FL0.1 holds the left arm and fingers
+in those margins. Its declared read (`reports/wrist_freeze_rule.md`, declared 2026-12-30 00:40 UTC, SHA-256 `8eb6f61f…`;
+an earlier declaration at 00:19 UTC was superseded before any instrument read anything, section 0 of the rule) had two
+stages: a go/no-go on the development set (927 DailyMoth captions, 8 draws), then the decision on **dm70-fresh-v1-test**
+(2,000 DailyMoth captions in 230 episodes × 15 word draws; the decision rests on these alone, and 450 FLEURS sentences were
+reported beside, deciding nothing), against RC0 of 2026-12-29 (R+P+L), with a two-way bootstrap over draws and episodes.
+DailyMoth's host was seen in training (the verdict's estimand calls it a seen host). Stage B's verdict (stored 2026-12-30
+22:17 UTC, `788e7403…`):
+
+| Check (FL0.1 minus RC0 v5) | Result |
+|---|---|
+| Likelihood margin over blank (primary; non-inferiority margin −0.015) | **−0.0073**, 95% interval −0.0103 to −0.0044: non-inferior, not better |
+| Sentence-specific margin (guard −0.015) | +0.0006 (−0.0019 to +0.0032), passed |
+| Word spotting, recogniser v2 (guard: lower bound above −0.02) | −0.0035, lower bound −0.0068, passed |
+| BLEU, v1 (guard −0.50) | −0.0007 (−0.040 to +0.033), passed |
+| Project-wide wrist guard | Passed |
+| Wrist aim (upper bounds below −0.0172 pooled, −0.0176 left) | Met: upper bounds −0.062 pooled, −0.124 left |
+| Raw wrist speed, pooled / left / right | 1.486 → **1.420** / 1.532 → **1.400** / 1.440 unchanged; span upper bounds 1.546 / 1.615 / 1.608 |
+| At 3 Hz smoothing, pooled / left / right | 1.168 → 1.117 / 1.230 → 1.128 / 1.106 unchanged |
+| Verdict | **Adopted (non-inferior, not superior):** candidate v6 cites it. The wrist readings are inside the span on this set, as RC0 v5's already were (1.486 / 1.532 / 1.440) |
+
+**The wrist drift ledger after FL0.1** (`reports/wrist_drift_ledger_v6.json`, from `rc0_candidate_v6_check.py ledger`):
+
+| Lever | Change, raw pooled / left / right | Cumulative |
+|---|---|---|
+| (the five rows above) | | −0.0726 / −0.0730 / −0.0723 |
+| FL0.1 | **−0.0661 / −0.1321 / 0.0000** | **−0.1387 / −0.2051 / −0.0723** |
+
+The latest levels are FL0.1's on dm70-fresh-v1-test: 1.420 / 1.400 / 1.440 raw (1.117 / 1.128 / 1.106 at 3 Hz), all inside
+the real-signer span, so the ledger's release-bar flag (raw and 3 Hz) reads met. **That flag flipped because the measurement
+set changed (OpenASL to DailyMoth news, a seen host), not because of FL0.1 alone: on that set RC0 v5 itself already read
+1.486 / 1.532 / 1.440, inside the span.** FL0.1 lowers the wrists further (pooled −0.066, left −0.132) with meaning held. On
+the OpenASL sentences of the L-confirm read RC0 v5 read 1.623 / 1.697 / 1.549; the same change there would give about
+1.557 / 1.565 / 1.549, pooled still above the span's top 1.546 (an extrapolation, not a reading). The ledger file records
+both (`v5_on_same_set`, `projected_on_v5_set`).
+The reader scores the held left hand slightly lower (−0.0073), as it scored the floor's slower signs; no rater has seen it.
+
+**Where RC0 stands against real signing (report only, the same read).** On the 2,000 DailyMoth sentences, with the
+real signing read from the stored 224-px clips: likelihood margin over blank, real signing **0.627**, RC0 v5 (R+P+L)
+**0.254**, RC0 v4 (R+P) **0.162**, the official form **0.152**; v5 minus v4 **+0.092** (95% interval +0.081 to +0.104).
+RC0 v5 reaches **0.405** (0.365 to 0.447) of real signing's margin over blank. BLEU on this news domain: real **0.399**,
+RC0 v5 **0.211** (both far below the 2–3 BLEU of the development set: news sentences are long and the readers were not
+trained on news). **The 224-px reference likely understates real signing** for these readers: they were trained on
+keypoints extracted at each video's own resolution, and at 224 px the hands are a few dozen pixels wide
+(`reports/fresh_baseline_rule.md`, section 3).
+
 **What this does and does not show.** Unlike the modality mapping, most of L's gain is in the output's own likelihood, not
 the blank: the reader finds the generated signing more likely given the English when the missing words are signed by a
 mapped sign. BLEU moves slightly down (within its guard), which is expected when MEETING stands for *conference*: BLEU counts
@@ -530,9 +604,12 @@ understand it.**
   not the official arm). Much of the score is the instrument recognising English order, not signed content.
 - **A still pose reads close.** A still frame of a real clip reads 2.22 on v1 (same section), so BLEU near 2.4 is weak
   evidence on its own.
-- **Wrists: measured at 2.00× real speed.** On D20, at predicted timing, the official form's wrists were measured at
-  2.00× [1.93, 2.09] the real signers' speed (`reports/w5_wrist_split.md`). That is a motion measurement, not a judgement
-  of signing. The release bar's wrist condition (inside the real-signer span, README section 6) is therefore failed. Its
+- **Wrists: measured at 2.00× real speed (official form, D20); RC0 inside the span on DailyMoth news (v5 already was);
+  not shown on OpenASL.** On D20, at predicted timing, the official form's wrists were measured at 2.00× [1.93, 2.09] the
+  real signers' speed (`reports/w5_wrist_split.md`). That is a motion measurement, not a judgement of signing. With the
+  left-margin freeze (2026-12-30), RC0's raw wrist readings on dm70-fresh-v1-test are 1.420 / 1.400 / 1.440 (pooled /
+  left / right), inside the real-signer span on that set (DailyMoth news, a host seen in training). On that set RC0 v5 was already inside the span (1.486 / 1.532 / 1.440), so the freeze lowers the wrists there but is not what puts them inside; on the OpenASL sentences where RC0 v5 read 1.623 / 1.697 / 1.549, the same change would leave the pooled reading at about 1.557, still above the span's top (1.546).
+  RC0 v6 was not measured on D20 or OpenASL. For the official form on D20 the wrist condition is failed. Its
   comprehension conditions are **unmeasured**, not passed or failed. Most of the excess comes from the generated words
   themselves (1.48×) and from word cores squeezed in time (1.44×).
 - **Vocabulary covers 57.7% of content words.** The r10 vocabulary signs 57.7% of D20's content (non-stop) tokens, and
@@ -755,8 +832,8 @@ prints why on stderr, names the form that ran on the output line (`form: rc0-can
 `form: rc0-candidate-v2 (FALLBACK: <reason>)`, `form: official (FALLBACK: <reason>)`) and records `form` and
 `config.fallback` (with `to`); `--require-switch` exits non-zero instead.
 
-**RC0: candidate v5** (`configs/rc0/candidate_v5.json`; `--config rc0`, the default of `translate`, and
-`--config rc0-candidate-v5`) is candidate v4 with one more component; the code refuses it if any other field differs from
+**Candidate v5** (`configs/rc0/candidate_v5.json`; `--config rc0-candidate-v5`; RC0 from 2026-12-29 until 2026-12-30,
+now candidate v6's first fallback) is candidate v4 with one more component; the code refuses it if any other field differs from
 the pinned candidate v4 file. Its own canonical SHA-256 is pinned too (`CANDIDATE_V5_CONFIG_SHA256`, `36b40096…`).
 
 | Component | Provenance pinned in the configuration | Checked |
@@ -780,6 +857,21 @@ code (`reports/rc0_candidate_v5_golden_verify.json`), and the switch, read from 
 (`reports/rc0_candidate_v5_switch.json`). **The fallback chain:** the L check fails → candidate v4; candidate v4's fails
 too → candidate v3; then candidate v2; then the official configuration with the meaning guard, each named on the output
 line (`form: rc0-candidate-v4 (FALLBACK: <reason>)`) and recorded.
+
+**RC0: candidate v6** (`configs/rc0/candidate_v6.json`; `--config rc0`, the default of `translate`, and
+`--config rc0-candidate-v6`) is candidate v5 with one more component, `wrist_freeze` (FL0.1: side left, tau 0.1, margin
+0.1); the code refuses it if any other field differs from the pinned candidate v5 file (`36b40096…`). Its own canonical
+SHA-256 is pinned (`CANDIDATE_V6_CONFIG_SHA256`, `bd657e74…`).
+
+**Its switch.** Candidate v6 runs only if candidate v5's switch is on, exactly as above, and the stored stage-B verdict of
+the wrist freeze read, read from R2 only, has the SHA-256 pinned in the code (`WF_VERDICT_SHA256`, `788e7403…`), names the
+declared rule pinned in the code (`WF_RULE_SHA256`, `8eb6f61f…`), is not void, is `adopted`, has the decision "R+P+L+FL0.1
+against R+P+L" and an outcome that opens "FL0.1 passes". Only identity, void, adoption and outcome fields are read, never a
+score. The freeze's code must be byte for byte the code stage B ran (`configs/rc0/candidate_v6_code_pins.json`, pinned by
+SHA-256 in the code, `b2746830…`: 8 files, each hashed at the read's redeclaring commit `876d6f2`). Every sentence's
+composed state is checked against the variant-aware composition of the read's own engine. An edited file or a failed check
+switches candidate v6 off and `rc0` falls back to candidate v5, visibly; then candidate v4, v3, v2 and the official
+configuration. The switch, read from R2 as `translate` reads it, was on (`reports/rc0_candidate_v6_switch.json`).
 
 Coming changes plug in by configuration, once a declared read adopts them:
 - **The clock-time mapping and fingerspelled names** (the meaning pack's C and S) were read beside the modality mapping,

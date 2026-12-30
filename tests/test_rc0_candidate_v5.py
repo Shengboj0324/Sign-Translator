@@ -76,13 +76,14 @@ def test_the_committed_v5_is_v4_plus_l_with_the_reads_pins():
 PINNED_LC_VERDICT = "70e997e42cda66151604de4ebf27a499003f69f3d2bec88ef96a1475227081a9"
 
 
-def test_rc0_now_names_v5_and_v4_is_unchanged_beside_it():
-    """The L-confirm verdict is pinned: rc0 (translate's default) names candidate v5. Candidate v4 is still reachable by name, with
-    the file, pins, code and verdicts it shipped with, and is the first fallback."""
-    assert rc.LC_VERDICT_SHA256 == PINNED_LC_VERDICT and rc.RC0_TARGET == rc.CANDIDATE_V5 == CANDIDATE_V5
-    assert rc.CONFIG_ALIASES["rc0"] == rc.CONFIG_ALIASES["rc0-candidate-v5"] == CANDIDATE_V5
+def test_rc0_named_v5_until_v6_and_v4_is_unchanged_beside_it():
+    """The L-confirm verdict is pinned: rc0 named candidate v5 from 2026-12-29 until the wrist freeze read's stage-B verdict was pinned
+    (2026-12-30); it names candidate v6 now, whose first fallback is candidate v5 (tests/test_rc_translate_candidate_v6.py). Candidate v4
+    and v5 are still reachable by name, with the files, pins, code and verdicts they shipped with."""
+    assert rc.LC_VERDICT_SHA256 == PINNED_LC_VERDICT and rc.RC0_TARGET == rc.CANDIDATE_V6 and rc.CANDIDATE_V5 == CANDIDATE_V5
+    assert rc.CONFIG_ALIASES["rc0"] == rc.CANDIDATE_V6 and rc.CONFIG_ALIASES["rc0-candidate-v5"] == CANDIDATE_V5
     assert rc.CONFIG_ALIASES["rc0-candidate-v4"] == rc.CANDIDATE_V4
-    assert rc.parse_args(["x", "--out", "v.mp4"]).config == "rc0" and rc.config_path("rc0") == CANDIDATE_V5
+    assert rc.parse_args(["x", "--out", "v.mp4"]).config == "rc0" and rc.config_path("rc0") == rc.CANDIDATE_V6
     assert rc.CANDIDATE_V4_CONFIG_SHA256 == "26539f4c7313dd884a51cdfa1827fa1a6d3466a38b7894e5cc3f20df31346b6b"
     assert rc.canonical_sha256(json.loads(rc.CANDIDATE_V4.read_text())) == rc.CANDIDATE_V4_CONFIG_SHA256
     assert rc.MP_CODE_PINS_SHA256 == "5f0b763a1dae0a563f408a1c40990e578813c90b78134395cf7640d95dc78149" and rc.mpack_code_misses() == []
@@ -105,11 +106,14 @@ def test_the_committed_switch_read_found_v5_on_with_the_pinned_verdict():
 
 
 def test_unpinning_the_verdict_would_make_rc0_name_v4_again():
-    """The module executed with ``LC_VERDICT_SHA256`` None names candidate v4 as rc0; as committed (pinned) candidate v5."""
+    """The module executed with ``LC_VERDICT_SHA256`` None names candidate v4 as rc0; with the stage-B verdict unpinned, candidate v5; as
+    committed (both pinned) candidate v6."""
     src = (ROOT / "scripts" / "rc_translate.py").read_text()
     line = f'LC_VERDICT_SHA256: str | None = "{PINNED_LC_VERDICT}"\n'
-    assert src.count(line) == 1
-    for text, target in ((src, "candidate_v5.json"), (src.replace(line, "LC_VERDICT_SHA256: str | None = None\n"), "candidate_v4.json")):
+    wf = f'WF_VERDICT_SHA256: str | None = "{rc.WF_VERDICT_SHA256}"\n'
+    assert src.count(line) == 1 and src.count(wf) == 1
+    for text, target in ((src, "candidate_v6.json"), (src.replace(line, "LC_VERDICT_SHA256: str | None = None\n"), "candidate_v4.json"),
+                         (src.replace(wf, "WF_VERDICT_SHA256: str | None = None\n"), "candidate_v5.json")):
         ns = dict(__name__="rc_translate_probe", __file__=str(ROOT / "scripts" / "rc_translate.py"))
         exec(compile(text, "rc_probe", "exec"), ns)
         assert ns["CONFIG_ALIASES"]["rc0"].name == target and ns["RC0_TARGET"].name == target
