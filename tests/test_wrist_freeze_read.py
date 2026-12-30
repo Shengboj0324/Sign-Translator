@@ -378,10 +378,11 @@ def test_the_verdict_refuses_another_rule_and_a_missing_draw(monkeypatch):
 
 # ---- the rule and the job --------------------------------------------------------------------------------------------------------
 
-def test_the_rule_is_declared_2026_12_30_0019_and_names_its_constants(monkeypatch):
+def test_the_rule_is_redeclared_after_the_erratum_and_names_its_constants(monkeypatch):
     monkeypatch.setattr(WF, "declared_time", REAL_DECLARED_TIME)
     sha = hashlib.sha256(WF.RULE.read_bytes()).hexdigest()
-    assert WF.check_declared(sha) == sha and WF.declared_time() == "2026-12-30 00:19 UTC"
+    assert WF.check_declared(sha) == sha and WF.declared_time() == "2026-12-30 00:40 UTC"
+    assert "## 0. Erratum" in WF.RULE.read_text() and "c2f0f8b" in WF.RULE.read_text() and "00:19 UTC is superseded" in WF.RULE.read_text()
     head = WF.RULE.read_text()[:4000]
     assert "draft" not in head.lower() and "NOT YET DECLARED" not in head
     text = WF.RULE.read_text()

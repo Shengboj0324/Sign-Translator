@@ -1,6 +1,6 @@
 # Left-margin freeze read: rule (two stages)
 
-**Declared 2026-12-30 00:19 UTC** (both stages together), after two independent reviews of the rule and the code and their fixes (`reports/wrist_freeze_review.md`). Every job is given this file's SHA-256 as `WF_DECLARED` and runs from a bundle frozen at the declaring commit (`make_bundle_at.sh`, launched with `BUNDLE=`, never `POD=`, `GPU_STRICT=1`).
+**Declared 2026-12-30 00:40 UTC** (both stages together; this supersedes the declaration of 2026-12-30 00:19 UTC, see section 0), after two independent reviews of the rule and the code and their fixes (`reports/wrist_freeze_review.md`). Every job is given this file's SHA-256 as `WF_DECLARED` and runs from a bundle frozen at the declaring commit (`make_bundle_at.sh`, launched with `BUNDLE=`, never `POD=`, `GPU_STRICT=1`).
 
 Eval only: nothing trains. Code: `scripts/wrist_freeze_read.py` (the read, both stages), `runpod/fleet/wrist_freeze.sh` (the job),
 `scripts/wrist_comp/engine.py` (the variant engine), `scripts/wrist_comp/stage_guard.py` (the two-stage store guard),
@@ -9,6 +9,27 @@ Eval only: nothing trains. Code: `scripts/wrist_freeze_read.py` (the read, both 
 `tests/test_wrist_freeze_read.py` (both stages end to end on a local store, through each verdict; mutants),
 `tests/test_rc_translate_candidate_v6.py`, `tests/test_wrist_composition.py`, `tests/test_wrist_comp_engine.py`,
 `tests/test_wrist_stage_guard.py`. Research and evidence: `reports/wrist_composition_research.md`.
+
+## 0. Erratum (2026-12-30): the declaration of 00:19 UTC is superseded
+
+- **What happened.** The read was declared at 2026-12-30 00:19 UTC (a63f7f3, rule SHA-256 `66924a0e…`) and stage A launched from the
+  bundle `code-wf-a63f7f3.tgz`. All five stage-A pods stopped in their smoke, at the a10 reproduction check (`smoke-check`), before any
+  instrument read anything: the store refused
+  `round20/phase-a/cache-w14b-r10/states/c006c7e3ab14d686f635-s11.npz` ("outside what the fresh baseline read may open"), status 2.
+- **What was read.** On each pod only `inputs` ran before it: the dev set's pinned file (927 records, counted) and the stored cache indexes.
+  No state, clip or report of the fresh sets was read, no instrument ran, no smoke draw was composed; the read's prefix holds only the five
+  smoke logs (`stage-a/logs/smoke-20261230T00*.log`, counts and the refusal line only). Stage B never ran.
+- **The cause.** The held baseline's refused-word check matches `/c00` (the How2Sign c00 test signer) anywhere in a key. The word-state
+  files are named by a hex entry hash, and the entry `black`'s hash starts with `c00` (`c006c7e3ab14d686f635-s*.npz`), in a10's cache and in
+  every stacked cache of draws 201–215 and 221–228: every pod of both stages would have stopped. The dry run did not load word states, so it
+  did not see it.
+- **The fix** (commit `c2f0f8b`): both stages exempt exactly the keys listed as chosen samples in the pinned a10 cache index and in the
+  stage's stacked and timed cache indexes whose only refused-word hit is that hash collision (`wrist_freeze_read.c00_collision`,
+  `listed_exemptions`); every other key, and any `c00` key not so listed, is refused as before. Tested on a store laid out like R2 (the
+  smoke's reads through each stage's guarded store) and by three mutants.
+- **Nothing else changed:** the question, the forms, the sets, the draws, the bars, the power and the cost are those declared at 00:19 UTC.
+  This file is redeclared at 2026-12-30 00:40 UTC with this section added; the jobs run from a bundle frozen at the redeclaring commit, with this file's
+  new SHA-256 as `WF_DECLARED`.
 
 ## 1. Question
 
