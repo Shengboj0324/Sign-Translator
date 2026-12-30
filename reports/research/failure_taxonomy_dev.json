@@ -1,0 +1,2555 @@
+{
+ "kind": "failure-taxonomy-dev",
+ "note": "report only: describes stored stage-A (development) outputs; decides, trains, reranks and selects nothing",
+ "meta": {
+  "declared_utc": "2026-12-30 00:40 UTC",
+  "verdict_sha256": "4d04f895e143553fac1e23deeb27080cbfe845792ee1ddb6de901566a5d4b681",
+  "verdict_choice": "go",
+  "code_sha256": "68caa86df372313b0016a2002a17c4b066dec8985cefc1915f0891efba9caae0",
+  "train_records": 18289,
+  "train_keys": 12725,
+  "output_keys": 3690,
+  "inputs_sha256": {
+   "draw221.json": "d01a6eb1af764788afef4a67332c0d7cab8c94ee1ff23726bfcf187bd9f10019",
+   "draw222.json": "82be898ea18408c3ad37da655ee4dd26168a4396f5c891ed12c15834adde27c6",
+   "draw223.json": "d30767b2d764b77c6aac7e85ecab692a6694134becb90df0ee364aff0ed4a0d4",
+   "draw224.json": "a40c809113c0a97183e56cce4f5fcaa06cdb1d218ecd205a3fa5c4677c8bba21",
+   "draw225.json": "7df3086d4747d07303273ae79ed294017790d55de2df1bd44730007315e0745d",
+   "draw226.json": "c73c78393477e1ff49d6fd88722ed2e0a505347f6fee87e7cfaf4a9137057b95",
+   "draw227.json": "7a71cd97e4a53b67be6300a5b3b57e2b954955b6948464ad8628dc17b09c0a6a",
+   "draw228.json": "6ca3ff3f16504180bddfa4aaca3f832b493967df0bdccdd282cee7f6f079699f",
+   "control221.json": "2ad3e803e22604fa544bf3e34cc90e14d7ed3d26d3206514bec72d03ce21a302",
+   "control222.json": "98dfd90caf1b61c40793d1cf948652cbae16eeb9cb2d9db642fe7b9c03b82319",
+   "control223.json": "7674b4fc1e52646e96a424239ec68438d27c7eda25ce48b827b5aef5ddb9d0be",
+   "control224.json": "4d834244a08e0c33bc0a8d62fe30200463f784b03f537952818720c9fb26ff7b",
+   "control225.json": "8f7ca00c6e01901e880af896f1c3977fd0c7f42b3cab176eda9c7bee3b4743f1",
+   "control226.json": "afd5cf64a8cd9cdac81fd03e62b5f1a260afdde931fcc132cf027da5ec697018",
+   "control227.json": "ca43c427097bb5938a12b0e8ef49a848b2ce40d0804300a2a59eb1ac1d454c00",
+   "control228.json": "2ff817892c0ba64d40b5eb9d4e8982943a1813b3e8f159c03aa70ff52d30e9db",
+   "entries.json": "4e067bdc8b61a93e5662e6ff77f265b6199f4d48259ad14fcaddec162307200f",
+   "plan.json": "7421e753330b1f9470fe1660456af57257d769f080e8a97bcca9beb6eb35cbc1",
+   "verdict.json": "4d04f895e143553fac1e23deeb27080cbfe845792ee1ddb6de901566a5d4b681",
+   "dev.json": "40af85a65c703633e087f5a99fbff59d7093bd0948c0e8cef7f12704a0c83737",
+   "popsign_v1.json": "1fe747c2f44c68dbb396947e35193c96d363f3dede0be8defa5e08546400bf5d"
+  },
+  "opened": [
+   "acquisition/2026-10-17-v1/asl-signs-2023-v1/raw/sign_to_prediction_index_map.json",
+   "acquisition/2026-10-17-v1/dailymoth-70h-v1/manifests/dailymoth-70h/manifests/train.tsv",
+   "acquisition/2026-10-17-v1/youtube-asl-v1/round10-mixed-v1/manifest.json",
+   "acquisition/2026-10-17-v1/youtube-asl-v1/round20/dm70-fresh-v1/inputs/dm70-fresh-v1-dev.json",
+   "acquisition/2026-10-17-v1/youtube-asl-v1/round20/vocab-gate-v2/gate.json",
+   "acquisition/2026-10-17-v1/youtube-asl-v1/round20/vocab-gate/gate.json",
+   "acquisition/2026-10-17-v1/youtube-asl-v1/round20/wrist-freeze-read/stage-a/draws/draw221/control.json",
+   "acquisition/2026-10-17-v1/youtube-asl-v1/round20/wrist-freeze-read/stage-a/draws/draw221/run-draw221.json",
+   "acquisition/2026-10-17-v1/youtube-asl-v1/round20/wrist-freeze-read/stage-a/draws/draw222/control.json",
+   "acquisition/2026-10-17-v1/youtube-asl-v1/round20/wrist-freeze-read/stage-a/draws/draw222/run-draw222.json",
+   "acquisition/2026-10-17-v1/youtube-asl-v1/round20/wrist-freeze-read/stage-a/draws/draw223/control.json",
+   "acquisition/2026-10-17-v1/youtube-asl-v1/round20/wrist-freeze-read/stage-a/draws/draw223/run-draw223.json",
+   "acquisition/2026-10-17-v1/youtube-asl-v1/round20/wrist-freeze-read/stage-a/draws/draw224/control.json",
+   "acquisition/2026-10-17-v1/youtube-asl-v1/round20/wrist-freeze-read/stage-a/draws/draw224/run-draw224.json",
+   "acquisition/2026-10-17-v1/youtube-asl-v1/round20/wrist-freeze-read/stage-a/draws/draw225/control.json",
+   "acquisition/2026-10-17-v1/youtube-asl-v1/round20/wrist-freeze-read/stage-a/draws/draw225/run-draw225.json",
+   "acquisition/2026-10-17-v1/youtube-asl-v1/round20/wrist-freeze-read/stage-a/draws/draw226/control.json",
+   "acquisition/2026-10-17-v1/youtube-asl-v1/round20/wrist-freeze-read/stage-a/draws/draw226/run-draw226.json",
+   "acquisition/2026-10-17-v1/youtube-asl-v1/round20/wrist-freeze-read/stage-a/draws/draw227/control.json",
+   "acquisition/2026-10-17-v1/youtube-asl-v1/round20/wrist-freeze-read/stage-a/draws/draw227/run-draw227.json",
+   "acquisition/2026-10-17-v1/youtube-asl-v1/round20/wrist-freeze-read/stage-a/draws/draw228/control.json",
+   "acquisition/2026-10-17-v1/youtube-asl-v1/round20/wrist-freeze-read/stage-a/draws/draw228/run-draw228.json",
+   "acquisition/2026-10-17-v1/youtube-asl-v1/round20/wrist-freeze-read/stage-a/inputs/entries.json",
+   "acquisition/2026-10-17-v1/youtube-asl-v1/round20/wrist-freeze-read/stage-a/inputs/plan.json",
+   "acquisition/2026-10-17-v1/youtube-asl-v1/round20/wrist-freeze-read/stage-a/verdict.json"
+  ],
+  "lever_sizes": {
+   "popsign_v1_250": 250,
+   "popsign_v2_1_562": 562,
+   "commissioned_p1": 1032,
+   "commissioned_p1_p2": 1571,
+   "dailymoth_train_5": 3774
+  },
+  "constants": {
+   "CARRIED": 0.5,
+   "E_COVERAGE": 0.7,
+   "E_SIGNED_RECALL": 0.5,
+   "TEMPO_LOW": 0.5,
+   "SQUEEZE_LOW": 0.75,
+   "PRESENT": 0.25,
+   "BOOT": 10000
+  }
+ },
+ "summary": {
+  "sentences": 927,
+  "episodes": 48,
+  "draws": [
+   221,
+   222,
+   223,
+   224,
+   225,
+   226,
+   227,
+   228
+  ],
+  "form": "R+P+L",
+  "content_recall": {
+   "value": 0.0618,
+   "ci95": [
+    0.0546,
+    0.0693
+   ]
+  },
+  "coverage": {
+   "value": 0.5448,
+   "ci95": [
+    0.5301,
+    0.5598
+   ]
+  },
+  "signed_recall": {
+   "value": 0.1123,
+   "ci95": [
+    0.0997,
+    0.1255
+   ]
+  },
+  "unsigned_recall": {
+   "value": 0.0014,
+   "ci95": [
+    0.0006,
+    0.0024
+   ]
+  },
+  "units": 4194,
+  "main_reason": {
+   "carried": {
+    "share": 0.0065,
+    "ci95": [
+     0.0021,
+     0.0118
+    ],
+    "n": 6
+   },
+   "no_content": {
+    "share": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ],
+    "n": 0
+   },
+   "a": {
+    "share": 0.2977,
+    "ci95": [
+     0.2673,
+     0.3276
+    ],
+    "n": 276
+   },
+   "b": {
+    "share": 0.0076,
+    "ci95": [
+     0.0032,
+     0.013
+    ],
+    "n": 7
+   },
+   "c": {
+    "share": 0.2621,
+    "ci95": [
+     0.2322,
+     0.2931
+    ],
+    "n": 243
+   },
+   "d": {
+    "share": 0.0636,
+    "ci95": [
+     0.0471,
+     0.0818
+    ],
+    "n": 59
+   },
+   "e": {
+    "share": 0.0011,
+    "ci95": [
+     0.0,
+     0.0033
+    ],
+    "n": 1
+   },
+   "f": {
+    "share": 0.3517,
+    "ci95": [
+     0.3245,
+     0.3786
+    ],
+    "n": 326
+   },
+   "g": {
+    "share": 0.0097,
+    "ci95": [
+     0.0043,
+     0.0159
+    ],
+    "n": 9
+   }
+  },
+  "main_reason_among_failing": {
+   "a": {
+    "value": 0.2997,
+    "ci95": [
+     0.269,
+     0.3297
+    ]
+   },
+   "b": {
+    "value": 0.0076,
+    "ci95": [
+     0.0032,
+     0.013
+    ]
+   },
+   "c": {
+    "value": 0.2638,
+    "ci95": [
+     0.2341,
+     0.2948
+    ]
+   },
+   "d": {
+    "value": 0.0641,
+    "ci95": [
+     0.0474,
+     0.0822
+    ]
+   },
+   "e": {
+    "value": 0.0011,
+    "ci95": [
+     0.0,
+     0.0033
+    ]
+   },
+   "f": {
+    "value": 0.354,
+    "ci95": [
+     0.3268,
+     0.3811
+    ]
+   },
+   "g": {
+    "value": 0.0098,
+    "ci95": [
+     0.0043,
+     0.016
+    ]
+   }
+  },
+  "present": {
+   "a": {
+    "share": 0.5577,
+    "ci95": [
+     0.5206,
+     0.5944
+    ],
+    "n": 517
+   },
+   "b": {
+    "share": 0.0734,
+    "ci95": [
+     0.0554,
+     0.0922
+    ],
+    "n": 68
+   },
+   "c": {
+    "share": 0.5351,
+    "ci95": [
+     0.5016,
+     0.5675
+    ],
+    "n": 496
+   },
+   "d": {
+    "share": 0.1499,
+    "ci95": [
+     0.1285,
+     0.1728
+    ],
+    "n": 139
+   },
+   "e": {
+    "share": 0.0011,
+    "ci95": [
+     0.0,
+     0.0033
+    ],
+    "n": 1
+   },
+   "f": {
+    "share": 0.4854,
+    "ci95": [
+     0.4518,
+     0.5189
+    ],
+    "n": 450
+   },
+   "g": {
+    "share": 0.1111,
+    "ci95": [
+     0.092,
+     0.132
+    ],
+    "n": 103
+   }
+  },
+  "missed_events": 31646,
+  "event_share": {
+   "f": {
+    "value": 0.2762,
+    "ci95": [
+     0.2592,
+     0.2925
+    ]
+   },
+   "a": {
+    "value": 0.2812,
+    "ci95": [
+     0.265,
+     0.298
+    ]
+   },
+   "g": {
+    "value": 0.0489,
+    "ci95": [
+     0.0424,
+     0.0556
+    ]
+   },
+   "b": {
+    "value": 0.0402,
+    "ci95": [
+     0.0344,
+     0.046
+    ]
+   },
+   "d": {
+    "value": 0.0652,
+    "ci95": [
+     0.054,
+     0.0774
+    ]
+   },
+   "c": {
+    "value": 0.2884,
+    "ci95": [
+     0.2713,
+     0.3049
+    ]
+   }
+  },
+  "sub_events": {
+   "a": 8900,
+   "b": 1271,
+   "c1": 1410,
+   "c2": 7716,
+   "d": 2063,
+   "f": 8571,
+   "f_negation": 154,
+   "f_question": 15,
+   "g1": 1440,
+   "g2": 106
+  },
+  "sub_share": {
+   "a": {
+    "value": 0.2812,
+    "ci95": [
+     0.265,
+     0.298
+    ]
+   },
+   "b": {
+    "value": 0.0402,
+    "ci95": [
+     0.0344,
+     0.046
+    ]
+   },
+   "c1": {
+    "value": 0.0446,
+    "ci95": [
+     0.0369,
+     0.0524
+    ]
+   },
+   "c2": {
+    "value": 0.2438,
+    "ci95": [
+     0.2266,
+     0.2606
+    ]
+   },
+   "d": {
+    "value": 0.0652,
+    "ci95": [
+     0.054,
+     0.0774
+    ]
+   },
+   "f": {
+    "value": 0.2708,
+    "ci95": [
+     0.2539,
+     0.2871
+    ]
+   },
+   "f_negation": {
+    "value": 0.0049,
+    "ci95": [
+     0.0031,
+     0.0069
+    ]
+   },
+   "f_question": {
+    "value": 0.0005,
+    "ci95": [
+     0.0,
+     0.0012
+    ]
+   },
+   "g1": {
+    "value": 0.0455,
+    "ci95": [
+     0.0393,
+     0.0521
+    ]
+   },
+   "g2": {
+    "value": 0.0033,
+    "ci95": [
+     0.0021,
+     0.0048
+    ]
+   }
+  },
+  "timing": {
+   "flagged": {
+    "share": 0.2157,
+    "ci95": [
+     0.1891,
+     0.2455
+    ],
+    "n": 200
+   },
+   "recall_flagged": {
+    "value": 0.1234,
+    "ci95": [
+     0.0959,
+     0.152
+    ]
+   },
+   "recall_unflagged": {
+    "value": 0.1231,
+    "ci95": [
+     0.1091,
+     0.1383
+    ]
+   },
+   "tempo_percentiles": [
+    0.444,
+    0.575,
+    0.805,
+    1.095,
+    1.491
+   ],
+   "squeeze_below": 54
+  },
+  "signed_recall_by_signs": {
+   "1 sign": {
+    "value": 0.0469,
+    "ci95": [
+     0.004,
+     0.125
+    ],
+    "sentences": 68
+   },
+   "2-3 signs": {
+    "value": 0.0945,
+    "ci95": [
+     0.0765,
+     0.1138
+    ],
+    "sentences": 317
+   },
+   "4-5 signs": {
+    "value": 0.1256,
+    "ci95": [
+     0.1093,
+     0.1435
+    ],
+    "sentences": 371
+   },
+   "6+ signs": {
+    "value": 0.1498,
+    "ci95": [
+     0.1256,
+     0.1743
+    ],
+    "sentences": 155
+   }
+  },
+  "signed_recall_by_tempo": {
+   "tempo < 0.5": {
+    "value": 0.1139,
+    "ci95": [
+     0.0815,
+     0.1505
+    ],
+    "sentences": 146
+   },
+   "0.5-0.75": {
+    "value": 0.116,
+    "ci95": [
+     0.097,
+     0.1368
+    ],
+    "sentences": 250
+   },
+   "0.75-1.0": {
+    "value": 0.125,
+    "ci95": [
+     0.1018,
+     0.1495
+    ],
+    "sentences": 223
+   },
+   "1.0+": {
+    "value": 0.1336,
+    "ci95": [
+     0.1149,
+     0.1541
+    ],
+    "sentences": 292
+   }
+  },
+  "spotting_gap": {
+   "percentiles": [
+    0.0,
+    0.211,
+    0.406,
+    0.583,
+    0.812
+   ],
+   "above_zero": 0.795,
+   "no_label_words": 101
+  },
+  "likelihood_by_class": {
+   "carried": {
+    "sentences": 6,
+    "margin": {
+     "value": 1.327,
+     "ci95": [
+      0.5879,
+      2.1088
+     ]
+    },
+    "specific": {
+     "value": 2.7201,
+     "ci95": [
+      1.5573,
+      3.9329
+     ]
+    }
+   },
+   "a": {
+    "sentences": 276,
+    "margin": {
+     "value": 0.1596,
+     "ci95": [
+      0.107,
+      0.2131
+     ]
+    },
+    "specific": {
+     "value": 0.2873,
+     "ci95": [
+      0.101,
+      0.4763
+     ]
+    }
+   },
+   "b": {
+    "sentences": 7,
+    "margin": {
+     "value": 0.0962,
+     "ci95": [
+      -0.2148,
+      0.3895
+     ]
+    },
+    "specific": {
+     "value": 1.2847,
+     "ci95": [
+      0.0848,
+      2.4707
+     ]
+    }
+   },
+   "c": {
+    "sentences": 243,
+    "margin": {
+     "value": 0.4134,
+     "ci95": [
+      0.3473,
+      0.4777
+     ]
+    },
+    "specific": {
+     "value": 0.7686,
+     "ci95": [
+      0.5359,
+      1.0109
+     ]
+    }
+   },
+   "d": {
+    "sentences": 59,
+    "margin": {
+     "value": 0.4411,
+     "ci95": [
+      0.3016,
+      0.5914
+     ]
+    },
+    "specific": {
+     "value": 0.6403,
+     "ci95": [
+      0.2616,
+      1.0275
+     ]
+    }
+   },
+   "f": {
+    "sentences": 326,
+    "margin": {
+     "value": 0.1485,
+     "ci95": [
+      0.0932,
+      0.2033
+     ]
+    },
+    "specific": {
+     "value": 0.2261,
+     "ci95": [
+      0.0487,
+      0.4021
+     ]
+    }
+   },
+   "g": {
+    "sentences": 9,
+    "margin": {
+     "value": 0.4189,
+     "ci95": [
+      0.0447,
+      0.8201
+     ]
+    },
+    "specific": {
+     "value": 0.0032,
+     "ci95": [
+      -1.1825,
+      1.1927
+     ]
+    }
+   }
+  },
+  "zero_recall_positive_margin": {
+   "zero_recall": 448,
+   "with_positive_margin": 241,
+   "with_positive_specific": 238
+  },
+  "order_agreement": {
+   "draws_with_two": 284,
+   "mean": 0.9157
+  },
+  "reader_gap_by_cause": {
+   "f": {
+    "events": 8571,
+    "unwritable": 3968,
+    "share": 0.463
+   },
+   "a": {
+    "events": 8900,
+    "unwritable": 3192,
+    "share": 0.3587
+   },
+   "b": {
+    "events": 1271,
+    "unwritable": 0,
+    "share": 0.0
+   },
+   "d": {
+    "events": 2063,
+    "unwritable": 0,
+    "share": 0.0
+   },
+   "c": {
+    "events": 9126,
+    "unwritable": 0,
+    "share": 0.0
+   }
+  },
+  "names": {
+   "units": 866,
+   "signed": 206,
+   "unwritable": 457,
+   "recall": 0.0095
+  },
+  "top_missing": {
+   "all": [
+    {
+     "word": "say",
+     "missed_draws": 648,
+     "sentences": 119,
+     "sign": "say"
+    },
+    {
+     "word": "police",
+     "missed_draws": 184,
+     "sentences": 23,
+     "sign": "police"
+    },
+    {
+     "word": "people",
+     "missed_draws": 177,
+     "sentences": 28,
+     "sign": "people"
+    },
+    {
+     "word": "news",
+     "missed_draws": 176,
+     "sentences": 21,
+     "sign": "new"
+    },
+    {
+     "word": "report",
+     "missed_draws": 160,
+     "sentences": 20,
+     "sign": "report"
+    },
+    {
+     "word": "year",
+     "missed_draws": 150,
+     "sentences": 19,
+     "sign": "year"
+    },
+    {
+     "word": "u",
+     "missed_draws": 136,
+     "sentences": 17,
+     "sign": null
+    },
+    {
+     "word": "years",
+     "missed_draws": 135,
+     "sentences": 17,
+     "sign": "year"
+    },
+    {
+     "word": "biden",
+     "missed_draws": 120,
+     "sentences": 14,
+     "sign": null
+    },
+    {
+     "word": "president",
+     "missed_draws": 120,
+     "sentences": 14,
+     "sign": "president"
+    },
+    {
+     "word": "kill",
+     "missed_draws": 120,
+     "sentences": 18,
+     "sign": "kill"
+    },
+    {
+     "word": "call",
+     "missed_draws": 119,
+     "sentences": 15,
+     "sign": null
+    },
+    {
+     "word": "old",
+     "missed_draws": 119,
+     "sentences": 15,
+     "sign": "old"
+    },
+    {
+     "word": "million",
+     "missed_draws": 117,
+     "sentences": 15,
+     "sign": "million"
+    },
+    {
+     "word": "first",
+     "missed_draws": 116,
+     "sentences": 15,
+     "sign": "first"
+    },
+    {
+     "word": "russian",
+     "missed_draws": 112,
+     "sentences": 14,
+     "sign": null
+    },
+    {
+     "word": "ukraine",
+     "missed_draws": 104,
+     "sentences": 13,
+     "sign": null
+    },
+    {
+     "word": "two",
+     "missed_draws": 103,
+     "sentences": 17,
+     "sign": "two"
+    },
+    {
+     "word": "state",
+     "missed_draws": 101,
+     "sentences": 15,
+     "sign": "state"
+    },
+    {
+     "word": "shoot",
+     "missed_draws": 96,
+     "sentences": 12,
+     "sign": "shoot"
+    },
+    {
+     "word": "time",
+     "missed_draws": 93,
+     "sentences": 14,
+     "sign": "time"
+    },
+    {
+     "word": "week",
+     "missed_draws": 91,
+     "sentences": 12,
+     "sign": "last week"
+    },
+    {
+     "word": "trump",
+     "missed_draws": 88,
+     "sentences": 11,
+     "sign": null
+    },
+    {
+     "word": "officer",
+     "missed_draws": 88,
+     "sentences": 11,
+     "sign": null
+    },
+    {
+     "word": "least",
+     "missed_draws": 88,
+     "sentences": 11,
+     "sign": null
+    }
+   ],
+   "f": [
+    {
+     "word": "biden",
+     "missed_draws": 240,
+     "sentences": 14,
+     "sign": null
+    },
+    {
+     "word": "first",
+     "missed_draws": 232,
+     "sentences": 15,
+     "sign": "first"
+    },
+    {
+     "word": "u",
+     "missed_draws": 224,
+     "sentences": 14,
+     "sign": null
+    },
+    {
+     "word": "million",
+     "missed_draws": 218,
+     "sentences": 14,
+     "sign": "million"
+    },
+    {
+     "word": "ukraine",
+     "missed_draws": 208,
+     "sentences": 13,
+     "sign": null
+    },
+    {
+     "word": "russian",
+     "missed_draws": 208,
+     "sentences": 13,
+     "sign": null
+    },
+    {
+     "word": "two",
+     "missed_draws": 206,
+     "sentences": 17,
+     "sign": "two"
+    },
+    {
+     "word": "news",
+     "missed_draws": 176,
+     "sentences": 11,
+     "sign": "new"
+    },
+    {
+     "word": "ukrainian",
+     "missed_draws": 160,
+     "sentences": 10,
+     "sign": null
+    },
+    {
+     "word": "president",
+     "missed_draws": 128,
+     "sentences": 8,
+     "sign": "president"
+    },
+    {
+     "word": "wednesday",
+     "missed_draws": 128,
+     "sentences": 8,
+     "sign": "wednesday"
+    },
+    {
+     "word": "30",
+     "missed_draws": 128,
+     "sentences": 8,
+     "sign": null
+    },
+    {
+     "word": "trump",
+     "missed_draws": 112,
+     "sentences": 7,
+     "sign": null
+    },
+    {
+     "word": "10",
+     "missed_draws": 112,
+     "sentences": 7,
+     "sign": null
+    },
+    {
+     "word": "musk",
+     "missed_draws": 112,
+     "sentences": 7,
+     "sign": null
+    },
+    {
+     "word": "american",
+     "missed_draws": 112,
+     "sentences": 7,
+     "sign": null
+    },
+    {
+     "word": "6",
+     "missed_draws": 112,
+     "sentences": 8,
+     "sign": null
+    },
+    {
+     "word": "russia",
+     "missed_draws": 112,
+     "sentences": 6,
+     "sign": "russia"
+    },
+    {
+     "word": "sunday",
+     "missed_draws": 112,
+     "sentences": 7,
+     "sign": "sunday"
+    },
+    {
+     "word": "new",
+     "missed_draws": 102,
+     "sentences": 7,
+     "sign": "new"
+    },
+    {
+     "word": "17",
+     "missed_draws": 96,
+     "sentences": 6,
+     "sign": null
+    },
+    {
+     "word": "putin",
+     "missed_draws": 96,
+     "sentences": 6,
+     "sign": null
+    },
+    {
+     "word": "justice",
+     "missed_draws": 96,
+     "sentences": 6,
+     "sign": null
+    },
+    {
+     "word": "congress",
+     "missed_draws": 96,
+     "sentences": 6,
+     "sign": null
+    },
+    {
+     "word": "one",
+     "missed_draws": 90,
+     "sentences": 13,
+     "sign": "one"
+    }
+   ],
+   "a": [
+    {
+     "word": "call",
+     "missed_draws": 238,
+     "sentences": 15,
+     "sign": null
+    },
+    {
+     "word": "officer",
+     "missed_draws": 176,
+     "sentences": 11,
+     "sign": null
+    },
+    {
+     "word": "least",
+     "missed_draws": 176,
+     "sentences": 11,
+     "sign": null
+    },
+    {
+     "word": "official",
+     "missed_draws": 144,
+     "sentences": 9,
+     "sign": null
+    },
+    {
+     "word": "several",
+     "missed_draws": 144,
+     "sentences": 9,
+     "sign": null
+    },
+    {
+     "word": "troops",
+     "missed_draws": 112,
+     "sentences": 7,
+     "sign": null
+    },
+    {
+     "word": "scene",
+     "missed_draws": 112,
+     "sentences": 7,
+     "sign": null
+    },
+    {
+     "word": "case",
+     "missed_draws": 112,
+     "sentences": 7,
+     "sign": null
+    },
+    {
+     "word": "post",
+     "missed_draws": 112,
+     "sentences": 7,
+     "sign": null
+    },
+    {
+     "word": "document",
+     "missed_draws": 96,
+     "sentences": 6,
+     "sign": null
+    },
+    {
+     "word": "charge",
+     "missed_draws": 96,
+     "sentences": 6,
+     "sign": null
+    },
+    {
+     "word": "statement",
+     "missed_draws": 96,
+     "sentences": 6,
+     "sign": null
+    },
+    {
+     "word": "month",
+     "missed_draws": 96,
+     "sentences": 6,
+     "sign": null
+    },
+    {
+     "word": "bank",
+     "missed_draws": 80,
+     "sentences": 5,
+     "sign": null
+    },
+    {
+     "word": "shoot",
+     "missed_draws": 80,
+     "sentences": 5,
+     "sign": null
+    },
+    {
+     "word": "early",
+     "missed_draws": 80,
+     "sentences": 5,
+     "sign": null
+    },
+    {
+     "word": "ballot",
+     "missed_draws": 80,
+     "sentences": 5,
+     "sign": null
+    },
+    {
+     "word": "mean",
+     "missed_draws": 80,
+     "sentences": 5,
+     "sign": null
+    },
+    {
+     "word": "attack",
+     "missed_draws": 80,
+     "sentences": 5,
+     "sign": null
+    },
+    {
+     "word": "victims",
+     "missed_draws": 80,
+     "sentences": 5,
+     "sign": null
+    },
+    {
+     "word": "medium",
+     "missed_draws": 80,
+     "sentences": 5,
+     "sign": null
+    },
+    {
+     "word": "realize",
+     "missed_draws": 80,
+     "sentences": 5,
+     "sign": null
+    },
+    {
+     "word": "former",
+     "missed_draws": 64,
+     "sentences": 4,
+     "sign": null
+    },
+    {
+     "word": "followers",
+     "missed_draws": 64,
+     "sentences": 4,
+     "sign": null
+    },
+    {
+     "word": "search",
+     "missed_draws": 64,
+     "sentences": 4,
+     "sign": null
+    }
+   ],
+   "g": [
+    {
+     "word": "vote",
+     "missed_draws": 64,
+     "sentences": 8,
+     "sign": "vote"
+    },
+    {
+     "word": "election",
+     "missed_draws": 64,
+     "sentences": 8,
+     "sign": "vote"
+    },
+    {
+     "word": "president",
+     "missed_draws": 56,
+     "sentences": 7,
+     "sign": "president"
+    },
+    {
+     "word": "protest",
+     "missed_draws": 40,
+     "sentences": 5,
+     "sign": "protest"
+    },
+    {
+     "word": "incident",
+     "missed_draws": 40,
+     "sentences": 5,
+     "sign": "happen"
+    },
+    {
+     "word": "investigate",
+     "missed_draws": 32,
+     "sentences": 4,
+     "sign": "research"
+    },
+    {
+     "word": "investigation",
+     "missed_draws": 32,
+     "sentences": 4,
+     "sign": "research"
+    },
+    {
+     "word": "accused",
+     "missed_draws": 32,
+     "sentences": 4,
+     "sign": "blame"
+    },
+    {
+     "word": "legal",
+     "missed_draws": 24,
+     "sentences": 3,
+     "sign": "law"
+    },
+    {
+     "word": "marijuana",
+     "missed_draws": 24,
+     "sentences": 3,
+     "sign": "marijuana"
+    },
+    {
+     "word": "murder",
+     "missed_draws": 24,
+     "sentences": 3,
+     "sign": "kill"
+    },
+    {
+     "word": "political",
+     "missed_draws": 24,
+     "sentences": 3,
+     "sign": "politics"
+    },
+    {
+     "word": "sentence",
+     "missed_draws": 24,
+     "sentences": 3,
+     "sign": "sentence"
+    },
+    {
+     "word": "teenagers",
+     "missed_draws": 24,
+     "sentences": 3,
+     "sign": "teenager"
+    },
+    {
+     "word": "committee",
+     "missed_draws": 24,
+     "sentences": 3,
+     "sign": "committee"
+    },
+    {
+     "word": "losses",
+     "missed_draws": 24,
+     "sentences": 3,
+     "sign": "lose"
+    },
+    {
+     "word": "receive",
+     "missed_draws": 16,
+     "sentences": 6,
+     "sign": "get"
+    },
+    {
+     "word": "rifle",
+     "missed_draws": 16,
+     "sentences": 2,
+     "sign": "rifle"
+    },
+    {
+     "word": "investigated",
+     "missed_draws": 16,
+     "sentences": 2,
+     "sign": "research"
+    },
+    {
+     "word": "complained",
+     "missed_draws": 16,
+     "sentences": 2,
+     "sign": "complain"
+    },
+    {
+     "word": "reject",
+     "missed_draws": 16,
+     "sentences": 2,
+     "sign": "reject"
+    },
+    {
+     "word": "predict",
+     "missed_draws": 16,
+     "sentences": 2,
+     "sign": "predict"
+    },
+    {
+     "word": "rocket",
+     "missed_draws": 16,
+     "sentences": 2,
+     "sign": "rocket"
+    },
+    {
+     "word": "cop",
+     "missed_draws": 16,
+     "sentences": 2,
+     "sign": "cop"
+    },
+    {
+     "word": "admitted",
+     "missed_draws": 16,
+     "sentences": 2,
+     "sign": "admit"
+    }
+   ],
+   "b": [
+    {
+     "word": "news",
+     "missed_draws": 162,
+     "sentences": 10,
+     "sign": "new"
+    },
+    {
+     "word": "death",
+     "missed_draws": 96,
+     "sentences": 6,
+     "sign": "die"
+    },
+    {
+     "word": "receive",
+     "missed_draws": 80,
+     "sentences": 7,
+     "sign": "get"
+    },
+    {
+     "word": "provide",
+     "missed_draws": 58,
+     "sentences": 4,
+     "sign": "give"
+    },
+    {
+     "word": "opened",
+     "missed_draws": 54,
+     "sentences": 4,
+     "sign": "open"
+    },
+    {
+     "word": "penalty",
+     "missed_draws": 48,
+     "sentences": 3,
+     "sign": "punish"
+    },
+    {
+     "word": "information",
+     "missed_draws": 48,
+     "sentences": 3,
+     "sign": "inform"
+    },
+    {
+     "word": "age",
+     "missed_draws": 48,
+     "sentences": 3,
+     "sign": "old"
+    },
+    {
+     "word": "region",
+     "missed_draws": 46,
+     "sentences": 3,
+     "sign": "area"
+    },
+    {
+     "word": "decision",
+     "missed_draws": 42,
+     "sentences": 3,
+     "sign": "decide"
+    },
+    {
+     "word": "image",
+     "missed_draws": 40,
+     "sentences": 4,
+     "sign": "picture"
+    },
+    {
+     "word": "life",
+     "missed_draws": 40,
+     "sentences": 4,
+     "sign": "live"
+    },
+    {
+     "word": "illness",
+     "missed_draws": 32,
+     "sentences": 2,
+     "sign": "sick"
+    },
+    {
+     "word": "mail",
+     "missed_draws": 32,
+     "sentences": 2,
+     "sign": "letter"
+    },
+    {
+     "word": "previous",
+     "missed_draws": 32,
+     "sentences": 2,
+     "sign": "before"
+    },
+    {
+     "word": "festival",
+     "missed_draws": 32,
+     "sentences": 2,
+     "sign": "celebrate"
+    },
+    {
+     "word": "alive",
+     "missed_draws": 32,
+     "sentences": 2,
+     "sign": "live"
+    },
+    {
+     "word": "employee",
+     "missed_draws": 32,
+     "sentences": 2,
+     "sign": "worker"
+    },
+    {
+     "word": "journey",
+     "missed_draws": 32,
+     "sentences": 2,
+     "sign": "travel"
+    },
+    {
+     "word": "championship",
+     "missed_draws": 32,
+     "sentences": 2,
+     "sign": "champ"
+    },
+    {
+     "word": "prior",
+     "missed_draws": 32,
+     "sentences": 2,
+     "sign": "before"
+    },
+    {
+     "word": "crowd",
+     "missed_draws": 32,
+     "sentences": 2,
+     "sign": "audience"
+    },
+    {
+     "word": "increased",
+     "missed_draws": 32,
+     "sentences": 2,
+     "sign": "increase"
+    },
+    {
+     "word": "rides",
+     "missed_draws": 32,
+     "sentences": 2,
+     "sign": "ride"
+    },
+    {
+     "word": "entered",
+     "missed_draws": 32,
+     "sentences": 2,
+     "sign": "enter"
+    }
+   ],
+   "d": [
+    {
+     "word": "say",
+     "missed_draws": 288,
+     "sentences": 23,
+     "sign": "say"
+    },
+    {
+     "word": "police",
+     "missed_draws": 112,
+     "sentences": 7,
+     "sign": "police"
+    },
+    {
+     "word": "report",
+     "missed_draws": 80,
+     "sentences": 5,
+     "sign": "report"
+    },
+    {
+     "word": "kill",
+     "missed_draws": 58,
+     "sentences": 5,
+     "sign": "kill"
+    },
+    {
+     "word": "win",
+     "missed_draws": 48,
+     "sentences": 3,
+     "sign": "win"
+    },
+    {
+     "word": "federal",
+     "missed_draws": 48,
+     "sentences": 3,
+     "sign": "federal"
+    },
+    {
+     "word": "child",
+     "missed_draws": 48,
+     "sentences": 2,
+     "sign": "child"
+    },
+    {
+     "word": "price",
+     "missed_draws": 48,
+     "sentences": 3,
+     "sign": "price"
+    },
+    {
+     "word": "law",
+     "missed_draws": 48,
+     "sentences": 3,
+     "sign": "law"
+    },
+    {
+     "word": "go",
+     "missed_draws": 46,
+     "sentences": 6,
+     "sign": "go"
+    },
+    {
+     "word": "come",
+     "missed_draws": 46,
+     "sentences": 3,
+     "sign": "come"
+    },
+    {
+     "word": "people",
+     "missed_draws": 42,
+     "sentences": 3,
+     "sign": "people"
+    },
+    {
+     "word": "many",
+     "missed_draws": 36,
+     "sentences": 3,
+     "sign": "many"
+    },
+    {
+     "word": "now",
+     "missed_draws": 36,
+     "sentences": 3,
+     "sign": "now"
+    },
+    {
+     "word": "woman",
+     "missed_draws": 32,
+     "sentences": 2,
+     "sign": "woman"
+    },
+    {
+     "word": "arrest",
+     "missed_draws": 32,
+     "sentences": 2,
+     "sign": "arrest"
+    },
+    {
+     "word": "happen",
+     "missed_draws": 32,
+     "sentences": 3,
+     "sign": "happen"
+    },
+    {
+     "word": "warn",
+     "missed_draws": 32,
+     "sentences": 2,
+     "sign": "warn"
+    },
+    {
+     "word": "concern",
+     "missed_draws": 32,
+     "sentences": 2,
+     "sign": "concern"
+    },
+    {
+     "word": "student",
+     "missed_draws": 32,
+     "sentences": 2,
+     "sign": "student"
+    },
+    {
+     "word": "found",
+     "missed_draws": 32,
+     "sentences": 2,
+     "sign": "find"
+    },
+    {
+     "word": "announce",
+     "missed_draws": 32,
+     "sentences": 2,
+     "sign": "announce"
+    },
+    {
+     "word": "notice",
+     "missed_draws": 32,
+     "sentences": 2,
+     "sign": "notice"
+    },
+    {
+     "word": "fall",
+     "missed_draws": 32,
+     "sentences": 2,
+     "sign": "fall"
+    },
+    {
+     "word": "bad",
+     "missed_draws": 32,
+     "sentences": 2,
+     "sign": "bad"
+    }
+   ],
+   "c": [
+    {
+     "word": "say",
+     "missed_draws": 504,
+     "sentences": 96,
+     "sign": "say"
+    },
+    {
+     "word": "people",
+     "missed_draws": 156,
+     "sentences": 25,
+     "sign": "people"
+    },
+    {
+     "word": "report",
+     "missed_draws": 120,
+     "sentences": 15,
+     "sign": "report"
+    },
+    {
+     "word": "police",
+     "missed_draws": 120,
+     "sentences": 15,
+     "sign": "police"
+    },
+    {
+     "word": "years",
+     "missed_draws": 119,
+     "sentences": 15,
+     "sign": "year"
+    },
+    {
+     "word": "year",
+     "missed_draws": 118,
+     "sentences": 15,
+     "sign": "year"
+    },
+    {
+     "word": "old",
+     "missed_draws": 111,
+     "sentences": 14,
+     "sign": "old"
+    },
+    {
+     "word": "kill",
+     "missed_draws": 91,
+     "sentences": 13,
+     "sign": "kill"
+    },
+    {
+     "word": "time",
+     "missed_draws": 86,
+     "sentences": 13,
+     "sign": "time"
+    },
+    {
+     "word": "week",
+     "missed_draws": 85,
+     "sentences": 11,
+     "sign": "last week"
+    },
+    {
+     "word": "cause",
+     "missed_draws": 80,
+     "sentences": 10,
+     "sign": "cause"
+    },
+    {
+     "word": "name",
+     "missed_draws": 73,
+     "sentences": 11,
+     "sign": "name"
+    },
+    {
+     "word": "send",
+     "missed_draws": 72,
+     "sentences": 9,
+     "sign": "send"
+    },
+    {
+     "word": "run",
+     "missed_draws": 71,
+     "sentences": 9,
+     "sign": "run"
+    },
+    {
+     "word": "last",
+     "missed_draws": 71,
+     "sentences": 12,
+     "sign": "last"
+    },
+    {
+     "word": "state",
+     "missed_draws": 67,
+     "sentences": 10,
+     "sign": "state"
+    },
+    {
+     "word": "night",
+     "missed_draws": 64,
+     "sentences": 8,
+     "sign": "night"
+    },
+    {
+     "word": "fire",
+     "missed_draws": 64,
+     "sentences": 8,
+     "sign": "fire"
+    },
+    {
+     "word": "member",
+     "missed_draws": 63,
+     "sentences": 8,
+     "sign": "member"
+    },
+    {
+     "word": "record",
+     "missed_draws": 56,
+     "sentences": 7,
+     "sign": "record"
+    },
+    {
+     "word": "person",
+     "missed_draws": 56,
+     "sentences": 7,
+     "sign": "person"
+    },
+    {
+     "word": "take",
+     "missed_draws": 54,
+     "sentences": 7,
+     "sign": "take"
+    },
+    {
+     "word": "make",
+     "missed_draws": 54,
+     "sentences": 12,
+     "sign": "make"
+    },
+    {
+     "word": "prison",
+     "missed_draws": 54,
+     "sentences": 7,
+     "sign": "prison"
+    },
+    {
+     "word": "man",
+     "missed_draws": 51,
+     "sentences": 7,
+     "sign": "man"
+    }
+   ],
+   "c1": [
+    {
+     "word": "say",
+     "missed_draws": 122,
+     "sentences": 20,
+     "sign": "say"
+    },
+    {
+     "word": "military",
+     "missed_draws": 32,
+     "sentences": 4,
+     "sign": "military"
+    },
+    {
+     "word": "police",
+     "missed_draws": 24,
+     "sentences": 3,
+     "sign": "police"
+    },
+    {
+     "word": "run",
+     "missed_draws": 24,
+     "sentences": 3,
+     "sign": "run"
+    },
+    {
+     "word": "man",
+     "missed_draws": 23,
+     "sentences": 3,
+     "sign": "man"
+    },
+    {
+     "word": "separate",
+     "missed_draws": 16,
+     "sentences": 2,
+     "sign": "separate"
+    },
+    {
+     "word": "relate",
+     "missed_draws": 16,
+     "sentences": 2,
+     "sign": "relate"
+    },
+    {
+     "word": "war",
+     "missed_draws": 16,
+     "sentences": 2,
+     "sign": "war"
+    },
+    {
+     "word": "federal",
+     "missed_draws": 16,
+     "sentences": 2,
+     "sign": "federal"
+    },
+    {
+     "word": "increase",
+     "missed_draws": 16,
+     "sentences": 2,
+     "sign": "increase"
+    },
+    {
+     "word": "area",
+     "missed_draws": 16,
+     "sentences": 2,
+     "sign": "area"
+    },
+    {
+     "word": "leaders",
+     "missed_draws": 16,
+     "sentences": 2,
+     "sign": "leader"
+    },
+    {
+     "word": "result",
+     "missed_draws": 16,
+     "sentences": 2,
+     "sign": "result"
+    },
+    {
+     "word": "training",
+     "missed_draws": 16,
+     "sentences": 2,
+     "sign": "train"
+    },
+    {
+     "word": "include",
+     "missed_draws": 16,
+     "sentences": 2,
+     "sign": "include"
+    },
+    {
+     "word": "notice",
+     "missed_draws": 16,
+     "sentences": 2,
+     "sign": "notice"
+    },
+    {
+     "word": "face",
+     "missed_draws": 16,
+     "sentences": 2,
+     "sign": "face"
+    },
+    {
+     "word": "cause",
+     "missed_draws": 16,
+     "sentences": 2,
+     "sign": "cause"
+    },
+    {
+     "word": "report",
+     "missed_draws": 16,
+     "sentences": 2,
+     "sign": "report"
+    },
+    {
+     "word": "bridge",
+     "missed_draws": 16,
+     "sentences": 2,
+     "sign": "bridge"
+    },
+    {
+     "word": "come",
+     "missed_draws": 16,
+     "sentences": 2,
+     "sign": "come"
+    },
+    {
+     "word": "get",
+     "missed_draws": 15,
+     "sentences": 2,
+     "sign": "get"
+    },
+    {
+     "word": "store",
+     "missed_draws": 15,
+     "sentences": 2,
+     "sign": "store"
+    },
+    {
+     "word": "people",
+     "missed_draws": 15,
+     "sentences": 3,
+     "sign": "people"
+    },
+    {
+     "word": "times",
+     "missed_draws": 13,
+     "sentences": 2,
+     "sign": "time"
+    }
+   ],
+   "c2": [
+    {
+     "word": "say",
+     "missed_draws": 382,
+     "sentences": 76,
+     "sign": "say"
+    },
+    {
+     "word": "people",
+     "missed_draws": 141,
+     "sentences": 22,
+     "sign": "people"
+    },
+    {
+     "word": "years",
+     "missed_draws": 111,
+     "sentences": 14,
+     "sign": "year"
+    },
+    {
+     "word": "year",
+     "missed_draws": 110,
+     "sentences": 14,
+     "sign": "year"
+    },
+    {
+     "word": "report",
+     "missed_draws": 104,
+     "sentences": 13,
+     "sign": "report"
+    },
+    {
+     "word": "old",
+     "missed_draws": 103,
+     "sentences": 13,
+     "sign": "old"
+    },
+    {
+     "word": "police",
+     "missed_draws": 96,
+     "sentences": 12,
+     "sign": "police"
+    },
+    {
+     "word": "kill",
+     "missed_draws": 91,
+     "sentences": 13,
+     "sign": "kill"
+    },
+    {
+     "word": "week",
+     "missed_draws": 85,
+     "sentences": 11,
+     "sign": "last week"
+    },
+    {
+     "word": "time",
+     "missed_draws": 78,
+     "sentences": 12,
+     "sign": "time"
+    },
+    {
+     "word": "name",
+     "missed_draws": 73,
+     "sentences": 11,
+     "sign": "name"
+    },
+    {
+     "word": "send",
+     "missed_draws": 72,
+     "sentences": 9,
+     "sign": "send"
+    },
+    {
+     "word": "last",
+     "missed_draws": 71,
+     "sentences": 12,
+     "sign": "last"
+    },
+    {
+     "word": "night",
+     "missed_draws": 64,
+     "sentences": 8,
+     "sign": "night"
+    },
+    {
+     "word": "cause",
+     "missed_draws": 64,
+     "sentences": 8,
+     "sign": "cause"
+    },
+    {
+     "word": "state",
+     "missed_draws": 60,
+     "sentences": 9,
+     "sign": "state"
+    },
+    {
+     "word": "record",
+     "missed_draws": 56,
+     "sentences": 7,
+     "sign": "record"
+    },
+    {
+     "word": "fire",
+     "missed_draws": 56,
+     "sentences": 7,
+     "sign": "fire"
+    },
+    {
+     "word": "member",
+     "missed_draws": 55,
+     "sentences": 7,
+     "sign": "member"
+    },
+    {
+     "word": "make",
+     "missed_draws": 53,
+     "sentences": 11,
+     "sign": "make"
+    },
+    {
+     "word": "help",
+     "missed_draws": 50,
+     "sentences": 8,
+     "sign": "help"
+    },
+    {
+     "word": "continue",
+     "missed_draws": 48,
+     "sentences": 6,
+     "sign": "continue"
+    },
+    {
+     "word": "today",
+     "missed_draws": 48,
+     "sentences": 6,
+     "sign": "today"
+    },
+    {
+     "word": "person",
+     "missed_draws": 48,
+     "sentences": 6,
+     "sign": "person"
+    },
+    {
+     "word": "shoot",
+     "missed_draws": 48,
+     "sentences": 6,
+     "sign": "shoot"
+    }
+   ],
+   "g1": [
+    {
+     "word": "vote",
+     "missed_draws": 64,
+     "sentences": 8,
+     "sign": "vote"
+    },
+    {
+     "word": "election",
+     "missed_draws": 64,
+     "sentences": 8,
+     "sign": "vote"
+    },
+    {
+     "word": "president",
+     "missed_draws": 56,
+     "sentences": 7,
+     "sign": "president"
+    },
+    {
+     "word": "protest",
+     "missed_draws": 40,
+     "sentences": 5,
+     "sign": "protest"
+    },
+    {
+     "word": "incident",
+     "missed_draws": 40,
+     "sentences": 5,
+     "sign": "happen"
+    },
+    {
+     "word": "investigate",
+     "missed_draws": 32,
+     "sentences": 4,
+     "sign": "research"
+    },
+    {
+     "word": "investigation",
+     "missed_draws": 32,
+     "sentences": 4,
+     "sign": "research"
+    },
+    {
+     "word": "accused",
+     "missed_draws": 32,
+     "sentences": 4,
+     "sign": "blame"
+    },
+    {
+     "word": "legal",
+     "missed_draws": 24,
+     "sentences": 3,
+     "sign": "law"
+    },
+    {
+     "word": "marijuana",
+     "missed_draws": 24,
+     "sentences": 3,
+     "sign": "marijuana"
+    },
+    {
+     "word": "murder",
+     "missed_draws": 24,
+     "sentences": 3,
+     "sign": "kill"
+    },
+    {
+     "word": "political",
+     "missed_draws": 24,
+     "sentences": 3,
+     "sign": "politics"
+    },
+    {
+     "word": "sentence",
+     "missed_draws": 24,
+     "sentences": 3,
+     "sign": "sentence"
+    },
+    {
+     "word": "teenagers",
+     "missed_draws": 24,
+     "sentences": 3,
+     "sign": "teenager"
+    },
+    {
+     "word": "committee",
+     "missed_draws": 24,
+     "sentences": 3,
+     "sign": "committee"
+    },
+    {
+     "word": "losses",
+     "missed_draws": 24,
+     "sentences": 3,
+     "sign": "lose"
+    },
+    {
+     "word": "rifle",
+     "missed_draws": 16,
+     "sentences": 2,
+     "sign": "rifle"
+    },
+    {
+     "word": "investigated",
+     "missed_draws": 16,
+     "sentences": 2,
+     "sign": "research"
+    },
+    {
+     "word": "complained",
+     "missed_draws": 16,
+     "sentences": 2,
+     "sign": "complain"
+    },
+    {
+     "word": "reject",
+     "missed_draws": 16,
+     "sentences": 2,
+     "sign": "reject"
+    },
+    {
+     "word": "predict",
+     "missed_draws": 16,
+     "sentences": 2,
+     "sign": "predict"
+    },
+    {
+     "word": "rocket",
+     "missed_draws": 16,
+     "sentences": 2,
+     "sign": "rocket"
+    },
+    {
+     "word": "cop",
+     "missed_draws": 16,
+     "sentences": 2,
+     "sign": "cop"
+    },
+    {
+     "word": "admitted",
+     "missed_draws": 16,
+     "sentences": 2,
+     "sign": "admit"
+    },
+    {
+     "word": "victory",
+     "missed_draws": 16,
+     "sentences": 2,
+     "sign": "win"
+    }
+   ],
+   "g2": [
+    {
+     "word": "receive",
+     "missed_draws": 16,
+     "sentences": 6,
+     "sign": "get"
+    },
+    {
+     "word": "purchase",
+     "missed_draws": 14,
+     "sentences": 3,
+     "sign": "buy"
+    },
+    {
+     "word": "image",
+     "missed_draws": 11,
+     "sentences": 4,
+     "sign": "picture"
+    },
+    {
+     "word": "life",
+     "missed_draws": 9,
+     "sentences": 3,
+     "sign": "live"
+    },
+    {
+     "word": "news",
+     "missed_draws": 7,
+     "sentences": 6,
+     "sign": "new"
+    },
+    {
+     "word": "attend",
+     "missed_draws": 7,
+     "sentences": 1,
+     "sign": "go"
+    },
+    {
+     "word": "conference",
+     "missed_draws": 6,
+     "sentences": 2,
+     "sign": "meeting"
+    },
+    {
+     "word": "huge",
+     "missed_draws": 5,
+     "sentences": 1,
+     "sign": "big"
+    },
+    {
+     "word": "opened",
+     "missed_draws": 5,
+     "sentences": 3,
+     "sign": "open"
+    },
+    {
+     "word": "jumped",
+     "missed_draws": 4,
+     "sentences": 1,
+     "sign": "jump"
+    },
+    {
+     "word": "employment",
+     "missed_draws": 4,
+     "sentences": 1,
+     "sign": "work"
+    },
+    {
+     "word": "decision",
+     "missed_draws": 3,
+     "sentences": 2,
+     "sign": "decide"
+    },
+    {
+     "word": "multiple",
+     "missed_draws": 3,
+     "sentences": 2,
+     "sign": "many"
+    },
+    {
+     "word": "provide",
+     "missed_draws": 3,
+     "sentences": 3,
+     "sign": "give"
+    },
+    {
+     "word": "manufactures",
+     "missed_draws": 2,
+     "sentences": 1,
+     "sign": "make"
+    },
+    {
+     "word": "safety",
+     "missed_draws": 2,
+     "sentences": 1,
+     "sign": "safe"
+    },
+    {
+     "word": "respond",
+     "missed_draws": 1,
+     "sentences": 1,
+     "sign": "answer"
+    },
+    {
+     "word": "region",
+     "missed_draws": 1,
+     "sentences": 1,
+     "sign": "area"
+    },
+    {
+     "word": "begin",
+     "missed_draws": 1,
+     "sentences": 1,
+     "sign": "start"
+    },
+    {
+     "word": "particular",
+     "missed_draws": 1,
+     "sentences": 1,
+     "sign": "specific"
+    },
+    {
+     "word": "male",
+     "missed_draws": 1,
+     "sentences": 1,
+     "sign": "man"
+    }
+   ]
+  },
+  "distinct_missing_words": 1986,
+  "dailymoth_train": {
+   "g1_share": 0.65,
+   "names_share": 0.6451
+  },
+  "levers": {
+   "f": {
+    "popsign_v1_250": {
+     "events": 267,
+     "share": 0.0312
+    },
+    "popsign_v2_1_562": {
+     "events": 366,
+     "share": 0.0427
+    },
+    "commissioned_p1": {
+     "events": 1450,
+     "share": 0.1692
+    },
+    "commissioned_p1_p2": {
+     "events": 1766,
+     "share": 0.206
+    },
+    "dailymoth_train_5": {
+     "events": 5920,
+     "share": 0.6907
+    },
+    "events": 8571
+   },
+   "a": {
+    "popsign_v1_250": {
+     "events": 64,
+     "share": 0.0072
+    },
+    "popsign_v2_1_562": {
+     "events": 160,
+     "share": 0.018
+    },
+    "commissioned_p1": {
+     "events": 2492,
+     "share": 0.28
+    },
+    "commissioned_p1_p2": {
+     "events": 3316,
+     "share": 0.3726
+    },
+    "dailymoth_train_5": {
+     "events": 5932,
+     "share": 0.6665
+    },
+    "events": 8900
+   },
+   "g": {
+    "popsign_v1_250": {
+     "events": 0,
+     "share": 0.0
+    },
+    "popsign_v2_1_562": {
+     "events": 0,
+     "share": 0.0
+    },
+    "commissioned_p1": {
+     "events": 63,
+     "share": 0.0408
+    },
+    "commissioned_p1_p2": {
+     "events": 84,
+     "share": 0.0543
+    },
+    "dailymoth_train_5": {
+     "events": 1017,
+     "share": 0.6578
+    },
+    "events": 1546
+   },
+   "b": {
+    "popsign_v1_250": {
+     "events": 0,
+     "share": 0.0
+    },
+    "popsign_v2_1_562": {
+     "events": 6,
+     "share": 0.0047
+    },
+    "commissioned_p1": {
+     "events": 431,
+     "share": 0.3391
+    },
+    "commissioned_p1_p2": {
+     "events": 569,
+     "share": 0.4477
+    },
+    "dailymoth_train_5": {
+     "events": 961,
+     "share": 0.7561
+    },
+    "events": 1271
+   },
+   "d": {
+    "popsign_v1_250": {
+     "events": 476,
+     "share": 0.2307
+    },
+    "popsign_v2_1_562": {
+     "events": 659,
+     "share": 0.3194
+    },
+    "commissioned_p1": {
+     "events": 1387,
+     "share": 0.6723
+    },
+    "commissioned_p1_p2": {
+     "events": 1571,
+     "share": 0.7615
+    },
+    "dailymoth_train_5": {
+     "events": 1920,
+     "share": 0.9307
+    },
+    "events": 2063
+   },
+   "c": {
+    "popsign_v1_250": {
+     "events": 1853,
+     "share": 0.203
+    },
+    "popsign_v2_1_562": {
+     "events": 3071,
+     "share": 0.3365
+    },
+    "commissioned_p1": {
+     "events": 6117,
+     "share": 0.6703
+    },
+    "commissioned_p1_p2": {
+     "events": 7009,
+     "share": 0.768
+    },
+    "dailymoth_train_5": {
+     "events": 8716,
+     "share": 0.9551
+    },
+    "events": 9126
+   }
+  },
+  "what_if": {
+   "signed_rate": 0.1123,
+   "unit_draws": 33552,
+   "note": "(a) events v1 can write only, read back at today's signed rate",
+   "all_a_signed": 0.0191,
+   "a_in_popsign_v1": 0.0002,
+   "a_in_popsign_v2_1": 0.0005,
+   "a_in_commissioned_p1": 0.0083,
+   "a_in_commissioned_p1_p2": 0.0111,
+   "a_in_dailymoth_train": 0.0148,
+   "signed_rate_doubled": 0.0612
+  },
+  "half_agreement": 0.9493,
+  "half_shares": {
+   "carried": [
+    0.0065,
+    0.0076
+   ],
+   "no_content": [
+    0.0,
+    0.0
+   ],
+   "a": [
+    0.2913,
+    0.2988
+   ],
+   "b": [
+    0.0097,
+    0.0076
+   ],
+   "c": [
+    0.2513,
+    0.2524
+   ],
+   "d": [
+    0.0626,
+    0.0636
+   ],
+   "e": [
+    0.0011,
+    0.0043
+   ],
+   "f": [
+    0.3689,
+    0.3571
+   ],
+   "g": [
+    0.0086,
+    0.0086
+   ]
+  }
+ }
+}
