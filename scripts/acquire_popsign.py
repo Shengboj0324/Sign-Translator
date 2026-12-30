@@ -24,9 +24,12 @@ stored bytes; otherwise the run stops for that file and no MANIFEST is written. 
 object never appears under its key.
 
 Three files go first, one at a time: the 2 smallest (single PUT) and the smallest of at least 3 parts (a live smoke of
-the source and the multipart path); the bulk starts only if they pass, then the rest run ``--parallel`` at a time, largest first. ``LICENCE.txt`` (publisher statements, attribution,
+the source and the multipart path; never a ``SOURCE_UNREADABLE`` entry); the bulk starts only if they pass, then the rest run ``--parallel`` at a time, largest first. ``LICENCE.txt`` (publisher statements, attribution,
 citation, full CC BY 4.0 legal code) and ``SOURCE.json`` follow, and ``MANIFEST.json`` is written **last**, only when every
-listed file has a record whose bytes match the listing and the store. A set without ``MANIFEST.json`` is incomplete.
+listed file has a record whose bytes match the listing and the store, **or** is one of the pinned ``SOURCE_UNREADABLE``
+entries (tars the source itself serves truncated) and failed again, in this run, with the same unreadable-tar error. Those
+entries are written into the MANIFEST explicitly (``source_unreadable``, ``files_stored`` / ``files_source_unreadable``,
+``complete: false``), so no reader takes the set for complete. A set without ``MANIFEST.json`` is incomplete.
 
     python scripts/acquire_popsign.py plan
     python scripts/acquire_popsign.py run --store r2 --parallel 6
@@ -68,6 +71,30 @@ CHUNK = 1 << 20
 PART_SIZE = 64 << 20               # multipart part size: the largest tar (3.5 GiB) is 56 parts
 SMOKE_FILES = 3
 ATTEMPTS = 4
+
+#: Listing entries the source itself serves as truncated tars: the full listed byte count streams (Content-Length matches),
+#: then tar header reading fails with "tar not readable: ReadError: unexpected end of data". Evidence, runs of this script
+#: at commit 718f249 (job logs in R2, training-runs/jobs/acq-popsign-<pod>.out):
+#:   run 1, pod aklpqiyj0wuy9n, ended 2026-12-29 22:09 UTC (all 1,317 files): both files failed 4 of 4 attempts; the other
+#:          1,315 tars were stored and verified;
+#:   run 2, pod ao87hegk3vdlge, ended 2026-12-29 22:21 UTC: game/val/aunt (the smallest file left, so the smoke) failed 4 of
+#:          4 attempts and the run stopped before the bulk, so game/test/into was not tried;
+#:   run 3, pod how0bg5vza2d0f, 2026-12-30 (attempt 3 logged ~14:57 UTC): again game/val/aunt as the smoke, same error.
+#: So game/val/aunt has failed identically in 3 runs, game/test/into in 1 run (4 attempts). Nothing else may be added to
+#: this set without the same kind of evidence (the identical error on every attempt of separate runs, logged in R2).
+#: ``run`` gives each listed entry exactly one fresh attempt per run (it may have been repaired upstream: then it is stored
+#: normally); only the same unreadable-tar error marks it ``source_unreadable``; any other error stays a failure.
+SOURCE_UNREADABLE = frozenset({"game/test/into", "game/val/aunt"})
+UNREADABLE_ERROR = "ReadError: unexpected end of data"          # the tar reader's error that SOURCE_UNREADABLE pins
+UNREADABLE_EVIDENCE = {
+    "game/test/into": ("'tar not readable: ReadError: unexpected end of data' on 4 of 4 attempts in run 1 (pod "
+                       "aklpqiyj0wuy9n, ended 2026-12-29 22:09 UTC) with the full listed byte count streamed; not tried in "
+                       "runs 2-3 (they stopped at the game/val/aunt smoke); R2 training-runs/jobs/acq-popsign-*.out"),
+    "game/val/aunt": ("'tar not readable: ReadError: unexpected end of data' on 4 of 4 attempts in run 1 (pod "
+                      "aklpqiyj0wuy9n, ended 2026-12-29 22:09 UTC) and run 2 (pod ao87hegk3vdlge, ended 22:21 UTC), and "
+                      "again in run 3 (pod how0bg5vza2d0f, 2026-12-30 ~14:57 UTC), with the full listed byte count "
+                      "streamed; R2 training-runs/jobs/acq-popsign-*.out"),
+}
 
 LICENCE_HEADER = """PopSign ASL v1.0 (Georgia Institute of Technology; Deaf Professional Arts Network)
 Licence: Creative Commons Attribution 4.0 International (CC BY 4.0)
@@ -151,6 +178,14 @@ def unsafe_name(name: str) -> bool:
 
 class SourceChanged(Exception):
     """The source no longer matches the frozen listing (size or presence): never retried."""
+
+
+class TarUnreadable(RuntimeError):
+    """The stream had the listed byte count but its tar headers could not be read. Carries the stream's facts."""
+
+    def __init__(self, message: str, reason: str, nbytes: int, sha256: str) -> None:
+        super().__init__(message)
+        self.reason, self.bytes, self.sha256 = reason, nbytes, sha256
 
 
 def _ssl_context():
@@ -340,7 +375,7 @@ def fetch(entry: dict, store, key: str | None, opener=open_url, progress=None) -
     if tee.bytes != entry["bytes"]:
         raise RuntimeError(f"{url}: {tee.bytes} bytes read, listing {entry['bytes']}")
     if index.error:
-        raise RuntimeError(f"{url}: tar not readable: {index.error}")
+        raise TarUnreadable(f"{url}: tar not readable: {index.error}", index.error, tee.bytes, tee.sha256.hexdigest())
     return dict(url=url, bytes=tee.bytes, sha256=tee.sha256.hexdigest(), md5=tee.md5.hexdigest(), members=index.members,
                 unsafe_members=index.unsafe, non_regular_members=index.non_regular)
 
@@ -401,6 +436,40 @@ def one_with_retries(entry: dict, store, opener=open_url, progress=None, attempt
     raise AssertionError("unreachable")
 
 
+def now_utc() -> str:
+    return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
+
+
+def one_listed_unreadable(entry: dict, store, opener=open_url, progress=None) -> dict:
+    """One fresh attempt (no retries) at a ``SOURCE_UNREADABLE`` entry. A readable source is stored like any other file;
+    the same unreadable-tar error gives ``status: source_unreadable``; any other error is ``status: error`` (so is a
+    repaired source whose bytes differ from truncated bytes already under ``raw/``: write-once, resolved by hand)."""
+    if rel(entry) not in SOURCE_UNREADABLE:
+        raise ValueError(f"{rel(entry)} is not in SOURCE_UNREADABLE")
+    try:
+        return one(entry, store, opener, progress)
+    except TarUnreadable as error:
+        if error.reason != UNREADABLE_ERROR:
+            return dict(file=rel(entry), status="error", error=f"TarUnreadable: {error}"[:300], attempts=1)
+        result = dict(file=rel(entry), status="source_unreadable", error=f"{error}"[:300], attempts=1,
+                      checked_utc=now_utc(), source_url=source_url(entry), listing_bytes=entry["bytes"],
+                      stream_bytes=error.bytes, stream_sha256=error.sha256,
+                      earlier_evidence=UNREADABLE_EVIDENCE[rel(entry)])
+        key = raw_key(entry)
+        if store.exists(key):    # the upload completes before the tar check: the truncated bytes may sit under raw/
+            stored = stored_sha256(store, key)
+            result.update(raw_object_present=True, raw_object_bytes=object_size(store, key), raw_object_sha256=stored,
+                          raw_object_matches_stream=stored == error.sha256,
+                          raw_object_note="the source's truncated bytes, kept as evidence (no record); not part of the set")
+        else:
+            result.update(raw_object_present=False)
+        return result
+    except SourceChanged as error:
+        return dict(file=rel(entry), status="error", error=f"source changed: {error}"[:400], retry=False)
+    except Exception as error:          # noqa: BLE001 - one attempt only: any other error is a failure of the file
+        return dict(file=rel(entry), status="error", error=f"{type(error).__name__}: {error}"[:300], attempts=1)
+
+
 class Progress:
     def __init__(self, total: int) -> None:
         self.total, self.done, self.lock, self.started = total, 0, threading.Lock(), time.monotonic()
@@ -431,10 +500,11 @@ def run(store, listing: list[dict], *, parallel: int = 6, opener=open_url, log=p
         f"({sum(e['bytes'] for e in todo) / 1e9:.1f} GB)", flush=True)
     progress = Progress(sum(e["bytes"] for e in todo))
     by_size = sorted(todo, key=lambda e: (e["bytes"], rel(e)))
+    smokable = [e for e in by_size if rel(e) not in SOURCE_UNREADABLE]   # a known-truncated tar never gates the bulk
     # smoke: the smallest files (single PUT) plus the smallest one of at least 3 parts (multipart, equal middle parts)
-    first = by_size[:max(0, smoke - 1)]
-    first += [e for e in by_size if e["bytes"] > 2 * PART_SIZE and e not in first][:1] if smoke else []
-    first += [e for e in by_size if e not in first][:max(0, smoke - len(first))]
+    first = smokable[:max(0, smoke - 1)]
+    first += [e for e in smokable if e["bytes"] > 2 * PART_SIZE and e not in first][:1] if smoke else []
+    first += [e for e in smokable if e not in first][:max(0, smoke - len(first))]
     rest = sorted((e for e in by_size if e not in first), key=lambda e: (-e["bytes"], rel(e)))
     errors, done = [], 0
     for e in first:                                                       # smoke: smallest files, one at a time
@@ -445,6 +515,12 @@ def run(store, listing: list[dict], *, parallel: int = 6, opener=open_url, log=p
             log(f"ALERT smoke file {result['file']} failed: bulk not started; MANIFEST.json not written", flush=True)
             return 2
     stop = threading.Event()
+    unreadable: dict[str, dict] = {}
+
+    def attempt(e: dict) -> dict:
+        if rel(e) in SOURCE_UNREADABLE:
+            return one_listed_unreadable(e, store, opener, progress)
+        return one_with_retries(e, store, opener, progress, pause=pause, log=log)
 
     def report():
         while not stop.wait(progress_every):
@@ -453,10 +529,12 @@ def run(store, listing: list[dict], *, parallel: int = 6, opener=open_url, log=p
     reporter.start()
     try:
         with ThreadPoolExecutor(max(1, parallel)) as pool:
-            for result in pool.map(lambda e: one_with_retries(e, store, opener, progress, pause=pause, log=log), rest):
+            for result in pool.map(attempt, rest):
                 done += 1
                 if result["status"] == "error":
                     errors.append(result)
+                elif result["status"] == "source_unreadable":
+                    unreadable[result["file"]] = result
                 log(json.dumps(result), flush=True)
     finally:
         stop.set()
@@ -464,7 +542,9 @@ def run(store, listing: list[dict], *, parallel: int = 6, opener=open_url, log=p
     if errors:
         log(f"ALERT {len(errors)} files failed (first: {errors[:3]}); rerun to resume; MANIFEST.json not written", flush=True)
         return 2
-    return finish(store, listing, log)
+    if unreadable:
+        log(f"SOURCE-UNREADABLE {len(unreadable)} pinned files still truncated at the source: {sorted(unreadable)}", flush=True)
+    return finish(store, listing, log, unreadable=unreadable)
 
 
 def write_once(store, key: str, payload: bytes) -> dict:
@@ -506,13 +586,23 @@ def source_json(listing_sha: str) -> bytes:
     return json.dumps(source, indent=1, sort_keys=True).encode()
 
 
-def finish(store, listing: list[dict], log=print) -> int:
-    """Check every record against the listing and the store; then LICENCE.txt, SOURCE.json, MANIFEST.json (last)."""
-    problems, objects, records = [], [], []
+def finish(store, listing: list[dict], log=print, unreadable: dict[str, dict] | None = None) -> int:
+    """Check every record against the listing and the store; then LICENCE.txt, SOURCE.json, MANIFEST.json (last).
+
+    ``unreadable``: results of this run with ``status: source_unreadable``. Only ``SOURCE_UNREADABLE`` entries without a
+    record may stand in for a stored file; anything else without a record blocks the MANIFEST."""
+    unreadable = dict(unreadable or {})
+    problems, objects, records, missing = [], [], [], []
+    for name, u in unreadable.items():
+        if name not in SOURCE_UNREADABLE or u.get("status") != "source_unreadable":
+            problems.append(f"{name}: marked unreadable but not a pinned SOURCE_UNREADABLE entry")
     for e in listing:
         rk, key = record_key(e), raw_key(e)
         if not store.exists(rk):
-            problems.append(f"{rel(e)}: no record")
+            if rel(e) in SOURCE_UNREADABLE and rel(e) in unreadable:
+                missing.append(dict(unreadable.pop(rel(e)), file=rel(e), status="source_unreadable"))
+            else:
+                problems.append(f"{rel(e)}: no record")
             continue
         raw_record = store.get(rk)
         r = json.loads(raw_record)
@@ -525,6 +615,8 @@ def finish(store, listing: list[dict], log=print) -> int:
         records.append(r)
         objects.append(dict(key=key, bytes=r["bytes"], sha256=r["sha256"], md5=r["md5"], record_key=rk,
                             record_sha256=hashlib.sha256(raw_record).hexdigest(), members=r["members_count"]))
+    problems += [f"{name}: marked unreadable but not in the listing, or recorded" for name in unreadable
+                 if name in SOURCE_UNREADABLE]
     if problems:
         log(f"ALERT {len(problems)} problems (first: {problems[:5]}); MANIFEST.json not written", flush=True)
         return 1
@@ -540,15 +632,23 @@ def finish(store, listing: list[dict], log=print) -> int:
                for c, s in groups}
     by_split = {s: {p for r in records if r["split"] == s for p in r["participants"]} for s in SPLITS}
     overlap = {f"{a}&{b}": sorted(by_split[a] & by_split[b]) for i, a in enumerate(SPLITS) for b in SPLITS[i + 1:]}
-    manifest = dict(schema="popsign-v1-mirror-1", prefix=PREFIX, generated_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    missing.sort(key=lambda u: u["file"])
+    complete = not missing
+    note = (f"all {len(listing)} listed tars stored and verified" if complete else
+            f"INCOMPLETE: {len(objects):,} of {len(listing):,} listed tars stored and verified; {len(missing)} unavailable "
+            f"at source (the source serves them truncated: {', '.join(u['file'] for u in missing)}); see source_unreadable")
+    manifest = dict(schema="popsign-v1-mirror-2", prefix=PREFIX, generated_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                     licence="CC BY 4.0", licence_key=lic["key"], licence_sha256=lic["sha256"], source_key=src["key"],
                     source_sha256=src["sha256"], listing_sha256=listing_sha, files=len(objects),
+                    files_listed=len(listing), files_stored=len(objects), files_source_unreadable=len(missing),
+                    complete=complete, completeness=note, source_unreadable=missing,
                     bytes=sum(o["bytes"] for o in objects), clips=sum(r["mp4_count"] for r in records),
                     participants_by_split={s: len(v) for s, v in by_split.items()},
                     participant_overlap_between_splits=overlap, groups=summary,
                     objects=sorted(objects, key=lambda o: o["key"]))
     write_once(store, f"{PREFIX}/MANIFEST.json", json.dumps(manifest, indent=1, sort_keys=True).encode())
-    log(f"POPSIGN-DONE {manifest['files']} files, {manifest['bytes']} B, {manifest['clips']} clips, participants "
+    log(f"POPSIGN-DONE {manifest['files_stored']} of {manifest['files_listed']} files stored ("
+        f"{manifest['files_source_unreadable']} unavailable at source), {manifest['bytes']} B, {manifest['clips']} clips, participants "
         f"{manifest['participants_by_split']}, split overlap {({k: len(v) for k, v in overlap.items()})}; MANIFEST.json last",
         flush=True)
     return 0
@@ -556,14 +656,22 @@ def finish(store, listing: list[dict], log=print) -> int:
 
 def verify(store, *, full: bool = False, sample: int = 0, log=print) -> int:
     m = json.loads(store.get(f"{PREFIX}/MANIFEST.json"))
-    objects = m["objects"]
+    objects, missing = m["objects"], m.get("source_unreadable", [])
     bad = [o["key"] for o in objects if object_size(store, o["key"]) != o["bytes"]]
+    # schema 2: unavailable entries must be pinned ones, carry the status, have no record, and the counts must add up
+    bad += [u.get("file") for u in missing if u.get("file") not in SOURCE_UNREADABLE or u.get("status") != "source_unreadable"]
+    bad += [u.get("file") for u in missing if store.exists(f"{PREFIX}/records/{u.get('file')}.json")]
+    if "files_listed" in m and (m["files_stored"] != len(objects) or m["files_source_unreadable"] != len(missing)
+                                or m["files_stored"] + m["files_source_unreadable"] != m["files_listed"]
+                                or m["complete"] != (not missing)):
+        bad.append("MANIFEST counts")
     bad += [o["record_key"] for o in objects if hashlib.sha256(store.get(o["record_key"])).hexdigest() != o["record_sha256"]]
     chosen = objects if full else sorted(objects, key=lambda o: hashlib.sha256(o["key"].encode()).hexdigest())[:sample]
     for o in chosen:
         if stored_sha256(store, o["key"]) != o["sha256"]:
             bad.append(o["key"])
-    log(f"{len(objects)} tars: sizes and records checked, SHA-256 re-read of {len(chosen)}; {len(bad)} bad"
+    log(f"{len(objects)} tars: sizes and records checked, SHA-256 re-read of {len(chosen)}; {len(missing)} listed tars "
+        f"unavailable at source {[u.get('file') for u in missing]}; {len(bad)} bad"
         + (f": {bad[:5]}" if bad else ""), flush=True)
     return 1 if bad else 0
 
@@ -583,6 +691,7 @@ def main(argv=None) -> int:
                 rows = [e for e in listing if (e["category"], e["split"]) == (c, s)]
                 print(f"{c}/{s}: {len(rows)} tars, {sum(e['bytes'] for e in rows) / 1e9:.1f} GB")
         print(f"total {len(listing)} tars, {sum(e['bytes'] for e in listing) / 1e12:.3f} TB -> {PREFIX}/")
+        print(f"pinned as truncated at the source (one fresh attempt per run): {sorted(SOURCE_UNREADABLE)}")
         return 0
     from train_text_to_motion import make_store
     store = make_store(a.store)
