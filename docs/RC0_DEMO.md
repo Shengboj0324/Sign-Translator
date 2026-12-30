@@ -4,7 +4,9 @@
 2026-12-23 with the official configuration and the meaning guard; the RC0 demo v2, the same ten sentences rendered on
 2026-12-24 with the official configuration, the finger filter, the timed vocabulary fixes and the meaning guard; the
 RC0 demo v3, the same ten plus two, rendered on 2026-12-25 with the timing floor and cap added; and the RC0 demo v4, the
-same ten rendered on 2026-12-26 as RC0 now ships, with the modality mapping added (`--config rc0`, the default).*
+same ten rendered on 2026-12-26 with the modality mapping added. Since 2026-12-30 RC0 (`--config rc0`, the default) is
+candidate v6, which adds lever L for vocabulary misses (candidate v5) and the left-margin freeze FL0.1; no demo has been
+rendered with candidate v6 yet (see the last part).*
 
 There are eight sentences, rendered with the official configuration (`configs/rc0/official.json`, its earlier file `a2542a1a…`, before the pins were added) at commit 4ec2730.
 The machine-readable set is `configs/rc0/demo_set.json`, and the tool is `scripts/rc0_demo.py`.
@@ -421,7 +423,7 @@ generated again; every word clip has the same SHA-256 as in candidate v2's state
 # RC0 demo v4: RC0 as it now ships (rendered 2026-12-26)
 
 **What RC0 was from 2026-12-26 to 2026-12-29.** RC0 was candidate v4 (`configs/rc0/candidate_v4.json`), then the default of
-`rc_translate.py` (`--config rc0`; since 2026-12-29 RC0 is candidate v5, candidate v4 with lever L for vocabulary misses,
+`rc_translate.py` (`--config rc0`; from 2026-12-29 RC0 was candidate v5, candidate v4 with lever L for vocabulary misses, and since 2026-12-30 it is candidate v6, candidate v5 with the left-margin freeze;
 `docs/MODEL_CARD.md` section 1 item 9): candidate v3 (RC0 demo v3 above), every other setting unchanged, with the **modality mapping** in the
 word plan:
 - a modal the plan would drop is signed by a vocabulary sign the recognition gates passed: *will*, *gonna* and *going to*
@@ -520,3 +522,28 @@ A render took 18–30 s of Blender time; each run took 24–63 s end to end, the
 CPU first (candidate v4 keeps its own local word cache, so *ticket*, *Sunday*, *apple*, *bus* and *brother* were generated
 again; every word clip has the same SHA-256 as in candidate v3's state for the same sentence). CANNOT, FUTURE and MUST were
 stored words.
+
+# RC0 since 2026-12-30: candidate v6 (no new demo rendered)
+
+**What changed.** RC0 is candidate v6 (`configs/rc0/candidate_v6.json`, `--config rc0`): candidate v5 with **FL0.1, the
+left-margin freeze**, in the composition. In the 0.1 s margin around each word's sign, the left arm and fingers are held at
+the pose nearest the sign's own first or last left-wrist position, so the left hand no longer travels in and out of every
+word. The words and the timing are candidate v5's, so every demo sentence above keeps its signed words; only the left
+hand's motion in the margins differs. The switch, read from the project's store as `translate` reads it, is on
+(`reports/rc0_candidate_v6_switch.json`); if any of its five verdicts or the freeze's pinned code fails, `--config rc0`
+runs candidate v5, visibly.
+
+**Its declared read (automatic readers only).** On 2,000 fresh DailyMoth news sentences + 450 FLEURS sentences × 15 word
+draws, against RC0 of 2026-12-29: likelihood margin over blank **−0.0073** (95% interval −0.0103 to −0.0044;
+non-inferiority margin −0.015: non-inferior, not better), sentence-specific margin +0.0006, word spotting −0.0035 (lower
+bound −0.0068), BLEU −0.0007; the wrist guard passed. Raw wrist speed (shoulder widths per second) 1.486 → **1.420**
+pooled, 1.532 → **1.400** left, right 1.440 unchanged: all inside the real-signer span on that set
+(`docs/MODEL_CARD.md`, section 5).
+
+**Against real signing on the same news sentences (report only).** Likelihood margin over blank: real 0.627, RC0 v5 0.254,
+RC0 v4 0.162, official 0.152 (v5 minus v4 +0.092, 95% interval +0.081 to +0.104; v5 reaches 0.405 of real's margin). BLEU:
+real 0.399, RC0 v5 0.211 on this news domain. The real reference was read from 224-px clips, which likely understates real
+signing for these readers.
+
+**Not yet done.** No demo has been rendered with candidate v6 and no rater has seen the held left hand. A render of the
+ten RC0 demo sentences with `--config rc0` would show the change; whether the held hand looks natural is unevaluated.

@@ -89,7 +89,7 @@ def test_translate_defaults_to_rc0_which_named_v4_until_v5():
     """rc0 named candidate v4 from 2026-12-26 until the L-confirm verdict was pinned (2026-12-29); it names candidate v5 now and
     candidate v4 is its first fallback (tests/test_rc0_candidate_v5.py)."""
     assert rc.parse_args(["x", "--out", "v.mp4"]).config == rc.RC0_ALIAS == "rc0"
-    assert rc.config_path("rc0") == (rc.CANDIDATE_V5 if rc.LC_VERDICT_SHA256 else rc.CANDIDATE_V4) == rc.CANDIDATE_V5
+    assert rc.config_path("rc0") == rc.CANDIDATE_V6                                                   # since 2026-12-30
     assert rc.config_path("rc0-candidate-v4") == rc.CANDIDATE_V4 and rc.config_path("rc0-candidate-v3") == rc.CANDIDATE_V3
 
 

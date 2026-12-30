@@ -2,8 +2,8 @@
 
 *This is a draft of a section for the README. It is not yet part of the README.*
 
-> **RC0 (2026-12-29) is the official configuration + finger filter + timed vocabulary fixes + timing floor and cap +
-> modality mapping + lever L for vocabulary misses + meaning guard.** The vocabulary fixes sign *n't* as NOT, digits as number signs and 17 gate-admitted words, and each
+> **RC0 (2026-12-30) is the official configuration + finger filter + timed vocabulary fixes + timing floor and cap +
+> modality mapping + lever L for vocabulary misses + left-margin freeze (FL0.1) + meaning guard.** The vocabulary fixes sign *n't* as NOT, digits as number signs and 17 gate-admitted words, and each
 > added sign gets its own time. On 800 fresh sentences an automatic reader found the timed fixes non-inferior to the
 > official form, and better, with wrists no faster. The timing floor and cap then limits that added time to 1.75 times the
 > official length and keeps each sign at least about a third of its own length; on 800 more fresh sentences the same
@@ -14,7 +14,10 @@
 > Lever L then signs some words the vocabulary lacks with a sign it has: an irregular form by its base word (*said* as
 > SAY) and a curated concept map (*conference* as MEETING); on 2,216 more fresh sentences the reader found it non-inferior
 > and better (+0.0478, lower bound +0.0411), most of it in the output itself, with BLEU slightly lower (−0.0225, within
-> its guard). No Deaf reader has evaluated any of them. The meaning guard flags what is still lost instead of hiding it.
+> its guard). The left-margin freeze then holds the left arm and fingers still in the short margin around each word; on
+> 2,000 fresh DailyMoth news sentences + 450 FLEURS sentences the reader found it non-inferior, not better (−0.0073, 95%
+> interval −0.0103 to −0.0044), and raw wrist speed fell from 1.486 to 1.420 pooled and from 1.532 to 1.400 left (right
+> unchanged at 1.440), all inside the real-signer span. No Deaf reader has evaluated any of them. The meaning guard flags what is still lost instead of hiding it.
 
 ## Try it: English to an avatar video
 
@@ -152,6 +155,17 @@ python scripts/rc_translate.py verify --count 260                        # rebui
   will have to wait for an hour." is signed WE FUTURE MUST WAIT FOR HOUR, uncertain because no signer has confirmed the
   mapped signs.
 
+- **Why RC0 adds the left-margin freeze.** A declared two-stage read (development set first, then 2,000 fresh DailyMoth
+  news sentences + 450 FLEURS sentences × 15 word draws, against RC0 of 2026-12-29) found it non-inferior, not better:
+  likelihood margin over blank −0.0073 (95% interval −0.0103 to −0.0044; non-inferiority margin −0.015),
+  sentence-specific margin +0.0006, word spotting −0.0035 (lower bound −0.0068), BLEU −0.0007, the wrist guard passed.
+  Raw wrist speed 1.486 → 1.420 pooled, 1.532 → 1.400 left, right 1.440 unchanged: all inside the real-signer span, so
+  the release bar's wrist condition is met on that set (its comprehension conditions are unmeasured).
+- **Where RC0 stands against real signing on news (same read, report only).** Likelihood margin over blank: real signing
+  0.627, RC0 v5 0.254, RC0 v4 0.162, the official form 0.152; v5 minus v4 +0.092 (95% interval +0.081 to +0.104); RC0 v5
+  reaches 0.405 of real signing's margin. BLEU: real 0.399, RC0 v5 0.211 on this news domain. The real reference was
+  read from 224-px clips, which likely understates real signing for these readers.
+
 ### Limits
 
 - **English word order, not ASL grammar.** About half of the score's margin over blank comes from English order alone.
@@ -170,7 +184,10 @@ python scripts/rc_translate.py verify --count 260                        # rebui
 - **What the meaning guard's default version does not check:** question marking and names. On the demos it marks a
   yes/no question left unmarked and a dropped city name COMPLETE; `--meaning-guard v2` (opt-in until reviewed) flags
   both. These are verdicts on ten demo sentences, not a measurement.
-- **Speed, length and joins.** Wrists move about 2× real signers' speed, and joins between words are short crossfades.
+- **Speed, length and joins.** The official form's wrists move about 2× real signers' speed on the development set. RC0's
+  left-margin freeze brings its raw wrist readings inside the real-signer span on DailyMoth news (1.420 / 1.400 / 1.440
+  pooled / left / right); on other sentence sets RC0 v6 has not been measured, and the held left hand's look is
+  unevaluated. Joins between words are short crossfades.
   Added signs lengthen the sentence so that it doesn't get faster. Before the timing floor and cap this could be a lot (on
   How2Sign training text, a maximum of 8.0 times the official length, and 3.6% of the changed sentences more than
   doubled; "Here's another one." went from 25 to 129 frames). The cap now limits the lengthening to 1.75 times the
@@ -184,12 +201,14 @@ python scripts/rc_translate.py verify --count 260                        # rebui
 
 ### Configuration
 
-The default is RC0, `configs/rc0/candidate_v5.json` (`--config rc0`, also `--config rc0-candidate-v5`): the official
+The default is RC0, `configs/rc0/candidate_v6.json` (`--config rc0`, also `--config rc0-candidate-v6`): the official
 form, every pin unchanged, plus the finger filter, the timed vocabulary fixes, the timing floor and cap, the modality
-mapping with its CANNOT fallback, lever L for vocabulary misses (irregular inflections and a curated concept map) and the
-meaning guard. It switches on only with the four verdicts pinned in the code, the timed vocabulary read's, the timing
-floor and cap read's, the meaning pack read's and the lexical-miss confirmation read's, read from the project's store on
-every run; otherwise it falls back, visibly, to `configs/rc0/candidate_v4.json` (`--config rc0-candidate-v4`: the same
+mapping with its CANNOT fallback, lever L for vocabulary misses (irregular inflections and a curated concept map), the
+left-margin freeze FL0.1 and the meaning guard. It switches on only with the five verdicts pinned in the code, the timed
+vocabulary read's, the timing floor and cap read's, the meaning pack read's, the lexical-miss confirmation read's and the
+wrist freeze read's, read from the project's store on every run; otherwise it falls back, visibly, to
+`configs/rc0/candidate_v5.json` (`--config rc0-candidate-v5`: the same without the freeze, RC0 until 2026-12-30), to
+`configs/rc0/candidate_v4.json` (`--config rc0-candidate-v4`: the same
 without lever L, RC0 until 2026-12-29), to `configs/rc0/candidate_v3.json` (`--config rc0-candidate-v3`: the same
 without the modality mapping, RC0 until 2026-12-26), to `configs/rc0/candidate_v2.json` (`--config rc0-candidate-v2`:
 also without the floor and cap, RC0 until 2026-12-25) or to the official form with the meaning guard. The official configuration is `configs/rc0/official.json`

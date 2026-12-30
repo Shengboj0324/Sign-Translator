@@ -1,0 +1,176 @@
+{
+ "caveat": "each change was measured on its own read's sentences; the sum is an approximation; the latest level is FL0.1's on dm70-fresh-v1-test, the earlier levels were each read's own set (OpenASL for v5's); on dm70-fresh-v1-test RC0 v5 itself read 1.486 / 1.532 / 1.440, already inside",
+ "cumulative": {
+  "left": -0.20511,
+  "pooled": -0.138705,
+  "right": -0.072302
+ },
+ "kind": "wrist-drift-ledger",
+ "latest_level": {
+  "left": 1.40024,
+  "pooled": 1.42035,
+  "right": 1.44046
+ },
+ "note": "report only: describes stored reads; decides, trains, reranks and selects nothing; updated at each adoption and reported in every future verdict",
+ "outside_span": {
+  "left": 0.0,
+  "pooled": 0.0,
+  "right": 0.0
+ },
+ "release_bar": {
+  "met": true,
+  "rule": "every wrist reading inside the real-signer span (release bar, amended 11-01)"
+ },
+ "rows": [
+  {
+   "change": null,
+   "lever": "F (finger filter E)",
+   "note": "finger channels only; the wrist readings were not part of its verdict",
+   "verdict": "7309f0d4bb8f845bf94aff04a84068302dd604d1362c1ecb763ff574d219e2cd"
+  },
+  {
+   "arm_level": {
+    "left": 1.722099,
+    "pooled": 1.657819,
+    "right": 1.593539
+   },
+   "change": {
+    "left": -0.006238,
+    "pooled": -0.006264,
+    "right": -0.006291
+   },
+   "cumulative": {
+    "left": -0.006238,
+    "pooled": -0.006264,
+    "right": -0.006291
+   },
+   "decision": [
+    "B+F+Vt",
+    "B"
+   ],
+   "floor_passed": true,
+   "lever": "Vt (timed vocabulary fixes)",
+   "verdict": "09c0d858f26a6bd4b19ae29f4818468ad966333d3baf93d88f8f672ee790f1d8"
+  },
+  {
+   "arm_level": {
+    "left": 1.688902,
+    "pooled": 1.629299,
+    "right": 1.569696
+   },
+   "change": {
+    "left": -0.068177,
+    "pooled": -0.064221,
+    "right": -0.060266
+   },
+   "cumulative": {
+    "left": -0.074415,
+    "pooled": -0.070485,
+    "right": -0.066557
+   },
+   "decision": [
+    "B+F+Vt*",
+    "B+F+Vt"
+   ],
+   "floor_passed": true,
+   "lever": "T* (timing floor and cap)",
+   "verdict": "2a86ab5669fe62e800573e7e5f936937a478f7bc496bfe5403c338b05a80ecfe"
+  },
+  {
+   "arm_level": {
+    "left": 1.701691,
+    "pooled": 1.630524,
+    "right": 1.559358
+   },
+   "change": {
+    "left": -0.003873,
+    "pooled": -0.001535,
+    "right": 0.000803
+   },
+   "cumulative": {
+    "left": -0.078288,
+    "pooled": -0.07202,
+    "right": -0.065754
+   },
+   "decision": [
+    "R+P",
+    "R"
+   ],
+   "floor_passed": true,
+   "lever": "P (meaning pack: modality mapping)",
+   "verdict": "47a4347e0e225da94cdea6094e7b0da397f82574b9f4034ca6d532b0b8b6c1bf"
+  },
+  {
+   "arm_level": {
+    "left": 1.697168,
+    "pooled": 1.623013,
+    "right": 1.548859
+   },
+   "change": {
+    "left": 0.005325,
+    "pooled": -0.000612,
+    "right": -0.006548
+   },
+   "cumulative": {
+    "left": -0.072963,
+    "pooled": -0.072632,
+    "right": -0.072302
+   },
+   "decision": [
+    "R+P+L",
+    "R+P"
+   ],
+   "floor_passed": false,
+   "guard_passed": true,
+   "lever": "L (lexical misses: irregular table, concept map v2.1)",
+   "note": "the side-dependent wrist non-inferiority guard decides (rule section 5); W5's floor (floor_passed) is report only",
+   "verdict": "70e997e42cda66151604de4ebf27a499003f69f3d2bec88ef96a1475227081a9"
+  },
+  {
+   "aim_passed": true,
+   "arm_level": {
+    "left": 1.40024,
+    "pooled": 1.42035,
+    "right": 1.44046
+   },
+   "base_level": {
+    "left": 1.53238,
+    "pooled": 1.48642,
+    "right": 1.44046
+   },
+   "change": {
+    "left": -0.132147,
+    "pooled": -0.066073,
+    "right": 0.0
+   },
+   "cumulative": {
+    "left": -0.20511,
+    "pooled": -0.138705,
+    "right": -0.072302
+   },
+   "decision": [
+    "R+P+L+FL0.1",
+    "R+P+L"
+   ],
+   "guard_passed": true,
+   "lever": "FL0.1 (left-margin freeze, tau 0.1)",
+   "note": "the stage-B verdict's FL0.1 - R+P+L on dm70-fresh-v1-test (2,000 captions, 230 episodes, 15 draws); the wrist aim (upper bounds below -delta on pooled and left) and the project-wide guard decided",
+   "set": "dm70-fresh-v1-test",
+   "verdict": "788e74034ef8d37578b848442bfede0953bb4f51641a3251735adc25a32814a2"
+  }
+ ],
+ "span": {
+  "left": [
+   0.90985,
+   1.61506
+  ],
+  "pooled": [
+   0.85933,
+   1.54568
+  ],
+  "right": [
+   0.79564,
+   1.60822
+  ]
+ }
+}

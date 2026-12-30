@@ -78,7 +78,8 @@ def test_translate_defaults_to_rc0_which_named_v3_until_v4():
     assert rc.parse_args(["x", "--out", "v.mp4"]).config == rc.RC0_ALIAS == "rc0"
     assert rc.config_path("rc0-candidate-v3") == rc.CANDIDATE_V3 and rc.config_path("rc0-candidate-v2") == rc.CANDIDATE_V2
     assert rc.config_path("rc0-candidate-v4") == rc.CANDIDATE_V4                                # rc0 from 2026-12-26
-    assert rc.config_path("rc0") == rc.RC0_TARGET == rc.CANDIDATE_V5                             # since 2026-12-29
+    assert rc.config_path("rc0-candidate-v5") == rc.CANDIDATE_V5                                # rc0 from 2026-12-29
+    assert rc.config_path("rc0") == rc.RC0_TARGET == rc.CANDIDATE_V6                             # since 2026-12-30
 
 
 @pytest.mark.parametrize("change, message", [

@@ -3,6 +3,8 @@
     python scripts/rc0_candidate_v6_check.py config                 write configs/rc0/candidate_v6.json from candidate v5 (+ FL0.1)
     python scripts/rc0_candidate_v6_check.py pins                   write configs/rc0/candidate_v6_code_pins.json (each file's SHA-256 here)
     python scripts/rc0_candidate_v6_check.py shas                   the canonical SHA-256 of the configuration and the pins file's SHA-256
+    python scripts/rc0_candidate_v6_check.py switch                 candidate v6's switch read from R2 as rc_translate reads it (no score)
+    python scripts/rc0_candidate_v6_check.py ledger                 the wrist-drift ledger with FL0.1's row (reports/wrist_drift_ledger_v6.json)
 
 The pins carry no commit (a commit cannot name its own hash, review N6): they are the files' bytes, and ``WF_CODE_PINS_SHA256`` pins the
 list; they are rewritten only if a pinned file changes. The verdict's and the rule's SHA-256s are pinned only once each exists.
@@ -45,14 +47,77 @@ def v6_config() -> dict:
     return c
 
 
+DECLARING_COMMIT = "876d6f2"                     # the read's redeclaring commit: its bundle composed every stage-B draw
+LEDGER_V5 = ("reports/wrist_drift_ledger_v5.json", None)
+FL_LEVER = "FL0.1 (left-margin freeze, tau 0.1)"
+
+
+def ledger_with_fl(v5_ledger: dict, verdict_raw: bytes) -> dict:
+    """The wrist-drift ledger of candidate v5 with FL0.1's row: its change per raw reading is the stage-B verdict's FL0.1 - R+P+L wrist
+    difference on dm70-fresh-v1-test (that read's own 2,000 captions, 15 draws), as every other row is its own read's arm - base; the
+    latest level is FL0.1's DM70-test level (the ledger takes the adopted arm's level on its own read's set). ``verdict_raw`` must be
+    ``WF_VERDICT_SHA256``'s bytes."""
+    import copy
+    import scripts.rc_translate as rc
+    if not rc.WF_VERDICT_SHA256 or hashlib.sha256(verdict_raw).hexdigest() != rc.WF_VERDICT_SHA256:
+        raise SystemExit("the stage-B verdict is not pinned (WF_VERDICT_SHA256) or these are not its bytes")
+    v = json.loads(verdict_raw)
+    if v.get("adopted") is not True or v.get("void") is not False:
+        raise SystemExit("the stage-B verdict did not adopt FL0.1")
+    raw = v["figures"]["wrist"]["raw"]
+    sides = ("pooled", "left", "right")
+    out = copy.deepcopy(v5_ledger)
+    change = {s: round(raw[s]["difference"], 6) for s in sides}
+    cumulative = {s: round(out["cumulative"][s] + change[s], 6) for s in sides}
+    level = {s: round(raw[s]["arm_level"], 6) for s in sides}
+    out["rows"].append(dict(lever=FL_LEVER, verdict=rc.WF_VERDICT_SHA256, decision=list(rc.WF_DECISION), change=change, cumulative=cumulative,
+                            arm_level=level, base_level={s: round(raw[s]["base_level"], 6) for s in sides}, set="dm70-fresh-v1-test",
+                            guard_passed=bool(v["checks"]["wrist_guard"]), aim_passed=bool(v["checks"]["wrist_aim_left"] and v["checks"]["wrist_aim_pooled"]),
+                            note="the stage-B verdict's FL0.1 - R+P+L on dm70-fresh-v1-test (2,000 captions, 230 episodes, 15 draws); the "
+                                 "wrist aim (upper bounds below -delta on pooled and left) and the project-wide guard decided"))
+    sp = out["span"]
+    outside = {s: round(max(0., level[s] - sp[s][1], sp[s][0] - level[s]), 6) for s in sides}
+    out.update(cumulative=cumulative, latest_level=level, outside_span=outside,
+               release_bar=dict(out["release_bar"], met=all(x == 0 for x in outside.values())),
+               caveat=out["caveat"] + "; the latest level is FL0.1's on dm70-fresh-v1-test, the earlier levels were each read's own set "
+                                      "(OpenASL for v5's); on dm70-fresh-v1-test RC0 v5 itself read 1.486 / 1.532 / 1.440, already inside")
+    return out
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser()
     sub = p.add_subparsers(dest="command", required=True)
     sub.add_parser("config")
     sub.add_parser("pins")
     sub.add_parser("shas")
+    sw = sub.add_parser("switch")
+    sw.add_argument("--output", type=Path, default=ROOT / "reports" / "rc0_candidate_v6_switch.json")
+    sw.add_argument("--work-dir", type=Path, default=Path.home() / ".cache/sign-translator/rc")
+    lg = sub.add_parser("ledger")
+    lg.add_argument("--output", type=Path, default=ROOT / "reports" / "wrist_drift_ledger_v6.json")
     args = p.parse_args(argv)
     import scripts.rc_translate as rc
+    if args.command == "switch":
+        if args.output.exists():
+            raise SystemExit(f"{args.output} exists (write-once)")
+        config, _ = rc.load_config(rc.CANDIDATE_V6, allow_candidate=True)
+        sw_ = rc.wfreeze_switch(rc.open_store("r2", args.work_dir), config, "r2")
+        report = dict(kind="rc0-candidate-v6-switch", on=sw_["on"], reason=sw_["reason"], config_sha256=rc.canonical_sha256(config),
+                      rc0=str(Path(rc.CONFIG_ALIASES[rc.RC0_ALIAS]).relative_to(ROOT)), wf_verdict_sha256_pinned=rc.WF_VERDICT_SHA256,
+                      wf_rule_sha256_pinned=rc.WF_RULE_SHA256, code_pins_sha256=rc.WF_CODE_PINS_SHA256, code_misses=rc.wfreeze_code_misses(),
+                      chain=[dict(key=x["key"], sha256=x["sha256"], on=x["on"]) for x in rc.switch_chain(sw_)])
+        from tok_probes import write_report_once
+        write_report_once(args.output, report)
+        print(json.dumps(dict(on=report["on"], rc0=report["rc0"], chain=[(x["key"].split("/")[-2], x["on"]) for x in report["chain"]])))
+        return 0 if report["on"] else 1
+    if args.command == "ledger":
+        if args.output.exists():
+            raise SystemExit(f"{args.output} exists (write-once)")
+        import asllrp_gloss_corpus as agc
+        out = ledger_with_fl(json.loads((ROOT / LEDGER_V5[0]).read_text()), agc._store("r2").get(rc.WF_VERDICT_KEY))
+        args.output.write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
+        print(json.dumps(dict(latest=out["latest_level"], outside=out["outside_span"], met=out["release_bar"]["met"])))
+        return 0
     if args.command == "config":
         Path(rc.CANDIDATE_V6).write_text(json.dumps(v6_config(), indent=1) + "\n")
     elif args.command == "pins":

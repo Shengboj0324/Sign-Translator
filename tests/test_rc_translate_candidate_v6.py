@@ -79,15 +79,16 @@ def switch(t, k="w"):
 
 # ---- the committed configuration -----------------------------------------------------------------------------------------------
 
-def test_the_committed_v6_is_v5_plus_the_freeze_and_rc0_still_names_v5():
+def test_the_committed_v6_is_v5_plus_the_freeze_and_rc0_names_v6():
     c, _ = rc.load_config(CANDIDATE_V6, allow_candidate=True)
     v5 = json.loads((ROOT / "configs/rc0/candidate_v5.json").read_text())
     assert rc.is_wfreeze(c) and not rc.is_wfreeze(v5) and rc.canonical_sha256(c) == rc.CANDIDATE_V6_CONFIG_SHA256
     assert {k for k in set(c) | set(v5) if c.get(k) != v5.get(k)} == {"name", "description", "sources", "wrist_freeze"}
     assert c["wrist_freeze"]["variant"] == rc.WF_VARIANT == {"freeze": {"left": 0.1}}
     assert c["wrist_freeze"]["base_candidate"] == dict(name="rc0-candidate-v5", sha256=rc.CANDIDATE_V5_CONFIG_SHA256)
-    assert rc.CONFIG_ALIASES["rc0"] == rc.CANDIDATE_V5 and rc.CONFIG_ALIASES["rc0-candidate-v6"] == rc.CANDIDATE_V6
-    assert rc.WF_VERDICT_SHA256 is None and rc.WF_RULE_SHA256 is None                    # nothing declared, nothing stored
+    assert rc.CONFIG_ALIASES["rc0"] == rc.CANDIDATE_V6 == rc.CONFIG_ALIASES["rc0-candidate-v6"] and rc.RC0_TARGET == rc.CANDIDATE_V6
+    assert rc.WF_RULE_SHA256 == "8eb6f61f1a295e7aa9492e1578047fd2b56787428c73c51ef7b73a10a94ab43c"           # redeclared 2026-12-30 00:40 UTC
+    assert rc.WF_VERDICT_SHA256 == "788e74034ef8d37578b848442bfede0953bb4f51641a3251735adc25a32814a2"        # stage B, adopted
     assert rc.wfreeze_code_misses() == []                                                 # the pins are this tree's bytes
     with pytest.raises(SystemExit, match="candidate configuration"):
         rc.load_config(CANDIDATE_V6)
@@ -253,3 +254,42 @@ def test_the_pins_file_carries_kind_and_files_only(tmp_path, monkeypatch):
     monkeypatch.setattr(rc, "WF_CODE_PINS", edited)
     monkeypatch.setattr(rc, "WF_CODE_PINS_SHA256", hashlib.sha256(edited.read_bytes()).hexdigest())
     assert any("kind and files only" in m for m in rc.wfreeze_code_misses())
+
+
+def test_the_committed_switch_read_found_v6_on_with_the_pinned_verdict():
+    """``rc0_candidate_v6_check.py switch`` read the switch from R2 as translate does (this suite runs without R2 credentials): on, under
+    the pinned verdict, rule, config and code, every verdict of the chain on."""
+    r = json.loads((ROOT / "reports" / "rc0_candidate_v6_switch.json").read_text())
+    assert r["on"] is True and r["rc0"] == "configs/rc0/candidate_v6.json" and r["code_misses"] == []
+    assert r["wf_verdict_sha256_pinned"] == rc.WF_VERDICT_SHA256 and r["wf_rule_sha256_pinned"] == rc.WF_RULE_SHA256
+    assert r["config_sha256"] == rc.CANDIDATE_V6_CONFIG_SHA256 and r["code_pins_sha256"] == rc.WF_CODE_PINS_SHA256
+    assert [(x["key"], x["sha256"], x["on"]) for x in r["chain"]] == [
+        (rc.WF_VERDICT_KEY, rc.WF_VERDICT_SHA256, True), (rc.LC_VERDICT_KEY, rc.LC_VERDICT_SHA256, True),
+        (rc.MP_VERDICT_KEY, rc.MP_VERDICT_SHA256, True), (rc.TSTAR_VERDICT_KEY, rc.TSTAR_VERDICT_SHA256, True),
+        (rc.TIMED_VERDICT_KEY, rc.TIMED_VERDICT_SHA256, True)]
+
+
+def test_every_v6_pinned_hash_is_the_files_hash_at_the_redeclaring_commit():
+    """The freeze's code as pinned is the code the stage-B read ran (the bundle frozen at 876d6f2)."""
+    import subprocess
+    pins = rc.wfreeze_code_pins()
+    for rel, sha in pins.items():
+        out = subprocess.run(["git", "-C", str(ROOT), "show", f"876d6f2:{rel}"], capture_output=True)
+        if out.returncode != 0:
+            pytest.skip("no git history (content-only archive)")
+        assert hashlib.sha256(out.stdout).hexdigest() == sha, rel
+
+
+def test_the_v6_ledger_row():
+    """reports/wrist_drift_ledger_v6.json: v5's ledger plus FL0.1's row from the pinned stage-B verdict: its change on dm70-fresh-v1-test,
+    the latest level FL0.1's there, every reading inside the span, the release bar met."""
+    led = json.loads((ROOT / "reports" / "wrist_drift_ledger_v6.json").read_text())
+    v5 = json.loads((ROOT / "reports" / "wrist_drift_ledger_v5.json").read_text())
+    assert led["rows"][:-1] == v5["rows"]
+    row = led["rows"][-1]
+    assert row["verdict"] == rc.WF_VERDICT_SHA256 and row["set"] == "dm70-fresh-v1-test" and row["guard_passed"] and row["aim_passed"]
+    assert row["change"] == {"pooled": -0.066073, "left": -0.132147, "right": 0.0}
+    assert led["latest_level"] == {"pooled": 1.42035, "left": 1.40024, "right": 1.44046}
+    assert led["outside_span"] == {"pooled": 0.0, "left": 0.0, "right": 0.0} and led["release_bar"]["met"] is True
+    for s in ("pooled", "left", "right"):
+        assert led["cumulative"][s] == pytest.approx(v5["cumulative"][s] + row["change"][s], abs=1e-6)

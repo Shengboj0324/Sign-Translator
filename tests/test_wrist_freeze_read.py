@@ -612,3 +612,13 @@ def test_a_listed_index_off_its_pin_refuses(tmp_path, monkeypatch):
     monkeypatch.setattr(S, "A10_CACHE", (S.A10_CACHE[0], "0" * 64))
     with pytest.raises(SystemExit, match="pinned index"):
         WF.configure("A", inner)
+
+
+def test_the_adopted_state_pins_this_rule_file_and_the_stored_verdict():
+    """After stage B's verdict (2026-12-30 22:21 UTC, adopted, non-inferior): rc_translate pins this rule file's SHA-256 and the verdict's;
+    the declared rule file must never change again (its SHA-256 is the switch's), and rc0 names candidate v6."""
+    import scripts.rc_translate as rc
+    assert hashlib.sha256(WF.RULE.read_bytes()).hexdigest() == rc.WF_RULE_SHA256 == "8eb6f61f1a295e7aa9492e1578047fd2b56787428c73c51ef7b73a10a94ab43c"
+    assert rc.WF_VERDICT_SHA256 == "788e74034ef8d37578b848442bfede0953bb4f51641a3251735adc25a32814a2"
+    assert rc.WF_VERDICT_KEY == f"{WF.PREFIXES['B']}/verdict.json" and rc.WF_VERDICT_KIND == f"{WF.PROBE}-stage-b-verdict"
+    assert list(rc.WF_DECISION) == list(WF.DECISION) and rc.WF_VARIANT == WF.VARIANT and rc.CONFIG_ALIASES["rc0"] == rc.CANDIDATE_V6

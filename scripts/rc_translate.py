@@ -239,10 +239,15 @@ LC_VERDICT_SHA256: str | None = "70e997e42cda66151604de4ebf27a499003f69f3d2bec88
 RC0_ALIAS = "rc0"
 #: RC0 candidate v6 (candidate v5 with FL0.1, the left-margin freeze, in the composition; reports/wrist_freeze_rule.md): runs only when
 #: the wrist freeze read's stage-B verdict, pinned by ``WF_VERDICT_SHA256``, and candidate v5's four verdicts switch it on
-#: (``wfreeze_switch``); its alias falls back to candidate v5 first (then v5's own chain), visibly. Opt-in: ``rc0`` still names
-#: candidate v5, and only a later commit that pins the stored verdict moves it.
+#: (``wfreeze_switch``); its alias falls back to candidate v5 first (then v5's own chain), visibly. Since the stage-B verdict was pinned
+#: (2026-12-30), ``rc0`` names candidate v6.
 CANDIDATE_V6 = ROOT / "configs" / "rc0" / "candidate_v6.json"
-RC0_TARGET = CANDIDATE_V5 if LC_VERDICT_SHA256 else CANDIDATE_V4
+#: the declared rule's SHA-256 (reports/wrist_freeze_rule.md as redeclared 2026-12-30 00:40 UTC) and the stored stage-B verdict's (stored
+#: 2026-12-30 22:21 UTC: adopted, non-inferior, not superior), read and checked against every condition of ``wfreeze_switch`` before they
+#: were pinned here. Were either None, candidate v6 would be off and its alias (and ``rc0``) would run candidate v5
+WF_RULE_SHA256: str | None = "8eb6f61f1a295e7aa9492e1578047fd2b56787428c73c51ef7b73a10a94ab43c"
+WF_VERDICT_SHA256: str | None = "788e74034ef8d37578b848442bfede0953bb4f51641a3251735adc25a32814a2"
+RC0_TARGET = (CANDIDATE_V6 if WF_VERDICT_SHA256 and WF_RULE_SHA256 else CANDIDATE_V5) if LC_VERDICT_SHA256 else CANDIDATE_V4
 CONFIG_ALIASES = {"rc0-official": DEFAULT_CONFIG, "rc0-candidate": CANDIDATE_V1, "rc0-candidate-v2": CANDIDATE_V2,
                   "rc0-candidate-v3": CANDIDATE_V3, "rc0-candidate-v4": CANDIDATE_V4, "rc0-candidate-v5": CANDIDATE_V5,
                   "rc0-candidate-v6": CANDIDATE_V6, RC0_ALIAS: RC0_TARGET}
@@ -407,10 +412,6 @@ CANDIDATE_V6_CONFIG_SHA256 = "bd657e748da84f332b4fe8f76517fd1703ab6a17fcfb60dbbd
 WF_VERDICT_KEY = "acquisition/2026-10-17-v1/youtube-asl-v1/round20/wrist-freeze-read/stage-b/verdict.json"
 WF_VERDICT_KIND = "wrist-freeze-read-stage-b-verdict"
 WF_RULE_NAME = "reports/wrist_freeze_rule.md"
-#: the declared rule's SHA-256 and the stored stage-B verdict's, pinned in code only once each exists; until then candidate v6 is off
-#: and its alias runs candidate v5
-WF_RULE_SHA256: str | None = None
-WF_VERDICT_SHA256: str | None = None
 WF_DECISION = ("R+P+L+FL0.1", "R+P+L")
 WF_OUTCOME = "FL0.1 passes"
 WF_VARIANT = {"freeze": {"left": 0.1}}

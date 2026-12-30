@@ -1,0 +1,38 @@
+{
+ "chain": [
+  {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/wrist-freeze-read/stage-b/verdict.json",
+   "on": true,
+   "sha256": "788e74034ef8d37578b848442bfede0953bb4f51641a3251735adc25a32814a2"
+  },
+  {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/verdict.json",
+   "on": true,
+   "sha256": "70e997e42cda66151604de4ebf27a499003f69f3d2bec88ef96a1475227081a9"
+  },
+  {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/meaning-pack-read/verdict.json",
+   "on": true,
+   "sha256": "47a4347e0e225da94cdea6094e7b0da397f82574b9f4034ca6d532b0b8b6c1bf"
+  },
+  {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/timing-floor-cap-read/verdict.json",
+   "on": true,
+   "sha256": "2a86ab5669fe62e800573e7e5f936937a478f7bc496bfe5403c338b05a80ecfe"
+  },
+  {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/timed-vocab-read/verdict.json",
+   "on": true,
+   "sha256": "09c0d858f26a6bd4b19ae29f4818468ad966333d3baf93d88f8f672ee790f1d8"
+  }
+ ],
+ "code_misses": [],
+ "code_pins_sha256": "b2746830984b3820fc2012b1352ec6c0bd56328fd41830aeda6e73ccc440256d",
+ "config_sha256": "bd657e748da84f332b4fe8f76517fd1703ab6a17fcfb60dbbda36f716a79840d",
+ "kind": "rc0-candidate-v6-switch",
+ "on": true,
+ "rc0": "configs/rc0/candidate_v6.json",
+ "reason": "the wrist freeze read's stage B adopted FL0.1 (the left-margin freeze), and candidate v5's four verdicts stand",
+ "wf_rule_sha256_pinned": "8eb6f61f1a295e7aa9492e1578047fd2b56787428c73c51ef7b73a10a94ab43c",
+ "wf_verdict_sha256_pinned": "788e74034ef8d37578b848442bfede0953bb4f51641a3251735adc25a32814a2"
+}
