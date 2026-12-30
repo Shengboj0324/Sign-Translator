@@ -92,6 +92,7 @@ STAGE_A_VERDICT_KEY = f"{PREFIXES['A']}/verdict.json"
 
 STAGE: str | None = None
 _STAGE_A_GO = False
+_LISTED_EXEMPT: frozenset = frozenset()
 _FB_ALLOWED = FB.allowed
 _FB_TIMING_RECORD = FB.timing_record
 _FB_CHECK_TIMING = FB.check_timing
@@ -160,13 +161,53 @@ def stage_a_verdict_go(raw: bytes | None, *, declared: str | None = None, digest
     return True, "stage A says go"
 
 
+def listed_cache_indexes(stage: str) -> list[tuple[str, str | None]]:
+    """The cache indexes whose listed word states this read loads: a10's D20 cache (the smoke's reproduction check, pinned) and, for the
+    stage's draws, the stacked read's and the timed read's caches (the timed ones pinned; the stacked ones the plan pins at plan time)."""
+    import timing_floor_cap_read as TFC
+    draws = DRAWS_A if stage == "A" else DRAWS_B
+    return ([S.A10_CACHE] + [(f"{S.PREFIX}/caches/draw{k}/index.json", None) for k in draws]
+            + [(TFC.timed_key(k), TFC.TIMED_CACHES[k]) for k in draws])
+
+
+def c00_collision(key: str) -> bool:
+    """A word-state key the baseline's refused-word check catches only because its file name, a hex entry hash, starts with ``c00``
+    (the How2Sign c00 test signer's marker ``/c00``): no other refused word, and the ``/c00`` is the file name's start."""
+    low = key.lower()
+    hits = [w for w in F._REFUSED_WORDS if w in low]
+    name = low.rsplit("/", 1)[-1]
+    return hits == ["/c00"] and low.count("/c00") == 1 and name.startswith("c00") and "/states/" in low
+
+
+def listed_exemptions(inner, stage: str) -> frozenset:
+    """The exact word-state keys, listed as a chosen sample in one of ``listed_cache_indexes``, that the baseline's refused-word check would
+    refuse by a hash collision (``c00_collision``). Every pinned index is checked against its SHA-256; a missing index lists nothing.
+    Generated word clips only: no real signer's state is listed in these indexes (they hold the generator's samples)."""
+    out = set()
+    for key, sha in listed_cache_indexes(stage):
+        if not inner.exists(key):
+            continue
+        raw = inner.get(key)
+        if sha is not None and hashlib.sha256(raw).hexdigest() != sha:
+            raise SystemExit(f"{key} is not its pinned index")
+        for row in json.loads(raw)["entries"]:
+            for c in row["chosen"].values():
+                if c_key := c.get("state_key"):
+                    if c00_collision(c_key):
+                        out.add(c_key)
+    return frozenset(out)
+
+
 def configure(stage: str, inner=None) -> None:
     """Set the stage. Stage B reads stage A's verdict from the raw store: its fresh-set keys open only if that verdict says go under
-    this rule file and this code (review N1)."""
-    global STAGE, _STAGE_A_GO
+    this rule file and this code (review N1). Both stages list the word-state keys the refused-word check would refuse by a hash
+    collision (``listed_exemptions``; the erratum of 2026-12-30)."""
+    global STAGE, _STAGE_A_GO, _LISTED_EXEMPT
     if stage not in STAGES:
         raise SystemExit(f"--stage must be one of {STAGES}")
-    STAGE, _STAGE_A_GO = stage, False
+    STAGE, _STAGE_A_GO, _LISTED_EXEMPT = stage, False, frozenset()
+    if inner is not None:
+        _LISTED_EXEMPT = listed_exemptions(inner, stage)
     if stage == "B" and inner is not None:
         raw = inner.get(STAGE_A_VERDICT_KEY) if inner.exists(STAGE_A_VERDICT_KEY) else None
         _STAGE_A_GO = stage_a_verdict_go(raw, declared=rule_sha256(), digest=code_digest())[0]
@@ -181,6 +222,8 @@ def allowed(key: str, names: frozenset | None = None, mode: str = "read") -> boo
     or FLEURS; stage B: the fresh baseline's guard (which refuses the dev set), and the fresh-set prefix only once stage A's stored verdict
     says go. Both: this read's whole prefix (stage B reads stage A's verdict), and everything else as the baseline allows."""
     if key.startswith(f"{ROOT_PREFIX}/"):
+        return True
+    if key in _LISTED_EXEMPT:                                  # a listed generated word state whose hash name starts with c00
         return True
     if key.startswith(f"{F.OUT_PREFIX}/"):
         if STAGE == "A":

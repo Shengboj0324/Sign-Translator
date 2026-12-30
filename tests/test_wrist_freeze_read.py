@@ -415,6 +415,9 @@ MUTANTS = [
     ("stage A's no-go ignored", "    if v.get(\"choice\") != \"go\" or v.get(\"go\") is not True:", "    if False:"),
     ("the declaration line not required", "    if declared_time(rule) is None:\n        raise SystemExit(f\"{rule or RULE} has no",
      "    if False:\n        raise SystemExit(f\"{rule or RULE} has no"),
+    ("the listed exemption dropped", "    if key in _LISTED_EXEMPT:", "    if False:"),
+    ("any c00 key exempted", 'return hits == ["/c00"] and low.count("/c00") == 1 and name.startswith("c00") and "/states/" in low',
+     'return "/c00" in low'),
     ("configure opens on a go of any rule or code", "stage_a_verdict_go(raw, declared=rule_sha256(), digest=code_digest())[0]",
      "stage_a_verdict_go(raw)[0]"),
     ("the copy check dropped", "        if same and held:", "        if False:"),
@@ -438,6 +441,12 @@ def battery(mod, monkeypatch) -> bool:
             return False
         WFm.configure("A")
         if WFm.allowed(TEST_KEY):
+            return False
+        if WFm.c00_collision("acquisition/x/how2sign/c00/states/a.npz") or not WFm.c00_collision(A10_C00):
+            return False
+        WFm._LISTED_EXEMPT = frozenset({A10_C00})
+        WFm.STAGE = "A"
+        if not WFm.allowed(A10_C00):
             return False
         WFm.configure("B")
         x = dict(words=["go"], groups=[None], frames=10)
@@ -538,3 +547,67 @@ def test_the_verdict_refuses_a_rule_without_its_declaration_line(monkeypatch, st
     monkeypatch.setattr(WF, "declared_time", lambda rule=None: None)
     with pytest.raises(SystemExit, match="declaration line"):
         _verdict(stage, monkeypatch)
+
+
+# ---- the erratum of 2026-12-30: listed word states whose hash names start with c00 ---------------------------------------------
+
+A10_C00 = "acquisition/2026-10-17-v1/youtube-asl-v1/round20/phase-a/cache-w14b-r10/states/c006c7e3ab14d686f635-s11.npz"
+A10_OK = "acquisition/2026-10-17-v1/youtube-asl-v1/round20/phase-a/cache-w14b-r10/states/0a1b2c3d4e5f60718293-s4.npz"
+
+
+def _r2_like_store(tmp_path, monkeypatch):
+    """A local store laid out like R2 where the smoke reads: a10's cache index at its key, listing two chosen word states (one whose hash
+    name starts with c00, as 'black''s does on R2), both stored as real state files; the index pinned by its bytes."""
+    from signtranslator.data.text_motion_dataset import DirectoryStore
+    import stacked_read as S
+    from tests.test_transition_model import random_state
+    inner = DirectoryStore(tmp_path / "r2")
+    rows = []
+    for entry, key in (("black", A10_C00), ("go", A10_OK)):
+        st = random_state(12, seed=len(rows))
+        local = tmp_path / f"x{len(rows)}.npz"
+        sha = st.save(local)
+        inner.put(key, local.read_bytes())
+        rows.append(dict(entry=entry, chosen={"16": dict(state_key=key, state_sha256=sha)}))
+    index = json.dumps(dict(entries=rows)).encode()
+    inner.put(S.A10_CACHE[0], index)
+    monkeypatch.setattr(S, "A10_CACHE", (S.A10_CACHE[0], hashlib.sha256(index).hexdigest()))
+    return inner
+
+
+def test_c00_collision_names_only_hash_named_word_states():
+    assert WF.c00_collision(A10_C00) and not WF.c00_collision(A10_OK)
+    assert not WF.c00_collision("acquisition/x/how2sign/c00/states/a.npz")            # the c00 test signer's own folder
+    assert not WF.c00_collision("acquisition/x/how2sign_test/states/c00aa.npz")        # another refused word too
+    assert not WF.c00_collision("acquisition/x/caches/c00aa-index.json")              # not a state
+
+
+@pytest.mark.parametrize("stage", ["A", "B"])
+def test_the_smoke_reads_a10s_listed_states_through_the_stage_guard(tmp_path, monkeypatch, stage):
+    """The gap the dry run missed: the smoke's reproduction check loads every state a10's cache lists, through this read's guarded store.
+    Before the erratum the refused-word check stopped it at 'black''s c00... state (every pod, both stages)."""
+    import stacked_read as S
+    import timing_floor_cap_read as TFC
+    inner = _r2_like_store(tmp_path, monkeypatch)
+    monkeypatch.setattr(FB, "open_store", lambda spec, mode="read": FB.Store(inner, mode))
+    loaded = []
+
+    def smoke(args):                                       # the reproduction check's store reads, as stacked_read.run_smoke_check makes them
+        states, _ = S.load_cache_states(S.open_store(args.store), *S.A10_CACHE)
+        loaded.extend(sorted(states))
+        return 0
+    monkeypatch.setattr(S, "run_smoke_check", smoke)
+    monkeypatch.setattr(TFC, "run_smoke_check", TFC.run_smoke_check)
+    assert WF.main(["--stage", stage, "smoke-check", "--output-file", str(tmp_path / "sc.json"), "--store", "dir:unused"]) == 0
+    assert loaded == ["black", "go"] and A10_C00 in WF._LISTED_EXEMPT
+    WF.configure(stage, inner)
+    assert WF.allowed(A10_C00) and not WF.allowed("acquisition/x/how2sign/c00/states/a.npz")
+    assert not WF.allowed(A10_C00.replace("c006c7e3ab14d686f635", "c00ffffffffffffffff0"))     # an unlisted c00 state stays refused
+
+
+def test_a_listed_index_off_its_pin_refuses(tmp_path, monkeypatch):
+    import stacked_read as S
+    inner = _r2_like_store(tmp_path, monkeypatch)
+    monkeypatch.setattr(S, "A10_CACHE", (S.A10_CACHE[0], "0" * 64))
+    with pytest.raises(SystemExit, match="pinned index"):
+        WF.configure("A", inner)
