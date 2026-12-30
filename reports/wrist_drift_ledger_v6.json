@@ -11,15 +11,47 @@
   "pooled": 1.42035,
   "right": 1.44046
  },
+ "latest_level_3hz": {
+  "left": 1.12843,
+  "pooled": 1.11742,
+  "right": 1.1064
+ },
  "note": "report only: describes stored reads; decides, trains, reranks and selects nothing; updated at each adoption and reported in every future verdict",
  "outside_span": {
   "left": 0.0,
   "pooled": 0.0,
   "right": 0.0
  },
+ "outside_span_3hz": {
+  "left": 0.0,
+  "pooled": 0.0,
+  "right": 0.0
+ },
+ "projected_on_v5_set": {
+  "level": {
+   "left": 1.565021,
+   "pooled": 1.55694,
+   "right": 1.548859
+  },
+  "note": "v5's level there plus FL0.1's change on dm70-fresh-v1-test: an extrapolation, not a reading",
+  "outside_span": {
+   "left": 0.0,
+   "pooled": 0.01126,
+   "right": 0.0
+  },
+  "set": "v5's own read's sentences (OpenASL, the L-confirm read)",
+  "v5_level": {
+   "left": 1.697168,
+   "pooled": 1.623013,
+   "right": 1.548859
+  }
+ },
  "release_bar": {
+  "caution": "met reflects the change of measurement set (OpenASL to DailyMoth news), not FL0.1 alone: v5 was already inside on this set; on v5's OpenASL levels the same change leaves pooled about 1.557, above the span's top 1.546",
   "met": true,
-  "rule": "every wrist reading inside the real-signer span (release bar, amended 11-01)"
+  "readings": "raw and 3 Hz, pooled, left and right",
+  "rule": "every wrist reading inside the real-signer span (release bar, amended 11-01)",
+  "set": "dm70-fresh-v1-test (DailyMoth news; a SEEN host: the release bar is defined on unseen signers)"
  },
  "rows": [
   {
@@ -172,5 +204,33 @@
    0.79564,
    1.60822
   ]
+ },
+ "span_3hz": {
+  "left": [
+   0.77157,
+   1.39871
+  ],
+  "pooled": [
+   0.72822,
+   1.36361
+  ],
+  "right": [
+   0.67013,
+   1.28867
+  ]
+ },
+ "v5_on_same_set": {
+  "level": {
+   "left": 1.53238,
+   "pooled": 1.48642,
+   "right": 1.44046
+  },
+  "note": "RC0 v5 was already inside the real-signer span on this set, before FL0.1",
+  "outside_span": {
+   "left": 0.0,
+   "pooled": 0.0,
+   "right": 0.0
+  },
+  "set": "dm70-fresh-v1-test"
  }
 }

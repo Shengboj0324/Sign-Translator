@@ -75,10 +75,33 @@ def ledger_with_fl(v5_ledger: dict, verdict_raw: bytes) -> dict:
                             guard_passed=bool(v["checks"]["wrist_guard"]), aim_passed=bool(v["checks"]["wrist_aim_left"] and v["checks"]["wrist_aim_pooled"]),
                             note="the stage-B verdict's FL0.1 - R+P+L on dm70-fresh-v1-test (2,000 captions, 230 episodes, 15 draws); the "
                                  "wrist aim (upper bounds below -delta on pooled and left) and the project-wide guard decided"))
+    import wrist_guard_history as H
     sp = out["span"]
-    outside = {s: round(max(0., level[s] - sp[s][1], sp[s][0] - level[s]), 6) for s in sides}
+    sp3 = {s: list(H.span()["3hz"][s]) for s in sides}
+
+    def outside_of(lv, bounds):
+        return {s: round(max(0., lv[s] - bounds[s][1], bounds[s][0] - lv[s]), 6) for s in sides}
+
+    outside = outside_of(level, sp)
+    hz3 = v["figures"]["wrist"]["3hz"]
+    level3 = {s: round(hz3[s]["arm_level"], 6) for s in sides}
+    outside3 = outside_of(level3, sp3)
+    v5_same = {s: round(raw[s]["base_level"], 6) for s in sides}
+    v5_prev = dict(v5_ledger["latest_level"])
+    projected = {s: round(v5_prev[s] + change[s], 6) for s in sides}
     out.update(cumulative=cumulative, latest_level=level, outside_span=outside,
-               release_bar=dict(out["release_bar"], met=all(x == 0 for x in outside.values())),
+               latest_level_3hz=level3, span_3hz=sp3, outside_span_3hz=outside3,
+               v5_on_same_set=dict(set="dm70-fresh-v1-test", level=v5_same, outside_span=outside_of(v5_same, sp),
+                                   note="RC0 v5 was already inside the real-signer span on this set, before FL0.1"),
+               projected_on_v5_set=dict(set="v5's own read's sentences (OpenASL, the L-confirm read)", v5_level=v5_prev, level=projected,
+                                        outside_span=outside_of(projected, sp),
+                                        note="v5's level there plus FL0.1's change on dm70-fresh-v1-test: an extrapolation, not a reading"),
+               release_bar=dict(out["release_bar"], met=all(x == 0 for x in list(outside.values()) + list(outside3.values())),
+                                readings="raw and 3 Hz, pooled, left and right",
+                                set="dm70-fresh-v1-test (DailyMoth news; a SEEN host: the release bar is defined on unseen signers)",
+                                caution="met reflects the change of measurement set (OpenASL to DailyMoth news), not FL0.1 alone: v5 was "
+                                        "already inside on this set; on v5's OpenASL levels the same change leaves pooled about 1.557, "
+                                        "above the span's top 1.546"),
                caveat=out["caveat"] + "; the latest level is FL0.1's on dm70-fresh-v1-test, the earlier levels were each read's own set "
                                       "(OpenASL for v5's); on dm70-fresh-v1-test RC0 v5 itself read 1.486 / 1.532 / 1.440, already inside")
     return out

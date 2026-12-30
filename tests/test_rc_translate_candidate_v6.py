@@ -1,5 +1,5 @@
 """RC0 candidate v6 (``configs/rc0/candidate_v6.json``): candidate v5 with FL0.1, the left-margin freeze, in the composition (the wrist
-freeze read's engine, ``scripts/wrist_comp/engine.compose_variant``). Opt-in: ``rc0`` still names candidate v5. ``wfreeze_switch``
+freeze read's engine, ``scripts/wrist_comp/engine.compose_variant``). Since the stage-B verdict was pinned (2026-12-30) ``rc0`` names candidate v6. ``wfreeze_switch``
 switches it on only when the stage-B verdict (pinned by ``WF_VERDICT_SHA256`` under the declared rule ``WF_RULE_SHA256``) adopts FL0.1
 and candidate v5's four verdicts stand; otherwise ``rc0-candidate-v6`` falls back to candidate v5 first, visibly. Uses the synthetic
 world of tests/test_rc0_candidate_v5.py (its candidate v5 and fixture verdicts in a DirectoryStore; no real verdict is read)."""
@@ -293,3 +293,21 @@ def test_the_v6_ledger_row():
     assert led["outside_span"] == {"pooled": 0.0, "left": 0.0, "right": 0.0} and led["release_bar"]["met"] is True
     for s in ("pooled", "left", "right"):
         assert led["cumulative"][s] == pytest.approx(v5["cumulative"][s] + row["change"][s], abs=1e-6)
+    # the release bar reads raw and 3 Hz; v5 was already inside on this set, and on v5's own (OpenASL) levels pooled stays outside
+    assert led["latest_level_3hz"] == {"pooled": 1.11742, "left": 1.12843, "right": 1.1064} and not any(led["outside_span_3hz"].values())
+    assert led["release_bar"]["readings"] == "raw and 3 Hz, pooled, left and right" and "seen host" in led["release_bar"]["set"].lower()
+    assert "not FL0.1 alone" in led["release_bar"]["caution"]
+    assert led["v5_on_same_set"]["level"] == {"pooled": 1.48642, "left": 1.53238, "right": 1.44046}
+    assert not any(led["v5_on_same_set"]["outside_span"].values())
+    proj = led["projected_on_v5_set"]
+    assert proj["v5_level"] == v5["latest_level"] and proj["level"]["pooled"] == pytest.approx(1.55694, abs=1e-6)
+    assert proj["outside_span"]["pooled"] == pytest.approx(0.01126, abs=1e-6) and proj["outside_span"]["left"] == 0
+
+
+def test_every_release_bar_claim_in_the_docs_says_v5_was_already_inside():
+    """Review B1: wherever a doc says FL0.1's readings are inside the span on DailyMoth news, it also says RC0 v5 already was, and the
+    OpenASL projection (pooled about 1.557 above 1.546) is stated; the freeze never "brings" RC0 inside; FLEURS decided nothing."""
+    for rel in ("docs/MODEL_CARD.md", "docs/RC0_README_DRAFT.md", "docs/RC0_DEMO.md"):
+        text = (ROOT / rel).read_text()
+        assert "brings its raw wrist readings inside" not in text and "condition is met" not in text and "+ 450 FLEURS" not in text
+        assert "already" in text and "1.557" in text and "1.546" in text, rel

@@ -243,7 +243,7 @@ RC0_ALIAS = "rc0"
 #: (2026-12-30), ``rc0`` names candidate v6.
 CANDIDATE_V6 = ROOT / "configs" / "rc0" / "candidate_v6.json"
 #: the declared rule's SHA-256 (reports/wrist_freeze_rule.md as redeclared 2026-12-30 00:40 UTC) and the stored stage-B verdict's (stored
-#: 2026-12-30 22:21 UTC: adopted, non-inferior, not superior), read and checked against every condition of ``wfreeze_switch`` before they
+#: 2026-12-30 22:17 UTC, R2 LastModified 22:17:30: adopted, non-inferior, not superior), read and checked against every condition of ``wfreeze_switch`` before they
 #: were pinned here. Were either None, candidate v6 would be off and its alias (and ``rc0``) would run candidate v5
 WF_RULE_SHA256: str | None = "8eb6f61f1a295e7aa9492e1578047fd2b56787428c73c51ef7b73a10a94ab43c"
 WF_VERDICT_SHA256: str | None = "788e74034ef8d37578b848442bfede0953bb4f51641a3251735adc25a32814a2"
@@ -1779,8 +1779,9 @@ def switch_source(config: dict) -> str:
 
 
 def switch_chain(switch: dict) -> list[dict]:
-    """The verdicts a switch read, outermost first: candidate v5's own, then candidate v4's (``mpack``), candidate v3's
-    (``tstar``), then candidate v2's (``timed``)."""
+    """The verdicts a switch read, outermost first: the switch's own (candidate v6's stage-B verdict, or candidate v5's
+    L-confirm verdict), then candidate v5's (``lmiss``, under candidate v6), candidate v4's (``mpack``), candidate v3's (``tstar``),
+    then candidate v2's (``timed``)."""
     out, s = [switch], switch
     for k in ("lmiss", "mpack", "tstar", "timed"):
         if s.get(k):
@@ -1796,11 +1797,14 @@ def load_switched(spec, *, allow_candidate: bool, store_factory, store_spec: str
     A configuration without ``switch`` loads as ``load_config`` does. One with a switch runs as RC0's candidate only
     when its switch says on (``config_switch``: ``stacked_switch`` for candidate v1, ``timed_switch`` for candidate v2,
     ``tstar_switch`` for candidate v3, i.e. both the timed and the T* verdicts, ``mpack_switch`` for candidate v4, i.e. those
-    two and the meaning pack verdict, ``lmiss_switch`` for candidate v5, i.e. those three and the L-confirm verdict; no
+    two and the meaning pack verdict, ``lmiss_switch`` for candidate v5, i.e. those three and the L-confirm verdict,
+    ``wfreeze_switch`` for candidate v6, i.e. candidate v5's switch and the wrist freeze read's stage-B verdict; no
     ``--allow-candidate`` needed). Candidate v5 is refused outright while ``LC_VERDICT_SHA256`` is None (unless
     ``--allow-candidate``). Otherwise, named by its alias (``--config rc0-candidate``, ``rc0-candidate-v2``,
-    ``rc0-candidate-v3``, ``rc0-candidate-v4``, ``rc0-candidate-v5`` or ``rc0``) it falls back, with a message on stderr and
-    ``fallback`` in the record: candidate v5 to candidate v4 when candidate v4's switch is on (``fallback.to``
+    ``rc0-candidate-v3``, ``rc0-candidate-v4``, ``rc0-candidate-v5``, ``rc0-candidate-v6`` or ``rc0``, which names candidate v6) it
+    falls back, with a message on stderr and ``fallback`` in the record: candidate v6 to candidate v5 through candidate v5's alias,
+    so candidate v5's own chain runs if its switch is off too (``fallback.to`` the configuration that ran, ``fallback.path`` its
+    file, ``fallback.then`` candidate v5's own fallback); candidate v5 to candidate v4 when candidate v4's switch is on (``fallback.to``
     ``rc0-candidate-v4``), else on as candidate v4 would (if candidate v4 does not even load, to the official configuration);
     candidate v4 (or v5) to candidate v3 when candidate v3's switch is on (``fallback.to`` ``rc0-candidate-v3``); candidate v4 or v3 to candidate v2 when the timed verdict still switches v2 on
     (``fallback.to`` ``rc0-candidate-v2``); else, like every other candidate, to the official configuration (``fallback.to``
@@ -1836,7 +1840,8 @@ def load_switched(spec, *, allow_candidate: bool, store_factory, store_spec: str
         c5, sha5, switch5, fb5 = load_switched("rc0-candidate-v5", allow_candidate=False, store_factory=store_factory,
                                                store_spec=store_spec)
         return c5, sha5, switch5, dict(requested=str(spec), requested_name=c["name"], requested_path=str(path), requested_file_sha256=sha,
-                                       switch=switch, message=message, to=c5["name"], path=str(CANDIDATE_V5), then=fb5)
+                                       switch=switch, message=message, to=c5["name"], path=fb5["path"] if fb5 else str(CANDIDATE_V5),
+                                       then=fb5)
     if str(spec) in CONFIG_ALIASES:
         inner, why = switch, f"{switch['reason']} ({switch['key']})"
         if is_lmiss(c):                        # candidate v5 without the L-confirm verdict: candidate v4, on by its own

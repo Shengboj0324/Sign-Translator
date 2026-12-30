@@ -533,12 +533,12 @@ hand's motion in the margins differs. The switch, read from the project's store 
 (`reports/rc0_candidate_v6_switch.json`); if any of its five verdicts or the freeze's pinned code fails, `--config rc0`
 runs candidate v5, visibly.
 
-**Its declared read (automatic readers only).** On 2,000 fresh DailyMoth news sentences + 450 FLEURS sentences × 15 word
-draws, against RC0 of 2026-12-29: likelihood margin over blank **−0.0073** (95% interval −0.0103 to −0.0044;
+**Its declared read (automatic readers only).** On 2,000 fresh DailyMoth news sentences × 15 word draws (450 FLEURS
+sentences reported beside, deciding nothing), against RC0 of 2026-12-29: likelihood margin over blank **−0.0073** (95% interval −0.0103 to −0.0044;
 non-inferiority margin −0.015: non-inferior, not better), sentence-specific margin +0.0006, word spotting −0.0035 (lower
 bound −0.0068), BLEU −0.0007; the wrist guard passed. Raw wrist speed (shoulder widths per second) 1.486 → **1.420**
-pooled, 1.532 → **1.400** left, right 1.440 unchanged: all inside the real-signer span on that set
-(`docs/MODEL_CARD.md`, section 5).
+pooled, 1.532 → **1.400** left, right 1.440 unchanged: all inside the real-signer span on that set (DailyMoth news, a host
+seen in training). On that set RC0 v5 was already inside the span (1.486 / 1.532 / 1.440), so the freeze lowers the wrists there but is not what puts them inside; on the OpenASL sentences where RC0 v5 read 1.623 / 1.697 / 1.549, the same change would leave the pooled reading at about 1.557, still above the span's top (1.546). (`docs/MODEL_CARD.md`, section 5).
 
 **Against real signing on the same news sentences (report only).** Likelihood margin over blank: real 0.627, RC0 v5 0.254,
 RC0 v4 0.162, official 0.152 (v5 minus v4 +0.092, 95% interval +0.081 to +0.104; v5 reaches 0.405 of real's margin). BLEU:

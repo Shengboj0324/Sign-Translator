@@ -25,6 +25,7 @@ def test_v6_off_because_v5_is_off_falls_back_through_v5s_own_chain_never_to_v5_u
     fb = rec["config"]["fallback"]
     assert fb["switch"]["on"] is False and fb["switch"]["lmiss"]["on"] is False
     assert fb["then"] is not None and fb["then"]["to"] == v4name and fb["then"]["switch"]["on"] is False
+    assert fb["to"] == v4name and fb["path"] == fb["then"]["path"] != str(rc.CANDIDATE_V5)   # N3: the record names the file that ran
     assert rec["config"]["name"] == v4name and "lexical_miss" not in rec and "wrist_freeze" not in rec
     assert "Falling back to RC0 candidate v5" in printed.err and "Falling back to RC0 candidate v4" in printed.err
     _, rec4 = run(t6, TEXT, "v4", "--config", "rc0-candidate-v4", "--sample-id", SID)

@@ -46,13 +46,16 @@
 > **The left-margin freeze, FL0.1 (2026-12-30)** holds the left arm and fingers still in the 0.1 s margin around each
 > word's sign, at the pose nearest the sign's own first or last left-wrist position (within 0.1 shoulder widths), so the
 > left hand no longer travels in and out of every word. It changes the motion only, never the words or the timing. A
-> declared two-stage read (development set, then **2,000 fresh DailyMoth news sentences + 450 FLEURS sentences** × 15 word
-> draws) found it **non-inferior, not better**: likelihood margin over blank **−0.0073** (95% interval −0.0103 to −0.0044;
+> declared two-stage read (development set, then **2,000 fresh DailyMoth news sentences** × 15 word draws; 450 FLEURS
+> sentences were reported beside, deciding nothing) found it **non-inferior, not better**: likelihood margin over blank **−0.0073** (95% interval −0.0103 to −0.0044;
 > non-inferiority margin −0.015), sentence-specific margin +0.0006, word spotting −0.0035 (lower bound −0.0068, guard
 > −0.02), BLEU −0.0007 (guard −0.50); the project-wide wrist guard passed and both wrist aims were met. Raw wrist speed
 > (shoulder widths per second) went from **1.486 to 1.420 pooled and 1.532 to 1.400 left**; the right, 1.440, is
-> unchanged. **All three readings are inside the real-signer span on that set, so the release bar's wrist condition is
-> met there** (section 5); its comprehension conditions are unmeasured. The reader scores the slower left hand slightly
+> unchanged. All three readings are inside the real-signer span on that set (DailyMoth news; its host was seen in
+> training, while the release bar is defined on unseen signers). **On that set RC0 v5 was already inside the span (1.486 /
+> 1.532 / 1.440), so the freeze lowers the wrists there but is not what puts them inside; on the OpenASL sentences where
+> RC0 v5 read 1.623 / 1.697 / 1.549, the same change would leave the pooled reading at about 1.557, still above the span's
+> top (1.546)** (section 5). The release bar's comprehension conditions are unmeasured. The reader scores the slower left hand slightly
 > lower, as it scored the floor's slower signs. Whether the held left hand looks natural is unevaluated.
 
 **Status: research release candidate, not a translator.** No Deaf reader has evaluated any output. Every score below
@@ -70,7 +73,7 @@ publicly releasable (section 3).
 | Timing floor and cap (on top of the timed fixes) | **Adopted: non-inferior, not better.** On 800 more fresh OpenASL sentences × 32 word draws, against the timed fixes alone: likelihood margin over blank **−0.0034** (95% lower bound −0.0070; non-inferiority margin −0.015), BLEU −0.005, sentence-specific margin −0.0081 (lower bound −0.0119), word spotting +0.0066 (lower bound +0.0044), raw pooled wrist speed 1.694 → 1.629; sentences over twice the official length 0.5% → 0.13%. The reader scores the slower signs slightly lower (section 5). Automatic readers only |
 | Modality mapping with its CANNOT fallback (on top of the floor and cap) | **Adopted: non-inferior (superiority report only), mostly through the blank.** On 800 more fresh OpenASL sentences × 32 word draws, against RC0 of 2026-12-25: likelihood margin over blank **+0.0047** (95% lower bound +0.0021), of which the output's own likelihood +0.0010 (lower bound −0.0012, not significant) and the blank −0.0037; BLEU −0.0019 (lower bound −0.019), sentence-specific margin +0.0026 (lower bound −0.0005), word spotting +0.0008 (lower bound −0.0003), wrist guard passed (raw pooled 1.632 → 1.631). On the 899 sentences it changes: margin **+0.041** (lower bound +0.030), own likelihood −0.0070, blank −0.048; missing modals 314 → 9, critical items not missing 63% → 81% (meaning guard v2, text only). Automatic readers only; no Deaf reviewer |
 | Lever L for vocabulary misses (on top of the modality mapping) | **Adopted: non-inferior and better.** A first read on 2,400 fresh OpenASL sentences passed every guard except the old wrist floor, so it was not adopted. A confirmation read on 2,216 more fresh sentences × 32 word draws, against RC0 of 2026-12-26, with the floor replaced (for every later read) by a side-dependent wrist non-inferiority guard whose margin comes from earlier reads only: likelihood margin over blank **+0.0478** (95% lower bound +0.0411), own likelihood +0.0306 (lower bound +0.0242), blank +0.0172; sentence-specific margin +0.0429 (lower bound +0.0358); BLEU −0.0225 (lower bound −0.0408; guard margin −0.5, passed); word spotting +0.0002 (lower bound −0.0016, passed); wrist guard passed (base raw pooled 1.624, left 1.692, right 1.555; arm minus base +0.0020, +0.0079, −0.0040). On the 944 sentences it changes: margin **+0.112** (lower bound +0.097), own likelihood +0.072. Content words the reader recovers (report only): 7.3% → 7.7% overall, 1.7% → 8.6% of the words L maps. Automatic readers only; no Deaf reviewer |
-| Left-margin freeze FL0.1 (on top of lever L) | **Adopted: non-inferior, not better.** Two-stage declared read; stage B on 2,000 fresh DailyMoth sentences + 450 FLEURS sentences × 15 word draws, against RC0 of 2026-12-29: likelihood margin over blank **−0.0073** (95% interval −0.0103 to −0.0044; margin −0.015), sentence-specific margin +0.0006 (−0.0019 to +0.0032), word spotting −0.0035 (lower bound −0.0068; guard −0.02), BLEU −0.0007 (−0.040 to +0.033; guard −0.50), project-wide wrist guard passed, wrist aims met. Raw wrist speed 1.486 → **1.420** pooled, 1.532 → **1.400** left, right 1.440 unchanged: **all inside the real-signer span** (section 5). Automatic readers only; no Deaf reviewer |
+| Left-margin freeze FL0.1 (on top of lever L) | **Adopted: non-inferior, not better.** Two-stage declared read; stage B on 2,000 fresh DailyMoth sentences × 15 word draws (450 FLEURS sentences reported beside, deciding nothing), against RC0 of 2026-12-29: likelihood margin over blank **−0.0073** (95% interval −0.0103 to −0.0044; margin −0.015), sentence-specific margin +0.0006 (−0.0019 to +0.0032), word spotting −0.0035 (lower bound −0.0068; guard −0.02), BLEU −0.0007 (−0.040 to +0.033; guard −0.50), project-wide wrist guard passed, wrist aims met. Raw wrist speed 1.486 → **1.420** pooled, 1.532 → **1.400** left, right 1.440 unchanged: all inside the real-signer span on that set, **where RC0 v5 was already inside**; on v5's OpenASL levels the same change would leave pooled at about 1.557, above the span's top 1.546 (section 5). Automatic readers only; no Deaf reviewer |
 | Untimed vocabulary fixes (the stacked candidate) | **Not shipped.** Better reader scores, but it failed the wrist-speed guard twice: the added signs were squeezed into the same predicted length (section 5) |
 | Negation | The *n't* contractions are now signed with NOT (2 of the 10 demo sentences become complete). The fix has no scope, so a suggestion ("Why don't you sit down?") is signed WHY NOT SIT DOWN; the meaning guard labels that **incomplete**. Whether signers read the result as intended is untested (section 6) |
 | Modality | **Mapped since 2026-12-26** to FUTURE, MUST, MAYBE, SHOULD and CANNOT where the English has a modal the vocabulary can sign; on How2Sign training text, critical modal uses missing fall from 2,586 to 594 of 6,419, and 1,838 become uncertain: signed by mapped signs a signer has not confirmed (meaning guard v2). *would*, *had better* and *could* meaning past ability stay unmapped (CAN is not among the gate's recognised targets). Whether signers read the mapped signs as intended is untested (section 6) |
@@ -520,8 +523,10 @@ the left hand travelled to and from rest (`reports/wrist_composition_research.md
 in those margins. Its declared read (`reports/wrist_freeze_rule.md`, declared 2026-12-30 00:40 UTC, SHA-256 `8eb6f61f…`;
 an earlier declaration at 00:19 UTC was superseded before any instrument read anything, section 0 of the rule) had two
 stages: a go/no-go on the development set (927 DailyMoth captions, 8 draws), then the decision on **dm70-fresh-v1-test**
-(2,000 DailyMoth captions in 230 episodes, and 450 FLEURS sentences, × 15 word draws), against RC0 of 2026-12-29 (R+P+L),
-with a two-way bootstrap over draws and episodes. Stage B's verdict (stored 2026-12-30 22:21 UTC, `788e7403…`):
+(2,000 DailyMoth captions in 230 episodes × 15 word draws; the decision rests on these alone, and 450 FLEURS sentences were
+reported beside, deciding nothing), against RC0 of 2026-12-29 (R+P+L), with a two-way bootstrap over draws and episodes.
+DailyMoth's host was seen in training (the verdict's estimand calls it a seen host). Stage B's verdict (stored 2026-12-30
+22:17 UTC, `788e7403…`):
 
 | Check (FL0.1 minus RC0 v5) | Result |
 |---|---|
@@ -533,7 +538,7 @@ with a two-way bootstrap over draws and episodes. Stage B's verdict (stored 2026
 | Wrist aim (upper bounds below −0.0172 pooled, −0.0176 left) | Met: upper bounds −0.062 pooled, −0.124 left |
 | Raw wrist speed, pooled / left / right | 1.486 → **1.420** / 1.532 → **1.400** / 1.440 unchanged; span upper bounds 1.546 / 1.615 / 1.608 |
 | At 3 Hz smoothing, pooled / left / right | 1.168 → 1.117 / 1.230 → 1.128 / 1.106 unchanged |
-| Verdict | **Adopted (non-inferior, not superior):** candidate v6 cites it; the release bar's wrist condition is met on this set |
+| Verdict | **Adopted (non-inferior, not superior):** candidate v6 cites it. The wrist readings are inside the span on this set, as RC0 v5's already were (1.486 / 1.532 / 1.440) |
 
 **The wrist drift ledger after FL0.1** (`reports/wrist_drift_ledger_v6.json`, from `rc0_candidate_v6_check.py ledger`):
 
@@ -542,10 +547,13 @@ with a two-way bootstrap over draws and episodes. Stage B's verdict (stored 2026
 | (the five rows above) | | −0.0726 / −0.0730 / −0.0723 |
 | FL0.1 | **−0.0661 / −0.1321 / 0.0000** | **−0.1387 / −0.2051 / −0.0723** |
 
-The latest levels are FL0.1's on dm70-fresh-v1-test: **1.420 / 1.400 / 1.440, all inside the real-signer span; the release
-bar's wrist condition is met.** On that set RC0 v5 itself already read 1.486 / 1.532 / 1.440, inside the span, while on the
-OpenASL sentences of the L-confirm read it read 1.623 / 1.697 / 1.549: the sets differ (DailyMoth news against OpenASL), so the levels of different rows are not comparable, and whether FL0.1 brings RC0 inside the span on
-OpenASL-like sentences is an extrapolation (its −0.066 / −0.132 would give about 1.557 / 1.565, pooled still above 1.546).
+The latest levels are FL0.1's on dm70-fresh-v1-test: 1.420 / 1.400 / 1.440 raw (1.117 / 1.128 / 1.106 at 3 Hz), all inside
+the real-signer span, so the ledger's release-bar flag (raw and 3 Hz) reads met. **That flag flipped because the measurement
+set changed (OpenASL to DailyMoth news, a seen host), not because of FL0.1 alone: on that set RC0 v5 itself already read
+1.486 / 1.532 / 1.440, inside the span.** FL0.1 lowers the wrists further (pooled −0.066, left −0.132) with meaning held. On
+the OpenASL sentences of the L-confirm read RC0 v5 read 1.623 / 1.697 / 1.549; the same change there would give about
+1.557 / 1.565 / 1.549, pooled still above the span's top 1.546 (an extrapolation, not a reading). The ledger file records
+both (`v5_on_same_set`, `projected_on_v5_set`).
 The reader scores the held left hand slightly lower (−0.0073), as it scored the floor's slower signs; no rater has seen it.
 
 **Where RC0 stands against real signing (report only, the same read).** On the 2,000 DailyMoth sentences, with the
@@ -596,12 +604,12 @@ understand it.**
   not the official arm). Much of the score is the instrument recognising English order, not signed content.
 - **A still pose reads close.** A still frame of a real clip reads 2.22 on v1 (same section), so BLEU near 2.4 is weak
   evidence on its own.
-- **Wrists: measured at 2.00× real speed (official form, D20); RC0 now inside the span on DailyMoth news.** On D20, at
-  predicted timing, the official form's wrists were measured at 2.00× [1.93, 2.09] the real signers' speed
-  (`reports/w5_wrist_split.md`). That is a motion measurement, not a judgement of signing. Since the left-margin freeze
-  (2026-12-30), RC0's raw wrist readings on dm70-fresh-v1-test are 1.420 / 1.400 / 1.440 (pooled / left / right), inside
-  the real-signer span, so the release bar's wrist condition (README section 6) is met on that set; it was not measured
-  on D20 or OpenASL for RC0 v6. For the official form on D20 it is failed. Its
+- **Wrists: measured at 2.00× real speed (official form, D20); RC0 inside the span on DailyMoth news (v5 already was);
+  not shown on OpenASL.** On D20, at predicted timing, the official form's wrists were measured at 2.00× [1.93, 2.09] the
+  real signers' speed (`reports/w5_wrist_split.md`). That is a motion measurement, not a judgement of signing. With the
+  left-margin freeze (2026-12-30), RC0's raw wrist readings on dm70-fresh-v1-test are 1.420 / 1.400 / 1.440 (pooled /
+  left / right), inside the real-signer span on that set (DailyMoth news, a host seen in training). On that set RC0 v5 was already inside the span (1.486 / 1.532 / 1.440), so the freeze lowers the wrists there but is not what puts them inside; on the OpenASL sentences where RC0 v5 read 1.623 / 1.697 / 1.549, the same change would leave the pooled reading at about 1.557, still above the span's top (1.546).
+  RC0 v6 was not measured on D20 or OpenASL. For the official form on D20 the wrist condition is failed. Its
   comprehension conditions are **unmeasured**, not passed or failed. Most of the excess comes from the generated words
   themselves (1.48×) and from word cores squeezed in time (1.44×).
 - **Vocabulary covers 57.7% of content words.** The r10 vocabulary signs 57.7% of D20's content (non-stop) tokens, and
