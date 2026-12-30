@@ -204,7 +204,8 @@ def test_check_declared_accepts_the_rule_once_declared(tmp_path, monkeypatch):
         body = "**Declared 2026-12-30 00:00 UTC**\n\n" + body.replace("**Status: NOT YET DECLARED.**", "**Status: declared.**")
     rule.write_text(body)
     sha = hashlib.sha256(rule.read_bytes()).hexdigest()
-    assert WF.check_declared(sha, rule=rule) == sha and WF.declared_time(rule) == "2026-12-30 00:00 UTC"
+    expected = WF.declared_time() or "2026-12-30 00:00 UTC"                             # the real line once the rule is declared
+    assert WF.check_declared(sha, rule=rule) == sha and WF.declared_time(rule) == expected
 
 
 # ---- stage B's draws: pinned to 15 (the coordinator's decision on review N2/N3; no smoke-rate fallback) -------------------------------

@@ -1,11 +1,6 @@
 # Left-margin freeze read: rule (two stages)
 
-**Status: NOT YET DECLARED.** Nothing has launched, and no instrument has read any sentence, state or clip of the fresh sets. Declaring
-needs: the independent reviews of this text and of the code, and their fixes; one commit that replaces this status line with the
-declaration line (`Declared YYYY-MM-DD HH:MM UTC`, the time read from `date -u`) for **both stages together**; that commit's SHA-256 of
-this file given to every job as `WF_DECLARED`; a bundle frozen at that commit (`make_bundle_at.sh`, launched with `BUNDLE=`, never `POD=`,
-`GPU_STRICT=1`). The jobs refuse a declared read unless this file's first 4,000 bytes carry no not-declared marker **and do carry the
-declaration line**, and its SHA-256 is `WF_DECLARED` (`wrist_freeze_read.check_declared`); the verdicts refuse a rule without the line.
+**Declared 2026-12-30 00:19 UTC** (both stages together), after two independent reviews of the rule and the code and their fixes (`reports/wrist_freeze_review.md`). Every job is given this file's SHA-256 as `WF_DECLARED` and runs from a bundle frozen at the declaring commit (`make_bundle_at.sh`, launched with `BUNDLE=`, never `POD=`, `GPU_STRICT=1`).
 
 Eval only: nothing trains. Code: `scripts/wrist_freeze_read.py` (the read, both stages), `runpod/fleet/wrist_freeze.sh` (the job),
 `scripts/wrist_comp/engine.py` (the variant engine), `scripts/wrist_comp/stage_guard.py` (the two-stage store guard),
@@ -114,7 +109,7 @@ moves it.
 
 Five L40S at $5.45/h, under the $6/h cap; stage B's busiest pod (3 draws) runs 18.0–23.6 h, inside the 30 h budget.
 
-## 9. Launch (after the declaration only, no other project pod running)
+## 9. Launch (after the declaration only; no other project GPU pod running, total project spend under the $6/h cap)
 
 ```
 bash make_bundle_at.sh <c> code-wf-<c>.tgz

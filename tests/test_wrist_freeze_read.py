@@ -378,13 +378,12 @@ def test_the_verdict_refuses_another_rule_and_a_missing_draw(monkeypatch):
 
 # ---- the rule and the job --------------------------------------------------------------------------------------------------------
 
-def test_the_undeclared_rule_is_refused_and_names_its_constants(monkeypatch):
+def test_the_rule_is_declared_2026_12_30_0019_and_names_its_constants(monkeypatch):
     monkeypatch.setattr(WF, "declared_time", REAL_DECLARED_TIME)
     sha = hashlib.sha256(WF.RULE.read_bytes()).hexdigest()
-    with pytest.raises(SystemExit, match="not yet declared"):
-        WF.check_declared(sha)
+    assert WF.check_declared(sha) == sha and WF.declared_time() == "2026-12-30 00:19 UTC"
     head = WF.RULE.read_text()[:4000]
-    assert "draft" not in head.lower() and "NOT YET DECLARED" in head and WF.declared_time() is None
+    assert "draft" not in head.lower() and "NOT YET DECLARED" not in head
     text = WF.RULE.read_text()
     for needle in ("−0.015", "−0.50", "−0.02", "221–228", "201–215", "36,000 s", "BUNDLE=", "GPU_STRICT=1", "stage-a-go"):
         assert needle in text, needle
@@ -457,7 +456,8 @@ def battery(mod, monkeypatch) -> bool:
             if WFm.allowed(TEST_KEY):
                 return False
             rule = Path(d) / "rule.md"
-            rule.write_text(WFm.RULE.read_text().replace("NOT YET DECLARED", "awaiting its declaration"))
+            undeclared = "\n".join(l for l in WFm.RULE.read_text().splitlines() if not WFm.MPR.DECLARED_LINE.match(l)) + "\n"
+            rule.write_text(undeclared.replace("NOT YET DECLARED", "awaiting its declaration"))   # no declaration line: refused
             try:
                 WFm.check_declared(hashlib.sha256(rule.read_bytes()).hexdigest(), rule=rule)
                 return False
