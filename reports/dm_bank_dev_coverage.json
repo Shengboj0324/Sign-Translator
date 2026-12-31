@@ -3,14 +3,11 @@
  "not_decided": "report only: describes text-level sign plans on the development set; decides, trains, reranks and selects nothing",
  "set": "dm70-fresh-v1-dev",
  "form_v6": "R+P+L",
- "v7": "v6 + popsign_vocab.fill_popsign(via=dm-bank, prefix=dm:)",
+ "v7": "v6 + dm_bank.bank_fill (popsign_vocab.fill_popsign via dm-bank, FILL_PHRASES left unfilled)",
  "index_sha256": "8e8a7c0f6dbe5abbfba0028ceeee7febf903a08d49b7c2b79f2dcd8d3bf72a63",
  "gate_sha256": "d6b0d24023ae98ab4a7ff7bb85678987dab0f1c4310bc1a96e200a00445d82aa",
  "lemmas_sha256": "3c8075997c316d86bfe2d61f238447ff7a6fa63453312bbacbe52a286f5d3fad",
  "opened": [
-  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/dm70-fresh-v1/inputs/dm70-fresh-v1-dev.json",
-  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/wrist-freeze-read/stage-a/inputs/entries.json",
-  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/wrist-freeze-read/stage-a/verdict.json",
   "<bank> s3/index.json",
   "<bank> s3/gate.json",
   "<bank> lemmas.json"
@@ -37,40 +34,40 @@
    ]
   },
   "v7": {
-   "n": 2495,
-   "value": 59.5,
+   "n": 2483,
+   "value": 59.2,
    "ci95": [
-    58.0,
-    61.0
+    57.7,
+    60.7
    ]
   },
   "added": {
-   "n": 210,
-   "value": 5.0,
+   "n": 198,
+   "value": 4.7,
    "ci95": [
-    4.3,
-    5.7
+    4.1,
+    5.3
    ]
   }
  },
  "sentences_changed": {
-  "n": 188,
-  "share": 20.3
+  "n": 180,
+  "share": 19.4
  },
  "words_v6": 3550,
- "words_v7": 3760,
+ "words_v7": 3748,
  "by_class": {
   "vocab_miss": {
    "n": 1114,
    "share_of_content": 26.6,
    "signed_v6": 0,
-   "signed_v7": 182,
-   "added": 182,
+   "signed_v7": 170,
+   "added": 170,
    "added_share": {
-    "value": 16.3,
+    "value": 15.3,
     "ci95": [
-     14.2,
-     18.4
+     13.2,
+     17.2
     ]
    }
   },
@@ -117,11 +114,51 @@
    }
   }
  },
+ "phrase_exclusion": {
+  "rule": "dm_bank.FILL_PHRASES: a token inside a listed fixed phrase is not filled",
+  "phrases": 46,
+  "uses_removed": 12,
+  "by_lemma": {
+   "least": 10,
+   "pronounce": 1,
+   "try": 1
+  }
+ },
  "added_v1_writable": {
-  "n": 124,
-  "share": 59.0,
-  "projected_content_recall_points": 0.33,
+  "n": 112,
+  "share": 56.6,
+  "projected_content_recall_points": 0.3,
   "note": "arithmetic: newly signed, v1-writable words x the taxonomy's read-back rate (11.2%); not measured"
+ },
+ "homographs_flagged": {
+  "words": [
+   "bank",
+   "bond",
+   "check",
+   "content",
+   "degree",
+   "guard",
+   "lie",
+   "march",
+   "mean",
+   "rule",
+   "sentence",
+   "state",
+   "toll",
+   "try"
+  ],
+  "uses": 19,
+  "by_lemma": {
+   "bank": 4,
+   "bond": 1,
+   "degree": 1,
+   "guard": 2,
+   "lie": 2,
+   "mean": 5,
+   "toll": 1,
+   "try": 3
+  },
+  "note": "filled; flagged for the signer audit"
  },
  "bank_words": {
   "words": 533,
@@ -150,8 +187,8 @@
   "by_caption_count": {
    "5-9": {
     "words": 113,
-    "used_in_dev": 21,
-    "dev_uses": 28
+    "used_in_dev": 20,
+    "dev_uses": 27
    },
    "10-19": {
     "words": 167,
@@ -166,21 +203,21 @@
    "50-99": {
     "words": 53,
     "used_in_dev": 14,
-    "dev_uses": 41
+    "dev_uses": 31
    },
    "100+": {
     "words": 30,
     "used_in_dev": 5,
-    "dev_uses": 20
+    "dev_uses": 19
    }
   },
-  "used_in_dev": 101,
-  "dev_uses": 210,
+  "used_in_dev": 100,
+  "dev_uses": 198,
   "top_share": {
-   "top10": 30.0,
-   "top25": 50.5,
-   "top50": 74.3,
-   "top100": 99.5
+   "top10": 28.3,
+   "top25": 48.5,
+   "top50": 73.7,
+   "top100": 100.0
   },
   "top": [
    {
@@ -190,14 +227,6 @@
     "captions": 232,
     "exemplars": 16,
     "episodes": 16
-   },
-   {
-    "lemma": "least",
-    "dev_uses": 11,
-    "dev_sentences": 11,
-    "captions": 80,
-    "exemplars": 16,
-    "episodes": 25
    },
    {
     "lemma": "troops",
@@ -248,14 +277,6 @@
     "episodes": 8
    },
    {
-    "lemma": "try",
-    "dev_uses": 4,
-    "dev_sentences": 4,
-    "captions": 131,
-    "exemplars": 16,
-    "episodes": 26
-   },
-   {
     "lemma": "axios",
     "dev_uses": 4,
     "dev_sentences": 4,
@@ -278,6 +299,14 @@
     "captions": 10,
     "exemplars": 8,
     "episodes": 4
+   },
+   {
+    "lemma": "try",
+    "dev_uses": 3,
+    "dev_sentences": 3,
+    "captions": 131,
+    "exemplars": 16,
+    "episodes": 26
    },
    {
     "lemma": "national",
@@ -624,6 +653,14 @@
     "episodes": 17
    },
    {
+    "lemma": "least",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 80,
+    "exemplars": 16,
+    "episodes": 25
+   },
+   {
     "lemma": "cnn",
     "dev_uses": 1,
     "dev_sentences": 1,
@@ -912,14 +949,6 @@
     "episodes": 8
    },
    {
-    "lemma": "pronounce",
-    "dev_uses": 1,
-    "dev_sentences": 1,
-    "captions": 9,
-    "exemplars": 6,
-    "episodes": 6
-   },
-   {
     "lemma": "airstrike",
     "dev_uses": 1,
     "dev_sentences": 1,
@@ -977,6 +1006,14 @@
    },
    {
     "lemma": "survived",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 6,
+    "exemplars": 5,
+    "episodes": 5
+   },
+   {
+    "lemma": "television",
     "dev_uses": 1,
     "dev_sentences": 1,
     "captions": 6,

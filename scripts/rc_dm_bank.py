@@ -3,8 +3,9 @@
 ``rc0-candidate-v7-dm``); ``rc0`` and every other configuration never import this module.
 
 **Words.** Candidate v6's plan (R+P+L, exactly as ``rc_translate.plan_text`` and ``lmiss_form`` give it), then the news bank fill:
-``popsign_vocab.fill_popsign(rows, text, index["table"], via="dm-bank", prefix="dm:")``, which acts only on tokens v6 leaves unmatched,
-after L, under L's guards (names, modal spans, fixed phrases, ambiguous forms), and never unsigns a token. A filled row's entry is
+``dm_bank.bank_fill(rows, text, index["table"])``: ``popsign_vocab.fill_popsign(..., via="dm-bank", prefix="dm:")``, which acts only on
+tokens v6 leaves unmatched, after L, under L's guards (names, modal spans, fixed phrases, ambiguous forms), and never unsigns a token,
+with a token inside one of the bank's own fixed phrases (``dm_bank.FILL_PHRASES``: "at least", "pronounced dead", ...) left unfilled. A filled row's entry is
 ``dm:<lemma>``, an exemplar of the bank (``dm_bank.bank_entry``: the word-cache state format, ``state_key``/``state_sha256``, the clip's
 seconds and its core fraction).
 
@@ -74,12 +75,11 @@ def dm_form(bundle: dict, text: str, plan: dict, lm: dict, index: dict, draw: in
     import meaning_pack_read as MPR
     import round15_stage2 as r2
     from signtranslator.generation import compositional_grammar as cg
-    from signtranslator.generation import popsign_vocab as PV
     from signtranslator.generation import vocabulary_expansion as VE
-    rows = PV.fill_popsign(plan["selection"], text, index["table"], via=B.VIA, prefix=B.PREFIX)
+    rows = B.bank_fill(plan["selection"], text, index["table"])
     filled = [r for r in rows if r.get("via") == B.VIA]
     words, groups = VE.words_and_groups(rows)
-    base = dict(rule="popsign_vocab.fill_popsign (via dm-bank)", changed=bool(filled), words=list(words), base_words=list(lm["words"]),
+    base = dict(rule="dm_bank.bank_fill (popsign_vocab.fill_popsign via dm-bank, FILL_PHRASES left unfilled)", changed=bool(filled), words=list(words), base_words=list(lm["words"]),
                 base_frames=lm["frames"], filled=[{k: r[k] for k in ("tokens", "entry", "kind", "source", "form", "gloss")} for r in filled])
     if not filled:
         if list(words) != list(lm["words"]):

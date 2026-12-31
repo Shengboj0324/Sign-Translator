@@ -945,6 +945,47 @@ def fill_table(entries: Mapping[str, Mapping], surface: Mapping[str, str]) -> di
     return dict(sorted(tab.items()))
 
 
+#: Fixed phrases in which a bank word does not carry its own sense ("at least" is not LEAST, "pronounced dead" is not PRONOUNCE, "tried as
+#: adults" is not TRY): a token inside one is never filled (``bank_fill``). Fixed before the v7 read's stage A (``reports/dm_v7_read_rule.md``);
+#: these add to L's own guards (``lexical_miss.PHRASES``, names, modal and passive spans), which the fill already keeps.
+FILL_PHRASES = tuple(tuple(p.split()) for p in """
+at least|at most|at last|at all|at large|at best|at worst|at first|at stake
+of course|kind of|sort of|a lot|lots of|as well|so far|by far|no longer|as long as|right now|right away|all right
+by means of|by no means|means of|a means|the means|i mean|you know
+pronounced dead|be tried|been tried|being tried|was tried|were tried|tried as
+in charge|on behalf|in terms of|in order to|in place|take part|takes part|took part|taking part|look forward
+""".strip().replace("\n", "|").split("|"))
+#: homographs among the bank's words: filled (the spotted exemplar follows the captions' news sense), flagged for the signer audit to judge
+FILL_HOMOGRAPHS = frozenset("bank bond check content degree guard lie march mean rule sentence state toll try".split())
+
+
+def phrase_blocked(tokens: Sequence[str]) -> set[int]:
+    """Positions of ``tokens`` inside any ``FILL_PHRASES`` occurrence."""
+    out: set[int] = set()
+    for k in range(len(tokens)):
+        for ph in FILL_PHRASES:
+            if tuple(tokens[k:k + len(ph)]) == ph:
+                out.update(range(k, k + len(ph)))
+    return out
+
+
+def bank_fill(rows: Sequence[Mapping], text: str, table: Mapping[str, str]) -> list[dict]:
+    """Candidate v7's fill: ``popsign_vocab.fill_popsign(rows, text, table, via=VIA, prefix=PREFIX)`` (only single unmatched tokens, under
+    L's guards), with a token inside a ``FILL_PHRASES`` occurrence left as v6 has it. Never changes or unsigns a v6 row."""
+    from . import popsign_vocab as PV
+    from .compositional import normalise
+    rows = [dict(r) for r in rows]
+    filled = PV.fill_popsign(rows, text, dict(table), via=VIA, prefix=PREFIX)
+    if len(filled) != len(rows):
+        raise ValueError("the fill changed the number of rows")
+    blocked = phrase_blocked(normalise(text))
+    out, at = [], 0
+    for a, b in zip(rows, filled):
+        k, at = at, at + len(a["tokens"])
+        out.append(a if (b.get("via") == VIA and k in blocked) else b)
+    return out
+
+
 def bank_sha256(index: Mapping) -> str:
     return hashlib.sha256(json.dumps(index, sort_keys=True).encode()).hexdigest()
 
@@ -954,4 +995,4 @@ __all__ = ["FPS", "CORE_SECONDS", "HOP", "MAX_POSITIVES", "MIN_EPISODES", "NEGAT
            "window_grid", "window_dtw_multi", "window_dtw", "match", "recut", "split_half", "FEATURE_SETS", "FEATURE_SET", "segment_distance", "pick_positives", "pick_negatives", "SpotParams",
            "relative_margin", "extend", "window_scores", "medoid", "auc", "spot", "Span", "assign_joint", "add_repeats", "check_disjoint", "tier_b_value", "Physical", "PHYSICAL",
            "finger_flexion", "physical_flags", "physical_check", "GATE", "BANDS", "NULL_PER_BAND", "band_of", "fit_thresholds", "passes_bounds", "TIERB_RULE", "clopper_pearson_upper", "tierb_verdict", "null_half", "MIN_POSITIVES", "thresholds_sha256", "gate_word", "entry_of",
-           "exemplar_window", "core_fraction", "bank_entry", "validate_entry", "draw_instance", "fill_table", "bank_sha256"]
+           "exemplar_window", "core_fraction", "bank_entry", "validate_entry", "draw_instance", "fill_table", "FILL_PHRASES", "FILL_HOMOGRAPHS", "phrase_blocked", "bank_fill", "bank_sha256"]

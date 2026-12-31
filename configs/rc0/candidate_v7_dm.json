@@ -3,7 +3,7 @@
  "schema_version": 1,
  "name": "rc0-candidate-v7-dm",
  "status": "candidate",
- "description": "RC0 candidate v7 (DRAFT, opt-in): RC0 candidate v6 (configs/rc0/candidate_v6.json, every field unchanged) plus B, the DailyMoth news word bank fill: after R+P+L, popsign_vocab.fill_popsign with the bank's table (via dm-bank, entries dm:<lemma>) gives a token v6 leaves unmatched a spotted exemplar of the channel host's own signing (word-cache state format), composed like an admitted entry at T*'s frames, then FL0.1 (scripts/rc_dm_bank.py). Switched on only when the bank index, the bank read's rule and its verdict are pinned in code (DM_INDEX_SHA256, DM_RULE_SHA256, DM_VERDICT_SHA256; none is yet) and candidate v6's five verdicts stand; --config rc0-candidate-v7-dm otherwise runs candidate v6 (then its chain), visibly. Non-commercial only (DailyMoth-70h, CC BY-NC 4.0). Never the default: rc0 names candidate v6.",
+ "description": "RC0 candidate v7 (DRAFT, opt-in): RC0 candidate v6 (configs/rc0/candidate_v6.json, every field unchanged) plus B, the DailyMoth news word bank fill: after R+P+L, dm_bank.bank_fill (popsign_vocab.fill_popsign with the bank's table, via dm-bank, entries dm:<lemma>; a token inside one of dm_bank.FILL_PHRASES left unfilled) gives a token v6 leaves unmatched a spotted exemplar of the channel host's own signing (word-cache state format), composed like an admitted entry at T*'s frames, then FL0.1 (scripts/rc_dm_bank.py). Switched on only when the bank index, the bank read's rule and its verdict are pinned in code (DM_INDEX_SHA256, DM_RULE_SHA256, DM_VERDICT_SHA256; none is yet) and candidate v6's five verdicts stand; --config rc0-candidate-v7-dm otherwise runs candidate v6 (then its chain), visibly. Non-commercial only (DailyMoth-70h, CC BY-NC 4.0). Never the default: rc0 names candidate v6.",
  "sources": [
   "reports/timed_vocab_rule.md (declared 2026-12-24 01:34 UTC, SHA-256 404022ca...): the timed vocabulary read decides whether B+F+Vt enters RC0",
   "R2 round20/timed-vocab-read/verdict.json (SHA-256 09c0d858...): adopted, decision B+F+Vt against B, non-inferior and superior; 800 fresh OpenASL sentences x 32 draws",
@@ -28,7 +28,8 @@
   "reports/wrist_freeze_rule.md: the wrist freeze read (two stages) decides whether FL0.1 joins candidate v5",
   "reports/wrist_composition_research.md: the decomposition, the second development set and the choice of FL0.1",
   "reports/research/dm_news_word_bank.md (branch popsign-vocab-workstream): the news word bank's design",
-  "reports/dm_news_bank_build.md: S1 extraction, S2b Tier B spotting, S2c validation, S3 gate and bank build (nothing built or read yet)"
+  "reports/dm_news_bank_build.md: S1 extraction, S2b Tier B spotting, S2c validation, S3 gate and bank build (index 8e8a7c0f...), dev coverage (section 3f)",
+  "reports/dm_v7_read_rule.md (Declared PENDING): the candidate v7 read (two stages) decides whether the bank joins candidate v6"
  ],
  "vocabulary": {
   "mix_key": "acquisition/2026-10-17-v1/youtube-asl-v1/round10-mixed-v1/manifest.json",

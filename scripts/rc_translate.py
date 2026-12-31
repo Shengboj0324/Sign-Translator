@@ -254,7 +254,7 @@ RC0_TARGET = (CANDIDATE_V6 if WF_VERDICT_SHA256 and WF_RULE_SHA256 else CANDIDAT
 #: v6's chain), visibly. ``--allow-candidate`` runs it unswitched, with a bank index pinned on the command line (``--dm-bank-sha256``).
 CANDIDATE_V7_DM = ROOT / "configs" / "rc0" / "candidate_v7_dm.json"
 CANDIDATE_V7_DM_NAME = "rc0-candidate-v7-dm"
-CANDIDATE_V7_DM_CONFIG_SHA256 = "e273fee14a077df18b826989f389be2092e7d532735adcd733302017bb481fcd"
+CANDIDATE_V7_DM_CONFIG_SHA256 = "34ae93b7fa9e8bc1baa76d61210df7af7044bd2e666d1224014abedaa9618380"
 DM_RULE_NAME = "reports/dm_news_bank_build.md"
 DM_MODULE = "signtranslator/generation/dm_bank.py"
 DM_COMPOSER = "scripts/rc_dm_bank.py"

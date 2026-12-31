@@ -194,48 +194,53 @@ until then, and the fluent-signer audit of the top 100 words is a precondition o
 `scripts/dm_bank_dev_coverage.py` works on text and sign plans only: no reader and no instrument (its import closure is tested). It
 uses `dm70-fresh-v1-dev` at its pinned SHA, opened through the failure taxonomy's read-only guarded store, which refuses stage B, the
 test set, FLEURS and the protected sets. v6's R+P+L words are recomputed and checked equal to the stored stage-A words for all 927
-sentences. v7 is the same plan followed by the bank fill, exactly as `rc_dm_bank` applies it. Intervals use an episode-cluster
-bootstrap (48 episodes).
+sentences. v7 is the same plan followed by the bank fill, exactly as `rc_dm_bank` applies it (`dm_bank.bank_fill`, below). Intervals
+use an episode-cluster bootstrap (48 episodes).
 
 | Plan | Content words signed (of 4,194) | % [95% CI] |
 |---|---:|---:|
 | v6 (R+P+L) | 2,285 | 54.5 [53.0, 56.0] |
-| v7 (v6 + bank) | 2,495 | 59.5 [58.0, 61.0] |
-| added by the bank | 210 | +5.0 [4.3, 5.7] |
+| v7 (v6 + bank, fixed-phrase exclusion) | 2,483 | 59.2 [57.7, 60.7] |
+| added by the bank | 198 | +4.7 [4.1, 5.3] |
 
-Sentences changed: 188 of 927 (20.3%). The v6 row reproduces the taxonomy's 54.5 [53.0, 56.0] and its 866 names (206 signed).
+Sentences changed: 180 of 927 (19.4%). The v6 row reproduces the taxonomy's 54.5 [53.0, 56.0] and its 866 names (206 signed).
 
 | Class | Content words | v6 signs | v7 signs | Added (% of class [CI]) |
 |---|---:|---:|---:|---:|
-| vocabulary miss (taxonomy (a)) | 1,114 | 0 | 182 | 16.3 [14.2, 18.4] |
+| vocabulary miss (taxonomy (a)) | 1,114 | 0 | 170 | 15.3 [13.2, 17.2] |
 | names | 866 | 206 | 230 | 2.8 [1.7, 3.9] |
 | numbers | 256 | 121 | 125 | 1.6 [0.0, 3.6] |
 | signed by v6 | 1,958 | 1,958 | 1,958 | 0 |
 
+- **Fixed-phrase exclusion (`dm_bank.FILL_PHRASES`, fixed before stage A).** A token inside a listed fixed phrase is never filled.
+  The list covers phrases such as "at least", "of course", "as well", "by means of", "I mean", "pronounced dead" and "tried as"; it
+  adds to L's own guards. Against the bare fill (210 uses, +5.0 [4.3, 5.7]) it removes **12 of the 210 uses**: *least* 10,
+  *pronounce* 1 and *try* 1.
+- **'mean' is kept and flagged.** Its five dev uses are the verb sense ("this means that", "meaning it would"), which is the sign
+  MEAN. Only the noun sense is excluded ("by means of", "a/the means", "means of"), together with "I mean".
+- **Homographs are filled and flagged** for the signer audit (`dm_bank.FILL_HOMOGRAPHS`: bank, bond, check, content, degree, guard,
+  lie, march, mean, rule, sentence, state, toll, try). They account for 19 dev uses: bank 4, bond 1, degree 1, guard 2, lie 2, mean 5,
+  toll 1, try 3.
 - **Names stay mostly unsigned.** L's protected-name guard blocks the fill for detected names. The 24 names that were filled are
   tokens the guard does not mark, such as acronyms and outlet names. A name sign is still a sign the audit has to confirm.
-- **Projection (arithmetic only, not a measurement).** 124 of the 210 newly signed words (59.0%) are words v1 can write. At the
-  taxonomy's read-back rate (11.2%) that is about +0.33 content-recall points on v1. v1 is a How2Sign-trained reader and cannot write
-  41% of these news words, so this is a floor on what a news-capable reader could show, not an estimate of it.
+- **Projection (arithmetic only, not a measurement).** 112 of the 198 newly signed words (56.6%) are words v1 can write. At the
+  taxonomy's read-back rate (11.2%) that is about +0.30 content-recall points on v1. v1 is a How2Sign-trained reader and cannot write
+  43% of these news words, so this is a floor on what a news-capable reader could show, not an estimate of it.
 - **The 533 words.**
   - Training-caption counts (bank-train) have percentiles 10/25/50/75/90 of 7/10/18/36/67. Exemplars per word: 5/7/11/16/16.
     Episodes per word: 4/6/9/16/23. 377 of the 533 are in the content-word lexicon; the rest are mostly proper nouns and acronyms.
-  - 101 words are used on dev, 210 times in total. The top 10 words carry 30% of uses, the top 25 50.5%, the top 50 74.3% and the
-    top 100 99.5%.
+  - 100 words are used on dev, 198 times in total. The top 10 words carry 28.3% of uses, the top 25 48.5% and the top 50 73.7%.
   - By caption count:
 
     | Caption count | Words | Used on dev | Uses |
     |---|---:|---:|---:|
-    | 5–9 | 113 | 21 | 28 |
+    | 5–9 | 113 | 20 | 27 |
     | 10–19 | 167 | 22 | 38 |
     | 20–49 | 170 | 39 | 83 |
-    | 50–99 | 53 | 14 | 41 |
-    | 100+ | 30 | 5 | 20 |
+    | 50–99 | 53 | 14 | 31 |
+    | 100+ | 30 | 5 | 19 |
 
-  - The signer audit's "top 100 by dev use" is therefore almost the whole used set.
-- **Word-sense risks for the audit.** Some of the most-used fills can take the wrong sign: *least* (10 of its 11 dev uses are "at
-  least"), *mean* (filled from "means"), and the homographs *bank*, *lie* and *guard*. The fill keeps L's guards but does not check
-  sense. The audit form asks about each English word in its caption sense.
+  - The signer audit's "top 100 by dev use" is exactly the used set.
 
 ## 4. Tests
 

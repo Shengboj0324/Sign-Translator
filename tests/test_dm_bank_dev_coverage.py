@@ -157,3 +157,38 @@ def test_no_instrument_in_the_import_closure():
             "import dm_bank_dev_coverage\nprint(json.dumps(sorted(sys.modules)))")
     out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip().splitlines()[-1]
     assert sorted(m for m in json.loads(out) if any(f in m for f in FORBIDDEN)) == []
+
+
+# ---- the bank's fixed-phrase exclusion (dm_bank.bank_fill) ----------------------------------------------------------------------------
+
+def unmatched_rows(text):
+    from signtranslator.generation.compositional import normalise
+    return [dict(tokens=[t], kind="unmatched", entry=None) for t in normalise(text)]
+
+
+@pytest.mark.parametrize("text, table, want", [
+    ("Officers killed at least nine people.", {"least": "least", "officers": "officer"}, ["officer"]),
+    ("The man was pronounced dead at the scene.", {"pronounced": "pronounce", "scene": "scene"}, ["scene"]),
+    ("The teens will be tried as adults.", {"tried": "try", "adults": "adult", "teens": "teen"}, ["teen", "adult"]),
+    ("This means that prices rise.", {"means": "mean", "prices": "price"}, ["mean", "price"]),        # verb sense: filled
+    ("They did it by means of force.", {"means": "mean", "force": "force"}, ["force"]),
+    ("The bank raised interest rates.", {"bank": "bank"}, ["bank"]),                                    # homograph: filled, flagged
+])
+def test_bank_fill_leaves_fixed_phrases_unfilled(text, table, want):
+    from signtranslator.generation import dm_bank as B
+    rows = unmatched_rows(text)
+    out = B.bank_fill(rows, text, table)
+    assert [r["gloss"] for r in out if r.get("via") == B.VIA] == want
+    assert len(out) == len(rows) and all(r.get("via") == B.VIA or r == q for r, q in zip(out, rows))
+
+
+def test_homograph_flags_and_phrases_are_fixed():
+    from signtranslator.generation import dm_bank as B
+    assert {"bank", "lie", "guard"} <= B.FILL_HOMOGRAPHS
+    assert ("at", "least") in B.FILL_PHRASES and ("pronounced", "dead") in B.FILL_PHRASES
+    assert B.phrase_blocked("killed at least nine".split()) == {1, 2}
+
+
+def test_rc_dm_bank_uses_the_bank_fill():
+    src = (ROOT / "scripts" / "rc_dm_bank.py").read_text()
+    assert "B.bank_fill(plan[\"selection\"], text, index[\"table\"])" in src and "PV.fill_popsign(" not in src

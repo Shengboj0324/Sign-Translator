@@ -12,8 +12,9 @@ the bank's own guarded store (``dm_bank_source.make_store``): the bank index, it
 
 **Plans.** Candidate v6's words are R+P+L (``lexical_miss_read.selection(text, res, "R+P+L")``, checked equal to the stored words of
 the read's entries; FL0.1 changes motion only). Candidate v7's are the same rows followed by the bank fill
-(``popsign_vocab.fill_popsign(rows, text, index["table"], via="dm-bank", prefix="dm:")``, as ``scripts/rc_dm_bank.py`` does): it acts
-only on single unmatched tokens and keeps L's guards (names, modal spans, fixed phrases, passive spans).
+(``dm_bank.bank_fill``, as ``scripts/rc_dm_bank.py`` does: ``popsign_vocab.fill_popsign(..., via="dm-bank", prefix="dm:")``, which acts
+only on single unmatched tokens and keeps L's guards (names, modal spans, fixed phrases, passive spans), with a token inside one of the
+bank's fixed phrases ``dm_bank.FILL_PHRASES`` left unfilled). The uses those phrases remove are counted against the bare fill.
 
 **Units and classes.** A sentence's content words are ``content_words`` tokens of the content classes
 (``evaluator_diagnostics.sentence_units``). Each gets one class: ``name`` and ``number`` by the content-word class (the taxonomy's (f)
@@ -125,7 +126,8 @@ def sentence(text: str, res: dict, lex: dict, table: dict, stored_words=None) ->
     rows6, words6, _ = X.selection(text, res, FORM)
     if stored_words is not None and list(words6) != list(stored_words):
         raise SystemExit("the plan's R+P+L words are not the stored ones (candidate v6's)")
-    rows7 = PV.fill_popsign(rows6, text, table, via=B.VIA, prefix=B.PREFIX)
+    raw = PV.fill_popsign(rows6, text, table, via=B.VIA, prefix=B.PREFIX)
+    rows7 = B.bank_fill(rows6, text, table)
     old, new = [r.get("entry") for r in rows6], [r.get("entry") for r in rows7]
     if len(old) != len(new) or any(o is not None and o != n for o, n in zip(old, new)):
         raise SystemExit("the bank fill changed a planned sign")
@@ -142,7 +144,9 @@ def sentence(text: str, res: dict, lex: dict, table: dict, stored_words=None) ->
             raise SystemExit("a newly signed word is not a bank entry")
         units.append(dict(cls=unit_class(a), signed6=bool(a["signed"]), signed7=bool(b["signed"]), added=added,
                           lemma=entry[len(B.PREFIX):] if added else None, keys=sorted(CW.unit_keys(a))))
-    return dict(units=units, words6=list(words6), words7=list(words7), filled=sum(r.get("via") == B.VIA for r in rows7))
+    return dict(units=units, words6=list(words6), words7=list(words7), filled=sum(r.get("via") == B.VIA for r in rows7),
+                excluded=sum(r.get("via") == B.VIA for r in raw) - sum(r.get("via") == B.VIA for r in rows7),
+                excluded_lemmas=sorted(r["gloss"] for r, q in zip(raw, rows7) if r.get("via") == B.VIA and q.get("via") != B.VIA))
 
 
 # ---- summary ----------------------------------------------------------------------------------------------------------------------
@@ -173,6 +177,10 @@ def summarise(rows: list[dict], episodes: list[str], index: dict, gate: dict, le
         by[c] = dict(n=int(n.sum()), share_of_content=round(100 * n.sum() / content.sum(), 1), signed_v6=int(a6.sum()), signed_v7=int(a7.sum()),
                      added=int((a7 - a6).sum()), added_share=ratio(a7 - a6, n, episodes, boot) if n.sum() else None)
     out["by_class"] = by
+    from signtranslator.generation import dm_bank as B
+    ex = collections.Counter(x for r in rows for x in r.get("excluded_lemmas", ()))
+    out["phrase_exclusion"] = dict(rule="dm_bank.FILL_PHRASES: a token inside a listed fixed phrase is not filled", phrases=len(B.FILL_PHRASES),
+                                   uses_removed=int(sum(r.get("excluded", 0) for r in rows)), by_lemma=dict(sorted(ex.items())))
     # newly signed words v1 can write (arithmetic projection only)
     added_units = [u for r in rows for u in r["units"] if u["added"]]
     writable = sum(bool(set(u["keys"]) & rkeys) for u in added_units)
@@ -181,6 +189,9 @@ def summarise(rows: list[dict], episodes: list[str], index: dict, gate: dict, le
                                     note="arithmetic: newly signed, v1-writable words x the taxonomy's read-back rate (11.2%); not measured")
     # the bank's words
     uses = collections.Counter(u["lemma"] for u in added_units)
+    out["homographs_flagged"] = dict(words=sorted(B.FILL_HOMOGRAPHS), uses=int(sum(n for w, n in uses.items() if w in B.FILL_HOMOGRAPHS)),
+                                     by_lemma={w: n for w, n in sorted(uses.items()) if w in B.FILL_HOMOGRAPHS},
+                                     note="filled; flagged for the signer audit")
     out["bank_words"] = profile(index, gate, lemmas, uses, sentences_with={lem: sum(any(u["lemma"] == lem for u in r["units"]) for r in rows)
                                                                            for lem in uses})
     return out
@@ -250,7 +261,7 @@ def run(cache: Path, store_spec: str = "r2", boot: int = BOOT) -> dict:
     out = summarise(rows, [r["video"] for r in dev], index, gate, lemmas, reader_keys(res, lex), boot=boot)
     opened = json.loads((cache / "opened.json").read_text())
     return dict(kind="dm-bank-dev-coverage", not_decided=NOT_DECIDED, set="dm70-fresh-v1-dev", form_v6=FORM,
-                v7="v6 + popsign_vocab.fill_popsign(via=dm-bank, prefix=dm:)", index_sha256=INDEX_SHA256, gate_sha256=GATE_SHA256,
+                v7="v6 + dm_bank.bank_fill (popsign_vocab.fill_popsign via dm-bank, FILL_PHRASES left unfilled)", index_sha256=INDEX_SHA256, gate_sha256=GATE_SHA256,
                 lemmas_sha256=LEMMAS_SHA256, opened=opened["opened"] + ["<bank> s3/index.json", "<bank> s3/gate.json", "<bank> lemmas.json"],
                 inputs_sha256=opened["sha256"], boot=boot, **out)
 
@@ -269,6 +280,8 @@ def report(p: dict) -> str:
         lines.append(f"| {c} | {d['n']:,} | {d['share_of_content']} | {d['signed_v6']:,} | {d['signed_v7']:,} | {d['added']:,} | "
                      + (f"{a['value']} {a['ci95']}" if a else "-") + " |")
     w = p["added_v1_writable"]
+    e, h = p["phrase_exclusion"], p["homographs_flagged"]
+    lines += ["", f"Fixed-phrase exclusion: {e['uses_removed']} uses removed ({e['by_lemma']}); homographs filled and flagged: {h['uses']} uses ({h['by_lemma']})."]
     lines += ["", f"Newly signed words v1 can write: {w['n']} ({w['share']}%); arithmetic projection {w['projected_content_recall_points']} "
               "content-recall points (not measured).", "",
               f"Bank words: {bw['words']}; used on dev {bw['used_in_dev']}; dev uses {bw['dev_uses']}; top-10/25/50/100 share "
