@@ -1,0 +1,5060 @@
+{
+ "entries": {
+  "TV": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "tv",
+    "television"
+   ],
+   "note": "TV",
+   "release": "v1.0"
+  },
+  "a": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "a"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v2.1"
+  },
+  "about": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "about"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v2.1"
+  },
+  "after": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "after"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v1.0"
+  },
+  "airplane": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "airplane"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "all": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "all"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v1.0"
+  },
+  "allgone": {
+   "borderline_forms": [],
+   "cls": "no_word",
+   "forms": [],
+   "note": "ALL-GONE: a child routine with no single English word",
+   "release": "v2.1"
+  },
+  "alligator": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "alligator"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "alot": {
+   "borderline_forms": [
+    "lot"
+   ],
+   "cls": "lexical",
+   "forms": [],
+   "note": "A-LOT; 'lot' alone is often a parking lot or a set",
+   "release": "v2.1"
+  },
+  "am": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "am"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v2.1"
+  },
+  "an": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "an"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v2.1"
+  },
+  "and": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "and"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v2.1"
+  },
+  "animal": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "animal"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "another": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "another"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v1.0"
+  },
+  "ant": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "ant"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "any": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "any"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v1.0"
+  },
+  "apple": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "apple"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "are": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "are"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v2.1"
+  },
+  "arm": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "arm"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "around": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "around"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v2.1"
+  },
+  "asleep": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "asleep"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "aunt": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "aunt"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "awake": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "awake"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "baabaa": {
+   "borderline_forms": [],
+   "cls": "no_word",
+   "forms": [],
+   "note": "an animal sound",
+   "release": "v2.1"
+  },
+  "baby": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "baby"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "babysitter": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "babysitter"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "backyard": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "backyard"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "bad": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "bad"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "ball": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "ball"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "balloon": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "balloon"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "basement": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "basement"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "basket": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "basket"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "bat": {
+   "borderline_forms": [
+    "bat"
+   ],
+   "cls": "lexical",
+   "forms": [],
+   "note": "BAT (a bat, the animal or the stick)",
+   "release": "v2.1"
+  },
+  "bath": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "bath"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "bathroom": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "bathroom"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "bathtub": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "bathtub"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "be": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "be"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v2.1"
+  },
+  "beads": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "beads"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "bear": {
+   "borderline_forms": [
+    "bear"
+   ],
+   "cls": "lexical",
+   "forms": [],
+   "note": "BEAR (the animal); also to bear, carry",
+   "release": "v2.1"
+  },
+  "because": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "because"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v1.0"
+  },
+  "bed": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "bed"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "bedroom": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "bedroom"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "bee": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "bee"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "before": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "before"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v1.0"
+  },
+  "bellybutton": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "bellybutton",
+    "navel"
+   ],
+   "note": "BELLY-BUTTON",
+   "release": "v2.1"
+  },
+  "belt": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "belt"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "bench": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "bench"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "beside": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "beside"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v1.0"
+  },
+  "better": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "better"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "bib": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "bib"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "bicycle": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "bicycle"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "big": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "big"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "bird": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "bird"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "bite": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "bite"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "black": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "black"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "block": {
+   "borderline_forms": [
+    "block"
+   ],
+   "cls": "lexical",
+   "forms": [],
+   "note": "BLOCK (a toy block); also a city block or to block",
+   "release": "v2.1"
+  },
+  "blow": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "blow"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "blue": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "blue"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "boat": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "boat"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "book": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "book"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "boots": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "boots"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "boy": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "boy"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "break": {
+   "borderline_forms": [
+    "break"
+   ],
+   "cls": "lexical",
+   "forms": [],
+   "note": "BREAK (to break); also a break (a rest)",
+   "release": "v2.1"
+  },
+  "breakfast": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "breakfast"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "bring": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "bring"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "broken": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "broken"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "brother": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "brother"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "brown": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "brown"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "bubbles": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "bubbles"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "bucket": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "bucket"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "bug": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "bug"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "build": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "build"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "bump": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "bump"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "bunny": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "bunny"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "bus": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "bus"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "but": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "but"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v2.1"
+  },
+  "butterfly": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "butterfly"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "button": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "button"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "buy": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "buy"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "bye": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "bye"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "callonphone": {
+   "borderline_forms": [
+    "call"
+   ],
+   "cls": "lexical",
+   "forms": [
+    "phone",
+    "telephone"
+   ],
+   "note": "CALL-ON-PHONE (the phone sign); 'call' also means to name or to ask for",
+   "release": "v1.0"
+  },
+  "camera": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "camera"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "can": {
+   "borderline_forms": [],
+   "cls": "modal_negation",
+   "forms": [
+    "can"
+   ],
+   "note": "a modal or negation word: the modality mapping and the plan's negation own it",
+   "release": "v1.0"
+  },
+  "candy": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "candy"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "car": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "car"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "careful": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "careful"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "carrot": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "carrot"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "carry": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "carry"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "cartcarriage": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "cart",
+    "carriage"
+   ],
+   "note": "CART/CARRIAGE (a pushed cart)",
+   "release": "v2.1"
+  },
+  "cat": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "cat"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "catch": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "catch"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "cereal": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "cereal"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "chair": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "chair"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "chalk": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "chalk"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "chase": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "chase"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "cheek": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "cheek"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "cheese": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "cheese"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "chicken": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "chicken"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "child": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "child"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "children": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "children"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "chin": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "chin"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "chocolate": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "chocolate"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "choose": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "choose"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "clap": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "clap"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "clean": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "clean"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "climb": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "climb"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "close": {
+   "borderline_forms": [
+    "close"
+   ],
+   "cls": "lexical",
+   "forms": [],
+   "note": "CLOSE (to shut); 'close' is often near ('close to')",
+   "release": "v1.0"
+  },
+  "closet": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "closet"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "cloud": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "cloud"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "clown": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "clown"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "coats": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "coats"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "coffee": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "coffee"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "cold": {
+   "borderline_forms": [
+    "cold"
+   ],
+   "cls": "lexical",
+   "forms": [],
+   "note": "COLD (temperature); also an illness",
+   "release": "v2.1"
+  },
+  "cook": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "cook"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "couch": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "couch"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "could": {
+   "borderline_forms": [],
+   "cls": "modal_negation",
+   "forms": [
+    "could"
+   ],
+   "note": "a modal or negation word: the modality mapping and the plan's negation own it",
+   "release": "v2.1"
+  },
+  "cover": {
+   "borderline_forms": [
+    "cover"
+   ],
+   "cls": "lexical",
+   "forms": [],
+   "note": "COVER (to cover); also to report on",
+   "release": "v2.1"
+  },
+  "cow": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "cow"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "cowboy": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "cowboy"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "crayon": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "crayon"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "crib": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "crib"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "cry": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "cry"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "cut": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "cut"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "cute": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "cute"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "dad": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "dad"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "daddy": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "daddy"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "dance": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "dance"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "dark": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "dark"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "day": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "day"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "deer": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "deer"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "diaper": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "diaper"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "did": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "did"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v2.1"
+  },
+  "dime": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "dime"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "dinner": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "dinner"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "dinosaur": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "dinosaur"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "dirty": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "dirty"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "do": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "do"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v2.1"
+  },
+  "doctor": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "doctor"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "does": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "does"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v2.1"
+  },
+  "dog": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "dog"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "doll": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "doll"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "donkey": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "donkey"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "dont": {
+   "borderline_forms": [],
+   "cls": "modal_negation",
+   "forms": [
+    "dont"
+   ],
+   "note": "DON'T: negation",
+   "release": "v2.1"
+  },
+  "door": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "door"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "down": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "down"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v1.0"
+  },
+  "downtown": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "downtown"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "draw": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "draw"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "drawer": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "drawer"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "dress": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "dress"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "drink": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "drink"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "drive": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "drive"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "drop": {
+   "borderline_forms": [
+    "drop"
+   ],
+   "cls": "lexical",
+   "forms": [],
+   "note": "DROP (to drop); also a drop (a decrease)",
+   "release": "v1.0"
+  },
+  "dry": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "dry"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "dryer": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "dryer"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "duck": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "duck"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "dump": {
+   "borderline_forms": [
+    "dump"
+   ],
+   "cls": "lexical",
+   "forms": [],
+   "note": "DUMP (to dump); also a rubbish dump",
+   "release": "v2.1"
+  },
+  "each": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "each"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v2.1"
+  },
+  "ear": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "ear"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "eat": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "eat"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "elephant": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "elephant"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "empty": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "empty"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "enter": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "enter"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "every": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "every"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v1.0"
+  },
+  "eye": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "eye"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "face": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "face"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "fall": {
+   "borderline_forms": [
+    "fall"
+   ],
+   "cls": "lexical",
+   "forms": [],
+   "note": "FALL (to fall down); also autumn",
+   "release": "v1.0"
+  },
+  "farm": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "farm"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "fast": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "fast"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "feed": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "feed"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "feet": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "feet",
+    "foot"
+   ],
+   "note": "FEET/FOOT: one sign",
+   "release": "v1.0"
+  },
+  "find": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "find"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "fine": {
+   "borderline_forms": [
+    "fine"
+   ],
+   "cls": "lexical",
+   "forms": [],
+   "note": "FINE (well); also a penalty",
+   "release": "v1.0"
+  },
+  "finger": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "finger"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "finish": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "finish"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "fireman": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "fireman"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "firetruck": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "firetruck"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "first": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "first"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "fish": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "fish"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "fit": {
+   "borderline_forms": [
+    "fit"
+   ],
+   "cls": "lexical",
+   "forms": [],
+   "note": "FIT (to fit); also fit = healthy",
+   "release": "v2.1"
+  },
+  "fix": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "fix"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "flag": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "flag"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "flipflop": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "flipflop"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "flower": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "flower"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "food": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "food"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "for": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "for"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v1.0"
+  },
+  "frenchfries": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "fries"
+   ],
+   "note": "FRENCH-FRIES; the two-word phrase is not matched (single tokens only)",
+   "release": "v1.0"
+  },
+  "friend": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "friend"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "frog": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "frog"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "full": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "full"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "fullfood": {
+   "borderline_forms": [],
+   "cls": "no_word",
+   "forms": [],
+   "note": "FULL (after eating); 'full' is its own PopSign sign",
+   "release": "v2.1"
+  },
+  "game": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "game"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "garage": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "garage"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "garbage": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "garbage"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "garden": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "garden"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "gentle": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "gentle"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "get": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "get"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "gift": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "gift"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "giraffe": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "giraffe"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "girl": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "girl"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "give": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "give"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "givemefive": {
+   "borderline_forms": [],
+   "cls": "no_word",
+   "forms": [],
+   "note": "a child routine",
+   "release": "v2.1"
+  },
+  "glasses": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "glasses"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "glasswindow": {
+   "borderline_forms": [
+    "glass"
+   ],
+   "cls": "lexical",
+   "forms": [],
+   "note": "GLASS (the material, window); a drinking glass is another sign",
+   "release": "v1.0"
+  },
+  "gloves": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "gloves"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "glue": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "glue"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "go": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "go"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "goingto": {
+   "borderline_forms": [],
+   "cls": "modal_negation",
+   "forms": [
+    "going to"
+   ],
+   "note": "GOING-TO (future): the modality mapping owns it",
+   "release": "v2.1"
+  },
+  "good": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "good"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "goose": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "goose"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "gopotty": {
+   "borderline_forms": [],
+   "cls": "no_word",
+   "forms": [],
+   "note": "a child routine",
+   "release": "v2.1"
+  },
+  "gotto": {
+   "borderline_forms": [],
+   "cls": "modal_negation",
+   "forms": [
+    "gotta"
+   ],
+   "note": "GOT-TO: the modality mapping owns it",
+   "release": "v2.1"
+  },
+  "grandma": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "grandma"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "grandpa": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "grandpa"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "grapes": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "grapes"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "grass": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "grass"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "green": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "green"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "gum": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "gum"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "hair": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "hair"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "hammer": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "hammer"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "hand": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "hand"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "happy": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "happy"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "hard": {
+   "borderline_forms": [
+    "hard"
+   ],
+   "cls": "lexical",
+   "forms": [],
+   "note": "HARD (solid); also difficult",
+   "release": "v2.1"
+  },
+  "hat": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "hat"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "hate": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "hate"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "have": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "have"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v1.0"
+  },
+  "haveto": {
+   "borderline_forms": [],
+   "cls": "modal_negation",
+   "forms": [
+    "have to"
+   ],
+   "note": "HAVE-TO: the modality mapping M owns it",
+   "release": "v1.0"
+  },
+  "head": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "head"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "hear": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "hear"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "heavy": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "heavy"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "helicopter": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "helicopter"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "hello": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "hello"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v1.0"
+  },
+  "help": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "help"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "hen": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "hen"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "hesheit": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "he",
+    "she",
+    "it"
+   ],
+   "note": "a pronoun (pointing)",
+   "release": "v1.0"
+  },
+  "hi": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "hi"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v2.1"
+  },
+  "hide": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "hide"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "high": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "high"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "highchair": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "highchair"
+   ],
+   "note": "HIGH-CHAIR",
+   "release": "v2.1"
+  },
+  "hit": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "hit"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "hold": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "hold"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "home": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "home"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "horse": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "horse"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "hose": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "hose"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "hot": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "hot"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "how": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "how"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v2.1"
+  },
+  "hug": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "hug"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "hungry": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "hungry"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "hurry": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "hurry"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "hurt": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "hurt"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "icecream": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "icecream"
+   ],
+   "note": "ICE-CREAM; 'ice cream' (two tokens) is not matched",
+   "release": "v1.0"
+  },
+  "if": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "if"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v1.0"
+  },
+  "insidein": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "inside"
+   ],
+   "note": "INSIDE/IN; 'in' is a preposition left to the plan",
+   "release": "v2.1"
+  },
+  "into": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "into"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v1.0"
+  },
+  "is": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "is"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v2.1"
+  },
+  "jacket": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "jacket"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "jar": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "jar"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "jeans": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "jeans"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "jelly": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "jelly"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "juice": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "juice"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "jump": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "jump"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "kick": {
+   "borderline_forms": [
+    "kick"
+   ],
+   "cls": "lexical",
+   "forms": [],
+   "note": "KICK (to kick); also 'kick off'",
+   "release": "v2.1"
+  },
+  "kiss": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "kiss"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "kitchen": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "kitchen"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "kitty": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "kitty",
+    "kitten"
+   ],
+   "note": "KITTY (the CAT sign family)",
+   "release": "v1.0"
+  },
+  "knife": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "knife"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "knock": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "knock"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "ladder": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "ladder"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "lady": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "lady"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "lamp": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "lamp"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "last": {
+   "borderline_forms": [
+    "last"
+   ],
+   "cls": "lexical",
+   "forms": [],
+   "note": "LAST (final); also to last",
+   "release": "v2.1"
+  },
+  "later": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "later"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "lawnmower": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "lawnmower",
+    "mower"
+   ],
+   "note": "LAWNMOWER",
+   "release": "v2.1"
+  },
+  "leg": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "leg"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "letme": {
+   "borderline_forms": [
+    "let"
+   ],
+   "cls": "function",
+   "forms": [],
+   "note": "LET-ME; lever L already guards 'let me know' and 'let us'",
+   "release": "v2.1"
+  },
+  "lick": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "lick"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "lightbulb": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "lightbulb"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "like": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "like"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v1.0"
+  },
+  "lion": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "lion"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "lips": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "lips"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "listen": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "listen"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "little": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "little"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "livingroom": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [],
+   "note": "LIVING-ROOM; the two-word phrase is not matched",
+   "release": "v2.1"
+  },
+  "long": {
+   "borderline_forms": [
+    "long"
+   ],
+   "cls": "lexical",
+   "forms": [],
+   "note": "LONG (length); 'a long time' is another sign",
+   "release": "v2.1"
+  },
+  "look": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "look"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "loud": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "loud"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "love": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "love"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "lunch": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "lunch"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "mad": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "mad"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "mailman": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "mailman"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "make": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "make"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "man": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "man"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "many": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "many"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "melon": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "melon"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "milk": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "milk"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "minemy": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "mine",
+    "my"
+   ],
+   "note": "a possessive pronoun",
+   "release": "v1.0"
+  },
+  "mitten": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "mitten"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "mom": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "mom"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "mommy": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "mommy"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "monkey": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "monkey"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "moon": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "moon"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "moose": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "moose"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "more": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "more"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "morning": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "morning"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "motorcycle": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "motorcycle"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "mouse": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "mouse"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "mouth": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "mouth"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "much": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "much"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "must": {
+   "borderline_forms": [],
+   "cls": "modal_negation",
+   "forms": [
+    "must"
+   ],
+   "note": "a modal or negation word: the modality mapping and the plan's negation own it",
+   "release": "v2.1"
+  },
+  "nap": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "nap"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "napkin": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "napkin"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "naughty": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "naughty"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "necklace": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "necklace"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "needneedto": {
+   "borderline_forms": [],
+   "cls": "modal_negation",
+   "forms": [
+    "need"
+   ],
+   "note": "NEED/NEED-TO: the modality mapping owns it (its rule 'necessity' prefers NEED; r10 has none)",
+   "release": "v2.1"
+  },
+  "new": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "new"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "nice": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "nice"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "night": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "night"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "nightnight": {
+   "borderline_forms": [],
+   "cls": "no_word",
+   "forms": [],
+   "note": "a child routine",
+   "release": "v2.1"
+  },
+  "no": {
+   "borderline_forms": [],
+   "cls": "modal_negation",
+   "forms": [
+    "no"
+   ],
+   "note": "a modal or negation word: the modality mapping and the plan's negation own it",
+   "release": "v1.0"
+  },
+  "noisy": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "noisy"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "none": {
+   "borderline_forms": [],
+   "cls": "modal_negation",
+   "forms": [
+    "none"
+   ],
+   "note": "a modal or negation word: the modality mapping and the plan's negation own it",
+   "release": "v2.1"
+  },
+  "nose": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "nose"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "not": {
+   "borderline_forms": [],
+   "cls": "modal_negation",
+   "forms": [
+    "not"
+   ],
+   "note": "a modal or negation word: the modality mapping and the plan's negation own it",
+   "release": "v1.0"
+  },
+  "now": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "now"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "nurse": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "nurse"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "nuts": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "nuts"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "of": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "of"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v2.1"
+  },
+  "off": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "off"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v2.1"
+  },
+  "old": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "old"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "on": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "on"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v1.0"
+  },
+  "open": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "open"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "orange": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "orange"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "other": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "other"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "outside": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "outside"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v1.0"
+  },
+  "oven": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "oven"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "over": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "over"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v2.1"
+  },
+  "owie": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "owie"
+   ],
+   "note": "OWIE (child word for a hurt)",
+   "release": "v1.0"
+  },
+  "owl": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "owl"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "paint": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "paint"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "pajamas": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "pajamas"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "pants": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "pants"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "party": {
+   "borderline_forms": [
+    "party"
+   ],
+   "cls": "lexical",
+   "forms": [],
+   "note": "PARTY (a celebration); also a political party",
+   "release": "v2.1"
+  },
+  "peas": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "peas"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "peekaboo": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "peekaboo"
+   ],
+   "note": "PEEKABOO",
+   "release": "v2.1"
+  },
+  "pen": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "pen"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "pencil": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "pencil"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "penguin": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "penguin"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "penis": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "penis"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "penny": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "penny"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "people": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "people"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "person": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "person"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "petsname": {
+   "borderline_forms": [],
+   "cls": "name",
+   "forms": [],
+   "note": "a pet's name sign: never signed for a name",
+   "release": "v2.1"
+  },
+  "pick": {
+   "borderline_forms": [
+    "pick"
+   ],
+   "cls": "lexical",
+   "forms": [],
+   "note": "PICK (to choose or pick up)",
+   "release": "v2.1"
+  },
+  "pig": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "pig"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "pillow": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "pillow"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "pizza": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "pizza"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "plants": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "plants"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "plate": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "plate"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "play": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "play"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "playdough": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "playdough"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "playgroundschool": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "playground"
+   ],
+   "note": "PLAYGROUND/SCHOOL-YARD",
+   "release": "v2.1"
+  },
+  "playpen": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "playpen"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "please": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "please"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v1.0"
+  },
+  "police": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "police"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "pony": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "pony"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "pool": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "pool"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "poor": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "poor"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "popsicle": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "popsicle"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "porch": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "porch"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "potato": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "potato"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "potatochip": {
+   "borderline_forms": [
+    "chip",
+    "chips"
+   ],
+   "cls": "lexical",
+   "forms": [],
+   "note": "POTATO-CHIP; 'chip' is often a microchip",
+   "release": "v2.1"
+  },
+  "potty": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "potty"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "pour": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "pour"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "present": {
+   "borderline_forms": [
+    "present"
+   ],
+   "cls": "lexical",
+   "forms": [],
+   "note": "PRESENT (a gift); also now, or to present",
+   "release": "v2.1"
+  },
+  "pretend": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "pretend"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "pretty": {
+   "borderline_forms": [
+    "pretty"
+   ],
+   "cls": "lexical",
+   "forms": [],
+   "note": "PRETTY (beautiful); in How2Sign and news 'pretty' is mostly the adverb fairly ('pretty good', 'pretty much')",
+   "release": "v1.0"
+  },
+  "pull": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "pull"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "pumpkin": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "pumpkin"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "puppy": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "puppy"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "push": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "push"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "put": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "put"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "puzzle": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "puzzle"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "quiet": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "quiet"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "rabbit": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "rabbit"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "radio": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "radio"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "rain": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "rain"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "read": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "read"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "red": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "red"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "refrigerator": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "refrigerator"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "ride": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "ride"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "rip": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "rip"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "rock": {
+   "borderline_forms": [
+    "rock"
+   ],
+   "cls": "lexical",
+   "forms": [],
+   "note": "ROCK (a stone); also rock music",
+   "release": "v2.1"
+  },
+  "rockingchair": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [],
+   "note": "ROCKING-CHAIR; the two-word phrase is not matched",
+   "release": "v2.1"
+  },
+  "roof": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "roof"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "room": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "room"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "rooster": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "rooster"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "run": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "run"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "sad": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "sad"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "same": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "same"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "sandbox": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "sandbox"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "say": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "say"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "scared": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "scared"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "scarf": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "scarf"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "scissors": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "scissors"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "see": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "see"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "shake": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "shake"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "share": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "share"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "sheep": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "sheep"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "shhh": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "shh",
+    "shhh",
+    "hush"
+   ],
+   "note": "SHH",
+   "release": "v1.0"
+  },
+  "shirt": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "shirt"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "shoe": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "shoe"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "shopping": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "shopping"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "short": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "short"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "shorts": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "shorts"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "should": {
+   "borderline_forms": [],
+   "cls": "modal_negation",
+   "forms": [
+    "should"
+   ],
+   "note": "a modal or negation word: the modality mapping and the plan's negation own it",
+   "release": "v2.1"
+  },
+  "shoulder": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "shoulder"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "shovel": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "shovel"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "show": {
+   "borderline_forms": [
+    "show"
+   ],
+   "cls": "lexical",
+   "forms": [],
+   "note": "SHOW (to show); also a TV show",
+   "release": "v2.1"
+  },
+  "shower": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "shower"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "sick": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "sick"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "sidewalk": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "sidewalk"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "sing": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "sing"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "sink": {
+   "borderline_forms": [
+    "sink"
+   ],
+   "cls": "lexical",
+   "forms": [],
+   "note": "SINK (the kitchen sink); also to sink",
+   "release": "v2.1"
+  },
+  "sister": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "sister"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "sit": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "sit"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "skate": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "skate"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "skirt": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "skirt"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "sky": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "sky"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "sled": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "sled"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "sleep": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "sleep"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "sleepy": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "sleepy"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "slide": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "slide"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "slidenoun": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "slide"
+   ],
+   "note": "SLIDE (the playground slide); 'slide' also a presentation slide",
+   "release": "v2.1"
+  },
+  "slideverb": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [],
+   "note": "SLIDE (to slide): the same English form as slidenoun, which takes it (no part-of-speech choice)",
+   "release": "v2.1"
+  },
+  "slipper": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "slipper"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "slow": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "slow"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "smile": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "smile"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "snack": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "snack"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "sneaker": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "sneaker"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "snow": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "snow"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "snowman": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "snowman"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "snowsuit": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "snowsuit"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "so": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "so"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v2.1"
+  },
+  "sobig": {
+   "borderline_forms": [],
+   "cls": "no_word",
+   "forms": [],
+   "note": "a child routine",
+   "release": "v2.1"
+  },
+  "sock": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "sock"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "sodapop": {
+   "borderline_forms": [
+    "pop"
+   ],
+   "cls": "lexical",
+   "forms": [
+    "soda"
+   ],
+   "note": "SODA/POP; 'pop' alone is often pop music or to pop",
+   "release": "v2.1"
+  },
+  "sofa": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "sofa"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "soft": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "soft"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "some": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "some"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v2.1"
+  },
+  "spill": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "spill"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "splash": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "splash"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "sprinkler": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "sprinkler"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "squirrel": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "squirrel"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "stairs": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "stairs"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "stand": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "stand"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "star": {
+   "borderline_forms": [
+    "star"
+   ],
+   "cls": "lexical",
+   "forms": [],
+   "note": "STAR (in the sky); also a celebrity",
+   "release": "v2.1"
+  },
+  "stay": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "stay"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "stick": {
+   "borderline_forms": [
+    "stick"
+   ],
+   "cls": "lexical",
+   "forms": [],
+   "note": "STICK (a stick); also to stick, or stick with",
+   "release": "v2.1"
+  },
+  "sticky": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "sticky"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "stone": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "stone"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "stop": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "stop"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "store": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "store"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "story": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "story"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "stove": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "stove"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "street": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "street"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "stroller": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "stroller"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "stuck": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "stuck"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "sun": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "sun"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "sweater": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "sweater"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "sweep": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "sweep"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "swim": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "swim"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "swing": {
+   "borderline_forms": [
+    "swing"
+   ],
+   "cls": "lexical",
+   "forms": [],
+   "note": "SWING (the playground swing); also a swing in votes",
+   "release": "v2.1"
+  },
+  "table": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "table"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "taken": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "taken"
+   ],
+   "note": "TAKEN (the CDI's 'taken'); 'take' is not matched by it",
+   "release": "v2.1"
+  },
+  "talk": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "talk"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "tall": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "tall"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "taste": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "taste"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "teacher": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "teacher"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "tear": {
+   "borderline_forms": [
+    "tear"
+   ],
+   "cls": "lexical",
+   "forms": [],
+   "note": "TEAR (to rip); also a tear drop",
+   "release": "v2.1"
+  },
+  "teddy": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "teddy"
+   ],
+   "note": "TEDDY",
+   "release": "v2.1"
+  },
+  "teddybear": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [],
+   "note": "TEDDY-BEAR; 'teddy' takes the single token",
+   "release": "v2.1"
+  },
+  "thankyou": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "thank"
+   ],
+   "note": "THANK-YOU; the official vocabulary already signs 'thank you'",
+   "release": "v1.0"
+  },
+  "that": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "that"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v1.0"
+  },
+  "the": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "the"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v2.1"
+  },
+  "then": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "then"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "there": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "there"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v1.0"
+  },
+  "think": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "think"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "thirsty": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "thirsty"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "throw": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "throw"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "tickle": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "tickle"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "tiger": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "tiger"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "tights": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "tights"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "time": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "time"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "tiny": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "tiny"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "tired": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "tired"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "to": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "to"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v2.1"
+  },
+  "toast": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "toast"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "today": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "today"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "toilet": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "toilet"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "tomorrow": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "tomorrow"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "tongue": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "tongue"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "tonight": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "tonight"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "too": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "too"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v2.1"
+  },
+  "tooth": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "tooth"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "toothbrush": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "toothbrush"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "touch": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "touch"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "toy": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "toy"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "tractor": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "tractor"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "train": {
+   "borderline_forms": [
+    "train"
+   ],
+   "cls": "lexical",
+   "forms": [],
+   "note": "TRAIN (the vehicle); 'train' is often to teach or practise",
+   "release": "v2.1"
+  },
+  "trash": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "trash"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "tree": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "tree"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "truck": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "truck"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "trytryto": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "try"
+   ],
+   "note": "TRY/TRY-TO (not a modal: L's modal list does not hold it)",
+   "release": "v2.1"
+  },
+  "turkey": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "turkey"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "turnaround": {
+   "borderline_forms": [
+    "turn"
+   ],
+   "cls": "lexical",
+   "forms": [],
+   "note": "TURN-AROUND; 'turn' (my turn, turn left) differs",
+   "release": "v2.1"
+  },
+  "turtle": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "turtle"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "uhoh": {
+   "borderline_forms": [],
+   "cls": "no_word",
+   "forms": [],
+   "note": "an interjection",
+   "release": "v2.1"
+  },
+  "uncle": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "uncle"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "underwear": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "underwear"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "up": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "up"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v1.0"
+  },
+  "vacuum": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "vacuum"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "vagina": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "vagina"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "vitamins": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "vitamins"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "wait": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "wait"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "wake": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "wake"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "walk": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "walk"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "wantto": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "want"
+   ],
+   "note": "WANT/WANT-TO",
+   "release": "v2.1"
+  },
+  "was": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "was"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v2.1"
+  },
+  "wash": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "wash"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "washingmachine": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "washer"
+   ],
+   "note": "WASHING-MACHINE",
+   "release": "v2.1"
+  },
+  "watch": {
+   "borderline_forms": [
+    "watch"
+   ],
+   "cls": "lexical",
+   "forms": [],
+   "note": "WATCH (to look at); also a wristwatch",
+   "release": "v2.1"
+  },
+  "water": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "water"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "waterhose": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [],
+   "note": "WATER-HOSE; 'hose' is its own PopSign sign",
+   "release": "v2.1"
+  },
+  "were": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "were"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v2.1"
+  },
+  "wet": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "wet"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "weus": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "we",
+    "us"
+   ],
+   "note": "a pronoun",
+   "release": "v1.0"
+  },
+  "what": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "what"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v2.1"
+  },
+  "when": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "when"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v2.1"
+  },
+  "where": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "where"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v1.0"
+  },
+  "which": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "which"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v2.1"
+  },
+  "white": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "white"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "who": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "who"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v1.0"
+  },
+  "why": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "why"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v1.0"
+  },
+  "will": {
+   "borderline_forms": [],
+   "cls": "modal_negation",
+   "forms": [
+    "will"
+   ],
+   "note": "a modal or negation word: the modality mapping and the plan's negation own it",
+   "release": "v1.0"
+  },
+  "wind": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "wind"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "window": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "window"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "windy": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "windy"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "wipe": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "wipe"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "wish": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "wish"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "wolf": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "wolf"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "work": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "work"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "would": {
+   "borderline_forms": [],
+   "cls": "modal_negation",
+   "forms": [
+    "would"
+   ],
+   "note": "a modal or negation word: the modality mapping and the plan's negation own it",
+   "release": "v2.1"
+  },
+  "write": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "write"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "yard": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "yard"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "yellow": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "yellow"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "yes": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "yes"
+   ],
+   "note": "a function word (content_words' fixed lists or the plan's stop words)",
+   "release": "v1.0"
+  },
+  "yesterday": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "yesterday"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "yogurt": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "yogurt"
+   ],
+   "note": "",
+   "release": "v2.1"
+  },
+  "yourself": {
+   "borderline_forms": [],
+   "cls": "function",
+   "forms": [
+    "yourself"
+   ],
+   "note": "a pronoun",
+   "release": "v1.0"
+  },
+  "yucky": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "yucky"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "yumyum": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "yummy",
+    "yum"
+   ],
+   "note": "YUM-YUM",
+   "release": "v2.1"
+  },
+  "zebra": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "zebra"
+   ],
+   "note": "",
+   "release": "v1.0"
+  },
+  "zipper": {
+   "borderline_forms": [],
+   "cls": "lexical",
+   "forms": [
+    "zipper"
+   ],
+   "note": "",
+   "release": "v1.0"
+  }
+ },
+ "kind": "popsign-curation",
+ "rubric": "One decision per PopSign gloss, from the gloss label and the PopSign/CDI word sense only (no reader, recogniser or evaluation output). cls: lexical (may fill an unsigned content word), function (pronouns, articles, prepositions, wh and other closed-class words: the plan's own), modal_negation (the modality mapping M and the negation handling own these; never filled by this lever), name (never), no_word (no single English word). forms: English single tokens the sign carries in its dominant everyday sense. borderline_forms: homographs whose frequent news or How2Sign sense differs from the PopSign (child vocabulary) sense; used only in the report-only 'with borderline' variant and listed for a signer check.",
+ "source": {
+  "v1": "PopSign ASL v1.0, 250 signs (data/popsign_v1_0_files.jsonl on branch popsign-v1-mirror)",
+  "v21": "PopSign v2.1, 562 signs (data/lexical_lists/popsign_v2_1_glosses.txt), 312 of them new (data/acquisition_listings/popsign_v2_1_new_signs.txt)"
+ },
+ "version": 1
+}

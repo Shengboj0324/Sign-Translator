@@ -1,0 +1,380 @@
+{
+ "kind": "popsign-framing-prototype",
+ "note": "report only: local MediaPipe extraction of a few PopSign takes (Mac CPU); no instrument; nothing stored in R2",
+ "extractor": "signtranslator.data_engineering.video_landmarks.extract_clip(roi=True) + canonical_from_landmarks(upright_chest, upright_root) (the generator convention of the Sem-Lex/YouTube extractions)",
+ "date_utc": "2026-12-30",
+ "signs": {
+  "share": {
+   "release": "v2.1 (individual mp4s, game/train, one take per participant, first 10 participants by id)",
+   "two_handed": true,
+   "takes": [
+    {
+     "participant": "122a",
+     "frames": 97,
+     "left_hand_frames": 0,
+     "right_hand_frames": 18,
+     "forearm_frames": {
+      "Left": 0,
+      "Right": 0
+     },
+     "elbow_in_image": {
+      "Left": 0.35,
+      "Right": 0
+     },
+     "hand_share": 0.19,
+     "forearm_share": 0.0,
+     "size": [
+      1836,
+      3264
+     ]
+    },
+    {
+     "participant": "163a",
+     "frames": 68,
+     "left_hand_frames": 25,
+     "right_hand_frames": 0,
+     "forearm_frames": {
+      "Left": 28,
+      "Right": 0
+     },
+     "elbow_in_image": {
+      "Left": 0.56,
+      "Right": 0.03
+     },
+     "hand_share": 0.37,
+     "forearm_share": 0.41,
+     "size": [
+      1440,
+      1920
+     ]
+    },
+    {
+     "participant": "19d3",
+     "frames": 67,
+     "left_hand_frames": 0,
+     "right_hand_frames": 16,
+     "forearm_frames": {
+      "Left": 0,
+      "Right": 0
+     },
+     "elbow_in_image": {
+      "Left": 0,
+      "Right": 0.78
+     },
+     "hand_share": 0.24,
+     "forearm_share": 0.0,
+     "size": [
+      1440,
+      1920
+     ]
+    },
+    {
+     "participant": "1e80",
+     "frames": 61,
+     "left_hand_frames": 0,
+     "right_hand_frames": 15,
+     "forearm_frames": {
+      "Left": 0,
+      "Right": 1
+     },
+     "elbow_in_image": {
+      "Left": 0.41,
+      "Right": 0.41
+     },
+     "hand_share": 0.25,
+     "forearm_share": 0.02,
+     "size": [
+      1836,
+      3264
+     ]
+    },
+    {
+     "participant": "1f86",
+     "frames": 91,
+     "left_hand_frames": 0,
+     "right_hand_frames": 19,
+     "forearm_frames": {
+      "Left": 0,
+      "Right": 0
+     },
+     "elbow_in_image": {
+      "Left": 0.1,
+      "Right": 0.26
+     },
+     "hand_share": 0.21,
+     "forearm_share": 0.0,
+     "size": [
+      1836,
+      3264
+     ]
+    },
+    {
+     "participant": "1f91",
+     "frames": 309,
+     "left_hand_frames": 0,
+     "right_hand_frames": 167,
+     "forearm_frames": {
+      "Left": 0,
+      "Right": 45
+     },
+     "elbow_in_image": {
+      "Left": 0.11,
+      "Right": 0.44
+     },
+     "hand_share": 0.54,
+     "forearm_share": 0.15,
+     "size": [
+      1944,
+      2592
+     ]
+    },
+    {
+     "participant": "2f35",
+     "frames": 388,
+     "left_hand_frames": 0,
+     "right_hand_frames": 147,
+     "forearm_frames": {
+      "Left": 0,
+      "Right": 101
+     },
+     "elbow_in_image": {
+      "Left": 0.02,
+      "Right": 0.09
+     },
+     "hand_share": 0.38,
+     "forearm_share": 0.26,
+     "size": [
+      1836,
+      3264
+     ]
+    },
+    {
+     "participant": "39e5",
+     "frames": 84,
+     "left_hand_frames": 0,
+     "right_hand_frames": 57,
+     "forearm_frames": {
+      "Left": 0,
+      "Right": 60
+     },
+     "elbow_in_image": {
+      "Left": 0.7,
+      "Right": 0
+     },
+     "hand_share": 0.68,
+     "forearm_share": 0.71,
+     "size": [
+      1080,
+      1920
+     ]
+    },
+    {
+     "participant": "3a6e",
+     "frames": 73,
+     "left_hand_frames": 33,
+     "right_hand_frames": 0,
+     "forearm_frames": {
+      "Left": 34,
+      "Right": 0
+     },
+     "elbow_in_image": {
+      "Left": 0.56,
+      "Right": 0
+     },
+     "hand_share": 0.45,
+     "forearm_share": 0.47,
+     "size": [
+      1440,
+      1920
+     ]
+    },
+    {
+     "participant": "3d12",
+     "frames": 90,
+     "left_hand_frames": 12,
+     "right_hand_frames": 0,
+     "forearm_frames": {
+      "Left": 27,
+      "Right": 0
+     },
+     "elbow_in_image": {
+      "Left": 0.06,
+      "Right": 0.01
+     },
+     "hand_share": 0.13,
+     "forearm_share": 0.3,
+     "size": [
+      1836,
+      3264
+     ]
+    }
+   ],
+   "median_hand_share": 0.31,
+   "median_forearm_share": 0.20500000000000002,
+   "takes_with_both_hands": 0
+  },
+  "food": {
+   "release": "v1.0 (ranged reads of members inside the per-sign tars game/train and non-game/train; one take per participant)",
+   "two_handed": false,
+   "takes": [
+    {
+     "participant": "4a.8022",
+     "frames": 166,
+     "left_hand_frames": 0,
+     "right_hand_frames": 105,
+     "forearm_frames": {
+      "Left": 0,
+      "Right": 6
+     },
+     "elbow_in_image": {
+      "Left": 0.49,
+      "Right": 1.0
+     },
+     "hand_share": 0.63,
+     "forearm_share": 0.04,
+     "category": "game",
+     "size": [
+      1944,
+      2592
+     ]
+    },
+    {
+     "participant": "gtsignstudy4a.8045",
+     "frames": 65,
+     "left_hand_frames": 0,
+     "right_hand_frames": 14,
+     "forearm_frames": {
+      "Left": 0,
+      "Right": 0
+     },
+     "elbow_in_image": {
+      "Left": 0,
+      "Right": 0
+     },
+     "hand_share": 0.22,
+     "forearm_share": 0.0,
+     "category": "game",
+     "size": [
+      1944,
+      2592
+     ]
+    },
+    {
+     "participant": "4a.8017",
+     "frames": 59,
+     "left_hand_frames": 0,
+     "right_hand_frames": 35,
+     "forearm_frames": {
+      "Left": 0,
+      "Right": 9
+     },
+     "elbow_in_image": {
+      "Left": 0.17,
+      "Right": 0.68
+     },
+     "hand_share": 0.59,
+     "forearm_share": 0.15,
+     "category": "game",
+     "size": [
+      1944,
+      2592
+     ]
+    },
+    {
+     "participant": "4a.8028",
+     "frames": 62,
+     "left_hand_frames": 0,
+     "right_hand_frames": 49,
+     "forearm_frames": {
+      "Left": 4,
+      "Right": 0
+     },
+     "elbow_in_image": {
+      "Left": 0,
+      "Right": 0.27
+     },
+     "hand_share": 0.79,
+     "forearm_share": 0.06,
+     "category": "game",
+     "size": [
+      1944,
+      2592
+     ]
+    },
+    {
+     "participant": "4a.6001",
+     "frames": 54,
+     "left_hand_frames": 0,
+     "right_hand_frames": 19,
+     "forearm_frames": {
+      "Left": 0,
+      "Right": 0
+     },
+     "elbow_in_image": {
+      "Left": 0.94,
+      "Right": 1.0
+     },
+     "hand_share": 0.35,
+     "forearm_share": 0.0,
+     "category": "game",
+     "size": [
+      1944,
+      2592
+     ]
+    },
+    {
+     "participant": "4a.8053",
+     "frames": 55,
+     "left_hand_frames": 0,
+     "right_hand_frames": 28,
+     "forearm_frames": {
+      "Left": 0,
+      "Right": 0
+     },
+     "elbow_in_image": {
+      "Left": 0,
+      "Right": 0.24
+     },
+     "hand_share": 0.51,
+     "forearm_share": 0.0,
+     "category": "non-game",
+     "size": [
+      1944,
+      2592
+     ]
+    },
+    {
+     "participant": "gtsignstudy4a.8044",
+     "frames": 50,
+     "left_hand_frames": 0,
+     "right_hand_frames": 13,
+     "forearm_frames": {
+      "Left": 0,
+      "Right": 0
+     },
+     "elbow_in_image": {
+      "Left": 0,
+      "Right": 0.84
+     },
+     "hand_share": 0.26,
+     "forearm_share": 0.0,
+     "category": "non-game",
+     "size": [
+      1944,
+      2592
+     ]
+    }
+   ],
+   "median_hand_share": 0.51,
+   "median_forearm_share": 0.0,
+   "takes_with_both_hands": 0
+  }
+ },
+ "findings": [
+  "No take of SHARE (a two-handed sign) has both hands tracked on any frame: each take shows one hand only (the other holds the phone or is out of frame).",
+  "The tracked hand is present on a median 31% (SHARE) and 51% (FOOD) of frames; a forearm solves on a median 20% (SHARE) and 0% (FOOD) of frames: for most takes the canonical state has little or no arm motion.",
+  "Elbows are often outside the image (selfie framing cuts the arms).",
+  "Ranged reads of single members of a v1.0 tar work: the record's member list (tar order) plus one directory entry at the start gives exact offsets (each header checked)."
+ ],
+ "timing": "about 2.5-14 s per take on one Mac core (1080x1920 to 1944x2592, 50-388 frames)"
+}
