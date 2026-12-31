@@ -280,12 +280,12 @@ def spot_shard(store, lemmas: dict, split: str, shard: int, shards: int, *, work
                log=print) -> dict:
     """One shard of ``split`` (module docstring). ``smoke`` > 0: only the shard's first ``smoke`` lemmas and null sets, timed, nothing
     written."""
+    if null and split != "bank-dev":
+        raise SystemExit("null pseudo-lemmas are the threshold fit's: bank-dev only")
     key = f"{S.BANK_PREFIX}/{STAGE}/spot-{split}/{shard:03d}-of-{shards:03d}.jsonl"
     if not smoke and store.exists(key):
         log(f"{key} exists: nothing to do")
         return dict(resumed=True)
-    if null and split != "bank-dev":
-        raise SystemExit("null pseudo-lemmas are the threshold fit's: bank-dev only")
     data = load_split(store, lemmas, split)
     words = sorted(lemmas["bankable"][split])
     tasks = [(w, None) for k, w in enumerate(words) if k % shards == shard]

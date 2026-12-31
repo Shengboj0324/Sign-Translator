@@ -276,6 +276,23 @@ def match(query: np.ndarray, clip: np.ndarray) -> tuple[float, int, int]:
     return float(d[0]), int(s[0]), int(e[0])
 
 
+def widen(lo: int, hi: int, frames: int, min_frames: int) -> tuple[int, int]:
+    """A span widened symmetrically (then shifted inside the clip) to at least ``min_frames`` frames. The slope-constrained match of an
+    m-frame query can cover as few as m/2 frames of the clip; without this, re-using matches as prototypes shrinks the prototype at every
+    refinement (the first ASLLRP run collapsed to a 2-frame median core)."""
+    n = hi - lo + 1
+    if n >= min_frames or frames <= 0:
+        return lo, hi
+    need = min(min_frames, frames) - n
+    lo -= need // 2
+    hi += need - need // 2
+    if lo < 0:
+        hi, lo = hi - lo, 0
+    if hi > frames - 1:
+        lo, hi = max(0, lo - (hi - frames + 1)), frames - 1
+    return int(lo), int(hi)
+
+
 def segment_distance(a: np.ndarray, b: np.ndarray) -> float:
     """Symmetric segment distance: the mean of a matched inside b and b matched inside a."""
     return .5 * (match(a, b)[0] + match(b, a)[0])
@@ -406,9 +423,13 @@ def spot(feats: Sequence[np.ndarray], positives: Sequence[int], negatives: Seque
     proto = dict(clip=top[k]["clip"], lo=top[k]["lo"], hi=top[k]["hi"])
     history = [dict(proto)]
     matches = {}
+    min_frames = max(int(round(min(params.core_seconds) * FPS)), 1)
     for _ in range(params.refine + 1):
         q = feats[proto["clip"]][proto["lo"]:proto["hi"] + 1]
-        matches = {c: match(q, feats[c]) for c in positives + negatives}
+        matches = {}
+        for c in positives + negatives:
+            d, lo, hi = match(q, feats[c])
+            matches[c] = (d, *widen(lo, hi, len(feats[c]), min_frames))
         if len(history) > params.refine:
             break
         ranked = sorted((c for c in positives), key=lambda c: (matches[c][0], c))
@@ -723,7 +744,7 @@ def bank_sha256(index: Mapping) -> str:
 
 __all__ = ["FPS", "CORE_SECONDS", "HOP", "MAX_POSITIVES", "MIN_EPISODES", "NEGATIVES", "REFINE", "PREFIX", "VIA", "BANK_VERSION",
            "GROUPS", "INSTRUMENT_RUNS", "lemma", "never_bankable", "caption_lemmas", "bankable", "at_rate", "dominant_side", "frame_features", "episode_stats", "normalise", "frame_costs",
-           "window_grid", "window_dtw_multi", "window_dtw", "match", "segment_distance", "pick_positives", "pick_negatives", "SpotParams",
+           "window_grid", "window_dtw_multi", "window_dtw", "match", "widen", "segment_distance", "pick_positives", "pick_negatives", "SpotParams",
            "window_scores", "medoid", "auc", "spot", "Span", "assign_joint", "check_disjoint", "tier_b_value", "Physical", "PHYSICAL",
            "finger_flexion", "physical_flags", "physical_check", "GATE", "fit_thresholds", "thresholds_sha256", "gate_word", "entry_of",
            "exemplar_window", "core_fraction", "bank_entry", "validate_entry", "draw_instance", "fill_table", "bank_sha256"]

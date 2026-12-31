@@ -514,3 +514,107 @@ def test_forbidden_lists_match_the_scripts():
     for m in (BB, X, SP):
         assert set(FORBIDDEN) <= set(m.FORBIDDEN_MODULES)
     assert B.TIER_A_SELECTOR == "sign-recognizer-v3d" and "sign-recognizer-v2" in B.INSTRUMENT_RUNS
+
+
+# ---- the S2b -> S3 plumbing end to end on synthetic states (spot, assign, thresholds, gate, leak check, build, v7 index) ---------------
+
+def synthetic_states(n_eps=6, per_ep=8, frames=72, seed=0):
+    """Episodes of random-motion clips; clips whose caption says "vote" carry one recurring 12-frame motif (body and hands)."""
+    from dataclasses import replace
+    from tests.test_generation_signing_space import signer_state
+    rng = np.random.default_rng(seed)
+    motif = signer_state(999, frames=12, amplitude=.6)
+    eps = [e for e in TRAIN_EPS][:n_eps]
+    out = []
+    for e in eps:
+        for k in range(per_ep):
+            st = signer_state(int(rng.integers(1e6)), frames=frames, amplitude=.6)
+            vote = k % 2 == 0
+            if vote:
+                at = int(rng.integers(0, frames - 12))
+                ch = {}
+                for name, c in st.channels.items():
+                    if c.valid.any() and name in motif.channels and motif.channels[name].values.shape[1:] == c.values.shape[1:]:
+                        v = c.values.copy()
+                        v[at:at + 12] = motif.channels[name].values
+                        ch[name] = replace(c, values=v)
+                    else:
+                        ch[name] = c
+                st = replace(st, channels=ch)
+            out.append(dict(episode=e, clip=f"{k + 1:07d}-{e}.mp4", state=st,
+                            caption="Vote." if vote else "The weather was calm."))
+    return out
+
+
+class FakeLandmarks:
+    def __init__(self, frames):
+        self.times = np.arange(frames) / 24.
+        self.pose_image = np.full((frames, 33, 2), .5)
+        self.pose_found = np.ones(frames, bool)
+
+
+def test_bank_pipeline_end_to_end_on_synthetic_states(tmp_path):
+    import dm_bank_build as BB
+    import dm_bank_spot as SP
+    import rc_dm_bank as DMB
+    from signtranslator.eval import content_words as CW
+    clips = synthetic_states()
+    store = S.BankStore(DirectoryStore(tmp_path))
+    rows = [S.ClipRow(c["clip"], c["episode"], 3., c["caption"], 0., 2.) for c in clips]
+    lem = SP.lemma_plan(rows, CW.load_lexicon(), pinned=None)
+    lem["clips"] = {k: dict(v, lemmas=v["lemmas"]) for k, v in lem["clips"].items()}
+    weeks = S.bank_dev_weeks({c["episode"] for c in clips})
+    by_ep = {}
+    for c in clips:
+        by_ep.setdefault(c["episode"], []).append(c)
+    states = {}
+    for ep, cs in by_ep.items():
+        items = [dict(item=c["clip"][:-4], clip=c["clip"], kind="clip", tracking=dict(dominant="Right"), state_key=f"k/{c['clip']}",
+                      state_sha256="0" * 64) for c in cs]
+        for it, c in zip(items, cs):
+            states[it["item"]] = c["state"]
+        payload, index = SP.episode_features(items, (lambda it: states[it["item"]], lambda it: FakeLandmarks(len(states[it["item"]].timestamps))),
+                                             "Right")
+        index.update(episode=ep, npz_sha256=hashlib.sha256(payload).hexdigest())
+        store.put(SP.features_key(ep, ".npz"), payload)
+        store.put(SP.features_key(ep, ".json"), S.json_bytes(index))
+    split = "bank-train"
+    assert "vote" in lem["bankable"][split]
+    SP.spot_shard(store, lem, split, 0, 1, workers=1, log=lambda *a, **k: None)
+    res = [json.loads(x) for x in store.get(f"{S.BANK_PREFIX}/s2/spot-{split}/000-of-001.jsonl").decode().splitlines()]
+    vote = next(r for r in res if r["lemma"] == "vote")
+    assert vote["status"] == "spotted" and vote["auc"] >= .8
+    with pytest.raises(SystemExit):
+        SP.spot_shard(store, lem, split, 0, 1, workers=1, null=5, log=lambda *a, **k: None)     # nulls are bank-dev's only
+    assigned, counts = SP.assign_clips(res, {})
+    assert all(a["episode"] in lem["clips"][a["clip"]]["episode"] for a in assigned)
+    th = dict(min_instances=3, min_episodes=3, min_auc=.8, consistency_max=1e9, physical=dict(B.PHYSICAL, min_tracked=0.,
+                                                                                               fs_share=2., ix_share=2.))
+    def flags(item):
+        st = B.at_rate(states[item])
+        return B.physical_flags(st, dominant="Right"), "Right"
+    gate = BB.gate_words(res, assigned, th, flags, weeks=weeks)
+    assert gate["vote"]["fails"] == []
+    caps = {c["clip"][:-4]: c["caption"] for c in clips}
+    leaked, lc = BB.leak_blocked(gate, caps.__getitem__, lambda c: [])
+    assert lc["blocked_instances"] == 0
+
+    def put_state(name, st):
+        key = f"{S.BANK_PREFIX}/s3/exemplars/{name}.npz"
+        p = tmp_path / "x.npz"
+        digest = st.save(p)
+        store.put(key, p.read_bytes())
+        p.unlink()
+        return key, digest
+    index = BB.build_index(leaked, lem["surface"], lambda item: B.at_rate(states[item]), put_state, dict(gate_sha256="g" * 64))
+    assert "dm:vote" in index["entries"] and index["table"]["vote"] == "vote"
+    raw = S.json_bytes(index)
+    idx = DMB.load_index(raw, hashlib.sha256(raw).hexdigest())
+    e = idx["entries"]["dm:vote"]
+    from signtranslator.pose.multichannel import MultichannelMotion
+    st = MultichannelMotion.load_bytes(store.get(e["state_key"])) if hasattr(MultichannelMotion, "load_bytes") else None
+    if st is None:
+        p = tmp_path / "y.npz"
+        p.write_bytes(store.get(e["state_key"]))
+        st = MultichannelMotion.load(p, expected_sha256=e["state_sha256"])
+    assert abs(len(st.timestamps) / B.FPS - e["seconds"]) < 1e-6

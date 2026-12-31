@@ -11,7 +11,8 @@ Truth: each annotated lexical sign's frames (``gloss_sequence[].frames``, the se
 frame (the CSV's "Start frame of the containing utterance"), at the native 29.97 fps, mapped to the 24 fps state. For every **accepted**
 instance (the spotter's acceptance rule) of a gloss in a positive utterance: **precision at IoU 0.5** (the span's IoU with some annotated
 occurrence of that gloss in that utterance is at least 0.5) and **centre containment** (the span's centre lies inside one). The same for
-every positive's best match (accepted or not) is reported beside it. Counts only are printed.
+every positive's best match (accepted or not), and the chance level (the accepted spans placed uniformly at random in their utterances),
+are reported beside it. Counts only are printed.
 
     python scripts/dm_bank_validate.py --store r2 --glosses 30 --workers 6 --cache-dir C --output-file reports/dm_bank_validation_asllrp.json
 """
@@ -156,8 +157,14 @@ def _spot(gloss: str) -> dict:
             tot["n"] += s["n"]; tot["iou50"] += s["iou50"]; tot["centre"] += s["centre"]
         return dict(tot)
     cores = [(hi - lo + 1) / B.FPS for i in r["accepted"] for _, lo, hi in [r["matches"][i]]]
+    rng = np.random.default_rng(int(hashlib.sha256(f"{SALT}|chance|{gloss}".encode()).hexdigest()[:8], 16))
+    chance = []                                  # the same spans placed uniformly at random in their utterances: the chance level
+    for i, (g, a, b) in acc:
+        T = len(feats[i]) / B.FPS
+        start = rng.uniform(0, max(T - (b - a), 0.))
+        chance.append((i, (g, start, start + (b - a))))
     return dict(gloss=gloss, status="spotted", positives=len(P), negatives=len(N), auc=r["auc"], consistency=r["consistency"],
-                accepted=agg(acc), best=agg(best), core_seconds=float(np.median(cores)) if cores else None,
+                accepted=agg(acc), best=agg(best), chance=agg(chance), core_seconds=float(np.median(cores)) if cores else None,
                 seconds=round(time.monotonic() - t, 1))
 
 
@@ -222,14 +229,15 @@ def main(argv=None) -> int:
     aucs = [r["auc"] for r in ok if r["auc"] is not None]
     summary = dict(kind="dm-news-bank-s2c-asllrp", partitions=list(READ_PARTITIONS), never_read=list(NEVER_SIGNERS),
                    utterances=len(utts), collections=len({u["episode"] for u in utts}), glosses=len(glosses), spotted=len(ok),
-                   accepted=total("accepted"), best_match=total("best"),
+                   accepted=total("accepted"), best_match=total("best"), chance_same_spans=total("chance"),
                    auc=dict(median=round(float(np.median(aucs)), 4) if aucs else None,
                             pass_rate_0_8=round(float(np.mean([x >= .8 for x in aucs])), 4) if aucs else None),
                    core_seconds_median=round(float(np.median([r["core_seconds"] for r in ok if r["core_seconds"]])), 3) if ok else None,
                    params=B.SpotParams().to_dict(), inputs=dict(manifest=ASLLRP_MANIFEST[1], csv=ASLLRP_CSV[1]),
-                   per_gloss=[{k: r[k] for k in ("gloss", "positives", "negatives", "auc", "consistency", "accepted", "best", "core_seconds")}
+                   per_gloss=[{k: r[k] for k in ("gloss", "positives", "negatives", "auc", "consistency", "accepted", "best", "chance", "core_seconds", "seconds")}
                               for r in ok])
-    print(json.dumps({k: summary[k] for k in ("utterances", "glosses", "spotted", "accepted", "best_match", "auc", "core_seconds_median")}),
+    print(json.dumps({k: summary[k] for k in ("utterances", "glosses", "spotted", "accepted", "best_match", "chance_same_spans", "auc",
+                                              "core_seconds_median")}),
           flush=True)
     if a.output_file:
         Path(a.output_file).write_text(json.dumps(summary, indent=1) + "\n")
