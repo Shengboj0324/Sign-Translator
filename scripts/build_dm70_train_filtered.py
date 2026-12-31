@@ -24,9 +24,17 @@ day; the rule excludes every evaluation ISO week, and the build checks that this
 and that every kept day is before ``dailymoth.KEPT_DAYS_BEFORE``.
 
 The frozen evaluation set (``data/dailymoth_eval_episodes.json``) must equal the episodes of the archive's own val/test manifests, or the
-run stops. Nothing is unpacked to disk; member names are checked (no absolute paths, no ``..``, no duplicates).
+run stops. Member names are checked (no absolute paths, no ``..``, no duplicates); members are never unpacked to disk.
 
-    python scripts/build_dm70_train_filtered.py --store r2
+**Archives are downloaded, verified, then opened** (first run, 2026-12-31: the R2 stream of ``unblurred_clips.tar.gz`` ended early
+mid-archive and tarfile raised "unexpected end of data" after 1,044 clips; the stored object is intact). ``fetch_archive`` copies
+each archive to ``--workdir`` with ranged GETs, resuming from the bytes already on disk after a dropped or short read (up to
+``DOWNLOAD_ATTEMPTS`` tries), and checks the size and SHA-256 against the pinned mirror ``MANIFEST.json`` before tarfile opens it; a
+mismatch deletes the copy and stops before any write. A verified copy left by an earlier run is reused. Each archive is deleted
+after its pass unless ``--keep-archives`` (disk: 5.2 GB, then 23.8 GB; the free space is checked first). A rerun resumes:
+``write_once`` re-reads every clip already in the prefix and requires it byte-identical to the verified archive member.
+
+    python scripts/build_dm70_train_filtered.py --store r2 --workdir /workspace/dm70-filter-work
 """
 from __future__ import annotations
 
@@ -34,7 +42,9 @@ import argparse
 import hashlib
 import io
 import json
+import os
 from pathlib import Path, PurePosixPath
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -57,6 +67,9 @@ EXPECTED_CAPTION_DROPS = dict(clips=2, srt_rows=2)
 #: what is written after the caption drops
 EXPECTED_WRITTEN = dict(clips=20390, hours=35.44, srt_rows=20390)
 VIDEO_SUFFIXES = (".mp4", ".mov", ".mkv", ".webm")
+DOWNLOAD_ATTEMPTS = 8                  # dropped or short reads tolerated per archive (each resumes from the bytes on disk)
+DOWNLOAD_CHUNK = 8 * 2 ** 20
+FREE_MARGIN = 2 ** 30                  # free disk required beyond the bytes still to download
 LICENCE = """DailyMoth-70h (Meta FAIR, SSVP-SLT; Rust et al., ACL 2024, arXiv 2402.09611). Licence: CC BY-NC 4.0
 https://creativecommons.org/licenses/by-nc/4.0/legalcode - "DailyMoth-70h is released under a CC-BY-NC 4.0 license."
 (github.com/facebookresearch/ssvp_slt). Attribution is required in any publication; changes: subset only (bytes unmodified).
@@ -65,10 +78,89 @@ This prefix holds only train-split clips and raw videos of episodes, and broadca
 """
 
 
-def open_object(store, key: str):
+def read_range(store, key: str, start: int):
+    """A readable body of ``key`` from byte ``start`` to the end (R2: a ranged GET; a directory store: a seek)."""
     if getattr(store, "s3", None) is not None and hasattr(store, "bucket"):
-        return store.s3.get_object(Bucket=store.bucket, Key=key)["Body"]
-    return (Path(store.root) / key).open("rb")
+        return store.s3.get_object(Bucket=store.bucket, Key=key, Range=f"bytes={start}-")["Body"]
+    f = (Path(store.root) / key).open("rb")
+    f.seek(start)
+    return f
+
+
+class IncompleteDownload(IOError):
+    """A body that ended before the archive's size (no error raised by the transport)."""
+
+
+def transient_errors() -> tuple:
+    from signtranslator.data.text_motion_dataset import _stream_errors
+    return (*_stream_errors(), IncompleteDownload, ConnectionError, TimeoutError)
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with Path(path).open("rb") as f:
+        while chunk := f.read(DOWNLOAD_CHUNK):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def fetch_archive(store, name: str, archives: dict, workdir: Path, log=print, opener=read_range, attempts: int = DOWNLOAD_ATTEMPTS,
+                  sleep=time.sleep) -> Path:
+    """The archive on local disk, its size and SHA-256 equal to the pinned mirror MANIFEST's. Downloads by ranged GETs into
+    ``<name>.part``, resuming from its length after a dropped or short read; verifies before renaming. Never returns an unverified
+    file: a size or SHA-256 mismatch deletes the copy and stops."""
+    want, key = archives[name], f"{MIRROR}/{name}"
+    size = want["bytes"]
+    if size is None:
+        raise SystemExit(f"ALERT the mirror MANIFEST.json lists no size for {name}")
+    workdir = Path(workdir)
+    workdir.mkdir(parents=True, exist_ok=True)
+    final, part = workdir / name, workdir / f"{name}.part"
+    if final.exists():
+        if final.stat().st_size == size and sha256_file(final) == want["sha256"]:
+            log(f"{name}: verified local copy reused", flush=True)
+            return final
+        final.unlink()                                             # never used unverified
+    if part.exists() and part.stat().st_size > size:
+        part.unlink()                                              # a leftover longer than the archive cannot be a prefix of it
+    have = part.stat().st_size if part.exists() else 0
+    if shutil.disk_usage(workdir).free < size - have + FREE_MARGIN:
+        raise SystemExit(f"ALERT {workdir}: not enough free disk for {name} ({size - have} B still to download)")
+    failures, errors, started = 0, transient_errors(), time.monotonic()
+    while True:
+        have = part.stat().st_size if part.exists() else 0
+        if have >= size:
+            break
+        try:
+            body = opener(store, key, have)
+            try:
+                with part.open("ab") as out:
+                    while chunk := body.read(DOWNLOAD_CHUNK):
+                        if have + len(chunk) > size:               # not transient: the object is not the pinned archive
+                            part.unlink()
+                            raise SystemExit(f"ALERT {name}: the stored object is longer than the mirror MANIFEST's {size} B "
+                                             "(SHA-256 cannot match); the copy was deleted, nothing was written from it")
+                        out.write(chunk)
+                        have += len(chunk)
+            finally:
+                getattr(body, "close", lambda: None)()
+            if part.stat().st_size < size:
+                raise IncompleteDownload(f"body ended at {part.stat().st_size} of {size} B")
+        except errors as e:
+            failures += 1
+            got = part.stat().st_size if part.exists() else 0
+            if failures >= attempts:
+                raise SystemExit(f"ALERT {name}: download failed {failures} times (last: {type(e).__name__} at {got} of {size} B)")
+            log(f"{name}: {type(e).__name__} at {got} of {size} B; resuming (try {failures + 1} of {attempts})", flush=True)
+            sleep(min(60, 2 ** failures))
+    got = sha256_file(part)
+    if part.stat().st_size != size or got != want["sha256"]:
+        part.unlink()
+        raise SystemExit(f"ALERT {name}: downloaded {size} B with SHA-256 {got}, not the mirror MANIFEST's {want['sha256']}; "
+                         "the copy was deleted, nothing was written from it")
+    part.rename(final)
+    log(f"{name}: {size} B downloaded and verified ({failures} resumed reads, {time.monotonic() - started:.0f} s)", flush=True)
+    return final
 
 
 class HashingReader:
@@ -235,8 +327,13 @@ def code_identity() -> dict:
                 code_sha256={f: hashlib.sha256((ROOT / f).read_bytes()).hexdigest() for f in files if (ROOT / f).exists()})
 
 
+def default_workdir() -> Path:
+    return Path(os.environ.get("DM70_WORKDIR") or ROOT.parent / "dm70-filter-work")
+
+
 def run(store, log=print, expected: dict | None = None, expected_raw: int | None = EXPECTED_RAW_KEPT, drops: bytes | None = None,
-        drops_sha256: str | None = None, expected_drops: dict | None = None, expected_written: dict | None = None) -> int:
+        drops_sha256: str | None = None, expected_drops: dict | None = None, expected_written: dict | None = None,
+        workdir: Path | None = None, keep_archives: bool = False, opener=read_range, sleep=time.sleep) -> int:
     if store.exists(f"{OUT}/MANIFEST.json"):
         log(f"{OUT}/MANIFEST.json exists: nothing to do")
         return 0
@@ -264,9 +361,11 @@ def run(store, log=print, expected: dict | None = None, expected_raw: int | None
     if sorted(train_names) != sorted(allowed):
         raise SystemExit("ALERT train_allowed.tsv rows are not exactly the allowed clips")
     D.assert_names_training_safe(train_names)                       # runtime post-check of the rows (review N4)
+    workdir = default_workdir() if workdir is None else Path(workdir)
     objects, seen = [], set()
+    clips_path = fetch_archive(store, "unblurred_clips.tar.gz", archives, workdir, log, opener=opener, sleep=sleep)
     started = time.monotonic()
-    with open_object(store, f"{MIRROR}/unblurred_clips.tar.gz") as f:
+    with clips_path.open("rb") as f:
         h = HashingReader(f)
         with tarfile.open(fileobj=h, mode="r|gz") as t:
             for m in t:
@@ -282,13 +381,16 @@ def run(store, log=print, expected: dict | None = None, expected_raw: int | None
                 objects.append(write_once(store, f"{OUT}/clips/{name}", t.extractfile(m).read()))
                 if len(objects) % 2000 == 0:
                     log(f"{len(objects)} clips written, {time.monotonic() - started:.0f} s", flush=True)
-        check_stream("unblurred_clips.tar.gz", h, archives)
+        check_stream("unblurred_clips.tar.gz", h, archives)        # second check: the bytes tarfile read are the verified ones
+    if not keep_archives:
+        clips_path.unlink()
     stored_clips = {PurePosixPath(o["key"]).name for o in objects}
     if stored_clips != allowed:
         log(f"ALERT {len(allowed - stored_clips)} allowed clips missing from the archive; MANIFEST.json not written", flush=True)
         return 1
     raw_objects, refused, seen_eps = [], 0, set()
-    with open_object(store, f"{MIRROR}/raw_videos.tar.gz") as f:
+    raw_path = fetch_archive(store, "raw_videos.tar.gz", archives, workdir, log, opener=opener, sleep=sleep)
+    with raw_path.open("rb") as f:
         h = HashingReader(f)
         with tarfile.open(fileobj=h, mode="r|gz") as t:
             for m in t:
@@ -307,6 +409,8 @@ def run(store, log=print, expected: dict | None = None, expected_raw: int | None
                 D.assert_training_safe([name])
                 raw_objects.append(write_once(store, f"{OUT}/raw_videos/{name}", t.extractfile(m).read()))
         check_stream("raw_videos.tar.gz", h, archives)
+    if not keep_archives:
+        raw_path.unlink()
     if expected_raw is not None and len(raw_objects) != expected_raw:
         log(f"ALERT {len(raw_objects)} raw videos kept, expected {expected_raw}; MANIFEST.json not written", flush=True)
         return 1
@@ -367,12 +471,15 @@ def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--store", default="r2")
     p.add_argument("--dry-run", action="store_true", help="metadata only: check every input and print the counts; write nothing")
+    p.add_argument("--workdir", type=Path, default=None, help="local disk for the verified archive copies (default $DM70_WORKDIR or "
+                                                               "../dm70-filter-work; needs 23.8 GB + 1 GB free)")
+    p.add_argument("--keep-archives", action="store_true", help="keep the verified archive copies after their pass")
     a = p.parse_args(argv)
     from train_text_to_motion import make_store
     if a.dry_run:
         dry_run(make_store(a.store))
         return 0
-    return run(make_store(a.store))
+    return run(make_store(a.store), workdir=a.workdir, keep_archives=a.keep_archives)
 
 
 if __name__ == "__main__":

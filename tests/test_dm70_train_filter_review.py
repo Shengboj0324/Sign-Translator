@@ -118,6 +118,7 @@ class Mirror:
         monkeypatch.setattr(D, "KEPT_DAYS_BEFORE", KEPT_DAYS_BEFORE)
         self.freeze_mirror_manifest = False
         self.extra_manifest_members: dict = {}
+        self.workdir = tmp_path.parent / f"{tmp_path.name}-work"          # local archive copies (outside the store)
         self.train, self.val, self.test = dict(TRAIN), dict(VAL), dict(TEST)
         self.clips = {clip_member(c): clip_bytes(c) for c in (*self.train, *self.val, *self.test)}
         self.raws = {f"dailymoth-70h/raw_videos/{e}.mp4": raw_bytes(e) for e in ALL_EPS}
@@ -178,6 +179,7 @@ class Mirror:
             self.store.put(D.CAPTION_DROPS_KEY, body)
             self.mp.setattr(D, "CAPTION_DROPS_SHA256", sha(body))      # what the commit pins for the real list
         assert "secret_file" not in inspect.signature(self.B.run).parameters      # the pod build never takes the secret
+        args.update(workdir=self.workdir, sleep=lambda s: None)
         args.update(kw)
         return self.B.run(self.store, **args)
 
@@ -636,7 +638,7 @@ def test_the_pod_build_reads_no_evaluation_text_and_no_secret(mirror, monkeypatc
     real_open = Path.open
 
     def spy_open(self, *a, **k):
-        if str(self).startswith(str(mirror.root)):                       # store reads (the repository's code files are not data)
+        if str(self).startswith(str(mirror.root) + "/"):                 # store reads (code files and the local copies are not)
             reads.append(str(self))
         return real_open(self, *a, **k)
     monkeypatch.setattr(Path, "open", spy_open)
@@ -720,3 +722,159 @@ def test_no_tracked_data_file_is_a_caption_drop_list():
         pytest.skip("no git checkout")
     offenders = [f for f in files if (ROOT / f).is_file() and b"dm70-train-caption-drops" in (ROOT / f).read_bytes()]
     assert offenders == []
+
+
+# ---- archives are downloaded with ranged resume and verified before they are opened (first run, 2026-12-31) --------------------
+
+class Short:
+    """A body that ends silently after ``n`` bytes (what the pod saw: tarfile "unexpected end of data"), or raises ``exc`` there."""
+
+    def __init__(self, inner, n: int, exc: Exception | None = None, flip: bool = False) -> None:
+        self.inner, self.left, self.exc, self.flip = inner, n, exc, flip
+
+    def read(self, k: int = -1) -> bytes:
+        if self.left <= 0:
+            if self.exc:
+                raise self.exc
+            return b""
+        b = self.inner.read(min(k if k > 0 else self.left, self.left))
+        self.left -= len(b)
+        if self.flip and b:
+            b = bytes([b[0] ^ 1]) + b[1:]
+            self.flip = False
+        return b
+
+    def close(self) -> None:
+        self.inner.close()
+
+
+def flaky(plan: list):
+    """An opener: the i-th call of each archive follows ``plan[i]`` (None: a full body), and records (archive, start)."""
+    calls = []
+
+    def opener(store, key, start):
+        import build_dm70_train_filtered as B
+        n = sum(1 for k, _ in calls if k == key)
+        calls.append((key, start))
+        body = B.read_range(store, key, start)
+        step = plan[n] if n < len(plan) else None
+        return body if step is None else Short(body, **step)
+    opener.calls = calls
+    return opener
+
+
+def clean_outputs(mirror) -> dict:
+    return {k: mirror.store.get(k) for k in mirror.out() if not k.endswith("MANIFEST.json")}
+
+
+def test_a_dropped_read_resumes_by_range_and_the_build_completes(mirror):
+    """The pod's failure: the R2 body ended early mid-archive. Now the download resumes from the bytes on disk (ranged GET), the
+    copy is verified, and the build writes exactly what an undisturbed build writes."""
+    mirror.write()
+    clips_key = f"{mirror.B.MIRROR}/unblurred_clips.tar.gz"
+    size = min(len(mirror.store.get(f"{mirror.B.MIRROR}/{a}")) for a in ("unblurred_clips.tar.gz", "raw_videos.tar.gz"))
+    a, b = size // 3, size // 4
+    lines = []
+    opener = flaky([dict(n=a), dict(n=b, exc=ConnectionError("reset")), None])
+    assert mirror.run(opener=opener, log=lambda *x, **k: lines.append(x[0])) == 0
+    starts = [s for k, s in opener.calls if k == clips_key]
+    assert starts == [0, a, a + b]                                     # resumed where the copy ended, never from 0 again
+    assert sum("resuming" in line for line in lines) == 4              # two per archive
+    first = clean_outputs(mirror)
+    (mirror.root / mirror.B.OUT / "MANIFEST.json").unlink()
+    assert mirror.run() == 0 and clean_outputs(mirror) == first      # an undisturbed rerun: the same objects
+    assert not list(mirror.workdir.iterdir())                          # copies deleted after their pass
+
+
+def test_a_persistent_failure_stops_before_any_write_and_keeps_the_partial_copy(mirror):
+    mirror.write()
+    opener = flaky([dict(n=3)] * 50)
+    with pytest.raises(SystemExit, match="download failed"):
+        mirror.run(opener=opener)
+    assert mirror.out() == []                                          # the clips archive is fetched before any write
+    part = mirror.workdir / "unblurred_clips.tar.gz.part"
+    assert part.stat().st_size == 3 * mirror.B.DOWNLOAD_ATTEMPTS
+    assert mirror.run() == 0                                           # the next run resumes from the partial copy
+    assert not part.exists()
+
+
+def test_a_corrupted_resumed_range_is_deleted_and_nothing_is_written(mirror):
+    mirror.write()
+    with pytest.raises(SystemExit, match="SHA-256"):
+        mirror.run(opener=flaky([dict(n=40), dict(n=10 ** 9, flip=True)]))
+    assert mirror.out() == [] and not list(mirror.workdir.glob("unblurred_clips*"))
+
+
+def test_a_longer_object_is_refused_without_looping(mirror):
+    mirror.write()
+    key = f"{mirror.B.MIRROR}/unblurred_clips.tar.gz"
+    pin = mirror.B.MIRROR_MANIFEST
+    doc = json.loads(mirror.store.get(pin[0]))
+    for o in doc["objects"]:
+        if o["key"] == key:
+            o["bytes"] -= 1
+    body = json.dumps(doc).encode()
+    mirror.store.put(pin[0], body)
+    mirror.mp.setattr(mirror.B, "MIRROR_MANIFEST", (pin[0], sha(body)))
+    mirror.freeze_mirror_manifest = True
+    with pytest.raises(SystemExit, match="longer than"):
+        mirror.run()
+    assert mirror.out() == [] and not list(mirror.workdir.glob("unblurred_clips*"))
+
+
+def test_a_verified_local_copy_is_reused_and_a_bad_one_is_replaced(mirror):
+    mirror.write()
+    assert mirror.run(keep_archives=True) == 0
+    assert sorted(p.name for p in mirror.workdir.iterdir()) == ["raw_videos.tar.gz", "unblurred_clips.tar.gz"]
+    (mirror.root / mirror.B.OUT / "MANIFEST.json").unlink()
+
+    def never(store, key, start):
+        raise AssertionError("a verified local copy must be reused")
+    assert mirror.run(keep_archives=True, opener=never) == 0
+    (mirror.root / mirror.B.OUT / "MANIFEST.json").unlink()
+    copy = mirror.workdir / "unblurred_clips.tar.gz"
+    data = copy.read_bytes()
+    copy.write_bytes(data[:-1] + bytes([data[-1] ^ 1]))               # same size, other bytes
+    opener = flaky([])
+    assert mirror.run(opener=opener) == 0
+    assert [k for k, _ in opener.calls] == [f"{mirror.B.MIRROR}/unblurred_clips.tar.gz"]   # only the bad copy was fetched again
+
+
+def test_too_little_disk_stops_before_the_download(mirror, monkeypatch):
+    import collections
+    import shutil
+    mirror.write()
+    monkeypatch.setattr(shutil, "disk_usage", lambda p: collections.namedtuple("u", "total used free")(1, 1, 10))
+    with pytest.raises(SystemExit, match="not enough free disk"):
+        mirror.run()
+    assert mirror.out() == []
+
+
+def test_a_rerun_after_a_partial_build_rereads_every_written_clip(mirror, monkeypatch):
+    """The prefix already holds clips from an interrupted run: the rerun compares each one byte for byte with its verified archive
+    member (write-once) before going on, and a clip stored with other bytes stops it."""
+    mirror.write()
+    real, calls = mirror.B.write_once, []
+
+    def dies_after_two(store, key, payload):
+        calls.append(key)
+        if len(calls) > 2:
+            raise ConnectionError("pod lost")
+        return real(store, key, payload)
+    monkeypatch.setattr(mirror.B, "write_once", dies_after_two)
+    with pytest.raises(ConnectionError):
+        mirror.run()
+    monkeypatch.setattr(mirror.B, "write_once", real)
+    before = sorted(mirror.out())
+    assert len(before) == 2 and not mirror.store.exists(f"{mirror.B.OUT}/MANIFEST.json")
+    reads = []
+    real_get = type(mirror.store).get
+    monkeypatch.setattr(type(mirror.store), "get", lambda self, key: (reads.append(key), real_get(self, key))[1])
+    assert mirror.run() == 0
+    assert all(k in reads for k in before)                             # each pre-written clip was read back and compared
+    monkeypatch.setattr(type(mirror.store), "get", real_get)
+    (mirror.root / mirror.B.OUT / "MANIFEST.json").unlink()
+    mirror.store.put(before[0], b"OK|other bytes")
+    with pytest.raises(SystemExit, match="write-once"):
+        mirror.run()
+    assert not mirror.store.exists(f"{mirror.B.OUT}/MANIFEST.json")

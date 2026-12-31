@@ -444,8 +444,8 @@ def mirror(tmp_path, monkeypatch):
     monkeypatch.setattr(D, "WEEK_EXCLUDED_EPISODES", ())
     monkeypatch.setattr(D, "KEPT_DAYS_BEFORE", (2022, 7, 2))
     import json
-    body = json.dumps(dict(objects=[dict(key=f"{B.MIRROR}/{a}", sha256=hashlib.sha256(store.get(f"{B.MIRROR}/{a}")).hexdigest())
-                                    for a in B.ARCHIVES])).encode()
+    body = json.dumps(dict(objects=[dict(key=f"{B.MIRROR}/{a}", sha256=hashlib.sha256(store.get(f"{B.MIRROR}/{a}")).hexdigest(),
+                                         bytes=len(store.get(f"{B.MIRROR}/{a}"))) for a in B.ARCHIVES])).encode()
     store.put(B.MIRROR_MANIFEST[0], body)
     monkeypatch.setattr(B, "MIRROR_MANIFEST", (B.MIRROR_MANIFEST[0], hashlib.sha256(body).hexdigest()))
     # an empty caption drop list for these captions (the local step's format; tests/test_dm70_train_filter_review.py runs that step)
@@ -460,6 +460,7 @@ def mirror(tmp_path, monkeypatch):
                                          train_rows_sha256=B.ids_sha256(r.split("\t")[0] for r in rows["train_rows"]),
                                          srt_rows_sha256=B.ids_sha256(B.srt_id(r) for r in rows["srt_rows"])))).encode()
     kw = dict(drops=drops, drops_sha256=hashlib.sha256(drops).hexdigest(), expected_drops=dict(clips=0, srt_rows=0),
+              workdir=tmp_path.parent / f"{tmp_path.name}-work",
               expected_written=dict(clips=3, hours=round(11 / 3600, 2), srt_rows=3))
     return B, store, kw
 

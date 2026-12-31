@@ -28,7 +28,8 @@ of the deleted branches may stay reachable by SHA on GitHub until it collects th
   - Rechecking the rows to be written gives 0 hits over 40,780 captions.
 - **D1 decided: ISO-week exclusion.** The build declares and checks the exclusion: `WEEK_EXCLUDED_EPISODES = ("2022.1.31",)`, 99 clips,
   0.15 h. This is a date rule, unrelated to any caption. Kept days must fall before 2022-01-31; the latest is 2022-01-28.
-- **N1–N6 and N8 fixed. N7 (cheap restart) is not done.**
+- **N1–N6 and N8 fixed. N7 partly done** after the first run's failure (§9): archives are downloaded with ranged resume and verified
+  before they are opened. A rerun still re-reads every stored clip to compare bytes.
 - **New expected counts:**
 
   | Count | Value |
@@ -360,4 +361,58 @@ The 8 survivors are redundant second checks or equivalent mutants. Each one's pa
 | R3 | The raw videos of the episodes that hold the 2 dropped captions are still written whole, so the signing of those 2 spans is in the raw bytes. Their text is not: both SRT rows are dropped. | Segmenters must cut only spans listed in `srt_allowed.tsv` (record this in `MANIFEST.json`'s note). Or drop those 2 raw videos as well (counts re-pinned). |
 | R4 | `MANIFEST.json`'s `caption_check.counts_by_reason` copies reason keys that name the public set of the forward hit. It lives on private R2 and is counts only, but pod logs or later reports may quote it. | Record totals only (`dropped`), or reasons without set names. |
 | R5 | N7 is unchanged: a restart re-downloads every stored object (about 12.7 GB). | As in §4. |
+
+## 9. First run (2026-12-31): a dropped R2 read, not a truncated archive
+
+**What happened.**
+- The build ran on a CPU pod from `f1362a5`, from 00:04 to 00:35 UTC.
+- It stopped in the clips pass with `tarfile.ReadError: unexpected end of data`, before its first progress line.
+- At that point **1,044** clips were in `dailymoth-train-filtered/clips/`, with no `MANIFEST.json`.
+
+**The archive is intact.** Checked from the Mac on 2026-12-31 (counts and offsets only):
+
+| Check | Result |
+|---|---|
+| stored size of `unblurred_clips.tar.gz` | 5,198,903,564 B, equal to the mirror `MANIFEST.json` and to the publisher's size |
+| full re-read from R2: SHA-256 | equal to the mirror `MANIFEST.json` |
+| full re-read from R2: MD5 | equal to the publisher's published MD5 |
+| tar walked to the end with the build's reader (`r|gz`) | no error; 48,386 regular members, equal to `manifest.tsv`'s rows |
+| allowed clips present | all 20,390 |
+| the 1,044 written clips vs their archive members | all 1,044 byte-identical |
+| where the pod stopped | at the 1,045th allowed clip: regular member 2,251, about 244 MB into the archive (4.7%); that member read fine in the re-read |
+
+**Verdict.** The R2 response body ended early, silently and part-way through, so tarfile saw the end of its data. This is a
+transient transport failure. Nothing is truncated at the source, so no clip is unavailable and no refetch from the publisher is
+needed.
+
+**Fix** (`fetch_archive`):
+- Each archive is copied to `--workdir` by ranged GETs.
+- After a dropped, short or failed read, the copy resumes from the bytes already on disk, up to `DOWNLOAD_ATTEMPTS` = 8 tries
+  with backoff.
+- Size and SHA-256 are checked against the pinned mirror `MANIFEST.json` **before** tarfile opens the copy. A mismatch, or a body
+  longer than the pinned size, deletes the copy and stops before any write.
+- A verified copy from an earlier run is reused.
+- Each copy is deleted after its pass unless `--keep-archives` is given. The free disk is checked first: 5.2 GB, then 23.8 GB,
+  plus 1 GB.
+- The tar-side SHA-256 check stays as a second check.
+
+**Rerun.**
+- The 1,044 clips already written stay where they are.
+- `write_once` re-reads each one and requires it to be byte-identical to its verified archive member; the check above shows they
+  are.
+- **Launch with** `--workdir` on a disk with at least 25 GB free (for example the pod volume).
+
+**Tests** (synthetic): `test_a_dropped_read_resumes_by_range_and_the_build_completes` covers the pod's silent early end, plus a
+reset. It checks that the resume offsets are the bytes already held, never 0. Further tests cover:
+- a persistent failure: stops before any write and keeps the partial copy for the next run;
+- a corrupted resumed range: copy deleted, nothing written;
+- an object longer than its pin: refused, no loop;
+- a verified copy reused, and a bad copy replaced;
+- too little disk;
+- a rerun after a partial build: every pre-written clip is read back, and one with other bytes stops the build.
+
+**Mutants** (`tests/mutants_dm70_train_filter.py`; M76–M83 are new): 68 of 78 are killed. All of the download mutants M76–M83 are
+killed. The 10 survivors:
+- the 8 redundant or equivalent ones named above;
+- M39 and M40, the tar-side SHA-256 checks, now a second line behind the download check. M83 removes all three and is killed.
 

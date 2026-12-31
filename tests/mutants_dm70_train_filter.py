@@ -131,10 +131,20 @@ MUTANTS = [
      "            why = index.match(t) if t else None", "            why = index.match(t) if t else None\n            why = None if why == 'containment' else why"),
     ("M70 drop list may be written inside the repository", "scripts/dm70_train_caption_drops.py",
      "    if ROOT.resolve() == path or ROOT.resolve() in path.parents:", "    if False:"),
+    ("M76 download: SHA-256 of the copy not checked", BUILD, "    if part.stat().st_size != size or got != want[\"sha256\"]:",
+     "    if False:"),
+    ("M77 download: resume restarts from byte 0", BUILD, "            body = opener(store, key, have)", "            body = opener(store, key, 0)"),
+    ("M78 download: a short body is not noticed", BUILD, "            if part.stat().st_size < size:", "            if False:"),
+    ("M79 download: an unverified local copy is reused", BUILD,
+     "        if final.stat().st_size == size and sha256_file(final) == want[\"sha256\"]:", "        if True:"),
+    ("M80 download: no retry limit", BUILD, "            if failures >= attempts:", "            if False:"),
+    ("M81 download: free-disk check removed", BUILD, "    if shutil.disk_usage(workdir).free < size - have + FREE_MARGIN:", "    if False:"),
+    ("M82 download: overlong body not refused", BUILD, "                        if have + len(chunk) > size:", "                        if False:"),
+    ("M83 M76 + M39 + M40 (no SHA-256 check of the archives at all)", BUILD, None, None),
     ("M66 M09 + M47 (both raw-video completeness checks removed)", BUILD, None, None),
     ("M67 M37 + M38 + M10 (train rows unfiltered, both row checks removed)", BUILD, None, None),
 ]
-COMBOS = {"M04": ["M02", "M03"], "M06": ["M05"], "M19": ["M17", "M18"], "M66": ["M09", "M47"], "M67": ["M37", "M38", "M10"]}
+COMBOS = {"M04": ["M02", "M03"], "M06": ["M05"], "M19": ["M17", "M18"], "M66": ["M09", "M47"], "M83": ["M76", "M39", "M40"], "M67": ["M37", "M38", "M10"]}
 EXTRA = {"M04": [(BUILD, "    D.assert_training_safe(sorted(allowed))\n", "")],
          "M06": [(BUILD, "                D.assert_training_safe([name])\n                raw_objects.append", "                raw_objects.append")]}
 
