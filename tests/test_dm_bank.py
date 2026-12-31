@@ -111,7 +111,7 @@ def test_pair_rows_matches_clips_to_their_srt_rows_and_fails_closed():
     bad = next(r for r in out if r.clip.startswith("0000003"))
     assert S.raw_window(bad) is None                                 # a reversed SRT span: the small clip is the fallback
     off = S.ClipRow(first.clip, first.episode, 9.0, first.caption, 1.0, 4.0)
-    assert S.raw_window(off) is None                                 # disagrees with the stored clip's length
+    assert S.raw_window(off) == (0., 9.)                             # a longer stored clip widens the window (review N1)
     swapped = s.decode().splitlines()
     swapped[1], swapped[2] = swapped[2], swapped[1]
     with pytest.raises(ValueError):
@@ -618,3 +618,193 @@ def test_bank_pipeline_end_to_end_on_synthetic_states(tmp_path):
         p.write_bytes(store.get(e["state_key"]))
         st = MultichannelMotion.load(p, expected_sha256=e["state_sha256"])
     assert abs(len(st.timestamps) / B.FPS - e["seconds"]) < 1e-6
+
+
+# ---- S1 guards (review N1, N4, N5, N9) ------------------------------------------------------------------------------------------
+
+def fake_prefix(tmp_path, clips=(("0000001", TRAIN_EPS[0]), ("0000002", TRAIN_EPS[0]), ("0000003", TRAIN_EPS[1]))):
+    """A filtered prefix in a directory store: clips, raw videos, both manifests and a MANIFEST.json listing every SHA-256."""
+    st = DirectoryStore(tmp_path)
+    objects, train, srt = [], [], ["video_name\tstart\tend\tcaption"]
+    for k, (idx, ep) in enumerate(clips):
+        name = f"{idx}-{ep}.mp4"
+        body = f"clip {name}".encode()
+        st.put(f"{D.FILTERED_PREFIX}clips/{name}", body)
+        objects.append(dict(key=f"{D.FILTERED_PREFIX}clips/{name}", bytes=len(body), sha256=hashlib.sha256(body).hexdigest()))
+        train.append(f"{name}\t3.0\tCaption {k}.")
+        srt.append(f"{ep}\t00:00:0{k + 1},000\t00:00:0{k + 3},000\tCaption {k}.")
+    for ep in sorted({e for _, e in clips}):
+        body = f"raw {ep}".encode()
+        st.put(f"{D.FILTERED_PREFIX}raw_videos/{ep}.mp4", body)
+        objects.append(dict(key=f"{D.FILTERED_PREFIX}raw_videos/{ep}.mp4", bytes=len(body), sha256=hashlib.sha256(body).hexdigest()))
+    mans = []
+    for key, text in ((S.TRAIN_TSV, "\n".join(train) + "\n"), (S.SRT_TSV, "\n".join(srt) + "\n")):
+        st.put(key, text.encode())
+        mans.append(dict(key=key, sha256=hashlib.sha256(text.encode()).hexdigest()))
+    st.put(S.MANIFEST_KEY, manifest(objects=objects, manifests=mans))
+    return st, dict(clips=len(clips), episodes=len({e for _, e in clips}), hours=0.)
+
+
+def test_open_source_checks_expected_counts_and_manifest_pins(tmp_path, monkeypatch):
+    st, counts = fake_prefix(tmp_path)
+    with pytest.raises(ValueError, match="not"):
+        S.open_source(st.get)                                             # 3 clips are not S0's 20,390
+    monkeypatch.setattr(S, "EXPECTED", counts)
+    src = S.open_source(st.get)
+    assert len(src.rows()) == 3
+    st.put(S.TRAIN_TSV + ".bak", b"")                                     # unrelated keys do not matter
+    p = tmp_path / S.TRAIN_TSV
+    p.write_bytes(p.read_bytes() + b"x")
+    with pytest.raises(ValueError, match="not the bytes"):
+        S.open_source(st.get)
+
+
+def test_source_get_checks_the_manifest_sha(tmp_path, monkeypatch):
+    st, counts = fake_prefix(tmp_path)
+    monkeypatch.setattr(S, "EXPECTED", counts)
+    src = S.open_source(st.get)
+    key = f"{D.FILTERED_PREFIX}clips/0000001-{TRAIN_EPS[0]}.mp4"
+    assert src.get(key) == b"clip 0000001-%s.mp4" % TRAIN_EPS[0].encode()
+    (tmp_path / key).write_bytes(b"tampered")
+    with pytest.raises(ValueError, match="differ"):
+        src.get(key)
+    with pytest.raises(PermissionError):
+        src.get(f"{D.FILTERED_PREFIX}clips/0000009-{TRAIN_EPS[0]}.mp4")    # not listed in MANIFEST.json
+
+
+def test_plan_sha_and_kind_are_checked(tmp_path):
+    import dm_bank_extract as X
+    bank = S.BankStore(DirectoryStore(tmp_path))
+    body = S.json_bytes(dict(kind=X.PLAN_KIND, episodes=[], items={}, raw_videos={}))
+    bank.put(X.PLAN_KEY, body)
+    assert X.load_plan(bank, hashlib.sha256(body).hexdigest())["kind"] == X.PLAN_KIND
+    with pytest.raises(SystemExit):
+        X.load_plan(bank, "0" * 64)
+
+
+def test_make_plan_uses_raw_cuts_and_falls_back_only_for_bad_spans(tmp_path, monkeypatch):
+    import dm_bank_extract as X
+    st, counts = fake_prefix(tmp_path)
+    monkeypatch.setattr(S, "EXPECTED", counts)
+    plan = X.make_plan(S.open_source(st.get))
+    kinds = {i["clip"]: i["kind"] for v in plan["items"].values() for i in v}
+    assert kinds == {f"0000001-{TRAIN_EPS[0]}.mp4": "raw", f"0000002-{TRAIN_EPS[0]}.mp4": "raw", f"0000003-{TRAIN_EPS[1]}.mp4": "raw"}
+    assert plan["counts"]["clip_fallback"] == 0 and plan["counts"]["frames_estimate"] > 0
+
+
+def test_raw_window_rule_review_n1():
+    ep = TRAIN_EPS[0]
+    row = lambda secs, a, b: S.ClipRow(f"0000001-{ep}.mp4", ep, secs, "x", a, b)   # noqa: E731
+    assert S.raw_window(row(2.9, 10., 14.)) == (9.5, 14.5)                 # a clip ~1.1 s shorter than span + 1 s: raw cut (was fallback)
+    assert S.raw_window(row(5.8, 10., 14.)) == (9.5, 14.5)                 # within a second longer: unchanged
+    assert S.raw_window(row(8.0, 10., 14.)) == (8.0, 16.0)                 # longer by > 1 s: widened to the clip's length
+    assert S.raw_window(row(8.0, 0.2, 4.2)) == (0., 8.)                    # widened at the video's start: shifted, length kept
+    assert S.raw_window(row(3.0, 14., 10.)) is None                        # reversed
+    assert S.raw_window(row(3.0, 10., 10.)) is None                        # empty
+    assert S.raw_window(row(3.0, 10., 31.)) is None                        # over 20 s
+    assert S.raw_window(S.ClipRow(f"0000001-{ep}.mp4", ep, 3., "x", None, None)) is None
+
+
+def test_smoke_verdict_thresholds():
+    import dm_bank_extract as X
+    good = dict(converted=30, refused=2, frames=6000, extract_seconds=500., hand_any=29., forearm_best=29.)
+    assert X.smoke_verdict(good) == []
+    assert X.smoke_verdict(dict(good, refused=10))                            # 75% converted
+    assert X.smoke_verdict(dict(good, hand_any=20.))
+    assert X.smoke_verdict(dict(good, forearm_best=20.))
+    assert X.smoke_verdict(dict(good, extract_seconds=1000.))                # 6 frames/s per worker
+    assert X.smoke_verdict(dict(good, converted=0, refused=0))
+
+
+def test_run_main_smoke_failure_stops_the_job(tmp_path, monkeypatch):
+    import argparse
+    import dm_bank_extract as X
+    bank = S.BankStore(DirectoryStore(tmp_path))
+    body = S.json_bytes(dict(kind=X.PLAN_KIND, episodes=[TRAIN_EPS[0]], items={TRAIN_EPS[0]: []}, raw_videos={}))
+    bank.put(X.PLAN_KEY, body)
+    monkeypatch.setattr(X, "open_store", lambda spec: bank)
+    monkeypatch.setattr(X, "load_extractor", lambda: dict(verify_models=lambda d: {}))
+
+    class Pool:
+        def __init__(self, max_workers):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def map(self, f, jobs):
+            return [dict(converted=1, refused=5, errors=0, resumed=0, re_solved=0, frames=100, extract_seconds=1., hand_any=.9,
+                         forearm_best=.9, raw=1) for _ in jobs]
+    monkeypatch.setattr(X, "ProcessPoolExecutor", Pool)
+    a = argparse.Namespace(store="x", plan_sha256=hashlib.sha256(body).hexdigest(), shard=0, shards=1, models_dir=".", workers=1,
+                           smoke_episodes=1, smoke_items=8)
+    with pytest.raises(SystemExit, match="smoke failed"):
+        X.run_main(a)
+    assert not bank.exists(f"{S.BANK_PREFIX}/s1/shards/000-of-001.json")
+
+
+def run_plan(ep):
+    return dict(items={ep: [dict(item=f"{ep}@0-1000", kind="raw", clip=f"0000001-{ep}.mp4", start=0., stop=1.),
+                            dict(item=f"{ep}@1000-2000", kind="raw", clip=f"0000002-{ep}.mp4", start=1., stop=2.),
+                            dict(item=f"{ep}@2000-3000", kind="raw", clip=f"0000003-{ep}.mp4", start=2., stop=3.)]},
+                raw_videos={ep: dict(key=f"{D.FILTERED_PREFIX}raw_videos/{ep}.mp4", sha256=hashlib.sha256(b"raw").hexdigest())})
+
+
+def fake_report(item):
+    return dict(item=item["item"], kind="raw", clip=item["clip"], status="converted",
+                tracking=dict(frames=24, hand={"Left": .9, "Right": .95}, forearm={"Left": .9, "Right": .9}))
+
+
+def test_run_episode_resumes_from_landmarks_and_records_errors(tmp_path, monkeypatch):
+    import dm_bank_extract as X
+    ep = TRAIN_EPS[0]
+    raw_store = DirectoryStore(tmp_path)
+    raw_store.put(S.MANIFEST_KEY, manifest())
+    raw_store.put(f"{D.FILTERED_PREFIX}raw_videos/{ep}.mp4", b"raw")
+    bank = S.BankStore(raw_store)
+    plan = run_plan(ep)
+    bank.put(S.derived_key("s1", "landmarks", f"{ep}@0-1000", ".npz"), b"stored landmarks")   # a run stopped after this write
+    extracted = []
+
+    def extract(video, item, models_dir):
+        extracted.append(item["item"])
+        if item["item"].endswith("1000-2000"):
+            raise RuntimeError("decoder broke")
+        return b"new landmarks"
+    monkeypatch.setattr(X, "extract_landmarks", extract)
+    monkeypatch.setattr(X, "solve_item", lambda raw, item, m, source_sha256: (b"state:" + raw, fake_report(item)))
+    out = X.run_episode(bank, plan, ep, ".", log=lambda *a, **k: None)
+    assert extracted == [f"{ep}@1000-2000", f"{ep}@2000-3000"]                # the stored landmarks were re-solved, not re-extracted
+    assert out["re_solved"] == 1 and out["converted"] == 2 and out["refused"] == 1 and out["errors"] == 1
+    err = json.loads(bank.get(S.derived_key("s1", "reports", f"{ep}@1000-2000", ".json")))
+    assert err["status"] == "refused" and err["refused_by"] == "error:RuntimeError"
+    assert bank.get(S.derived_key("s1", "states", f"{ep}@0-1000", ".npz")) == b"state:stored landmarks"
+    assert X.run_episode(bank, plan, ep, ".")["resumed"] == 3                 # everything reported: nothing again
+
+
+def test_run_episode_never_swallows_write_once_conflicts(tmp_path, monkeypatch):
+    import dm_bank_extract as X
+    ep = TRAIN_EPS[0]
+    raw_store = DirectoryStore(tmp_path)
+    raw_store.put(S.MANIFEST_KEY, manifest())
+    raw_store.put(f"{D.FILTERED_PREFIX}raw_videos/{ep}.mp4", b"raw")
+    bank = S.BankStore(raw_store)
+    bank.put(S.derived_key("s1", "states", f"{ep}@0-1000", ".npz"), b"other state bytes")
+    monkeypatch.setattr(X, "extract_landmarks", lambda v, i, m: b"lm")
+    monkeypatch.setattr(X, "solve_item", lambda raw, item, m, source_sha256: (b"state", fake_report(item)))
+    with pytest.raises(PermissionError):
+        X.run_episode(bank, run_plan(ep), ep, ".")
+    bad = run_plan(ep)
+    bad["raw_videos"][ep]["sha256"] = "0" * 64
+    with pytest.raises(SystemExit):                                           # the raw video's SHA-256 is not the plan's
+        X.run_episode(_fresh_bank(tmp_path / "b", ep), bad, ep, ".")
+
+
+def _fresh_bank(path, ep):
+    st = DirectoryStore(path)
+    st.put(S.MANIFEST_KEY, manifest())
+    st.put(f"{D.FILTERED_PREFIX}raw_videos/{ep}.mp4", b"raw")
+    return S.BankStore(st)

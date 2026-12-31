@@ -11,9 +11,12 @@ top, and nothing else:
 - :func:`pair_rows`: each kept training clip with its SRT row. ``srt_allowed.tsv`` lists the same captions, per episode, in the order of
   the clip indices (checked: same count, same caption text, row by row); a clip without its row, or an episode whose rows do not line up,
   stops the job (fail closed).
-- :func:`raw_window`: where S1 cuts the raw video: the SRT span plus ``PAD_SECONDS`` on each side, but only when the SRT span is sane
-  (positive, at most ``MAX_SPAN_SECONDS``, and within ``SPAN_TOLERANCE_SECONDS`` of the stored clip's own length minus 2 x pad: the clips
-  were cut at the SRT span +- 0.5 s). Otherwise the stored small clip is the fallback (counted).
+- :func:`raw_window`: where S1 cuts the raw video: the SRT span plus ``PAD_SECONDS`` on each side whenever the SRT span is sane
+  (positive and at most ``MAX_SPAN_SECONDS``). The stored clip (cut at about the SRT span +- 0.5 s) must fit inside the window: when it is
+  longer, the window is widened symmetrically to the clip's length (review N1, 2026-12-31: the earlier length-agreement rule sent 1,279
+  rows to the fallback only because their clip was about 1.1 s shorter than the span + 1 s, and 410 because it was more than
+  ``WIDEN_ABOVE_SECONDS`` longer; those 410 are now widened, the others keep span +- pad). Only an
+  unparsed, reversed (or empty) or over-long SRT span falls back to the stored small clip (counted).
 - :func:`bank_split`: **bank-dev** (20% of the training-safe episodes: whole ISO weeks taken in keyed-hash order until they hold 20% of
   the episodes; fixed here, and its result pinned by SHA-256, before any threshold exists) and **bank-train** (the rest). Thresholds are set on bank-dev only; the bank is built from bank-train only
   (:func:`assert_split`).
@@ -42,7 +45,8 @@ EXPECTED = dict(clips=20390, episodes=217, hours=35.44)
 BANK_PREFIX = "acquisition/2026-12-29-v1/dm-news-bank-v1"
 PAD_SECONDS = .5
 MAX_SPAN_SECONDS = 20.
-SPAN_TOLERANCE_SECONDS = 1.
+#: a stored clip longer than the span + 2 x pad by more than this widens the raw window to the clip's length (410 rows in S0's prefix)
+WIDEN_ABOVE_SECONDS = 1.
 #: bank-dev: ISO weeks in keyed-hash order until they hold 20% of the episodes (fixed 2026-12-31, before any threshold is set)
 BANK_DEV_SALT = "dm-news-bank-v1|bank-dev|2026-12-31"
 BANK_DEV_SHARE = .20
@@ -166,13 +170,17 @@ def pair_rows(train_raw: bytes | str, srt_raw: bytes | str) -> list[ClipRow]:
 
 
 def raw_window(row: ClipRow, pad: float = PAD_SECONDS) -> tuple[float, float] | None:
-    """(start, stop) seconds of the raw video for S1, or None when the SRT span is not usable (module docstring)."""
+    """(start, stop) seconds of the raw video for S1, or None when the SRT span is unusable: unparsed, reversed or empty, or longer than
+    ``MAX_SPAN_SECONDS`` (module docstring). The window is the span +- ``pad``, widened symmetrically so the stored clip's length fits."""
     a, b = row.srt_start, row.srt_end
     if a is None or b is None or not (0 <= a < b) or b - a > MAX_SPAN_SECONDS:
         return None
-    if abs(row.seconds - (b - a + 2 * pad)) > SPAN_TOLERANCE_SECONDS:
-        return None
-    return max(0., a - pad), b + pad
+    excess = float(row.seconds) - (b - a + 2 * pad)
+    extra = excess if excess > WIDEN_ABOVE_SECONDS else 0.     # within a second: the usual cut jitter, the window stays span +- pad
+    start, stop = a - pad - extra / 2, b + pad + extra / 2
+    if start < 0:                                    # keep the length at the video's start
+        start, stop = 0., stop - start
+    return round(start, 3), round(stop, 3)
 
 
 def segment(row: ClipRow, pad: float = PAD_SECONDS) -> str | None:

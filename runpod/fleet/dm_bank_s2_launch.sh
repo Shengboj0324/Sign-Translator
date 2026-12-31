@@ -10,10 +10,12 @@
 # Then (Mac): dm_bank_spot.py assign; dm_bank_build.py fit-thresholds, gate, leak-check (secret by path), build.
 set -euo pipefail
 : "${COMMIT:?set COMMIT}"; : "${PLAN_SHA:?set PLAN_SHA}"; : "${LEMMAS_SHA:?set LEMMAS_SHA}"
+[[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "ALERT COMMIT must be a full 40-hex commit SHA"; exit 2; }
 OPS=~/.sign-translator-ops
 cd "$OPS"
-B=code-dmbank-${COMMIT:0:8}.tgz
-[ -f "$B" ] || bash make_bundle_at.sh "$COMMIT" "$B"
+B=code-dmbank-$COMMIT.tgz
+rm -f "$B"
+bash make_bundle_at.sh "$COMMIT" "$B"
 W='$(n=$(nproc); w=$((n-4)); [ $w -gt 28 ] && w=28; echo $w)'
 S="python scripts/dm_bank_spot.py"
 F="$S features --store r2 --plan-sha256 $PLAN_SHA --workers $W"
@@ -23,4 +25,4 @@ source slot_wait.sh
 wait_slot cpu
 CPU=32 DISK=60 BUNDLE="$B" BAD_DCS="US-NC-1 US-MO-1" bash run_job_pod.sh dm-bank-s2 \
   "export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1; $F --shard 0 --shards 217 --workers 1 && $F && $D --smoke-lemmas 8 && $D && $T" >> job_dm-bank-s2.log 2>&1
-grep -q "JOB-DONE 0" job_dm-bank-s2.log && echo "DM-BANK-S2-DONE $(date -u +%H:%M) UTC" || echo "ALERT DM bank S2 did not end cleanly"
+grep -q "JOB-DONE 0" job_dm-bank-s2.log && echo "DM-BANK-S2-DONE $(date -u +%H:%M) UTC" || { echo "ALERT DM bank S2 did not end cleanly"; exit 1; }

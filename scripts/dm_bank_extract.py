@@ -85,8 +85,13 @@ def make_plan(src: S.Source) -> dict:
     if len(names) != len(set(names)):
         raise ValueError("two items share a name")
     D.assert_names_training_safe([n if "@" in n else n + ".mp4" for n in names])
+    seconds = {r.stem: r.seconds for r in rows}
+    raw_s = sum(i["stop"] - i["start"] for v in episodes.values() for i in v if i["kind"] == "raw")
+    clip_s = sum(seconds[i["item"]] for v in episodes.values() for i in v if i["kind"] == "clip")
     counts = dict(items=len(names), raw=sum(i["kind"] == "raw" for v in episodes.values() for i in v),
-                  clip_fallback=sum(i["kind"] == "clip" for v in episodes.values() for i in v), episodes=len(episodes))
+                  clip_fallback=sum(i["kind"] == "clip" for v in episodes.values() for i in v), episodes=len(episodes),
+                  raw_hours=round(raw_s / 3600, 2), clip_hours=round(clip_s / 3600, 2),
+                  frames_estimate=int(round((raw_s + clip_s) * 30000 / 1001)))
     return dict(kind=PLAN_KIND, manifest_sha256=hashlib.sha256(json.dumps(src.manifest, sort_keys=True).encode()).hexdigest(),
                 pad_seconds=S.PAD_SECONDS, episodes=sorted(episodes), items=episodes, raw_videos=raw, counts=counts)
 
@@ -174,21 +179,32 @@ def tracking(clip, state, report: dict, x: dict) -> dict:
                 other_person=round(float(x["other_person_fraction"](clip)), 4) if clip.other_person is not None else None)
 
 
-def extract_item(video: Path, item: dict, models_dir: str, *, source_sha256: str) -> tuple[bytes, bytes, dict]:
-    """(raw landmarks, state npz bytes, report) of one item: the raw cut ``[start, stop)`` of ``video`` or the whole small clip."""
+def method_of(item: dict, x: dict) -> str:
+    m = x["inference_method"]() + x["ARM_RECOVERY_METHOD"]
+    if item["kind"] == "raw":
+        return m + f"; cut from the raw video at [{item['start']:.3f}, {item['stop']:.3f}) s (SRT span +- {S.PAD_SECONDS} s), native rate"
+    return m + "; the stored 224 x 224 clip (SRT span unusable)"
+
+
+def extract_landmarks(video: Path, item: dict, models_dir: str) -> bytes:
+    """The raw landmarks (``save_raw_landmarks`` bytes) of one item: the raw cut ``[start, stop)`` of ``video`` or the whole small clip."""
     x = extractor(models_dir)
-    method = x["inference_method"]() + x["ARM_RECOVERY_METHOD"]
     if item["kind"] == "raw":
         clip = x["extract_clip"](video, x["models"], start_seconds=item["start"], stop_seconds=item["stop"], roi=True,
                                  count_people_every=COUNT_PEOPLE_EVERY)
-        method += f"; cut from the raw video at [{item['start']:.3f}, {item['stop']:.3f}) s (SRT span +- {S.PAD_SECONDS} s), native rate"
     else:
         clip = x["extract_clip"](video, x["models"], roi=True, count_people_every=COUNT_PEOPLE_EVERY)
-        method += "; the stored 224 x 224 clip (SRT span unusable)"
-    raw = x["save_raw_landmarks"](clip)
-    state, rep = x["canonical_from_landmarks"](x["load_raw_landmarks"](raw), sample_id=item["item"], source_id=SOURCE_ID,
-                                               source_sha256=source_sha256, clock_id=f"{SOURCE_ID}:{item['item']}:pts",
-                                               inference_method=method, upright_chest=True, upright_root=True)
+    return x["save_raw_landmarks"](clip)
+
+
+def solve_item(raw: bytes, item: dict, models_dir: str, *, source_sha256: str) -> tuple[bytes, dict]:
+    """(state npz bytes, report) solved from stored raw landmarks: deterministic, so a resumed item re-solves to the same bytes."""
+    x = extractor(models_dir)
+    method = method_of(item, x)
+    clip = x["load_raw_landmarks"](raw)
+    state, rep = x["canonical_from_landmarks"](clip, sample_id=item["item"], source_id=SOURCE_ID, source_sha256=source_sha256,
+                                               clock_id=f"{SOURCE_ID}:{item['item']}:pts", inference_method=method,
+                                               upright_chest=True, upright_root=True)
     with tempfile.TemporaryDirectory() as tmp:
         digest = state.save(Path(tmp) / "s.npz")
         payload = (Path(tmp) / "s.npz").read_bytes()
@@ -198,64 +214,127 @@ def extract_item(video: Path, item: dict, models_dir: str, *, source_sha256: str
                   fps=round(float((len(times) - 1) / (times[-1] - times[0])), 4) if len(times) > 1 else None,
                   image_size=list(clip.image_size) if clip.image_size else None, inference_method=method,
                   tracking=tracking(clip, state, rep, x), **({"window": [item["start"], item["stop"]]} if item["kind"] == "raw" else {}))
-    return raw, payload, report
+    return payload, report
 
 
-def run_episode(store: S.BankStore, plan: dict, episode: str, models_dir: str, log=print) -> dict:
-    """Every item of one episode not yet reported: write landmarks, state, then the report (write-once). Returns counts."""
-    items = plan["items"][episode]
+def extract_item(video: Path, item: dict, models_dir: str, *, source_sha256: str) -> tuple[bytes, bytes, dict]:
+    """(raw landmarks, state npz bytes, report) of one item."""
+    raw = extract_landmarks(video, item, models_dir)
+    state, report = solve_item(raw, item, models_dir, source_sha256=source_sha256)
+    return raw, state, report
+
+
+def refusal(item: dict, by: str, error: BaseException) -> bytes:
+    return S.json_bytes(dict(item=item["item"], kind=item["kind"], clip=item["clip"], status="refused", refused_by=by,
+                             reason=f"{type(error).__name__}: {str(error)[:300]}"))
+
+
+def run_episode(store: S.BankStore, plan: dict, episode: str, models_dir: str, log=print, *, max_items: int = 0) -> dict:
+    """Every item of one episode not yet reported (the first ``max_items`` only, for a smoke): landmarks, state, then the report, all
+    write-once. **Resume:** an item with a report is done; an item whose landmarks are stored but whose report is not (a run stopped
+    between the writes) is re-solved from the stored landmarks, never re-extracted, so the state and report it writes are the same bytes
+    a finished run would have written (verify-or-skip under write-once). **Refusals:** ``ValueError`` (no usable person or frames) is
+    refused by ``extraction``; any other ``Exception`` from one item (a decoder or landmarker error) is refused by ``error:<type>`` and
+    the shard goes on, so one bad item cannot stall it. A write-once conflict (``PermissionError``) or a SHA mismatch (``SystemExit``)
+    still stops the job. Returns counts and smoke statistics (frames, extraction seconds, tracking sums)."""
+    items = plan["items"][episode][:max_items or None]
     todo = [i for i in items if not store.exists(S.derived_key(STAGE, "reports", i["item"], ".json"))]
-    counts = dict(episode_items=len(items), resumed=len(items) - len(todo), converted=0, refused=0)
+    counts = dict(episode_items=len(items), resumed=len(items) - len(todo), converted=0, refused=0, errors=0, re_solved=0, frames=0,
+                  extract_seconds=0., hand_any=0., forearm_best=0., raw=0)
     if not todo:
         return counts
     with tempfile.TemporaryDirectory() as tmp:
         video = None
-        if any(i["kind"] == "raw" for i in todo):
-            rv = plan["raw_videos"][episode]
-            payload = store.get(rv["key"])
-            if hashlib.sha256(payload).hexdigest() != rv["sha256"]:
-                raise SystemExit(f"{rv['key']}: SHA-256 differs from the plan")
-            video = Path(tmp) / f"{episode}.mp4"
-            video.write_bytes(payload)
-            del payload
         for item in todo:
             rk = S.derived_key(STAGE, "reports", item["item"], ".json")
-            try:
-                if item["kind"] == "raw":
-                    raw, state, report = extract_item(video, item, models_dir, source_sha256=plan["raw_videos"][episode]["sha256"])
-                else:
-                    small = Path(tmp) / item["clip"]
-                    data = store.get(item["key"])
-                    if hashlib.sha256(data).hexdigest() != item["sha256"]:
-                        raise SystemExit(f"{item['key']}: SHA-256 differs from the plan")
-                    small.write_bytes(data)
-                    raw, state, report = extract_item(small, item, models_dir, source_sha256=item["sha256"])
-                    small.unlink()
-            except ValueError as error:          # no usable person or frames: refused, recorded
-                store.put(rk, S.json_bytes(dict(item=item["item"], kind=item["kind"], clip=item["clip"], status="refused",
-                                                reason=str(error)[:300])))
-                counts["refused"] += 1
-                continue
             lk = S.derived_key(STAGE, "landmarks", item["item"], ".npz")
             sk = S.derived_key(STAGE, "states", item["item"], ".npz")
+            source_sha = plan["raw_videos"][episode]["sha256"] if item["kind"] == "raw" else item["sha256"]
+            try:
+                if store.exists(lk):                     # stopped after the landmarks: re-solve, never re-extract
+                    raw = store.get(lk)
+                    counts["re_solved"] += 1
+                else:
+                    t = time.monotonic()
+                    if item["kind"] == "raw":
+                        if video is None:
+                            rv = plan["raw_videos"][episode]
+                            payload = store.get(rv["key"])
+                            if hashlib.sha256(payload).hexdigest() != rv["sha256"]:
+                                raise SystemExit(f"{rv['key']}: SHA-256 differs from the plan")
+                            video = Path(tmp) / f"{episode}.mp4"
+                            video.write_bytes(payload)
+                            del payload
+                        raw = extract_landmarks(video, item, models_dir)
+                    else:
+                        small = Path(tmp) / item["clip"]
+                        data = store.get(item["key"])
+                        if hashlib.sha256(data).hexdigest() != item["sha256"]:
+                            raise SystemExit(f"{item['key']}: SHA-256 differs from the plan")
+                        small.write_bytes(data)
+                        try:
+                            raw = extract_landmarks(small, item, models_dir)
+                        finally:
+                            small.unlink()
+                    counts["extract_seconds"] += time.monotonic() - t
+                state, report = solve_item(raw, item, models_dir, source_sha256=source_sha)
+            except ValueError as error:                  # no usable person or frames: refused, recorded
+                store.put(rk, refusal(item, "extraction", error))
+                counts["refused"] += 1
+                continue
+            except PermissionError:                      # a write-once conflict or a guard: never swallowed
+                raise
+            except Exception as error:                   # noqa: BLE001 - one bad item is recorded and the shard goes on
+                store.put(rk, refusal(item, f"error:{type(error).__name__}", error))
+                counts["refused"] += 1
+                counts["errors"] += 1
+                log(f"S1 item refused by {type(error).__name__} (episode {episode})", flush=True)
+                continue
             store.put(lk, raw)
             store.put(sk, state)
             store.put(rk, S.json_bytes(dict(report, landmarks_key=lk, state_key=sk)))
+            tr = report["tracking"]
             counts["converted"] += 1
+            counts["frames"] += tr["frames"]
+            counts["hand_any"] += max(tr["hand"].values())
+            counts["forearm_best"] += max(tr["forearm"].values())
+            counts["raw"] += item["kind"] == "raw"
     return counts
+
+
+#: the smoke's pass rule (review N5): every check must hold, or the job stops before the full shard
+SMOKE_MIN = dict(converted_share=.9, hand_any=.85, forearm_best=.85, frames_per_second_per_worker=8.)
+
+
+def smoke_verdict(total: dict, rule: dict = SMOKE_MIN) -> list[str]:
+    """The smoke checks that fail (empty: pass): items converted, mean tracking (the better hand, the better forearm), and the extraction
+    throughput per worker (frames over extraction seconds; at 8 frames/s and 28 workers a shard of 1.9 M frames takes 2.4 h)."""
+    tried = total["converted"] + total["refused"]
+    fails = []
+    if not tried or total["converted"] / tried < rule["converted_share"]:
+        fails.append(f"converted {total['converted']} of {tried} (< {rule['converted_share']:.0%})")
+    n = max(total["converted"], 1)
+    if total["hand_any"] / n < rule["hand_any"]:
+        fails.append(f"mean hand tracking {total['hand_any'] / n:.3f} < {rule['hand_any']}")
+    if total["forearm_best"] / n < rule["forearm_best"]:
+        fails.append(f"mean forearm {total['forearm_best'] / n:.3f} < {rule['forearm_best']}")
+    fps = total["frames"] / total["extract_seconds"] if total["extract_seconds"] > 0 else 0.
+    if fps < rule["frames_per_second_per_worker"]:
+        fails.append(f"throughput {fps:.1f} frames/s per worker < {rule['frames_per_second_per_worker']}")
+    return fails
 
 
 _STORE: dict = {}
 
 
 def _pool_worker(args) -> dict:
-    episode, plan_sha, models_dir, store_spec = args
+    episode, plan_sha, models_dir, store_spec, max_items = args
     if "s" not in _STORE:
         from train_text_to_motion import make_store
         _STORE["s"] = S.BankStore(make_store(store_spec))
         _STORE["plan"] = load_plan(_STORE["s"], plan_sha)
     t = time.monotonic()
-    out = run_episode(_STORE["s"], _STORE["plan"], episode, models_dir)
+    out = run_episode(_STORE["s"], _STORE["plan"], episode, models_dir, max_items=max_items)
     return dict(out, episode_seconds=round(time.monotonic() - t, 1))
 
 
@@ -271,7 +350,12 @@ def summarise(reports: list[dict]) -> dict:
     for r in ok:
         d = r["tracking"]["dominant"]
         dom[str(d)] = dom.get(str(d), 0) + 1
-    return dict(items=len(reports), converted=len(ok), refused=len(reports) - len(ok),
+    by = {}
+    for r in reports:
+        if r.get("status") != "converted":
+            k = str(r.get("refused_by") or "extraction")
+            by[k] = by.get(k, 0) + 1
+    return dict(items=len(reports), converted=len(ok), refused=len(reports) - len(ok), refused_by=by,
                 raw=sum(r.get("kind") == "raw" for r in ok), clip_fallback=sum(r.get("kind") == "clip" for r in ok),
                 hours=round(sum(r["seconds"] for r in ok) / 3600, 2),
                 hand_any=mean(lambda r: max(r["tracking"]["hand"].values())),
@@ -313,18 +397,24 @@ def run_main(a) -> int:
         return 0
     load_extractor()["verify_models"](Path(a.models_dir))          # fail at start, not per item
     eps = shard_episodes(plan, a.shard, a.shards)
-    if a.smoke_episodes:                     # smoke first: the shard's first episodes, real write-once outputs, no shard marker
+    if a.smoke_episodes:                     # smoke first: the shard's first episodes' first items, real write-once outputs, no marker
         eps = eps[:a.smoke_episodes]
-    t0, total = time.monotonic(), dict(converted=0, refused=0, resumed=0)
+    fields = ("converted", "refused", "errors", "resumed", "re_solved", "frames", "extract_seconds", "hand_any", "forearm_best", "raw")
+    t0, total = time.monotonic(), dict.fromkeys(fields, 0)
     with ProcessPoolExecutor(max_workers=a.workers) as pool:
-        for k, out in enumerate(pool.map(_pool_worker, [(e, a.plan_sha256, a.models_dir, a.store) for e in eps])):
+        jobs = [(e, a.plan_sha256, a.models_dir, a.store, a.smoke_items if a.smoke_episodes else 0) for e in eps]
+        for k, out in enumerate(pool.map(_pool_worker, jobs)):
             for f in total:
                 total[f] += out[f]
-            print(f"S1 {k + 1}/{len(eps)} episodes, {total} ({time.monotonic() - t0:.0f} s)", flush=True)
+            print(f"S1 {k + 1}/{len(eps)} episodes, converted {total['converted']}, refused {total['refused']} (errors {total['errors']}), "
+                  f"resumed {total['resumed']}, re-solved {total['re_solved']} ({time.monotonic() - t0:.0f} s)", flush=True)
+    total = {k: (round(v, 3) if isinstance(v, float) else v) for k, v in total.items()}
     if a.smoke_episodes:
-        print(f"S1-SMOKE-DONE {a.shard}/{a.shards} {json.dumps(total)} ({time.monotonic() - t0:.0f} s)", flush=True)
-        if total["converted"] == 0 or total["refused"] > total["converted"]:
-            raise SystemExit("ALERT S1 smoke: nothing converted, or more refused than converted")
+        fails = smoke_verdict(total)
+        print(f"S1-SMOKE {a.shard}/{a.shards} {json.dumps(total)} ({time.monotonic() - t0:.0f} s): "
+              f"{'PASS' if not fails else 'FAIL ' + '; '.join(fails)}", flush=True)
+        if fails:
+            raise SystemExit("ALERT S1 smoke failed: " + "; ".join(fails))
         return 0
     store.put(shard_key, S.json_bytes(dict(shard=a.shard, shards=a.shards, episodes=len(eps), plan_sha256=a.plan_sha256, **total,
                                            seconds=round(time.monotonic() - t0, 1), finished_utc=S.utc_now())))
@@ -425,6 +515,7 @@ def main(argv=None) -> int:
     r.add_argument("--workers", type=int, default=6)
     r.add_argument("--models-dir", required=True)
     r.add_argument("--smoke-episodes", type=int, default=0, help="smoke: only the shard's first N episodes, no shard marker")
+    r.add_argument("--smoke-items", type=int, default=8, help="smoke: at most this many items of each smoke episode")
     m = sub.add_parser("merge")
     m.add_argument("--store", default="r2")
     m.add_argument("--plan-sha256", required=True)
