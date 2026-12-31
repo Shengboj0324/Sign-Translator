@@ -128,6 +128,55 @@ def exemplar_states(index: dict, entries, load_state, draw: int = 0) -> tuple[di
     return states, rows
 
 
+def conform_exemplars(exemplars: dict, generator_states: dict) -> dict:
+    """The bank's exemplars in the generator's channel layouts (``data.layout_adapter.conform``, the declared bridge between the
+    MediaPipe monocular and the Sapiens two-view swing-IK layouts): an unavailable channel (root and head translation, gaze, contact)
+    becomes the generator layout's absent payload; the body and hand rotations keep their values under the generator's frame and
+    convention names. Without a generator state in the sentence there is nothing to join, and the exemplars are returned as they are.
+    The template is the alphabetically first generator state, so the result does not depend on dict order."""
+    from signtranslator.data.layout_adapter import conform
+    if not generator_states:
+        return {e: hold_fill(st) for e, st in exemplars.items()}
+    template = generator_states[sorted(generator_states)[0]]
+    return {e: hold_fill(conform(st, template)) for e, st in exemplars.items()}
+
+
+HOLD_FILL = "dm-bank exemplar: a joint's frames lost by the monocular tracker held at its nearest tracked frame"
+
+
+def hold_fill(state):
+    """An exemplar ready to join the generator's clips: its clock from 0 (the generator's clips start at 0), and on every rotation
+    channel each joint that is tracked on some frames but not all has its untracked frames **held at its nearest tracked frame**: valid,
+    not observed, the nearest frame's confidence, the channel's inference method naming the hold. A monocular clip can lose a joint for a
+    few frames; FL0.1's freeze copies a margin frame's arm and finger values onto frames that stay valid
+    (``wrist_composition.freeze_margin_clip``), and an untracked frame's zero payload is not a rotation. A joint tracked on no frame stays
+    untracked (its zero payload, invalid wherever it is copied)."""
+    from dataclasses import replace
+    import numpy as np
+    from signtranslator.pose.multichannel import CHANNELS
+    channels = {}
+    for name, c in state.channels.items():
+        if CHANNELS[name][0] != "rotation_6d_columns" or c.valid.all() or not c.valid.any():
+            channels[name] = c
+            continue
+        values, valid, conf = c.values.copy(), c.valid.copy(), c.confidence.copy()
+        T = len(values)
+        held = False
+        for j in range(valid.shape[1]):
+            ok = np.flatnonzero(c.valid[:, j])
+            if len(ok) == 0 or len(ok) == T:
+                continue
+            nearest = ok[np.abs(np.arange(T)[:, None] - ok[None, :]).argmin(1)]
+            values[:, j], conf[:, j], valid[:, j] = values[nearest, j], conf[nearest, j], True
+            held = True
+        if not held:
+            channels[name] = c
+            continue
+        method = HOLD_FILL if not c.inference_method else f"{c.inference_method}; {HOLD_FILL}"
+        channels[name] = replace(c, values=values, valid=valid, confidence=conf, observed=c.observed & c.valid, inference_method=method)
+    t = np.asarray(state.timestamps, dtype=np.float64)
+    return replace(state, timestamps=t - t[0], channels=channels)
+
 def compose(bundle: dict, config: dict, states: dict, form: dict, index: dict, *, sample_id: str, draw: int = 0):
     """(state before the finger filter, frame plan, segments, record) of candidate v7: ``compose_at`` at the form's frames, checked equal to
     the engine's base, then FL0.1 by ``engine.compose_variant``."""

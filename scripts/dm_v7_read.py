@@ -31,6 +31,7 @@ is kept for a control miss after v7's readings exist.
     python scripts/dm_v7_read.py --stage B stage-a-go [--declared-sha SHA]
     python scripts/dm_v7_read.py --stage A|B verdict --declared-sha SHA --output-file W/verdict.json
     python scripts/dm_v7_read.py --stage A dry-run --output-file F                      dev only, text only, counts only
+    python scripts/dm_v7_read.py --stage A compose-check --draw 221 --output-file F      dev only, CPU: every compose, no reader
 """
 from __future__ import annotations
 
@@ -302,18 +303,19 @@ def bank_views(b: dict, res: dict, index: dict) -> tuple[dict, dict]:
 
 
 def bank_states(store, index: dict, entries) -> dict:
+    """The medoid exemplars' states of ``entries``, each loaded at its pinned SHA-256 (``evaluate_text_to_motion.load_state``, as the
+    engine loads the generator's cached states)."""
     import rc_dm_bank as RDB
     from evaluate_text_to_motion import load_state
+    return RDB.exemplar_states(index, entries, lambda key, sha: load_state(store, key, sha), MEDOID)[0]
 
-    def load(key, sha):
-        import tempfile
-        raw = store.get(key)
-        if hashlib.sha256(raw).hexdigest() != sha:
-            raise SystemExit(f"{key}: not its pinned bytes")
-        with tempfile.TemporaryDirectory() as t:
-            (Path(t) / "s.npz").write_bytes(raw)
-            return load_state(Path(t) / "s.npz")
-    return RDB.exemplar_states(index, entries, load, MEDOID)[0]
+
+def bank_exemplars(store, index: dict, rows: list[dict], changed, generator_states: dict) -> dict:
+    """The medoids the changed sentences fill, conformed to the generator's channel layouts (``rc_dm_bank.conform_exemplars``), so they
+    join the generator's word clips as candidate v7 ships them."""
+    import rc_dm_bank as RDB
+    entries = sorted({w for i in changed for w in rows[i]["words7"] if w.startswith("dm:")})
+    return RDB.conform_exemplars(bank_states(store, index, entries), generator_states)
 
 
 # ---- text level: the plan ----------------------------------------------------------------------------------------------------
@@ -507,12 +509,17 @@ def make_plan(store) -> dict:
 
 # ---- a draw ---------------------------------------------------------------------------------------------------------------------
 
-def compose(b, res, states, words, frames, *, sid, hz, order, margin):
-    """(pre-filter digest, filtered state) of one form: ``engine.compose_variant`` with FL0.1, then the finger filter (candidate v6's
-    composition, and v7's: ``rc_dm_bank.compose``)."""
+def compose(b, res, states, words, frames, *, sid, hz, order, margin, template):
+    """(pre-filter digest, filtered state) of one form, exactly as the left-margin freeze read composed and stored it
+    (``wrist_freeze_read.compose_forms``): with words, ``engine.compose_variant`` with FL0.1, then the finger filter; with **no word**,
+    the blank at the form's frames (``stacked_read.blank_of``), its digest that blank's, and no filter. v7 composes the same way."""
     import engine as ENG
+    import stacked_read as S
     from signtranslator.generation import wrist_composition as WC
     from signtranslator.generation.composition_v2 import finger_filter_state
+    if not words:
+        st = S.blank_of(template, int(frames))
+        return WC.state_digest(st), st
     st, _ = ENG.compose_variant(b, res, states, list(words), [None] * len(words), int(frames), VARIANT, margin=margin, sample_id=sid)
     return WC.state_digest(st), finger_filter_state(st, hz, order=order)
 
@@ -652,7 +659,7 @@ def run_draw(args) -> int:
         raise SystemExit("the stored rows are not this set's, in this order")
     states = base_states(store, stored)
     changed = plan["changed"]
-    states.update(bank_states(store, index, sorted({w for i in changed for w in plan["rows"][i]["words7"] if w.startswith("dm:")})))
+    states.update(bank_exemplars(store, index, plan["rows"], changed, states))
     b7, r7 = bank_views(b, res, index)
     margin, hz, order = composition(store)
     texts, kinds = [r["text"] for r in records], [r["stratum"] for r in records]
@@ -660,7 +667,8 @@ def run_draw(args) -> int:
     env = environment()
 
     def compose_v6(i):
-        return compose(b, res, states, plan["rows"][i]["words6"], plan["rows"][i]["frames6"], sid=sample_id(i), hz=hz, order=order, margin=margin)
+        return compose(b, res, states, plan["rows"][i]["words6"], plan["rows"][i]["frames6"], sid=sample_id(i), hz=hz, order=order, margin=margin,
+                       template=template)
 
     def read_v6(sts):
         return read_forms(store, {BASE: sts}, {BASE: list(sts)}, texts, args.device, template, kinds, arm_allowed=False)[BASE]
@@ -677,7 +685,7 @@ def run_draw(args) -> int:
     v7, d7 = {}, {}
     for i in changed:
         d7[i], v7[i] = compose(b7, r7, states, plan["rows"][i]["words7"], plan["rows"][i]["v7"]["frames"], sid=sample_id(i), hz=hz,
-                               order=order, margin=margin)
+                               order=order, margin=margin, template=template)
     reads = read_forms(store, {ARM: v7}, {ARM: list(changed)}, texts, args.device, template, kinds, arm_allowed=True)[ARM]
     rows = []
     for i, srow in enumerate(stored["rows"]):
@@ -941,14 +949,14 @@ def run_repro_measure(args) -> int:
         states.update(st)
     margin = float(wf_plan["base_options"][wf_plan["base_options"].index("--core-margin") + 1])
     hz, order = wf_plan["finger"]
+    template = S.blank_template(store, res["manifest"])
     v6, off = {}, 0
     for i in changed:
-        d6, st6 = compose(b, res, states, rows[i]["words6"], rows[i]["frames6"], sid=f"round15-eval-{S.VARIANT}@predicted:{i}", hz=hz,
-                          order=order, margin=margin)
+        d6, st6 = compose(b, res, states, rows[i]["words6"], rows[i]["frames6"], sid=sample_id(i), hz=hz, order=order, margin=margin,
+                          template=template)
         off += d6 != stored["rows"][i]["forms"][BASE]["state_sha256"]
         v6[i] = st6
     texts = [r["text"] for r in records]
-    template = S.blank_template(store, res["manifest"])
     new = read_forms(store, {BASE: {i: v6[i] for i in sample}}, {BASE: list(sample)}, texts, args.device, template,
                      [r["stratum"] for r in records], arm_allowed=False)[BASE]
     old = [stored["rows"][i]["forms"][BASE] for i in sample]
@@ -967,6 +975,55 @@ def run_repro_measure(args) -> int:
     Path(args.output_file).write_text(json.dumps(out, indent=1, default=float) + "\n")
     print(json.dumps(dict(sample=len(sample), digest_misses=int(off), flips=out["beams"]["flips"])), flush=True)   # counts only
     return 0
+
+
+def run_compose_check(args) -> int:
+    """CPU only, stage A, one dev draw, no reader (before the GPU measurement): the sample selection, v6 re-composed on every changed
+    sentence against its stored digest (the reproduction check with the stored readings standing in for the reader), and v7 composed
+    on every changed sentence with the conformed medoids, each at the plan's frames and not v6's state. Built index (as the
+    measurement); counts only."""
+    import rc_dm_bank as RDB
+    from signtranslator.eval import content_words as CW
+    if args.stage != "A":
+        raise SystemExit("the compose check is stage A's (dev)")
+    store = open_store(args.store, "A")
+    k = int(args.draw)
+    index = RDB.load_index(store.get(BANK_INDEX_KEY), BANK_INDEX_SHA256)
+    res, b, template = engine_inputs(store)
+    base = stored_base(store)
+    records = load_records(store)
+    stored, control = stored_draw(store, k)
+    lex = CW.load_lexicon()
+    rows = [sentence_plan(r["text"], res, b, index, lex, s_["forms"][BASE]) for r, s_ in zip(records, base["entries"]["sentences"])]
+    changed = [i for i, x in enumerate(rows) if x["changed"]]
+    sample = repro_sample([r["id"] for r in records], [r["video"] for r in records], changed, k)
+    states = base_states(store, stored)
+    margin, hz, order = composition(store)
+
+    def compose_v6(i):
+        return compose(b, res, states, rows[i]["words6"], rows[i]["frames6"], sid=sample_id(i), hz=hz, order=order, margin=margin,
+                       template=template)
+    rep = reproduction(dict(stored["environment"]), stored, control, changed, sample, compose_v6,
+                       lambda sts: {i: dict(stored["rows"][i]["forms"][BASE]) for i in sts}, [r["text"] for r in records])
+    states.update(bank_exemplars(store, index, rows, changed, states))
+    b7, r7 = bank_views(b, res, index)
+    fails = collections.Counter()
+    for i in changed:
+        try:
+            d7, st = compose(b7, r7, states, rows[i]["words7"], rows[i]["v7"]["frames"], sid=sample_id(i), hz=hz, order=order, margin=margin,
+                             template=template)
+            if len(st.timestamps) != rows[i]["v7"]["frames"] or d7 == stored["rows"][i]["forms"][BASE]["state_sha256"]:
+                fails["frames or digest"] += 1
+        except Exception as error:                     # counted by kind: the check reports, it does not stop at the first
+            fails[type(error).__name__] += 1
+    out = dict(kind=f"{PROBE}-compose-check", stage="A", draw=k, index_sha256=BANK_INDEX_SHA256, changed=len(changed),
+               v6_empty_changed=sum(not rows[i]["words6"] for i in changed), sample=len(sample),
+               sample_episodes=len({records[i]["video"] for i in sample}), reproduction_misses=rep["misses"],
+               v6_digest_misses=rep["digest_misses"], v7_composed=len(changed) - sum(fails.values()), v7_failures=dict(fails),
+               code_digest=code_digest())
+    Path(args.output_file).write_text(json.dumps(out, indent=1) + "\n")
+    print(json.dumps({k_: out[k_] for k_ in ("changed", "v6_digest_misses", "v7_composed")}), flush=True)
+    return 0 if not rep["misses"] and not fails else 1
 
 
 def run_dry_run(args) -> int:
@@ -1045,6 +1102,9 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--draw", type=int, default=221)
     q.add_argument("--output-file", required=True)
     q.add_argument("--device", default="cuda")
+    q = sub.add_parser("compose-check")
+    q.add_argument("--draw", type=int, default=221)
+    q.add_argument("--output-file", required=True)
     q = sub.add_parser("dry-run")
     q.add_argument("--output-file", required=True)
     return p
@@ -1053,7 +1113,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv=None) -> int:
     a = build_parser().parse_args(argv)
     return {"plan": run_plan, "preflight": run_preflight, "run-draw": run_draw, "control": run_control, "stage-a-go": run_stage_a_go, "verdict": run_verdict,
-            "dry-run": run_dry_run, "repro-measure": run_repro_measure,
+            "dry-run": run_dry_run, "repro-measure": run_repro_measure, "compose-check": run_compose_check,
             "fetch": run_fetch, "put": run_put, "put-dir": run_put_dir}[a.command](a)
 
 

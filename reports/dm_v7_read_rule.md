@@ -55,6 +55,17 @@ index and `DM_RULE_SHA256`). It is licensed non-commercial only (DailyMoth-70h, 
 - It never changes or unsigns a v6 sign (refused otherwise).
 - A filled word is composed like an admitted entry (the entry's typical seconds in the vocabulary, the medoid's own core fraction) at
   T*'s frames by `engine.compose_variant` with FL0.1, then the finger filter: candidate v6's composition, unchanged.
+- **The medoid joins the generator's clips in the generator's channel layout** (`rc_dm_bank.conform_exemplars`, both in the read and
+  in `rc_translate`):
+  - `data.layout_adapter.conform` (the declared MediaPipe-to-two-view bridge) turns the monocular state's unavailable channels (root
+    and head translation, gaze, contact) into the absent payload, and renames the body and hand rotations' frame and convention;
+  - `hold_fill` starts the clip's clock at 0 and holds a joint lost for some frames by the tracker at its nearest tracked frame
+    (valid, not observed, the inference method named);
+  - without the conform, 174 of 180 dev compositions failed the layout check; without the hold, 4 failed FL0.1's freeze (a copied
+    untracked frame is not a rotation). With both, all 180 compose (`reports/dm_v7_compose_check_draw221.json`).
+- **A sentence whose v6 has no word** is v6's blank at its frames, exactly as the freeze read composed and stored it (no finger filter);
+  2 of the 180 changed dev sentences are such. Revision 3's code composed them through the engine and failed: the measurement pod at
+  `03c5681` stopped there, and `93e580a` had the same fault.
 - **v7 composes the audited medoid in every draw** (`dm_v7_read.MEDOID` = 0, each entry's draw-0 exemplar). That is the exemplar the
   signer audit judged and the one the shipped configuration composes. Every v6 word keeps v6's own draw-k state (the stored caches of
   FL0.1's read), so the draws vary the generator's words only. No exemplar rotation is on v7's read path; v7's frames are therefore the

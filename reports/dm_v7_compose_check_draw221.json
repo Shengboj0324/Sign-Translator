@@ -1,0 +1,15 @@
+{
+ "kind": "dm-v7-read-compose-check",
+ "stage": "A",
+ "draw": 221,
+ "index_sha256": "8e8a7c0f6dbe5abbfba0028ceeee7febf903a08d49b7c2b79f2dcd8d3bf72a63",
+ "changed": 180,
+ "v6_empty_changed": 2,
+ "sample": 32,
+ "sample_episodes": 32,
+ "reproduction_misses": [],
+ "v6_digest_misses": 0,
+ "v7_composed": 180,
+ "v7_failures": {},
+ "code_digest": "1df43b853ce3f02bb84bf4a0bb812c7c086046bccde24c52bb2de0690adf81ba"
+}

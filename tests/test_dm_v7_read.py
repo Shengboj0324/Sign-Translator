@@ -374,8 +374,10 @@ def test_read_forms_never_reads_v7_unless_allowed(monkeypatch):
         R.read_forms(None, {"other": {}}, {"other": []}, [], "cpu", None, [], arm_allowed=True)
     assert R.read_forms(None, {R.BASE: {}}, {R.BASE: []}, [], "cpu", None, [], arm_allowed=False) == {"ok": True}
     src = (ROOT / "scripts" / "dm_v7_read.py").read_text()
-    measure = src[src.index("def run_repro_measure"):src.index("def run_dry_run")]
+    measure = src[src.index("def run_repro_measure"):src.index("def run_compose_check")]
     assert "arm_allowed=True" not in measure and "ARM" not in measure and "words7" not in measure
+    check = src[src.index("def run_compose_check"):src.index("def run_dry_run")]
+    assert "read_forms" not in check and "read_subsets" not in check            # the compose check runs no reader
 
 
 ENV = dict(python="3.12.16", torch="2.13.0+cu130", transformers="4.57.6", tokenizers="0.22.2", gpu="NVIDIA L40S")
@@ -580,3 +582,71 @@ def test_sentence_plan_checks_v6_words_and_frames(monkeypatch):
     plan_stubs(monkeypatch, frames_under_views=51)
     with pytest.raises(SystemExit, match="bank's views"):                                         # V35
         R.sentence_plan("The officer said.", {}, {}, dict(table={}), None, dict(words=["say"], frames=50))
+
+
+def test_a_zero_word_form_is_the_blank_as_the_freeze_read_stored_it(monkeypatch):
+    """wrist_freeze_read.compose_forms: no word -> stacked_read.blank_of(template, frames), its digest the blank's, no finger filter."""
+    import engine as ENG
+    import stacked_read as S
+    from signtranslator.generation import wrist_composition as WC
+    from signtranslator.generation import composition_v2 as CV2
+    from tests.test_generation_signing_space import signer_state
+    template = signer_state(3, frames=10, amplitude=.6)
+
+    def boom(*a, **k):
+        raise AssertionError("a zero-word form is not composed")
+    monkeypatch.setattr(ENG, "compose_variant", boom)
+    monkeypatch.setattr(CV2, "finger_filter_state", boom)
+    d, st = R.compose({}, {}, {}, [], 57, sid="x", hz=5., order=4, margin=.1, template=template)
+    want = S.blank_of(template, 57)
+    assert len(st.timestamps) == 57 and d == WC.state_digest(want) == WC.state_digest(st)
+    src = (ROOT / "scripts" / "wrist_freeze_read.py").read_text()
+    assert "S.blank_of(template, x[\"frames\"])" in src and "if filtered and x[\"words\"]:" in src    # the base's own rule, unchanged
+
+
+def test_bank_states_load_each_medoid_at_its_pin(tmp_path):
+    from tests.test_generation_signing_space import signer_state
+    from signtranslator.generation import dm_bank as B
+    st = signer_state(5, frames=12, amplitude=.6)
+    sha = st.save(tmp_path / "e.npz")
+    key = "acquisition/2026-12-29-v1/dm-news-bank-v1/s3/exemplars/abc-00.npz"
+    inst = dict(state_key=key, state_sha256=sha, seconds=.5, fraction=[.1, .9], core_seconds=.4)
+    index = dict(entries={"dm:officer": dict(B.bank_entry("officer", [dict(inst, episode="e")]))})
+    out = R.bank_states(Mem({key: (tmp_path / "e.npz").read_bytes()}), index, ["dm:officer"])
+    assert set(out) == {"dm:officer"} and len(out["dm:officer"].timestamps) == 12
+    with pytest.raises(Exception):
+        R.bank_states(Mem({key: b"other bytes"}), index, ["dm:officer"])
+
+
+def test_exemplars_join_the_generators_layout_and_hold_fill(monkeypatch):
+    from dataclasses import replace
+    import rc_dm_bank as RDB
+    from signtranslator.data import layout_adapter as LA
+    from tests.test_generation_signing_space import signer_state
+    gen = signer_state(1, frames=20, amplitude=.6)
+    ex = signer_state(2, frames=12, amplitude=.6)
+    body = ex.channels["body"]
+    valid = body.valid.copy()
+    valid[3:6, 2] = False                                          # one joint lost for three frames
+    values = np.where(valid[..., None], body.values, 0.)
+    lost = replace(body, values=values, valid=valid, observed=body.observed & valid, confidence=np.where(valid, body.confidence, 0.))
+    ex = replace(ex, timestamps=np.asarray(ex.timestamps) + 165., channels=dict(ex.channels, body=lost))
+    seen = []
+    monkeypatch.setattr(LA, "conform", lambda st, template: seen.append(template) or st)
+    out = RDB.conform_exemplars({"dm:x": ex}, {"b": gen, "a": "first"})
+    assert seen == ["first"]                                       # the alphabetically first generator state is the template
+    st = out["dm:x"]
+    assert float(st.timestamps[0]) == 0.
+    c = st.channels["body"]
+    assert c.valid[:, 2].all() and not c.observed[3:6, 2].any() and RDB.HOLD_FILL in c.inference_method       # held, not observed
+    assert np.allclose(c.values[3, 2], c.values[2, 2]) and np.allclose(c.values[5, 2], c.values[6, 2])   # nearest tracked frame
+    assert np.abs(c.values[3:6, 2]).sum() > 0 and np.allclose(c.values[:3, 2], body.values[:3, 2])
+    assert RDB.conform_exemplars({"dm:x": ex}, {})["dm:x"].timestamps[0] == 0.        # no generator word: hold fill only
+
+
+def test_the_v7_draw_conforms_its_exemplars():
+    src = (ROOT / "scripts" / "dm_v7_read.py").read_text()
+    run = src[src.index("def run_draw"):src.index("def run_preflight")]
+    assert "bank_exemplars(store, index, plan[\"rows\"], changed, states)" in run and "conform_exemplars" in src
+    rc = (ROOT / "scripts" / "rc_translate.py").read_text()
+    assert "DMB.conform_exemplars(st_dm, states)" in rc

@@ -312,6 +312,15 @@ Sentences changed: 180 of 927 (19.4%). The v6 row reproduces the taxonomy's 54.5
   - the control checks the plan by SHA-256, and FLEURS is not read for v7.
   - Mutation run on the review's mutant list plus 9 new mutants and 2 new audit mutants: 50 of 51 killed. The survivor is an equivalent
     mutant: the declaration-line check is also made inside `check_declared`.
+- **The measurement pod's failure and the CPU compose check (2026-12-31).** The pod at `03c5681` stopped composing v6 on a changed dev
+  sentence with no v6 word. FL0.1 stores those as the blank at their frames, and the read now does the same (tested). A local CPU check
+  of dev draw 221 (`dm_v7_read.py --stage A compose-check`, no reader; `reports/dm_v7_compose_check_draw221.json`) found two more
+  faults on v7's path:
+  - the MediaPipe exemplars' channel layouts do not join the generator's (174 of 180 failed);
+  - FL0.1's freeze copied untracked frames (4 failed).
+  Both are fixed by `rc_dm_bank.conform_exemplars` (the declared layout adapter plus a nearest-frame hold), also used by `rc_translate`.
+  The check now gives 180 changed (2 with an empty v6), 32 sampled from 32 episodes, 0 v6 digest misses, and v7 composed on all 180
+  at the plan's frames.
 - **Before declaration:** the audit and its addendum (`dm_bank_audit.py apply` gives the audited index's SHA-256); the GPU
   reproduction measurement on dev draw 221 (`DM_PHASE=measure`, one L40S, about $1–2), which sets the beam criteria; the dev dry run;
   and review.

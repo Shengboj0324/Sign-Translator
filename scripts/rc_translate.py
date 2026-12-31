@@ -3231,7 +3231,7 @@ def dmbank_apply(args, config, bundle, store, plan, lm, states, word_rows, state
         return state, frame_plan, segments, word_rows, dict(rec, state="candidate v6's, unchanged (the fill changed no row)")
     dm_entries = [w for w in form["words"] if w.startswith("dm:")]
     st_dm, rows_dm = DMB.exemplar_states(index, dm_entries, lambda k, h: load_word_state(store, k, h))
-    states7 = dict(states, **st_dm)
+    states7 = dict(states, **DMB.conform_exemplars(st_dm, states))
     state7, fp7, seg7, wf = DMB.compose(bundle, config, states7, form, index, sample_id=sid)
     fp7["predicted_seconds"] = frame_plan["predicted_seconds"]
     rows7 = dict(word_rows, **rows_dm)
