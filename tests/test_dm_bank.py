@@ -1206,3 +1206,88 @@ def test_run_main_smoke_fails_on_memory(tmp_path, monkeypatch):
     a.workers = 12
     with pytest.raises(SystemExit, match="memory"):
         X.run_main(a)                                                         # 57.6 GiB > 54.4 GiB: the default of 12 is at the edge
+
+
+# ---- the Tier B keep/drop rule -------------------------------------------------------------------------------------------------------
+
+def bands_for(real_all, real_passed, null_all, null_passed, band="10-19"):
+    return dict(bands={band: dict(min_auc=.8, consistency_max=.9, real_all=real_all, real_passed=real_passed, null_all=null_all,
+                                  null_passed=null_passed, real_pass=None, null_pass=None)})
+
+
+def test_tierb_decision_rule():
+    keep = B.tierb_decision(bands_for(200, 40, 80, 4))                      # 20% vs 5%: ratio 4, Wilson lower ~15% > 5%
+    assert keep["keep"] and keep["real_pass"] == .2 and keep["null_pass"] == .05
+    assert not B.tierb_decision(bands_for(200, 19, 80, 4))["keep"]           # 9.5% < 2 x 5%
+    tight = B.tierb_decision(bands_for(12, 2, 80, 4))                        # 16.7% > 10%, but Wilson lower ~4.7% < 5%
+    assert tight["real_pass"] > 2 * tight["null_pass"] and not tight["keep"]
+    assert not B.tierb_decision(dict(bands={"10-19": dict(null=3, real=5)}))["keep"]                  # no band with bounds
+    assert not B.tierb_decision(bands_for(0, 0, 80, 0))["keep"]                                        # no real lemma
+    zero = B.tierb_decision(bands_for(50, 5, 80, 0))                         # a null that never passes: any real pass beyond chance
+    assert zero["keep"] and zero["real_pass_wilson_lower_97_5"] > 0
+    pooled = dict(bands={**bands_for(100, 30, 40, 1)["bands"], **bands_for(100, 0, 40, 3, band="2-9")["bands"],
+                         "20-39": dict(null=5, real=50, real_all=50)})       # the band without bounds is not pooled
+    d = B.tierb_decision(pooled)
+    assert d["real_lemmas"] == 200 and d["real_passed"] == 30 and d["null_sets"] == 80 and d["null_passed"] == 4 and d["keep"]
+    assert B.wilson_lower(0, 0) is None and abs(B.wilson_lower(50, 100) - .4038) < 1e-3
+
+
+def test_fit_thresholds_counts_unscored_real_lemmas_as_failing():
+    weeks = S.bank_dev_weeks(TRAIN_EPS)
+    dev = [e for e in TRAIN_EPS if S.iso_week(e) in weeks]
+    real = results(10, .1, auc=.99) + [dict(consistency=None, auc=None, positives=["p"] * 12)] * 10
+    th = B.fit_thresholds(real, results(40, 2., auc=.6), episodes=dev, weeks=weeks)
+    b = th["bands"]["10-19"]
+    assert b["real_all"] == 20 and b["real_passed"] == 10 and b["real_pass"] == .5
+    assert b["null_passed"] == 0 or b["null_pass"] <= .1
+
+
+def test_tierb_rule_file_and_guards(tmp_path, monkeypatch):
+    import argparse
+    import dm_bank_build as BB
+    import dm_bank_spot as SP
+    text = (ROOT / "reports" / "dm_bank_tierb_rule.md").read_bytes()[:4000].decode()
+    assert "draft" not in text.lower() and "bank-dev only" in text and "Wilson" in text and "2 x p_null" in text
+    p = tmp_path / "rule.md"
+    p.write_text("# rule\n\nDeclared 2026-12-31 13:05 UTC\n")
+    assert SP.rule_declared(p) and not SP.rule_declared(tmp_path / "none.md")
+    p.write_text("# rule\n\nDeclared: PENDING\n")
+    assert not SP.rule_declared(p)
+    bank = S.BankStore(DirectoryStore(tmp_path / "s"))
+    monkeypatch.setattr(SP, "open_store", lambda spec: bank)
+    monkeypatch.setattr(SP, "RULE_FILE", p)
+    a = argparse.Namespace(store="x", split="bank-dev", smoke_lemmas=0, tierb_decision_sha256=None, lemmas_sha256="0" * 64, shard=0,
+                           shards=1, workers=1, null=40)
+    with pytest.raises(SystemExit, match="not declared"):
+        SP.spot_main(a)                                                      # undeclared rule: no spotting at all
+    p.write_text("# rule\n\nDeclared 2026-12-31 13:05 UTC\n")
+    a.split = "bank-train"
+    with pytest.raises(SystemExit, match="tierb-decision"):
+        SP.spot_main(a)                                                      # bank-train needs a stored decision
+    dec = dict(B.tierb_decision(bands_for(200, 4, 80, 4)), thresholds_sha256="t" * 64)
+    body = S.json_bytes(dec)
+    bank.put(BB.TIERB_KEY, body)
+    a.tierb_decision_sha256 = hashlib.sha256(body).hexdigest()
+    with pytest.raises(SystemExit, match="dropped"):
+        SP.spot_main(a)                                                      # a drop decision: bank-train is never spotted
+    assert "pooled over" in BB.tierb_table(dec)
+
+
+def test_gate_with_tier_a_words_and_a_drop_decision():
+    import dm_bank_build as BB
+    weeks = S.bank_dev_weeks(TRAIN_EPS)
+    train = [e for e in TRAIN_EPS if S.iso_week(e) not in weeks]
+    th = dict(BANDED, physical=dict(B.PHYSICAL))
+    a_inst = [dict(i, lemma="court", tier="A", value=1. - .1 * k) for k, i in enumerate(instances(6, train[:3]))]
+    b_inst = [dict(i, lemma="vote", tier="B") for i in instances(6, train[:3])]
+    r = [dict(lemma="vote", status="spotted", null=False, auc=.9, consistency=.5, positives=["p"] * 12, prototype=dict(clip="c0", lo=0, hi=9)),
+         dict(lemma="court", status="spotted", null=False, auc=.1, consistency=9., positives=["p"] * 12, prototype=dict(clip="c0", lo=0, hi=9))]
+    out = BB.gate_words(r, a_inst + b_inst, th, lambda item: (phys(), "Right"), weeks=weeks)
+    assert out["court"]["tier"] == "A" and out["court"]["fails"] == []      # Tier A passes on support and physics; Tier B not re-gated
+    assert out["vote"]["tier"] == "B" and out["vote"]["fails"] == []
+    dropped = BB.gate_words(r, a_inst + b_inst, th, lambda item: (phys(), "Right"), weeks=weeks, keep_tier_b=False)
+    assert set(dropped) == {"court"}                                         # dropped: only Tier A words
+    few = BB.gate_words([], a_inst[:4], th, lambda item: (phys(), "Right"), weeks=weeks)
+    assert few["court"]["fails"] == ["support"]
+    ranked = BB.rank_instances(out["court"])
+    assert [i["value"] for i in ranked] == sorted((i["value"] for i in a_inst), reverse=True)

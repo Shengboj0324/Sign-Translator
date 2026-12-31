@@ -524,8 +524,30 @@ def load_lemmas(store, sha: str) -> dict:
     return json.loads(raw)
 
 
+RULE_FILE = ROOT / "reports" / "dm_bank_tierb_rule.md"
+
+
+def rule_declared(path: Path | None = None) -> bool:
+    """The Tier B rule is declared: a ``Declared YYYY-MM-DD HH:MM UTC`` line in its first 4,000 bytes."""
+    import re
+    path = RULE_FILE if path is None else path
+    try:
+        head = path.read_bytes()[:4000].decode("utf-8", "replace")
+    except OSError:
+        return False
+    return re.search(r"^Declared \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC", head, re.M) is not None
+
+
 def spot_main(a) -> int:
     store = open_store(a.store)
+    if not a.smoke_lemmas and not rule_declared():
+        raise SystemExit("reports/dm_bank_tierb_rule.md is not declared: no S2b spotting runs before it")
+    if a.split == "bank-train" and not a.smoke_lemmas:        # reports/dm_bank_tierb_rule.md: bank-train only after a keep decision
+        if not a.tierb_decision_sha256:
+            raise SystemExit("bank-train spotting needs --tierb-decision-sha256 (the Tier B rule decides on bank-dev first)")
+        import dm_bank_build as BB
+        if not BB.load_decision(store, a.tierb_decision_sha256)["keep"]:
+            raise SystemExit("the Tier B decision dropped Tier B: bank-train is not spotted")
     spot_shard(store, load_lemmas(store, a.lemmas_sha256), a.split, a.shard, a.shards, workers=a.workers, null=a.null, smoke=a.smoke_lemmas)
     return 0
 
@@ -566,6 +588,7 @@ def main(argv=None) -> int:
     sp.add_argument("--split", choices=S.SPLITS, required=True); sp.add_argument("--null", type=int, default=0)
     sp.add_argument("--shard", type=int, default=0); sp.add_argument("--shards", type=int, default=1); sp.add_argument("--workers", type=int, default=6)
     sp.add_argument("--smoke-lemmas", type=int, default=0, help="smoke: the shard's first N lemmas only, timed, nothing written")
+    sp.add_argument("--tierb-decision-sha256", default=None, help="bank-train only: the stored Tier B decision, which must keep Tier B")
     asg = sub.add_parser("assign")
     asg.add_argument("--store", default="r2"); asg.add_argument("--split", default="bank-train"); asg.add_argument("--shards", type=int, default=1)
     asg.add_argument("--tier-a", default=None)

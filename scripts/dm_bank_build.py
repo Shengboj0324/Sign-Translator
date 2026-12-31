@@ -88,29 +88,41 @@ def thresholds_from(results: list[dict], weeks: frozenset) -> dict:
 
 # ---- the gate (bank-train) ------------------------------------------------------------------------------------------------------------
 
-def gate_words(results: list[dict], assigned: list[dict], thresholds: dict, flags_of, *, weeks: frozenset) -> dict:
-    """{lemma: {fails, instances, rejected}} over bank-train. ``flags_of(item) -> (Physical, dominant)``. Every instance's episode must be
-    bank-train."""
+def gate_words(results: list[dict], assigned: list[dict], thresholds: dict, flags_of, *, weeks: frozenset, keep_tier_b: bool = True) -> dict:
+    """{lemma: {tier, fails, instances, rejected, ...}} over bank-train. ``flags_of(item) -> (Physical, dominant)``. Every instance's
+    episode must be bank-train. **Tier A** words (v3d spans, already through Tier A's own detection gate): the physical checks on each
+    instance, then support (``min_instances`` from ``min_episodes``); no Tier B statistic applies. **Tier B** words (only when the Tier B
+    decision kept it, ``keep_tier_b``): physical checks, then ``dm_bank.gate_word`` (support, the band's consistency and AUC). A lemma
+    that passes through Tier A is not gated again through Tier B."""
     S.assert_split(sorted({a["episode"] for a in assigned}), "bank-train", weeks)
-    by_lemma = collections.defaultdict(list)
+    by = {"A": collections.defaultdict(list), "B": collections.defaultdict(list)}
     for a in assigned:
-        if a["tier"] == "B":
-            by_lemma[a["lemma"]].append(a)
-    out = {}
-    for r in results:
-        if r.get("status") != "spotted" or r.get("null"):
-            continue
+        by[a["tier"]][a["lemma"]].append(a)
+
+    def physical(instances):
         keep, rejected = [], collections.Counter()
-        for inst in by_lemma.get(r["lemma"], []):
+        for inst in instances:
             phys, dom = flags_of(inst["item"])
             fails = B.physical_check(phys, inst["lo"], inst["hi"], dom, thresholds["physical"])
             if fails:
                 rejected.update(fails)
             else:
                 keep.append(inst)
-        fails = B.gate_word(r, keep, thresholds, leak_ok=True)
-        out[r["lemma"]] = dict(fails=fails, instances=keep, rejected=dict(rejected), auc=r["auc"], consistency=r["consistency"],
-                               prototype=r["prototype"])
+        return keep, rejected
+    out = {}
+    for lemma in sorted(by["A"]):
+        keep, rejected = physical(by["A"][lemma])
+        fails = [] if (len(keep) >= thresholds["min_instances"] and len({i["episode"] for i in keep}) >= thresholds["min_episodes"]) \
+            else ["support"]
+        out[lemma] = dict(tier="A", fails=fails, instances=keep, rejected=dict(rejected), auc=None, consistency=None, prototype=None)
+    if keep_tier_b:
+        for r in results:
+            if r.get("status") != "spotted" or r.get("null") or (r["lemma"] in out and not out[r["lemma"]]["fails"]):
+                continue
+            keep, rejected = physical(by["B"].get(r["lemma"], []))
+            fails = B.gate_word(r, keep, thresholds, leak_ok=True)
+            out[r["lemma"]] = dict(tier="B", fails=fails, instances=keep, rejected=dict(rejected), auc=r["auc"], consistency=r["consistency"],
+                                   prototype=r["prototype"])
     return out
 
 
@@ -147,8 +159,11 @@ def entry_hash(lemma: str) -> str:
 
 
 def rank_instances(g: dict) -> list[dict]:
-    """The prototype's own instance first (when it survived), then by distance, then by clip name."""
-    proto = g["prototype"]
+    """Tier B: the prototype's own instance first (when it survived), then by distance; Tier A: by the selector's value (higher first);
+    then by clip name."""
+    proto = g.get("prototype")
+    if g.get("tier") == "A" or proto is None:
+        return sorted(g["instances"], key=lambda i: (-(i.get("value") or 0.), i["clip"], i["lo"]))
     return sorted(g["instances"], key=lambda i: (not (i["clip"] == proto["clip"] and i["lo"] == proto["lo"] and i["hi"] == proto["hi"]),
                                                  i["distance"] if i["distance"] is not None else np.inf, i["clip"]))
 
@@ -237,13 +252,51 @@ def fit_main(a) -> int:
     return 0
 
 
+TIERB_KEY = f"{S.BANK_PREFIX}/{STAGE}/tierb-decision.json"
+
+
+def tierb_table(dec: dict) -> str:
+    """The per-band table the rule reports (counts and rates only)."""
+    lines = ["band | real lemmas | real passed | real pass | null sets | null passed | null pass | AUC floor | consistency bound"]
+    for band, v in dec["per_band"].items():
+        lines.append(" | ".join(str(x) for x in (band, v["real_all"], v["real_passed"], v["real_pass"], v["null_all"], v["null_passed"],
+                                                 v["null_pass"], v["min_auc"], v["consistency_max"])))
+    lines.append(f"pooled over {dec['bands_used']}: real {dec['real_passed']}/{dec['real_lemmas']} = {dec['real_pass']} "
+                 f"(Wilson 97.5% lower {dec['real_pass_wilson_lower_97_5']}), null {dec['null_passed']}/{dec['null_sets']} = "
+                 f"{dec['null_pass']}: {dec['decision']}")
+    return "\n".join(lines)
+
+
+def decide_main(a) -> int:
+    """The Tier B keep/drop decision (reports/dm_bank_tierb_rule.md) from the pinned bank-dev thresholds; write-once."""
+    store = open_store(a.store)
+    th = json.loads(read_pinned(store, THRESHOLDS_KEY, a.thresholds_sha256))
+    dec = dict(B.tierb_decision(th), thresholds_sha256=a.thresholds_sha256, rule="reports/dm_bank_tierb_rule.md",
+               rule_sha256=sha256((ROOT / "reports" / "dm_bank_tierb_rule.md").read_bytes()))
+    body = S.json_bytes(dec)
+    store.put(TIERB_KEY, body)
+    print(tierb_table(dec), flush=True)
+    print(json.dumps(dict(keep=dec["keep"], sha256=sha256(body))), flush=True)
+    return 0
+
+
+def load_decision(store, sha: str) -> dict:
+    dec = json.loads(read_pinned(store, TIERB_KEY, sha))
+    if dec.get("kind") != "dm-news-bank-tierb-decision" or not isinstance(dec.get("keep"), bool):
+        raise SystemExit("not a Tier B decision")
+    return dec
+
+
 def gate_main(a) -> int:
     import dm_bank_spot as SP
     store = open_store(a.store)
     th = json.loads(read_pinned(store, THRESHOLDS_KEY, a.thresholds_sha256))
+    dec = load_decision(store, a.tierb_decision_sha256)
+    if dec["thresholds_sha256"] != a.thresholds_sha256:
+        raise SystemExit("the Tier B decision was not taken on these thresholds")
     lem = lemmas_of(store, th["lemmas_sha256"])
     weeks = S.bank_dev_weeks({c["episode"] for c in lem["clips"].values()}, pinned=lem["weeks_sha256"])
-    results = spot_results(store, "bank-train", a.shards)
+    results = spot_results(store, "bank-train", a.shards) if dec["keep"] else []
     assigned = [json.loads(x) for x in store.get(f"{S.BANK_PREFIX}/s2/assign-bank-train.jsonl").decode().splitlines() if x.strip()]
     cache = {}
 
@@ -261,7 +314,7 @@ def gate_main(a) -> int:
                           wrist_speed={s: arrays[f"speed_{s}"][sl].astype(np.float64) for s in ("Left", "Right")},
                           finger_speed=arrays["finger_speed"][sl].astype(np.float64), index_extended=arrays["index_extended"][sl])
         return phys, dom
-    gate = gate_words(results, assigned, th, flags_of, weeks=weeks)
+    gate = gate_words(results, assigned, th, flags_of, weeks=weeks, keep_tier_b=dec["keep"])
     body = S.json_bytes(dict(kind="dm-news-bank-gate", thresholds_sha256=a.thresholds_sha256, words=gate))
     store.put(GATE_KEY, body)
     fails = collections.Counter(f for g in gate.values() for f in g["fails"])
@@ -338,15 +391,18 @@ def main(argv=None) -> int:
     sub = p.add_subparsers(dest="command", required=True)
     f = sub.add_parser("fit-thresholds")
     f.add_argument("--store", default="r2"); f.add_argument("--lemmas-sha256", required=True); f.add_argument("--shards", type=int, default=1)
+    dc = sub.add_parser("decide-tierb")
+    dc.add_argument("--store", default="r2"); dc.add_argument("--thresholds-sha256", required=True)
     g = sub.add_parser("gate")
     g.add_argument("--store", default="r2"); g.add_argument("--thresholds-sha256", required=True); g.add_argument("--shards", type=int, default=1)
+    g.add_argument("--tierb-decision-sha256", required=True)
     lk = sub.add_parser("leak-check")
     lk.add_argument("--store", default="r2"); lk.add_argument("--gate-sha256", required=True)
     lk.add_argument("--secret-file", required=True, help="path only; the secret is never printed or written")
     b = sub.add_parser("build")
     b.add_argument("--store", default="r2"); b.add_argument("--gate-sha256", required=True); b.add_argument("--leak-sha256", required=True)
     a = p.parse_args(argv)
-    return {"fit-thresholds": fit_main, "gate": gate_main, "leak-check": leak_main, "build": build_main}[a.command](a)
+    return {"fit-thresholds": fit_main, "decide-tierb": decide_main, "gate": gate_main, "leak-check": leak_main, "build": build_main}[a.command](a)
 
 
 if __name__ == "__main__":

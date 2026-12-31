@@ -698,22 +698,63 @@ def fit_thresholds(real: Sequence[Mapping], null: Sequence[Mapping], *, episodes
         inb = lambda r: r and a <= len(r.get("positives") or ()) <= b      # noqa: E731
         nn = [r for r in null if inb(r) and r.get("consistency") is not None and r.get("auc") is not None]
         rr = [r for r in real if inb(r) and r.get("consistency") is not None and r.get("auc") is not None]
-        row = dict(null=len(nn), real=len(rr))
+        real_all = [r for r in real if inb(r)]                              # a real lemma without both statistics fails
+        null_all = [r for r in null if inb(r)]
+        row = dict(null=len(nn), real=len(rr), real_all=len(real_all), null_all=len(null_all))
         if len(nn) >= NULL_PER_BAND:
             any_band = True
             amin = max(GATE["min_auc"], float(np.quantile([r["auc"] for r in nn], 1 - null_quantile)))
             cmax = float(np.quantile([r["consistency"] for r in nn], null_quantile))
+            passes = lambda r: (r.get("auc") is not None and r.get("consistency") is not None   # noqa: E731
+                                and r["auc"] >= amin and r["consistency"] <= cmax)
             row.update(min_auc=round(amin, 6), consistency_max=round(cmax, 6),
                        null_auc=q([r["auc"] for r in nn]), null_consistency=q([r["consistency"] for r in nn]),
                        real_auc=q([r["auc"] for r in rr]), real_consistency=q([r["consistency"] for r in rr]),
-                       real_pass=round(float(np.mean([r["auc"] >= amin and r["consistency"] <= cmax for r in rr])), 4) if rr else None,
-                       null_pass=round(float(np.mean([r["auc"] >= amin and r["consistency"] <= cmax for r in nn])), 4))
+                       real_passed=int(sum(passes(r) for r in real_all)), null_passed=int(sum(passes(r) for r in null_all)),
+                       real_pass=round(float(np.mean([passes(r) for r in real_all])), 4) if real_all else None,
+                       null_pass=round(float(np.mean([passes(r) for r in null_all])), 4) if null_all else None)
         bands[name] = row
     if not any_band:
         raise ValueError(f"no positive-count band has {NULL_PER_BAND} null results: the bounds cannot be set")
     return dict(kind="dm-news-bank-thresholds", version=2, bands=bands, null_quantile=null_quantile, min_instances=GATE["min_instances"],
                 min_episodes=GATE["min_episodes"], physical=dict(PHYSICAL), feature_set=FEATURE_SET,
                 episodes=len(eps), episodes_sha256=hashlib.sha256("\n".join(eps).encode()).hexdigest())
+
+
+#: the Tier B keep/drop rule (reports/dm_bank_tierb_rule.md): pooled over the bands with bounds (>= NULL_PER_BAND nulls), Tier B is kept
+#: only if the real pass rate exceeds TIERB_RATIO x the null pass rate AND the one-sided 97.5% Wilson lower bound of the real pass rate
+#: (over lemmas) exceeds the null pass rate
+TIERB_RATIO = 2.
+TIERB_Z = 1.959963984540054
+
+
+def wilson_lower(k: int, n: int, z: float = TIERB_Z) -> float | None:
+    """The Wilson score interval's lower end for ``k`` of ``n`` (one-sided 97.5% at the default z); None without trials."""
+    if n <= 0:
+        return None
+    p, d = k / n, 1 + z * z / n
+    return max(0., ((p + z * z / (2 * n)) - z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))) / d)
+
+
+def tierb_decision(thresholds: Mapping) -> dict:
+    """Keep or drop Tier B under the declared rule, from ``fit_thresholds``' per-band counts (bank-dev only). Pooled over the bands that
+    have bounds: real pass rate = real lemmas passing / real lemmas; null pass rate likewise over the size-matched nulls. A band without
+    bounds contributes nothing; no band with bounds, or no real lemma in them, drops Tier B."""
+    bands = {k: v for k, v in (thresholds.get("bands") or {}).items() if "min_auc" in v}
+    kr = sum(int(v["real_passed"]) for v in bands.values())
+    nr = sum(int(v["real_all"]) for v in bands.values())
+    kn = sum(int(v["null_passed"]) for v in bands.values())
+    nn = sum(int(v["null_all"]) for v in bands.values())
+    p_real = kr / nr if nr else None
+    p_null = kn / nn if nn else None
+    lower = wilson_lower(kr, nr)
+    keep = bool(p_real is not None and p_null is not None and p_real > TIERB_RATIO * p_null and lower is not None and lower > p_null)
+    return dict(kind="dm-news-bank-tierb-decision", keep=keep, decision="keep Tier B" if keep else "drop Tier B: only Tier A feeds the bank",
+                bands_used=sorted(bands), real_passed=kr, real_lemmas=nr, null_passed=kn, null_sets=nn,
+                real_pass=None if p_real is None else round(p_real, 6), null_pass=None if p_null is None else round(p_null, 6),
+                real_pass_wilson_lower_97_5=None if lower is None else round(lower, 6), ratio_required=TIERB_RATIO,
+                per_band={k: {x: v.get(x) for x in ("real_all", "real_passed", "real_pass", "null_all", "null_passed", "null_pass", "min_auc",
+                                                    "consistency_max")} for k, v in sorted((thresholds.get("bands") or {}).items())})
 
 
 def thresholds_sha256(th: Mapping) -> str:
@@ -823,5 +864,5 @@ __all__ = ["FPS", "CORE_SECONDS", "HOP", "MAX_POSITIVES", "MIN_EPISODES", "NEGAT
            "GROUPS", "INSTRUMENT_RUNS", "lemma", "never_bankable", "caption_lemmas", "bankable", "at_rate", "dominant_side", "frame_features", "episode_stats", "normalise", "frame_costs",
            "window_grid", "window_dtw_multi", "window_dtw", "match", "recut", "split_half", "FEATURE_SETS", "FEATURE_SET", "segment_distance", "pick_positives", "pick_negatives", "SpotParams",
            "window_scores", "medoid", "auc", "spot", "Span", "assign_joint", "check_disjoint", "tier_b_value", "Physical", "PHYSICAL",
-           "finger_flexion", "physical_flags", "physical_check", "GATE", "BANDS", "NULL_PER_BAND", "band_of", "fit_thresholds", "thresholds_sha256", "gate_word", "entry_of",
+           "finger_flexion", "physical_flags", "physical_check", "GATE", "BANDS", "NULL_PER_BAND", "band_of", "fit_thresholds", "TIERB_RATIO", "wilson_lower", "tierb_decision", "thresholds_sha256", "gate_word", "entry_of",
            "exemplar_window", "core_fraction", "bank_entry", "validate_entry", "draw_instance", "fill_table", "bank_sha256"]
