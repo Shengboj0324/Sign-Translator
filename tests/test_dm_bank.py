@@ -802,7 +802,8 @@ def test_run_main_smoke_failure_stops_the_job(tmp_path, monkeypatch):
     import argparse
     import dm_bank_extract as X
     bank = S.BankStore(DirectoryStore(tmp_path))
-    body = S.json_bytes(dict(kind=X.PLAN_KIND, episodes=[TRAIN_EPS[0]], items={TRAIN_EPS[0]: []}, raw_videos={}))
+    body = S.json_bytes(dict(kind=X.PLAN_KIND, episodes=[TRAIN_EPS[0]], items={TRAIN_EPS[0]: [dict(item=f"{TRAIN_EPS[0]}@0-1000")]},
+                             raw_videos={}))
     bank.put(X.PLAN_KEY, body)
     monkeypatch.setattr(X, "open_store", lambda spec: bank)
     monkeypatch.setattr(X, "load_extractor", lambda: dict(verify_models=lambda d: {}))
@@ -817,12 +818,13 @@ def test_run_main_smoke_failure_stops_the_job(tmp_path, monkeypatch):
         def __exit__(self, *a):
             return False
 
-        def map(self, f, jobs):
+        def map(self, f, jobs, chunksize=1):
+            assert jobs
             return [dict(converted=1, refused=5, errors=0, resumed=0, re_solved=0, frames=100, extract_seconds=1., hand_any=.9,
                          forearm_best=.9, raw=1) for _ in jobs]
     monkeypatch.setattr(X, "ProcessPoolExecutor", Pool)
     a = argparse.Namespace(store="x", plan_sha256=hashlib.sha256(body).hexdigest(), shard=0, shards=1, models_dir=".", workers=1,
-                           smoke_episodes=1, smoke_items=8)
+                           smoke_episodes=1, smoke_items=8, min_workers=1, video_cache=str(tmp_path / "videos"))
     with pytest.raises(SystemExit, match="smoke failed"):
         X.run_main(a)
     assert not bank.exists(f"{S.BANK_PREFIX}/s1/shards/000-of-001.json")
@@ -1077,3 +1079,69 @@ def test_finger_flexion_tolerates_unavailable_frames():
     x[1, 3] = np.nan
     f = B.finger_flexion(x)
     assert f.shape == (3, 15) and np.allclose(f[0], 0.) and np.allclose(f[1], 0.) and np.allclose(f[2], np.pi / 2)
+
+
+# ---- the shared work queue (S1 throughput, 2026-12-31) ----------------------------------------------------------------------------
+
+def test_work_queue_chunks_every_item_once():
+    import dm_bank_extract as X
+    plan = dict(items={"e1": [dict(item=f"a{k}") for k in range(10)], "e2": [dict(item="b0")], "e3": []})
+    q = X.work_queue(plan, ["e1", "e2", "e3"], chunk=4)
+    assert q == [("e1", ["a0", "a1", "a2", "a3"]), ("e1", ["a4", "a5", "a6", "a7"]), ("e1", ["a8", "a9"]), ("e2", ["b0"])]
+    assert X.work_queue(plan, ["e1"], chunk=4, max_items=5) == [("e1", ["a0", "a1", "a2", "a3"]), ("e1", ["a4"])]
+
+
+def test_smoke_verdict_checks_the_whole_pool():
+    import dm_bank_extract as X
+    good = dict(converted=30, refused=2, frames=6000, extract_seconds=500., hand_any=29., forearm_best=29.)
+    assert X.smoke_verdict(good, wall_seconds=50., workers=28) == []            # 6000 / 50 / 28 = 4.3 frames/s per worker
+    fails = X.smoke_verdict(good, wall_seconds=200., workers=28)               # ~4 busy workers of 28: 1.1
+    assert len(fails) == 1 and "overall" in fails[0]
+
+
+def test_run_main_refuses_too_few_workers(tmp_path, monkeypatch):
+    import argparse
+    import dm_bank_extract as X
+    bank = S.BankStore(DirectoryStore(tmp_path))
+    body = S.json_bytes(dict(kind=X.PLAN_KIND, episodes=[], items={}, raw_videos={}))
+    bank.put(X.PLAN_KEY, body)
+    monkeypatch.setattr(X, "open_store", lambda spec: bank)
+    a = argparse.Namespace(store="x", plan_sha256=hashlib.sha256(body).hexdigest(), shard=0, shards=1, models_dir=".", workers=4,
+                           smoke_episodes=0, smoke_items=8, min_workers=24, video_cache=None)
+    with pytest.raises(SystemExit, match="fewer than"):
+        X.run_main(a)
+
+
+def test_run_episode_chunk_and_shared_video_cache(tmp_path, monkeypatch):
+    import dm_bank_extract as X
+    ep = TRAIN_EPS[0]
+    bank = _fresh_bank(tmp_path / "s", ep)
+    seen = []
+    monkeypatch.setattr(X, "extract_landmarks", lambda video, item, m: seen.append((Path(video).read_bytes(), item["item"])) or b"lm")
+    monkeypatch.setattr(X, "solve_item", lambda raw, item, m, source_sha256: (b"state", fake_report(item)))
+    plan = run_plan(ep)
+    plan["raw_videos"][ep]["key"] = f"{D.FILTERED_PREFIX}raw_videos/{ep}.mp4"
+    cache = tmp_path / "cache"
+    out = X.run_episode(bank, plan, ep, ".", only=[f"{ep}@1000-2000"], video_cache=cache)
+    assert out["converted"] == 1 and seen == [(b"raw", f"{ep}@1000-2000")]
+    assert (cache / f"{ep}.mp4").read_bytes() == b"raw"
+    (cache / f"{ep}.mp4").write_bytes(b"raw")                                   # reused, not downloaded again
+    X.run_episode(bank, plan, ep, ".", only=[f"{ep}@2000-3000"], video_cache=cache)
+    bad = run_plan(ep)
+    bad["raw_videos"][ep]["sha256"] = "0" * 64
+    with pytest.raises(SystemExit):
+        X.cached_raw_video(bank, bad["raw_videos"][ep], tmp_path / "cache2")
+    assert not (tmp_path / "cache2" / f"{ep}.mp4").exists()
+
+
+def test_features_queue_equals_the_sequential_path():
+    import dm_bank_spot as SP
+    clips = synthetic_states(n_eps=1, per_ep=6)
+    states = {c["clip"][:-4]: c["state"] for c in clips}
+    items = [dict(item=c["clip"][:-4], clip=c["clip"], kind="clip", tracking=dict(dominant="Right", other_person=0.), state_key=f"k/{c['clip']}",
+                  state_sha256="0" * 64) for c in clips]
+    loaders = (lambda it: states[it["item"]], lambda it: FakeLandmarks(len(states[it["item"]].timestamps)))
+    seq = SP.episode_features(items, loaders, "Right")
+    raws = {it["item"]: SP.item_raw(it, loaders, "Right") for it in reversed(items)}       # computed out of order, by workers
+    q = SP.assemble_episode(items, [raws[it["item"]] for it in items], "Right")
+    assert seq[0] == q[0] and seq[1] == q[1]

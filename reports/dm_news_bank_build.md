@@ -38,6 +38,29 @@ v5 (185), v6 (8), `mpack/lmiss/wfreeze_code_misses() == []`, avatar code digest 
   wrist-from-shoulder speed was abandoned for this (a resting arm's depth jitters: equal 3D speeds where image paths differed 2x). S2b
   therefore uses one dominant side for the whole corpus (the longer total image path over all S1 items), not per clip or per episode.
 
+## 2b. S1 on the pods: throughput (2026-12-31)
+
+S1 was launched at 05ae954 on 2 shards; both smokes passed (32/32 items). The full shards then ran about 6x slower than planned:
+shard 1 did 5 of 108 episodes in ~1,600 s, ~51 frames/s for the whole 32-vCPU pod, with only ~4 Python workers busy at ~64% CPU;
+projected ~10 h per shard (~$23 for both, against $3-4.5 planned).
+
+**Cause.** The per-worker rate is what was planned (~13 frames/s per worker: 51 / 4); the number of workers is not. (1) The launcher
+derived the worker count from `nproc - 4`; on these pods `nproc` evidently reported about 8 (inferred from the 4 busy workers; the
+job did not log it), so the pool had 4 workers, not 28. (2) The unit of work was a whole episode (about 94 items, ~25 min for one worker),
+so even a full pool would leave workers idle near the end of a shard. (3) The smoke checked frames per second **per worker** only, which
+passed at 4 workers.
+
+**Fixed for any S1 rerun and for S2** (the running S1 job is untouched; it runs its frozen bundle):
+- Workers are set explicitly (`WORKERS`, default 28), never from `nproc`; `run` refuses fewer than `--min-workers 24` and logs
+  `os.cpu_count`, the scheduler affinity and the cgroup quota at start; the job also prints `nproc`.
+- One shared work queue of item chunks (`work_queue`, 4 items per task) across all episodes of the shard; the raw video is downloaded
+  once per pod into a shared, locked, SHA-checked cache (`cached_raw_video`), not once per task.
+- The smoke uses 7 episodes x 16 items (28 tasks: one per worker) and also checks the whole pool: frames over wall-clock time per
+  requested worker >= 4 (`smoke_verdict(..., wall_seconds, workers)`); the 4-worker run would have failed it.
+- S2b's features go through one shared queue of item chunks (8 items per task; the parent normalises and writes each episode when its
+  last chunk is in, byte-identical to the sequential path, tested); spotting already used one queue of lemmas; the S2 launcher sets
+  `WORKERS=28` too.
+
 ## 3. S2c validation on ASLLRP (Mac; `reports/dm_bank_validation_asllrp.json`)
 
 30 most frequent glosses (40 positives and 40 negatives each), 1,788 train/val utterances, 6 workers. Precision at IoU 0.5 and centre

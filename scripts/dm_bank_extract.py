@@ -38,7 +38,8 @@ from concurrent.futures import ProcessPoolExecutor
 import hashlib
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+import shutil
 import sys
 import tempfile
 import time
@@ -229,7 +230,27 @@ def refusal(item: dict, by: str, error: BaseException) -> bytes:
                              reason=f"{type(error).__name__}: {str(error)[:300]}"))
 
 
-def run_episode(store: S.BankStore, plan: dict, episode: str, models_dir: str, log=print, *, max_items: int = 0) -> dict:
+def cached_raw_video(store: S.BankStore, rv: dict, cache_dir: Path) -> Path:
+    """The raw video on local disk, shared by every worker on the pod: downloaded once (under an exclusive lock), SHA-checked, renamed into
+    place atomically; later callers reuse the checked file."""
+    import fcntl
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    name = PurePosixPath(rv["key"]).name
+    path = cache_dir / name
+    with open(cache_dir / f".{name}.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if not path.exists():
+            payload = store.get(rv["key"])
+            if hashlib.sha256(payload).hexdigest() != rv["sha256"]:
+                raise SystemExit(f"{rv['key']}: SHA-256 differs from the plan")
+            tmp = cache_dir / f".{name}.{os.getpid()}.tmp"
+            tmp.write_bytes(payload)
+            os.replace(tmp, path)
+    return path
+
+
+def run_episode(store: S.BankStore, plan: dict, episode: str, models_dir: str, log=print, *, max_items: int = 0,
+                only: list | None = None, video_cache: Path | None = None) -> dict:
     """Every item of one episode not yet reported (the first ``max_items`` only, for a smoke): landmarks, state, then the report, all
     write-once. **Resume:** an item with a report is done; an item whose landmarks are stored but whose report is not (a run stopped
     between the writes) is re-solved from the stored landmarks, never re-extracted, so the state and report it writes are the same bytes
@@ -238,6 +259,9 @@ def run_episode(store: S.BankStore, plan: dict, episode: str, models_dir: str, l
     the shard goes on, so one bad item cannot stall it. A write-once conflict (``PermissionError``) or a SHA mismatch (``SystemExit``)
     still stops the job. Returns counts and smoke statistics (frames, extraction seconds, tracking sums)."""
     items = plan["items"][episode][:max_items or None]
+    if only is not None:                                 # one chunk of the episode's items (the shared work queue)
+        want = set(only)
+        items = [i for i in items if i["item"] in want]
     todo = [i for i in items if not store.exists(S.derived_key(STAGE, "reports", i["item"], ".json"))]
     counts = dict(episode_items=len(items), resumed=len(items) - len(todo), converted=0, refused=0, errors=0, re_solved=0, frames=0,
                   extract_seconds=0., hand_any=0., forearm_best=0., raw=0)
@@ -257,6 +281,8 @@ def run_episode(store: S.BankStore, plan: dict, episode: str, models_dir: str, l
                 else:
                     t = time.monotonic()
                     if item["kind"] == "raw":
+                        if video is None and video_cache is not None:
+                            video = cached_raw_video(store, plan["raw_videos"][episode], video_cache)
                         if video is None:
                             rv = plan["raw_videos"][episode]
                             payload = store.get(rv["key"])
@@ -303,10 +329,10 @@ def run_episode(store: S.BankStore, plan: dict, episode: str, models_dir: str, l
 
 
 #: the smoke's pass rule (review N5): every check must hold, or the job stops before the full shard
-SMOKE_MIN = dict(converted_share=.9, hand_any=.85, forearm_best=.85, frames_per_second_per_worker=8.)
+SMOKE_MIN = dict(converted_share=.9, hand_any=.85, forearm_best=.85, frames_per_second_per_worker=8., overall_frames_per_second_per_worker=4.)
 
 
-def smoke_verdict(total: dict, rule: dict = SMOKE_MIN) -> list[str]:
+def smoke_verdict(total: dict, rule: dict = SMOKE_MIN, *, wall_seconds: float | None = None, workers: int | None = None) -> list[str]:
     """The smoke checks that fail (empty: pass): items converted, mean tracking (the better hand, the better forearm), and the extraction
     throughput per worker (frames over extraction seconds; at 8 frames/s and 28 workers a shard of 1.9 M frames takes 2.4 h)."""
     tried = total["converted"] + total["refused"]
@@ -321,6 +347,11 @@ def smoke_verdict(total: dict, rule: dict = SMOKE_MIN) -> list[str]:
     fps = total["frames"] / total["extract_seconds"] if total["extract_seconds"] > 0 else 0.
     if fps < rule["frames_per_second_per_worker"]:
         fails.append(f"throughput {fps:.1f} frames/s per worker < {rule['frames_per_second_per_worker']}")
+    if wall_seconds and workers:            # the pool as a whole (2026-12-31: S1 ran ~4 busy workers of 28 and the per-worker check passed)
+        overall = total["frames"] / wall_seconds / workers
+        if overall < rule["overall_frames_per_second_per_worker"]:
+            fails.append(f"overall throughput {overall:.1f} frames/s per requested worker < {rule['overall_frames_per_second_per_worker']} "
+                         f"(idle workers?)")
     return fails
 
 
@@ -328,14 +359,41 @@ _STORE: dict = {}
 
 
 def _pool_worker(args) -> dict:
-    episode, plan_sha, models_dir, store_spec, max_items = args
+    episode, names, plan_sha, models_dir, store_spec, cache_dir = args
     if "s" not in _STORE:
         from signtranslator.data.dm_bank_source import make_store
         _STORE["s"] = S.BankStore(make_store(store_spec))
         _STORE["plan"] = load_plan(_STORE["s"], plan_sha)
     t = time.monotonic()
-    out = run_episode(_STORE["s"], _STORE["plan"], episode, models_dir, max_items=max_items)
-    return dict(out, episode_seconds=round(time.monotonic() - t, 1))
+    out = run_episode(_STORE["s"], _STORE["plan"], episode, models_dir, only=names,
+                      video_cache=Path(cache_dir) if cache_dir else None)
+    return dict(out, chunk_seconds=round(time.monotonic() - t, 1))
+
+
+#: items per task of the shared work queue (review 2026-12-31: one task per episode left most workers idle)
+CHUNK_ITEMS = 4
+
+
+def work_queue(plan: dict, episodes: list, *, chunk: int = CHUNK_ITEMS, max_items: int = 0) -> list[tuple[str, list]]:
+    """[(episode, item names)]: every episode's items (its first ``max_items`` for a smoke) in chunks of ``chunk``, episodes in plan order;
+    one pool serves them all, so every worker stays busy until the last chunk, whatever the episodes' sizes."""
+    out = []
+    for e in episodes:
+        names = [i["item"] for i in plan["items"][e][:max_items or None]]
+        out += [(e, names[k:k + chunk]) for k in range(0, len(names), chunk)]
+    return out
+
+
+def cpu_report(workers: int) -> dict:
+    """What the job sees of the machine (os.cpu_count, the scheduler affinity, the cgroup quota) and the workers it runs, logged at start."""
+    aff = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else None
+    quota = None
+    try:
+        q, period = Path("/sys/fs/cgroup/cpu.max").read_text().split()[:2]
+        quota = None if q == "max" else round(int(q) / int(period), 2)
+    except (OSError, ValueError):
+        pass
+    return dict(cpu_count=os.cpu_count(), affinity=aff, cgroup_cpus=quota, workers=workers)
 
 
 def summarise(reports: list[dict]) -> dict:
@@ -395,22 +453,35 @@ def run_main(a) -> int:
     if store.exists(shard_key):
         print(f"{shard_key} exists: nothing to do", flush=True)
         return 0
+    if a.workers < a.min_workers:
+        raise SystemExit(f"ALERT {a.workers} workers, fewer than --min-workers {a.min_workers}")
     load_extractor()["verify_models"](Path(a.models_dir))          # fail at start, not per item
     eps = shard_episodes(plan, a.shard, a.shards)
     if a.smoke_episodes:                     # smoke first: the shard's first episodes' first items, real write-once outputs, no marker
         eps = eps[:a.smoke_episodes]
     fields = ("converted", "refused", "errors", "resumed", "re_solved", "frames", "extract_seconds", "hand_any", "forearm_best", "raw")
     t0, total = time.monotonic(), dict.fromkeys(fields, 0)
-    with ProcessPoolExecutor(max_workers=a.workers) as pool:
-        jobs = [(e, a.plan_sha256, a.models_dir, a.store, a.smoke_items if a.smoke_episodes else 0) for e in eps]
-        for k, out in enumerate(pool.map(_pool_worker, jobs)):
-            for f in total:
-                total[f] += out[f]
-            print(f"S1 {k + 1}/{len(eps)} episodes, converted {total['converted']}, refused {total['refused']} (errors {total['errors']}), "
-                  f"resumed {total['resumed']}, re-solved {total['re_solved']} ({time.monotonic() - t0:.0f} s)", flush=True)
+    tasks = work_queue(plan, eps, max_items=a.smoke_items if a.smoke_episodes else 0)
+    cache = Path(a.video_cache) if a.video_cache else Path(tempfile.mkdtemp(prefix="dm-bank-s1-videos-"))
+    print(f"S1 machine {json.dumps(cpu_report(a.workers))}; {len(tasks)} tasks of <= {CHUNK_ITEMS} items over {len(eps)} episodes",
+          flush=True)
+    try:
+        with ProcessPoolExecutor(max_workers=a.workers) as pool:
+            jobs = [(e, names, a.plan_sha256, a.models_dir, a.store, str(cache)) for e, names in tasks]
+            for k, out in enumerate(pool.map(_pool_worker, jobs, chunksize=1)):
+                for f in total:
+                    total[f] += out[f]
+                if (k + 1) % 25 == 0 or k + 1 == len(jobs):
+                    el = time.monotonic() - t0
+                    print(f"S1 {k + 1}/{len(jobs)} tasks, converted {total['converted']}, refused {total['refused']} (errors "
+                          f"{total['errors']}), resumed {total['resumed']}, re-solved {total['re_solved']}, {total['frames'] / max(el, 1):.0f} "
+                          f"frames/s overall ({el:.0f} s)", flush=True)
+    finally:
+        if not a.video_cache:
+            shutil.rmtree(cache, ignore_errors=True)
     total = {k: (round(v, 3) if isinstance(v, float) else v) for k, v in total.items()}
     if a.smoke_episodes:
-        fails = smoke_verdict(total)
+        fails = smoke_verdict(total, wall_seconds=time.monotonic() - t0, workers=a.workers)
         print(f"S1-SMOKE {a.shard}/{a.shards} {json.dumps(total)} ({time.monotonic() - t0:.0f} s): "
               f"{'PASS' if not fails else 'FAIL ' + '; '.join(fails)}", flush=True)
         if fails:
@@ -516,6 +587,8 @@ def main(argv=None) -> int:
     r.add_argument("--models-dir", required=True)
     r.add_argument("--smoke-episodes", type=int, default=0, help="smoke: only the shard's first N episodes, no shard marker")
     r.add_argument("--smoke-items", type=int, default=8, help="smoke: at most this many items of each smoke episode")
+    r.add_argument("--min-workers", type=int, default=1, help="refuse to run with fewer workers (the launcher passes 24)")
+    r.add_argument("--video-cache", default=None, help="local directory for the raw videos shared by the workers (default: a temporary one)")
     m = sub.add_parser("merge")
     m.add_argument("--store", default="r2")
     m.add_argument("--plan-sha256", required=True)

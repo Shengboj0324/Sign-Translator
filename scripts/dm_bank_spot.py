@@ -88,28 +88,32 @@ def corpus_dominant(done: dict) -> str:
     return "Left" if tot["Left"] > tot["Right"] else "Right"
 
 
-def episode_features(items: list[dict], loaders, dominant: str) -> tuple[bytes, dict]:
-    """(npz bytes, index) for one episode's converted items. ``loaders``: (load_state(item) -> 24 fps state, load_landmarks(item) ->
-    ClipLandmarks). ``dominant``: the corpus's (``corpus_dominant``)."""
+def item_raw(it: dict, loaders, dominant: str) -> dict:
+    """One item's un-normalised feature groups and physical flags at 24 fps (the per-item half of ``episode_features``)."""
+    load_state, load_landmarks = loaders
+    st = B.at_rate(load_state(it))
+    f = B.frame_features(st, dominant)
+    lm = load_landmarks(it)
+    p = B.physical_flags(st, dominant=dominant, elbow_in_image=elbow_flags_at(lm, np.asarray(st.timestamps)))
+    phys = {}
+    for side in ("Left", "Right"):
+        phys[f"hand_{side}"], phys[f"forearm_{side}"] = p.hand[side], p.forearm[side]
+        phys[f"elbow_{side}"], phys[f"speed_{side}"] = p.elbow_in_image[side], p.wrist_speed[side]
+    phys["finger_speed"], phys["index_extended"] = p.finger_speed, p.index_extended
+    return dict(raw=f, phys=phys, frames=int(len(st.timestamps)))
+
+
+def assemble_episode(items: list[dict], raws: list[dict], dominant: str) -> tuple[bytes, dict]:
+    """(npz bytes, index) of one episode from its items' ``item_raw`` results: per-episode statistics, then each item normalised."""
     if dominant not in ("Left", "Right"):
         raise ValueError("dominant: Left or Right")
-    load_state, load_landmarks = loaders
     votes = collections.Counter(i["tracking"]["dominant"] for i in items if i["tracking"].get("dominant"))
-    raw, states = [], []
-    for it in items:
-        st = B.at_rate(load_state(it))
-        states.append(st)
-        raw.append(B.frame_features(st, dominant))
-    stats = B.episode_stats(raw)
+    stats = B.episode_stats([r["raw"] for r in raws])
     feats, phys, index, offset = [], {k: [] for k in PHYS_BOOL + PHYS_FLOAT}, [], 0
-    for it, st, f in zip(items, states, raw):
-        x = B.normalise(f, stats)
-        lm = load_landmarks(it)
-        p = B.physical_flags(st, dominant=dominant, elbow_in_image=elbow_flags_at(lm, np.asarray(st.timestamps)))
-        for s in ("Left", "Right"):
-            phys[f"hand_{s}"].append(p.hand[s]); phys[f"forearm_{s}"].append(p.forearm[s])
-            phys[f"elbow_{s}"].append(p.elbow_in_image[s]); phys[f"speed_{s}"].append(p.wrist_speed[s])
-        phys["finger_speed"].append(p.finger_speed); phys["index_extended"].append(p.index_extended)
+    for it, r in zip(items, raws):
+        x = B.normalise(r["raw"], stats)
+        for k in PHYS_BOOL + PHYS_FLOAT:
+            phys[k].append(r["phys"][k])
         feats.append(x)
         index.append(dict(item=it["item"], clip=it["clip"], kind=it["kind"], frames=int(len(x)), offset=offset,
                           state_key=it["state_key"], state_sha256=it["state_sha256"],
@@ -123,7 +127,16 @@ def episode_features(items: list[dict], loaders, dominant: str) -> tuple[bytes, 
     buf = io.BytesIO()
     np.savez_compressed(buf, **arrays)
     return buf.getvalue(), dict(dominant=dominant, votes=dict(votes), items=index, width=int(arrays["features"].shape[1]),
+                                feature_set=B.FEATURE_SET,
                                 stats={g: [np.asarray(m).round(6).tolist(), np.asarray(sd).round(6).tolist()] for g, (m, sd) in stats.items()})
+
+
+def episode_features(items: list[dict], loaders, dominant: str) -> tuple[bytes, dict]:
+    """(npz bytes, index) for one episode's converted items, sequentially. ``loaders``: (load_state(item) -> state, load_landmarks(item)
+    -> ClipLandmarks). ``dominant``: the corpus's (``corpus_dominant``)."""
+    if dominant not in ("Left", "Right"):
+        raise ValueError("dominant: Left or Right")
+    return assemble_episode(items, [item_raw(it, loaders, dominant) for it in items], dominant)
 
 
 def load_episode(store, episode: str) -> tuple[dict, dict]:
@@ -148,13 +161,11 @@ def s1_reports(store, plan: dict, episode: str) -> list[dict]:
     return out
 
 
-def features_episode(store, plan: dict, episode: str, dominant: str) -> dict:
-    if store.exists(features_key(episode, ".json")):
-        return dict(episode=episode, resumed=True)
+def store_loaders(store):
+    """(load_state, load_landmarks) reading S1's outputs, each checked against the report's SHA-256."""
     from signtranslator.data_engineering.video_landmarks import load_raw_landmarks
     from signtranslator.pose.multichannel import MultichannelMotion
     import tempfile
-    items = s1_reports(store, plan, episode)
 
     def load_state(it):
         raw = store.get(it["state_key"])
@@ -164,11 +175,23 @@ def features_episode(store, plan: dict, episode: str, dominant: str) -> dict:
 
     def load_landmarks(it):
         return load_raw_landmarks(store.get(it["landmarks_key"]), expected_sha256=it["landmarks_sha256"])
-    payload, index = episode_features(items, (load_state, load_landmarks), dominant)
+    return load_state, load_landmarks
+
+
+def features_episode(store, plan: dict, episode: str, dominant: str) -> dict:
+    """One episode, sequentially (tests and small runs; the pod uses ``features_main``'s shared item queue)."""
+    if store.exists(features_key(episode, ".json")):
+        return dict(episode=episode, resumed=True)
+    items = s1_reports(store, plan, episode)
+    payload, index = episode_features(items, store_loaders(store), dominant)
+    return write_episode(store, episode, payload, index)
+
+
+def write_episode(store, episode: str, payload: bytes, index: dict) -> dict:
     index.update(episode=episode, npz_sha256=hashlib.sha256(payload).hexdigest())
     store.put(features_key(episode, ".npz"), payload)
     store.put(features_key(episode, ".json"), S.json_bytes(index))
-    return dict(episode=episode, items=len(items), frames=sum(i["frames"] for i in index["items"]))
+    return dict(episode=episode, items=len(index["items"]), frames=sum(i["frames"] for i in index["items"]))
 
 
 # ---- lemmas and splits --------------------------------------------------------------------------------------------------------------
@@ -418,19 +441,40 @@ def s1_plan(store, sha: str) -> dict:
     return X.load_plan(store, sha)
 
 
+#: items per task of the features queue (review 2026-12-31: one task per episode left most workers idle in S1)
+FEATURE_CHUNK = 8
+
+
 def features_main(a) -> int:
+    """Every converted S1 item of the shard through one shared queue of item chunks (``FEATURE_CHUNK``); the parent collects each episode's
+    items as they come back and writes the episode (per-episode statistics need all of them) as soon as its last chunk is in."""
     store = open_store(a.store)
     plan = s1_plan(store, a.plan_sha256)
     if not store.exists(f"{S.BANK_PREFIX}/{S1}/DONE.json"):
         raise SystemExit("S1 has not finished (no DONE.json)")
     dominant = corpus_dominant(json.loads(store.get(f"{S.BANK_PREFIX}/{S1}/DONE.json")))
-    print(f"corpus dominant side: {dominant}", flush=True)
-    eps = [e for k, e in enumerate(plan["episodes"]) if k % a.shards == a.shard]
-    t0 = time.monotonic()
+    eps = [e for k, e in enumerate(plan["episodes"]) if k % a.shards == a.shard and not store.exists(features_key(e, ".json"))]
+    tasks = [(e, [i["item"] for i in plan["items"][e][k:k + FEATURE_CHUNK]]) for e in eps
+             for k in range(0, len(plan["items"][e]), FEATURE_CHUNK)]
+    left = collections.Counter(e for e, _ in tasks)
+    got: dict = collections.defaultdict(list)
+    import dm_bank_extract as X
+    print(f"corpus dominant side: {dominant}; machine {json.dumps(X.cpu_report(a.workers))}; {len(tasks)} tasks over {len(eps)} episodes",
+          flush=True)
+    t0, done = time.monotonic(), 0
     from concurrent.futures import ProcessPoolExecutor
     with ProcessPoolExecutor(max_workers=a.workers) as pool:
-        for k, out in enumerate(pool.map(_features_worker, [(e, a.plan_sha256, a.store, dominant) for e in eps])):
-            print(f"features {k + 1}/{len(eps)} {json.dumps(out)} ({time.monotonic() - t0:.0f} s)", flush=True)
+        for (ep, _), out in zip(tasks, pool.map(_features_worker, [(e, names, a.plan_sha256, a.store, dominant) for e, names in tasks],
+                                                 chunksize=1)):
+            got[ep] += out
+            left[ep] -= 1
+            if left[ep] == 0:
+                order = {i["item"]: k for k, i in enumerate(plan["items"][ep])}
+                rows = sorted(got.pop(ep), key=lambda r: order[r[0]["item"]])
+                payload, index = assemble_episode([r for r, _ in rows], [x for _, x in rows], dominant)
+                out_ep = write_episode(store, ep, payload, index)
+                done += 1
+                print(f"features {done}/{len(eps)} episodes {json.dumps(out_ep)} ({time.monotonic() - t0:.0f} s)", flush=True)
     print("S2B-FEATURES-DONE", flush=True)
     return 0
 
@@ -438,12 +482,19 @@ def features_main(a) -> int:
 _W: dict = {}
 
 
-def _features_worker(args) -> dict:
-    episode, sha, spec, dominant = args
+def _features_worker(args) -> list:
+    """One chunk of an episode's items: [(S1 report, ``item_raw``)] of its converted items."""
+    episode, names, sha, spec, dominant = args
     if "s" not in _W:
         _W["s"] = open_store(spec)
         _W["plan"] = s1_plan(_W["s"], sha)
-    return features_episode(_W["s"], _W["plan"], episode, dominant)
+        _W["loaders"] = store_loaders(_W["s"])
+    store, out = _W["s"], []
+    for name in names:
+        r = json.loads(store.get(S.derived_key(S1, "reports", name, ".json")))
+        if r.get("status") == "converted":
+            out.append((r, item_raw(r, _W["loaders"], dominant)))
+    return out
 
 
 def lemmas_main(a) -> int:
