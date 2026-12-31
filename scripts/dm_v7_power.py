@@ -1,18 +1,22 @@
 """Power of the candidate v7 read (``reports/dm_v7_read_rule.md``): simulated pass probabilities of every modelled check, stage A's go,
 stage B's adoption, both together, the harm curve and the minimum changed count. Planning only: it reads no data of either set.
 
-**Model.** v7 − v6 is exactly 0 on a sentence the fill does not change. On a changed sentence s of episode e in draw d:
+**Model** (calibrated on the L-confirm read's stored draws: ``calibrate``, ``reports/dm_v7_power_calibration.json``; lever L also adds
+signs to unmatched tokens, so its changed sentences are the closest stored analogue). v7 − v6 is exactly 0 on a sentence the fill does
+not change. On a changed sentence s of episode e in draw d:
 
     D_sd = mu + u_e + v_s + w_sd + z_d
 
 - ``u_e``: an episode effect, variance ``rho * sigma^2`` (``rho``: the within-episode share);
-- ``v_s``: a sentence effect, variance ``(1 - rho) * (1 - DRAW_SHARE) * sigma^2``;
-- ``w_sd``: draw noise with variance ``(1 - rho) * DRAW_SHARE * sigma^2 * K``, so its K-draw mean has variance
-  ``(1 - rho) * DRAW_SHARE * sigma^2`` and ``sigma`` stays the spread of a sentence's draw-averaged difference whatever K is;
-- ``z_d``: a draw effect shared by every changed sentence of draw d, sd ``DRAW_EFFECT * sigma``.
+- ``v_s``: a sentence effect, variance ``(1 - rho) * sigma^2``;
+- ``w_sd``: the draw's own noise on the sentence, variance ``WITHIN_RATIO * sigma^2`` (L-confirm: 0.033 against sigma 0.22, so 0.67;
+  it does not shrink with more draws);
+- ``z_d``: a draw effect shared by every changed sentence of draw d, sd ``DRAW_EFFECT * sigma`` (L-confirm: about 0.04 sigma).
 
-The sentence-specific margin has the same structure, with sigma scaled by ``SPECIFIC_RATIO`` (L-confirm: 0.27 / 0.24). Each of its
-components correlates ``SPECIFIC_CORR`` with the margin's. Both have the same true change ``mu``.
+The sentence-specific margin has the same structure, with sigma scaled by ``SPECIFIC_RATIO`` (L-confirm: 0.242 / 0.222). Its components
+correlate with the margin's as L-confirm's did (``SPECIFIC_CORR``: sentence and episode 0.53, within-draw 0.67, draw 0.77). Both have
+the same true change ``mu``. The calibration section simulates L-confirm's own structure (944 changed of 2,216 sentences, 587 videos,
+32 draws) and compares the simulated standard error with the stored read's.
 
 **Estimator.** This is ``modality_read.twoway`` exactly, aggregated to episodes: the read's resamples (``modality_read.resamples`` over
 the set's episodes: K draws with replacement and the episodes with replacement, independently), per draw the weighted mean over
@@ -22,7 +26,8 @@ sentences as 0. The changed-subset means count changed sentences only. ``tests/t
 
 **Checks modelled** (the rule's §7 and §8):
 - stage B: the primary (whole-set margin, ``lower_adjusted`` > −0.015), the sentence-specific margin (> −0.015), and the
-  changed-subset margin and sentence-specific margin (> −0.04);
+  changed-subset margin and sentence-specific margin (> −0.05; the coordinator's choice of 2026-12-31 on this simulation's first
+  results at −0.04, before any v7 reading);
 - stage A: the same four on point estimates (≥).
 
 BLEU, spotting and the wrist guard are not modelled: on every earlier word-changing read they passed with probability ≥ 0.89 at truth
@@ -47,12 +52,14 @@ for p in (str(ROOT), str(ROOT / "scripts")):
         sys.path.insert(0, p)
 
 NOT_DECIDED = "planning only: a simulation on the sets' structure; reads no data and decides nothing"
-DRAW_SHARE = .25
-DRAW_EFFECT = .10
-SPECIFIC_RATIO = .27 / .24
-SPECIFIC_CORR = .7
+WITHIN_RATIO = .67
+DRAW_EFFECT = .04
+SPECIFIC_RATIO = 1.093
+SPECIFIC_CORR = dict(episode=.53, sentence=.53, within=.67, draw=.77)
+LC_PREFIX = "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm"
+LC_STRUCTURE = dict(sentences=2216, changed=944, videos=587, draws=32)
 ALPHA = .025
-PRIMARY, SPECIFIC, CHANGED = -.015, -.015, -.04
+PRIMARY, SPECIFIC, CHANGED = -.015, -.015, -.05
 DEV = dict(sentences=927, episodes=48, changed=180, draws=8)
 TEST = dict(sentences=2000, episodes=230, draws=15)
 SHARES = (.15, .20, .25)
@@ -60,7 +67,7 @@ MUS = (.11, 0., -.02, -.03, -.04)
 RHOS = (0., .2, .5)
 SIGMAS = (.24, .36)
 HARM_MUS = (.11, .05, .02, 0., -.01, -.02, -.03, -.04, -.05, -.06)
-MIN_COUNT_GRID = (100, 150, 200, 250, 300, 400, 500)
+MIN_COUNT_GRID = (200, 250, 300, 350, 400, 450, 500)
 MIN_COUNT_POWER = .80
 REPS, BOOT = 2000, 2000
 CONFIRM_REPS, CONFIRM_BOOT = 200, 10000
@@ -81,15 +88,15 @@ def simulate_sums(nc: np.ndarray, K: int, mu: float, rho: float, sigma: float, r
     E = len(nc)
     owner = np.repeat(np.arange(E), nc.astype(int))
     S = len(owner)
-    c = SPECIFIC_CORR
+    corr = [SPECIFIC_CORR[k] for k in ("episode", "sentence", "within", "draw")]
     out = []
     z = [rng.standard_normal(E), rng.standard_normal(S), rng.standard_normal((S, K)), rng.standard_normal(K)]
     for k, scale in enumerate((sigma, sigma * SPECIFIC_RATIO)):
         if k == 1:                                       # correlated components for the sentence-specific margin
-            z = [c * a + np.sqrt(1 - c * c) * rng.standard_normal(a.shape) for a in z]
+            z = [c * a + np.sqrt(1 - c * c) * rng.standard_normal(a.shape) for c, a in zip(corr, z)]
         u = np.sqrt(rho) * scale * z[0]
-        v = np.sqrt((1 - rho) * (1 - DRAW_SHARE)) * scale * z[1]
-        w = np.sqrt((1 - rho) * DRAW_SHARE * K) * scale * z[2]
+        v = np.sqrt(1 - rho) * scale * z[1]
+        w = np.sqrt(WITHIN_RATIO) * scale * z[2]
         dz = DRAW_EFFECT * scale * z[3]
         D = mu + u[owner][:, None] + v[:, None] + w + dz[None, :]
         sums = np.zeros((E, K))
@@ -145,8 +152,8 @@ def grid(reps: int, boot: int, seed0: int = 0) -> list[tuple]:
 
 
 def harm_jobs(reps: int, boot: int) -> list[tuple]:
-    return [("B", TEST["sentences"], TEST["episodes"], 390, TEST["draws"], mu, .2, sigma, reps, boot, 50000 + k)
-            for k, (mu, sigma) in enumerate(itertools.product(HARM_MUS, SIGMAS))]
+    return [("B", TEST["sentences"], TEST["episodes"], 390, TEST["draws"], mu, rho, sigma, reps, boot, 50000 + k)
+            for k, (mu, rho, sigma) in enumerate(itertools.product(HARM_MUS, (.2,), SIGMAS))]
 
 
 def count_jobs(reps: int, boot: int) -> list[tuple]:
@@ -170,6 +177,69 @@ def through_both(rows: list[dict]) -> list[dict]:
                  both=round(a[(r["mu"], r["rho"], r["sigma"])] * r["joint"], 4)) for r in rows if r["stage"] == "B"]
 
 
+# ---- calibration on the L-confirm read's stored draws ------------------------------------------------------------------------------
+
+def decompose(D: np.ndarray, videos: list) -> dict:
+    """The variance parts of a (draws, sentences) difference matrix: the draw-averaged spread, the mean within-sentence variance across
+    draws, the draw means' spread, the video share (one-way ANOVA on the draw-averaged values) and the two-way bootstrap's SE."""
+    import modality_read as MR
+    K = D.shape[0]
+    sm = D.mean(0)
+    v = np.asarray(videos)
+    groups = [sm[v == x] for x in dict.fromkeys(videos)]
+    msb = sum(len(a) * (a.mean() - sm.mean()) ** 2 for a in groups) / (len(groups) - 1)
+    msw = sum(((a - a.mean()) ** 2).sum() for a in groups) / (len(sm) - len(groups))
+    n0 = (len(sm) - sum(len(a) ** 2 for a in groups) / len(sm)) / (len(groups) - 1)
+    sb = max(0., (msb - msw) / n0)
+    se = MR.twoway(D, MR.resamples(K, list(videos), 2000, seed=0), level=ALPHA)["se"]
+    return dict(n=int(D.shape[1]), draws=int(K), mean=round(float(sm.mean()), 4), sigma=round(float(sm.std(ddof=1)), 4),
+                within_var=round(float(D.var(0, ddof=1).mean()), 4), draw_mean_sd=round(float(D.mean(1).std(ddof=1)), 4),
+                video_share=round(float(sb / (sb + msw)), 3), twoway_se=round(float(se), 5))
+
+
+def calibrate(store) -> dict:
+    """The stored L-confirm read (R+P+L against R+P on its changed natural sentences; spent OpenASL captions, no evaluation set):
+    margin and sentence-specific margin differences decomposed (``decompose``), and their correlations by part."""
+    fs = json.loads(store.get(f"{LC_PREFIX}/inputs/fresh-set.json"))
+    video = {r["id"]: r["video"] for r in fs["records"]}
+    draws = sorted(int(k.split("draw")[-1].split("/")[0]) for k in store.list(f"{LC_PREFIX}/draws/") if k.endswith("control.json"))
+    M_, S_, keep = [], [], None
+    for k in draws:
+        rows = json.loads(store.get(f"{LC_PREFIX}/draws/draw{k}/run-draw{k}.json"))["rows"]
+        if keep is None:
+            keep = [i for i, r in enumerate(rows) if r["stratum"] == "natural" and r["forms"]["R+P+L"]["words"] != r["forms"]["R+P"]["words"]]
+            ids = [rows[i]["id"] for i in keep]
+
+        def d(a, b, f):
+            return np.nan if None in (a["own"], a[f], b["own"], b[f]) else (a["own"] - a[f]) - (b["own"] - b[f])
+        M_.append([d(rows[i]["forms"]["R+P+L"], rows[i]["forms"]["R+P"], "blank_own") for i in keep])
+        S_.append([d(rows[i]["forms"]["R+P+L"], rows[i]["forms"]["R+P"], "deranged") for i in keep])
+    M_, S_ = np.array(M_), np.array(S_)
+    ok = np.isfinite(M_).all(0) & np.isfinite(S_).all(0)
+    M_, S_ = M_[:, ok], S_[:, ok]
+    vids = [video[i] for i, o in zip(ids, ok) if o]
+    cm, cs = M_ - M_.mean(0), S_ - S_.mean(0)
+    return dict(source=f"{LC_PREFIX}/draws (R+P+L - R+P, changed natural sentences)", margin=decompose(M_, vids), specific=decompose(S_, vids),
+                videos=len(set(vids)), correlation=dict(sentence=round(float(np.corrcoef(M_.mean(0), S_.mean(0))[0, 1]), 3),
+                                                        within=round(float(np.corrcoef(cm.ravel(), cs.ravel())[0, 1]), 3),
+                                                        draw=round(float(np.corrcoef(M_.mean(1), S_.mean(1))[0, 1]), 3)))
+
+
+def model_check(reps: int = 400, boot: int = 1000, seed: int = 7) -> dict:
+    """The model at L-confirm's own structure and spread (sigma 0.22, rho 0): its mean two-way SE on the changed subset, to set beside the
+    stored read's (``calibrate``)."""
+    import modality_read as MR
+    rng = np.random.default_rng(seed)
+    n, nc = structure(LC_STRUCTURE["sentences"], LC_STRUCTURE["videos"], LC_STRUCTURE["changed"], rng)
+    ses = []
+    for _ in range(reps):
+        m, _ = simulate_sums(nc, LC_STRUCTURE["draws"], 0., 0., .22, rng)
+        draws, w = MR.resamples(LC_STRUCTURE["draws"], list(range(len(n))), boot, seed=int(rng.integers(2 ** 31)))
+        per = (w @ m) / (w @ nc)[:, None]
+        ses.append(float(np.take_along_axis(per, draws, axis=1).mean(1).std(ddof=1)))
+    return dict(sigma=.22, rho=0., simulated_changed_se=round(float(np.mean(ses)), 5), reps=reps, boot=boot)
+
+
 def run(jobs, workers: int) -> list[dict]:
     if workers <= 1:
         return [scenario(j) for j in jobs]
@@ -179,6 +249,17 @@ def run(jobs, workers: int) -> list[dict]:
 
 
 def main(argv=None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv[:1] == ["calibrate"]:
+        c = argparse.ArgumentParser(description="calibrate on the L-confirm read's stored draws")
+        c.add_argument("--store", default="r2")
+        c.add_argument("--output-file", required=True)
+        ca = c.parse_args(argv[1:])
+        from signtranslator.data.dm_bank_source import make_store
+        cal = dict(calibrate(make_store(ca.store)), model=model_check())
+        Path(ca.output_file).write_text(json.dumps(cal, indent=1) + "\n")
+        print(json.dumps(dict(margin=cal["margin"], model=cal["model"])))
+        return 0
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--reps", type=int, default=REPS)
@@ -195,10 +276,10 @@ def main(argv=None) -> int:
     counts = run(count_jobs(a.reps, a.boot), a.workers)
     confirm = run([j for j in grid(a.confirm_reps, a.confirm_boot, seed0=90000) if j[5] in (0., -.04) and j[6] == .2], a.workers)
     out = dict(kind="dm-v7-power", not_decided=NOT_DECIDED,
-               model=dict(draw_share=DRAW_SHARE, draw_effect=DRAW_EFFECT, specific_ratio=SPECIFIC_RATIO, specific_corr=SPECIFIC_CORR,
+               model=dict(within_ratio=WITHIN_RATIO, draw_effect=DRAW_EFFECT, specific_ratio=SPECIFIC_RATIO, specific_corr=SPECIFIC_CORR,
                           alpha=ALPHA, bars=dict(primary=PRIMARY, specific=SPECIFIC, changed=CHANGED), dev=DEV, test=TEST,
                           estimator="modality_read.resamples + twoway (episode aggregates)", not_modelled=["BLEU", "spotting", "wrist guard"]),
-               scenarios=main_rows, through_both=through_both(main_rows), harm_curve=harm, minimum_count=dict(power=MIN_COUNT_POWER,
+               model_check=model_check(), scenarios=main_rows, through_both=through_both(main_rows), harm_curve=harm, minimum_count=dict(power=MIN_COUNT_POWER,
                grid=counts, minimum=minimum_count(counts)), confirm=confirm, seconds=round(time.time() - t, 1))
     Path(a.output_file).write_text(json.dumps(out, indent=1) + "\n")
     print(json.dumps(dict(minimum=out["minimum_count"]["minimum"], seconds=out["seconds"])))

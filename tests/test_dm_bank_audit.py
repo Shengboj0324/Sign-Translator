@@ -22,7 +22,7 @@ def index_of(words):
                 counts=dict(words=len(words), exemplars=3 * len(words)))
 
 
-LEX = {"officer": [], "troops": [], "ballot": [], "bank": [], "oil": []}
+NAMES = {"axios", "cbs"}
 
 
 def test_codes_follow_a_keyed_hash_not_the_frequency_order():
@@ -34,11 +34,11 @@ def test_codes_follow_a_keyed_hash_not_the_frequency_order():
 def test_audited_index_removes_no_unsure_and_unaudited_names():
     idx = index_of(["officer", "troops", "ballot", "bank", "oil", "axios", "cbs"])
     answers = {w: "yes" for w in ["officer", "troops", "ballot", "bank", "oil"]} | {"axios": "yes"}
-    out, s = A.audited_index(idx, answers, LEX)
+    out, s = A.audited_index(idx, answers, NAMES)
     assert "dm:axios" in out["entries"] and "dm:cbs" not in out["entries"]          # an unaudited name is not filled
     assert s["names_removed"] == 1 and s["removed"] == 0
     answers["troops"] = "unsure"
-    out, s = A.audited_index(idx, answers, LEX)
+    out, s = A.audited_index(idx, answers, NAMES)
     assert "dm:troops" not in out["entries"] and "troops" not in out["table"].values() and s["removed"] == 1
     assert out["counts"]["words"] == len(out["entries"])
 
@@ -47,14 +47,14 @@ def test_audit_over_twenty_percent_refuses_the_read():
     idx = index_of(["officer", "troops", "ballot", "bank", "oil"])
     answers = {"officer": "no", "troops": "unsure", "ballot": "yes", "bank": "yes", "oil": "yes"}
     with pytest.raises(SystemExit, match="does not run"):
-        A.audited_index(idx, answers, LEX)
+        A.audited_index(idx, answers, NAMES)
     answers = {"officer": "no", "troops": "yes", "ballot": "yes", "bank": "yes", "oil": "yes"}
-    A.audited_index(idx, answers, LEX)                                                # exactly 20%: runs
+    A.audited_index(idx, answers, NAMES)                                                # exactly 20%: runs
 
 
 def test_answers_must_be_yes_no_or_unsure():
     with pytest.raises(ValueError):
-        A.audited_index(index_of(["oil"]), {"oil": "maybe"}, LEX)
+        A.audited_index(index_of(["oil"]), {"oil": "maybe"}, NAMES)
 
 
 class Mem:
@@ -103,14 +103,20 @@ def test_load_inputs_refuses_another_index(tmp_path):
 
 def test_audit_list_flags_names_and_homographs(monkeypatch):
     inputs = dict(index=index_of(["officer", "bank", "axios"]), top=["officer", "bank", "axios"])
-    from signtranslator.eval import content_words as CW
-    monkeypatch.setattr(CW, "load_lexicon", lambda: dict(words=LEX))
-    rows = {r["lemma"]: r for r in A.audit_list(inputs)}
+    rows = {r["lemma"]: r for r in A.audit_list(inputs, NAMES)}
     assert rows["bank"]["flags"] == ["homograph"] and rows["bank"]["sense"] == "a bank (money)"
     assert rows["axios"]["flags"] == ["name"] and rows["officer"]["flags"] == []
     assert sorted(r["code"] for r in rows.values()) == ["W001", "W002", "W003"]
     with pytest.raises(SystemExit):
-        A.audit_list(dict(inputs, top=["officer", "officer"]))
+        A.audit_list(dict(inputs, top=["officer", "officer"]), NAMES)
+
+
+def test_names_are_words_mostly_capitalised_mid_caption():
+    caps = ["Axios reported that the officer left.", "Officials said Axios was right.", "The Lockdown ended; the lockdown began; a lockdown again.",
+            "Troops left. troops came back.", "He told CBS news.", "CBS said so."]
+    names, counts = A.name_lemmas(caps, ["axios", "lockdown", "troops", "cbs", "officer"], {"officers": "officer"})
+    assert names == {"axios", "cbs"}                      # a caption's first word never counts; lockdown 1 of 3
+    assert counts["axios"] == [1, 1] and counts["lockdown"] == [1, 3]
 
 
 def test_sheet_pages_hold_25_rows_each_and_no_scores():
@@ -143,3 +149,11 @@ def test_no_reader_in_the_import_closure():
             "import dm_bank_audit, rc_translate, dm_bank_build\nprint(json.dumps(sorted(sys.modules)))")
     out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip().splitlines()[-1]
     assert sorted(m for m in json.loads(out) if any(f in m for f in FORBIDDEN)) == []
+
+
+def test_answers_need_every_auditor_yes(tmp_path):
+    cols = ",".join(A.SHEET_COLUMNS)
+    (tmp_path / "a.csv").write_text(cols + "\nx,W001,officer,,,yes,,,\nx,W002,troops,,,no,,,\nx,W003,oil,,,,,,\n")
+    (tmp_path / "b.csv").write_text(cols + "\ny,W001,officer,,,unsure,,,\ny,W002,troops,,,yes,,,\ny,W003,oil,,,yes,,,\n")
+    assert A.read_answers([tmp_path / "a.csv"]) == dict(officer="yes", troops="no", oil="unsure")
+    assert A.read_answers([tmp_path / "a.csv", tmp_path / "b.csv"]) == dict(officer="unsure", troops="no", oil="unsure")

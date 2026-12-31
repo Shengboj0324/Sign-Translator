@@ -36,8 +36,22 @@ def test_sigma_is_the_draw_averaged_spread_whatever_the_draws():
     for K in (8, 15):
         m, _ = P.simulate_sums(nc, K, 0., .2, .24, rng)
         per_sentence_mean = m.sum(1) / 5 / K               # episode means of draw-averaged differences: variance rho*s^2 + rest/5
-        expect = .2 * .24 ** 2 + .8 * .24 ** 2 / 5 + (P.DRAW_EFFECT * .24) ** 2 / K
+        expect = .2 * .24 ** 2 + .8 * .24 ** 2 / 5 + P.WITHIN_RATIO * .24 ** 2 / (5 * K) + (P.DRAW_EFFECT * .24) ** 2 / K
         assert abs(per_sentence_mean.var() / expect - 1) < .2
+
+
+def test_model_reproduces_the_stored_l_confirm_se():
+    import json
+    cal = json.loads((ROOT / "reports" / "dm_v7_power_calibration.json").read_text())
+    sim = P.model_check(reps=60, boot=500)["simulated_changed_se"]
+    assert abs(sim / cal["margin"]["twoway_se"] - 1) < .1
+    assert abs(P.WITHIN_RATIO - cal["margin"]["within_var"] / cal["margin"]["sigma"] ** 2) < .02
+    assert abs(P.SPECIFIC_RATIO - cal["specific"]["sigma"] / cal["margin"]["sigma"]) < .01
+
+
+def test_the_bars_are_the_rules():
+    import dm_v7_read as R
+    assert P.CHANGED == -R.CHANGED_MARGIN == -.05 and P.PRIMARY == -R.NI_MARGIN and P.SPECIFIC == -R.SPECIFIC_MARGIN
 
 
 def test_minimum_count_picks_the_smallest_powered_count():

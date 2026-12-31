@@ -18,12 +18,16 @@ repository.
 
 **Codes.** W001… in keyed-hash order of the lemma (``AUDIT_SALT``), so the order says nothing about frequency.
 
-**Names.** A bank word outside the content-word lexicon (a name or an acronym) is flagged on the sheet. The read's pinned index keeps a
-name only when the audit says yes (``audited_index``).
+**Names.** A bank word written with a capital in at least half of its mid-caption uses in the training-safe captions is a name or an
+acronym (``name_lemmas``; 172 of the 533). It is flagged on the sheet, and the read's pinned index keeps a name only when the audit says
+yes (``audited_index``). (The first version flagged words outside the content-word lexicon, which marked "lockdown" a name; replaced
+before any auditor saw a sheet.)
 
     python scripts/dm_bank_audit.py select --cache-dir C
+    python scripts/dm_bank_audit.py names --cache-dir C
     python scripts/dm_bank_audit.py render --cache-dir C --work-dir W
     python scripts/dm_bank_audit.py package --cache-dir C --work-dir W --out-zip Z
+    python scripts/dm_bank_audit.py apply --cache-dir C --answers A1.csv [A2.csv ...]       after the audit: the read's index
 """
 from __future__ import annotations
 
@@ -69,9 +73,30 @@ def code_order(lemmas) -> list[str]:
     return sorted(lemmas, key=lambda w: (sha256((AUDIT_SALT + w).encode()), w))
 
 
-def is_name(lemma: str, lexicon_words: dict) -> bool:
-    """A bank word outside the content-word lexicon: a name or an acronym (flagged; kept in the read only when audited yes)."""
-    return lemma not in lexicon_words
+NAME_SHARE = .5
+LEMMAS_SHA256 = "3c8075997c316d86bfe2d61f238447ff7a6fa63453312bbacbe52a286f5d3fad"
+
+
+def name_lemmas(captions, words, surface: dict) -> tuple[set, dict]:
+    """(names, counts): the bank words written with a capital in at least ``NAME_SHARE`` of their uses past a caption's first word, in
+    the training-safe captions (a surface form counts for its lemma: ``surface``, the lemma plan's)."""
+    import re
+    words = set(words)
+    n, up = {}, {}
+    for c in captions:
+        for t in re.findall(r"[A-Za-z][A-Za-z'.-]*", c)[1:]:
+            low = t.lower().strip(".'")
+            lem = surface.get(low) if surface.get(low) in words else (low if low in words else None)
+            if lem is None:
+                continue
+            n[lem] = n.get(lem, 0) + 1
+            up[lem] = up.get(lem, 0) + t[0].isupper()
+    names = {w for w in words if n.get(w) and up[w] / n[w] >= NAME_SHARE}
+    return names, {w: [up.get(w, 0), n.get(w, 0)] for w in sorted(words)}
+
+
+def is_name(lemma: str, names) -> bool:
+    return lemma in names
 
 
 # ---- select --------------------------------------------------------------------------------------------------------------------------
@@ -90,17 +115,15 @@ def load_inputs(cache: Path) -> dict:
     return dict(index=json.loads(raw), gate=json.loads(graw)["words"], top=[t["lemma"] for t in cov["bank_words"]["top"]])
 
 
-def audit_list(inputs: dict) -> list[dict]:
+def audit_list(inputs: dict, names=frozenset()) -> list[dict]:
     """[{code, lemma, entry, flags}] in code order: every bank word candidate v7 fills on the development text."""
-    from signtranslator.eval import content_words as CW
     from signtranslator.generation import dm_bank as B
-    lex = CW.load_lexicon()["words"]
     words = inputs["top"]
     if len(set(words)) != len(words) or any(B.entry_of(w) not in inputs["index"]["entries"] for w in words):
         raise SystemExit("the audit list names a word twice or a word without a bank entry")
     out = []
     for k, w in enumerate(code_order(words), 1):
-        flags = (["homograph"] if w in B.FILL_HOMOGRAPHS else []) + (["name"] if is_name(w, lex) else [])
+        flags = (["homograph"] if w in B.FILL_HOMOGRAPHS else []) + (["name"] if is_name(w, names) else [])
         out.append(dict(code=f"W{k:03d}", lemma=w, entry=B.entry_of(w), flags=flags, sense=SENSE.get(w, "")))
     return out
 
@@ -162,6 +185,32 @@ def select_main(a) -> int:
     homs = sum("homograph" in r["flags"] for r in rows)
     print(json.dumps(dict(words=len(rows), names=names, homographs=homs, episodes=len({r["source"]["episode"] for r in rows}),
                           raw=sum(r["source"]["kind"] == "raw" for r in rows))))
+    return 0
+
+
+def names_main(a) -> int:
+    """The names (``name_lemmas``) of all 533 bank words, from the training-safe captions through the guarded store; the selection's
+    flags set from them; ``names.json`` stored beside the renders (bank words and counts only)."""
+    from signtranslator.data import dm_bank_source as S
+    cache = Path(a.cache_dir)
+    inputs = load_inputs(cache)
+    lraw = (cache / "lemmas.json").read_bytes()
+    if sha256(lraw) != LEMMAS_SHA256:
+        raise SystemExit("lemmas.json: not the pinned lemma plan")
+    raw = S.make_store(a.store)
+    store = S.BankStore(raw)
+    captions = [line.split("\t")[-1] for line in store.get(S.TRAIN_TSV).decode("utf-8").splitlines()[1:] if line.strip()]
+    words = sorted({e["lemma"] for e in inputs["index"]["entries"].values()})
+    names, counts = name_lemmas(captions, words, json.loads(lraw)["surface"])
+    sel_path = cache / "audit_selection.json"
+    sel = json.loads(sel_path.read_text())
+    for r in sel["words"]:
+        r["flags"] = [f for f in r["flags"] if f != "name"] + (["name"] if r["lemma"] in names else [])
+    sel_path.write_text(json.dumps(sel, indent=1))
+    body = json.dumps(dict(rule=f"capital in >= {NAME_SHARE} of mid-caption uses, training-safe captions", index_sha256=INDEX_SHA256,
+                           names=sorted(names), counts=counts), indent=1, sort_keys=True).encode()
+    RenderStore(raw).put(f"{RENDER_PREFIX}/names.json", body)
+    print(json.dumps(dict(names=len(names), audited_names=sum("name" in r["flags"] for r in sel["words"]), sha256=sha256(body))))
     return 0
 
 
@@ -380,7 +429,7 @@ def package_main(a) -> int:
 AUDIT_MAX_REMOVED_SHARE = .20
 
 
-def audited_index(index: dict, answers: dict[str, str], lexicon_words: dict) -> tuple[dict, dict]:
+def audited_index(index: dict, answers: dict[str, str], names) -> tuple[dict, dict]:
     """(the index the v7 read pins, a summary): ``answers`` {lemma: yes|no|unsure} over the audited words. 'no' and 'unsure' are removed;
     a name or acronym is kept only when audited yes; refused when more than ``AUDIT_MAX_REMOVED_SHARE`` of the audited words are removed
     (that share estimates the error rate of the unaudited words). The fill table loses every form of a removed word."""
@@ -392,7 +441,7 @@ def audited_index(index: dict, answers: dict[str, str], lexicon_words: dict) -> 
     share = len(removed) / max(1, len(answers))
     if share > AUDIT_MAX_REMOVED_SHARE:
         raise SystemExit(f"{share:.1%} of the audited words are 'no' or 'unsure' (> {AUDIT_MAX_REMOVED_SHARE:.0%}): the read does not run")
-    names = {e["lemma"] for e in index["entries"].values() if is_name(e["lemma"], lexicon_words) and answers.get(e["lemma"]) != "yes"}
+    names = {e["lemma"] for e in index["entries"].values() if is_name(e["lemma"], names) and answers.get(e["lemma"]) != "yes"}
     drop = removed | names
     entries = {k: e for k, e in index["entries"].items() if e["lemma"] not in drop}
     table = {f: lm for f, lm in index["table"].items() if lm not in drop}
@@ -403,21 +452,61 @@ def audited_index(index: dict, answers: dict[str, str], lexicon_words: dict) -> 
                      words=len(entries))
 
 
+AUDITED_INDEX_KEY = "acquisition/2026-12-29-v1/dm-news-bank-v1/s3/index-audited.json"
+
+
+def read_answers(paths) -> dict[str, str]:
+    """{lemma: yes|no|unsure} from one or more entered ``answer_sheet.csv`` files: a word is yes only if every auditor's Q1 is yes; a
+    blank Q1 is unsure."""
+    import csv
+    per: dict[str, list] = {}
+    for path in paths:
+        with open(path, newline="") as fh:
+            for row in csv.DictReader(fh):
+                per.setdefault(row["english_word"], []).append((row.get("q1_recording") or "unsure").strip().lower() or "unsure")
+    return {w: "yes" if all(a == "yes" for a in v) else ("no" if "no" in v else "unsure") for w, v in per.items()}
+
+
+def apply_main(a) -> int:
+    """The audit's answers applied (``audited_index``): the audited index stored under the bank's ``s3/`` and its SHA-256 printed for
+    the rule's addendum (``dm_v7_read.AUDITED_INDEX_SHA256``)."""
+    from signtranslator.data import dm_bank_source as S
+    import rc_dm_bank as RDB
+    cache = Path(a.cache_dir)
+    inputs = load_inputs(cache)
+    raw = S.make_store(a.store)
+    names = set(json.loads(RenderStore(raw).get(f"{RENDER_PREFIX}/names.json"))["names"])
+    sel = json.loads((cache / "audit_selection.json").read_text())
+    answers = read_answers(a.answers)
+    if set(answers) != {r["lemma"] for r in sel["words"]}:
+        raise SystemExit("the answers do not cover exactly the audit list")
+    out, summary = audited_index(inputs["index"], answers, names)
+    body = json.dumps(out, sort_keys=True).encode()
+    RDB.load_index(body, sha256(body))
+    S.BankStore(raw).put(AUDITED_INDEX_KEY, body)
+    print(json.dumps(dict(summary, sha256=sha256(body))))
+    return 0
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = p.add_subparsers(dest="command", required=True)
-    for name in ("select", "render", "package"):
+    for name in ("select", "names", "render", "package"):
         q = sub.add_parser(name)
         q.add_argument("--cache-dir", required=True)
         q.add_argument("--store", default="r2")
-        if name != "select":
+        if name not in ("select", "names"):
             q.add_argument("--work-dir", required=True)
         if name == "render":
             q.add_argument("--only", nargs="*", help="these codes only (a trial); the top-level INDEX.json is then not written")
         if name == "package":
             q.add_argument("--out-zip", required=True)
+    q = sub.add_parser("apply")
+    q.add_argument("--cache-dir", required=True)
+    q.add_argument("--store", default="r2")
+    q.add_argument("--answers", nargs="+", required=True, help="entered answer_sheet.csv files, one per auditor")
     a = p.parse_args(argv)
-    return {"select": select_main, "render": render_main, "package": package_main}[a.command](a)
+    return {"select": select_main, "names": names_main, "render": render_main, "package": package_main, "apply": apply_main}[a.command](a)
 
 
 if __name__ == "__main__":

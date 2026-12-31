@@ -60,6 +60,11 @@ def views(bundle: dict, index: dict, draw: int = 0) -> tuple[dict, dict]:
     core plus the pads) in the vocabulary, draw ``draw``'s exemplar's own core fraction in ``fractions.entries`` (it cuts that clip). A bank entry that collides with an existing entry is refused."""
     import rc_translate as rc
     b, res = rc.read_views(bundle)
+    return add_views(b, res, index, draw)
+
+
+def add_views(b: dict, res: dict, index: dict, draw: int = 0) -> tuple[dict, dict]:
+    """``views`` on given read views (the declared read's engine builds its own): the bank's entries added as admitted entries."""
     dm = {e: B.draw_instance(x, draw) for e, x in index["entries"].items()}
     clash = set(dm) & (set(res["vocab"]) | set(b["fractions"]["entries"]))
     if clash:

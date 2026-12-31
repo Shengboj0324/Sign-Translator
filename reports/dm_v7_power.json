@@ -1,0 +1,4555 @@
+{
+ "kind": "dm-v7-power",
+ "not_decided": "planning only: a simulation on the sets' structure; reads no data and decides nothing",
+ "model": {
+  "within_ratio": 0.67,
+  "draw_effect": 0.04,
+  "specific_ratio": 1.093,
+  "specific_corr": {
+   "episode": 0.53,
+   "sentence": 0.53,
+   "within": 0.67,
+   "draw": 0.77
+  },
+  "alpha": 0.025,
+  "bars": {
+   "primary": -0.015,
+   "specific": -0.015,
+   "changed": -0.05
+  },
+  "dev": {
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8
+  },
+  "test": {
+   "sentences": 2000,
+   "episodes": 230,
+   "draws": 15
+  },
+  "estimator": "modality_read.resamples + twoway (episode aggregates)",
+  "not_modelled": [
+   "BLEU",
+   "spotting",
+   "wrist guard"
+  ]
+ },
+ "model_check": {
+  "sigma": 0.22,
+  "rho": 0.0,
+  "simulated_changed_se": 0.00754,
+  "reps": 400,
+  "boot": 1000
+ },
+ "scenarios": [
+  {
+   "stage": "A",
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8,
+   "mu": 0.11,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 1.0,
+    "changed_specific": 1.0
+   },
+   "joint": 1.0,
+   "joint_se": 0.0
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 300,
+   "draws": 15,
+   "mu": 0.11,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 1.0,
+    "changed_specific": 1.0
+   },
+   "joint": 1.0,
+   "joint_se": 0.0
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 400,
+   "draws": 15,
+   "mu": 0.11,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 1.0,
+    "changed_specific": 1.0
+   },
+   "joint": 1.0,
+   "joint_se": 0.0
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 500,
+   "draws": 15,
+   "mu": 0.11,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 1.0,
+    "changed_specific": 1.0
+   },
+   "joint": 1.0,
+   "joint_se": 0.0
+  },
+  {
+   "stage": "A",
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8,
+   "mu": 0.11,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 1.0,
+    "changed_specific": 1.0
+   },
+   "joint": 1.0,
+   "joint_se": 0.0
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 300,
+   "draws": 15,
+   "mu": 0.11,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 1.0,
+    "changed_specific": 1.0
+   },
+   "joint": 1.0,
+   "joint_se": 0.0
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 400,
+   "draws": 15,
+   "mu": 0.11,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 1.0,
+    "changed_specific": 1.0
+   },
+   "joint": 1.0,
+   "joint_se": 0.0
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 500,
+   "draws": 15,
+   "mu": 0.11,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 1.0,
+    "changed_specific": 1.0
+   },
+   "joint": 1.0,
+   "joint_se": 0.0
+  },
+  {
+   "stage": "A",
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8,
+   "mu": 0.11,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 1.0,
+    "changed_specific": 1.0
+   },
+   "joint": 1.0,
+   "joint_se": 0.0
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 300,
+   "draws": 15,
+   "mu": 0.11,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 1.0,
+    "changed_specific": 1.0
+   },
+   "joint": 1.0,
+   "joint_se": 0.0
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 400,
+   "draws": 15,
+   "mu": 0.11,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 1.0,
+    "changed_specific": 1.0
+   },
+   "joint": 1.0,
+   "joint_se": 0.0
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 500,
+   "draws": 15,
+   "mu": 0.11,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 1.0,
+    "changed_specific": 1.0
+   },
+   "joint": 1.0,
+   "joint_se": 0.0
+  },
+  {
+   "stage": "A",
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8,
+   "mu": 0.11,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 1.0,
+    "changed_specific": 1.0
+   },
+   "joint": 1.0,
+   "joint_se": 0.0
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 300,
+   "draws": 15,
+   "mu": 0.11,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 1.0,
+    "changed_specific": 0.9995
+   },
+   "joint": 0.9995,
+   "joint_se": 0.0005
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 400,
+   "draws": 15,
+   "mu": 0.11,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 1.0,
+    "changed_specific": 1.0
+   },
+   "joint": 1.0,
+   "joint_se": 0.0
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 500,
+   "draws": 15,
+   "mu": 0.11,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 1.0,
+    "changed_specific": 1.0
+   },
+   "joint": 1.0,
+   "joint_se": 0.0
+  },
+  {
+   "stage": "A",
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8,
+   "mu": 0.11,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 1.0,
+    "changed_specific": 1.0
+   },
+   "joint": 1.0,
+   "joint_se": 0.0
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 300,
+   "draws": 15,
+   "mu": 0.11,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 1.0,
+    "changed_specific": 1.0
+   },
+   "joint": 1.0,
+   "joint_se": 0.0
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 400,
+   "draws": 15,
+   "mu": 0.11,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 1.0,
+    "changed_specific": 1.0
+   },
+   "joint": 1.0,
+   "joint_se": 0.0
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 500,
+   "draws": 15,
+   "mu": 0.11,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 1.0,
+    "changed_specific": 1.0
+   },
+   "joint": 1.0,
+   "joint_se": 0.0
+  },
+  {
+   "stage": "A",
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8,
+   "mu": 0.11,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 1.0,
+    "changed_specific": 1.0
+   },
+   "joint": 1.0,
+   "joint_se": 0.0
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 300,
+   "draws": 15,
+   "mu": 0.11,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 1.0,
+    "changed_specific": 0.9995
+   },
+   "joint": 0.9995,
+   "joint_se": 0.0005
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 400,
+   "draws": 15,
+   "mu": 0.11,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 1.0,
+    "changed_specific": 1.0
+   },
+   "joint": 1.0,
+   "joint_se": 0.0
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 500,
+   "draws": 15,
+   "mu": 0.11,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 1.0,
+    "changed_specific": 1.0
+   },
+   "joint": 1.0,
+   "joint_se": 0.0
+  },
+  {
+   "stage": "A",
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8,
+   "mu": 0.0,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 0.9975,
+    "changed_specific": 0.9905
+   },
+   "joint": 0.988,
+   "joint_se": 0.0024
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 300,
+   "draws": 15,
+   "mu": 0.0,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 0.931,
+    "changed_specific": 0.893
+   },
+   "joint": 0.849,
+   "joint_se": 0.008
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 400,
+   "draws": 15,
+   "mu": 0.0,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 0.9995,
+    "changed_margin": 0.9735,
+    "changed_specific": 0.947
+   },
+   "joint": 0.928,
+   "joint_se": 0.0058
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 500,
+   "draws": 15,
+   "mu": 0.0,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 0.9975,
+    "changed_margin": 0.9915,
+    "changed_specific": 0.9805
+   },
+   "joint": 0.9745,
+   "joint_se": 0.0035
+  },
+  {
+   "stage": "A",
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8,
+   "mu": 0.0,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.997,
+    "specific": 0.992,
+    "changed_margin": 0.958,
+    "changed_specific": 0.9485
+   },
+   "joint": 0.92,
+   "joint_se": 0.0061
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 300,
+   "draws": 15,
+   "mu": 0.0,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.9965,
+    "specific": 0.986,
+    "changed_margin": 0.607,
+    "changed_specific": 0.542
+   },
+   "joint": 0.4195,
+   "joint_se": 0.011
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 400,
+   "draws": 15,
+   "mu": 0.0,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.976,
+    "specific": 0.9445,
+    "changed_margin": 0.738,
+    "changed_specific": 0.6525
+   },
+   "joint": 0.5575,
+   "joint_se": 0.0111
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 500,
+   "draws": 15,
+   "mu": 0.0,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.944,
+    "specific": 0.886,
+    "changed_margin": 0.84,
+    "changed_specific": 0.7455
+   },
+   "joint": 0.678,
+   "joint_se": 0.0104
+  },
+  {
+   "stage": "A",
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8,
+   "mu": 0.0,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.9995,
+    "specific": 0.997,
+    "changed_margin": 0.9825,
+    "changed_specific": 0.974
+   },
+   "joint": 0.963,
+   "joint_se": 0.0042
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 300,
+   "draws": 15,
+   "mu": 0.0,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 0.8795,
+    "changed_specific": 0.8015
+   },
+   "joint": 0.745,
+   "joint_se": 0.0097
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 400,
+   "draws": 15,
+   "mu": 0.0,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 0.9965,
+    "changed_margin": 0.9395,
+    "changed_specific": 0.8875
+   },
+   "joint": 0.8555,
+   "joint_se": 0.0079
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 500,
+   "draws": 15,
+   "mu": 0.0,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.9955,
+    "specific": 0.9835,
+    "changed_margin": 0.9655,
+    "changed_specific": 0.933
+   },
+   "joint": 0.91,
+   "joint_se": 0.0064
+  },
+  {
+   "stage": "A",
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8,
+   "mu": 0.0,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.9855,
+    "specific": 0.9755,
+    "changed_margin": 0.913,
+    "changed_specific": 0.8965
+   },
+   "joint": 0.8395,
+   "joint_se": 0.0082
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 300,
+   "draws": 15,
+   "mu": 0.0,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.9855,
+    "specific": 0.96,
+    "changed_margin": 0.5485,
+    "changed_specific": 0.4685
+   },
+   "joint": 0.351,
+   "joint_se": 0.0107
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 400,
+   "draws": 15,
+   "mu": 0.0,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.938,
+    "specific": 0.8785,
+    "changed_margin": 0.6315,
+    "changed_specific": 0.569
+   },
+   "joint": 0.4385,
+   "joint_se": 0.0111
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 500,
+   "draws": 15,
+   "mu": 0.0,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.849,
+    "specific": 0.7865,
+    "changed_margin": 0.7115,
+    "changed_specific": 0.6265
+   },
+   "joint": 0.5255,
+   "joint_se": 0.0112
+  },
+  {
+   "stage": "A",
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8,
+   "mu": 0.0,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.994,
+    "specific": 0.9905,
+    "changed_margin": 0.9465,
+    "changed_specific": 0.933
+   },
+   "joint": 0.8985,
+   "joint_se": 0.0068
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 300,
+   "draws": 15,
+   "mu": 0.0,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.9995,
+    "specific": 0.999,
+    "changed_margin": 0.7715,
+    "changed_specific": 0.712
+   },
+   "joint": 0.617,
+   "joint_se": 0.0109
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 400,
+   "draws": 15,
+   "mu": 0.0,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.995,
+    "specific": 0.987,
+    "changed_margin": 0.858,
+    "changed_specific": 0.792
+   },
+   "joint": 0.7165,
+   "joint_se": 0.0101
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 500,
+   "draws": 15,
+   "mu": 0.0,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.9645,
+    "specific": 0.941,
+    "changed_margin": 0.8965,
+    "changed_specific": 0.842
+   },
+   "joint": 0.7825,
+   "joint_se": 0.0092
+  },
+  {
+   "stage": "A",
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8,
+   "mu": 0.0,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.9515,
+    "specific": 0.934,
+    "changed_margin": 0.862,
+    "changed_specific": 0.8485
+   },
+   "joint": 0.77,
+   "joint_se": 0.0094
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 300,
+   "draws": 15,
+   "mu": 0.0,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.9615,
+    "specific": 0.9185,
+    "changed_margin": 0.4555,
+    "changed_specific": 0.404
+   },
+   "joint": 0.269,
+   "joint_se": 0.0099
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 400,
+   "draws": 15,
+   "mu": 0.0,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.8625,
+    "specific": 0.7885,
+    "changed_margin": 0.5155,
+    "changed_specific": 0.4415
+   },
+   "joint": 0.32,
+   "joint_se": 0.0104
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 500,
+   "draws": 15,
+   "mu": 0.0,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.7485,
+    "specific": 0.658,
+    "changed_margin": 0.5905,
+    "changed_specific": 0.509
+   },
+   "joint": 0.382,
+   "joint_se": 0.0109
+  },
+  {
+   "stage": "A",
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8,
+   "mu": -0.02,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 0.999,
+    "changed_margin": 0.9485,
+    "changed_specific": 0.926
+   },
+   "joint": 0.8935,
+   "joint_se": 0.0069
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 300,
+   "draws": 15,
+   "mu": -0.02,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 0.9995,
+    "changed_margin": 0.5565,
+    "changed_specific": 0.461
+   },
+   "joint": 0.3495,
+   "joint_se": 0.0107
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 400,
+   "draws": 15,
+   "mu": -0.02,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.99,
+    "specific": 0.978,
+    "changed_margin": 0.623,
+    "changed_specific": 0.563
+   },
+   "joint": 0.446,
+   "joint_se": 0.0111
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 500,
+   "draws": 15,
+   "mu": -0.02,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.934,
+    "specific": 0.8795,
+    "changed_margin": 0.728,
+    "changed_specific": 0.659
+   },
+   "joint": 0.5575,
+   "joint_se": 0.0111
+  },
+  {
+   "stage": "A",
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8,
+   "mu": -0.02,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.978,
+    "specific": 0.974,
+    "changed_margin": 0.851,
+    "changed_specific": 0.851
+   },
+   "joint": 0.761,
+   "joint_se": 0.0095
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 300,
+   "draws": 15,
+   "mu": -0.02,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.9525,
+    "specific": 0.918,
+    "changed_margin": 0.284,
+    "changed_specific": 0.235
+   },
+   "joint": 0.1375,
+   "joint_se": 0.0077
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 400,
+   "draws": 15,
+   "mu": -0.02,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.8035,
+    "specific": 0.7415,
+    "changed_margin": 0.3225,
+    "changed_specific": 0.291
+   },
+   "joint": 0.169,
+   "joint_se": 0.0084
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 500,
+   "draws": 15,
+   "mu": -0.02,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.656,
+    "specific": 0.5715,
+    "changed_margin": 0.419,
+    "changed_specific": 0.3555
+   },
+   "joint": 0.2355,
+   "joint_se": 0.0095
+  },
+  {
+   "stage": "A",
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8,
+   "mu": -0.02,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.9905,
+    "specific": 0.9875,
+    "changed_margin": 0.897,
+    "changed_specific": 0.8795
+   },
+   "joint": 0.815,
+   "joint_se": 0.0087
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 300,
+   "draws": 15,
+   "mu": -0.02,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.999,
+    "specific": 0.9975,
+    "changed_margin": 0.455,
+    "changed_specific": 0.4
+   },
+   "joint": 0.268,
+   "joint_se": 0.0099
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 400,
+   "draws": 15,
+   "mu": -0.02,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.961,
+    "specific": 0.933,
+    "changed_margin": 0.5625,
+    "changed_specific": 0.478
+   },
+   "joint": 0.359,
+   "joint_se": 0.0107
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 500,
+   "draws": 15,
+   "mu": -0.02,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.854,
+    "specific": 0.776,
+    "changed_margin": 0.6145,
+    "changed_specific": 0.5155
+   },
+   "joint": 0.4105,
+   "joint_se": 0.011
+  },
+  {
+   "stage": "A",
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8,
+   "mu": -0.02,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.9275,
+    "specific": 0.9275,
+    "changed_margin": 0.7925,
+    "changed_specific": 0.7635
+   },
+   "joint": 0.666,
+   "joint_se": 0.0105
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 300,
+   "draws": 15,
+   "mu": -0.02,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.9095,
+    "specific": 0.848,
+    "changed_margin": 0.2305,
+    "changed_specific": 0.2105
+   },
+   "joint": 0.0995,
+   "joint_se": 0.0067
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 400,
+   "draws": 15,
+   "mu": -0.02,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.7155,
+    "specific": 0.637,
+    "changed_margin": 0.2785,
+    "changed_specific": 0.2575
+   },
+   "joint": 0.1305,
+   "joint_se": 0.0075
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 500,
+   "draws": 15,
+   "mu": -0.02,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.5185,
+    "specific": 0.446,
+    "changed_margin": 0.3285,
+    "changed_specific": 0.262
+   },
+   "joint": 0.1565,
+   "joint_se": 0.0081
+  },
+  {
+   "stage": "A",
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8,
+   "mu": -0.02,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.9675,
+    "specific": 0.963,
+    "changed_margin": 0.827,
+    "changed_specific": 0.8235
+   },
+   "joint": 0.7255,
+   "joint_se": 0.01
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 300,
+   "draws": 15,
+   "mu": -0.02,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.993,
+    "specific": 0.985,
+    "changed_margin": 0.3865,
+    "changed_specific": 0.3405
+   },
+   "joint": 0.212,
+   "joint_se": 0.0091
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 400,
+   "draws": 15,
+   "mu": -0.02,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.8905,
+    "specific": 0.8305,
+    "changed_margin": 0.4205,
+    "changed_specific": 0.366
+   },
+   "joint": 0.243,
+   "joint_se": 0.0096
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 500,
+   "draws": 15,
+   "mu": -0.02,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.6915,
+    "specific": 0.6315,
+    "changed_margin": 0.467,
+    "changed_specific": 0.413
+   },
+   "joint": 0.2775,
+   "joint_se": 0.01
+  },
+  {
+   "stage": "A",
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8,
+   "mu": -0.02,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.894,
+    "specific": 0.865,
+    "changed_margin": 0.741,
+    "changed_specific": 0.7225
+   },
+   "joint": 0.5965,
+   "joint_se": 0.011
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 300,
+   "draws": 15,
+   "mu": -0.02,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.8195,
+    "specific": 0.7645,
+    "changed_margin": 0.1975,
+    "changed_specific": 0.1655
+   },
+   "joint": 0.0765,
+   "joint_se": 0.0059
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 400,
+   "draws": 15,
+   "mu": -0.02,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.618,
+    "specific": 0.5485,
+    "changed_margin": 0.2375,
+    "changed_specific": 0.211
+   },
+   "joint": 0.1095,
+   "joint_se": 0.007
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 500,
+   "draws": 15,
+   "mu": -0.02,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.398,
+    "specific": 0.3635,
+    "changed_margin": 0.2415,
+    "changed_specific": 0.2195
+   },
+   "joint": 0.111,
+   "joint_se": 0.007
+  },
+  {
+   "stage": "A",
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8,
+   "mu": -0.03,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.996,
+    "specific": 0.9875,
+    "changed_margin": 0.8665,
+    "changed_specific": 0.8315
+   },
+   "joint": 0.763,
+   "joint_se": 0.0095
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 300,
+   "draws": 15,
+   "mu": -0.03,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.9975,
+    "specific": 0.992,
+    "changed_margin": 0.2605,
+    "changed_specific": 0.228
+   },
+   "joint": 0.125,
+   "joint_se": 0.0074
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 400,
+   "draws": 15,
+   "mu": -0.03,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.9385,
+    "specific": 0.902,
+    "changed_margin": 0.3245,
+    "changed_specific": 0.2955
+   },
+   "joint": 0.167,
+   "joint_se": 0.0083
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 500,
+   "draws": 15,
+   "mu": -0.03,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.752,
+    "specific": 0.662,
+    "changed_margin": 0.4235,
+    "changed_specific": 0.355
+   },
+   "joint": 0.23,
+   "joint_se": 0.0094
+  },
+  {
+   "stage": "A",
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8,
+   "mu": -0.03,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.9535,
+    "specific": 0.9355,
+    "changed_margin": 0.771,
+    "changed_specific": 0.755
+   },
+   "joint": 0.6385,
+   "joint_se": 0.0107
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 300,
+   "draws": 15,
+   "mu": -0.03,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.883,
+    "specific": 0.819,
+    "changed_margin": 0.1335,
+    "changed_specific": 0.1145
+   },
+   "joint": 0.0435,
+   "joint_se": 0.0046
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 400,
+   "draws": 15,
+   "mu": -0.03,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.6405,
+    "specific": 0.586,
+    "changed_margin": 0.172,
+    "changed_specific": 0.152
+   },
+   "joint": 0.071,
+   "joint_se": 0.0057
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 500,
+   "draws": 15,
+   "mu": -0.03,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.386,
+    "specific": 0.3255,
+    "changed_margin": 0.186,
+    "changed_specific": 0.1715
+   },
+   "joint": 0.0785,
+   "joint_se": 0.006
+  },
+  {
+   "stage": "A",
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8,
+   "mu": -0.03,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.972,
+    "specific": 0.959,
+    "changed_margin": 0.7845,
+    "changed_specific": 0.7765
+   },
+   "joint": 0.662,
+   "joint_se": 0.0106
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 300,
+   "draws": 15,
+   "mu": -0.03,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.991,
+    "specific": 0.975,
+    "changed_margin": 0.23,
+    "changed_specific": 0.1785
+   },
+   "joint": 0.102,
+   "joint_se": 0.0068
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 400,
+   "draws": 15,
+   "mu": -0.03,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.872,
+    "specific": 0.804,
+    "changed_margin": 0.2805,
+    "changed_specific": 0.248
+   },
+   "joint": 0.1375,
+   "joint_se": 0.0077
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 500,
+   "draws": 15,
+   "mu": -0.03,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.6015,
+    "specific": 0.5385,
+    "changed_margin": 0.316,
+    "changed_specific": 0.281
+   },
+   "joint": 0.162,
+   "joint_se": 0.0082
+  },
+  {
+   "stage": "A",
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8,
+   "mu": -0.03,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.9085,
+    "specific": 0.877,
+    "changed_margin": 0.7175,
+    "changed_specific": 0.681
+   },
+   "joint": 0.563,
+   "joint_se": 0.0111
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 300,
+   "draws": 15,
+   "mu": -0.03,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.824,
+    "specific": 0.758,
+    "changed_margin": 0.1275,
+    "changed_specific": 0.109
+   },
+   "joint": 0.04,
+   "joint_se": 0.0044
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 400,
+   "draws": 15,
+   "mu": -0.03,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.5325,
+    "specific": 0.4645,
+    "changed_margin": 0.147,
+    "changed_specific": 0.1245
+   },
+   "joint": 0.056,
+   "joint_se": 0.0051
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 500,
+   "draws": 15,
+   "mu": -0.03,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.329,
+    "specific": 0.2785,
+    "changed_margin": 0.161,
+    "changed_specific": 0.1475
+   },
+   "joint": 0.0655,
+   "joint_se": 0.0055
+  },
+  {
+   "stage": "A",
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8,
+   "mu": -0.03,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.933,
+    "specific": 0.912,
+    "changed_margin": 0.7265,
+    "changed_specific": 0.715
+   },
+   "joint": 0.593,
+   "joint_se": 0.011
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 300,
+   "draws": 15,
+   "mu": -0.03,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.965,
+    "specific": 0.9315,
+    "changed_margin": 0.191,
+    "changed_specific": 0.1655
+   },
+   "joint": 0.0765,
+   "joint_se": 0.0059
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 400,
+   "draws": 15,
+   "mu": -0.03,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.756,
+    "specific": 0.6905,
+    "changed_margin": 0.237,
+    "changed_specific": 0.1995
+   },
+   "joint": 0.1065,
+   "joint_se": 0.0069
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 500,
+   "draws": 15,
+   "mu": -0.03,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.4635,
+    "specific": 0.391,
+    "changed_margin": 0.2235,
+    "changed_specific": 0.201
+   },
+   "joint": 0.1005,
+   "joint_se": 0.0067
+  },
+  {
+   "stage": "A",
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8,
+   "mu": -0.03,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.854,
+    "specific": 0.839,
+    "changed_margin": 0.663,
+    "changed_specific": 0.6545
+   },
+   "joint": 0.5145,
+   "joint_se": 0.0112
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 300,
+   "draws": 15,
+   "mu": -0.03,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.727,
+    "specific": 0.6795,
+    "changed_margin": 0.1145,
+    "changed_specific": 0.0985
+   },
+   "joint": 0.0365,
+   "joint_se": 0.0042
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 400,
+   "draws": 15,
+   "mu": -0.03,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.4335,
+    "specific": 0.3725,
+    "changed_margin": 0.12,
+    "changed_specific": 0.1105
+   },
+   "joint": 0.0415,
+   "joint_se": 0.0045
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 500,
+   "draws": 15,
+   "mu": -0.03,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.238,
+    "specific": 0.216,
+    "changed_margin": 0.122,
+    "changed_specific": 0.108
+   },
+   "joint": 0.0345,
+   "joint_se": 0.0041
+  },
+  {
+   "stage": "A",
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8,
+   "mu": -0.04,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.9755,
+    "specific": 0.97,
+    "changed_margin": 0.697,
+    "changed_specific": 0.6835
+   },
+   "joint": 0.5495,
+   "joint_se": 0.0111
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 300,
+   "draws": 15,
+   "mu": -0.04,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.9845,
+    "specific": 0.9605,
+    "changed_margin": 0.0955,
+    "changed_specific": 0.0875
+   },
+   "joint": 0.0315,
+   "joint_se": 0.0039
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 400,
+   "draws": 15,
+   "mu": -0.04,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.774,
+    "specific": 0.6925,
+    "changed_margin": 0.1165,
+    "changed_specific": 0.1
+   },
+   "joint": 0.043,
+   "joint_se": 0.0045
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 500,
+   "draws": 15,
+   "mu": -0.04,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.4055,
+    "specific": 0.351,
+    "changed_margin": 0.145,
+    "changed_specific": 0.1165
+   },
+   "joint": 0.0505,
+   "joint_se": 0.0049
+  },
+  {
+   "stage": "A",
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8,
+   "mu": -0.04,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.8995,
+    "specific": 0.8725,
+    "changed_margin": 0.624,
+    "changed_specific": 0.6235
+   },
+   "joint": 0.481,
+   "joint_se": 0.0112
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 300,
+   "draws": 15,
+   "mu": -0.04,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.765,
+    "specific": 0.6955,
+    "changed_margin": 0.055,
+    "changed_specific": 0.052
+   },
+   "joint": 0.0185,
+   "joint_se": 0.003
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 400,
+   "draws": 15,
+   "mu": -0.04,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.431,
+    "specific": 0.363,
+    "changed_margin": 0.074,
+    "changed_specific": 0.0665
+   },
+   "joint": 0.0205,
+   "joint_se": 0.0032
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 500,
+   "draws": 15,
+   "mu": -0.04,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.2105,
+    "specific": 0.168,
+    "changed_margin": 0.069,
+    "changed_specific": 0.0745
+   },
+   "joint": 0.0225,
+   "joint_se": 0.0033
+  },
+  {
+   "stage": "A",
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8,
+   "mu": -0.04,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.935,
+    "specific": 0.9265,
+    "changed_margin": 0.647,
+    "changed_specific": 0.651
+   },
+   "joint": 0.507,
+   "joint_se": 0.0112
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 300,
+   "draws": 15,
+   "mu": -0.04,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.9575,
+    "specific": 0.9155,
+    "changed_margin": 0.0915,
+    "changed_specific": 0.079
+   },
+   "joint": 0.025,
+   "joint_se": 0.0035
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 400,
+   "draws": 15,
+   "mu": -0.04,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.6775,
+    "specific": 0.5945,
+    "changed_margin": 0.0965,
+    "changed_specific": 0.0905
+   },
+   "joint": 0.0345,
+   "joint_se": 0.0041
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 500,
+   "draws": 15,
+   "mu": -0.04,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.3085,
+    "specific": 0.287,
+    "changed_margin": 0.099,
+    "changed_specific": 0.101
+   },
+   "joint": 0.0325,
+   "joint_se": 0.004
+  },
+  {
+   "stage": "A",
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8,
+   "mu": -0.04,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.8465,
+    "specific": 0.825,
+    "changed_margin": 0.594,
+    "changed_specific": 0.61
+   },
+   "joint": 0.4535,
+   "joint_se": 0.0111
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 300,
+   "draws": 15,
+   "mu": -0.04,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.693,
+    "specific": 0.604,
+    "changed_margin": 0.0555,
+    "changed_specific": 0.0475
+   },
+   "joint": 0.014,
+   "joint_se": 0.0026
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 400,
+   "draws": 15,
+   "mu": -0.04,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.36,
+    "specific": 0.312,
+    "changed_margin": 0.0585,
+    "changed_specific": 0.059
+   },
+   "joint": 0.0185,
+   "joint_se": 0.003
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 500,
+   "draws": 15,
+   "mu": -0.04,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.163,
+    "specific": 0.1385,
+    "changed_margin": 0.074,
+    "changed_specific": 0.057
+   },
+   "joint": 0.019,
+   "joint_se": 0.0031
+  },
+  {
+   "stage": "A",
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8,
+   "mu": -0.04,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.889,
+    "specific": 0.86,
+    "changed_margin": 0.627,
+    "changed_specific": 0.619
+   },
+   "joint": 0.4745,
+   "joint_se": 0.0112
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 300,
+   "draws": 15,
+   "mu": -0.04,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.907,
+    "specific": 0.8385,
+    "changed_margin": 0.0735,
+    "changed_specific": 0.0675
+   },
+   "joint": 0.019,
+   "joint_se": 0.0031
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 400,
+   "draws": 15,
+   "mu": -0.04,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.5595,
+    "specific": 0.497,
+    "changed_margin": 0.087,
+    "changed_specific": 0.085
+   },
+   "joint": 0.027,
+   "joint_se": 0.0036
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 500,
+   "draws": 15,
+   "mu": -0.04,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.234,
+    "specific": 0.2045,
+    "changed_margin": 0.0785,
+    "changed_specific": 0.078
+   },
+   "joint": 0.0225,
+   "joint_se": 0.0033
+  },
+  {
+   "stage": "A",
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8,
+   "mu": -0.04,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.777,
+    "specific": 0.7825,
+    "changed_margin": 0.572,
+    "changed_specific": 0.5815
+   },
+   "joint": 0.423,
+   "joint_se": 0.011
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 300,
+   "draws": 15,
+   "mu": -0.04,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.6015,
+    "specific": 0.511,
+    "changed_margin": 0.0575,
+    "changed_specific": 0.046
+   },
+   "joint": 0.015,
+   "joint_se": 0.0027
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 400,
+   "draws": 15,
+   "mu": -0.04,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.2885,
+    "specific": 0.2395,
+    "changed_margin": 0.0645,
+    "changed_specific": 0.048
+   },
+   "joint": 0.0165,
+   "joint_se": 0.0028
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 500,
+   "draws": 15,
+   "mu": -0.04,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.134,
+    "specific": 0.12,
+    "changed_margin": 0.0665,
+    "changed_specific": 0.0605
+   },
+   "joint": 0.0205,
+   "joint_se": 0.0032
+  }
+ ],
+ "through_both": [
+  {
+   "mu": 0.11,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "changed": 300,
+   "go_a": 1.0,
+   "adopt_b": 1.0,
+   "both": 1.0
+  },
+  {
+   "mu": 0.11,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "changed": 400,
+   "go_a": 1.0,
+   "adopt_b": 1.0,
+   "both": 1.0
+  },
+  {
+   "mu": 0.11,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "changed": 500,
+   "go_a": 1.0,
+   "adopt_b": 1.0,
+   "both": 1.0
+  },
+  {
+   "mu": 0.11,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "changed": 300,
+   "go_a": 1.0,
+   "adopt_b": 1.0,
+   "both": 1.0
+  },
+  {
+   "mu": 0.11,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "changed": 400,
+   "go_a": 1.0,
+   "adopt_b": 1.0,
+   "both": 1.0
+  },
+  {
+   "mu": 0.11,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "changed": 500,
+   "go_a": 1.0,
+   "adopt_b": 1.0,
+   "both": 1.0
+  },
+  {
+   "mu": 0.11,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "changed": 300,
+   "go_a": 1.0,
+   "adopt_b": 1.0,
+   "both": 1.0
+  },
+  {
+   "mu": 0.11,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "changed": 400,
+   "go_a": 1.0,
+   "adopt_b": 1.0,
+   "both": 1.0
+  },
+  {
+   "mu": 0.11,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "changed": 500,
+   "go_a": 1.0,
+   "adopt_b": 1.0,
+   "both": 1.0
+  },
+  {
+   "mu": 0.11,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "changed": 300,
+   "go_a": 1.0,
+   "adopt_b": 0.9995,
+   "both": 0.9995
+  },
+  {
+   "mu": 0.11,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "changed": 400,
+   "go_a": 1.0,
+   "adopt_b": 1.0,
+   "both": 1.0
+  },
+  {
+   "mu": 0.11,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "changed": 500,
+   "go_a": 1.0,
+   "adopt_b": 1.0,
+   "both": 1.0
+  },
+  {
+   "mu": 0.11,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "changed": 300,
+   "go_a": 1.0,
+   "adopt_b": 1.0,
+   "both": 1.0
+  },
+  {
+   "mu": 0.11,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "changed": 400,
+   "go_a": 1.0,
+   "adopt_b": 1.0,
+   "both": 1.0
+  },
+  {
+   "mu": 0.11,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "changed": 500,
+   "go_a": 1.0,
+   "adopt_b": 1.0,
+   "both": 1.0
+  },
+  {
+   "mu": 0.11,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "changed": 300,
+   "go_a": 1.0,
+   "adopt_b": 0.9995,
+   "both": 0.9995
+  },
+  {
+   "mu": 0.11,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "changed": 400,
+   "go_a": 1.0,
+   "adopt_b": 1.0,
+   "both": 1.0
+  },
+  {
+   "mu": 0.11,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "changed": 500,
+   "go_a": 1.0,
+   "adopt_b": 1.0,
+   "both": 1.0
+  },
+  {
+   "mu": 0.0,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "changed": 300,
+   "go_a": 0.988,
+   "adopt_b": 0.849,
+   "both": 0.8388
+  },
+  {
+   "mu": 0.0,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "changed": 400,
+   "go_a": 0.988,
+   "adopt_b": 0.928,
+   "both": 0.9169
+  },
+  {
+   "mu": 0.0,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "changed": 500,
+   "go_a": 0.988,
+   "adopt_b": 0.9745,
+   "both": 0.9628
+  },
+  {
+   "mu": 0.0,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "changed": 300,
+   "go_a": 0.92,
+   "adopt_b": 0.4195,
+   "both": 0.3859
+  },
+  {
+   "mu": 0.0,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "changed": 400,
+   "go_a": 0.92,
+   "adopt_b": 0.5575,
+   "both": 0.5129
+  },
+  {
+   "mu": 0.0,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "changed": 500,
+   "go_a": 0.92,
+   "adopt_b": 0.678,
+   "both": 0.6238
+  },
+  {
+   "mu": 0.0,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "changed": 300,
+   "go_a": 0.963,
+   "adopt_b": 0.745,
+   "both": 0.7174
+  },
+  {
+   "mu": 0.0,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "changed": 400,
+   "go_a": 0.963,
+   "adopt_b": 0.8555,
+   "both": 0.8238
+  },
+  {
+   "mu": 0.0,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "changed": 500,
+   "go_a": 0.963,
+   "adopt_b": 0.91,
+   "both": 0.8763
+  },
+  {
+   "mu": 0.0,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "changed": 300,
+   "go_a": 0.8395,
+   "adopt_b": 0.351,
+   "both": 0.2947
+  },
+  {
+   "mu": 0.0,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "changed": 400,
+   "go_a": 0.8395,
+   "adopt_b": 0.4385,
+   "both": 0.3681
+  },
+  {
+   "mu": 0.0,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "changed": 500,
+   "go_a": 0.8395,
+   "adopt_b": 0.5255,
+   "both": 0.4412
+  },
+  {
+   "mu": 0.0,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "changed": 300,
+   "go_a": 0.8985,
+   "adopt_b": 0.617,
+   "both": 0.5544
+  },
+  {
+   "mu": 0.0,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "changed": 400,
+   "go_a": 0.8985,
+   "adopt_b": 0.7165,
+   "both": 0.6438
+  },
+  {
+   "mu": 0.0,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "changed": 500,
+   "go_a": 0.8985,
+   "adopt_b": 0.7825,
+   "both": 0.7031
+  },
+  {
+   "mu": 0.0,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "changed": 300,
+   "go_a": 0.77,
+   "adopt_b": 0.269,
+   "both": 0.2071
+  },
+  {
+   "mu": 0.0,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "changed": 400,
+   "go_a": 0.77,
+   "adopt_b": 0.32,
+   "both": 0.2464
+  },
+  {
+   "mu": 0.0,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "changed": 500,
+   "go_a": 0.77,
+   "adopt_b": 0.382,
+   "both": 0.2941
+  },
+  {
+   "mu": -0.02,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "changed": 300,
+   "go_a": 0.8935,
+   "adopt_b": 0.3495,
+   "both": 0.3123
+  },
+  {
+   "mu": -0.02,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "changed": 400,
+   "go_a": 0.8935,
+   "adopt_b": 0.446,
+   "both": 0.3985
+  },
+  {
+   "mu": -0.02,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "changed": 500,
+   "go_a": 0.8935,
+   "adopt_b": 0.5575,
+   "both": 0.4981
+  },
+  {
+   "mu": -0.02,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "changed": 300,
+   "go_a": 0.761,
+   "adopt_b": 0.1375,
+   "both": 0.1046
+  },
+  {
+   "mu": -0.02,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "changed": 400,
+   "go_a": 0.761,
+   "adopt_b": 0.169,
+   "both": 0.1286
+  },
+  {
+   "mu": -0.02,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "changed": 500,
+   "go_a": 0.761,
+   "adopt_b": 0.2355,
+   "both": 0.1792
+  },
+  {
+   "mu": -0.02,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "changed": 300,
+   "go_a": 0.815,
+   "adopt_b": 0.268,
+   "both": 0.2184
+  },
+  {
+   "mu": -0.02,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "changed": 400,
+   "go_a": 0.815,
+   "adopt_b": 0.359,
+   "both": 0.2926
+  },
+  {
+   "mu": -0.02,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "changed": 500,
+   "go_a": 0.815,
+   "adopt_b": 0.4105,
+   "both": 0.3346
+  },
+  {
+   "mu": -0.02,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "changed": 300,
+   "go_a": 0.666,
+   "adopt_b": 0.0995,
+   "both": 0.0663
+  },
+  {
+   "mu": -0.02,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "changed": 400,
+   "go_a": 0.666,
+   "adopt_b": 0.1305,
+   "both": 0.0869
+  },
+  {
+   "mu": -0.02,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "changed": 500,
+   "go_a": 0.666,
+   "adopt_b": 0.1565,
+   "both": 0.1042
+  },
+  {
+   "mu": -0.02,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "changed": 300,
+   "go_a": 0.7255,
+   "adopt_b": 0.212,
+   "both": 0.1538
+  },
+  {
+   "mu": -0.02,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "changed": 400,
+   "go_a": 0.7255,
+   "adopt_b": 0.243,
+   "both": 0.1763
+  },
+  {
+   "mu": -0.02,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "changed": 500,
+   "go_a": 0.7255,
+   "adopt_b": 0.2775,
+   "both": 0.2013
+  },
+  {
+   "mu": -0.02,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "changed": 300,
+   "go_a": 0.5965,
+   "adopt_b": 0.0765,
+   "both": 0.0456
+  },
+  {
+   "mu": -0.02,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "changed": 400,
+   "go_a": 0.5965,
+   "adopt_b": 0.1095,
+   "both": 0.0653
+  },
+  {
+   "mu": -0.02,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "changed": 500,
+   "go_a": 0.5965,
+   "adopt_b": 0.111,
+   "both": 0.0662
+  },
+  {
+   "mu": -0.03,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "changed": 300,
+   "go_a": 0.763,
+   "adopt_b": 0.125,
+   "both": 0.0954
+  },
+  {
+   "mu": -0.03,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "changed": 400,
+   "go_a": 0.763,
+   "adopt_b": 0.167,
+   "both": 0.1274
+  },
+  {
+   "mu": -0.03,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "changed": 500,
+   "go_a": 0.763,
+   "adopt_b": 0.23,
+   "both": 0.1755
+  },
+  {
+   "mu": -0.03,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "changed": 300,
+   "go_a": 0.6385,
+   "adopt_b": 0.0435,
+   "both": 0.0278
+  },
+  {
+   "mu": -0.03,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "changed": 400,
+   "go_a": 0.6385,
+   "adopt_b": 0.071,
+   "both": 0.0453
+  },
+  {
+   "mu": -0.03,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "changed": 500,
+   "go_a": 0.6385,
+   "adopt_b": 0.0785,
+   "both": 0.0501
+  },
+  {
+   "mu": -0.03,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "changed": 300,
+   "go_a": 0.662,
+   "adopt_b": 0.102,
+   "both": 0.0675
+  },
+  {
+   "mu": -0.03,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "changed": 400,
+   "go_a": 0.662,
+   "adopt_b": 0.1375,
+   "both": 0.091
+  },
+  {
+   "mu": -0.03,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "changed": 500,
+   "go_a": 0.662,
+   "adopt_b": 0.162,
+   "both": 0.1072
+  },
+  {
+   "mu": -0.03,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "changed": 300,
+   "go_a": 0.563,
+   "adopt_b": 0.04,
+   "both": 0.0225
+  },
+  {
+   "mu": -0.03,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "changed": 400,
+   "go_a": 0.563,
+   "adopt_b": 0.056,
+   "both": 0.0315
+  },
+  {
+   "mu": -0.03,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "changed": 500,
+   "go_a": 0.563,
+   "adopt_b": 0.0655,
+   "both": 0.0369
+  },
+  {
+   "mu": -0.03,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "changed": 300,
+   "go_a": 0.593,
+   "adopt_b": 0.0765,
+   "both": 0.0454
+  },
+  {
+   "mu": -0.03,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "changed": 400,
+   "go_a": 0.593,
+   "adopt_b": 0.1065,
+   "both": 0.0632
+  },
+  {
+   "mu": -0.03,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "changed": 500,
+   "go_a": 0.593,
+   "adopt_b": 0.1005,
+   "both": 0.0596
+  },
+  {
+   "mu": -0.03,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "changed": 300,
+   "go_a": 0.5145,
+   "adopt_b": 0.0365,
+   "both": 0.0188
+  },
+  {
+   "mu": -0.03,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "changed": 400,
+   "go_a": 0.5145,
+   "adopt_b": 0.0415,
+   "both": 0.0214
+  },
+  {
+   "mu": -0.03,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "changed": 500,
+   "go_a": 0.5145,
+   "adopt_b": 0.0345,
+   "both": 0.0178
+  },
+  {
+   "mu": -0.04,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "changed": 300,
+   "go_a": 0.5495,
+   "adopt_b": 0.0315,
+   "both": 0.0173
+  },
+  {
+   "mu": -0.04,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "changed": 400,
+   "go_a": 0.5495,
+   "adopt_b": 0.043,
+   "both": 0.0236
+  },
+  {
+   "mu": -0.04,
+   "rho": 0.0,
+   "sigma": 0.24,
+   "changed": 500,
+   "go_a": 0.5495,
+   "adopt_b": 0.0505,
+   "both": 0.0277
+  },
+  {
+   "mu": -0.04,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "changed": 300,
+   "go_a": 0.481,
+   "adopt_b": 0.0185,
+   "both": 0.0089
+  },
+  {
+   "mu": -0.04,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "changed": 400,
+   "go_a": 0.481,
+   "adopt_b": 0.0205,
+   "both": 0.0099
+  },
+  {
+   "mu": -0.04,
+   "rho": 0.0,
+   "sigma": 0.36,
+   "changed": 500,
+   "go_a": 0.481,
+   "adopt_b": 0.0225,
+   "both": 0.0108
+  },
+  {
+   "mu": -0.04,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "changed": 300,
+   "go_a": 0.507,
+   "adopt_b": 0.025,
+   "both": 0.0127
+  },
+  {
+   "mu": -0.04,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "changed": 400,
+   "go_a": 0.507,
+   "adopt_b": 0.0345,
+   "both": 0.0175
+  },
+  {
+   "mu": -0.04,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "changed": 500,
+   "go_a": 0.507,
+   "adopt_b": 0.0325,
+   "both": 0.0165
+  },
+  {
+   "mu": -0.04,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "changed": 300,
+   "go_a": 0.4535,
+   "adopt_b": 0.014,
+   "both": 0.0063
+  },
+  {
+   "mu": -0.04,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "changed": 400,
+   "go_a": 0.4535,
+   "adopt_b": 0.0185,
+   "both": 0.0084
+  },
+  {
+   "mu": -0.04,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "changed": 500,
+   "go_a": 0.4535,
+   "adopt_b": 0.019,
+   "both": 0.0086
+  },
+  {
+   "mu": -0.04,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "changed": 300,
+   "go_a": 0.4745,
+   "adopt_b": 0.019,
+   "both": 0.009
+  },
+  {
+   "mu": -0.04,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "changed": 400,
+   "go_a": 0.4745,
+   "adopt_b": 0.027,
+   "both": 0.0128
+  },
+  {
+   "mu": -0.04,
+   "rho": 0.5,
+   "sigma": 0.24,
+   "changed": 500,
+   "go_a": 0.4745,
+   "adopt_b": 0.0225,
+   "both": 0.0107
+  },
+  {
+   "mu": -0.04,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "changed": 300,
+   "go_a": 0.423,
+   "adopt_b": 0.015,
+   "both": 0.0063
+  },
+  {
+   "mu": -0.04,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "changed": 400,
+   "go_a": 0.423,
+   "adopt_b": 0.0165,
+   "both": 0.007
+  },
+  {
+   "mu": -0.04,
+   "rho": 0.5,
+   "sigma": 0.36,
+   "changed": 500,
+   "go_a": 0.423,
+   "adopt_b": 0.0205,
+   "both": 0.0087
+  }
+ ],
+ "harm_curve": [
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 390,
+   "draws": 15,
+   "mu": 0.11,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 1.0,
+    "changed_specific": 1.0
+   },
+   "joint": 1.0,
+   "joint_se": 0.0
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 390,
+   "draws": 15,
+   "mu": 0.11,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 1.0,
+    "changed_specific": 1.0
+   },
+   "joint": 1.0,
+   "joint_se": 0.0
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 390,
+   "draws": 15,
+   "mu": 0.05,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 1.0,
+    "changed_specific": 1.0
+   },
+   "joint": 1.0,
+   "joint_se": 0.0
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 390,
+   "draws": 15,
+   "mu": 0.05,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 0.995,
+    "changed_specific": 0.986
+   },
+   "joint": 0.981,
+   "joint_se": 0.0031
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 390,
+   "draws": 15,
+   "mu": 0.02,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 0.998,
+    "changed_specific": 0.994
+   },
+   "joint": 0.993,
+   "joint_se": 0.0019
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 390,
+   "draws": 15,
+   "mu": 0.02,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.9905,
+    "specific": 0.98,
+    "changed_margin": 0.882,
+    "changed_specific": 0.8325
+   },
+   "joint": 0.773,
+   "joint_se": 0.0094
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 390,
+   "draws": 15,
+   "mu": 0.0,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 0.9975,
+    "changed_margin": 0.9225,
+    "changed_specific": 0.8765
+   },
+   "joint": 0.8335,
+   "joint_se": 0.0083
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 390,
+   "draws": 15,
+   "mu": 0.0,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.9245,
+    "specific": 0.8925,
+    "changed_margin": 0.6135,
+    "changed_specific": 0.5545
+   },
+   "joint": 0.419,
+   "joint_se": 0.011
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 390,
+   "draws": 15,
+   "mu": -0.01,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.9945,
+    "specific": 0.9785,
+    "changed_margin": 0.7815,
+    "changed_specific": 0.693
+   },
+   "joint": 0.605,
+   "joint_se": 0.0109
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 390,
+   "draws": 15,
+   "mu": -0.01,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.8525,
+    "specific": 0.788,
+    "changed_margin": 0.4435,
+    "changed_specific": 0.3795
+   },
+   "joint": 0.255,
+   "joint_se": 0.0097
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 390,
+   "draws": 15,
+   "mu": -0.02,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.97,
+    "specific": 0.9405,
+    "changed_margin": 0.544,
+    "changed_specific": 0.478
+   },
+   "joint": 0.346,
+   "joint_se": 0.0106
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 390,
+   "draws": 15,
+   "mu": -0.02,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.735,
+    "specific": 0.659,
+    "changed_margin": 0.2695,
+    "changed_specific": 0.234
+   },
+   "joint": 0.122,
+   "joint_se": 0.0073
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 390,
+   "draws": 15,
+   "mu": -0.03,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.8815,
+    "specific": 0.813,
+    "changed_margin": 0.2765,
+    "changed_specific": 0.221
+   },
+   "joint": 0.126,
+   "joint_se": 0.0074
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 390,
+   "draws": 15,
+   "mu": -0.03,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.5535,
+    "specific": 0.5005,
+    "changed_margin": 0.1245,
+    "changed_specific": 0.133
+   },
+   "joint": 0.049,
+   "joint_se": 0.0048
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 390,
+   "draws": 15,
+   "mu": -0.04,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.6965,
+    "specific": 0.617,
+    "changed_margin": 0.1,
+    "changed_specific": 0.081
+   },
+   "joint": 0.0315,
+   "joint_se": 0.0039
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 390,
+   "draws": 15,
+   "mu": -0.04,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.387,
+    "specific": 0.325,
+    "changed_margin": 0.0725,
+    "changed_specific": 0.058
+   },
+   "joint": 0.0215,
+   "joint_se": 0.0032
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 390,
+   "draws": 15,
+   "mu": -0.05,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.453,
+    "specific": 0.3905,
+    "changed_margin": 0.025,
+    "changed_specific": 0.0305
+   },
+   "joint": 0.007,
+   "joint_se": 0.0019
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 390,
+   "draws": 15,
+   "mu": -0.05,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.2335,
+    "specific": 0.198,
+    "changed_margin": 0.024,
+    "changed_specific": 0.023
+   },
+   "joint": 0.0055,
+   "joint_se": 0.0017
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 390,
+   "draws": 15,
+   "mu": -0.06,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.182,
+    "specific": 0.1695,
+    "changed_margin": 0.003,
+    "changed_specific": 0.004
+   },
+   "joint": 0.0,
+   "joint_se": 0.0
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 390,
+   "draws": 15,
+   "mu": -0.06,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 2000,
+   "boot": 2000,
+   "pass_probability": {
+    "primary": 0.111,
+    "specific": 0.1075,
+    "changed_margin": 0.0075,
+    "changed_specific": 0.0095
+   },
+   "joint": 0.0005,
+   "joint_se": 0.0005
+  }
+ ],
+ "minimum_count": {
+  "power": 0.8,
+  "grid": [
+   {
+    "stage": "B",
+    "sentences": 2000,
+    "episodes": 230,
+    "changed": 200,
+    "draws": 15,
+    "mu": 0.0,
+    "rho": 0.2,
+    "sigma": 0.24,
+    "reps": 2000,
+    "boot": 2000,
+    "pass_probability": {
+     "primary": 1.0,
+     "specific": 1.0,
+     "changed_margin": 0.76,
+     "changed_specific": 0.677
+    },
+    "joint": 0.5815,
+    "joint_se": 0.011
+   },
+   {
+    "stage": "B",
+    "sentences": 2000,
+    "episodes": 230,
+    "changed": 200,
+    "draws": 15,
+    "mu": 0.0,
+    "rho": 0.2,
+    "sigma": 0.36,
+    "reps": 2000,
+    "boot": 2000,
+    "pass_probability": {
+     "primary": 1.0,
+     "specific": 0.997,
+     "changed_margin": 0.418,
+     "changed_specific": 0.373
+    },
+    "joint": 0.251,
+    "joint_se": 0.0097
+   },
+   {
+    "stage": "B",
+    "sentences": 2000,
+    "episodes": 230,
+    "changed": 200,
+    "draws": 15,
+    "mu": 0.0,
+    "rho": 0.5,
+    "sigma": 0.24,
+    "reps": 2000,
+    "boot": 2000,
+    "pass_probability": {
+     "primary": 1.0,
+     "specific": 1.0,
+     "changed_margin": 0.663,
+     "changed_specific": 0.6215
+    },
+    "joint": 0.4905,
+    "joint_se": 0.0112
+   },
+   {
+    "stage": "B",
+    "sentences": 2000,
+    "episodes": 230,
+    "changed": 200,
+    "draws": 15,
+    "mu": 0.0,
+    "rho": 0.5,
+    "sigma": 0.36,
+    "reps": 2000,
+    "boot": 2000,
+    "pass_probability": {
+     "primary": 0.997,
+     "specific": 0.9935,
+     "changed_margin": 0.365,
+     "changed_specific": 0.302
+    },
+    "joint": 0.1835,
+    "joint_se": 0.0087
+   },
+   {
+    "stage": "B",
+    "sentences": 2000,
+    "episodes": 230,
+    "changed": 250,
+    "draws": 15,
+    "mu": 0.0,
+    "rho": 0.2,
+    "sigma": 0.24,
+    "reps": 2000,
+    "boot": 2000,
+    "pass_probability": {
+     "primary": 1.0,
+     "specific": 1.0,
+     "changed_margin": 0.819,
+     "changed_specific": 0.724
+    },
+    "joint": 0.649,
+    "joint_se": 0.0107
+   },
+   {
+    "stage": "B",
+    "sentences": 2000,
+    "episodes": 230,
+    "changed": 250,
+    "draws": 15,
+    "mu": 0.0,
+    "rho": 0.2,
+    "sigma": 0.36,
+    "reps": 2000,
+    "boot": 2000,
+    "pass_probability": {
+     "primary": 0.9945,
+     "specific": 0.99,
+     "changed_margin": 0.4905,
+     "changed_specific": 0.428
+    },
+    "joint": 0.2965,
+    "joint_se": 0.0102
+   },
+   {
+    "stage": "B",
+    "sentences": 2000,
+    "episodes": 230,
+    "changed": 250,
+    "draws": 15,
+    "mu": 0.0,
+    "rho": 0.5,
+    "sigma": 0.24,
+    "reps": 2000,
+    "boot": 2000,
+    "pass_probability": {
+     "primary": 1.0,
+     "specific": 0.9995,
+     "changed_margin": 0.736,
+     "changed_specific": 0.6615
+    },
+    "joint": 0.5605,
+    "joint_se": 0.0111
+   },
+   {
+    "stage": "B",
+    "sentences": 2000,
+    "episodes": 230,
+    "changed": 250,
+    "draws": 15,
+    "mu": 0.0,
+    "rho": 0.5,
+    "sigma": 0.36,
+    "reps": 2000,
+    "boot": 2000,
+    "pass_probability": {
+     "primary": 0.985,
+     "specific": 0.963,
+     "changed_margin": 0.417,
+     "changed_specific": 0.3315
+    },
+    "joint": 0.213,
+    "joint_se": 0.0092
+   },
+   {
+    "stage": "B",
+    "sentences": 2000,
+    "episodes": 230,
+    "changed": 300,
+    "draws": 15,
+    "mu": 0.0,
+    "rho": 0.2,
+    "sigma": 0.24,
+    "reps": 2000,
+    "boot": 2000,
+    "pass_probability": {
+     "primary": 1.0,
+     "specific": 0.9995,
+     "changed_margin": 0.8765,
+     "changed_specific": 0.812
+    },
+    "joint": 0.746,
+    "joint_se": 0.0097
+   },
+   {
+    "stage": "B",
+    "sentences": 2000,
+    "episodes": 230,
+    "changed": 300,
+    "draws": 15,
+    "mu": 0.0,
+    "rho": 0.2,
+    "sigma": 0.36,
+    "reps": 2000,
+    "boot": 2000,
+    "pass_probability": {
+     "primary": 0.987,
+     "specific": 0.9715,
+     "changed_margin": 0.55,
+     "changed_specific": 0.461
+    },
+    "joint": 0.346,
+    "joint_se": 0.0106
+   },
+   {
+    "stage": "B",
+    "sentences": 2000,
+    "episodes": 230,
+    "changed": 300,
+    "draws": 15,
+    "mu": 0.0,
+    "rho": 0.5,
+    "sigma": 0.24,
+    "reps": 2000,
+    "boot": 2000,
+    "pass_probability": {
+     "primary": 1.0,
+     "specific": 0.998,
+     "changed_margin": 0.8055,
+     "changed_specific": 0.724
+    },
+    "joint": 0.639,
+    "joint_se": 0.0107
+   },
+   {
+    "stage": "B",
+    "sentences": 2000,
+    "episodes": 230,
+    "changed": 300,
+    "draws": 15,
+    "mu": 0.0,
+    "rho": 0.5,
+    "sigma": 0.36,
+    "reps": 2000,
+    "boot": 2000,
+    "pass_probability": {
+     "primary": 0.9625,
+     "specific": 0.9215,
+     "changed_margin": 0.459,
+     "changed_specific": 0.388
+    },
+    "joint": 0.271,
+    "joint_se": 0.0099
+   },
+   {
+    "stage": "B",
+    "sentences": 2000,
+    "episodes": 230,
+    "changed": 350,
+    "draws": 15,
+    "mu": 0.0,
+    "rho": 0.2,
+    "sigma": 0.24,
+    "reps": 2000,
+    "boot": 2000,
+    "pass_probability": {
+     "primary": 1.0,
+     "specific": 0.9995,
+     "changed_margin": 0.906,
+     "changed_specific": 0.868
+    },
+    "joint": 0.812,
+    "joint_se": 0.0087
+   },
+   {
+    "stage": "B",
+    "sentences": 2000,
+    "episodes": 230,
+    "changed": 350,
+    "draws": 15,
+    "mu": 0.0,
+    "rho": 0.2,
+    "sigma": 0.36,
+    "reps": 2000,
+    "boot": 2000,
+    "pass_probability": {
+     "primary": 0.9645,
+     "specific": 0.926,
+     "changed_margin": 0.5765,
+     "changed_specific": 0.5065
+    },
+    "joint": 0.3745,
+    "joint_se": 0.0108
+   },
+   {
+    "stage": "B",
+    "sentences": 2000,
+    "episodes": 230,
+    "changed": 350,
+    "draws": 15,
+    "mu": 0.0,
+    "rho": 0.5,
+    "sigma": 0.24,
+    "reps": 2000,
+    "boot": 2000,
+    "pass_probability": {
+     "primary": 1.0,
+     "specific": 0.996,
+     "changed_margin": 0.8365,
+     "changed_specific": 0.769
+    },
+    "joint": 0.6885,
+    "joint_se": 0.0104
+   },
+   {
+    "stage": "B",
+    "sentences": 2000,
+    "episodes": 230,
+    "changed": 350,
+    "draws": 15,
+    "mu": 0.0,
+    "rho": 0.5,
+    "sigma": 0.36,
+    "reps": 2000,
+    "boot": 2000,
+    "pass_probability": {
+     "primary": 0.9095,
+     "specific": 0.866,
+     "changed_margin": 0.502,
+     "changed_specific": 0.4315
+    },
+    "joint": 0.303,
+    "joint_se": 0.0103
+   },
+   {
+    "stage": "B",
+    "sentences": 2000,
+    "episodes": 230,
+    "changed": 400,
+    "draws": 15,
+    "mu": 0.0,
+    "rho": 0.2,
+    "sigma": 0.24,
+    "reps": 2000,
+    "boot": 2000,
+    "pass_probability": {
+     "primary": 1.0,
+     "specific": 0.9965,
+     "changed_margin": 0.9365,
+     "changed_specific": 0.889
+    },
+    "joint": 0.851,
+    "joint_se": 0.008
+   },
+   {
+    "stage": "B",
+    "sentences": 2000,
+    "episodes": 230,
+    "changed": 400,
+    "draws": 15,
+    "mu": 0.0,
+    "rho": 0.2,
+    "sigma": 0.36,
+    "reps": 2000,
+    "boot": 2000,
+    "pass_probability": {
+     "primary": 0.93,
+     "specific": 0.887,
+     "changed_margin": 0.6155,
+     "changed_specific": 0.543
+    },
+    "joint": 0.421,
+    "joint_se": 0.011
+   },
+   {
+    "stage": "B",
+    "sentences": 2000,
+    "episodes": 230,
+    "changed": 400,
+    "draws": 15,
+    "mu": 0.0,
+    "rho": 0.5,
+    "sigma": 0.24,
+    "reps": 2000,
+    "boot": 2000,
+    "pass_probability": {
+     "primary": 0.993,
+     "specific": 0.9805,
+     "changed_margin": 0.847,
+     "changed_specific": 0.7795
+    },
+    "joint": 0.702,
+    "joint_se": 0.0102
+   },
+   {
+    "stage": "B",
+    "sentences": 2000,
+    "episodes": 230,
+    "changed": 400,
+    "draws": 15,
+    "mu": 0.0,
+    "rho": 0.5,
+    "sigma": 0.36,
+    "reps": 2000,
+    "boot": 2000,
+    "pass_probability": {
+     "primary": 0.845,
+     "specific": 0.7805,
+     "changed_margin": 0.5045,
+     "changed_specific": 0.4395
+    },
+    "joint": 0.309,
+    "joint_se": 0.0103
+   },
+   {
+    "stage": "B",
+    "sentences": 2000,
+    "episodes": 230,
+    "changed": 450,
+    "draws": 15,
+    "mu": 0.0,
+    "rho": 0.2,
+    "sigma": 0.24,
+    "reps": 2000,
+    "boot": 2000,
+    "pass_probability": {
+     "primary": 0.9955,
+     "specific": 0.992,
+     "changed_margin": 0.947,
+     "changed_specific": 0.908
+    },
+    "joint": 0.8705,
+    "joint_se": 0.0075
+   },
+   {
+    "stage": "B",
+    "sentences": 2000,
+    "episodes": 230,
+    "changed": 450,
+    "draws": 15,
+    "mu": 0.0,
+    "rho": 0.2,
+    "sigma": 0.36,
+    "reps": 2000,
+    "boot": 2000,
+    "pass_probability": {
+     "primary": 0.895,
+     "specific": 0.8505,
+     "changed_margin": 0.668,
+     "changed_specific": 0.6005
+    },
+    "joint": 0.4855,
+    "joint_se": 0.0112
+   },
+   {
+    "stage": "B",
+    "sentences": 2000,
+    "episodes": 230,
+    "changed": 450,
+    "draws": 15,
+    "mu": 0.0,
+    "rho": 0.5,
+    "sigma": 0.24,
+    "reps": 2000,
+    "boot": 2000,
+    "pass_probability": {
+     "primary": 0.9865,
+     "specific": 0.964,
+     "changed_margin": 0.88,
+     "changed_specific": 0.818
+    },
+    "joint": 0.752,
+    "joint_se": 0.0097
+   },
+   {
+    "stage": "B",
+    "sentences": 2000,
+    "episodes": 230,
+    "changed": 450,
+    "draws": 15,
+    "mu": 0.0,
+    "rho": 0.5,
+    "sigma": 0.36,
+    "reps": 2000,
+    "boot": 2000,
+    "pass_probability": {
+     "primary": 0.787,
+     "specific": 0.695,
+     "changed_margin": 0.553,
+     "changed_specific": 0.471
+    },
+    "joint": 0.352,
+    "joint_se": 0.0107
+   },
+   {
+    "stage": "B",
+    "sentences": 2000,
+    "episodes": 230,
+    "changed": 500,
+    "draws": 15,
+    "mu": 0.0,
+    "rho": 0.2,
+    "sigma": 0.24,
+    "reps": 2000,
+    "boot": 2000,
+    "pass_probability": {
+     "primary": 0.994,
+     "specific": 0.982,
+     "changed_margin": 0.96,
+     "changed_specific": 0.9275
+    },
+    "joint": 0.9005,
+    "joint_se": 0.0067
+   },
+   {
+    "stage": "B",
+    "sentences": 2000,
+    "episodes": 230,
+    "changed": 500,
+    "draws": 15,
+    "mu": 0.0,
+    "rho": 0.2,
+    "sigma": 0.36,
+    "reps": 2000,
+    "boot": 2000,
+    "pass_probability": {
+     "primary": 0.8565,
+     "specific": 0.7945,
+     "changed_margin": 0.7205,
+     "changed_specific": 0.6505
+    },
+    "joint": 0.541,
+    "joint_se": 0.0111
+   },
+   {
+    "stage": "B",
+    "sentences": 2000,
+    "episodes": 230,
+    "changed": 500,
+    "draws": 15,
+    "mu": 0.0,
+    "rho": 0.5,
+    "sigma": 0.24,
+    "reps": 2000,
+    "boot": 2000,
+    "pass_probability": {
+     "primary": 0.9675,
+     "specific": 0.942,
+     "changed_margin": 0.897,
+     "changed_specific": 0.8325
+    },
+    "joint": 0.779,
+    "joint_se": 0.0093
+   },
+   {
+    "stage": "B",
+    "sentences": 2000,
+    "episodes": 230,
+    "changed": 500,
+    "draws": 15,
+    "mu": 0.0,
+    "rho": 0.5,
+    "sigma": 0.36,
+    "reps": 2000,
+    "boot": 2000,
+    "pass_probability": {
+     "primary": 0.7255,
+     "specific": 0.6495,
+     "changed_margin": 0.5715,
+     "changed_specific": 0.4995
+    },
+    "joint": 0.3735,
+    "joint_se": 0.0108
+   }
+  ],
+  "minimum": {
+   "rho=0.2,sigma=0.24": 350,
+   "rho=0.2,sigma=0.36": null,
+   "rho=0.5,sigma=0.24": null,
+   "rho=0.5,sigma=0.36": null
+  }
+ },
+ "confirm": [
+  {
+   "stage": "A",
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8,
+   "mu": 0.0,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 200,
+   "boot": 10000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 0.98,
+    "changed_specific": 0.95
+   },
+   "joint": 0.94,
+   "joint_se": 0.0168
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 300,
+   "draws": 15,
+   "mu": 0.0,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 200,
+   "boot": 10000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 0.855,
+    "changed_specific": 0.83
+   },
+   "joint": 0.745,
+   "joint_se": 0.0308
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 400,
+   "draws": 15,
+   "mu": 0.0,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 200,
+   "boot": 10000,
+   "pass_probability": {
+    "primary": 1.0,
+    "specific": 1.0,
+    "changed_margin": 0.945,
+    "changed_specific": 0.89
+   },
+   "joint": 0.865,
+   "joint_se": 0.0242
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 500,
+   "draws": 15,
+   "mu": 0.0,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 200,
+   "boot": 10000,
+   "pass_probability": {
+    "primary": 0.995,
+    "specific": 0.99,
+    "changed_margin": 0.985,
+    "changed_specific": 0.93
+   },
+   "joint": 0.92,
+   "joint_se": 0.0192
+  },
+  {
+   "stage": "A",
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8,
+   "mu": 0.0,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 200,
+   "boot": 10000,
+   "pass_probability": {
+    "primary": 0.975,
+    "specific": 0.995,
+    "changed_margin": 0.925,
+    "changed_specific": 0.93
+   },
+   "joint": 0.88,
+   "joint_se": 0.023
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 300,
+   "draws": 15,
+   "mu": 0.0,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 200,
+   "boot": 10000,
+   "pass_probability": {
+    "primary": 0.965,
+    "specific": 0.955,
+    "changed_margin": 0.59,
+    "changed_specific": 0.505
+   },
+   "joint": 0.42,
+   "joint_se": 0.0349
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 400,
+   "draws": 15,
+   "mu": 0.0,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 200,
+   "boot": 10000,
+   "pass_probability": {
+    "primary": 0.97,
+    "specific": 0.905,
+    "changed_margin": 0.665,
+    "changed_specific": 0.565
+   },
+   "joint": 0.47,
+   "joint_se": 0.0353
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 500,
+   "draws": 15,
+   "mu": 0.0,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 200,
+   "boot": 10000,
+   "pass_probability": {
+    "primary": 0.825,
+    "specific": 0.76,
+    "changed_margin": 0.71,
+    "changed_specific": 0.605
+   },
+   "joint": 0.505,
+   "joint_se": 0.0354
+  },
+  {
+   "stage": "A",
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8,
+   "mu": -0.04,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 200,
+   "boot": 10000,
+   "pass_probability": {
+    "primary": 0.945,
+    "specific": 0.935,
+    "changed_margin": 0.635,
+    "changed_specific": 0.625
+   },
+   "joint": 0.48,
+   "joint_se": 0.0353
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 300,
+   "draws": 15,
+   "mu": -0.04,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 200,
+   "boot": 10000,
+   "pass_probability": {
+    "primary": 0.975,
+    "specific": 0.935,
+    "changed_margin": 0.11,
+    "changed_specific": 0.085
+   },
+   "joint": 0.035,
+   "joint_se": 0.013
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 400,
+   "draws": 15,
+   "mu": -0.04,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 200,
+   "boot": 10000,
+   "pass_probability": {
+    "primary": 0.635,
+    "specific": 0.59,
+    "changed_margin": 0.085,
+    "changed_specific": 0.075
+   },
+   "joint": 0.02,
+   "joint_se": 0.0099
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 500,
+   "draws": 15,
+   "mu": -0.04,
+   "rho": 0.2,
+   "sigma": 0.24,
+   "reps": 200,
+   "boot": 10000,
+   "pass_probability": {
+    "primary": 0.305,
+    "specific": 0.205,
+    "changed_margin": 0.095,
+    "changed_specific": 0.085
+   },
+   "joint": 0.035,
+   "joint_se": 0.013
+  },
+  {
+   "stage": "A",
+   "sentences": 927,
+   "episodes": 48,
+   "changed": 180,
+   "draws": 8,
+   "mu": -0.04,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 200,
+   "boot": 10000,
+   "pass_probability": {
+    "primary": 0.91,
+    "specific": 0.86,
+    "changed_margin": 0.655,
+    "changed_specific": 0.645
+   },
+   "joint": 0.495,
+   "joint_se": 0.0354
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 300,
+   "draws": 15,
+   "mu": -0.04,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 200,
+   "boot": 10000,
+   "pass_probability": {
+    "primary": 0.705,
+    "specific": 0.64,
+    "changed_margin": 0.03,
+    "changed_specific": 0.055
+   },
+   "joint": 0.0,
+   "joint_se": 0.0
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 400,
+   "draws": 15,
+   "mu": -0.04,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 200,
+   "boot": 10000,
+   "pass_probability": {
+    "primary": 0.31,
+    "specific": 0.285,
+    "changed_margin": 0.06,
+    "changed_specific": 0.045
+   },
+   "joint": 0.015,
+   "joint_se": 0.0086
+  },
+  {
+   "stage": "B",
+   "sentences": 2000,
+   "episodes": 230,
+   "changed": 500,
+   "draws": 15,
+   "mu": -0.04,
+   "rho": 0.2,
+   "sigma": 0.36,
+   "reps": 200,
+   "boot": 10000,
+   "pass_probability": {
+    "primary": 0.225,
+    "specific": 0.195,
+    "changed_margin": 0.1,
+    "changed_specific": 0.09
+   },
+   "joint": 0.035,
+   "joint_se": 0.013
+  }
+ ],
+ "seconds": 414.9
+}

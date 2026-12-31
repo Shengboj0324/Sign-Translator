@@ -242,6 +242,60 @@ Sentences changed: 180 of 927 (19.4%). The v6 row reproduces the taxonomy's 54.5
 
   - The signer audit's "top 100 by dev use" is exactly the used set.
 
+## 3g. The signer audit package (2026-12-31)
+
+`scripts/dm_bank_audit.py` builds the package; the templates are in `reviewer_package/bank_audit/`.
+- **The clips.** For each of the 100 bank words candidate v7 fills on the development text:
+  - the medoid exemplar on RC0's avatar (code digest `5ea19db3…`, Blender 5.3.0, 768 px, RC0's finger filter);
+  - beside it, the source span of the real recording (the stored raw episode video, or the stored clip for 6 clip-fallback items);
+  - then the recording again with one second of context and the span framed.
+- **The medoid is proved, for all 100.** It is the index's draw-0 exemplar: the S1 state's exemplar window, rebuilt, equals the stored
+  exemplar value for value.
+- **Codes** W001–W100 follow a keyed hash of the word. The auditor sees no reader output or score.
+- **Names.** A word written with a capital in at least half of its mid-caption uses in the training-safe captions is a name or acronym.
+  - That is 172 of the 533 words; 21 of them are audited and flagged.
+  - The read's index drops a name unless the audit confirms it (`audited_index`). Unconfirmed names are not filled.
+  - An earlier flag ("not in the content-word lexicon") marked words like *lockdown* as names. It was replaced before any auditor saw
+    a sheet, and the first zip uploaded with it (`bank_audit_f9e56466….zip`) is superseded.
+- **Storage.** Everything went to R2 `renders/dm-bank-audit-2026-12-31/` with per-word and top-level `INDEX.json` (`80bd0a57…`). That
+  covers renders, frames, bundles, verification, the exemplar states, the cuts and the side-by-sides. `names.json` is `371391a8…`.
+  The zip (46 MB, `3800de8a…`) is local in the gitignored `reviewer_package/bank_audit/package/`, with a copy in R2 under `package/`.
+- **Render notes.**
+  - 4 renders fail the renderer's arm acceptance check (W035 forearm; W046, W093, W096 upper arm). They are kept and recorded; Q2
+    (the avatar) is report only.
+  - The first 4 renders (W009, W086, W088, W050) ran on an uncommitted tree: repo digest `14d5d310…`, the avatar's code unchanged.
+    A later repo change refused a fifth render; the other 96 ran at `1a35a50`.
+- **The decision**, fixed before the audit (rule section 9): Q1 no or unsure removes the word. Above 20% removed, the read does not run.
+
+## 3h. The candidate v7 read: design, power and code (2026-12-31; rule Declared PENDING)
+
+- **Rule:** `reports/dm_v7_read_rule.md`, revision 2, following the coordinator's review decisions.
+  - The changed-subset guards sit at −0.05 (whole-set equivalent ≈ −0.0098, against L's ≈ −0.0128).
+  - Stage B is refused below 350 changed sentences.
+  - The reproduction check is widened: every changed sentence's digest; a 32-sentence sample's likelihoods within 1e-3 and its
+    recogniser, wrist and beam criteria; and the environment.
+  - It adds a T* timing precondition, the frozen-file list, and the selection-history and bias statements.
+- **Power** (`reports/dm_v7_power.json`). The model is calibrated on the L-confirm read's stored draws
+  (`reports/dm_v7_power_calibration.json`) and reproduces its two-way SE (0.00754 against 0.00762). At about 390 changed, sigma 0.24,
+  episode share 0.2, the joint changed guards pass:
+
+  | Truth on changed captions | Joint pass |
+  |---:|---:|
+  | 0 | 0.83 |
+  | −0.02 | 0.35 |
+  | −0.04 | 0.03 |
+
+  Stage A's go at truth 0 is 0.96, and the probability through both stages is 0.82.
+- **Code:** `scripts/dm_v7_read.py`, `runpod/fleet/dm_v7_read.sh`, `tests/test_dm_v7_read.py`. A text-level run of the stage-A plan
+  on the real dev set, with the built index in place of the audited one, gives:
+  - 180 changed sentences;
+  - coverage 2,285 → 2,483 of 4,194;
+  - 0 timing breaks and 0 meaning regressions;
+  - v7 adds 31 frames per changed sentence on average (1.3 s; maximum 91).
+- **Before declaration:** the audit and its addendum (`dm_bank_audit.py apply` gives the audited index's SHA-256); the GPU
+  reproduction measurement on dev draw 221 (`DM_PHASE=measure`, one L40S, about $1–2), which sets the beam criteria; the dev dry run;
+  and review.
+
 ## 4. Tests
 
 `tests/test_dm_bank.py` (68 tests). Before the review: the guarded source, clip-SRT pairing, the bank-dev split and its pin, DTW, the

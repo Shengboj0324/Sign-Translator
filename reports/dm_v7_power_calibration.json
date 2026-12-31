@@ -1,0 +1,36 @@
+{
+ "source": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/draws (R+P+L - R+P, changed natural sentences)",
+ "margin": {
+  "n": 944,
+  "draws": 32,
+  "mean": 0.1121,
+  "sigma": 0.2215,
+  "within_var": 0.0329,
+  "draw_mean_sd": 0.0107,
+  "video_share": 0.0,
+  "twoway_se": 0.00762
+ },
+ "specific": {
+  "n": 944,
+  "draws": 32,
+  "mean": 0.1007,
+  "sigma": 0.2421,
+  "within_var": 0.0401,
+  "draw_mean_sd": 0.0105,
+  "video_share": 0.111,
+  "twoway_se": 0.00828
+ },
+ "videos": 587,
+ "correlation": {
+  "sentence": 0.53,
+  "within": 0.673,
+  "draw": 0.772
+ },
+ "model": {
+  "sigma": 0.22,
+  "rho": 0.0,
+  "simulated_changed_se": 0.00754,
+  "reps": 400,
+  "boot": 1000
+ }
+}
