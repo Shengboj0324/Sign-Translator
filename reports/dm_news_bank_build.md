@@ -188,8 +188,8 @@ here declares a read; pinning `DM_INDEX_SHA256`, a rule and a verdict is what wo
 Run from a checkout of the launch commit, with the R2 environment loaded (`set -a; source ./.env.r2.local; set +a`). `COMMIT` is the
 40-hex commit to bundle: 2059fa1017006079675ed4c991a00327c3d50cbe (the declaring commit) or any later commit of this branch that keeps
 the declared bytes of `reports/dm_bank_tierb_rule.md` (sha 1231d0f2...) and `reports/dm_tier_a_gate_amendment.md` (sha 4348aa22...):
-`spot`, `decide-tierb` and Tier A `validate` refuse any other bytes. Later commits add only the assignment's use of the Tier B verdict
-(step 8); the steps up to 7 behave the same at 2059fa1. S1 plan: `P=4461ad00ab2d6582161122dbecdd72b63fedb1b3f949c6ad561b50025accca4d`.
+`spot`, `decide-tierb` and Tier A `validate` refuse any other bytes. Steps 1-8 behave the same at 2059fa1 and at bb2a4f9; **step 9
+needs bb2a4f9 or later** (the assignment's `--tierb-decision-sha256`, so a dropped Tier B assigns Tier A's spans only). S1 plan: `P=4461ad00ab2d6582161122dbecdd72b63fedb1b3f949c6ad561b50025accca4d`.
 
 1. **S1 merge** (after both shards): `python scripts/dm_bank_extract.py merge --store r2 --plan-sha256 $P --shards 2` (DONE.json).
 2. **Lemma plan** (Mac; deterministic from S0's captions, computed 2026-12-31: `L=3c8075997c316d86bfe2d61f238447ff7a6fa63453312bbacbe52a286f5d3fad`;
@@ -204,7 +204,7 @@ the declared bytes of `reports/dm_bank_tierb_rule.md` (sha 1231d0f2...) and `rep
    → prints `A` (sha256 of s2a/plan.json).
 7. **Tier A run** (1 L40S, after the validate phase stored `s2a/validation.json` with a gate and no void; its sha256 is `VA`):
    `COMMIT=<40-hex> PHASE=run PLAN_SHA=$A VALIDATION_SHA=$VA bash runpod/fleet/dm_tier_a_launch.sh` (smoke 64 items, bank-train, merge;
-   `s2a/tier-a.jsonl`, sha256 `TA` from `shasum` of that object or the merge log).
+   `s2a/tier-a.jsonl`; its sha256 `TA` is `records_sha256` in `s2a/tier-a.json`).
 8. **Only if the verdict keeps Tier B:** `python scripts/dm_bank_spot.py spot --store r2 --lemmas-sha256 $L --split bank-train
    --tierb-decision-sha256 $V --workers 16` on a CPU pod (the same launcher pattern; refuses on a drop).
 9. **Assignment** (Mac): `python scripts/dm_bank_spot.py assign --store r2 --split bank-train --shards 1 --lemmas-sha256 $L
