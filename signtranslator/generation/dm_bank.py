@@ -588,12 +588,17 @@ PHYSICAL = dict(min_tracked=.90, min_core_seconds=.15, max_core_seconds=1.2,
 
 
 def finger_flexion(rot6d: np.ndarray) -> np.ndarray:
-    """(T, 15) rotation angle (radians) of each finger joint from its rest (straight) pose, from (T, 15, 6) 6D rotations."""
+    """(T, 15) rotation angle (radians) of each finger joint from its rest (straight) pose, from (T, 15, 6) 6D rotations. An invalid joint
+    (its 6D values zero or non-finite, as an unavailable payload is stored) reads as rest (0); callers mask invalid frames themselves."""
     import torch
     from ..pose.rotations import rotation_6d_to_matrix
-    R = rotation_6d_to_matrix(torch.as_tensor(np.asarray(rot6d, dtype=np.float64))).numpy()
+    x = np.array(rot6d, dtype=np.float64, copy=True)
+    a, b = x[..., :3], x[..., 3:]
+    bad = ~(np.isfinite(x).all(-1) & (np.linalg.norm(a, axis=-1) > 1e-9) & (np.linalg.norm(np.cross(a, b), axis=-1) > 1e-9))
+    x[bad] = (1., 0., 0., 0., 1., 0.)
+    R = rotation_6d_to_matrix(torch.as_tensor(x)).numpy()
     tr = np.clip((np.trace(R, axis1=-2, axis2=-1) - 1) / 2, -1., 1.)
-    return np.arccos(tr)
+    return np.where(bad, 0., np.arccos(tr))
 
 
 def physical_flags(state, *, dominant: str, elbow_in_image: Mapping | None = None) -> Physical:

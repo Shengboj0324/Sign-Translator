@@ -1068,3 +1068,12 @@ def test_v7_base_must_be_the_pinned_v6(tmp_path, monkeypatch):
     p.write_text(json.dumps(v6))
     monkeypatch.setattr(rc, "CANDIDATE_V6", p)
     assert rc.dmbank_base_errors(c) and "not the pinned candidate v6" in rc.dmbank_base_errors(c)[0]
+
+
+def test_finger_flexion_tolerates_unavailable_frames():
+    x = np.zeros((3, 15, 6))
+    x[0] = (1., 0., 0., 0., 1., 0.)
+    x[2, :, :] = (1., 0., 0., 0., 0., 1.)                       # 90 degrees about x
+    x[1, 3] = np.nan
+    f = B.finger_flexion(x)
+    assert f.shape == (3, 15) and np.allclose(f[0], 0.) and np.allclose(f[1], 0.) and np.allclose(f[2], np.pi / 2)
