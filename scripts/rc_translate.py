@@ -248,7 +248,7 @@ CANDIDATE_V6 = ROOT / "configs" / "rc0" / "candidate_v6.json"
 WF_RULE_SHA256: str | None = "8eb6f61f1a295e7aa9492e1578047fd2b56787428c73c51ef7b73a10a94ab43c"
 WF_VERDICT_SHA256: str | None = "788e74034ef8d37578b848442bfede0953bb4f51641a3251735adc25a32814a2"
 RC0_TARGET = (CANDIDATE_V6 if WF_VERDICT_SHA256 and WF_RULE_SHA256 else CANDIDATE_V5) if LC_VERDICT_SHA256 else CANDIDATE_V4
-#: RC0 candidate v7 (DRAFT, opt-in): candidate v6 plus B, the DailyMoth news word bank fill (scripts/rc_dm_bank.py,
+#: RC0 candidate v7 (DRAFT, opt-in): candidate v6 plus B, the news word bank fill (scripts/rc_dm_bank.py,
 #: reports/dm_news_bank_build.md). Never ``rc0``: only its own alias names it, and it runs only when the bank index, the bank read's rule
 #: and its verdict are pinned here (all None: no bank is built and no read is declared), else its alias falls back to candidate v6 (then
 #: v6's chain), visibly. ``--allow-candidate`` runs it unswitched, with a bank index pinned on the command line (``--dm-bank-sha256``).
@@ -3226,7 +3226,7 @@ def dmbank_apply(args, config, bundle, store, plan, lm, states, word_rows, state
     index, index_sha = dmbank_index(args, config, store, switch)
     form = DMB.dm_form(bundle, args.text, plan, lm, index)
     rec = dict(form, index=dict(key=config["dm_bank"]["index"]["key"], sha256=index_sha, words=len(index["entries"])), draw=0,
-               licence="DailyMoth-70h, CC BY-NC 4.0: non-commercial only")
+               licence=DMB.LICENCE)
     if not form["changed"]:
         return state, frame_plan, segments, word_rows, dict(rec, state="candidate v6's, unchanged (the fill changed no row)")
     dm_entries = [w for w in form["words"] if w.startswith("dm:")]

@@ -35,6 +35,8 @@ from signtranslator.generation import dm_bank as B  # noqa: E402
 
 from signtranslator.data.dm_bank_source import BANK_PREFIX  # noqa: E402
 
+LICENCE = "DailyMoth-70h (Rust et al., ACL 2024), CC BY-NC 4.0: the bank and every configuration using it are non-commercial only"
+
 
 def load_index(raw: bytes, sha256: str | None) -> dict:
     """The bank index, refused unless its bytes are the pinned ones and every entry is a valid bank entry."""
