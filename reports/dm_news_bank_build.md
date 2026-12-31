@@ -70,7 +70,8 @@ the entry** (against a pinned synthetic set; no set name leaves the check), the 
 exactly), the fill through the PopSign pass, the lemma rule equal to the coverage study's, candidate v7 (loads, equals v6 plus B, `rc0`
 untouched, the alias falls back to v6 visibly, edited files refused, switch off until pinned), no instrument in any bank stage's static
 imports or import closure, and the S2b -> S3 plumbing end to end on synthetic states (spot, assign, gate, leak check, build, index loaded
-by candidate v7). Full suite under `-W error`: see the final report.
+by candidate v7). Full suite under `-W error` (2026-12-31): 11,040 passed, 6 skipped, 3 xfailed, 1 failed (the static DailyMoth guard: the
+v7 hook in `rc_translate.py` named the corpus in a comment; fixed in d122877, the affected files rerun green: 229 passed, 2 skipped).
 
 ## 5. Open risks
 
