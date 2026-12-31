@@ -1,0 +1,988 @@
+{
+ "kind": "dm-bank-dev-coverage",
+ "not_decided": "report only: describes text-level sign plans on the development set; decides, trains, reranks and selects nothing",
+ "set": "dm70-fresh-v1-dev",
+ "form_v6": "R+P+L",
+ "v7": "v6 + popsign_vocab.fill_popsign(via=dm-bank, prefix=dm:)",
+ "index_sha256": "8e8a7c0f6dbe5abbfba0028ceeee7febf903a08d49b7c2b79f2dcd8d3bf72a63",
+ "gate_sha256": "d6b0d24023ae98ab4a7ff7bb85678987dab0f1c4310bc1a96e200a00445d82aa",
+ "lemmas_sha256": "3c8075997c316d86bfe2d61f238447ff7a6fa63453312bbacbe52a286f5d3fad",
+ "opened": [
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/dm70-fresh-v1/inputs/dm70-fresh-v1-dev.json",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/wrist-freeze-read/stage-a/inputs/entries.json",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/wrist-freeze-read/stage-a/verdict.json",
+  "<bank> s3/index.json",
+  "<bank> s3/gate.json",
+  "<bank> lemmas.json"
+ ],
+ "inputs_sha256": {
+  "dev.json": "40af85a65c703633e087f5a99fbff59d7093bd0948c0e8cef7f12704a0c83737",
+  "entries.json": "4e067bdc8b61a93e5662e6ff77f265b6199f4d48259ad14fcaddec162307200f",
+  "verdict.json": "4d04f895e143553fac1e23deeb27080cbfe845792ee1ddb6de901566a5d4b681",
+  "index.json": "8e8a7c0f6dbe5abbfba0028ceeee7febf903a08d49b7c2b79f2dcd8d3bf72a63",
+  "gate.json": "d6b0d24023ae98ab4a7ff7bb85678987dab0f1c4310bc1a96e200a00445d82aa",
+  "lemmas.json": "3c8075997c316d86bfe2d61f238447ff7a6fa63453312bbacbe52a286f5d3fad"
+ },
+ "boot": 10000,
+ "sentences": 927,
+ "episodes": 48,
+ "content_words": 4194,
+ "signed": {
+  "v6": {
+   "n": 2285,
+   "value": 54.5,
+   "ci95": [
+    53.0,
+    56.0
+   ]
+  },
+  "v7": {
+   "n": 2495,
+   "value": 59.5,
+   "ci95": [
+    58.0,
+    61.0
+   ]
+  },
+  "added": {
+   "n": 210,
+   "value": 5.0,
+   "ci95": [
+    4.3,
+    5.7
+   ]
+  }
+ },
+ "sentences_changed": {
+  "n": 188,
+  "share": 20.3
+ },
+ "words_v6": 3550,
+ "words_v7": 3760,
+ "by_class": {
+  "vocab_miss": {
+   "n": 1114,
+   "share_of_content": 26.6,
+   "signed_v6": 0,
+   "signed_v7": 182,
+   "added": 182,
+   "added_share": {
+    "value": 16.3,
+    "ci95": [
+     14.2,
+     18.4
+    ]
+   }
+  },
+  "name": {
+   "n": 866,
+   "share_of_content": 20.6,
+   "signed_v6": 206,
+   "signed_v7": 230,
+   "added": 24,
+   "added_share": {
+    "value": 2.8,
+    "ci95": [
+     1.7,
+     3.9
+    ]
+   }
+  },
+  "number": {
+   "n": 256,
+   "share_of_content": 6.1,
+   "signed_v6": 121,
+   "signed_v7": 125,
+   "added": 4,
+   "added_share": {
+    "value": 1.6,
+    "ci95": [
+     0.0,
+     3.6
+    ]
+   }
+  },
+  "signed_v6": {
+   "n": 1958,
+   "share_of_content": 46.7,
+   "signed_v6": 1958,
+   "signed_v7": 1958,
+   "added": 0,
+   "added_share": {
+    "value": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   }
+  }
+ },
+ "added_v1_writable": {
+  "n": 124,
+  "share": 59.0,
+  "projected_content_recall_points": 0.33,
+  "note": "arithmetic: newly signed, v1-writable words x the taxonomy's read-back rate (11.2%); not measured"
+ },
+ "bank_words": {
+  "words": 533,
+  "in_lexicon": 377,
+  "captions_percentiles": {
+   "10": 7.0,
+   "25": 10.0,
+   "50": 18.0,
+   "75": 36.0,
+   "90": 67.4
+  },
+  "exemplars_percentiles": {
+   "10": 5.0,
+   "25": 7.0,
+   "50": 11.0,
+   "75": 16.0,
+   "90": 16.0
+  },
+  "episodes_percentiles": {
+   "10": 4.0,
+   "25": 6.0,
+   "50": 9.0,
+   "75": 16.0,
+   "90": 23.0
+  },
+  "by_caption_count": {
+   "5-9": {
+    "words": 113,
+    "used_in_dev": 21,
+    "dev_uses": 28
+   },
+   "10-19": {
+    "words": 167,
+    "used_in_dev": 22,
+    "dev_uses": 38
+   },
+   "20-49": {
+    "words": 170,
+    "used_in_dev": 39,
+    "dev_uses": 83
+   },
+   "50-99": {
+    "words": 53,
+    "used_in_dev": 14,
+    "dev_uses": 41
+   },
+   "100+": {
+    "words": 30,
+    "used_in_dev": 5,
+    "dev_uses": 20
+   }
+  },
+  "used_in_dev": 101,
+  "dev_uses": 210,
+  "top_share": {
+   "top10": 30.0,
+   "top25": 50.5,
+   "top50": 74.3,
+   "top100": 99.5
+  },
+  "top": [
+   {
+    "lemma": "officer",
+    "dev_uses": 11,
+    "dev_sentences": 11,
+    "captions": 232,
+    "exemplars": 16,
+    "episodes": 16
+   },
+   {
+    "lemma": "least",
+    "dev_uses": 11,
+    "dev_sentences": 11,
+    "captions": 80,
+    "exemplars": 16,
+    "episodes": 25
+   },
+   {
+    "lemma": "troops",
+    "dev_uses": 7,
+    "dev_sentences": 7,
+    "captions": 47,
+    "exemplars": 16,
+    "episodes": 24
+   },
+   {
+    "lemma": "document",
+    "dev_uses": 6,
+    "dev_sentences": 6,
+    "captions": 15,
+    "exemplars": 6,
+    "episodes": 6
+   },
+   {
+    "lemma": "mean",
+    "dev_uses": 5,
+    "dev_sentences": 5,
+    "captions": 78,
+    "exemplars": 16,
+    "episodes": 33
+   },
+   {
+    "lemma": "ap",
+    "dev_uses": 5,
+    "dev_sentences": 5,
+    "captions": 41,
+    "exemplars": 16,
+    "episodes": 23
+   },
+   {
+    "lemma": "billion",
+    "dev_uses": 5,
+    "dev_sentences": 5,
+    "captions": 41,
+    "exemplars": 16,
+    "episodes": 25
+   },
+   {
+    "lemma": "ballot",
+    "dev_uses": 5,
+    "dev_sentences": 5,
+    "captions": 35,
+    "exemplars": 13,
+    "episodes": 8
+   },
+   {
+    "lemma": "try",
+    "dev_uses": 4,
+    "dev_sentences": 4,
+    "captions": 131,
+    "exemplars": 16,
+    "episodes": 26
+   },
+   {
+    "lemma": "axios",
+    "dev_uses": 4,
+    "dev_sentences": 4,
+    "captions": 65,
+    "exemplars": 16,
+    "episodes": 32
+   },
+   {
+    "lemma": "bank",
+    "dev_uses": 4,
+    "dev_sentences": 4,
+    "captions": 12,
+    "exemplars": 9,
+    "episodes": 6
+   },
+   {
+    "lemma": "oil",
+    "dev_uses": 4,
+    "dev_sentences": 4,
+    "captions": 10,
+    "exemplars": 8,
+    "episodes": 4
+   },
+   {
+    "lemma": "national",
+    "dev_uses": 3,
+    "dev_sentences": 3,
+    "captions": 65,
+    "exemplars": 16,
+    "episodes": 17
+   },
+   {
+    "lemma": "justice",
+    "dev_uses": 3,
+    "dev_sentences": 3,
+    "captions": 52,
+    "exemplars": 16,
+    "episodes": 19
+   },
+   {
+    "lemma": "adult",
+    "dev_uses": 3,
+    "dev_sentences": 3,
+    "captions": 45,
+    "exemplars": 16,
+    "episodes": 21
+   },
+   {
+    "lemma": "player",
+    "dev_uses": 3,
+    "dev_sentences": 3,
+    "captions": 44,
+    "exemplars": 16,
+    "episodes": 20
+   },
+   {
+    "lemma": "likely",
+    "dev_uses": 3,
+    "dev_sentences": 3,
+    "captions": 41,
+    "exemplars": 16,
+    "episodes": 23
+   },
+   {
+    "lemma": "parent",
+    "dev_uses": 3,
+    "dev_sentences": 3,
+    "captions": 37,
+    "exemplars": 10,
+    "episodes": 8
+   },
+   {
+    "lemma": "enforcement",
+    "dev_uses": 3,
+    "dev_sentences": 3,
+    "captions": 36,
+    "exemplars": 16,
+    "episodes": 24
+   },
+   {
+    "lemma": "update",
+    "dev_uses": 3,
+    "dev_sentences": 3,
+    "captions": 27,
+    "exemplars": 16,
+    "episodes": 17
+   },
+   {
+    "lemma": "threaten",
+    "dev_uses": 3,
+    "dev_sentences": 3,
+    "captions": 8,
+    "exemplars": 7,
+    "episodes": 7
+   },
+   {
+    "lemma": "biden",
+    "dev_uses": 2,
+    "dev_sentences": 2,
+    "captions": 281,
+    "exemplars": 16,
+    "episodes": 22
+   },
+   {
+    "lemma": "capitol",
+    "dev_uses": 2,
+    "dev_sentences": 2,
+    "captions": 135,
+    "exemplars": 16,
+    "episodes": 26
+   },
+   {
+    "lemma": "administration",
+    "dev_uses": 2,
+    "dev_sentences": 2,
+    "captions": 72,
+    "exemplars": 16,
+    "episodes": 22
+   },
+   {
+    "lemma": "pandemic",
+    "dev_uses": 2,
+    "dev_sentences": 2,
+    "captions": 64,
+    "exemplars": 16,
+    "episodes": 30
+   },
+   {
+    "lemma": "wear",
+    "dev_uses": 2,
+    "dev_sentences": 2,
+    "captions": 63,
+    "exemplars": 16,
+    "episodes": 19
+   },
+   {
+    "lemma": "business",
+    "dev_uses": 2,
+    "dev_sentences": 2,
+    "captions": 55,
+    "exemplars": 16,
+    "episodes": 25
+   },
+   {
+    "lemma": "almost",
+    "dev_uses": 2,
+    "dev_sentences": 2,
+    "captions": 52,
+    "exemplars": 11,
+    "episodes": 11
+   },
+   {
+    "lemma": "protester",
+    "dev_uses": 2,
+    "dev_sentences": 2,
+    "captions": 51,
+    "exemplars": 16,
+    "episodes": 15
+   },
+   {
+    "lemma": "couple",
+    "dev_uses": 2,
+    "dev_sentences": 2,
+    "captions": 44,
+    "exemplars": 16,
+    "episodes": 8
+   },
+   {
+    "lemma": "county",
+    "dev_uses": 2,
+    "dev_sentences": 2,
+    "captions": 42,
+    "exemplars": 16,
+    "episodes": 20
+   },
+   {
+    "lemma": "tax",
+    "dev_uses": 2,
+    "dev_sentences": 2,
+    "captions": 41,
+    "exemplars": 16,
+    "episodes": 15
+   },
+   {
+    "lemma": "cbs",
+    "dev_uses": 2,
+    "dev_sentences": 2,
+    "captions": 35,
+    "exemplars": 16,
+    "episodes": 24
+   },
+   {
+    "lemma": "allegations",
+    "dev_uses": 2,
+    "dev_sentences": 2,
+    "captions": 33,
+    "exemplars": 10,
+    "episodes": 9
+   },
+   {
+    "lemma": "scientist",
+    "dev_uses": 2,
+    "dev_sentences": 2,
+    "captions": 33,
+    "exemplars": 16,
+    "episodes": 18
+   },
+   {
+    "lemma": "human",
+    "dev_uses": 2,
+    "dev_sentences": 2,
+    "captions": 32,
+    "exemplars": 16,
+    "episodes": 17
+   },
+   {
+    "lemma": "mayor",
+    "dev_uses": 2,
+    "dev_sentences": 2,
+    "captions": 26,
+    "exemplars": 16,
+    "episodes": 15
+   },
+   {
+    "lemma": "lie",
+    "dev_uses": 2,
+    "dev_sentences": 2,
+    "captions": 25,
+    "exemplars": 16,
+    "episodes": 15
+   },
+   {
+    "lemma": "process",
+    "dev_uses": 2,
+    "dev_sentences": 2,
+    "captions": 25,
+    "exemplars": 13,
+    "episodes": 11
+   },
+   {
+    "lemma": "guard",
+    "dev_uses": 2,
+    "dev_sentences": 2,
+    "captions": 23,
+    "exemplars": 10,
+    "episodes": 6
+   },
+   {
+    "lemma": "nbc",
+    "dev_uses": 2,
+    "dev_sentences": 2,
+    "captions": 23,
+    "exemplars": 16,
+    "episodes": 14
+   },
+   {
+    "lemma": "spokesperson",
+    "dev_uses": 2,
+    "dev_sentences": 2,
+    "captions": 21,
+    "exemplars": 16,
+    "episodes": 12
+   },
+   {
+    "lemma": "transgender",
+    "dev_uses": 2,
+    "dev_sentences": 2,
+    "captions": 21,
+    "exemplars": 16,
+    "episodes": 8
+   },
+   {
+    "lemma": "weapon",
+    "dev_uses": 2,
+    "dev_sentences": 2,
+    "captions": 19,
+    "exemplars": 11,
+    "episodes": 11
+   },
+   {
+    "lemma": "popular",
+    "dev_uses": 2,
+    "dev_sentences": 2,
+    "captions": 17,
+    "exemplars": 5,
+    "episodes": 5
+   },
+   {
+    "lemma": "resident",
+    "dev_uses": 2,
+    "dev_sentences": 2,
+    "captions": 15,
+    "exemplars": 12,
+    "episodes": 11
+   },
+   {
+    "lemma": "reuters",
+    "dev_uses": 2,
+    "dev_sentences": 2,
+    "captions": 13,
+    "exemplars": 10,
+    "episodes": 6
+   },
+   {
+    "lemma": "sheriff",
+    "dev_uses": 2,
+    "dev_sentences": 2,
+    "captions": 10,
+    "exemplars": 9,
+    "episodes": 6
+   },
+   {
+    "lemma": "fake",
+    "dev_uses": 2,
+    "dev_sentences": 2,
+    "captions": 9,
+    "exemplars": 6,
+    "episodes": 5
+   },
+   {
+    "lemma": "intelligence",
+    "dev_uses": 2,
+    "dev_sentences": 2,
+    "captions": 9,
+    "exemplars": 8,
+    "episodes": 7
+   },
+   {
+    "lemma": "personal",
+    "dev_uses": 2,
+    "dev_sentences": 2,
+    "captions": 8,
+    "exemplars": 7,
+    "episodes": 7
+   },
+   {
+    "lemma": "access",
+    "dev_uses": 2,
+    "dev_sentences": 2,
+    "captions": 7,
+    "exemplars": 5,
+    "episodes": 5
+   },
+   {
+    "lemma": "bbc",
+    "dev_uses": 2,
+    "dev_sentences": 2,
+    "captions": 6,
+    "exemplars": 6,
+    "episodes": 5
+   },
+   {
+    "lemma": "covid",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 263,
+    "exemplars": 14,
+    "episodes": 14
+   },
+   {
+    "lemma": "coronavirus",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 92,
+    "exemplars": 16,
+    "episodes": 17
+   },
+   {
+    "lemma": "cnn",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 70,
+    "exemplars": 16,
+    "episodes": 23
+   },
+   {
+    "lemma": "congress",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 68,
+    "exemplars": 16,
+    "episodes": 32
+   },
+   {
+    "lemma": "crime",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 40,
+    "exemplars": 16,
+    "episodes": 27
+   },
+   {
+    "lemma": "criminal",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 34,
+    "exemplars": 16,
+    "episodes": 21
+   },
+   {
+    "lemma": "driver",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 34,
+    "exemplars": 14,
+    "episodes": 10
+   },
+   {
+    "lemma": "degree",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 32,
+    "exemplars": 16,
+    "episodes": 15
+   },
+   {
+    "lemma": "district",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 32,
+    "exemplars": 13,
+    "episodes": 12
+   },
+   {
+    "lemma": "abc",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 31,
+    "exemplars": 16,
+    "episodes": 20
+   },
+   {
+    "lemma": "female",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 30,
+    "exemplars": 16,
+    "episodes": 17
+   },
+   {
+    "lemma": "minister",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 30,
+    "exemplars": 10,
+    "episodes": 10
+   },
+   {
+    "lemma": "governor",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 29,
+    "exemplars": 16,
+    "episodes": 16
+   },
+   {
+    "lemma": "vice",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 28,
+    "exemplars": 13,
+    "episodes": 12
+   },
+   {
+    "lemma": "chief",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 26,
+    "exemplars": 13,
+    "episodes": 12
+   },
+   {
+    "lemma": "lawmakers",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 25,
+    "exemplars": 12,
+    "episodes": 11
+   },
+   {
+    "lemma": "private",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 24,
+    "exemplars": 16,
+    "episodes": 17
+   },
+   {
+    "lemma": "crimes",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 23,
+    "exemplars": 13,
+    "episodes": 12
+   },
+   {
+    "lemma": "viral",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 21,
+    "exemplars": 12,
+    "episodes": 11
+   },
+   {
+    "lemma": "bullet",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 18,
+    "exemplars": 10,
+    "episodes": 10
+   },
+   {
+    "lemma": "threat",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 16,
+    "exemplars": 16,
+    "episodes": 16
+   },
+   {
+    "lemma": "toll",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 16,
+    "exemplars": 10,
+    "episodes": 10
+   },
+   {
+    "lemma": "representative",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 15,
+    "exemplars": 10,
+    "episodes": 9
+   },
+   {
+    "lemma": "cancer",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 14,
+    "exemplars": 5,
+    "episodes": 4
+   },
+   {
+    "lemma": "medal",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 14,
+    "exemplars": 10,
+    "episodes": 6
+   },
+   {
+    "lemma": "owner",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 14,
+    "exemplars": 6,
+    "episodes": 5
+   },
+   {
+    "lemma": "responders",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 13,
+    "exemplars": 12,
+    "episodes": 11
+   },
+   {
+    "lemma": "explosion",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 12,
+    "exemplars": 10,
+    "episodes": 7
+   },
+   {
+    "lemma": "platform",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 12,
+    "exemplars": 7,
+    "episodes": 7
+   },
+   {
+    "lemma": "sport",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 12,
+    "exemplars": 7,
+    "episodes": 4
+   },
+   {
+    "lemma": "al",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 11,
+    "exemplars": 8,
+    "episodes": 8
+   },
+   {
+    "lemma": "desantis",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 10,
+    "exemplars": 5,
+    "episodes": 3
+   },
+   {
+    "lemma": "subpoena",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 10,
+    "exemplars": 5,
+    "episodes": 4
+   },
+   {
+    "lemma": "bond",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 9,
+    "exemplars": 6,
+    "episodes": 5
+   },
+   {
+    "lemma": "boyfriend",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 9,
+    "exemplars": 7,
+    "episodes": 4
+   },
+   {
+    "lemma": "civilians",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 9,
+    "exemplars": 5,
+    "episodes": 5
+   },
+   {
+    "lemma": "lockdown",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 9,
+    "exemplars": 6,
+    "episodes": 5
+   },
+   {
+    "lemma": "manslaughter",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 9,
+    "exemplars": 8,
+    "episodes": 8
+   },
+   {
+    "lemma": "pronounce",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 9,
+    "exemplars": 6,
+    "episodes": 6
+   },
+   {
+    "lemma": "airstrike",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 7,
+    "exemplars": 5,
+    "episodes": 3
+   },
+   {
+    "lemma": "misconduct",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 7,
+    "exemplars": 6,
+    "episodes": 6
+   },
+   {
+    "lemma": "soldiers",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 7,
+    "exemplars": 6,
+    "episodes": 6
+   },
+   {
+    "lemma": "worst",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 7,
+    "exemplars": 6,
+    "episodes": 6
+   },
+   {
+    "lemma": "defamation",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 6,
+    "exemplars": 6,
+    "episodes": 4
+   },
+   {
+    "lemma": "fortunately",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 6,
+    "exemplars": 6,
+    "episodes": 6
+   },
+   {
+    "lemma": "sponsor",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 6,
+    "exemplars": 6,
+    "episodes": 6
+   },
+   {
+    "lemma": "survived",
+    "dev_uses": 1,
+    "dev_sentences": 1,
+    "captions": 6,
+    "exemplars": 5,
+    "episodes": 5
+   }
+  ]
+ }
+}
