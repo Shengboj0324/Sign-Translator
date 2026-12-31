@@ -65,7 +65,7 @@ def test_stored_manifests_if_present():
     raw = sorted({line.split("\t")[0] for line in (Path(d) / "srt_data.tsv").read_text().splitlines()[1:] if line.strip()})
     assert len(raw) == D.RAW_VIDEOS
     kept, refused = D.raw_videos_for_training([f"dailymoth-70h/raw_videos/{e}.mp4" for e in raw])
-    assert len(refused) == 278 and len(kept) == 218
+    assert len(refused) == 279 and len(kept) == 217                     # 278 evaluation episodes + 2022.1.31 (week-level, 2026-12-30)
 
 
 # ---- raw videos, the frozen evaluation set, the training guard ------------------------------------------------------------------
@@ -156,8 +156,9 @@ def test_oracle_accepts_the_real_guard():
 @pytest.mark.parametrize("mutant", ["drop_one_episode", "episode_only_no_day", "never_dailymoth", "episode_parser_broken"])
 def test_mutation_an_eval_episode_slipping_through_is_caught(mutant, monkeypatch):
     """Each mutant lets at least one evaluation episode through; the oracle must notice (it would fail CI)."""
-    if mutant == "drop_one_episode":
-        smaller = frozenset(sorted(EVAL)[1:])
+    if mutant == "drop_one_episode":            # with the week-level rule, one episode leaks only when its whole ISO week is dropped
+        first_week = D.week_key(sorted(EVAL)[0])
+        smaller = frozenset(e for e in EVAL if D.week_key(e) != first_week)
         guard = lambda recs: D.guard_training_records(recs, episodes=smaller)          # noqa: E731
     elif mutant == "episode_only_no_day":
         monkeypatch.setattr(D, "_blocked", lambda ep, eps: ep in eps)
@@ -308,20 +309,52 @@ def test_every_eval_day_is_excluded():
         assert D.blocked_episode(ep) and D.blocked_episode(f"{D.day_of(ep)}_other")
 
 
+def checked_manifest() -> bytes:
+    """A filtered-prefix MANIFEST.json that records the caption check of the pinned drop list."""
+    import json
+    return json.dumps(dict(schema=D.FILTERED_SCHEMA, eval_episodes_sha256=D.EVAL_EPISODES_SHA256,
+                           caption_check=dict(status="applied", drop_list_sha256=D.CAPTION_DROPS_SHA256),
+                           week_exclusion=dict(episodes=list(D.WEEK_EXCLUDED_EPISODES)))).encode()
+
+
 def test_training_reads_never_touch_a_mirror():
     import pickle
     calls = []
-    fetch = D.guarded_fetch(calls.append)
+
+    def inner(key):
+        calls.append(key)
+        return checked_manifest() if key == D.FILTERED_PREFIX + "MANIFEST.json" else b"x"
+    fetch = D.guarded_fetch(inner)
     for key in ("acquisition/2026-12-29-v1/dailymoth-70h-full/raw/raw_videos.tar.gz",
-                "acquisition/2026-10-17-v1/dailymoth-70h-v1/unblurred_clips/val/x.mp4"):
+                "acquisition/2026-10-17-v1/dailymoth-70h-v1/unblurred_clips/val/x.mp4",
+                "Acquisition/2026-12-29-v1/DailyMoth-70h-Full/raw/raw_videos.tar.gz",          # a case-insensitive file system
+                "cache/acquisition/2026-12-29-v1/dailymoth-70h-full/raw/manifests.tar.gz",      # a local cache of the mirror
+                "/" + D.MIRROR_PREFIXES[0] + "raw/manifests.tar.gz",
+                D.FILTERED_PREFIX + "./../dailymoth-70h-full/raw/manifests.tar.gz"):
         with pytest.raises(PermissionError):
             fetch(key)
     with pytest.raises(ValueError):
         fetch(D.FILTERED_PREFIX + f"clips/0000006-{EVAL_EP}.mp4")
+    with pytest.raises(ValueError):                                       # the same clip, spelled to dodge a prefix comparison
+        fetch("./" + D.FILTERED_PREFIX.replace("/dailymoth", "//dailymoth") + f"clips/0000006-{EVAL_EP}.mp4")
+    assert calls == []
     fetch(D.FILTERED_PREFIX + f"clips/0000001-{TRAIN_ONLY_EP}.mp4")
     fetch("acquisition/2026-10-17-v1/derived/how2sign/state.npz")
-    assert len(calls) == 2 and D.guarded_fetch(fetch) is fetch
+    assert calls == [D.FILTERED_PREFIX + "MANIFEST.json", D.FILTERED_PREFIX + f"clips/0000001-{TRAIN_ONLY_EP}.mp4",
+                     "acquisition/2026-10-17-v1/derived/how2sign/state.npz"]
+    fetch(D.FILTERED_PREFIX + f"clips/0000002-{TRAIN_ONLY_EP}.mp4")      # the MANIFEST.json check runs once per fetch
+    assert calls.count(D.FILTERED_PREFIX + "MANIFEST.json") == 1 and D.guarded_fetch(fetch) is fetch
     assert isinstance(pickle.loads(pickle.dumps(D.GuardedFetch(len))), D.GuardedFetch)
+
+
+def test_the_filtered_prefix_is_refused_without_the_recorded_caption_check():
+    import json
+    for doc in (b"", b"not json", b"[]", json.dumps(dict(schema="dailymoth-train-filtered-1")).encode(),
+                checked_manifest().replace(D.FILTERED_SCHEMA.encode(), b"dailymoth-train-filtered-1")):
+        fetch = D.guarded_fetch(lambda key, doc=doc: doc)
+        with pytest.raises(PermissionError):
+            fetch(D.FILTERED_PREFIX + "manifests/train_allowed.tsv")
+    assert D.check_filtered_manifest(checked_manifest())["schema"] == D.FILTERED_SCHEMA
 
 
 def test_guarded_datasets_wrap_fetch_for_training_only():
@@ -334,6 +367,30 @@ def test_guarded_datasets_wrap_fetch_for_training_only():
     assert isinstance(pickle.loads(pickle.dumps(ds)), GuardedTextMotionDataset)   # data-loader workers (spawn) get it intact
 
 
+def test_dm70_labelled_records_are_guarded():
+    """N8: a record labelled dm70 (corpus or source) is DailyMoth for the guard, so it needs a derivable allowed episode."""
+    for r in (dict(corpus="dm70-train", sign="x"), dict(corpus="x", source=dict(origin="DM70 filtered")),
+              dict(corpus="x", source=dict(key=D.FILTERED_PREFIX + "clips/a.mp4"))):
+        assert D.is_dailymoth(r)
+        with pytest.raises(ValueError):
+            D.guard_training_records([r])
+    assert D.guard_training_records([dict(corpus="dm70-train", source=dict(clip=f"0000001-{TRAIN_ONLY_EP}.mp4"))]) == 1
+
+
+@pytest.mark.parametrize("name", ["0000003-2022.06.14.mp4", "0000003-2022.6.014.mp4", "dailymoth-70h/raw_videos/2022.06.14.mp4",
+                                  "2022.06.14_x@0-10", "0000003-2022.1.31.mp4", "0000003-2022.02.06_y.mp4"])
+def test_days_are_compared_as_integers_and_weeks_are_excluded(name):
+    with pytest.raises(ValueError):
+        D.assert_names_training_safe([name])
+
+
+def test_an_impossible_date_fails_closed():
+    with pytest.raises(ValueError):
+        D.assert_names_training_safe(["0000003-2021.2.30.mp4"])
+    with pytest.raises(ValueError):
+        D.guard_training_records([dm(clip="0000003-2021.13.1.mp4")])
+
+
 def test_caption_leak_check_requires_pinned_sets_and_catches_near_duplicates():
     with pytest.raises(RuntimeError):
         D.caption_leak_check(["hello"], {}, pinned={})
@@ -343,8 +400,10 @@ def test_caption_leak_check_requires_pinned_sets_and_catches_near_duplicates():
     pinned = {"fresh-dev": hashlib.sha256(ev).hexdigest()}
     with pytest.raises(ValueError):
         D.caption_leak_check(["fine"], {"fresh-dev": ev + b"tampered"}, pinned=pinned)
-    assert D.caption_leak_check(["The weather in Texas is cold", "Now all entrances to Yellowstone were closed today again"],
-                                {"fresh-dev": ev}, pinned=pinned)["checked"] == 2     # two edits, Jaccard 0.6: not near by the rule
+    assert D.caption_leak_check(["The weather in Texas is cold", "Now all entrances to Yellowstone were not closed today again"],
+                                {"fresh-dev": ev}, pinned=pinned)["checked"] == 2     # Jaccard 0.0 and 0.2, no containment either way
+    with pytest.raises(ValueError, match="containment-reverse"):        # the evaluation text sits inside the longer caption
+        D.caption_leak_check(["Now all entrances to Yellowstone were closed today again"], {"fresh-dev": ev}, pinned=pinned)
     words = " ".join(f"word{i}" for i in range(38))
     long = f"x\t1\t{words} next week\n".encode()                      # 40 tokens
     with pytest.raises(ValueError, match="jaccard"):                      # two edits at the end: 34 / 39 shingles shared
@@ -388,12 +447,33 @@ def mirror(tmp_path, monkeypatch):
     store.put(f"{B.MIRROR}/raw_videos.tar.gz", _tar_gz(raws))
     small = frozenset({"2022.6.14", "2023.4.24_d"})
     monkeypatch.setattr(D, "eval_set", lambda: small)
-    return B, store
+    monkeypatch.setattr(D, "WEEK_EXCLUDED_EPISODES", ())
+    monkeypatch.setattr(D, "KEPT_DAYS_BEFORE", (2022, 7, 2))
+    import json
+    body = json.dumps(dict(objects=[dict(key=f"{B.MIRROR}/{a}", sha256=hashlib.sha256(store.get(f"{B.MIRROR}/{a}")).hexdigest(),
+                                         bytes=len(store.get(f"{B.MIRROR}/{a}"))) for a in B.ARCHIVES])).encode()
+    store.put(B.MIRROR_MANIFEST[0], body)
+    monkeypatch.setattr(B, "MIRROR_MANIFEST", (B.MIRROR_MANIFEST[0], hashlib.sha256(body).hexdigest()))
+    # an empty caption drop list for these captions (the local step's format; tests/test_dm70_train_filter_review.py runs that step)
+    import dm70_fresh_set as F
+    archives = B.mirror_archives(store)
+    man, msha = B.read_manifests(store, archives)
+    rows = B.kept_rows(man)
+    drops = json.dumps(dict(kind="dm70-train-caption-drops", manifests_sha256=msha, eval_episodes_sha256=D.EVAL_EPISODES_SHA256,
+                            eval_sets=dict(D.PINNED_EVAL_TEXT_SETS), protected_copies={k: p[1] for k, p in F.PROTECTED_COPIES.items()},
+                            week_excluded_episodes=[], clips=[], srt_rows=[],
+                            checked=dict(train_rows=len(rows["train_rows"]), srt_rows=len(rows["srt_rows"]),
+                                         train_rows_sha256=B.ids_sha256(r.split("\t")[0] for r in rows["train_rows"]),
+                                         srt_rows_sha256=B.ids_sha256(B.srt_id(r) for r in rows["srt_rows"])))).encode()
+    kw = dict(drops=drops, drops_sha256=hashlib.sha256(drops).hexdigest(), expected_drops=dict(clips=0, srt_rows=0),
+              workdir=tmp_path.parent / f"{tmp_path.name}-work",
+              expected_written=dict(clips=3, hours=round(11 / 3600, 2), srt_rows=3))
+    return B, store, kw
 
 
 def test_filtered_builder_writes_only_allowed_clips_and_raw_videos(mirror):
-    B, store = mirror
-    assert B.run(store, log=lambda *a, **k: None, expected=dict(train_clips_kept=3), expected_raw=3) == 0
+    B, store, kw = mirror
+    assert B.run(store, log=lambda *a, **k: None, expected=dict(train_clips_kept=3), expected_raw=3, **kw) == 0
     clips = sorted(p.rsplit("/", 1)[-1] for p in store.list(B.OUT + "/clips/"))
     raws = sorted(p.rsplit("/", 1)[-1] for p in store.list(B.OUT + "/raw_videos/"))
     assert clips == ["0000001-2021.1.4_political.mp4", "0000002-2021.1.4_top.mp4", "0000005-2022.7.1.mp4"]
@@ -404,7 +484,7 @@ def test_filtered_builder_writes_only_allowed_clips_and_raw_videos(mirror):
 
 
 def test_mutation_an_eval_clip_reaching_the_builder_stops_it(mirror, monkeypatch):
-    B, store = mirror
+    B, store, kw = mirror
     real = D.training_clips
 
     def leaky(train, val, test):
@@ -412,7 +492,7 @@ def test_mutation_an_eval_clip_reaching_the_builder_stops_it(mirror, monkeypatch
         return kept + [c for c in train if c.episode == "2022.6.14"], s
     monkeypatch.setattr(D, "training_clips", leaky)
     with pytest.raises(ValueError):
-        B.run(store, log=lambda *a, **k: None, expected=dict(train_clips_kept=3), expected_raw=3)
+        B.run(store, log=lambda *a, **k: None, expected=dict(train_clips_kept=3), expected_raw=3, **kw)
     assert not store.exists(B.OUT + "/MANIFEST.json")
     assert not any("2022.6.14" in p for p in store.list(B.OUT))
 
@@ -444,15 +524,24 @@ def test_exact_caption_of_a_stored_format_set_is_caught():
 
 
 def test_real_fresh_sets_against_all_dailymoth_train_captions():
-    """DM70_FRESH_SETS: a folder with the three pinned set files (R2 PINNED_EVAL_TEXT_KEYS); DM70_MANIFESTS: train.tsv."""
+    """DM70_FRESH_SETS: a folder with the three pinned set files (R2 PINNED_EVAL_TEXT_KEYS); DM70_MANIFESTS: train.tsv;
+    DM70_CAPTION_DROPS: the private caption drop list (never in the repository). Prints nothing."""
     import os
-    sets_dir, man = os.environ.get("DM70_FRESH_SETS"), os.environ.get("DM70_MANIFESTS")
-    if not sets_dir or not man:
-        pytest.skip("DM70_FRESH_SETS / DM70_MANIFESTS not set")
+    sets_dir, man, drops = (os.environ.get(k) for k in ("DM70_FRESH_SETS", "DM70_MANIFESTS", "DM70_CAPTION_DROPS"))
+    if not sets_dir or not man or not drops:
+        pytest.skip("DM70_FRESH_SETS / DM70_MANIFESTS / DM70_CAPTION_DROPS not set")
+    assert hashlib.sha256(Path(drops).read_bytes()).hexdigest() == D.CAPTION_DROPS_SHA256
+    import json
     sets = {n: (Path(sets_dir) / f"{n}.json").read_bytes() for n in D.PINNED_EVAL_TEXT_SETS}
-    captions = [line.split("\t")[-1] for line in (Path(man) / "train.tsv").read_text().splitlines() if line.strip()]
-    assert len(captions) == 41412
-    assert D.caption_leak_check(captions, sets)["matches"] == []
+    rows = {s: D.parse_split((Path(man) / f"{s}.tsv").read_bytes()) for s in ("train", "val", "test")}
+    kept = {c.name for c in D.training_clips(rows["train"], rows["val"], rows["test"])[0]}
+    dropped = {d["clip"] for d in json.loads(Path(drops).read_bytes())["clips"]}
+    train = [line.split("\t") for line in (Path(man) / "train.tsv").read_text().splitlines() if line.strip()]
+    assert len(train) == 41412
+    # the public sets alone (the protected copies need the secret: scripts/dm70_train_caption_drops.py)
+    hits = {train[i][0] for i, _ in D.caption_hits([r[-1] for r in train], sets) if train[i][0] in kept}
+    assert hits <= dropped
+    assert D.caption_leak_check([r[-1] for r in train if r[0] in kept - dropped], sets)["matches"] == []
 
 
 def test_every_guarded_class_subclasses_its_base_and_guards():
