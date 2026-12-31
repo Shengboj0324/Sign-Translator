@@ -21,3 +21,7 @@ passphrases*
 stage1-*.csv
 stage2-*.csv
 study_roster*.json
+# the bank audit: only the blank templates are tracked
+bank_audit/package/
+bank_audit/videos/
+bank_audit/*.zip
