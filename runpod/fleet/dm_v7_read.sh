@@ -6,11 +6,14 @@
 #   DM_STAGE=A DM_PHASE=measure bash runpod/fleet/dm_v7_read.sh                     the GPU dry run before declaration: dev draw 221
 #                                                                                    only, measures the reproduction (no declared rule)
 #   DM_STAGE=A|B DM_PHASE=plan DM_DECLARED=<sha256> bash ...                         the stage's plan (CPU), stored write-once
-#   DM_STAGE=A|B DM_PHASE=draws DM_POD=<0-2> DM_DECLARED=<sha256> bash ...           this pod's draws (stage B: refused until stage A says go)
+#   DM_STAGE=A|B DM_PHASE=preflight DM_POD=<0-2> DM_DECLARED=<sha256> bash ...       the pod's preflight only (pins, plan, environment)
+#   DM_STAGE=A|B DM_PHASE=draws DM_POD=<0-2> DM_DECLARED=<sha256> bash ...           preflight, then this pod's draws (stage B: refused until
+#                                                                                    stage A says go)
 #   DM_STAGE=A|B DM_PHASE=verdict DM_DECLARED=<sha256> bash ...                      the stage's verdict (CPU), verdict.json last
 #
-# Logs carry counts and exit codes only; every result is write-once. Ends with DM-V7-DONE <status> (0 done, 1 failed, 3 void: do not
-# retry, 4 stage A said no-go or is not stored).
+# Logs carry counts and exit codes only; every result is write-once. Ends with DM-V7-DONE <status> (0 done, 1 failed, 3 void: a control
+# miss after v7's readings, do not retry, 4 stage A said no-go or is not stored, 5 refused on this pod: a preflight, reproduction or
+# environment miss before any v7 reading, recorded under refused/; run the pod's draws on another pod).
 [ -f "${R2ENV:-/root/r2env.sh}" ] && source "${R2ENV:-/root/r2env.sh}"
 export PATH=${VENV_BIN:-/root/venv/bin}:$PATH
 THREADS=${THREADS:-8}
@@ -61,25 +64,35 @@ if [ "$STAGE" = B ]; then
 fi
 case $PHASE in
   plan)
-    step timeout -k 60 "$RUN_TIMEOUT" python $T plan --output-file "$W/out/plan.json" --store-key "$D/inputs/plan.json" \
+    step timeout -k 60 "$RUN_TIMEOUT" python $T plan --declared-sha "$DM_DECLARED" --output-file "$W/out/plan.json" --store-key "$D/inputs/plan.json" \
       || { alert "a precondition refused the plan (nothing read)"; exit 1; }
     exit 0 ;;
-  draws)
+  preflight|draws)
     case "$POD" in 0|1|2) ;; *) alert "DM_POD must be 0 to $((PODS - 1))"; exit 1 ;; esac
     step timeout -k 60 "$STEP_TIMEOUT" python $T fetch --key "$D/inputs/plan.json" --output-file "$W/plan.json" || { alert "no stored plan"; exit 1; }
-    i=0
-    for k in $DRAWS; do
-      if [ $(( i % PODS )) = "$POD" ]; then
-        dir=$W/out/draw$k
-        step timeout -k 60 "$RUN_TIMEOUT" python $T run-draw --draw "$k" --plan "$W/plan.json" --output-dir "$dir" --device "$DEV"
-        code=$?
-        step python $T control --draw "$k" --plan "$W/plan.json" --dir "$dir" --output-file "$dir/control.json"
-        control=$?
-        step python $T put-dir --dir "$dir" --prefix "$D/draws/draw$k" || { alert "draw $k: upload failed"; exit 1; }
-        [ "$code" = 3 ] || [ "$control" = 3 ] && { alert "draw $k: the reproduction check or the control did not hold: void, not retried"; exit 3; }
-        [ "$code" = 0 ] && [ "$control" = 0 ] || { alert "draw $k failed"; exit 1; }
+    MINE=""; i=0
+    for k in $DRAWS; do [ $(( i % PODS )) = "$POD" ] && MINE="$MINE $k"; i=$((i + 1)); done
+    step timeout -k 60 "$STEP_TIMEOUT" python $T preflight --declared-sha "$DM_DECLARED" --plan "$W/plan.json" --draws $MINE
+    pre=$?
+    if [ "$pre" != 0 ]; then
+      step python $T put --file "$LOG" --key "$D/refused/preflight-p$POD-$TS.log" || true
+      alert "preflight refused this pod (status $pre): run its draws on another pod"; exit 5
+    fi
+    [ "$PHASE" = preflight ] && exit 0
+    for k in $MINE; do
+      dir=$W/out/draw$k
+      step timeout -k 60 "$RUN_TIMEOUT" python $T run-draw --declared-sha "$DM_DECLARED" --draw "$k" --plan "$W/plan.json" --output-dir "$dir" --device "$DEV"
+      code=$?
+      if [ "$code" = 5 ]; then
+        step python $T put-dir --dir "$dir" --prefix "$D/refused/draw$k-$TS" || alert "draw $k: the refusal record did not upload"
+        alert "draw $k: the reproduction or environment check refused this pod; no v7 reading taken; run it on another pod"; exit 5
       fi
-      i=$((i + 1))
+      [ "$code" = 0 ] || { alert "draw $k failed"; exit 1; }
+      step python $T control --draw "$k" --plan "$W/plan.json" --dir "$dir" --output-file "$dir/control.json"
+      control=$?
+      step python $T put-dir --dir "$dir" --prefix "$D/draws/draw$k" || { alert "draw $k: upload failed"; exit 1; }
+      [ "$control" = 3 ] && { alert "draw $k: the control did not hold after v7's readings: void, not retried"; exit 3; }
+      [ "$control" = 0 ] || { alert "draw $k: the control did not run"; exit 1; }
     done
     exit 0 ;;
   verdict)
@@ -89,5 +102,5 @@ case $PHASE in
     step python $T put --file "$W/out/verdict.json" --key "$D/verdict.json" || { alert "verdict upload failed"; exit 1; }
     [ "$code" = 2 ] && exit 3
     exit 0 ;;
-  *) alert "DM_PHASE must be measure, plan, draws or verdict"; exit 1 ;;
+  *) alert "DM_PHASE must be measure, plan, preflight, draws or verdict"; exit 1 ;;
 esac

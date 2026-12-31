@@ -266,6 +266,16 @@ Sentences changed: 180 of 927 (19.4%). The v6 row reproduces the taxonomy's 54.5
   - The first 4 renders (W009, W086, W088, W050) ran on an uncommitted tree: repo digest `14d5d310…`, the avatar's code unchanged.
     A later repo change refused a fifth render; the other 96 ran at `1a35a50`.
 - **The decision**, fixed before the audit (rule section 9): Q1 no or unsure removes the word. Above 20% removed, the read does not run.
+- **Revision after the second review (2026-12-31).**
+  - W035, W046, W093 and W096 are marked on the sheet "judge Q1 on the recording only".
+  - The selection is pinned (`selection.json` `54a27a88…`, R2, private), and `apply` takes the engaged auditors' codes, one sheet each,
+    answers keyed by code.
+  - **The current zip is `fcd5b08c…`** (46 MB, `reviewer_package/bank_audit/package/bank_audit.zip`, copy in R2 under `package/`).
+    Zips `f9e56466…` and `3800de8a…` are superseded.
+- **The names flag's coverage cost.** On dev it costs nothing, because every dev-used name is audited. Were none audited, v7 would lose
+  40 of its 198 dev uses (about 1.0 content-word point; 147 changed sentences instead of 180). The flag catches common words the captions
+  capitalise: *president*, *national*, *news*, *minister*, *secretary*, *senator*, *republican*, *house*, months and weekdays (90 of the
+  172 are lexicon words). On the test set, unaudited flagged words are not filled.
 
 ## 3h. The candidate v7 read: design, power and code (2026-12-31; rule Declared PENDING)
 
@@ -292,6 +302,16 @@ Sentences changed: 180 of 927 (19.4%). The v6 row reproduces the taxonomy's 54.5
   - coverage 2,285 → 2,483 of 4,194;
   - 0 timing breaks and 0 meaning regressions;
   - v7 adds 31 frames per changed sentence on average (1.3 s; maximum 91).
+- **Revision 3 (second review, 2026-12-31):**
+  - the store guard closes the fresh baseline read's prefix in stage A and before stage A's go;
+  - v7 composes the audited medoid in every draw;
+  - `plan`, `preflight` and `run-draw` refuse before declaration and check RC0's pins and the avatar digest, and the measurement's
+    reader refuses v7;
+  - a reproduction or environment miss refuses the pod (status 5, recorded, re-run elsewhere), and void is kept for control misses
+    after v7's readings;
+  - the control checks the plan by SHA-256, and FLEURS is not read for v7.
+  - Mutation run on the review's mutant list plus 9 new mutants and 2 new audit mutants: 50 of 51 killed. The survivor is an equivalent
+    mutant: the declaration-line check is also made inside `check_declared`.
 - **Before declaration:** the audit and its addendum (`dm_bank_audit.py apply` gives the audited index's SHA-256); the GPU
   reproduction measurement on dev draw 221 (`DM_PHASE=measure`, one L40S, about $1–2), which sets the beam criteria; the dev dry run;
   and review.

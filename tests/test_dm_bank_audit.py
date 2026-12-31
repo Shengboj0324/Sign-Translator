@@ -151,9 +151,55 @@ def test_no_reader_in_the_import_closure():
     assert sorted(m for m in json.loads(out) if any(f in m for f in FORBIDDEN)) == []
 
 
-def test_answers_need_every_auditor_yes(tmp_path):
+SEL = dict(words=[dict(code="W001", lemma="officer"), dict(code="W002", lemma="troops"), dict(code="W003", lemma="oil")])
+
+
+def sheet(tmp_path, name, auditor, answers, words=None):
     cols = ",".join(A.SHEET_COLUMNS)
-    (tmp_path / "a.csv").write_text(cols + "\nx,W001,officer,,,yes,,,\nx,W002,troops,,,no,,,\nx,W003,oil,,,,,,\n")
-    (tmp_path / "b.csv").write_text(cols + "\ny,W001,officer,,,unsure,,,\ny,W002,troops,,,yes,,,\ny,W003,oil,,,yes,,,\n")
-    assert A.read_answers([tmp_path / "a.csv"]) == dict(officer="yes", troops="no", oil="unsure")
-    assert A.read_answers([tmp_path / "a.csv", tmp_path / "b.csv"]) == dict(officer="unsure", troops="no", oil="unsure")
+    words = words or dict(W001="officer", W002="troops", W003="oil")
+    body = "".join(f"{auditor},{c},{words[c]},,,{a},,,\n" for c, a in answers.items())
+    (tmp_path / name).write_text(cols + "\n" + body)
+    return tmp_path / name
+
+
+def test_answers_are_keyed_by_code_and_need_every_engaged_auditor_yes(tmp_path):
+    a = sheet(tmp_path, "a.csv", "x", dict(W001="yes", W002="no", W003=""))
+    b = sheet(tmp_path, "b.csv", "y", dict(W001="unsure", W002="yes", W003="yes"))
+    assert A.read_answers([a], ["x"], SEL) == dict(W001="yes", W002="no", W003="unsure")
+    assert A.read_answers([a, b], ["x", "y"], SEL) == dict(W001="unsure", W002="no", W003="unsure")
+    with pytest.raises(SystemExit, match="engaged auditors"):
+        A.read_answers([a], ["x", "y"], SEL)                                     # a listed auditor's sheet missing
+    with pytest.raises(SystemExit, match="engaged auditors"):
+        A.read_answers([a, b], ["x"], SEL)                                       # a sheet from an auditor not listed
+    with pytest.raises(SystemExit, match="exactly"):
+        A.read_answers([sheet(tmp_path, "c.csv", "x", dict(W001="yes", W002="yes"))], ["x"], SEL)
+    with pytest.raises(SystemExit, match="is not"):
+        A.read_answers([sheet(tmp_path, "d.csv", "x", dict(W001="yes", W002="yes", W003="yes"),
+                              words=dict(W001="troops", W002="officer", W003="oil"))], ["x"], SEL)
+
+
+def test_answers_must_cover_exactly_the_audit_list():
+    assert A.check_answers(dict(W001="yes", W002="no", W003="yes"), SEL) == dict(officer="yes", troops="no", oil="yes")
+    with pytest.raises(SystemExit, match="exactly"):                             # U5
+        A.check_answers(dict(W001="yes", W002="no"), SEL)
+    with pytest.raises(SystemExit, match="exactly"):
+        A.check_answers(dict(W001="yes", W002="no", W003="yes", W004="yes"), SEL)
+
+
+def test_name_share_is_one_half():
+    caps = ["The Guard came. the guard left. A Guard again. our guard here. the Guard."]       # 3 of 5 mid-caption uses capitalised
+    names, counts = A.name_lemmas(caps, ["guard"], {})
+    assert counts["guard"] == [3, 5] and names == {"guard"} and A.NAME_SHARE == .5               # U6: 0.6 >= 0.5, not >= 0.9
+
+
+def test_selection_and_names_are_pinned():
+    assert A.SELECTION_SHA256 and len(A.SELECTION_SHA256) == 64 and len(A.NAMES_SHA256) == 64
+    src = (ROOT / "scripts" / "dm_bank_audit.py").read_text()
+    apply_src = src[src.index("def apply_main"):src.index("def main(")]
+    assert "NAMES_SHA256" in apply_src and "SELECTION_SHA256" in apply_src and "audit_selection.json" not in apply_src
+
+
+def test_avatar_failures_are_noted_on_the_sheet():
+    rows = [dict(code="W035", lemma="x", sense="", flags=[A.AVATAR_FLAG]), dict(code="W036", lemma="y", sense="", flags=[])]
+    text = A.sheet_pages(rows)
+    assert text.count("recording only") == 1 and "W035" in text.split("recording only")[0]

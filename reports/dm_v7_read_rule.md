@@ -1,6 +1,7 @@
 # Candidate v7 read (v6 + the DailyMoth news word bank): rule (two stages)
 
-**Declared: PENDING.** Revision 2 (2026-12-31), after the coordinator's design review of revision 1 (`0eb2cc4`). It is not declarable
+**Declared: PENDING.** Revision 3 (2026-12-31), after the second review (of revision 2 at `03c5681`); revision 2 followed the review of
+revision 1 (`0eb2cc4`). It is not declarable
 until four things exist: the signer audit and its addendum (section 9), the GPU reproduction measurement and the criteria it sets
 (section 10), the dev dry run (section 10), and independent review. Every job is then given this file's SHA-256 as `DM_DECLARED` and
 runs from a bundle frozen at the declaring commit (`make_bundle_at.sh`, launched with `BUNDLE=`, never `POD=`, with `GPU_STRICT=1`).
@@ -52,11 +53,12 @@ index and `DM_RULE_SHA256`). It is licensed non-commercial only (DailyMoth-70h, 
   ambiguous forms).
 - A token inside one of `dm_bank.FILL_PHRASES` is left unfilled.
 - It never changes or unsigns a v6 sign (refused otherwise).
-- A filled word is composed like an admitted entry (the exemplar's typical seconds in the vocabulary, its draw's exemplar core
-  fraction) at T*'s frames by `engine.compose_variant` with FL0.1, then the finger filter: candidate v6's composition, unchanged.
-- **Draw k** composes each bank entry's exemplar of rank `k mod n` (`dm_bank.draw_instance`). Every v6 word keeps v6's own draw-k
-  state (the stored caches of FL0.1's read). The shipped configuration composes draw 0, the medoid; the read samples the exemplars as
-  it samples the generator's words.
+- A filled word is composed like an admitted entry (the entry's typical seconds in the vocabulary, the medoid's own core fraction) at
+  T*'s frames by `engine.compose_variant` with FL0.1, then the finger filter: candidate v6's composition, unchanged.
+- **v7 composes the audited medoid in every draw** (`dm_v7_read.MEDOID` = 0, each entry's draw-0 exemplar). That is the exemplar the
+  signer audit judged and the one the shipped configuration composes. Every v6 word keeps v6's own draw-k state (the stored caches of
+  FL0.1's read), so the draws vary the generator's words only. No exemplar rotation is on v7's read path; v7's frames are therefore the
+  same in every draw.
 
 | Form | Stage A (dev, draws 221–228) | Stage B (test, draws 201–215) |
 |---|---|---|
@@ -88,17 +90,24 @@ Nothing below changes after stage A starts. Each item is pinned in code and chec
 | Stage | Set | Captions | Clusters | Changed by B | Draws | Pods |
 |---|---|---:|---:|---:|---|---|
 | A | `dm70-fresh-v1-dev` `40af85a6…` | 927 | 48 episodes | 180 before the audit (19.4%) | 221–228 (8) | 2 L40S |
-| B | `dm70-fresh-v1-test` `e637ff87…` (+ FLEURS `95f3e82b…`, report only) | 2,000 (+450) | 230 episodes | counted by the plan at stage B; **refused below 350** | 201–215 (15) | 3 L40S |
+| B | `dm70-fresh-v1-test` `e637ff87…` | 2,000 | 230 episodes | counted by the plan at stage B; **refused below 350** | 201–215 (15) | 3 L40S |
+
+**FLEURS is not read for v7.** Its sentences sit in the base's stored rows, and v7's rows there are v6's, copied: the plan computes no v7
+words for them and no pod reads them.
 
 The store guard is `dm_v7_read.allowed` (tested):
 - **This read's own prefix:** each stage writes only its own, write-once.
 - **The left-margin freeze read's prefix:** only the stage's stored inputs, draws, controls, caches and verdict. Stage A never opens
   any stage-B key; stage B opens none of them before this read's stage A says go.
+- **The fresh baseline read's prefix** (`round20/fresh-baseline-read/`: the test set's plan with its captions and the per-sentence test
+  readings): never in stage A, and in stage B not before stage A's go. Revision 2's guard let it through the fresh baseline's own rule;
+  closed and tested in revision 3.
 - **The bank's prefix:** `s3/` only.
-- **The fresh sets:** stage A opens the dev set's pinned file only; stage B opens the test and FLEURS files only, after stage A's go.
+- **The fresh sets:** stage A opens the dev set's pinned file only; stage B opens the test file (and FLEURS, for the base's stored row
+  order) only after stage A's go.
 - **No DailyMoth bytes at all:** no mirror, and not the filtered prefix.
-- **Everything else** as the fresh baseline allows: its engine inputs, caches and checkpoints. That refuses the protected sets, How2Sign
-  c00/test and every reserve.
+- **Everything else** as the fresh baseline's guard allows (with the overrides above): its engine inputs, caches and checkpoints. That
+  refuses the protected sets, How2Sign c00/test and every reserve.
 
 **The bank's exemplars come only from training-safe episodes.** Their episodes and broadcast days lie outside the 278 frozen evaluation
 episodes, and their captions passed the guarded leak check (`af785489…`, 0 blocked).
@@ -135,7 +144,15 @@ v7 has never been read. Nothing from that read informed the bank.
   resamples).
 - **The changed subset** is the captions whose v7 words are not v6's: text only, fixed by the plan.
 
-**The reproduction check** (every draw, both stages; any miss voids the read; tested):
+**No reading before declaration.** `plan`, `preflight` and `run-draw` refuse unless the rule file is the declared one
+(`check_declared` on `DM_DECLARED`) and carries its `Declared YYYY-MM-DD HH:MM UTC` line. The GPU measurement (section 10) is exempt and
+reads v6 only: its reader (`read_forms`) refuses any v7 form. Both `plan` and `run-draw` also check RC0 v4's, v5's and v6's code pins
+(`mpack_code_misses`, `lmiss_code_misses`, `wfreeze_code_misses`) and the avatar's code digest `5ea19db3…`.
+
+**Preflight** (each pod, before any draw; `DM_PHASE=preflight`, also the first step of `draws`): the declared rule, the pins, the stored
+plan made by this code under the declared rule, and the pod's environment equal to the stored base run's for each of its draws.
+
+**The reproduction check** (every draw, both stages, before any v7 reading; tested):
 1. **State digests on every changed sentence.** v6 is re-composed on CPU from the stored caches with the stored plan's margin and
    finger filter, and its pre-filter digest must equal the stored one exactly.
 2. **A sample of 32 changed sentences per draw.**
@@ -150,6 +167,11 @@ v7 has never been read. Nothing from that read informed the bank.
    - python, torch (with its CUDA build), transformers, tokenizers and the GPU must equal the stored run's.
    - The CUDA and cuDNN versions are recorded beside them; FL0.1's run did not record cuDNN.
 
+**A preflight, reproduction or environment miss refuses that pod** (status 5). The refusal is recorded under the stage's `refused/`
+prefix. No v7 reading has been taken, and the draw is re-run on another pod. A draw without a stored control is missing, and the verdict
+waits for it. **Void** is reserved for a control miss after v7's readings exist (`control_rows`: another plan by SHA-256, a copied v7 on
+a changed sentence, a read v7 on an unchanged one, v7's state equal to v6's, words or frames off the plan).
+
 ## 7. Stage A: go or no-go
 
 The thresholds below apply to point estimates of v7 − v6 on the 927 dev captions. Intervals are reported beside them.
@@ -160,7 +182,8 @@ The thresholds below apply to point estimates of v7 − v6 on the 927 dev captio
 
 **Go** if all of them hold with the preconditions and the reproduction check.
 - **No-go** otherwise: stage B does not run, and the bank is closed under this rule.
-- **Void** (a control miss, a reproduction miss, words or frames off the plan): written with no figure, counts as no-go, not retried.
+- **Void** (a control miss after v7's readings): written with no figure, counts as no-go, not retried. A reproduction miss refuses a
+  pod and is not void.
 - Nothing is adopted at stage A.
 
 ## 8. Stage B: the decision
@@ -178,7 +201,7 @@ On the 2,000 natural captions, v7 − v6:
 - **Adopted** if the preconditions, the reproduction check, the primary and every guard hold. The verdict carries the checks, the
   estimand label "seen host, single signer, the host's own exemplars; no DailyMoth-trained reader decides", and the pins.
 - **Refused, nothing written:** another rule or code in a draw's control, a draw missing, or stage A not go.
-- **Void, written, no figure, not retried:** a control or reproduction miss.
+- **Void, written, no figure, not retried:** a control miss after v7's readings.
 
 **Why −0.05 on the changed subset, chosen before any v7 reading** (coordinator, 2026-12-31, on this simulation's first results).
 - At −0.04 the two changed guards passed together only 0.64 at truth 0 under the L-confirm calibration (σ 0.24, within-episode share
@@ -191,7 +214,6 @@ On the 2,000 natural captions, v7 − v6:
 - each measure on the changed subset;
 - official, v4 and v5 beside;
 - real-reference similarity;
-- FLEURS;
 - the flagged homographs and names;
 - the frames v7 adds.
 
@@ -205,11 +227,23 @@ On the 2,000 natural captions, v7 − v6:
   - Codes follow a keyed hash of the word.
 - **Question 1 decides:** is the recording's span the sign for the English word in its caption sense? (yes / no / unsure)
   - **'No' and 'unsure' are removed.**
-  - With more than one auditor, a word is kept only if every auditor answers yes.
+  - **Every sheet from every engaged auditor is applied.** The addendum lists the engaged auditors' codes; `dm_bank_audit.py apply
+    --auditors <codes>` refuses a missing or extra sheet, a sheet carrying two auditor codes, a sheet that does not answer exactly
+    W001–W100, or a code whose word differs from the pinned selection (`selection.json` `54a27a88…`). Answers are keyed by code, not by
+    English word. A word is kept only if every auditor answers yes.
+  - `names.json` (`371391a8…`) and `selection.json` are read at their pinned SHA-256.
+  - W035, W046, W093 and W096, whose avatar renders failed the renderer's arm check, are marked on the sheet "judge Q1 on the recording
+    only". The current package zip is `fcd5b08c…`; zips `f9e56466…` and `3800de8a…` are superseded.
 - **Names.** A bank word written with a capital in at least half of its mid-caption uses in the training-safe captions is a name or
   an acronym (`dm_bank_audit.name_lemmas`).
   - That is 172 of the 533 words (R2 `renders/dm-bank-audit-2026-12-31/names.json`), and 21 of them are on the audit list, flagged.
   - A name the audit has not confirmed is removed from the index, never filled silently. That removes the other 151.
+  - **Its coverage cost.** The flag also catches common words that the captions capitalise as titles or proper uses: *president*,
+    *national*, *news*, *minister*, *secretary*, *senator*, *republican*, *house*, *supreme*, *university*, the months and weekdays,
+    *navy*, *ocean*, *coast* and others (90 of the 172 are in the content-word lexicon).
+    - On the development text the cost is 0, because every dev-used name is on the audit list (198 uses either way).
+    - Had none of them been audited, v7 would lose 40 of its 198 dev uses (158; 147 sentences changed instead of 180), about 1.0
+      content-word point. That is the proxy for the test set, whose unaudited flagged words are not filled.
 - **The 20% rule.** If more than 20% of the audited words are no or unsure, **the read does not run**: that share estimates the error
   rate of the 433 unaudited words.
 - **The addendum.** The audited index is `dm_bank_audit.audited_index` applied to the answers. Its SHA-256 is pinned by an addendum to
@@ -279,15 +313,23 @@ L also adds signs to unmatched tokens.
 **Not modelled:** BLEU, spotting and the wrist guard. On every earlier word-changing read they passed with probability ≥ 0.89 at
 truth 0.
 
+**No exemplar-rotation term.** v7 composes the medoid in every draw, so the only draw-to-draw variation is the generator's on v6's words,
+as in L-confirm's calibration, whose added signs were also fixed per draw by their caches. The model needs no extra term for it.
+
+**The most likely failure mode is "not adopted under high episode clustering".** At a within-episode share of 0.5 the joint changed
+guards pass 0.70 at truth 0 (400 changed, sigma 0.24); at sigma 0.36, 0.31 (share 0.5) to 0.42 (share 0.2). A harmless bank then fails
+on width, not on harm. L-confirm's analogue showed a video share of about 0 (specific 0.11), which is why the operating point above is
+quoted at 0.2.
+
 ## 12. Compute and cost (L40S $1.09/h; 1.8–2.6 s per caption-form read)
 
 | Step | Work | Pods | Cost |
 |---|---|---|---:|
 | GPU reproduction measurement | 1 draw, about 210 composes, 32 reads | 1 L40S, < 1 h | $1–2 |
 | Stage A | 180 changed × 8 draws plus 32 × 8 reproduction reads | 2 L40S, about 1.2 h | $2.5–3.5 |
-| Stage B | ≥ 350 (about 390) changed × 15 draws plus 32 × 15, plus FLEURS report only (about 70 × 15) | 3 L40S, about 2.5–3 h, $3.27/h | $6–9 |
+| Stage B | ≥ 350 (about 390) changed × 15 draws plus 32 × 15 reproduction reads (FLEURS not read) | 3 L40S, about 2.5 h, $3.27/h | $5–8 |
 | Plans and verdicts | CPU | — | < $0.5 |
-| **Total** | | | **about $10–15** |
+| **Total** | | | **about $9–14** |
 
 Re-reading every form as FL0.1 did would cost about $130–170 and adds nothing the reproduction check does not secure.
 
@@ -297,6 +339,7 @@ Re-reading every form as FL0.1 did would cost about $130–170 and adds nothing 
 bash make_bundle_at.sh <c> code-dm7-<c>.tgz
 # the measurement (before declaration, section 10): BUNDLE=... GPU_STRICT=1 GPU="NVIDIA L40S" bash run_job_pod.sh dm7-measure "DM_STAGE=A DM_PHASE=measure bash runpod/fleet/dm_v7_read.sh"
 BUNDLE=code-dm7-<c>.tgz CPU=8 DISK=50 bash run_job_pod.sh dm7a-plan "DM_STAGE=A DM_PHASE=plan DM_DECLARED=<sha256> bash runpod/fleet/dm_v7_read.sh"
+# each draws pod runs its preflight first (DM_PHASE=preflight runs it alone); status 5 = refused on that pod: re-run its draws on another pod
 for p in 0 1; do BUNDLE=code-dm7-<c>.tgz GPU_STRICT=1 GPU="NVIDIA L40S" DISK=100 DCS="SECURE:" bash run_job_pod.sh dm7a-p$p "DM_STAGE=A DM_PHASE=draws DM_POD=$p DM_DECLARED=<sha256> bash runpod/fleet/dm_v7_read.sh" & done; wait
 BUNDLE=code-dm7-<c>.tgz CPU=8 DISK=50 bash run_job_pod.sh dm7a-verdict "DM_STAGE=A DM_PHASE=verdict DM_DECLARED=<sha256> bash runpod/fleet/dm_v7_read.sh"
 BUNDLE=code-dm7-<c>.tgz CPU=8 DISK=50 bash run_job_pod.sh dm7b-plan "DM_STAGE=B DM_PHASE=plan DM_DECLARED=<sha256> bash runpod/fleet/dm_v7_read.sh"
@@ -305,7 +348,7 @@ BUNDLE=code-dm7-<c>.tgz CPU=8 DISK=50 bash run_job_pod.sh dm7b-verdict "DM_STAGE
 ```
 
 **Keys:** `acquisition/2026-10-17-v1/youtube-asl-v1/round20/dm-v7-read/stage-a/` and `/stage-b/` (`inputs/plan.json`,
-`draws/draw<k>/`, `dry-run/`, `logs/`, `verdict.json`).
+`draws/draw<k>/`, `refused/`, `dry-run/`, `logs/`, `verdict.json`).
 
 **The frozen code** is `provenance.code_digest` over every `scripts/*.py` and `signtranslator/**/*.py` file, plus these files:
 - the left-margin freeze read's extra files (the fresh baseline's job and rule, the v4/v5 configurations, the concept map, the ledger,
@@ -329,5 +372,5 @@ That digest covers:
   - The spotter's ASLLRP precision is low (0.18 at IoU 0.5).
   - The audit covers the words used on dev, and the 20% rule bounds the rest.
 - **The test set is read for a second decision** (section 4).
-- **One host.** On FLEURS (report only), the bank's words are this host's forms.
+- **One host.** No unseen signer is read for v7 (FLEURS is not read); the bank's words are this host's forms.
 - **Automatic readers only,** and they cannot show the benefit (section 1).

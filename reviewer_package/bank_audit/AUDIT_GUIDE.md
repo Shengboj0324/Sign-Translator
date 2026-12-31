@@ -20,7 +20,8 @@ You do not need a computer. [Owner's name] plays the videos, writes down your an
 
 1. **Watch** the video as many times as you like.
 2. **Read** the English word on the answer sheet. A note in brackets gives the meaning we need, for example "bank (money)".
-   *name* means the word is a name: a person, a place or an organisation.
+   *name* means the word is a name: a person, a place or an organisation. A few words say *the avatar did not pass its check*: for
+   those, judge question 1 on the recording only and skip question 2 if the avatar looks wrong.
 3. **Question 1, the recording (the one that counts):** inside the yellow frame, is this the sign for this English word, in that
    meaning? Circle **Yes**, **No** or **Unsure**.
    - Answer **Yes** if it is the sign, even if it is cut a little short, or signed fast or in the signer's own style.

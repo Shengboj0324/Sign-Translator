@@ -16,7 +16,7 @@ v6's words. The state is ``meaning_pack_read.compose_at``'s, then FL0.1 by the w
 exactly as candidate v6 composes; the finger filter follows in ``translate``. A sentence the fill does not change is candidate v6's,
 bit for bit (the record says so).
 
-**Draws.** Draw k uses the entry's k-th ranked exemplar (``dm_bank.draw_instance``; draw 0 the medoid). This entry point composes draw 0.
+**Draws.** Candidate v7 composes the audited medoid (draw 0) in every draw: the declared read (``scripts/dm_v7_read.py``, ``MEDOID``) and this entry point alike.
 """
 from __future__ import annotations
 

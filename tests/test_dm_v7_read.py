@@ -174,7 +174,7 @@ def test_environment_mismatch_is_named():
 
 def plan_of(n=4, changed=(1, 3), draw=201):
     rows = [dict(changed=i in changed, words6=["a"], words7=["a", "dm:x"] if i in changed else ["a"], frames6=50,
-                 v7={str(draw): dict(frames=60)} if i in changed else None) for i in range(n)]
+                 v7=dict(frames=60) if i in changed else None) for i in range(n)]
     return dict(stage="B", sentences=n, changed=list(changed), rows=rows, draws=[draw])
 
 
@@ -306,3 +306,277 @@ def test_stage_b_harm_on_the_changed_subset_is_not_adopted(monkeypatch):
     plan, shards, controls, records = synthetic(effect=-.2)
     v = R.verdict(plan, shards, controls, records, declared="r", boot=200, stage_a_raw=verdict_bytes())
     assert v["adopted"] is False and not v["checks"]["changed_margin"]
+
+
+
+# ---- review fixes (2026-12-31): guard, medoid, declaration gate, refusal, checks, preconditions, pins --------------------------------
+
+def test_fresh_baseline_prefix_is_closed_in_stage_a_and_before_go():
+    key = f"{R.FB_PREFIX}/inputs/plan.json"
+    stage("A")
+    assert not R.allowed(key) and not R.allowed(f"{R.FB_PREFIX}/draws/draw201/run-draw201.json")
+    stage("B", go=False)
+    assert not R.allowed(key)
+    stage("B", go=True)
+    assert R.allowed(key)
+
+
+def test_v7_uses_the_medoid_in_every_draw(monkeypatch):
+    import rc_dm_bank as RDB
+    seen = []
+    monkeypatch.setattr(RDB, "add_views", lambda b, res, index, draw=0: seen.append(draw) or (b, res))
+    monkeypatch.setattr(RDB, "exemplar_states", lambda index, entries, load, draw=0: seen.append(draw) or ({}, {}))
+    R.bank_views({}, {}, {})
+    R.bank_states(Mem(), {}, [])
+    assert seen == [R.MEDOID, R.MEDOID] == [0, 0]
+    src = (ROOT / "scripts" / "dm_v7_read.py").read_text()
+    assert "bank_views(b, res, index, k)" not in src and "draw_instance" not in src
+
+
+def declared_rule(tmp_path, line=True):
+    rule = tmp_path / "rule.md"
+    rule.write_text("# rule\n\n" + ("**Declared 2027-01-02 10:00 UTC**\n" if line else "**Declared: PENDING.**\n") + "body\n")
+    return rule, hashlib.sha256(rule.read_bytes()).hexdigest()
+
+
+def test_declared_gate(tmp_path, monkeypatch):
+    rule, sha = declared_rule(tmp_path)
+    monkeypatch.setattr(R, "RULE", rule)
+    assert R.declared_gate(sha) == sha
+    with pytest.raises(SystemExit):
+        R.declared_gate("0" * 64)
+    with pytest.raises(SystemExit):
+        R.declared_gate(None)
+    rule2, sha2 = declared_rule(tmp_path / "x" if (tmp_path / "x").mkdir() is None else tmp_path, line=False)
+    monkeypatch.setattr(R, "RULE", rule2)
+    with pytest.raises(SystemExit):
+        R.declared_gate(sha2)
+
+
+def test_the_pending_rule_refuses_plan_preflight_and_draws():
+    sha = hashlib.sha256((ROOT / "reports" / "dm_v7_read_rule.md").read_bytes()).hexdigest()
+    for fn, extra in ((R.run_plan, dict(output_file="x", store_key=None)), (R.run_draw, dict(draw=221, plan="x", output_dir="x", device="cpu")),
+                      (R.run_preflight, dict(plan="x", draws=[221]))):
+        class A_:
+            stage, store, declared_sha = "A", "r2", sha
+        for k, v in extra.items():
+            setattr(A_, k, v)
+        with pytest.raises(SystemExit):
+            fn(A_())
+
+
+def test_read_forms_never_reads_v7_unless_allowed(monkeypatch):
+    import timed_vocab_read as TV
+    monkeypatch.setattr(TV, "read_subsets", lambda *a, **k: {"ok": True})
+    with pytest.raises(SystemExit, match="v6 only"):
+        R.read_forms(None, {R.ARM: {}}, {R.ARM: []}, [], "cpu", None, [], arm_allowed=False)
+    with pytest.raises(SystemExit):
+        R.read_forms(None, {"other": {}}, {"other": []}, [], "cpu", None, [], arm_allowed=True)
+    assert R.read_forms(None, {R.BASE: {}}, {R.BASE: []}, [], "cpu", None, [], arm_allowed=False) == {"ok": True}
+    src = (ROOT / "scripts" / "dm_v7_read.py").read_text()
+    measure = src[src.index("def run_repro_measure"):src.index("def run_dry_run")]
+    assert "arm_allowed=True" not in measure and "ARM" not in measure and "words7" not in measure
+
+
+ENV = dict(python="3.12.16", torch="2.13.0+cu130", transformers="4.57.6", tokenizers="0.22.2", gpu="NVIDIA L40S")
+
+
+def stored_of(n=4, changed=(1, 3)):
+    rows = [dict(id=f"s{i}", stratum="natural", forms={R.BASE: dict(reading(), state_sha256=f"d{i}")}) for i in range(n)]
+    return dict(environment=dict(ENV), rows=rows, rule_sha256=R.WF_RULE_SHA256, smoke=False, code_digest="wf", caches={})
+
+
+def repro(env=ENV, stored=None, digest=lambda i: f"d{i}", read=lambda i: reading(), control=None):
+    stored = stored or stored_of()
+    return R.reproduction(dict(env), stored, control or dict(reproduced=True), [1, 3], [1, 3], lambda i: (digest(i), f"st{i}"),
+                          lambda sts: {i: read(i) for i in sts}, [f"t{i}" for i in range(4)])
+
+
+def test_reproduction_clean_and_each_miss():
+    assert repro()["misses"] == []
+    assert any("environment gpu" in m for m in repro(env=dict(ENV, gpu="NVIDIA A40"))["misses"])                   # V9
+    assert any("digest" in m for m in repro(digest=lambda i: "other" if i == 3 else f"d{i}")["misses"])          # V10
+    assert any("reproduction" in m for m in repro(read=lambda i: reading(own=-3.0) if i == 1 else reading())["misses"])   # V11
+    assert any("beam" in m for m in repro(read=lambda i: reading(hypothesis="x y.") if i == 1 else reading())["misses"])
+    assert repro(control=dict(reproduced=False))["misses"]
+
+
+def fake_run_draw(monkeypatch, tmp_path, env=ENV):
+    """run_draw with every R2 and engine step replaced: returns (status, calls to read_forms, output dir)."""
+    stored = stored_of()
+    plan = dict(stage="A", draws=[221], rule_sha256="r", changed=[1, 3], repro={"221": [1, 3]}, sentences=4,
+                rows=[dict(words6=["a"], frames6=50, words7=["a", "dm:x"] if i in (1, 3) else ["a"], v7=dict(frames=60) if i in (1, 3) else None)
+                      for i in range(4)])
+    (tmp_path / "plan.json").write_text(json.dumps(plan))
+    calls = []
+    monkeypatch.setattr(R, "declared_gate", lambda sha: "r")
+    monkeypatch.setattr(R, "code_pin_misses", lambda: [])
+    monkeypatch.setattr(R, "open_store", lambda spec, st: stage(st) or Mem())
+    monkeypatch.setattr(R, "stored_draw", lambda store, k: (stored, dict(reproduced=True)))
+    monkeypatch.setattr(R, "engine_inputs", lambda store: ({}, {}, None))
+    monkeypatch.setattr(R, "load_audited_index", lambda store: {})
+    monkeypatch.setattr(R, "load_records", lambda store: [dict(id=f"s{i}", stratum="natural", text=f"t{i}", video="e") for i in range(4)])
+    monkeypatch.setattr(R, "base_states", lambda store, s: {})
+    monkeypatch.setattr(R, "bank_states", lambda store, index, entries: {})
+    monkeypatch.setattr(R, "bank_views", lambda b, res, index: (b, res))
+    monkeypatch.setattr(R, "composition", lambda store: (.1, 5., 4))
+    monkeypatch.setattr(R, "sample_id", lambda i: f"sid{i}")
+    monkeypatch.setattr(R, "environment", lambda: dict(env))
+    monkeypatch.setattr(R, "compose", lambda b, res, states, words, frames, **kw: ((f"d{kw['sid'][3:]}" if len(words) == 1 else "v7"), "st"))
+
+    def read_forms(store, forms, todo, texts, device, template, kinds, *, arm_allowed):
+        calls.append((sorted(forms), arm_allowed))
+        f = next(iter(forms))
+        return {f: {i: dict(reading(frames=60) if f == R.ARM else reading()) for i in todo[f]}}
+    monkeypatch.setattr(R, "read_forms", read_forms)
+
+    class A_:
+        stage, store, declared_sha, draw, device = "A", "r2", "r", 221, "cpu"
+    A_.plan, A_.output_dir = str(tmp_path / "plan.json"), str(tmp_path / "out")
+    return R.run_draw(A_()), calls, tmp_path / "out"
+
+
+def test_run_draw_reads_v7_after_a_clean_reproduction(monkeypatch, tmp_path):
+    status, calls, out = fake_run_draw(monkeypatch, tmp_path)
+    assert status == 0 and calls == [([R.BASE], False), ([R.ARM], True)]
+    shard = json.loads((out / "run-draw221.json").read_text())
+    assert shard["reproduced"] and shard["rows"][0]["forms"][R.ARM]["copied_from"] == R.BASE
+    assert shard["rows"][1]["forms"][R.ARM]["copied_from"] is None and shard["rows"][1]["forms"][R.ARM]["frames"] == 60
+
+
+def test_run_draw_refuses_the_pod_on_an_environment_miss(monkeypatch, tmp_path):
+    status, calls, out = fake_run_draw(monkeypatch, tmp_path, env=dict(ENV, torch="2.13.0+cu128"))
+    assert status == R.REFUSED and all(f == [R.BASE] for f, _ in calls)                         # no v7 reading
+    assert (out / "refused-draw221.json").exists() and not (out / "run-draw221.json").exists()
+    rec = json.loads((out / "refused-draw221.json").read_text())
+    assert rec["v7_read"] is False and rec["reproduction"]["misses"]
+
+
+def test_control_refuses_another_plan():
+    p = plan_of()
+    sh = dict(shard_of(p), plan_sha256="a")
+    assert R.control_rows(sh, p, draw=201, plan_sha256="a") == []
+    assert any("another plan" in m for m in R.control_rows(sh, p, draw=201, plan_sha256="b"))
+
+
+def fig(point=0., lower=0., ci_low=0., holds=True):
+    one = dict(difference=point, lower_adjusted=lower, ci95=[ci_low, point + .1])
+    raw = dict(pooled=dict(difference=0.), left=dict(difference=0.), right=dict(difference=0.))
+    return dict(margin=dict(one), specific=dict(one), spotting=dict(one), bleu=dict(one), wrist=dict(raw=raw), wrist_guard=dict(holds=holds))
+
+
+def test_stage_b_reads_bounds_not_points():
+    ok = R.stage_b_checks(fig(), fig())
+    assert all(ok.values())
+    whole = fig()
+    whole["margin"] = dict(difference=0., lower_adjusted=-.02, ci95=[-.02, .02])                   # V20: point passes, bound fails
+    assert not R.stage_b_checks(whole, fig())["primary_non_inferior"]
+    sub = fig()
+    sub["specific"] = dict(difference=0., lower_adjusted=-.06, ci95=[-.06, .06])                    # V17
+    assert not R.stage_b_checks(fig(), sub)["changed_specific"]
+    sub = fig()
+    sub["margin"] = dict(difference=0., lower_adjusted=-.06, ci95=[-.06, .06])
+    assert not R.stage_b_checks(fig(), sub)["changed_margin"]
+    whole = fig()
+    whole["spotting"] = dict(difference=0., lower_adjusted=0., ci95=[-.03, .03])                    # V19: the 2.5th percentile decides
+    assert not R.stage_b_checks(whole, fig())["spotting"]
+    assert not R.stage_b_checks(fig(holds=False), fig())["wrist_guard"]                           # V18
+    assert R.stage_b_checks(fig(lower=-.049), fig(lower=-.049))["changed_margin"]
+    assert not R.stage_b_checks(fig(lower=-.016), fig())["primary_non_inferior"]
+
+
+def test_stage_a_changed_bar_is_005():
+    sub = fig()
+    sub["margin"] = dict(difference=-.07, lower_adjusted=-.2, ci95=[-.2, 0.])                      # V21
+    assert not R.stage_a_checks(fig(), sub)["changed_margin"]
+    sub["margin"] = dict(difference=-.049, lower_adjusted=-.2, ci95=[-.2, 0.])
+    assert R.stage_a_checks(fig(), sub)["changed_margin"]
+
+
+def prow(changed=True, s6=1, s7=2, unsigned=0, regressed=False, short=False, floor=True):
+    return dict(changed=changed, coverage=dict(content=3, signed6=s6, signed7=s7 if changed else s6, unsigned=unsigned),
+                meaning_regressed=regressed, v7=dict(shorter_than_official=short, floor=floor, added=10) if changed else None)
+
+
+def test_preconditions_each_refuse(monkeypatch):
+    rows = [prow() for _ in range(400)]
+    nat, ch = list(range(400)), list(range(400))
+    assert R.preconditions(rows, nat, ch, "B") == []
+    assert R.preconditions(rows, nat, ch[:349], "B")                                              # V22: MIN_CHANGED_B
+    assert R.preconditions(rows, nat, ch[:349], "A") == []
+    flat = [prow(changed=False) for _ in range(5)]
+    assert R.preconditions(flat, list(range(5)), [], "A")                                        # V23: no coverage gain
+    assert R.preconditions([prow(unsigned=1)] + rows[1:], nat, ch, "B")                           # V23: a word unsigned
+    assert R.preconditions([prow(regressed=True)] + rows[1:], nat, ch, "B")                       # V24
+    assert R.preconditions([prow(short=True)] + rows[1:], nat, ch, "B")                           # V25
+    assert R.preconditions([prow(floor=False)] + rows[1:], nat, ch, "B")
+
+
+def test_base_verdict_checks():
+    good = dict(declared_rule_sha256=R.WF_RULE_SHA256, void=False, go=True, adopted=True)
+    R.check_base_verdict(good, "A")
+    R.check_base_verdict(good, "B")
+    for bad, st in ((dict(good, declared_rule_sha256="x"), "A"), (dict(good, void=True), "B"), (dict(good, go=False), "A"),
+                    (dict(good, adopted=False), "B")):                                          # V26, V36
+        with pytest.raises(SystemExit):
+            R.check_base_verdict(bad, st)
+
+
+def test_audited_index_must_come_from_the_built_index_and_the_frozen_fill(monkeypatch):
+    R.check_audit_index(dict(audit=dict(base_index_sha256=R.BANK_INDEX_SHA256)))
+    with pytest.raises(SystemExit):
+        R.check_audit_index(dict(audit=dict(base_index_sha256="other")))                          # V27
+    with pytest.raises(SystemExit):
+        R.check_audit_index({})
+    monkeypatch.setattr(R, "AUDITED_INDEX_SHA256", "a" * 64)
+    monkeypatch.setattr(R, "FILL_SHA256", "b" * 64)
+    with pytest.raises(SystemExit, match="frozen list"):                                          # V28
+        R.load_audited_index(Mem())
+
+
+def test_bootstrap_count_is_the_rules():
+    R.check_bootstrap(R.BOOT)
+    with pytest.raises(SystemExit):
+        R.check_bootstrap(2000)                                                                   # V33
+
+
+def test_code_pins_and_avatar(monkeypatch):
+    import rc_translate as rc
+    for name in ("mpack_code_misses", "lmiss_code_misses", "wfreeze_code_misses"):
+        monkeypatch.setattr(rc, name, lambda: [])
+    monkeypatch.setattr(rc, "avatar_code_digest", lambda: R.AVATAR_CODE_DIGEST)
+    assert R.code_pin_misses() == []
+    monkeypatch.setattr(rc, "wfreeze_code_misses", lambda: ["x"])
+    assert R.code_pin_misses() == ["v6 pin: x"]
+    monkeypatch.setattr(rc, "avatar_code_digest", lambda: "0")
+    assert "avatar" in R.code_pin_misses()[-1]
+
+
+def plan_stubs(monkeypatch, words6=("say",), frames_under_views=50):
+    import lexical_miss_read as X
+    import meaning_pack_read as MPR
+    from signtranslator.generation import dm_bank as B
+    rows6 = [dict(tokens=["the"], kind="unmatched", entry=None), dict(tokens=["officer"], kind="unmatched", entry=None),
+             dict(tokens=["said"], kind="fallback", entry="say")]
+    monkeypatch.setattr(X, "selection", lambda text, res, form: (rows6, list(words6), [None] * len(words6)))
+    monkeypatch.setattr(B, "bank_fill", lambda rows, text, table: [rows[0], dict(rows[1], kind="exact", entry="dm:officer", via="dm-bank"), rows[2]])
+    monkeypatch.setattr(R, "coverage", lambda *a: dict(content=2, signed6=1, signed7=2, unsigned=0))
+    monkeypatch.setattr(R, "meaning_regressed", lambda *a: False)
+    monkeypatch.setattr(MPR, "timing_record", lambda text, res, b, t: dict(official=dict(frames=40)))
+    monkeypatch.setattr(R, "bank_views", lambda b, res, index: ("b7", "r7"))
+
+    def form_timing(text, words, b, res, official):
+        frames = 50 if b != "b7" else (frames_under_views if list(words) == ["say"] else 70)
+        return dict(frames=frames, vt_frames=frames, floor=True)
+    monkeypatch.setattr(R, "form_timing", form_timing)
+
+
+def test_sentence_plan_checks_v6_words_and_frames(monkeypatch):
+    plan_stubs(monkeypatch)
+    out = R.sentence_plan("The officer said.", {}, {}, dict(table={}), None, dict(words=["say"], frames=50))
+    assert out["changed"] and out["v7"]["frames"] == 70 and out["v7"]["added"] == 20
+    with pytest.raises(SystemExit, match="stored base"):                                          # V34
+        R.sentence_plan("The officer said.", {}, {}, dict(table={}), None, dict(words=["go"], frames=50))
+    plan_stubs(monkeypatch, frames_under_views=51)
+    with pytest.raises(SystemExit, match="bank's views"):                                         # V35
+        R.sentence_plan("The officer said.", {}, {}, dict(table={}), None, dict(words=["say"], frames=50))

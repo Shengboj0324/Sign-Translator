@@ -4,9 +4,14 @@ v6 on instrument v1's likelihood margin over each form's own blank, with every g
 Two stages, declared together (the left-margin freeze read's pattern):
 - **Stage A** (``--stage A``): ``dm70-fresh-v1-dev`` (927 captions, 48 episodes), draws 221-228: a mechanical go / no-go on point
   estimates. Nothing is adopted.
-- **Stage B** (``--stage B``): ``dm70-fresh-v1-test`` (2,000 captions, 230 episodes; FLEURS report only), draws 201-215: the decision.
-  **Refused until stage A's stored verdict says go**: before that its store opens no key of the fresh sets and no stage-B key of the
-  left-margin freeze read.
+- **Stage B** (``--stage B``): ``dm70-fresh-v1-test`` (2,000 captions, 230 episodes), draws 201-215: the decision. FLEURS is not read
+  for v7 (its rows are v6's, copied). **Refused until stage A's stored verdict says go**: before that its store opens no key of the
+  fresh sets, of the fresh baseline read or of the left-margin freeze read's stage B.
+
+**v7 composes the audited medoid** (each bank entry's draw-0 exemplar, the one the signer audit judged and the one that ships) in every
+draw; the draws vary the generator's v6 words only. **No v7 reading before declaration:** ``plan``, ``preflight`` and ``run-draw``
+refuse unless the rule file is the declared one (``check_declared``) and carries its declaration line. ``repro-measure`` (the GPU dry
+run before declaration) reads v6 only: its reader refuses any v7 form (``read_forms``).
 
 **The base is read once, already.** Candidate v6 (R+P+L+FL0.1) was read on these captions and draws by the declared left-margin freeze
 read (rule ``8eb6f61f…``; verdicts stage A ``4d04f895…``, stage B ``788e7403…``). This read reuses those stored readings and reads only
@@ -14,11 +19,14 @@ v7 on the sentences the fill changes; an unchanged sentence's v7 is v6 bit for b
 licensed by the **reproduction check**, both stages, every draw: v6 re-composed (CPU) on **every changed sentence** must give the stored
 pre-filter state digest exactly; on a **sample of 32 changed sentences per draw** (keyed hash, spread across episodes) v6 is re-read by the
 same code path and batch size as v7 (``timed_vocab_read.read_subsets``, blocks of 32) and must give the stored own, deranged and blank
-likelihoods within 1e-3 nats, the same beam-4 hypothesis, the same recogniser v2 own and next recall and the same wrist readings; and the
-environment (python, torch with its CUDA build, transformers, tokenizers, GPU) must be the stored run's. Any mismatch voids the read.
+likelihoods within 1e-3 nats, the beam criteria, the same recogniser v2 own and next recall and the same wrist readings; and the
+environment (python, torch with its CUDA build, transformers, tokenizers, GPU) must be the stored run's. A reproduction or environment
+miss **refuses that pod** (status 5, recorded under ``refused/``; no v7 reading is taken; the draw is re-run on another pod). **Void**
+is kept for a control miss after v7's readings exist.
 
-    python scripts/dm_v7_read.py --stage A|B plan --output-file P [--store-key K]      text only: preconditions, changed subset, sample
-    python scripts/dm_v7_read.py --stage A|B run-draw --draw K --plan P --output-dir D --device cuda
+    python scripts/dm_v7_read.py --stage A|B plan --declared-sha SHA --output-file P [--store-key K]   text only: preconditions
+    python scripts/dm_v7_read.py --stage A|B preflight --declared-sha SHA --plan P --draws K ...         the pod: pins, environment
+    python scripts/dm_v7_read.py --stage A|B run-draw --declared-sha SHA --draw K --plan P --output-dir D --device cuda
     python scripts/dm_v7_read.py --stage A|B control --draw K --plan P --dir D --output-file D/control.json
     python scripts/dm_v7_read.py --stage B stage-a-go [--declared-sha SHA]
     python scripts/dm_v7_read.py --stage A|B verdict --declared-sha SHA --output-file W/verdict.json
@@ -81,6 +89,10 @@ REPRO_MAX_FLIP_SHARE = 0.
 REPRO_BLEU_TOLERANCE: float | None = None
 BANK_INDEX_KEY = "acquisition/2026-12-29-v1/dm-news-bank-v1/s3/index.json"
 ENV_KEYS = ("python", "torch", "transformers", "tokenizers", "gpu")
+MEDOID = 0                                        # v7's exemplar in every draw: the audited medoid (draw 0 of each entry)
+REFUSED = 5                                       # a pod's reproduction or environment miss: refused, recorded, re-run elsewhere
+AVATAR_CODE_DIGEST = "5ea19db370026a160479e92528543e839eb7f0bc209c30fe402c85fc5cb6ce64"
+FB_PREFIX = f"{R20}/fresh-baseline-read"
 BOOT = 10000
 ALPHA = .025
 SEED = 0
@@ -183,7 +195,8 @@ def configure(stage: str, inner=None) -> None:
 def allowed(key: str, *, exempt: frozenset = frozenset()) -> bool:
     """What this stage may open (rule section 4):
     - this read's own prefix; of the left-margin freeze read's prefix only this stage's stored inputs, draws, controls and caches, and
-      its verdict (stage B: none of it before stage A's go);
+      its verdict (stage B: none of it before stage A's go); of the fresh baseline read's prefix nothing in stage A and nothing in stage B
+      before stage A's go (it holds the test set's plan with its captions and per-sentence test readings);
     - of the bank's prefix only ``s3/`` (the index, the audited index, the exemplars);
     - of the fresh sets: stage A the dev set's pinned file only; stage B the test and FLEURS files only, and only after stage A's go;
     - everything else as the fresh baseline allows (its engine inputs: resources, bundle, caches, checkpoints, blank template), which
@@ -196,6 +209,8 @@ def allowed(key: str, *, exempt: frozenset = frozenset()) -> bool:
         return key.startswith(f"{PREFIXES[STAGE]}/") or key == STAGE_A_VERDICT_KEY
     if key in exempt:
         return True
+    if key.startswith(f"{FB_PREFIX}/"):                # the fresh baseline's test plan and per-sentence test readings
+        return STAGE == "B" and _STAGE_A_GO
     if key.startswith(f"{WF_PREFIX}/"):
         if not key.startswith(f"{WF_PREFIXES[STAGE]}/"):
             return False
@@ -270,19 +285,23 @@ def load_audited_index(store) -> dict:
     if fill_digest() != FILL_SHA256:
         raise SystemExit("dm_bank.FILL_PHRASES or FILL_HOMOGRAPHS is not the frozen list")
     index = RDB.load_index(store.get(AUDITED_INDEX_KEY), AUDITED_INDEX_SHA256)
-    if (index.get("audit") or {}).get("base_index_sha256") != BANK_INDEX_SHA256:
-        raise SystemExit("the audited index is not made from the built bank index")
+    check_audit_index(index)
     return index
 
 
-def bank_views(b: dict, res: dict, index: dict, draw: int) -> tuple[dict, dict]:
-    """The engine's views with the bank's entries admitted (``rc_dm_bank.add_views``): typical seconds in the vocabulary, draw ``draw``'s
-    exemplar's own core fraction."""
+def check_audit_index(index: dict) -> None:
+    if (index.get("audit") or {}).get("base_index_sha256") != BANK_INDEX_SHA256:
+        raise SystemExit("the audited index is not made from the built bank index")
+
+
+def bank_views(b: dict, res: dict, index: dict) -> tuple[dict, dict]:
+    """The engine's views with the bank's entries admitted (``rc_dm_bank.add_views``): typical seconds in the vocabulary, the medoid's own
+    core fraction (``MEDOID``, every draw)."""
     import rc_dm_bank as RDB
-    return RDB.add_views(b, res, index, draw)
+    return RDB.add_views(b, res, index, MEDOID)
 
 
-def bank_states(store, index: dict, entries, draw: int) -> dict:
+def bank_states(store, index: dict, entries) -> dict:
     import rc_dm_bank as RDB
     from evaluate_text_to_motion import load_state
 
@@ -294,7 +313,7 @@ def bank_states(store, index: dict, entries, draw: int) -> dict:
         with tempfile.TemporaryDirectory() as t:
             (Path(t) / "s.npz").write_bytes(raw)
             return load_state(Path(t) / "s.npz")
-    return RDB.exemplar_states(index, entries, load, draw)[0]
+    return RDB.exemplar_states(index, entries, load, MEDOID)[0]
 
 
 # ---- text level: the plan ----------------------------------------------------------------------------------------------------
@@ -332,10 +351,10 @@ def form_timing(text: str, words, b: dict, res: dict, official: dict) -> dict:
     return x
 
 
-def sentence_plan(text: str, res: dict, b: dict, index: dict, lex, draws, stored: dict) -> dict:
+def sentence_plan(text: str, res: dict, b: dict, index: dict, lex, stored: dict) -> dict:
     """One sentence, text only: v6's rows (R+P+L), v7's (the bank fill), whether v7 changes it; v6's words and frames equal to the stored
-    base's; per draw v7's T* frames (cores follow the draw's exemplar), each checked by T*'s rule (not shorter than the official form,
-    every core at its floor) and with its added frames; coverage and the meaning guard."""
+    base's; v7's T* frames under the bank's views (the medoid's core), checked by T*'s rule (not shorter than the official form, every
+    core at its floor) with its added frames; coverage and the meaning guard."""
     import lexical_miss_read as X
     import meaning_pack_read as MPR
     from signtranslator.generation import dm_bank as B
@@ -358,15 +377,12 @@ def sentence_plan(text: str, res: dict, b: dict, index: dict, lex, draws, stored
     v6 = form_timing(text, words6, b, res, official)
     if v6["frames"] != out["frames6"]:
         raise SystemExit("T*'s rule does not give v6's stored frames")
-    per = {}
-    for k in draws:
-        b7, r7 = bank_views(b, res, index, k)
-        if form_timing(text, words6, b7, r7, official)["frames"] != out["frames6"]:
-            raise SystemExit("under the bank's views T* does not give v6's frames on v6's words")
-        x = form_timing(text, words7, b7, r7, official)
-        per[str(k)] = dict(frames=int(x["frames"]), vt_frames=int(x["vt_frames"]), added=int(x["frames"] - out["frames6"]),
-                           shorter_than_official=bool(x["frames"] < official["frames"]), floor=bool(x["floor"]))
-    out["v7"] = per
+    b7, r7 = bank_views(b, res, index)
+    if form_timing(text, words6, b7, r7, official)["frames"] != out["frames6"]:
+        raise SystemExit("under the bank's views T* does not give v6's frames on v6's words")
+    x = form_timing(text, words7, b7, r7, official)
+    out["v7"] = dict(frames=int(x["frames"]), vt_frames=int(x["vt_frames"]), added=int(x["frames"] - out["frames6"]),
+                     shorter_than_official=bool(x["frames"] < official["frames"]), floor=bool(x["floor"]))
     return out
 
 
@@ -401,26 +417,61 @@ def load_records(store) -> list[dict]:
     return [dict(r, stratum="natural", id="dm70-" + r["clip"].rsplit(".mp4", 1)[0]) for r in recs]
 
 
+def check_base_verdict(v: dict, stage: str) -> None:
+    """The base's stored verdict: the declared left-margin freeze read's, not void; stage A's said go, stage B's adopted FL0.1."""
+    if v.get("declared_rule_sha256") != WF_RULE_SHA256 or v.get("void") is not False:
+        raise SystemExit("the base's stored verdict is not the declared left-margin freeze read's")
+    if stage == "A" and v.get("go") is not True:
+        raise SystemExit("the base's stage A did not say go")
+    if stage == "B" and v.get("adopted") is not True:
+        raise SystemExit("the base's stage B did not adopt FL0.1: candidate v6 is not on")
+
+
+def code_pin_misses() -> list[str]:
+    """RC0's pins: candidate v4's, v5's and v6's code pins (``rc_translate``) and the avatar's code digest."""
+    import rc_translate as rc
+    out = [f"v4 pin: {m}" for m in rc.mpack_code_misses()] + [f"v5 pin: {m}" for m in rc.lmiss_code_misses()]
+    out += [f"v6 pin: {m}" for m in rc.wfreeze_code_misses()]
+    if rc.avatar_code_digest() != AVATAR_CODE_DIGEST:
+        out.append("the avatar's code digest is not RC0's")
+    return out
+
+
 def stored_base(store) -> dict:
     """The left-margin freeze read's stored entries (v6's words and frames per sentence) and its verdict, both checked."""
     import vocab_gate as G
     v = json.loads(G.pinned(store, WF_VERDICTS[STAGE]))
-    if v.get("declared_rule_sha256") != WF_RULE_SHA256 or v.get("void") is not False:
-        raise SystemExit("the base's stored verdict is not the declared left-margin freeze read's")
-    if STAGE == "A" and v.get("go") is not True:
-        raise SystemExit("the base's stage A did not say go")
-    if STAGE == "B" and v.get("adopted") is not True:
-        raise SystemExit("the base's stage B did not adopt FL0.1: candidate v6 is not on")
+    check_base_verdict(v, STAGE)
     entries = json.loads(store.get(f"{WF_PREFIXES[STAGE]}/inputs/entries.json"))
     return dict(verdict=v, entries=entries)
 
 
-def make_plan(store, *, min_changed: int | None = None) -> dict:
-    """The stage's plan (text only; rule sections 3-5): refused when a precondition fails."""
+def preconditions(rows: list[dict], natural: list[int], changed: list[int], stage: str) -> list[str]:
+    """The plan's text-level preconditions (rule section 5) on the natural sentences: coverage up and nothing unsigned, the meaning guard,
+    T*'s rule on every changed sentence, and (stage B) at least ``MIN_CHANGED_B`` changed sentences."""
+    fails = []
+    cov = {k: sum(rows[i]["coverage"][k] for i in natural) for k in ("signed6", "signed7", "unsigned")}
+    if not cov["signed7"] > cov["signed6"] or cov["unsigned"]:
+        fails.append("coverage: v7 does not sign more content words, or unsigns one v6 signs")
+    if any(rows[i]["meaning_regressed"] for i in natural):
+        fails.append("meaning guard v2: a sentence loses a critical item or gains a conflict")
+    bad_t = [i for i in changed if rows[i]["v7"]["shorter_than_official"] or not rows[i]["v7"]["floor"]]
+    if bad_t:
+        fails.append(f"T* timing: {len(bad_t)} changed sentences break T*'s rule")
+    if stage == "B" and len(changed) < MIN_CHANGED_B:
+        fails.append(f"changed subset: {len(changed)} sentences, under the minimum {MIN_CHANGED_B}")
+    return fails
+
+
+def make_plan(store) -> dict:
+    """The stage's plan (text only; rule sections 3-5): refused when a pin or a precondition fails."""
     import meaning_pack_read as MPR
     import stacked_read as S
     import timing_floor_cap_read as TFC
     from signtranslator.eval import content_words as CW
+    pins = code_pin_misses()
+    if pins:
+        raise SystemExit(f"RC0's pins do not hold: {pins[0]}")
     res = MPR.resources(store)
     b = S.bundle(store, res)
     TFC.check_bundle(b)
@@ -433,35 +484,24 @@ def make_plan(store, *, min_changed: int | None = None) -> dict:
         raise SystemExit("the stored base's sentences are not this set's, in this order")
     lex = CW.load_lexicon()
     draws = DRAWS[STAGE]
-    rows = [sentence_plan(r["text"], res, b, index, lex, draws, s["forms"][BASE]) for r, s in zip(records, sents)]
     natural = [i for i, r in enumerate(records) if r["stratum"] == "natural"]
+    nat = set(natural)
+    rows = [sentence_plan(r["text"], res, b, index, lex, s["forms"][BASE]) if i in nat else dict(changed=False, fleurs=True)
+            for i, (r, s) in enumerate(zip(records, sents))]                   # FLEURS: not read for v7 (v6's rows, copied)
     changed = [i for i in natural if rows[i]["changed"]]
-    cov = {k: sum(rows[i]["coverage"][k] for i in natural) for k in ("content", "signed6", "signed7", "unsigned")}
-    fails = []
-    if not cov["signed7"] > cov["signed6"] or cov["unsigned"]:
-        fails.append("coverage: v7 does not sign more content words, or unsigns one v6 signs")
-    if any(rows[i]["meaning_regressed"] for i in natural):
-        fails.append("meaning guard v2: a sentence loses a critical item or gains a conflict")
-    bad_t = [i for i in changed if any(x["shorter_than_official"] or not x["floor"] for x in rows[i]["v7"].values())]
-    if bad_t:
-        fails.append(f"T* timing: {len(bad_t)} changed sentences break T*'s rule")
-    need = MIN_CHANGED_B if min_changed is None else min_changed
-    if STAGE == "B":
-        if need is None:
-            raise SystemExit("MIN_CHANGED_B is not set: the power simulation comes first")
-        if len(changed) < need:
-            fails.append(f"changed subset: {len(changed)} sentences, under the minimum {need}")
+    fails = preconditions(rows, natural, changed, STAGE)
     if fails:
         raise SystemExit("precondition refused: " + "; ".join(fails))
+    cov = {k: sum(rows[i]["coverage"][k] for i in natural) for k in ("content", "signed6", "signed7", "unsigned")}
     eps = [r["video"] for r in records]
-    added = [x["added"] for i in changed for x in rows[i]["v7"].values()]
+    added = [rows[i]["v7"]["added"] for i in changed]
     return dict(kind=f"{PROBE}-plan", stage=STAGE, draws=list(draws), base=BASE, arm=ARM, decision=list(DECISION),
                 base_verdict=dict(key=WF_VERDICTS[STAGE][0], sha256=WF_VERDICTS[STAGE][1]), base_rule_sha256=WF_RULE_SHA256,
                 audited_index=dict(key=AUDITED_INDEX_KEY, sha256=AUDITED_INDEX_SHA256), bank_index_sha256=BANK_INDEX_SHA256,
                 fill_sha256=FILL_SHA256, sentences=len(records), natural=len(natural), changed=changed,
                 changed_count=len(changed), coverage=cov, added_frames=dict(mean=round(float(np.mean(added)), 3) if added else 0.,
                                                                              max=int(max(added)) if added else 0),
-                repro={str(k): repro_sample(ids, eps, changed, k) for k in draws}, rows=rows, rule_sha256=rule_sha256(),
+                medoid=MEDOID, repro={str(k): repro_sample(ids, eps, changed, k) for k in draws}, rows=rows, rule_sha256=rule_sha256(),
                 code_digest=code_digest())
 
 
@@ -514,96 +554,171 @@ def beam_check(new_hyps: list[str], old_hyps: list[str], refs: list[str]) -> dic
                 sentence_bleu_change=dict(max_abs=round(max(map(abs, per)) if per else 0., 4), nonzero=sum(x != 0 for x in per)), misses=misses)
 
 
-def run_draw(args) -> int:
-    """One draw (GPU): the reproduction check, then v7 on the changed sentences; the shard holds every sentence: v6 as stored, v7 read
-    (changed) or copied from v6 (unchanged)."""
+def read_forms(store, forms: dict, todo: dict, texts, device, template, kinds, *, arm_allowed: bool) -> dict:
+    """``timed_vocab_read.read_subsets`` (v1's hypothesis and likelihoods, the blank at the form's length, recogniser v2, the wrist
+    readings; blocks of 32 of the listed sentences). v7 (``ARM``) is read only where ``arm_allowed``: never by the measurement."""
+    import timed_vocab_read as TV
+    if set(forms) - {BASE, ARM} or (ARM in forms and not arm_allowed):
+        raise SystemExit("this step reads v6 only: v7 is not read before the declared draws")
+    return TV.read_subsets(store, forms, todo, texts, device, template, kinds)
+
+
+def engine_inputs(store) -> tuple[dict, dict, object]:
+    """(res, b, blank template): the engine's text resources, the bundle (T*'s check) and the blank's layout."""
     import meaning_pack_read as MPR
     import stacked_read as S
-    import timed_vocab_read as TV
     import timing_floor_cap_read as TFC
+    res = MPR.resources(store)
+    b = S.bundle(store, res)
+    TFC.check_bundle(b)
+    return res, b, S.blank_template(store, res["manifest"])
+
+
+def base_states(store, stored: dict) -> dict:
+    """The generator's word states the base's draw used: its stacked, timed and extra caches, each at its stored SHA-256."""
+    import stacked_read as S
+    states = {}
+    for part in ("stacked", "timed", "extra"):
+        st, _ = S.load_cache_states(store, stored["caches"][part]["key"], stored["caches"][part]["sha256"])
+        states.update(st)
+    return states
+
+
+def composition(store) -> tuple[float, int, int]:
+    """(core margin, finger-filter Hz, order) of the base's stored plan."""
+    wf_plan = json.loads(store.get(f"{WF_PREFIXES[STAGE]}/inputs/plan.json"))
+    hz, order = wf_plan["finger"]
+    return float(wf_plan["base_options"][wf_plan["base_options"].index("--core-margin") + 1]), hz, order
+
+
+def sample_id(i: int) -> str:
+    import stacked_read as S
+    return f"round15-eval-{S.VARIANT}@predicted:{i}"
+
+
+def reproduction(env: dict, stored: dict, control: dict, changed: list[int], sample: list[int], compose_v6, read_v6, texts) -> dict:
+    """The reproduction check of one draw (rule section 6), before any v7 reading: the environment against the stored run's; the stored
+    draw a reproduced declared one; v6 re-composed on every changed sentence at its stored pre-filter digest; v6 re-read on the sample
+    (``read_v6``: {i: state} -> {i: reading}) within the tolerances and beam criteria. Returns the misses, the counts and v6's states."""
+    misses = environment_misses(env, stored["environment"])
+    if control.get("reproduced") is not True or stored.get("smoke") or stored.get("rule_sha256") != WF_RULE_SHA256:
+        misses.append("the base's stored draw is not a reproduced declared draw")
+    v6, digest_misses = {}, []
+    for i in changed:
+        d6, v6[i] = compose_v6(i)
+        if d6 != stored["rows"][i]["forms"][BASE].get("state_sha256"):
+            digest_misses.append(stored["rows"][i]["id"])
+    if digest_misses:
+        misses.append(f"v6 re-composed: {len(digest_misses)} changed sentences off their stored state digest")
+    new = read_v6({i: v6[i] for i in sample})
+    read_misses = {stored["rows"][i]["id"]: m for i in sample if (m := same_reading(new[i], stored["rows"][i]["forms"][BASE]))}
+    if read_misses:
+        misses.append(f"reproduction: {len(read_misses)} of {len(sample)} sampled sentences differ from the stored base")
+    beams = beam_check([new[i]["hypothesis"] for i in sample], [stored["rows"][i]["forms"][BASE]["hypothesis"] for i in sample],
+                       [texts[i] for i in sample])
+    misses += beams["misses"]
+    return dict(misses=misses, digest_misses=len(digest_misses), read_misses=len(read_misses), sample=len(sample), changed=len(changed),
+                beams={k: v for k, v in beams.items() if k != "misses"}, stored_environment=stored["environment"])
+
+
+def declared_gate(sha: str | None) -> str:
+    """No v7 reading and no plan before declaration: the rule file is the declared one and carries its declaration line."""
+    declared = check_declared(sha)
+    if declared_time() is None:
+        raise SystemExit("the rule carries no 'Declared YYYY-MM-DD HH:MM UTC' line: nothing is read")
+    return declared
+
+
+def run_draw(args) -> int:
+    """One draw (GPU), after declaration: the reproduction check (a miss refuses this pod: status 5, recorded, no v7 reading), then v7
+    on the changed natural sentences, composed with the audited medoid; the shard holds every sentence: v6 as stored, v7 read (changed)
+    or copied from v6 (unchanged; FLEURS)."""
     from tok_probes import write_report_once
+    declared = declared_gate(args.declared_sha)
+    pins = code_pin_misses()
+    if pins:
+        raise SystemExit(f"RC0's pins do not hold: {pins[0]}")
     store = open_store(args.store, args.stage)
     plan_raw = Path(args.plan).read_bytes()
     plan = json.loads(plan_raw)
     k = int(args.draw)
-    if k not in plan["draws"] or plan["stage"] != STAGE:
-        raise SystemExit(f"draw {k} is not this stage's plan's")
-    env = environment()
+    if k not in plan["draws"] or plan["stage"] != STAGE or plan.get("rule_sha256") != declared:
+        raise SystemExit(f"draw {k} is not this stage's declared plan's")
     stored, control = stored_draw(store, k)
-    misses = environment_misses(env, stored["environment"])
-    if control.get("reproduced") is not True or stored.get("smoke") or stored.get("rule_sha256") != WF_RULE_SHA256:
-        misses.append("the base's stored draw is not a reproduced declared draw")
-    res = MPR.resources(store)
-    b = S.bundle(store, res)
-    TFC.check_bundle(b)
+    res, b, template = engine_inputs(store)
     index = load_audited_index(store)
     records = load_records(store)
     if [r["id"] for r in stored["rows"]] != [r["id"] for r in records]:
         raise SystemExit("the stored rows are not this set's, in this order")
-    wf_plan = json.loads(store.get(f"{WF_PREFIXES[STAGE]}/inputs/plan.json"))
-    caches = stored["caches"]
-    states = {}
-    for part in ("stacked", "timed", "extra"):
-        st, _ = S.load_cache_states(store, caches[part]["key"], caches[part]["sha256"])
-        states.update(st)
+    states = base_states(store, stored)
     changed = plan["changed"]
-    filled = sorted({w for i in changed for w in plan["rows"][i]["words7"] if w.startswith("dm:")})
-    states.update(bank_states(store, index, filled, k))
-    b7, r7 = bank_views(b, res, index, k)
-    margin = float(wf_plan["base_options"][wf_plan["base_options"].index("--core-margin") + 1])
-    hz, order = wf_plan["finger"]
-    template = S.blank_template(store, res["manifest"])
-    v6_states, v7_states, digest_misses = {}, {}, []
-    for i in changed:
-        row, old = plan["rows"][i], stored["rows"][i]["forms"][BASE]
-        sid = f"round15-eval-{S.VARIANT}@predicted:{i}"
-        d6, st6 = compose(b, res, states, row["words6"], row["frames6"], sid=sid, hz=hz, order=order, margin=margin)
-        if d6 != old.get("state_sha256"):
-            digest_misses.append(stored["rows"][i]["id"])
-        v6_states[i] = st6
-        d7, v7_states[i] = compose(b7, r7, states, row["words7"], row["v7"][str(k)]["frames"], sid=sid, hz=hz, order=order, margin=margin)
-        plan["rows"][i]["_digest7"] = d7
-    if digest_misses:
-        misses.append(f"v6 re-composed: {len(digest_misses)} changed sentences off their stored state digest")
-    texts = [r["text"] for r in records]
-    kinds = [r["stratum"] for r in records]
+    states.update(bank_states(store, index, sorted({w for i in changed for w in plan["rows"][i]["words7"] if w.startswith("dm:")})))
+    b7, r7 = bank_views(b, res, index)
+    margin, hz, order = composition(store)
+    texts, kinds = [r["text"] for r in records], [r["stratum"] for r in records]
     sample = plan["repro"][str(k)]
-    repro = TV.read_subsets(store, {BASE: v6_states}, {BASE: list(sample)}, texts, args.device, template, kinds)
-    repro_misses = {stored["rows"][i]["id"]: m for i in sample if (m := same_reading(repro[BASE][i], stored["rows"][i]["forms"][BASE]))}
-    if repro_misses:
-        misses.append(f"reproduction: {len(repro_misses)} of {len(sample)} sampled sentences differ from the stored base")
-    beams = beam_check([repro[BASE][i]["hypothesis"] for i in sample], [stored["rows"][i]["forms"][BASE]["hypothesis"] for i in sample],
-                       [texts[i] for i in sample])
-    misses += beams["misses"]
-    reads = TV.read_subsets(store, {ARM: v7_states}, {ARM: list(changed)}, texts, args.device, template, kinds) if not misses else None
+    env = environment()
+
+    def compose_v6(i):
+        return compose(b, res, states, plan["rows"][i]["words6"], plan["rows"][i]["frames6"], sid=sample_id(i), hz=hz, order=order, margin=margin)
+
+    def read_v6(sts):
+        return read_forms(store, {BASE: sts}, {BASE: list(sts)}, texts, args.device, template, kinds, arm_allowed=False)[BASE]
+    rep = reproduction(env, stored, control, changed, sample, compose_v6, read_v6, texts)
+    out = Path(args.output_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    common = dict(stage=STAGE, draw=k, plan_sha256=hashlib.sha256(plan_raw).hexdigest(), code_digest=code_digest(), rule_sha256=declared,
+                  environment=env, base_run=dict(code_digest=stored["code_digest"], rule_sha256=stored["rule_sha256"]))
+    if rep["misses"]:
+        write_report_once(out / f"refused-draw{k}.json", dict(common, kind=f"{PROBE}-refused", reproduction=rep, v7_read=False,
+                                                              note="refused on this pod: no v7 reading taken; re-run the draw on another pod"))
+        print(json.dumps(dict(draw=k, refused=True, misses=len(rep["misses"]))), flush=True)
+        return REFUSED
+    v7, d7 = {}, {}
+    for i in changed:
+        d7[i], v7[i] = compose(b7, r7, states, plan["rows"][i]["words7"], plan["rows"][i]["v7"]["frames"], sid=sample_id(i), hz=hz,
+                               order=order, margin=margin)
+    reads = read_forms(store, {ARM: v7}, {ARM: list(changed)}, texts, args.device, template, kinds, arm_allowed=True)[ARM]
     rows = []
     for i, srow in enumerate(stored["rows"]):
         base = dict(srow["forms"][BASE])
-        if reads is not None and i in v7_states:
-            arm = dict({f: reads[ARM][i][f] for f in READ_FIELDS}, state_sha256=plan["rows"][i]["_digest7"], words=plan["rows"][i]["words7"],
-                       copied_from=None)
-        else:
-            arm = dict(base, copied_from=BASE)
+        arm = (dict({f: reads[i][f] for f in READ_FIELDS}, state_sha256=d7[i], words=plan["rows"][i]["words7"], copied_from=None)
+               if i in v7 else dict(base, copied_from=BASE))
         rows.append(dict(id=srow["id"], stratum=srow["stratum"], forms={BASE: base, ARM: arm}))
-    shard = dict(kind=f"{PROBE}-draw", stage=STAGE, draw=k, plan_sha256=hashlib.sha256(plan_raw).hexdigest(), rows=rows if reads is not None else [],
-                 reproduction=dict(sample=len(sample), changed=len(changed), digest_misses=len(digest_misses), read_misses=len(repro_misses),
-                                   beams={k: v for k, v in beams.items() if k != "misses"},
-                                   stored_environment=stored["environment"], misses=misses),
-                 reproduced=not misses, base_run=dict(code_digest=stored["code_digest"], rule_sha256=stored["rule_sha256"]),
-                 code_digest=code_digest(), rule_sha256=rule_sha256(), environment=env, smoke=bool(args.smoke))
-    out = Path(args.output_dir)
-    out.mkdir(parents=True, exist_ok=True)
-    write_report_once(out / f"run-draw{k}.json", shard)
-    print(json.dumps(dict(draw=k, changed=len(changed), reproduced=not misses)), flush=True)      # counts only
-    return 0 if not misses else 3
+    write_report_once(out / f"run-draw{k}.json", dict(common, kind=f"{PROBE}-draw", rows=rows, reproduction=rep, reproduced=True,
+                                                      medoid=MEDOID))
+    print(json.dumps(dict(draw=k, changed=len(changed), reproduced=True)), flush=True)      # counts only
+    return 0
 
 
-def control_rows(shard: dict, plan: dict, *, draw: int) -> list[str]:
-    """What must hold of one draw's shard: its plan and draw; reproduced; every changed sentence's v7 read (never copied) on the plan's
-    words, its state not v6's; every unchanged sentence's v7 a copy of v6."""
+def run_preflight(args) -> int:
+    """The pod's preflight (after declaration, before any draw): the declared rule, RC0's pins and the avatar digest, the stored plan
+    made by this code under this rule, and this pod's environment equal to the stored base run's for each of its draws. A miss refuses
+    the pod (status 5): another pod runs its draws."""
+    declared = declared_gate(args.declared_sha)
+    misses = code_pin_misses()
+    store = open_store(args.store, args.stage)
+    plan = json.loads(Path(args.plan).read_bytes())
+    if plan.get("rule_sha256") != declared or plan.get("code_digest") != code_digest() or plan.get("stage") != STAGE:
+        misses.append("the plan was not made by this code under the declared rule for this stage")
+    env = environment()
+    for k in args.draws:
+        stored, _ = stored_draw(store, int(k))
+        misses += [f"draw {k}: {m}" for m in environment_misses(env, stored["environment"])]
+    print(json.dumps(dict(preflight="clear" if not misses else "refused", misses=len(misses))), flush=True)
+    for m in misses:
+        print(f"PREFLIGHT {m}", flush=True)
+    return 0 if not misses else REFUSED
+
+
+def control_rows(shard: dict, plan: dict, *, draw: int, plan_sha256: str | None = None) -> list[str]:
+    """What must hold of one draw's shard: its plan (by SHA-256) and draw; reproduced; every changed sentence's v7 read (never copied)
+    on the plan's words and frames, its state not v6's; every unchanged sentence's v7 a copy of v6."""
     out = []
     if shard.get("draw") != draw or shard.get("stage") != plan.get("stage"):
         out.append("another draw or stage")
+    if plan_sha256 is not None and shard.get("plan_sha256") != plan_sha256:
+        out.append("the shard was read under another plan")
     if shard.get("reproduced") is not True:
         out.append("the reproduction check did not hold")
     changed = set(plan["changed"])
@@ -619,7 +734,7 @@ def control_rows(shard: dict, plan: dict, *, draw: int) -> list[str]:
                 out.append(f"{row['id']}: v7's words are not the plan's")
             if a.get("state_sha256") == v.get("state_sha256"):
                 out.append(f"{row['id']}: v7's state is v6's on a changed sentence")
-            if a.get("frames") != plan["rows"][i]["v7"][str(draw)]["frames"]:
+            if a.get("frames") != plan["rows"][i]["v7"]["frames"]:
                 out.append(f"{row['id']}: v7's frames are not the plan's")
         elif a.get("copied_from") != BASE:
             out.append(f"{row['id']}: v7 read on an unchanged sentence")
@@ -691,21 +806,11 @@ def verdict(plan: dict, shards: dict, controls: dict, records: list[dict], *, de
         sub = figures(shards, records, changed, rs_c)
     out.update(void=False, figures=dict(whole=whole, changed=sub), changed_count=len(changed), clusters=len({records[i]["video"] for i in idx}))
     if STAGE == "A":
-        checks = dict(margin=whole["margin"]["difference"] >= -NI_MARGIN, specific=whole["specific"]["difference"] >= -SPECIFIC_MARGIN,
-                      changed_margin=sub["margin"]["difference"] >= -CHANGED_MARGIN,
-                      changed_specific=sub["specific"]["difference"] >= -CHANGED_MARGIN,
-                      spotting=whole["spotting"]["difference"] >= SPOT_FLOOR, bleu=whole["bleu"]["difference"] >= -BLEU_MARGIN,
-                      **{f"wrist_{s}": whole["wrist"]["raw"][s]["difference"] <= __import__("lexical_miss_confirm_read").WRIST_MARGIN[s]
-                         for s in ("pooled", "left", "right")})
+        checks = stage_a_checks(whole, sub)
         go = all(checks.values())
         return dict(out, checks=checks, go=go, choice="go" if go else "no-go", note="point estimates (rule section 7); nothing adopted",
                     outcome="go: stage B may run" if go else f"no-go: {[k for k, v in checks.items() if not v]}; stage B does not run")
-    checks = dict(primary_non_inferior=whole["margin"]["lower_adjusted"] > -NI_MARGIN,
-                  specific=whole["specific"]["lower_adjusted"] > -SPECIFIC_MARGIN,
-                  changed_margin=sub["margin"]["lower_adjusted"] > -CHANGED_MARGIN,
-                  changed_specific=sub["specific"]["lower_adjusted"] > -CHANGED_MARGIN,
-                  bleu=whole["bleu"]["lower_adjusted"] > -BLEU_MARGIN, spotting=whole["spotting"]["ci95"][0] > SPOT_FLOOR,
-                  wrist_guard=bool(whole["wrist_guard"]["holds"]))
+    checks = stage_b_checks(whole, sub)
     adopted = all(checks.values())
     superior = adopted and whole["margin"]["lower_adjusted"] > 0
     return dict(out, checks=checks, adopted=adopted, superior=superior,
@@ -714,10 +819,36 @@ def verdict(plan: dict, shards: dict, controls: dict, records: list[dict], *, de
                 note="no harm plus the coverage gain (the plan's precondition); a news-capable reader would be needed to show the benefit")
 
 
+def stage_a_checks(whole: dict, sub: dict) -> dict:
+    """Stage A's go (rule section 7): point estimates of v7 - v6, whole set and changed subset."""
+    import lexical_miss_confirm_read as LC
+    return dict(margin=whole["margin"]["difference"] >= -NI_MARGIN, specific=whole["specific"]["difference"] >= -SPECIFIC_MARGIN,
+                changed_margin=sub["margin"]["difference"] >= -CHANGED_MARGIN,
+                changed_specific=sub["specific"]["difference"] >= -CHANGED_MARGIN,
+                spotting=whole["spotting"]["difference"] >= SPOT_FLOOR, bleu=whole["bleu"]["difference"] >= -BLEU_MARGIN,
+                **{f"wrist_{s_}": whole["wrist"]["raw"][s_]["difference"] <= LC.WRIST_MARGIN[s_] for s_ in ("pooled", "left", "right")})
+
+
+def stage_b_checks(whole: dict, sub: dict) -> dict:
+    """Stage B's decision (rule section 8): one-sided 97.5% lower bounds (spotting: the bootstrap's 2.5th percentile), the wrist guard."""
+    return dict(primary_non_inferior=whole["margin"]["lower_adjusted"] > -NI_MARGIN,
+                specific=whole["specific"]["lower_adjusted"] > -SPECIFIC_MARGIN,
+                changed_margin=sub["margin"]["lower_adjusted"] > -CHANGED_MARGIN,
+                changed_specific=sub["specific"]["lower_adjusted"] > -CHANGED_MARGIN,
+                bleu=whole["bleu"]["lower_adjusted"] > -BLEU_MARGIN, spotting=whole["spotting"]["ci95"][0] > SPOT_FLOOR,
+                wrist_guard=bool(whole["wrist_guard"]["holds"]))
+
+
+def check_bootstrap(n: int) -> None:
+    if n != BOOT:
+        raise SystemExit(f"--bootstrap {n}: a declared verdict reads the rule's {BOOT} resamples")
+
+
 # ---- commands --------------------------------------------------------------------------------------------------------------------
 
 def run_plan(args) -> int:
     from tok_probes import write_report_once
+    declared_gate(args.declared_sha)
     store = open_store(args.store, args.stage)
     plan = make_plan(store)
     write_report_once(Path(args.output_file), plan)
@@ -732,7 +863,7 @@ def run_control(args) -> int:
     configure(args.stage)
     plan = json.loads(Path(args.plan).read_bytes())
     shard = json.loads((Path(args.dir) / f"run-draw{args.draw}.json").read_text())
-    misses = control_rows(shard, plan, draw=int(args.draw))
+    misses = control_rows(shard, plan, draw=int(args.draw), plan_sha256=hashlib.sha256(Path(args.plan).read_bytes()).hexdigest())
     out = dict(kind=f"{PROBE}-control", draw=int(args.draw), misses=misses, reproduced=not misses, code_digest=code_digest(),
                rule_sha256=rule_sha256(), plan_sha256=hashlib.sha256(Path(args.plan).read_bytes()).hexdigest())
     write_report_once(Path(args.output_file), out)
@@ -751,8 +882,7 @@ def run_stage_a_go(args) -> int:
 def run_verdict(args) -> int:
     from tok_probes import write_report_once
     declared = check_declared(args.declared_sha)
-    if args.bootstrap != BOOT:
-        raise SystemExit(f"--bootstrap {args.bootstrap}: a declared verdict reads the rule's {BOOT} resamples")
+    check_bootstrap(args.bootstrap)
     store = open_store(args.store, args.stage)
     base = PREFIXES[STAGE] + "/"
     if store.exists(f"{base}verdict.json"):
@@ -784,7 +914,6 @@ def run_repro_measure(args) -> int:
     import meaning_pack_read as MPR
     import rc_dm_bank as RDB
     import stacked_read as S
-    import timed_vocab_read as TV
     import timing_floor_cap_read as TFC
     from signtranslator.eval import content_words as CW
     if args.stage != "A" or int(args.draw) != DRAWS["A"][0]:
@@ -802,7 +931,7 @@ def run_repro_measure(args) -> int:
     if [r["id"] for r in stored["rows"]] != ids or [s_["id"] for s_ in base["entries"]["sentences"]] != ids:
         raise SystemExit("the stored rows are not this set's, in this order")
     lex = CW.load_lexicon()
-    rows = [sentence_plan(r["text"], res, b, index, lex, (k,), s_["forms"][BASE]) for r, s_ in zip(records, base["entries"]["sentences"])]
+    rows = [sentence_plan(r["text"], res, b, index, lex, s_["forms"][BASE]) for r, s_ in zip(records, base["entries"]["sentences"])]
     changed = [i for i, x in enumerate(rows) if x["changed"]]
     sample = repro_sample([r["id"] for r in records], [r["video"] for r in records], changed, k)
     wf_plan = json.loads(store.get(f"{WF_PREFIXES['A']}/inputs/plan.json"))
@@ -820,8 +949,8 @@ def run_repro_measure(args) -> int:
         v6[i] = st6
     texts = [r["text"] for r in records]
     template = S.blank_template(store, res["manifest"])
-    new = TV.read_subsets(store, {BASE: {i: v6[i] for i in sample}}, {BASE: list(sample)}, texts, args.device, template,
-                          [r["stratum"] for r in records])[BASE]
+    new = read_forms(store, {BASE: {i: v6[i] for i in sample}}, {BASE: list(sample)}, texts, args.device, template,
+                     [r["stratum"] for r in records], arm_allowed=False)[BASE]
     old = [stored["rows"][i]["forms"][BASE] for i in sample]
     diffs = {f: [abs(float(new[i][f]) - float(o[f])) for i, o in zip(sample, old)] for f in ("own", "deranged", "blank_own")}
     out = dict(kind=f"{PROBE}-repro-measure", stage="A", draw=k, changed=len(changed), sample=len(sample), digest_misses=int(off),
@@ -879,14 +1008,19 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--store", default="r2")
     sub = p.add_subparsers(dest="command", required=True)
     q = sub.add_parser("plan")
+    q.add_argument("--declared-sha", required=True)
     q.add_argument("--output-file", required=True)
     q.add_argument("--store-key")
+    q = sub.add_parser("preflight")
+    q.add_argument("--declared-sha", required=True)
+    q.add_argument("--plan", required=True)
+    q.add_argument("--draws", type=int, nargs="+", required=True)
     q = sub.add_parser("run-draw")
+    q.add_argument("--declared-sha", required=True)
     q.add_argument("--draw", type=int, required=True)
     q.add_argument("--plan", required=True)
     q.add_argument("--output-dir", required=True)
     q.add_argument("--device", default="cuda")
-    q.add_argument("--smoke", action="store_true")
     q = sub.add_parser("control")
     q.add_argument("--draw", type=int, required=True)
     q.add_argument("--plan", required=True)
@@ -918,7 +1052,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv=None) -> int:
     a = build_parser().parse_args(argv)
-    return {"plan": run_plan, "run-draw": run_draw, "control": run_control, "stage-a-go": run_stage_a_go, "verdict": run_verdict,
+    return {"plan": run_plan, "preflight": run_preflight, "run-draw": run_draw, "control": run_control, "stage-a-go": run_stage_a_go, "verdict": run_verdict,
             "dry-run": run_dry_run, "repro-measure": run_repro_measure,
             "fetch": run_fetch, "put": run_put, "put-dir": run_put_dir}[a.command](a)
 

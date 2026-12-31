@@ -381,13 +381,41 @@ def render_main(a) -> int:
 SHEET_COLUMNS = ("auditor_code", "code", "english_word", "sense", "flags", "q1_recording", "q2_avatar", "comment", "entered_by")
 
 
+AVATAR_FLAG = "avatar_check_failed"
+AVATAR_NOTE = " — *the avatar did not pass its check: judge Q1 on the recording only*"
+#: the audit's inputs, pinned (R2, beside the renders): the selection (codes, words, flags, sources; private) and the names
+SELECTION_KEY = f"{RENDER_PREFIX}/selection.json"
+SELECTION_SHA256: str | None = "54a27a88757242eaaf1d519bee13979d77a18943e986c71a0edce2dab2cdc3f7"
+NAMES_KEY = f"{RENDER_PREFIX}/names.json"
+NAMES_SHA256 = "371391a80e6e6c328b746cac40865d58191af556f792e4d54015511d16f2741f"
+
+
+def finalize_main(a) -> int:
+    """The renders' acceptance onto the selection (``AVATAR_FLAG``: the auditor judges Q1 on the recording only), then the selection
+    stored write-once beside the renders; its SHA-256 is ``SELECTION_SHA256``."""
+    from signtranslator.data import dm_bank_source as S
+    cache = Path(a.cache_dir)
+    rs = RenderStore(S.make_store(a.store))
+    top = json.loads(rs.get(f"{RENDER_PREFIX}/INDEX.json"))
+    failed = {c for c, x in top["clips"].items() if not x["acceptance"]}
+    sel_path = cache / "audit_selection.json"
+    sel = json.loads(sel_path.read_text())
+    for r in sel["words"]:
+        r["flags"] = [f for f in r["flags"] if f != AVATAR_FLAG] + ([AVATAR_FLAG] if r["code"] in failed else [])
+    body = json.dumps(sel, indent=1, sort_keys=True).encode()
+    sel_path.write_bytes(body)
+    rs.put(SELECTION_KEY, body)
+    print(json.dumps(dict(avatar_flagged=sorted(failed), sha256=sha256(body))))
+    return 0
+
+
 def sheet_pages(rows: list[dict], per_page: int = 25) -> str:
     template = (TEMPLATE_DIR / "ANSWER_SHEET.md").read_text()
     head, _, foot = template.partition("<!-- ROWS -->")
     pages = []
     for k in range(0, len(rows), per_page):
-        lines = [f"| {r['code']} | **{r['lemma']}**{' (' + r['sense'] + ')' if r['sense'] else ''}{' *name*' if 'name' in r['flags'] else ''} "
-                 "| Yes · No · Unsure | Yes · No · Unsure | |" for r in rows[k:k + per_page]]
+        lines = [f"| {r['code']} | **{r['lemma']}**{' (' + r['sense'] + ')' if r['sense'] else ''}{' *name*' if 'name' in r['flags'] else ''}"
+                 f"{AVATAR_NOTE if AVATAR_FLAG in r['flags'] else ''} | Yes · No · Unsure | Yes · No · Unsure | |" for r in rows[k:k + per_page]]
         pages.append(head.replace("{PAGE}", f"{k // per_page + 1} of {(len(rows) + per_page - 1) // per_page}") + "\n".join(lines) + foot)
     return "\n\n<div style=\"page-break-after: always\"></div>\n\n".join(pages)
 
@@ -397,7 +425,10 @@ def package_main(a) -> int:
     import io
     import zipfile
     cache, work = Path(a.cache_dir), Path(a.work_dir)
-    sel = json.loads((cache / "audit_selection.json").read_text())
+    sel_raw = (cache / "audit_selection.json").read_bytes()
+    if sha256(sel_raw) != SELECTION_SHA256:
+        raise SystemExit("the local selection is not the pinned one (SELECTION_SHA256)")
+    sel = json.loads(sel_raw)
     rows = sel["words"]
     clips = work / "clips"
     missing = [r["code"] for r in rows if not (clips / f"{r['code']}.mp4").exists()]
@@ -455,16 +486,39 @@ def audited_index(index: dict, answers: dict[str, str], names) -> tuple[dict, di
 AUDITED_INDEX_KEY = "acquisition/2026-12-29-v1/dm-news-bank-v1/s3/index-audited.json"
 
 
-def read_answers(paths) -> dict[str, str]:
-    """{lemma: yes|no|unsure} from one or more entered ``answer_sheet.csv`` files: a word is yes only if every auditor's Q1 is yes; a
-    blank Q1 is unsure."""
+def read_answers(paths, auditors, selection: dict) -> dict[str, str]:
+    """{code: yes|no|unsure} from the engaged auditors' entered ``answer_sheet.csv`` files (one file per auditor; every file's rows carry
+    one auditor code, and the codes are exactly ``auditors``), keyed by the word's code (W001…), each row's English word checked against
+    the selection. A word is yes only if every auditor's Q1 is yes; a blank Q1 is unsure."""
     import csv
+    words = {r["code"]: r["lemma"] for r in selection["words"]}
     per: dict[str, list] = {}
+    seen = []
     for path in paths:
         with open(path, newline="") as fh:
-            for row in csv.DictReader(fh):
-                per.setdefault(row["english_word"], []).append((row.get("q1_recording") or "unsure").strip().lower() or "unsure")
-    return {w: "yes" if all(a == "yes" for a in v) else ("no" if "no" in v else "unsure") for w, v in per.items()}
+            rows = list(csv.DictReader(fh))
+        codes = {r["auditor_code"].strip() for r in rows}
+        if len(codes) != 1:
+            raise SystemExit(f"{path}: one auditor per sheet, found {sorted(codes)}")
+        seen.append(codes.pop())
+        got = [r["code"] for r in rows]
+        if sorted(got) != sorted(words) or len(set(got)) != len(got):
+            raise SystemExit(f"{path}: the sheet does not answer exactly the audit list's codes")
+        for r in rows:
+            if r["english_word"] != words[r["code"]]:
+                raise SystemExit(f"{path}: {r['code']} is not {r['english_word']!r} in the selection")
+            per.setdefault(r["code"], []).append((r.get("q1_recording") or "unsure").strip().lower() or "unsure")
+    if sorted(seen) != sorted(auditors) or len(set(seen)) != len(seen):
+        raise SystemExit(f"the sheets are from {sorted(seen)}, not exactly the engaged auditors {sorted(auditors)}")
+    return {c: "yes" if all(a == "yes" for a in v) else ("no" if "no" in v else "unsure") for c, v in per.items()}
+
+
+def check_answers(answers: dict, selection: dict) -> dict[str, str]:
+    """{lemma: answer}: refused unless the answers cover exactly the selection's codes."""
+    words = {r["code"]: r["lemma"] for r in selection["words"]}
+    if set(answers) != set(words):
+        raise SystemExit("the answers do not cover exactly the audit list")
+    return {words[c]: a for c, a in answers.items()}
 
 
 def apply_main(a) -> int:
@@ -475,12 +529,14 @@ def apply_main(a) -> int:
     cache = Path(a.cache_dir)
     inputs = load_inputs(cache)
     raw = S.make_store(a.store)
-    names = set(json.loads(RenderStore(raw).get(f"{RENDER_PREFIX}/names.json"))["names"])
-    sel = json.loads((cache / "audit_selection.json").read_text())
-    answers = read_answers(a.answers)
-    if set(answers) != {r["lemma"] for r in sel["words"]}:
-        raise SystemExit("the answers do not cover exactly the audit list")
+    rs = RenderStore(raw)
+    names_raw, sel_raw = rs.get(NAMES_KEY), rs.get(SELECTION_KEY)
+    if sha256(names_raw) != NAMES_SHA256 or SELECTION_SHA256 is None or sha256(sel_raw) != SELECTION_SHA256:
+        raise SystemExit("names.json or selection.json is not the pinned one")
+    names, sel = set(json.loads(names_raw)["names"]), json.loads(sel_raw)
+    answers = check_answers(read_answers(a.answers, a.auditors, sel), sel)
     out, summary = audited_index(inputs["index"], answers, names)
+    out["audit"]["auditors"] = sorted(a.auditors)
     body = json.dumps(out, sort_keys=True).encode()
     RDB.load_index(body, sha256(body))
     S.BankStore(raw).put(AUDITED_INDEX_KEY, body)
@@ -491,11 +547,11 @@ def apply_main(a) -> int:
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = p.add_subparsers(dest="command", required=True)
-    for name in ("select", "names", "render", "package"):
+    for name in ("select", "names", "finalize", "render", "package"):
         q = sub.add_parser(name)
         q.add_argument("--cache-dir", required=True)
         q.add_argument("--store", default="r2")
-        if name not in ("select", "names"):
+        if name not in ("select", "names", "finalize"):
             q.add_argument("--work-dir", required=True)
         if name == "render":
             q.add_argument("--only", nargs="*", help="these codes only (a trial); the top-level INDEX.json is then not written")
@@ -505,8 +561,10 @@ def main(argv=None) -> int:
     q.add_argument("--cache-dir", required=True)
     q.add_argument("--store", default="r2")
     q.add_argument("--answers", nargs="+", required=True, help="entered answer_sheet.csv files, one per auditor")
+    q.add_argument("--auditors", nargs="+", required=True, help="the engaged auditors' codes, as the addendum lists them")
     a = p.parse_args(argv)
-    return {"select": select_main, "names": names_main, "render": render_main, "package": package_main, "apply": apply_main}[a.command](a)
+    return {"select": select_main, "names": names_main, "finalize": finalize_main, "render": render_main, "package": package_main,
+            "apply": apply_main}[a.command](a)
 
 
 if __name__ == "__main__":
