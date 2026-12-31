@@ -366,3 +366,16 @@ class BankStore:
             return digest
         self._s.put(k, payload)
         return digest
+
+
+def make_store(spec: str):
+    """``r2`` (credentials from the environment) or ``dir:/path``: the bank's own store factory (review N8: the bank's stages do not import
+    ``scripts/train_text_to_motion.py``, whose import closure is a training entry point's)."""
+    import os
+    from pathlib import Path
+    from .text_motion_dataset import DirectoryStore, R2Store
+    if spec == "r2":
+        return R2Store(os.environ)
+    if spec.startswith("dir:"):
+        return DirectoryStore(Path(spec[4:]))
+    raise ValueError("store must be 'r2' or 'dir:/path'")

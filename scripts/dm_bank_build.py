@@ -12,7 +12,8 @@ Subcommands (all write-once under ``dm_bank_source.BANK_PREFIX/s3/``):
 - ``leak-check --gate-sha256 G --secret-file PATH`` (**local, on the Mac**, as the filter's own drop list): every instance caption of
   every passing word through ``dailymoth.caption_hits`` (the declared fresh-set rule, both directions) against the three pinned
   evaluation sets and the protected copies (secret by path, never printed or written). The only place evaluation text is opened. It writes
-  the blocked instances (clip names, no text, no set name) privately (``~/.sign-translator-ops/private/`` and ``s3/leak-check.json``) and
+  the blocked instances (clip names, no text, no set name) privately (``~/.sign-translator-ops/private/`` and ``LEAK_KEY``, beside S0's
+  caption drop list in the private prefix every training read refuses) and
   prints counts. A word with any blocked instance fails ``caption_leak``.
 - ``build --gate-sha256 G --leak-sha256 L``: the passing words' exemplars (instance span plus ``dm_bank.EXEMPLAR_PAD`` each side, 24 fps;
   the prototype's instance first, then by distance), ``exemplars/<entry hash>-<k>.npz``, and ``index.json`` (``dm_bank.bank_entry`` per
@@ -40,7 +41,10 @@ from signtranslator.generation import dm_bank as B  # noqa: E402
 STAGE = "s3"
 THRESHOLDS_KEY = f"{S.BANK_PREFIX}/{STAGE}/thresholds.json"
 GATE_KEY = f"{S.BANK_PREFIX}/{STAGE}/gate.json"
-LEAK_KEY = f"{S.BANK_PREFIX}/{STAGE}/leak-check.json"
+#: review N6: the leak check's record lives beside S0's caption drop list, in the private prefix every training read refuses (its key names
+#: the mirror); only ``build`` reads it, by this exact key and its SHA-256
+PRIVATE_PREFIX = D.CAPTION_DROPS_KEY.rsplit("/", 1)[0]
+LEAK_KEY = f"{PRIVATE_PREFIX}/dm-news-bank-v1/leak-check.json"
 INDEX_KEY = f"{S.BANK_PREFIX}/{STAGE}/index.json"
 PRIVATE_LEAK = Path("~/.sign-translator-ops/private/dm_news_bank_leak_check.json").expanduser()
 MAX_EXEMPLARS = 16
@@ -162,6 +166,33 @@ def exemplar(state24, inst: dict) -> tuple[object, dict]:
                     source_span=[inst["lo"], inst["hi"]])
 
 
+def private_put(raw_store, key: str, body: bytes) -> str:
+    """Write-once to the private leak-check key, and nowhere else."""
+    if key != LEAK_KEY:
+        raise PermissionError(f"{key}: the private prefix takes the leak check only")
+    if raw_store.exists(key):
+        if sha256(raw_store.get(key)) != sha256(body):
+            raise PermissionError(f"{key}: already stored with other bytes (write-once)")
+        return sha256(body)
+    raw_store.put(key, body)
+    return sha256(body)
+
+
+def private_leak(raw_store, sha: str) -> dict:
+    """The leak check's record, read by its exact key and checked against ``sha``."""
+    raw = raw_store.get(LEAK_KEY)
+    if sha256(raw) != sha:
+        raise SystemExit(f"{LEAK_KEY}: SHA-256 differs from --leak-sha256")
+    return json.loads(raw)
+
+
+def check_leak(leak: dict, gate_sha: str) -> dict:
+    """The leak check must be this gate's: its kind and the gate's SHA-256 (review N9: a leak check of another gate is refused)."""
+    if leak.get("kind") != "dm-news-bank-leak-check" or leak.get("gate_sha256") != gate_sha:
+        raise SystemExit("the leak check was not run on this gate")
+    return leak
+
+
 def build_index(gate: dict, surface: dict, load_state24, put_state, pins: dict) -> dict:
     """The bank index: every passing word's ranked exemplars (at most ``MAX_EXEMPLARS``), written by ``put_state(name, state) -> (key,
     sha)``; the fill table; the pins."""
@@ -185,7 +216,7 @@ def build_index(gate: dict, surface: dict, load_state24, put_state, pins: dict) 
 # ---- commands ----------------------------------------------------------------------------------------------------------------------
 
 def open_store(spec: str) -> S.BankStore:
-    from train_text_to_motion import make_store
+    from signtranslator.data.dm_bank_source import make_store
     return S.BankStore(make_store(spec))
 
 
@@ -243,7 +274,7 @@ def leak_main(a) -> int:
     """Local only: the evaluation sets are opened here and nowhere else; the secret is read by path."""
     import dm70_fresh_set as F
     import dm70_train_caption_drops as CD
-    from train_text_to_motion import make_store
+    from signtranslator.data.dm_bank_source import make_store
     raw_store = make_store(a.store)
     store = S.BankStore(raw_store)
     gate = json.loads(read_pinned(store, GATE_KEY, a.gate_sha256))["words"]
@@ -260,22 +291,21 @@ def leak_main(a) -> int:
                              blocked_instances=counts["blocked_instances"], words_blocked=counts["words_blocked"]),
                              words=out))
     CD.write_private(body, PRIVATE_LEAK)
-    store.put(LEAK_KEY, body)
+    private_put(raw_store, LEAK_KEY, body)
     print(json.dumps(dict(checked=counts["checked"], blocked_instances=counts["blocked_instances"], words_blocked=counts["words_blocked"],
                           sha256=sha256(body))), flush=True)
     return 0
 
 
 def build_main(a) -> int:
+    from signtranslator.data.dm_bank_source import make_store
     from signtranslator.pose.multichannel import MultichannelMotion
     store = open_store(a.store)
     if store.exists(INDEX_KEY):
         print(f"{INDEX_KEY} exists", flush=True)
         return 0
     gate_doc = json.loads(read_pinned(store, GATE_KEY, a.gate_sha256))
-    leak = json.loads(read_pinned(store, LEAK_KEY, a.leak_sha256))
-    if leak.get("gate_sha256") != a.gate_sha256:
-        raise SystemExit("the leak check was not run on this gate")
+    leak = check_leak(private_leak(make_store(a.store), a.leak_sha256), a.gate_sha256)
     th = json.loads(read_pinned(store, THRESHOLDS_KEY, gate_doc["thresholds_sha256"]))
     lem = lemmas_of(store, th["lemmas_sha256"])
     reports = {}

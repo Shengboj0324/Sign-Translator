@@ -183,17 +183,54 @@ def test_spot_recovers_a_recurring_sign_and_auc_from_distances():
     proto = rng.normal(size=(12, 12))
     feats = [planted(rng, 100, proto, at=int(rng.integers(0, 80)), warp=float(rng.choice([.8, 1., 1.25]))) for _ in range(10)]
     feats += [planted(rng, 100) for _ in range(10)]
-    r = B.spot(feats, list(range(10)), list(range(10, 20)))
+    r = B.spot(feats, list(range(10)), list(range(10, 20)), key="recurring")
     assert r["auc"] >= .9 and len(r["accepted"]) >= 8
     assert r["prototype"]["clip"] < 10
     assert B.auc([1., 2.], [3., 4.]) == 1. and B.auc([3.], [3.]) == .5 and B.auc([], [1.]) is None
 
 
-def test_spot_on_noise_rarely_passes_specificity():
-    rng = np.random.default_rng(3)
-    feats = [planted(rng, 80) for _ in range(16)]
-    r = B.spot(feats, list(range(8)), list(range(8, 16)))
-    assert r["auc"] < .8
+def test_spot_on_noise_is_at_chance_on_the_held_out_half():
+    aucs = []
+    for seed in range(12):
+        rng = np.random.default_rng(100 + seed)
+        feats = [planted(rng, 80) for _ in range(24)]
+        r = B.spot(feats, list(range(12)), list(range(12, 24)), key=f"noise{seed}")
+        assert set(r["held_out"]["positives"]).isdisjoint(r["selection"]["positives"])
+        assert r["prototype"]["clip"] in r["selection"]["positives"]          # the prototype comes from the selection half only
+        aucs.append(r["auc"])
+    assert .3 < np.mean(aucs) < .7 and np.mean([a >= .8 for a in aucs]) <= .25
+
+
+def test_split_half_is_keyed_and_disjoint():
+    a, b = B.split_half(list(range(9)), "k")
+    assert len(a) == 5 and len(b) == 4 and not set(a) & set(b) and sorted(a + b) == list(range(9))
+    assert B.split_half(list(range(9)), "k") == (a, b) and B.split_half(list(range(9)), "other") != (a, b)
+
+
+def test_recut_keeps_the_query_length_centred():
+    assert B.recut(10, 13, 8, 100) == (8, 15)               # a 4-frame match re-cut to 8 frames around its centre
+    assert B.recut(10, 29, 8, 100) == (16, 23)              # a 20-frame match re-cut to 8
+    assert B.recut(0, 3, 8, 100) == (0, 7)                  # shifted inside at the start
+    assert B.recut(96, 99, 8, 100) == (92, 99)              # and at the end
+    assert B.recut(0, 4, 8, 5) == (0, 4)                    # a clip shorter than the query: the whole clip
+    for lo, hi, m, T in ((3, 9, 7, 40), (0, 0, 10, 30), (20, 22, 9, 23)):
+        a, b = B.recut(lo, hi, m, T)
+        assert b - a + 1 == min(m, T) and 0 <= a <= b < T
+
+
+def test_found_span_overlaps_a_planted_multi_frame_sign():
+    rng = np.random.default_rng(7)
+    proto = rng.normal(size=(12, 12))
+    at = [int(x) for x in rng.integers(5, 80, 16)]
+    feats = [planted(rng, 100, proto, at=a) for a in at] + [planted(rng, 100) for _ in range(16)]
+    r = B.spot(feats, list(range(16)), list(range(16, 32)), key="planted")
+    ious = []
+    for c in range(16):
+        _, lo, hi = r["matches"][c]
+        inter = max(0, min(hi, at[c] + 11) - max(lo, at[c]) + 1)
+        ious.append(inter / ((hi - lo + 1) + 12 - inter))
+    assert np.median(ious) >= .5 and r["auc"] >= .9
+    assert r["prototype"]["hi"] - r["prototype"]["lo"] + 1 >= int(round(min(B.CORE_SECONDS) * B.FPS))
 
 
 def test_pick_positives_spreads_over_episodes_and_needs_three():
@@ -270,28 +307,39 @@ def test_physical_checks():
     assert "elbow_in_image" in B.physical_check(e, 10, 20, "Right")
     fs = phys(finger_speed=np.full(40, .3), wrist_speed={"Left": np.zeros(40), "Right": np.zeros(40)})
     assert "fingerspelling" in B.physical_check(fs, 10, 20, "Right")
-    ix = phys(index_extended=np.ones(40, bool))
-    assert "point_ix" in B.physical_check(ix, 10, 20, "Right")
+    ix = phys(index_extended=np.ones(40, bool), wrist_speed={"Left": np.zeros(40), "Right": np.full(40, .002)})
+    assert "point_ix" in B.physical_check(ix, 10, 20, "Right")                    # held index handshape, barely moving: a point
+    moving = phys(index_extended=np.ones(40, bool), wrist_speed={"Left": np.zeros(40), "Right": np.full(40, .02)})
+    assert "point_ix" not in B.physical_check(moving, 10, 20, "Right")            # an index-handshape content sign moves (N10)
+    changing = phys(index_extended=np.r_[np.ones(30, bool), np.zeros(10, bool)], wrist_speed={"Left": np.zeros(40), "Right": np.zeros(40)})
+    assert "point_ix" not in B.physical_check(changing, 25, 35, "Right")          # index-only on 5 of 11 frames
 
 
-def results(n, cons, auc=.9):
-    return [dict(consistency=c, auc=auc) for c in np.linspace(cons, cons + 1, n)]
+def results(n, cons, auc=.9, positives=12):
+    return [dict(consistency=float(c), auc=float(a), positives=[f"p{k}" for k in range(positives)])
+            for c, a in zip(np.linspace(cons, cons + 1, n), np.linspace(auc - .1, auc + .1, n))]
 
 
-def test_thresholds_come_from_bank_dev_only():
+def test_thresholds_come_from_bank_dev_only_per_band():
     eps = TRAIN_EPS
     weeks = S.bank_dev_weeks(eps)
     dev = [e for e in eps if S.iso_week(e) in weeks]
     train = [e for e in eps if S.iso_week(e) not in weeks]
-    th = B.fit_thresholds(results(10, .5), results(40, 2., auc=.6), episodes=dev, weeks=weeks)
-    assert th["consistency_max"] == pytest.approx(np.quantile(np.linspace(2, 3, 40), .05), abs=1e-5)
-    assert th["min_auc"] == .8 and th["min_instances"] == 5 and th["min_episodes"] == 3
+    null = results(40, 2., auc=.6) + results(30, 3., auc=.85, positives=4)
+    th = B.fit_thresholds(results(10, .5), null, episodes=dev, weeks=weeks)
+    b = th["bands"]["10-19"]
+    assert b["consistency_max"] == pytest.approx(np.quantile(np.linspace(2, 3, 40), .05), abs=1e-5)
+    assert b["min_auc"] == .8                                                           # the null's 95% quantile is below 0.8
+    small = th["bands"]["2-9"]
+    assert small["min_auc"] == pytest.approx(np.quantile(np.linspace(.75, .95, 30), .95), abs=1e-5)   # above 0.8: the null's
+    assert "min_auc" not in th["bands"]["20-39"]                                       # no nulls there: no bounds
+    assert th["min_instances"] == 5 and th["min_episodes"] == 3 and th["feature_set"] == B.FEATURE_SET
     with pytest.raises(PermissionError):
-        B.fit_thresholds(results(10, .5), results(40, 2.), episodes=dev + [EVAL_EP], weeks=weeks)     # an evaluation episode
+        B.fit_thresholds(results(10, .5), null, episodes=dev + [EVAL_EP], weeks=weeks)     # an evaluation episode
     with pytest.raises(PermissionError):
-        B.fit_thresholds(results(10, .5), results(40, 2.), episodes=dev + train[:1], weeks=weeks)     # a bank-train episode
+        B.fit_thresholds(results(10, .5), null, episodes=dev + train[:1], weeks=weeks)     # a bank-train episode
     with pytest.raises(ValueError):
-        B.fit_thresholds(results(10, .5), results(5, 2.), episodes=dev, weeks=weeks)                  # too few nulls
+        B.fit_thresholds(results(10, .5), results(5, 2.), episodes=dev, weeks=weeks)       # too few nulls in every band
 
 
 def test_thresholds_from_spot_results_check_every_episode_read():
@@ -299,7 +347,7 @@ def test_thresholds_from_spot_results_check_every_episode_read():
     weeks = S.bank_dev_weeks(TRAIN_EPS)
     dev = [e for e in TRAIN_EPS if S.iso_week(e) in weeks]
     def res(null, k, ep):
-        return dict(status="spotted", null=null, lemma=f"x{k}", consistency=1. + k / 10, auc=.7,
+        return dict(status="spotted", null=null, lemma=f"x{k}", consistency=1. + k / 10, auc=.7, positives=["a"] * 12,
                     prototype=dict(episode=dev[0]), matches=[dict(episode=ep)])
     ok = [res(True, k, dev[0]) for k in range(25)] + [res(False, 1, dev[-1])]
     BB.thresholds_from(ok, weeks)
@@ -311,15 +359,20 @@ def instances(n, eps):
     return [dict(episode=eps[k % len(eps)], clip=f"c{k}", item=f"i{k}", lo=0, hi=9, distance=.1 * k, tier="B") for k in range(n)]
 
 
+BANDED = dict(min_instances=5, min_episodes=3, bands={"10-19": dict(min_auc=.8, consistency_max=1.), "2-9": dict(null=3, real=1)})
+
+
 def test_gate_word():
-    th = dict(min_instances=5, min_episodes=3, min_auc=.8, consistency_max=1.)
-    good = dict(consistency=.5, auc=.9)
+    th = BANDED
+    good = dict(consistency=.5, auc=.9, positives=["p"] * 12)
     assert B.gate_word(good, instances(6, TRAIN_EPS[:3]), th, leak_ok=True) == []
     assert B.gate_word(good, instances(4, TRAIN_EPS[:3]), th, leak_ok=True) == ["support"]
     assert B.gate_word(good, instances(9, TRAIN_EPS[:2]), th, leak_ok=True) == ["support"]
-    assert B.gate_word(dict(consistency=1.5, auc=.9), instances(6, TRAIN_EPS[:3]), th, leak_ok=True) == ["consistency"]
-    assert B.gate_word(dict(consistency=.5, auc=.79), instances(6, TRAIN_EPS[:3]), th, leak_ok=True) == ["specificity"]
+    assert B.gate_word(dict(good, consistency=1.5), instances(6, TRAIN_EPS[:3]), th, leak_ok=True) == ["consistency"]
+    assert B.gate_word(dict(good, auc=.79), instances(6, TRAIN_EPS[:3]), th, leak_ok=True) == ["specificity"]
     assert B.gate_word(good, instances(6, TRAIN_EPS[:3]), th, leak_ok=False) == ["caption_leak"]
+    assert B.gate_word(dict(good, positives=["p"] * 5), instances(6, TRAIN_EPS[:3]), th, leak_ok=True) == ["consistency", "specificity"]
+    assert B.gate_word(dict(good, positives=["p"] * 30), instances(6, TRAIN_EPS[:3]), th, leak_ok=True) == ["consistency", "specificity"]
 
 
 def test_gate_words_refuses_bank_dev_or_evaluation_instances():
@@ -327,8 +380,9 @@ def test_gate_words_refuses_bank_dev_or_evaluation_instances():
     weeks = S.bank_dev_weeks(TRAIN_EPS)
     train = [e for e in TRAIN_EPS if S.iso_week(e) not in weeks]
     dev = [e for e in TRAIN_EPS if S.iso_week(e) in weeks]
-    th = dict(min_instances=5, min_episodes=3, min_auc=.8, consistency_max=1., physical=dict(B.PHYSICAL))
-    r = [dict(lemma="vote", status="spotted", null=False, auc=.9, consistency=.5, prototype=dict(clip="c0", lo=0, hi=9))]
+    th = dict(BANDED, physical=dict(B.PHYSICAL))
+    r = [dict(lemma="vote", status="spotted", null=False, auc=.9, consistency=.5, positives=["p"] * 12,
+              prototype=dict(clip="c0", lo=0, hi=9))]
     inst = [dict(i, lemma="vote") for i in instances(6, train[:3])]
     out = BB.gate_words(r, inst, th, lambda item: (phys(), "Right"), weeks=weeks)
     assert out["vote"]["fails"] == []
@@ -494,17 +548,43 @@ def test_static_imports_have_no_instrument():
     assert forbidden(names) == []
 
 
-@pytest.mark.parametrize("module, call", [
-    ("dm_bank_extract", "M.load_extractor()"), ("dm_bank_spot", "None"), ("dm_bank_build", "None"), ("dm_bank_validate", "None")])
-def test_import_closure_has_no_instrument(module, call):
-    if module == "dm_bank_extract":
+STAGE_FILES = ("signtranslator/generation/dm_bank.py", "signtranslator/data/dm_bank_source.py", "scripts/dm_bank_extract.py",
+               "scripts/dm_bank_spot.py", "scripts/dm_bank_build.py", "scripts/dm_bank_validate.py")
+
+
+def every_import(path: str) -> set:
+    """Every module a file imports anywhere, module level or inside a function (review N8), relative imports resolved."""
+    pkg = Path(path).with_suffix("").parts[:-1] if path.startswith("signtranslator/") else ()
+    out = set()
+    for node in ast.walk(ast.parse((ROOT / path).read_text())):
+        if isinstance(node, ast.Import):
+            out |= {a.name for a in node.names}
+        elif isinstance(node, ast.ImportFrom):
+            base = ".".join(pkg[:len(pkg) - node.level + 1]) if node.level else ""
+            mod = ".".join(x for x in (base, node.module or "") if x)
+            out.add(mod)
+            for a in node.names:                                   # "from . import dailymoth": the submodule itself
+                out.add(f"{mod}.{a.name}")
+    return out
+
+
+@pytest.mark.parametrize("path", STAGE_FILES)
+def test_import_closure_has_no_instrument(path):
+    """Import every module the stage names anywhere (function-level imports included), then check the whole closure."""
+    mods = sorted(m for m in every_import(path) if m and m != "__future__")
+    if "mediapipe" in str(mods) or path.endswith("dm_bank_extract.py"):
         pytest.importorskip("mediapipe")
-    code = (f"import sys, json; sys.path[:0] = ['scripts', '.']; import {module} as M; {call}; "
-            "import signtranslator.generation.dm_bank, signtranslator.generation.composition_space; "
+    code = ("import sys, json, importlib; sys.path[:0] = ['scripts', '.']\n"
+            f"for m in {mods!r}:\n"
+            "    try:\n        importlib.import_module(m)\n    except ImportError:\n        pass\n"
+            f"import {Path(path).stem if path.startswith('scripts/') else path[:-3].replace('/', '.')}\n"
             "print(json.dumps(sorted(sys.modules)))")
     out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip().splitlines()[-1]
-    assert forbidden(json.loads(out)) == []
-    assert "acquire_youtube_asl" in json.loads(out) or module != "dm_bank_extract"
+    loaded = json.loads(out)
+    assert forbidden(loaded) == []
+    assert "train_text_to_motion" not in loaded                    # review N8: the bank's stores come from dm_bank_source.make_store
+    if path.endswith("dm_bank_extract.py"):
+        assert "acquire_youtube_asl" in loaded and "signtranslator.data_engineering.video_landmarks" in loaded
 
 
 def test_forbidden_lists_match_the_scripts():
@@ -588,7 +668,8 @@ def test_bank_pipeline_end_to_end_on_synthetic_states(tmp_path):
         SP.spot_shard(store, lem, split, 0, 1, workers=1, null=5, log=lambda *a, **k: None)     # nulls are bank-dev's only
     assigned, counts = SP.assign_clips(res, {})
     assert all(a["episode"] in lem["clips"][a["clip"]]["episode"] for a in assigned)
-    th = dict(min_instances=3, min_episodes=3, min_auc=.8, consistency_max=1e9, physical=dict(B.PHYSICAL, min_tracked=0.,
+    th = dict(min_instances=3, min_episodes=3, bands={b: dict(min_auc=.8, consistency_max=1e9) for b in ("2-9", "10-19", "20-39", "40-40")},
+              physical=dict(B.PHYSICAL, min_tracked=0.,
                                                                                                fs_share=2., ix_share=2.))
     def flags(item):
         st = B.at_rate(states[item])
@@ -617,7 +698,8 @@ def test_bank_pipeline_end_to_end_on_synthetic_states(tmp_path):
         p = tmp_path / "y.npz"
         p.write_bytes(store.get(e["state_key"]))
         st = MultichannelMotion.load(p, expected_sha256=e["state_sha256"])
-    assert abs(len(st.timestamps) / B.FPS - e["seconds"]) < 1e-6
+    assert abs(len(st.timestamps) / B.FPS - e["instances"][0]["seconds"]) < 1e-6
+    assert e["seconds"] == pytest.approx(e["core_seconds"] + 2 * B.EXEMPLAR_PAD, abs=1e-3)       # typical seconds: the median core (N10)
 
 
 # ---- S1 guards (review N1, N4, N5, N9) ------------------------------------------------------------------------------------------
@@ -808,3 +890,181 @@ def _fresh_bank(path, ep):
     st.put(S.MANIFEST_KEY, manifest())
     st.put(f"{D.FILTERED_PREFIX}raw_videos/{ep}.mp4", b"raw")
     return S.BankStore(st)
+
+
+# ---- review fixes, phase 2 (core fraction, N6, N7, N9) --------------------------------------------------------------------------
+
+def test_core_fraction_cuts_exactly_the_span_at_realistic_lengths():
+    """Every (lo, hi) of every exemplar length the bank can produce (cores 0.15-1.2 s, pads of 2 frames): ``fraction_window`` at margin 0
+    gives exactly the span, and at the composition's 0.1 s margin the whole exemplar (the reviewed defect: 23,057 of 35,986 spans off)."""
+    from signtranslator.generation.compositional import fraction_window
+    from signtranslator.generation import timing_floor_cap as TFL
+
+    class St:
+        def __init__(self, T):
+            self.timestamps = np.zeros(T)
+    bad = n = 0
+    for core in range(4, 30):
+        for clip in (200, core + 3, core + 4):
+            for lo in sorted({2, 3, clip - core - 2, clip - core - 1} & set(range(0, clip - core + 1))):
+                hi = lo + core - 1
+                first, last = B.exemplar_window(lo, hi, clip)
+                frac = B.core_fraction(lo, hi, first, last)
+                T = last - first + 1
+                w0 = fraction_window(St(T), frac, margin=0.)
+                w1 = fraction_window(St(T), frac, margin=.1)
+                n += 1
+                bad += (w0["lo"], w0["hi"]) != (lo - first, hi - first)
+                bad += (w1["lo"], w1["hi"]) != (max(0, lo - first - 2), min(T - 1, hi - first + 2))
+                assert TFL.core_frames(T / 24., frac, 0.) == core
+    assert n > 200 and bad == 0
+
+
+def test_leak_check_record_is_private_and_bound_to_its_gate(tmp_path):
+    import dm_bank_build as BB
+    assert BB.LEAK_KEY.startswith(D.CAPTION_DROPS_KEY.rsplit("/", 1)[0] + "/")
+    st = DirectoryStore(tmp_path)
+    body = S.json_bytes(dict(kind="dm-news-bank-leak-check", gate_sha256="g" * 64, words={}))
+    BB.private_put(st, BB.LEAK_KEY, body)
+    BB.private_put(st, BB.LEAK_KEY, body)
+    with pytest.raises(PermissionError):
+        BB.private_put(st, BB.LEAK_KEY, body + b" ")
+    with pytest.raises(PermissionError):
+        BB.private_put(st, f"{S.BANK_PREFIX}/s3/leak-check.json", body)
+    with pytest.raises((PermissionError, ValueError)):
+        S.BankStore(st).get(BB.LEAK_KEY)                                # no bank stage (or training read) can read it
+    leak = BB.private_leak(st, hashlib.sha256(body).hexdigest())
+    assert BB.check_leak(leak, "g" * 64) is leak
+    with pytest.raises(SystemExit):
+        BB.check_leak(leak, "h" * 64)                                   # a leak check of another gate
+    with pytest.raises(SystemExit):
+        BB.check_leak(dict(leak, kind="other"), "g" * 64)
+    with pytest.raises(SystemExit):
+        BB.private_leak(st, "0" * 64)
+
+
+def test_validation_skips_the_test_signers_rows_at_parse_time():
+    import dm_bank_validate as V
+    rec = lambda sign, part, src, video, frames: dict(                                          # noqa: E731
+        sign=sign, partition=part, source=dict(source=src, utterance_video=video), gloss_sequence=[dict(gloss="HOME", sign_type="Lexical Signs", frames=frames)],
+        continuous=dict(status="converted", state_key=f"k/{sign}", state_sha256="0" * 64, seconds=2.))
+    manifest = dict(records=[rec("a", "train", "Cory_2013-6-27_sc107", "1.mp4", [110, 120]),
+                             rec("b", "test", "4-Ben-Deaf-Speech", "2.mp4", [10, 20])])
+    header = "Main entry gloss label,Start frame of the containing utterance,Utterance video filename,Source collection\n"
+    csv_raw = (header + "HOME,100,1.mp4,Cory_2013-6-27_sc107\n" + "HOME,NOT-A-NUMBER,2.mp4,4-Ben-Deaf-Speech\n"
+               + "HOME,NOT-A-NUMBER,1.mp4,4-Ben-Deaf-Speech\n").encode()
+    utts = V.utterances(manifest, csv_raw)
+    assert [u["name"] for u in utts] == ["a"] and utts[0]["truth"][0][1] == pytest.approx(10 / V.NATIVE_FPS)
+    bad = dict(records=[rec("c", "train", "4-Ben-Deaf-Speech", "3.mp4", [1, 2])])
+    with pytest.raises(SystemExit):
+        V.utterances(bad, header.encode())                              # a train-partition record of the test signer
+
+
+def test_load_split_and_assign_refuse_other_splits(tmp_path):
+    import dm_bank_spot as SP
+    weeks = S.bank_dev_weeks(TRAIN_EPS)
+    dev = [e for e in TRAIN_EPS if S.iso_week(e) in weeks]
+    train = [e for e in TRAIN_EPS if S.iso_week(e) not in weeks]
+    lem = dict(weeks_sha256=None, clips={f"0000001-{e}": dict(episode=e, split="bank-dev" if e in dev else "bank-train", lemmas=["vote"])
+                                         for e in TRAIN_EPS})
+    store = S.BankStore(DirectoryStore(tmp_path))
+    for e in TRAIN_EPS:
+        arr = dict(features=np.zeros((4, 3), np.float16))
+        import io
+        buf = io.BytesIO()
+        np.savez_compressed(buf, **arr)
+        clip = f"0000001-{e}.mp4" if e != train[0] else f"0000001-{dev[0]}.mp4"       # one index names a clip of another split
+        idx = dict(episode=e, npz_sha256=hashlib.sha256(buf.getvalue()).hexdigest(),
+                   items=[dict(item=f"0000001-{e}", clip=clip, frames=4, offset=0, other_person=0.)])
+        store.put(SP.features_key(e, ".npz"), buf.getvalue())
+        store.put(SP.features_key(e, ".json"), S.json_bytes(idx))
+    SP.load_split(store, lem, "bank-dev")
+    with pytest.raises(SystemExit):
+        SP.load_split(store, lem, "bank-train")
+    res = [dict(lemma="vote", status="spotted", null=False, threshold=1., matches=[
+        dict(clip="c1", item="i1", episode=dev[0], distance=.5, lo=0, hi=9, positive=True, accepted=True)])]
+    with pytest.raises(PermissionError):
+        SP.assign_clips(res, {}, weeks=weeks)
+    res[0]["matches"][0]["episode"] = train[0]
+    assert len(SP.assign_clips(res, {}, weeks=weeks)[0]) == 1
+
+
+def test_guest_clips_are_left_out(tmp_path):
+    import dm_bank_spot as SP
+    import io
+    weeks = S.bank_dev_weeks(TRAIN_EPS)
+    train = [e for e in TRAIN_EPS if S.iso_week(e) not in weeks]
+    lem = dict(weeks_sha256=None, clips={f"000000{k}-{e}": dict(episode=e, split="bank-dev" if e not in train else "bank-train", lemmas=["vote"])
+                                         for e in TRAIN_EPS for k in (1, 2)})
+    store = S.BankStore(DirectoryStore(tmp_path))
+    for e in TRAIN_EPS:
+        buf = io.BytesIO()
+        np.savez_compressed(buf, features=np.zeros((8, 3), np.float16))
+        items = [dict(item=f"000000{k}-{e}", clip=f"000000{k}-{e}.mp4", frames=4, offset=4 * (k - 1), other_person=.5 if k == 2 else 0.)
+                 for k in (1, 2)]
+        store.put(SP.features_key(e, ".npz"), buf.getvalue())
+        store.put(SP.features_key(e, ".json"), S.json_bytes(dict(episode=e, npz_sha256=hashlib.sha256(buf.getvalue()).hexdigest(), items=items)))
+    data = SP.load_split(store, lem, "bank-train")
+    assert data["guests_left_out"] == len(train) and all(c["name"].startswith("0000001") for c in data["clips"])
+
+
+def test_size_matched_null_sets():
+    import dm_bank_spot as SP
+    clips = [dict(name=f"c{e}{k}", episode=f"e{e}", lemmas=frozenset(), frames=50) for e in range(6) for k in range(30)]
+    sets = SP.null_sets(clips, {"2-9": [5, 7], "10-19": [12]}, 4)
+    sizes = sorted(len(s["positives"]) for s in sets)
+    assert sizes == [5, 5, 7, 7, 12, 12, 12, 12]
+    assert all(len({clips[i]["episode"] for i in s["positives"]}) >= 3 for s in sets)
+
+
+def test_lemma_plan_pins_the_split_by_default():
+    import dm_bank_spot as SP
+    from signtranslator.eval import content_words as CW
+    rows = [S.ClipRow(f"0000001-{e}.mp4", e, 3., "Vote.", 0., 2.) for e in TRAIN_EPS]
+    with pytest.raises(ValueError):
+        SP.lemma_plan(rows, CW.load_lexicon())                         # not S0's episodes: the default pin refuses the split
+    assert SP.lemma_plan(rows, CW.load_lexicon(), pinned=None)["weeks_sha256"] is None
+
+
+def test_exemplar_must_be_under_the_bank_prefix():
+    import rc_dm_bank as DMB
+    entry = B.bank_entry("vote", [dict(exemplar_row(), state_key="acquisition/elsewhere/x.npz")])
+    with pytest.raises(SystemExit):
+        DMB.exemplar_states(dict(entries={"dm:vote": entry}), ["dm:vote"], lambda k, h: None)
+    ok = B.bank_entry("vote", [exemplar_row()])
+    assert DMB.exemplar_states(dict(entries={"dm:vote": ok}), ["dm:vote"], lambda k, h: "state")[0] == {"dm:vote": "state"}
+
+
+def test_v7_switch_needs_every_pin(tmp_path, monkeypatch):
+    import rc_translate as rc
+    c, _ = rc.load_config(rc.CANDIDATE_V7_DM, allow_candidate=True)
+
+    class Store:
+        def list(self, p):
+            return []
+
+        def exists(self, k):
+            return False
+    monkeypatch.setattr(rc, "wfreeze_switch", lambda store, cfg, spec: dict(on=True, reason="on", key="k", sha256="s"))
+    pins = ("DM_INDEX_SHA256", "DM_RULE_SHA256", "DM_VERDICT_SHA256")
+    for missing in pins:
+        for p in pins:
+            monkeypatch.setattr(rc, p, None if p == missing else "a" * 64)
+        sw = rc.dmbank_switch(Store(), c, "r2")
+        assert not sw["on"] and "not pinned" in sw["reason"]
+    for p in pins:
+        monkeypatch.setattr(rc, p, "a" * 64)
+    sw = rc.dmbank_switch(Store(), c, "r2")
+    assert not sw["on"] and sw["reason"] == "no bank read verdict is stored"     # past the pin condition, stopped by the store
+
+
+def test_v7_base_must_be_the_pinned_v6(tmp_path, monkeypatch):
+    import rc_translate as rc
+    c = json.loads(rc.CANDIDATE_V7_DM.read_text())
+    assert rc.dmbank_base_errors(c) == []
+    v6 = json.loads(rc.CANDIDATE_V6.read_text())
+    v6["description"] = v6["description"] + " (edited)"
+    p = tmp_path / "v6.json"
+    p.write_text(json.dumps(v6))
+    monkeypatch.setattr(rc, "CANDIDATE_V6", p)
+    assert rc.dmbank_base_errors(c) and "not the pinned candidate v6" in rc.dmbank_base_errors(c)[0]

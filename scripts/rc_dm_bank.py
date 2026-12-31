@@ -55,15 +55,15 @@ def load_index(raw: bytes, sha256: str | None) -> dict:
 
 
 def views(bundle: dict, index: dict, draw: int = 0) -> tuple[dict, dict]:
-    """(b, res): ``rc_translate.read_views`` with the bank's entries (draw ``draw``'s exemplar) as admitted entries: seconds in the
-    vocabulary, core fractions in ``fractions.entries``. A bank entry that collides with an existing entry is refused."""
+    """(b, res): ``rc_translate.read_views`` with the bank's entries as admitted entries: the entry's typical seconds (the median spotted
+    core plus the pads) in the vocabulary, draw ``draw``'s exemplar's own core fraction in ``fractions.entries`` (it cuts that clip). A bank entry that collides with an existing entry is refused."""
     import rc_translate as rc
     b, res = rc.read_views(bundle)
     dm = {e: B.draw_instance(x, draw) for e, x in index["entries"].items()}
     clash = set(dm) & (set(res["vocab"]) | set(b["fractions"]["entries"]))
     if clash:
         raise SystemExit(f"bank entries collide with the vocabulary: {sorted(clash)[:3]}")
-    res = dict(res, vocab=dict(res["vocab"], **{e: float(x["seconds"]) for e, x in dm.items()}))
+    res = dict(res, vocab=dict(res["vocab"], **{e: float(index["entries"][e]["seconds"]) for e in dm}))   # typical: median core
     b = dict(b, fractions=dict(b["fractions"], entries=dict(b["fractions"]["entries"], **{e: tuple(x["fraction"]) for e, x in dm.items()})))
     return b, res
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 # dm_bank_s2_launch.sh: launcher (Mac) for S2b of the DailyMoth news word bank (scripts/dm_bank_spot.py) on one 32-vCPU CPU pod:
-# features (every S1 item, 24 fps, per-episode z-scores, physical flags), then Tier B spotting on bank-dev with 200 null pseudo-lemmas
+# features (every S1 item, 24 fps, per-episode z-scores, physical flags), then Tier B spotting on bank-dev with 40 size-matched null pseudo-lemmas per positive-count band
 # (the threshold fit's input), then on bank-train. Reads S1's outputs and the filtered prefix's captions only (GuardedFetch); writes once
 # under acquisition/2026-12-29-v1/dm-news-bank-v1/s2/. No instrument is imported. Resumable: finished episodes and shards are skipped.
 # Smoke first: the features of the first episode, then the bank-dev spot of 8 lemmas, must finish before the full run.
@@ -19,7 +19,7 @@ bash make_bundle_at.sh "$COMMIT" "$B"
 W='$(n=$(nproc); w=$((n-4)); [ $w -gt 28 ] && w=28; echo $w)'
 S="python scripts/dm_bank_spot.py"
 F="$S features --store r2 --plan-sha256 $PLAN_SHA --workers $W"
-D="$S spot --store r2 --lemmas-sha256 $LEMMAS_SHA --split bank-dev --null 200 --workers $W"
+D="$S spot --store r2 --lemmas-sha256 $LEMMAS_SHA --split bank-dev --null 40 --workers $W"
 T="$S spot --store r2 --lemmas-sha256 $LEMMAS_SHA --split bank-train --workers $W"
 source slot_wait.sh
 wait_slot cpu

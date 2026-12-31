@@ -31,8 +31,9 @@ solved, the elbows in the image, a core of 0.15-1.2 s, not a fingerspelling span
 thresholds come only from bank-dev (``fit_thresholds``, which refuses any other episode).
 
 **Entries** (``bank_entry``): ``dm:<lemma>``, the word-cache state format: a state clip (the instance's span plus ``EXEMPLAR_PAD`` seconds
-each side, 24 fps) with ``state_key``/``state_sha256``, its typical seconds (the clip's own length, so the composition's sign-fitted core is
-exactly the span plus the core margin) and core fraction, ranked instances (medoid first: draw k uses the k-th).
+each side, 24 fps) with ``state_key``/``state_sha256`` and its core fraction (which cuts exactly the span, plus the composition's core
+margin), the entry's typical seconds (the median spotted core plus the pads: the plan's timing), ranked instances (medoid first: draw k uses
+the k-th).
 """
 from __future__ import annotations
 
@@ -47,7 +48,7 @@ import numpy as np
 from ..data import dailymoth as D
 
 FPS = 24.
-CORE_SECONDS = (.2, .35, .5, .7, 1.)
+CORE_SECONDS = (.3, .4, .5, .7, 1.)        # review B2: the core floor is 0.3 s (0.2 s windows settled on generic motion)
 HOP = 2
 MAX_POSITIVES = 40
 MIN_EPISODES = 3
@@ -58,7 +59,12 @@ PREFIX = "dm:"
 VIA = "dm-bank"
 BANK_VERSION = "dm-news-bank-v1"
 EXEMPLAR_PAD = .1
-GROUPS = ("wrists", "fingers", "mouth")
+#: feature sets (review B3): v1 = wrists, the dominant hand's 15 finger rotations (6D, 90 values), mouth; v2 = wrists, wrist velocity, the
+#: dominant hand's 15 finger flexion angles, mouth; v2-nomouth = v2 without the mouth. ``FEATURE_SET`` is the one chosen on ASLLRP
+FEATURE_SETS = {"v1": ("wrists", "fingers", "mouth"), "v2": ("wrists", "wrist_velocity", "flexion", "mouth"),
+                "v2-nomouth": ("wrists", "wrist_velocity", "flexion")}
+FEATURE_SET = "v2"
+GROUPS = FEATURE_SETS[FEATURE_SET]
 #: instruments: never imported, never called, never a selector (v3d may be the Tier A selector only)
 INSTRUMENT_RUNS = ("back-translator-kp2d-uwb-ft-v1", "back-translator-kp2d-uwb-v2", "back-translator-kp2d-uwb-ft-mono-v1",
                    "sign-recognizer-v2", "fingerspelling-grader")
@@ -92,9 +98,11 @@ def dominant_side(state) -> str:
     return "Left" if speed["Left"] > speed["Right"] else "Right"
 
 
-def frame_features(state, dominant: str) -> dict:
-    """{group: ((T, d) float, (T,) valid)} of a 24 fps state (module docstring); NaN where invalid."""
+def frame_features(state, dominant: str, feature_set: str = FEATURE_SET) -> dict:
+    """{group: ((T, d) float, (T,) valid)} of a 24 fps state for ``feature_set`` (``FEATURE_SETS``); NaN where invalid."""
     from .composition_space import wrist_from_shoulder
+    if feature_set not in FEATURE_SETS:
+        raise ValueError(f"feature set {feature_set!r}: one of {sorted(FEATURE_SETS)}")
     T = len(state.timestamps)
     out = {}
     w, ok = [], []
@@ -102,19 +110,30 @@ def frame_features(state, dominant: str) -> dict:
         p, v = wrist_from_shoulder(state, side)
         w.append(np.where(v[:, None], p, np.nan))
         ok.append(v)
-    out["wrists"] = (np.concatenate(w, axis=1), ok[0] | ok[1])
+    wr = np.concatenate(w, axis=1)
+    out["wrists"] = (wr, ok[0] | ok[1])
     hand = state.channels[f"{dominant.lower()}_hand"]
-    valid = hand.valid.all(axis=1) if hand.valid.ndim == 2 else hand.valid
-    vals = np.asarray(hand.values, dtype=np.float64).reshape(T, -1)
-    out["fingers"] = (np.where(valid[:, None], vals, np.nan), valid.astype(bool))
-    face = state.channels["face"]
-    idx = mouth_names(face.labels)
-    if idx:
-        fv = np.asarray(face.values, dtype=np.float64)[:, idx, 0]
-        fok = face.valid[:, idx].all(axis=1)
-        out["mouth"] = (np.where(fok[:, None], fv, np.nan), fok.astype(bool))
-    else:
-        out["mouth"] = (np.full((T, 1), np.nan), np.zeros(T, dtype=bool))
+    valid = (hand.valid.all(axis=1) if hand.valid.ndim == 2 else hand.valid).astype(bool)
+    if "wrist_velocity" in FEATURE_SETS[feature_set]:
+        vel = np.full_like(wr, np.nan)
+        if T > 1:
+            vel[1:] = wr[1:] - wr[:-1]                          # NaN wherever either frame is invalid
+        out["wrist_velocity"] = (vel, np.isfinite(vel).all(axis=1))
+    if "fingers" in FEATURE_SETS[feature_set]:
+        vals = np.asarray(hand.values, dtype=np.float64).reshape(T, -1)
+        out["fingers"] = (np.where(valid[:, None], vals, np.nan), valid)
+    if "flexion" in FEATURE_SETS[feature_set]:
+        flex = finger_flexion(hand.values) if T else np.zeros((0, 15))
+        out["flexion"] = (np.where(valid[:, None], flex, np.nan), valid)
+    if "mouth" in FEATURE_SETS[feature_set]:
+        face = state.channels["face"]
+        idx = mouth_names(face.labels)
+        if idx:
+            fv = np.asarray(face.values, dtype=np.float64)[:, idx, 0]
+            fok = face.valid[:, idx].all(axis=1)
+            out["mouth"] = (np.where(fok[:, None], fv, np.nan), fok.astype(bool))
+        else:
+            out["mouth"] = (np.full((T, 1), np.nan), np.zeros(T, dtype=bool))
     return out
 
 
@@ -137,9 +156,13 @@ def episode_stats(clips: Iterable[Mapping]) -> dict:
 
 
 def normalise(feats: Mapping, stats: Mapping) -> np.ndarray:
-    """(T, D) float32: each group z-scored with its episode's stats, NaN -> 0, scaled by 1/sqrt(width); groups in ``GROUPS`` order."""
+    """(T, D) float32: each group z-scored with its episode's stats, NaN -> 0, scaled by 1/sqrt(width) (the groups weigh the same);
+    groups in their feature set's order."""
+    groups = next((g for g in FEATURE_SETS.values() if set(g) == set(feats)), None)
+    if groups is None:
+        raise ValueError(f"features {sorted(feats)} are no feature set's")
     parts = []
-    for g in GROUPS:
+    for g in groups:
         x, _ = feats[g]
         mu, sd = stats[g]
         z = (x - mu) / sd
@@ -276,21 +299,15 @@ def match(query: np.ndarray, clip: np.ndarray) -> tuple[float, int, int]:
     return float(d[0]), int(s[0]), int(e[0])
 
 
-def widen(lo: int, hi: int, frames: int, min_frames: int) -> tuple[int, int]:
-    """A span widened symmetrically (then shifted inside the clip) to at least ``min_frames`` frames. The slope-constrained match of an
-    m-frame query can cover as few as m/2 frames of the clip; without this, re-using matches as prototypes shrinks the prototype at every
-    refinement (the first ASLLRP run collapsed to a 2-frame median core)."""
-    n = hi - lo + 1
-    if n >= min_frames or frames <= 0:
-        return lo, hi
-    need = min(min_frames, frames) - n
-    lo -= need // 2
-    hi += need - need // 2
-    if lo < 0:
-        hi, lo = hi - lo, 0
-    if hi > frames - 1:
-        lo, hi = max(0, lo - (hi - frames + 1)), frames - 1
-    return int(lo), int(hi)
+def recut(lo: int, hi: int, m: int, frames: int) -> tuple[int, int]:
+    """A match re-cut at the query's length ``m`` (review B2), centred where the match is, shifted inside the clip (a clip shorter than
+    ``m`` gives the whole clip). The slope-constrained match of an m-frame query covers between m/2 and 2m frames; re-cutting keeps every
+    instance, and the prototype re-chosen from them, at the query's length."""
+    m = min(int(m), int(frames))
+    centre2 = lo + hi                                   # twice the centre, integer
+    a = (centre2 - (m - 1)) // 2
+    a = min(max(a, 0), frames - m)
+    return int(a), int(a + m - 1)
 
 
 def segment_distance(a: np.ndarray, b: np.ndarray) -> float:
@@ -354,15 +371,24 @@ class SpotParams:
     hop: int = HOP
     refine: int = REFINE
     medoid_share: float = .5            # the better half of the candidates/matches choose the medoid
-    accept_quantile: float = .05        # an instance's distance must be at most this quantile of the negatives' distances
+    accept_quantile: float = .05        # an instance's distance must be at most this quantile of the selection negatives' distances
+    salt: str = BANK_VERSION            # the keyed split of positives and negatives into selection and held-out halves
 
     def to_dict(self) -> dict:
         return dict(dataclasses.asdict(self), core_seconds=list(self.core_seconds))
 
 
+def split_half(items: Sequence[int], key: str) -> tuple[list[int], list[int]]:
+    """(selection, held-out): ``items`` in keyed-hash order, the first ceil(n/2) for selection (review B1)."""
+    order = sorted(items, key=lambda i: hashlib.sha256(f"{key}|{i}".encode()).hexdigest())
+    k = (len(order) + 1) // 2
+    return sorted(order[:k]), sorted(order[k:])
+
+
 def window_scores(feats: Sequence[np.ndarray], positives: Sequence[int], negatives: Sequence[int], params: SpotParams) -> list[dict]:
-    """Per positive p: its best window ``{clip, lo, hi, score}``, score = median over the other positives of the window's best DTW
-    distance minus the same median over the negatives (lower is better). Windows: ``window_grid``."""
+    """Per positive p: its best window ``{clip, lo, hi, score}``. Score (higher is better, comparable across window lengths: review B2)
+    = (median over the negatives of the window's best DTW distance - the same median over the other positives) / the negatives' median:
+    the window's relative margin."""
     out = []
     for p in positives:
         A = feats[p]
@@ -370,17 +396,20 @@ def window_scores(feats: Sequence[np.ndarray], positives: Sequence[int], negativ
         if not grids:
             continue
         others = [q for q in positives if q != p]
+        if not others or not negatives:
+            continue
         starts = np.unique(np.concatenate([st for _, st in grids]))
         lengths = [m for m, _ in grids]
         res = {q: window_dtw_multi(frame_costs(A, feats[q]), lengths, starts) for q in others + list(negatives)}
         best = None
         for m, st in grids:
             sel = np.searchsorted(starts, st)
-            dp = np.stack([res[q][m][0][sel] for q in others]) if others else np.zeros((1, len(st)))
-            dn = np.stack([res[q][m][0][sel] for q in negatives]) if negatives else np.zeros((1, len(st)))
-            score = np.median(dp, axis=0) - np.median(dn, axis=0)
-            k = int(np.argmin(score))
-            if best is None or score[k] < best["score"]:
+            dp = np.median(np.stack([res[q][m][0][sel] for q in others]), axis=0)
+            dn = np.median(np.stack([res[q][m][0][sel] for q in negatives]), axis=0)
+            with np.errstate(invalid="ignore", divide="ignore"):
+                score = np.where(np.isfinite(dn) & (dn > 0), (dn - dp) / dn, -np.inf)
+            k = int(np.argmax(score))
+            if best is None or score[k] > best["score"]:
                 best = dict(clip=int(p), lo=int(st[k]), hi=int(st[k] + m - 1), score=float(score[k]))
         out.append(best)
     return out
@@ -409,44 +438,57 @@ def auc(pos: Sequence[float], neg: Sequence[float]) -> float | None:
     return float((less + .5 * ties) / (len(p) * len(n)))
 
 
-def spot(feats: Sequence[np.ndarray], positives: Sequence[int], negatives: Sequence[int], params: SpotParams = SpotParams()) -> dict | None:
-    """One lemma (module docstring). ``feats``: normalised (T, D) per clip; ``positives``/``negatives``: indices into ``feats``. Returns
-    ``{prototype: {clip, lo, hi}, matches: {clip: (distance, lo, hi)}, auc, consistency, accepted: [clip], threshold, history}`` or None
-    when nothing can be scored."""
+def spot(feats: Sequence[np.ndarray], positives: Sequence[int], negatives: Sequence[int], params: SpotParams = SpotParams(),
+         key: str = "") -> dict | None:
+    """One lemma (module docstring; review B1, B2). Positives and negatives are split (``split_half``, keyed by ``key``) into a selection
+    half and a held-out half. The selection half alone chooses the prototype: each selection positive's best window (``window_scores``),
+    the medoid of the better half of them, then re-matched into the selection positives and re-chosen ``refine`` times, every match
+    re-cut at the prototype's length (``recut``). The final prototype is matched into every clip. The **held-out half alone** gives the AUC
+    (held-out positives against held-out negatives) and the consistency (the held-out positives' median distance over the held-out
+    negatives' median: normalised per lemma, review N10). Instances: positives (either half) whose distance is at most the
+    ``accept_quantile`` quantile of the selection negatives' distances, and the prototype's own clip. Returns None when a half is empty."""
     positives, negatives = list(positives), list(negatives)
-    cands = [c for c in window_scores(feats, positives, negatives, params) if c is not None]
+    p_sel, p_held = split_half(positives, f"{params.salt}|{key}|pos")
+    n_sel, n_held = split_half(negatives, f"{params.salt}|{key}|neg")
+    if len(p_sel) < 2 or not p_held or not n_sel or not n_held:
+        return None
+    cands = [c for c in window_scores(feats, p_sel, n_sel, params) if c is not None]
     if len(cands) < 2:
         return None
-    cands.sort(key=lambda c: (c["score"], c["clip"]))
+    cands.sort(key=lambda c: (-c["score"], c["clip"]))
     top = cands[:max(2, int(math.ceil(params.medoid_share * len(cands))))]
     k = medoid([feats[c["clip"]][c["lo"]:c["hi"] + 1] for c in top])
     proto = dict(clip=top[k]["clip"], lo=top[k]["lo"], hi=top[k]["hi"])
+    m = proto["hi"] - proto["lo"] + 1
     history = [dict(proto)]
-    matches = {}
-    min_frames = max(int(round(min(params.core_seconds) * FPS)), 1)
-    for _ in range(params.refine + 1):
-        q = feats[proto["clip"]][proto["lo"]:proto["hi"] + 1]
-        matches = {}
-        for c in positives + negatives:
+
+    def matched(clips, q):
+        out = {}
+        for c in clips:
             d, lo, hi = match(q, feats[c])
-            matches[c] = (d, *widen(lo, hi, len(feats[c]), min_frames))
-        if len(history) > params.refine:
-            break
-        ranked = sorted((c for c in positives), key=lambda c: (matches[c][0], c))
+            out[c] = (d, *recut(lo, hi, m, len(feats[c])))
+        return out
+    for _ in range(params.refine):
+        q = feats[proto["clip"]][proto["lo"]:proto["hi"] + 1]
+        sel = matched(p_sel, q)
+        ranked = sorted(p_sel, key=lambda c: (sel[c][0], c))
         top = ranked[:max(2, int(math.ceil(params.medoid_share * len(ranked))))]
-        segs = [feats[c][matches[c][1]:matches[c][2] + 1] for c in top]
-        k = medoid(segs)
-        proto = dict(clip=top[k], lo=matches[top[k]][1], hi=matches[top[k]][2])
+        k = medoid([feats[c][sel[c][1]:sel[c][2] + 1] for c in top])
+        proto = dict(clip=top[k], lo=sel[top[k]][1], hi=sel[top[k]][2])
         history.append(dict(proto))
-    neg_d = [matches[c][0] for c in negatives]
-    pos_d = {c: matches[c][0] for c in positives if c != proto["clip"]}
-    threshold = float(np.quantile([d for d in neg_d if math.isfinite(d)], params.accept_quantile)) if any(map(math.isfinite, neg_d)) else -math.inf
+    matches = matched(positives + negatives, feats[proto["clip"]][proto["lo"]:proto["hi"] + 1])
+    sel_neg = [matches[c][0] for c in n_sel if math.isfinite(matches[c][0])]
+    threshold = float(np.quantile(sel_neg, params.accept_quantile)) if sel_neg else -math.inf
     accepted = sorted(c for c in positives if matches[c][0] <= threshold or c == proto["clip"])
-    cons = [matches[c][0] for c in accepted if c != proto["clip"]]
+    held_pos = [matches[c][0] for c in p_held if c != proto["clip"]]
+    held_neg = [matches[c][0] for c in n_held]
+    hn = float(np.median(held_neg)) if held_neg else math.nan
+    cons = float(np.median(held_pos)) / hn if held_pos and math.isfinite(hn) and hn > 0 else None
     return dict(prototype=proto, matches={int(c): (float(d), int(lo), int(hi)) for c, (d, lo, hi) in matches.items()},
-                auc=auc(list(pos_d.values()), neg_d), consistency=float(np.median(cons)) if cons else None,
+                auc=auc(held_pos, held_neg), consistency=cons, consistency_raw=float(np.median(held_pos)) if held_pos else None,
                 accepted=[int(c) for c in accepted], threshold=threshold, history=history,
-                positives=[int(c) for c in positives], negatives=[int(c) for c in negatives])
+                positives=[int(c) for c in positives], negatives=[int(c) for c in negatives],
+                selection=dict(positives=p_sel, negatives=n_sel), held_out=dict(positives=p_held, negatives=n_held))
 
 
 # ---- the joint disjoint assignment (Tier A with Tier B) ---------------------------------------------------------------------------------
@@ -539,7 +581,10 @@ class Physical:
 #: geometric rules fixed in code (not tuned on any set): a fingerspelling span changes handshape fast at a static wrist; a point (IX) holds
 #: an index-only handshape
 PHYSICAL = dict(min_tracked=.90, min_core_seconds=.15, max_core_seconds=1.2,
-                fs_finger_speed=.12, fs_wrist_speed=.004, fs_share=.6, ix_share=.6, ix_index_max_rad=.25, ix_others_min_rad=.6)
+                fs_finger_speed=.12, fs_wrist_speed=.004, fs_share=.6, ix_share=.8, ix_index_max_rad=.25, ix_others_min_rad=.6,
+                ix_max_finger_speed=.05, ix_max_path=.08)
+#: review N10: a point (IX) holds an index-only handshape on >= 80% of the core, does not change it (mean finger speed <= 0.05 rad/frame)
+#: and barely travels (dominant wrist path <= 0.08 m); a content sign with an index handshape moves (WHO, THINK, UNDERSTAND) and passes
 
 
 def finger_flexion(rot6d: np.ndarray) -> np.ndarray:
@@ -605,7 +650,8 @@ def physical_check(phys: Physical, lo: int, hi: int, dominant: str, rules: Mappi
     fast_static = (phys.finger_speed[sl] >= rules["fs_finger_speed"]) & (phys.wrist_speed[dominant][sl] <= rules["fs_wrist_speed"])
     if fast_static.mean() >= rules["fs_share"]:
         fails.append("fingerspelling")
-    if phys.index_extended[sl].mean() >= rules["ix_share"]:
+    if (phys.index_extended[sl].mean() >= rules["ix_share"] and phys.finger_speed[sl].mean() <= rules["ix_max_finger_speed"]
+            and phys.wrist_speed[dominant][sl][1:].sum() <= rules["ix_max_path"]):
         fails.append("point_ix")
     return fails
 
@@ -613,14 +659,26 @@ def physical_check(phys: Physical, lo: int, hi: int, dominant: str, rules: Mappi
 # ---- thresholds (bank-dev only) and the gate ------------------------------------------------------------------------------------------
 
 GATE = dict(min_instances=5, min_episodes=3, min_auc=.8)
+#: positive-count bands (review B1): the null's AUC and consistency are fitted per band, since a held-out half of 3 positives scatters far
+#: more than one of 20
+BANDS = ((2, 9), (10, 19), (20, 39), (40, 40))
+NULL_PER_BAND = 20
+
+
+def band_of(n_positives: int) -> str | None:
+    for a, b in BANDS:
+        if a <= n_positives <= b:
+            return f"{a}-{b}"
+    return None
 
 
 def fit_thresholds(real: Sequence[Mapping], null: Sequence[Mapping], *, episodes: Iterable[str], weeks: frozenset,
                    null_quantile: float = .05) -> dict:
-    """The consistency bound from **bank-dev only**: the ``null_quantile`` quantile of the null pseudo-lemmas' consistency (random positive
-    sets: a real word's instances must sit closer to their prototype than 95% of random sets'). ``episodes``: every episode the spotting
-    results read; any episode that is not bank-dev (an evaluation episode first of all) is refused. ``real``/``null``: ``spot`` results
-    (``consistency``, ``auc``). Returns the thresholds with the null and real distributions' summaries (no names)."""
+    """Per positive-count band (``BANDS``), from **bank-dev only** (review B1): the AUC floor = max(``GATE["min_auc"]``, the null's
+    1 - ``null_quantile`` quantile) and the consistency bound = the null's ``null_quantile`` quantile; the null pseudo-lemmas are size-matched
+    to the real bank-dev lemmas (same positive counts), and both statistics come from held-out halves (``spot``). A band with fewer than
+    ``NULL_PER_BAND`` null results gets no bounds (its words cannot pass). ``episodes``: every episode the results read; any episode that is
+    not bank-dev (an evaluation episode first of all) is refused. Returns the bounds and the distributions' summaries (no names)."""
     from ..data import dm_bank_source as S
     eps = sorted(set(episodes))
     if not eps:
@@ -628,20 +686,29 @@ def fit_thresholds(real: Sequence[Mapping], null: Sequence[Mapping], *, episodes
     if any(D.blocked_episode(e) for e in eps):
         raise PermissionError("an evaluation episode, day or week reached the threshold fit")
     S.assert_split(eps, "bank-dev", weeks)
-    nc = [r["consistency"] for r in null if r and r.get("consistency") is not None]
-    if len(nc) < 20:
-        raise ValueError(f"{len(nc)} null pseudo-lemmas with a consistency: at least 20 are needed to set the bound")
-    bound = float(np.quantile(nc, null_quantile))
-    rc = [r["consistency"] for r in real if r and r.get("consistency") is not None]
-    na = [r["auc"] for r in null if r and r.get("auc") is not None]
-    ra = [r["auc"] for r in real if r and r.get("auc") is not None]
     q = lambda v: [round(float(x), 4) for x in np.quantile(v, [.05, .25, .5, .75, .95])] if v else None  # noqa: E731
-    return dict(kind="dm-news-bank-thresholds", consistency_max=round(bound, 6), null_quantile=null_quantile, min_auc=GATE["min_auc"],
-                min_instances=GATE["min_instances"], min_episodes=GATE["min_episodes"], physical=dict(PHYSICAL),
-                episodes=len(eps), episodes_sha256=hashlib.sha256("\n".join(eps).encode()).hexdigest(),
-                null=dict(n=len(nc), consistency=q(nc), auc=q(na), auc_pass_rate=round(float(np.mean([a >= GATE["min_auc"] for a in na])), 4) if na else None),
-                real=dict(n=len(rc), consistency=q(rc), auc=q(ra), auc_pass_rate=round(float(np.mean([a >= GATE["min_auc"] for a in ra])), 4) if ra else None,
-                          consistency_pass_rate=round(float(np.mean([c <= bound for c in rc])), 4) if rc else None))
+    bands, any_band = {}, False
+    for a, b in BANDS:
+        name = f"{a}-{b}"
+        inb = lambda r: r and a <= len(r.get("positives") or ()) <= b      # noqa: E731
+        nn = [r for r in null if inb(r) and r.get("consistency") is not None and r.get("auc") is not None]
+        rr = [r for r in real if inb(r) and r.get("consistency") is not None and r.get("auc") is not None]
+        row = dict(null=len(nn), real=len(rr))
+        if len(nn) >= NULL_PER_BAND:
+            any_band = True
+            amin = max(GATE["min_auc"], float(np.quantile([r["auc"] for r in nn], 1 - null_quantile)))
+            cmax = float(np.quantile([r["consistency"] for r in nn], null_quantile))
+            row.update(min_auc=round(amin, 6), consistency_max=round(cmax, 6),
+                       null_auc=q([r["auc"] for r in nn]), null_consistency=q([r["consistency"] for r in nn]),
+                       real_auc=q([r["auc"] for r in rr]), real_consistency=q([r["consistency"] for r in rr]),
+                       real_pass=round(float(np.mean([r["auc"] >= amin and r["consistency"] <= cmax for r in rr])), 4) if rr else None,
+                       null_pass=round(float(np.mean([r["auc"] >= amin and r["consistency"] <= cmax for r in nn])), 4))
+        bands[name] = row
+    if not any_band:
+        raise ValueError(f"no positive-count band has {NULL_PER_BAND} null results: the bounds cannot be set")
+    return dict(kind="dm-news-bank-thresholds", version=2, bands=bands, null_quantile=null_quantile, min_instances=GATE["min_instances"],
+                min_episodes=GATE["min_episodes"], physical=dict(PHYSICAL), feature_set=FEATURE_SET,
+                episodes=len(eps), episodes_sha256=hashlib.sha256("\n".join(eps).encode()).hexdigest())
 
 
 def thresholds_sha256(th: Mapping) -> str:
@@ -649,16 +716,17 @@ def thresholds_sha256(th: Mapping) -> str:
 
 
 def gate_word(result: Mapping, instances: Sequence[Mapping], thresholds: Mapping, *, leak_ok: bool) -> list[str]:
-    """The checks a word fails (empty: enters the bank). ``result``: its ``spot`` result; ``instances``: its accepted instances after the
-    joint assignment and the physical checks, each ``{episode, ...}``; ``leak_ok``: every instance's caption passed the guarded leak check."""
+    """The checks a word fails (empty: enters the bank). ``result``: its ``spot`` result (its positive count picks the band);
+    ``instances``: its accepted instances after the joint assignment and the physical checks, each ``{episode, ...}``; ``leak_ok``: every
+    instance's caption passed the guarded leak check. A band without bounds fails both statistics."""
     fails = []
     if len(instances) < thresholds["min_instances"] or len({i["episode"] for i in instances}) < thresholds["min_episodes"]:
         fails.append("support")
-    c = result.get("consistency")
-    if c is None or c > thresholds["consistency_max"]:
+    band = (thresholds.get("bands") or {}).get(band_of(len(result.get("positives") or ())) or "", {})
+    c, a = result.get("consistency"), result.get("auc")
+    if c is None or "consistency_max" not in band or c > band["consistency_max"]:
         fails.append("consistency")
-    a = result.get("auc")
-    if a is None or a < thresholds["min_auc"]:
+    if a is None or "min_auc" not in band or a < band["min_auc"]:
         fails.append("specificity")
     if not leak_ok:
         fails.append("caption_leak")
@@ -680,18 +748,22 @@ def exemplar_window(lo: int, hi: int, frames: int, pad: float = EXEMPLAR_PAD, fp
 
 
 def core_fraction(lo: int, hi: int, first: int, last: int) -> tuple[float, float]:
-    """The core's (start, end) fraction of the exemplar clip ``[first, last]`` such that ``compositional.fraction_window`` at margin 0 gives
-    exactly the frames ``lo..hi`` (its lo is ceil(start x T), its hi floor(end x T)); the composition's core margin then widens it."""
+    """The core's (start, end) fraction of the exemplar clip ``[first, last]``, half a frame inside each core frame boundary:
+    ``compositional.fraction_window`` (lo = ceil(start x T - margin), hi = floor(end x T + margin), in frames) then gives exactly
+    ``lo..hi`` at margin 0 whatever the float rounding (the first version put the fractions on the frame boundaries, and floor or ceil of
+    a product like 0.4166666 x 24 fell one frame off on 23,057 of 35,986 spans: review)."""
     T = last - first + 1
-    return round((lo - first) / T, 9), round((hi - first) / T, 9)
+    return (lo - first - .5) / T if lo > first else 0., (hi - first + .5) / T
 
 
 ENTRY_KEYS = ("entry", "lemma", "state_key", "state_sha256", "seconds", "fraction", "core_seconds", "instances", "bank_version", "via")
 
 
 def bank_entry(lemma: str, exemplars: Sequence[Mapping]) -> dict:
-    """One entry in the word-cache state format: ``state_key``/``state_sha256`` and ``seconds`` of draw 0's exemplar (the medoid), its core
-    ``fraction``, the median spotted core seconds, and every ranked exemplar (``instances``: draw k uses instance k mod n)."""
+    """One entry in the word-cache state format: ``state_key``/``state_sha256`` and core ``fraction`` of draw 0's exemplar (the medoid);
+    ``seconds``, the entry's typical seconds for the plan and timing, from the **median spotted core** (as designed; review N10) plus the
+    exemplar pad on each side; ``core_seconds`` that median; and every ranked exemplar (``instances``, each with its own seconds and
+    fraction, which cut its own clip: draw k uses instance k mod n)."""
     if not exemplars:
         raise ValueError("an entry needs at least one exemplar")
     for e in exemplars:
@@ -699,9 +771,9 @@ def bank_entry(lemma: str, exemplars: Sequence[Mapping]) -> dict:
             if k not in e:
                 raise ValueError(f"an exemplar lacks {k}")
     first = exemplars[0]
+    core = float(np.median([e["core_seconds"] for e in exemplars]))
     return dict(entry=entry_of(lemma), lemma=lemma, state_key=first["state_key"], state_sha256=first["state_sha256"],
-                seconds=float(first["seconds"]), fraction=list(first["fraction"]),
-                core_seconds=round(float(np.median([e["core_seconds"] for e in exemplars])), 4),
+                seconds=round(core + 2 * EXEMPLAR_PAD, 6), fraction=list(first["fraction"]), core_seconds=round(core, 4),
                 instances=[{k: e[k] for k in ("state_key", "state_sha256", "seconds", "fraction", "core_seconds")} for e in exemplars],
                 bank_version=BANK_VERSION, via=VIA)
 
@@ -744,7 +816,7 @@ def bank_sha256(index: Mapping) -> str:
 
 __all__ = ["FPS", "CORE_SECONDS", "HOP", "MAX_POSITIVES", "MIN_EPISODES", "NEGATIVES", "REFINE", "PREFIX", "VIA", "BANK_VERSION",
            "GROUPS", "INSTRUMENT_RUNS", "lemma", "never_bankable", "caption_lemmas", "bankable", "at_rate", "dominant_side", "frame_features", "episode_stats", "normalise", "frame_costs",
-           "window_grid", "window_dtw_multi", "window_dtw", "match", "widen", "segment_distance", "pick_positives", "pick_negatives", "SpotParams",
+           "window_grid", "window_dtw_multi", "window_dtw", "match", "recut", "split_half", "FEATURE_SETS", "FEATURE_SET", "segment_distance", "pick_positives", "pick_negatives", "SpotParams",
            "window_scores", "medoid", "auc", "spot", "Span", "assign_joint", "check_disjoint", "tier_b_value", "Physical", "PHYSICAL",
-           "finger_flexion", "physical_flags", "physical_check", "GATE", "fit_thresholds", "thresholds_sha256", "gate_word", "entry_of",
+           "finger_flexion", "physical_flags", "physical_check", "GATE", "BANDS", "NULL_PER_BAND", "band_of", "fit_thresholds", "thresholds_sha256", "gate_word", "entry_of",
            "exemplar_window", "core_fraction", "bank_entry", "validate_entry", "draw_instance", "fill_table", "bank_sha256"]

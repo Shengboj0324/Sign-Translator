@@ -330,7 +330,7 @@ _STORE: dict = {}
 def _pool_worker(args) -> dict:
     episode, plan_sha, models_dir, store_spec, max_items = args
     if "s" not in _STORE:
-        from train_text_to_motion import make_store
+        from signtranslator.data.dm_bank_source import make_store
         _STORE["s"] = S.BankStore(make_store(store_spec))
         _STORE["plan"] = load_plan(_STORE["s"], plan_sha)
     t = time.monotonic()
@@ -372,7 +372,7 @@ def summarise(reports: list[dict]) -> dict:
 # ---- commands ------------------------------------------------------------------------------------------------------------------------
 
 def open_store(spec: str) -> S.BankStore:
-    from train_text_to_motion import make_store
+    from signtranslator.data.dm_bank_source import make_store
     return S.BankStore(make_store(spec))
 
 

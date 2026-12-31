@@ -37,6 +37,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 
 from signtranslator.data import dailymoth as D  # noqa: E402
+from signtranslator.data.dm_bank_source import make_store  # noqa: E402
 from signtranslator.generation import dm_bank as B  # noqa: E402
 
 ASLLRP_MANIFEST = ("acquisition/2026-10-17-v1/derived/asllrp-dai2-v1/gloss-manifest-v1/manifest.json",
@@ -61,6 +62,7 @@ def utterances(manifest: dict, csv_raw: bytes) -> list[dict]:
     """Train and val utterances with their lexical glosses' truth spans (seconds from the utterance's first frame). Ben never read."""
     from build_asllrp_gloss_manifest import PARTITION, signer as signer_of
     recs = []
+    READ_SIGNERS = frozenset(w for w, part in PARTITION.items() if part in READ_PARTITIONS) - set(NEVER_SIGNERS)
     for r in manifest["records"]:
         if r.get("partition") not in READ_PARTITIONS:
             continue
@@ -79,6 +81,9 @@ def utterances(manifest: dict, csv_raw: bytes) -> list[dict]:
     wanted = {Path(r["source"]["utterance_video"]).stem for r, _ in recs}
     start = {}
     for row in csv.DictReader(io.StringIO(csv_raw.decode("utf-8-sig"))):
+        who = signer_of(row.get("Source collection") or "")
+        if who not in READ_SIGNERS:                          # review N7: the test signer's (and any unknown signer's) rows are skipped
+            continue                                         # at parse time, before any field of theirs is read
         stem = Path(row["Utterance video filename"]).stem
         if stem in wanted:                                   # only the read utterances' rows are looked at
             start.setdefault(stem, int(row["Start frame of the containing utterance"]))
@@ -140,7 +145,7 @@ def _spot(gloss: str) -> dict:
     idx = {u["name"]: i for i, u in enumerate(utts)}
     P, N = [idx[u["name"]] for u in pos], [idx[u["name"]] for u in neg]
     t = time.monotonic()
-    r = B.spot(feats, P, N)
+    r = B.spot(feats, P, N, key=gloss)
     if r is None:
         return dict(gloss=gloss, status="unscored")
     acc, best = [], []
@@ -168,7 +173,7 @@ def _spot(gloss: str) -> dict:
                 seconds=round(time.monotonic() - t, 1))
 
 
-def load_features(store, utts: list[dict], cache: Path) -> list[np.ndarray]:
+def load_features(store, utts: list[dict], cache: Path, feature_set: str = B.FEATURE_SET) -> list[np.ndarray]:
     """Each utterance's normalised 24 fps features: dominant side and statistics per collection."""
     from signtranslator.pose.multichannel import MultichannelMotion
     cache.mkdir(parents=True, exist_ok=True)
@@ -188,7 +193,7 @@ def load_features(store, utts: list[dict], cache: Path) -> list[np.ndarray]:
     for ep, ks in by_ep.items():
         votes = collections.Counter(B.dominant_side(states[k]) for k in ks)
         dom = "Left" if votes["Left"] > votes["Right"] else "Right"
-        raw = {k: B.frame_features(states[k], dom) for k in ks}
+        raw = {k: B.frame_features(states[k], dom, feature_set) for k in ks}
         stats = B.episode_stats(raw.values())
         for k in ks:
             feats[k] = B.normalise(raw[k], stats)
@@ -204,8 +209,8 @@ def main(argv=None) -> int:
     p.add_argument("--workers", type=int, default=4)
     p.add_argument("--cache-dir", required=True)
     p.add_argument("--output-file", default=None)
+    p.add_argument("--feature-set", default=B.FEATURE_SET, choices=sorted(B.FEATURE_SETS))
     a = p.parse_args(argv)
-    from train_text_to_motion import make_store
     store = make_store(a.store)
     manifest = json.loads(pinned(store, *ASLLRP_MANIFEST))
     utts = utterances(manifest, pinned(store, *ASLLRP_CSV))
@@ -213,7 +218,7 @@ def main(argv=None) -> int:
     need = {u["name"] for u in utts if u["lemmas"] & set(glosses)}
     # negatives come from the whole pool: keep every read utterance (train and val signers)
     t0 = time.monotonic()
-    feats = load_features(store, utts, Path(a.cache_dir))
+    feats = load_features(store, utts, Path(a.cache_dir), a.feature_set)
     print(f"features: {len(utts)} utterances ({len(need)} hold a chosen gloss), {time.monotonic() - t0:.0f} s", flush=True)
     _SH.update(utts=utts, feats=feats)
     ctx = multiprocessing.get_context("fork")
@@ -233,7 +238,7 @@ def main(argv=None) -> int:
                    auc=dict(median=round(float(np.median(aucs)), 4) if aucs else None,
                             pass_rate_0_8=round(float(np.mean([x >= .8 for x in aucs])), 4) if aucs else None),
                    core_seconds_median=round(float(np.median([r["core_seconds"] for r in ok if r["core_seconds"]])), 3) if ok else None,
-                   params=B.SpotParams().to_dict(), inputs=dict(manifest=ASLLRP_MANIFEST[1], csv=ASLLRP_CSV[1]),
+                   params=B.SpotParams().to_dict(), feature_set=a.feature_set, inputs=dict(manifest=ASLLRP_MANIFEST[1], csv=ASLLRP_CSV[1]),
                    per_gloss=[{k: r[k] for k in ("gloss", "positives", "negatives", "auc", "consistency", "accepted", "best", "chance", "core_seconds", "seconds")}
                               for r in ok])
     print(json.dumps({k: summary[k] for k in ("utterances", "glosses", "spotted", "accepted", "best_match", "chance_same_spans", "auc",

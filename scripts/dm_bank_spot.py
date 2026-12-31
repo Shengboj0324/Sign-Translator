@@ -15,8 +15,9 @@ Subcommands:
   (``dm_bank_source.bank_split``, pinned ``BANK_DEV_WEEKS_SHA256``) and, per split, the lemmas in at least ``K`` captions of that split.
   ``lemmas.json``.
 - ``spot --split S --shard k --shards N``: every lemma of split S in the shard (lemma k belongs to shard k mod N): positives and negatives
-  of that split only (``pick_positives``, ``pick_negatives``), ``dm_bank.spot``. On bank-dev ``--null M`` adds M null pseudo-lemmas
-  (positives: random clips of at least 3 episodes; the threshold fit's null). ``spot-<S>/<k>-of-<N>.jsonl``.
+  of that split only (``pick_positives``, ``pick_negatives``), ``dm_bank.spot`` (prototype from a selection half, AUC and consistency
+  from the held-out half). Guest and interview clips are left out (``OTHER_PERSON_MAX``). On bank-dev ``--null M`` adds M null
+  pseudo-lemmas **per positive-count band**, size-matched to the band's real lemmas (``null_sets``; the threshold fit's null). ``spot-<S>/<k>-of-<N>.jsonl``.
 - ``assign --split bank-train [--tier-a FILE]``: per clip, every lemma's accepted instance (Tier B) and Tier A's spans, assigned jointly
   (``dm_bank.assign_joint``). ``assign-bank-train.jsonl``.
 
@@ -24,7 +25,7 @@ Everything is write-once under ``BANK_PREFIX/s2/``; a finished shard is skipped.
 
     python scripts/dm_bank_spot.py features --store r2 --shard 0 --shards 1 --workers 28
     python scripts/dm_bank_spot.py lemmas --store r2
-    python scripts/dm_bank_spot.py spot --store r2 --split bank-dev --null 200 --shard 0 --shards 1 --workers 28
+    python scripts/dm_bank_spot.py spot --store r2 --split bank-dev --null 40 --shard 0 --shards 1 --workers 28
     python scripts/dm_bank_spot.py spot --store r2 --split bank-train --shard 0 --shards 2 --workers 28
     python scripts/dm_bank_spot.py assign --store r2 --split bank-train [--tier-a tier_a.jsonl]
 """
@@ -111,7 +112,8 @@ def episode_features(items: list[dict], loaders, dominant: str) -> tuple[bytes, 
         phys["finger_speed"].append(p.finger_speed); phys["index_extended"].append(p.index_extended)
         feats.append(x)
         index.append(dict(item=it["item"], clip=it["clip"], kind=it["kind"], frames=int(len(x)), offset=offset,
-                          state_key=it["state_key"], state_sha256=it["state_sha256"]))
+                          state_key=it["state_key"], state_sha256=it["state_sha256"],
+                          other_person=(it.get("tracking") or {}).get("other_person")))
         offset += len(x)
     arrays = dict(features=np.concatenate(feats).astype(np.float16) if feats else np.zeros((0, 1), np.float16))
     for k in PHYS_BOOL:
@@ -195,33 +197,65 @@ def lemma_plan(rows: list[S.ClipRow], lexicon: dict, *, pinned: str | None = S.B
 _SHARED: dict = {}
 
 
+#: review N10: a clip whose frames show a second person (at least half the signer's size, S1's ``other_person``) on more than this share is
+#: a guest or interview shot and is left out of positives and negatives alike
+OTHER_PERSON_MAX = .1
+
+
 def load_split(store, lemmas: dict, split: str) -> dict:
     """Every clip of ``split`` with features: {feats: [(T, D) float16], clips: [{name, item, episode, lemmas, frames}]}. Refuses any clip of
-    another split (and so every evaluation episode, which is in none)."""
+    another split (and so every evaluation episode, which is in none); leaves out guest and interview clips (``OTHER_PERSON_MAX``)."""
     eps = sorted({c["episode"] for c in lemmas["clips"].values() if c["split"] == split})
     weeks = S.bank_dev_weeks({c["episode"] for c in lemmas["clips"].values()}, pinned=lemmas["weeks_sha256"])
     S.assert_split(eps, split, weeks)
-    feats, clips = [], []
+    feats, clips, guests = [], [], 0
     for ep in eps:
         arrays, index = load_episode(store, ep)
+        if index.get("episode", ep) != ep:
+            raise SystemExit(f"{ep}: its features index names another episode")
         for it in index["items"]:
             stem = it["clip"].rsplit(".", 1)[0]
             meta = lemmas["clips"].get(stem)
-            if meta is None or meta["split"] != split:
+            if meta is None or meta["split"] != split or meta["episode"] != ep:
                 raise SystemExit(f"{it['item']}: not a clip of {split}")
+            if (it.get("other_person") or 0.) > OTHER_PERSON_MAX:
+                guests += 1
+                continue
             feats.append(arrays["features"][it["offset"]:it["offset"] + it["frames"]])
             clips.append(dict(name=stem, item=it["item"], episode=ep, lemmas=frozenset(meta["lemmas"]), frames=it["frames"]))
-    return dict(feats=feats, clips=clips, episodes=eps)
+    S.assert_split(sorted({c["episode"] for c in clips}), split, weeks)
+    return dict(feats=feats, clips=clips, episodes=eps, guests_left_out=guests)
 
 
-def null_sets(clips: list[dict], n: int, *, size: int = B.MAX_POSITIVES, salt: str = "dm-news-bank-v1|null") -> list[dict]:
-    """``n`` null pseudo-lemmas: ``size`` random clips each (keyed hash), from at least 3 episodes; marked by a lemma no caption holds."""
-    out = []
-    for k in range(n):
-        order = sorted(range(len(clips)), key=lambda i: hashlib.sha256(f"{salt}|{k}|{clips[i]['name']}".encode()).hexdigest())
-        pick = order[:size]
-        if len({clips[i]["episode"] for i in pick}) >= B.MIN_EPISODES:
-            out.append(dict(lemma=f"null:{k}", positives=pick))
+def null_sets(clips: list[dict], sizes: dict, per_band: int, *, salt: str = "dm-news-bank-v1|null") -> list[dict]:
+    """Size-matched null pseudo-lemmas (review B1): for each positive-count band holding real lemmas, ``per_band`` sets of random clips
+    (keyed hash) whose sizes cycle through that band's real positive counts (``sizes``: {band: [counts]}), each from at least 3 episodes.
+    Their positives share no word by construction; they set the per-band bounds."""
+    out, k = [], 0
+    for band in sorted(sizes):
+        counts = sorted(sizes[band])
+        if not counts:
+            continue
+        made = 0
+        while made < per_band and k < 100 * per_band * max(len(sizes), 1):
+            size = counts[made % len(counts)]
+            order = sorted(range(len(clips)), key=lambda i: hashlib.sha256(f"{salt}|{k}|{clips[i]['name']}".encode()).hexdigest())
+            pick = order[:size]
+            k += 1
+            if len({clips[i]["episode"] for i in pick}) >= B.MIN_EPISODES:
+                out.append(dict(lemma=f"null:{band}:{made}", positives=pick))
+                made += 1
+    return out
+
+
+def real_sizes(clips: list[dict], words) -> dict:
+    """{band: [positive counts]} of the real lemmas (``pick_positives``) of a split."""
+    out: dict = {}
+    for w in words:
+        n = len(B.pick_positives(clips, w))
+        band = B.band_of(n)
+        if band:
+            out.setdefault(band, []).append(n)
     return out
 
 
@@ -247,14 +281,15 @@ def spot_one(task) -> dict:
     P = [name_to[c["name"]] for c in pos]
     N = [name_to[c["name"]] for c in neg]
     t = time.monotonic()
-    r = B.spot(_F32(feats), P, N, _SHARED["params"])
+    r = B.spot(_F32(feats), P, N, _SHARED["params"], key=lemma)
     if r is None:
         return dict(lemma=lemma, status="unscored")
     def ref(i):
         return dict(clip=clips[i]["name"], item=clips[i]["item"], episode=clips[i]["episode"])
     return dict(lemma=lemma, status="spotted", null=given is not None, seconds=round(time.monotonic() - t, 2),
                 prototype=dict(ref(r["prototype"]["clip"]), lo=r["prototype"]["lo"], hi=r["prototype"]["hi"]),
-                auc=r["auc"], consistency=r["consistency"], threshold=r["threshold"],
+                auc=r["auc"], consistency=r["consistency"], consistency_raw=r["consistency_raw"], threshold=r["threshold"],
+                positives=[clips[i]["name"] for i in P], held_out=[clips[i]["name"] for i in r["held_out"]["positives"]],
                 matches=[dict(ref(i), distance=d, lo=lo, hi=hi, positive=i in set(P), accepted=i in set(r["accepted"]))
                          for i, (d, lo, hi) in sorted(r["matches"].items())])
 
@@ -289,7 +324,9 @@ def spot_shard(store, lemmas: dict, split: str, shard: int, shards: int, *, work
     data = load_split(store, lemmas, split)
     words = sorted(lemmas["bankable"][split])
     tasks = [(w, None) for k, w in enumerate(words) if k % shards == shard]
-    tasks += [(n["lemma"], n["positives"]) for k, n in enumerate(null_sets(data["clips"], null)) if k % shards == shard]
+    if null:
+        nulls = null_sets(data["clips"], real_sizes(data["clips"], words), null)
+        tasks += [(n["lemma"], n["positives"]) for k, n in enumerate(nulls) if k % shards == shard]
     if smoke:
         tasks = tasks[:smoke] + [t for t in tasks if t[1] is not None][:max(1, smoke // 4)] if null else tasks[:smoke]
     params = B.SpotParams()
@@ -339,7 +376,7 @@ def read_tier_a(path: str | None) -> dict:
     return out
 
 
-def assign_clips(results: list[dict], tier_a: dict) -> tuple[list[dict], dict]:
+def assign_clips(results: list[dict], tier_a: dict, *, weeks: frozenset | None = None) -> tuple[list[dict], dict]:
     """Per clip, the accepted Tier B instances of every (real) lemma and Tier A's spans, assigned jointly. Returns the chosen instances
     ({lemma, tier, clip, item, episode, lo, hi, distance}) and counts."""
     by_clip: dict = collections.defaultdict(list)
@@ -362,6 +399,8 @@ def assign_clips(results: list[dict], tier_a: dict) -> tuple[list[dict], dict]:
             out.append(dict(lemma=s.word, tier=s.tier, clip=clip, lo=s.lo, hi=s.hi, value=s.value,
                             item=m["item"] if m else None, episode=m["episode"] if m else D.episode_of(clip + ".mp4"),
                             distance=m["distance"] if m else None))
+    if weeks is not None:                                   # the bank is assigned on bank-train only (review N9)
+        S.assert_split(sorted({o["episode"] for o in out}), "bank-train", weeks)
     counts["instances"] = len(out)
     counts["tier_a"] = sum(o["tier"] == "A" for o in out)
     return out, dict(counts)
@@ -370,7 +409,7 @@ def assign_clips(results: list[dict], tier_a: dict) -> tuple[list[dict], dict]:
 # ---- commands ------------------------------------------------------------------------------------------------------------------------
 
 def open_store(spec: str) -> S.BankStore:
-    from train_text_to_motion import make_store
+    from signtranslator.data.dm_bank_source import make_store
     return S.BankStore(make_store(spec))
 
 
@@ -446,7 +485,9 @@ def assign_main(a) -> int:
         if not store.exists(sk):
             raise SystemExit(f"spot shard {k} of {a.shards} missing")
         results += [json.loads(x) for x in store.get(sk).decode().splitlines() if x.strip()]
-    out, counts = assign_clips(results, read_tier_a(a.tier_a))
+    lem = load_lemmas(store, a.lemmas_sha256)
+    weeks = S.bank_dev_weeks({c["episode"] for c in lem["clips"].values()}, pinned=lem["weeks_sha256"])
+    out, counts = assign_clips(results, read_tier_a(a.tier_a), weeks=weeks)
     store.put(key, "".join(json.dumps(o, sort_keys=True) + "\n" for o in out).encode())
     print(f"S2B-ASSIGN-DONE {json.dumps(counts)}", flush=True)
     return 0
@@ -468,6 +509,7 @@ def main(argv=None) -> int:
     asg = sub.add_parser("assign")
     asg.add_argument("--store", default="r2"); asg.add_argument("--split", default="bank-train"); asg.add_argument("--shards", type=int, default=1)
     asg.add_argument("--tier-a", default=None)
+    asg.add_argument("--lemmas-sha256", required=True)
     a = p.parse_args(argv)
     return dict(features=features_main, lemmas=lemmas_main, spot=spot_main, assign=assign_main)[a.command](a)
 
