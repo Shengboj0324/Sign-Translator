@@ -257,7 +257,7 @@ TIERB_KEY = f"{S.BANK_PREFIX}/{STAGE}/tierb-decision.json"
 #: SHA-256 of reports/dm_bank_tierb_rule.md AS DECLARED. Set in the declaring commit, together with the rule file's Declared line:
 #: stamp the line, compute `shasum -a 256 reports/dm_bank_tierb_rule.md`, write it here, commit both. "PENDING" refuses every S2b spot
 #: and every decision.
-TIERB_RULE_SHA256 = "PENDING"
+TIERB_RULE_SHA256 = "1231d0f2348ed6321dcf14b026cbd2d641b6f9064ffae335a6567d6216e2949c"
 TIERB_RULE_FILE = ROOT / "reports" / "dm_bank_tierb_rule.md"
 
 

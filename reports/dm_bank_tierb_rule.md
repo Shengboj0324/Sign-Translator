@@ -1,8 +1,6 @@
 # DailyMoth news word bank: Tier B keep/drop rule (bank-dev only)
 
-Declared: PENDING. The declaring commit replaces this line with `Declared YYYY-MM-DD HH:MM UTC` (clock read with `date -u`) and, in the
-same commit, sets `TIERB_RULE_SHA256` in `scripts/dm_bank_build.py` to this file's SHA-256 as declared. Until both are set, no S2b spotting
-runs (`dm_bank_spot.py spot` refuses) and no decision is taken (`decide-tierb` refuses); afterwards both refuse any other bytes of this file.
+Declared 2026-12-31 13:00 UTC
 
 ## 1. What this rule decides
 

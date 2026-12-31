@@ -58,7 +58,7 @@ DURATIONS_FILE = ROOT / "reports" / "word_bank_asllrp_durations_v1.json"
 #: the amendment to word bank v1's gate rule naming Tier A's detector changes (reports/dm_tier_a_gate_amendment.md). Its SHA-256 AS DECLARED
 #: is set here in the declaring commit, together with the file's Declared line; "PENDING" refuses the validation (its smoke excepted).
 AMENDMENT_FILE = ROOT / "reports" / "dm_tier_a_gate_amendment.md"
-AMENDMENT_SHA256 = "PENDING"
+AMENDMENT_SHA256 = "4348aa22ee8f86a9edac5963e8b6902573b6c08bffa54833a5050ca321441369"
 READ_PARTITIONS = ("train", "val")
 NEVER_SIGNERS = ("Ben",)
 #: the smoke's floor: items per second over the smoke's wall clock (v1 read ~30k clips/h on one L40S; this grid has ~2.8x the windows)

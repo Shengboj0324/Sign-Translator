@@ -1,8 +1,6 @@
 # Word bank gate rule: amendment for Tier A of the DailyMoth news word bank
 
-Declared: PENDING. The declaring commit replaces this line with `Declared YYYY-MM-DD HH:MM UTC` (clock read with `date -u`) and, in the
-same commit, sets `AMENDMENT_SHA256` in `scripts/dm_tier_a.py` to this file's SHA-256 as declared. Until both are set,
-`dm_tier_a.py validate` refuses (its `--smoke` excepted, which writes nothing).
+Declared 2026-12-31 13:00 UTC
 
 ## 1. What is amended
 
