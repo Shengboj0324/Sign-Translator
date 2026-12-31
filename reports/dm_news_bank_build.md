@@ -116,7 +116,8 @@ lemma plan's default pin, exemplars outside the bank prefix refused, the v7 swit
 (`train_text_to_motion` never loaded).
 
 Full suite under `-W error` (before phase 1): 11,040 passed, 6 skipped, 3 xfailed, 1 failed (the static DailyMoth guard, fixed in
-d122877). Phase-2 results: see the coordinator report.
+d122877). After phase 2 (759c560): **11,066 passed, 6 skipped, 3 xfailed, 0 failed**. The throughput fix (3652247) touched only the bank's
+scripts, launchers and tests; those test files were rerun under `-W error` and pass.
 
 ## 5. Open risks
 
