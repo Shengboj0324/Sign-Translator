@@ -1,0 +1,65 @@
+{
+ "kind": "dm-news-bank-s1-smoke",
+ "n": 20,
+ "episodes": 4,
+ "raw": {
+  "items": 20,
+  "converted": 20,
+  "refused": 0,
+  "raw": 20,
+  "clip_fallback": 0,
+  "hours": 0.03,
+  "hand_any": 0.96,
+  "hand": {
+   "Left": 0.8915,
+   "Right": 0.9437
+  },
+  "both_hands": 0.8585,
+  "forearm": {
+   "Left": 0.9873,
+   "Right": 0.929
+  },
+  "elbow_in_image": {
+   "Left": 1.0,
+   "Right": 1.0
+  },
+  "face": 0.9919,
+  "dominant": {
+   "Left": 9,
+   "Right": 11
+  },
+  "other_person": 0.0
+ },
+ "clip": {
+  "items": 20,
+  "converted": 20,
+  "refused": 0,
+  "raw": 0,
+  "clip_fallback": 20,
+  "hours": 0.03,
+  "hand_any": 0.9811,
+  "hand": {
+   "Left": 0.9077,
+   "Right": 0.9507
+  },
+  "both_hands": 0.8651,
+  "forearm": {
+   "Left": 0.9424,
+   "Right": 0.8302
+  },
+  "elbow_in_image": {
+   "Left": 1.0,
+   "Right": 1.0
+  },
+  "face": 0.9971,
+  "dominant": {
+   "Left": 6,
+   "Right": 14
+  },
+  "other_person": 0.0
+ },
+ "frames": {
+  "raw": 3732,
+  "clip": 3790
+ }
+}
