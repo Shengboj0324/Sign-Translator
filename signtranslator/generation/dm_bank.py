@@ -52,6 +52,8 @@ CORE_SECONDS = (.3, .4, .5, .7, 1.)        # review B2: the core floor is 0.3 s 
 HOP = 2
 MAX_POSITIVES = 40
 MIN_EPISODES = 3
+#: re-review B1: at least 6 positives (so the held-out half has at least 3)
+MIN_POSITIVES = 6
 NEGATIVES = 40
 REFINE = 2
 EXACT_WORDS = 12
@@ -322,11 +324,13 @@ def _rank(salt: str, name: str) -> str:
 
 
 def pick_positives(clips: Sequence[Mapping], lemma: str, *, salt: str = BANK_VERSION, limit: int = MAX_POSITIVES,
-                   min_episodes: int = MIN_EPISODES) -> list[Mapping]:
+                   min_episodes: int = MIN_EPISODES, min_positives: int = MIN_POSITIVES) -> list[Mapping]:
     """Up to ``limit`` clips whose lemma set holds ``lemma``, spread over episodes (round robin over episodes in keyed-hash order, each
     episode's clips in keyed-hash order); [] when they come from fewer than ``min_episodes`` episodes. ``clips``: {name, episode, lemmas,
-    frames}."""
+    frames}. [] also below ``min_positives`` positives."""
     pos = [c for c in clips if lemma in c["lemmas"]]
+    if len(pos) < min_positives:
+        return []
     by_ep: dict[str, list] = {}
     for c in sorted(pos, key=lambda c: _rank(f"{salt}|{lemma}", c["name"])):
         by_ep.setdefault(c["episode"], []).append(c)
@@ -373,6 +377,9 @@ class SpotParams:
     medoid_share: float = .5            # the better half of the candidates/matches choose the medoid
     accept_quantile: float = .05        # an instance's distance must be at most this quantile of the selection negatives' distances
     salt: str = BANK_VERSION            # the keyed split of positives and negatives into selection and held-out halves
+    extend_share: float = .9            # re-review B2: a best window grows while its relative margin stays >= this share of its best
+    extend_step: int = 2
+    max_seconds: float = 1.2
 
     def to_dict(self) -> dict:
         return dict(dataclasses.asdict(self), core_seconds=list(self.core_seconds))
@@ -385,10 +392,40 @@ def split_half(items: Sequence[int], key: str) -> tuple[list[int], list[int]]:
     return sorted(order[:k]), sorted(order[k:])
 
 
+def relative_margin(seg: np.ndarray, feats: Sequence[np.ndarray], others: Sequence[int], negatives: Sequence[int]) -> float:
+    """A segment's relative margin: (median best DTW distance to the negatives - the same to the other positives) / the negatives' median."""
+    dp = float(np.median([match(seg, feats[q])[0] for q in others]))
+    dn = float(np.median([match(seg, feats[q])[0] for q in negatives]))
+    return (dn - dp) / dn if math.isfinite(dn) and dn > 0 else -math.inf
+
+
+def extend(feats: Sequence[np.ndarray], clip: int, lo: int, hi: int, best: float, others: Sequence[int], negatives: Sequence[int],
+           params: SpotParams) -> tuple[int, int, float]:
+    """Grow a chosen window (re-review B2: long signs were cut to the best short window): try ``extend_step`` more frames on either side,
+    keep the better side while the relative margin stays >= ``extend_share`` of the best margin seen, up to ``max_seconds``."""
+    A = feats[clip]
+    top = best
+    limit = max(int(round(params.max_seconds * FPS)), hi - lo + 1)
+    while best > 0:
+        tries = []
+        for a, b in ((lo - params.extend_step, hi), (lo, hi + params.extend_step)):
+            a, b = max(a, 0), min(b, len(A) - 1)
+            if (a, b) != (lo, hi) and b - a + 1 <= limit:
+                tries.append((relative_margin(A[a:b + 1], feats, others, negatives), a, b))
+        if not tries:
+            break
+        m, a, b = max(tries)
+        if m < params.extend_share * top:
+            break
+        lo, hi, best = a, b, m
+        top = max(top, m)
+    return lo, hi, best
+
+
 def window_scores(feats: Sequence[np.ndarray], positives: Sequence[int], negatives: Sequence[int], params: SpotParams) -> list[dict]:
     """Per positive p: its best window ``{clip, lo, hi, score}``. Score (higher is better, comparable across window lengths: review B2)
     = (median over the negatives of the window's best DTW distance - the same median over the other positives) / the negatives' median:
-    the window's relative margin."""
+    the window's relative margin. The best window is then grown (``extend``)."""
     out = []
     for p in positives:
         A = feats[p]
@@ -411,6 +448,9 @@ def window_scores(feats: Sequence[np.ndarray], positives: Sequence[int], negativ
             k = int(np.argmax(score))
             if best is None or score[k] > best["score"]:
                 best = dict(clip=int(p), lo=int(st[k]), hi=int(st[k] + m - 1), score=float(score[k]))
+        if best is not None and params.extend_share < 1:
+            lo, hi, sc = extend(feats, best["clip"], best["lo"], best["hi"], best["score"], others, negatives, params)
+            best = dict(best, lo=lo, hi=hi, score=sc)
         out.append(best)
     return out
 
@@ -500,6 +540,7 @@ class Span:
     lo: int
     hi: int
     value: float                   # comparable within a tier only: Tier A's ranks first anyway
+    occurrence: int = 0            # Tier A repeats (dm_tier_a.repeats): 1, 2, ... for further spans of a placed word
 
     def __post_init__(self):
         if self.tier not in ("A", "B"):
@@ -552,12 +593,26 @@ def assign_joint(spans: Sequence[Span], *, exact_words: int = EXACT_WORDS) -> tu
 
 
 def check_disjoint(spans: Sequence[Span]) -> None:
+    """No two spans overlap, and each (word, occurrence) is placed once (a repeat carries its own occurrence index)."""
     s = sorted(spans, key=lambda x: (x.lo, x.hi))
-    if len({x.word for x in s}) != len(s):
+    if len({(x.word, x.occurrence) for x in s}) != len(s):
         raise AssertionError("a word placed twice in one clip")
     for a, b in zip(s, s[1:]):
         if b.lo <= a.hi:
             raise AssertionError(f"spans {a.word} ({a.lo}, {a.hi}) and {b.word} ({b.lo}, {b.hi}) overlap")
+
+
+def add_repeats(chosen: Sequence[Span], repeats: Sequence[Span]) -> list[Span]:
+    """``chosen`` plus the Tier A repeats (occurrence > 0) of words placed **by Tier A** in it that overlap nothing placed, in the given
+    order; time order."""
+    out = list(chosen)
+    placed_a = {s.word for s in chosen if s.tier == "A"}
+    for r in repeats:
+        if r.tier == "A" and r.occurrence > 0 and r.word in placed_a and all(r.hi < s.lo or r.lo > s.hi for s in out):
+            out.append(r)
+    out = sorted(out, key=lambda s: (s.lo, s.word))
+    check_disjoint(out)
+    return out
 
 
 def tier_b_value(distance: float, threshold: float) -> float:
@@ -666,8 +721,15 @@ def physical_check(phys: Physical, lo: int, hi: int, dominant: str, rules: Mappi
 GATE = dict(min_instances=5, min_episodes=3, min_auc=.8)
 #: positive-count bands (review B1): the null's AUC and consistency are fitted per band, since a held-out half of 3 positives scatters far
 #: more than one of 20
-BANDS = ((2, 9), (10, 19), (20, 39), (40, 40))
-NULL_PER_BAND = 20
+BANDS = ((6, 9), (10, 14), (15, 19), (20, 29), (30, 39), (40, 40))     # re-review B1: narrower at small sizes, >= 6 positives
+NULL_PER_BAND = 20                      # the fewest fit-half null sets a band needs for bounds
+NULLS_RUN_PER_BAND = 100                # null sets spotted per band: about half fit the bounds, the other half measures the null pass rate
+NULL_SPLIT_SALT = "dm-news-bank-v1|null-split"
+
+
+def null_half(name: str) -> str:
+    """``fit`` (half A: fits the bounds) or ``eval`` (half B: measures the null pass rate), by keyed hash of the null set's name."""
+    return "fit" if int(hashlib.sha256(f"{NULL_SPLIT_SALT}|{name}".encode()).hexdigest()[:8], 16) % 2 == 0 else "eval"
 
 
 def band_of(n_positives: int) -> str | None:
@@ -679,11 +741,12 @@ def band_of(n_positives: int) -> str | None:
 
 def fit_thresholds(real: Sequence[Mapping], null: Sequence[Mapping], *, episodes: Iterable[str], weeks: frozenset,
                    null_quantile: float = .05) -> dict:
-    """Per positive-count band (``BANDS``), from **bank-dev only** (review B1): the AUC floor = max(``GATE["min_auc"]``, the null's
-    1 - ``null_quantile`` quantile) and the consistency bound = the null's ``null_quantile`` quantile; the null pseudo-lemmas are size-matched
-    to the real bank-dev lemmas (same positive counts), and both statistics come from held-out halves (``spot``). A band with fewer than
-    ``NULL_PER_BAND`` null results gets no bounds (its words cannot pass). ``episodes``: every episode the results read; any episode that is
-    not bank-dev (an evaluation episode first of all) is refused. Returns the bounds and the distributions' summaries (no names)."""
+    """Per positive-count band (``BANDS``), from **bank-dev only**, on the **fit half (A)** of the size-matched null sets alone
+    (``null_half``; re-review B1): AUC floor = max(``GATE["min_auc"]``, the fit half's 1 - ``null_quantile`` quantile), consistency bound =
+    its ``null_quantile`` quantile; both statistics come from held-out halves of positives and negatives (``spot``). A band with fewer than
+    ``NULL_PER_BAND`` fit-half null sets with both statistics gets no bounds (its words cannot pass). The evaluation half (B) is never used
+    here: it measures the null pass rate in the Tier B rule. ``episodes``: every episode the results read; any episode that is not bank-dev
+    (an evaluation episode first of all) is refused. Returns the bounds and summaries (no names)."""
     from ..data import dm_bank_source as S
     eps = sorted(set(episodes))
     if not eps:
@@ -692,69 +755,93 @@ def fit_thresholds(real: Sequence[Mapping], null: Sequence[Mapping], *, episodes
         raise PermissionError("an evaluation episode, day or week reached the threshold fit")
     S.assert_split(eps, "bank-dev", weeks)
     q = lambda v: [round(float(x), 4) for x in np.quantile(v, [.05, .25, .5, .75, .95])] if v else None  # noqa: E731
+    stats = lambda r: r.get("consistency") is not None and r.get("auc") is not None                       # noqa: E731
     bands, any_band = {}, False
     for a, b in BANDS:
         name = f"{a}-{b}"
         inb = lambda r: r and a <= len(r.get("positives") or ()) <= b      # noqa: E731
-        nn = [r for r in null if inb(r) and r.get("consistency") is not None and r.get("auc") is not None]
-        rr = [r for r in real if inb(r) and r.get("consistency") is not None and r.get("auc") is not None]
-        real_all = [r for r in real if inb(r)]                              # a real lemma without both statistics fails
-        null_all = [r for r in null if inb(r)]
-        row = dict(null=len(nn), real=len(rr), real_all=len(real_all), null_all=len(null_all))
-        if len(nn) >= NULL_PER_BAND:
+        fit = [r for r in null if inb(r) and null_half(r["lemma"]) == "fit" and stats(r)]
+        ev = [r for r in null if inb(r) and null_half(r["lemma"]) == "eval"]
+        rr = [r for r in real if inb(r)]
+        row = dict(null_fit=len(fit), null_eval=len(ev), real=len(rr))
+        if len(fit) >= NULL_PER_BAND:
             any_band = True
-            amin = max(GATE["min_auc"], float(np.quantile([r["auc"] for r in nn], 1 - null_quantile)))
-            cmax = float(np.quantile([r["consistency"] for r in nn], null_quantile))
-            passes = lambda r: (r.get("auc") is not None and r.get("consistency") is not None   # noqa: E731
-                                and r["auc"] >= amin and r["consistency"] <= cmax)
-            row.update(min_auc=round(amin, 6), consistency_max=round(cmax, 6),
-                       null_auc=q([r["auc"] for r in nn]), null_consistency=q([r["consistency"] for r in nn]),
-                       real_auc=q([r["auc"] for r in rr]), real_consistency=q([r["consistency"] for r in rr]),
-                       real_passed=int(sum(passes(r) for r in real_all)), null_passed=int(sum(passes(r) for r in null_all)),
-                       real_pass=round(float(np.mean([passes(r) for r in real_all])), 4) if real_all else None,
-                       null_pass=round(float(np.mean([passes(r) for r in null_all])), 4) if null_all else None)
+            row.update(min_auc=round(max(GATE["min_auc"], float(np.quantile([r["auc"] for r in fit], 1 - null_quantile))), 6),
+                       consistency_max=round(float(np.quantile([r["consistency"] for r in fit], null_quantile)), 6),
+                       null_fit_auc=q([r["auc"] for r in fit]), null_fit_consistency=q([r["consistency"] for r in fit]),
+                       real_auc=q([r["auc"] for r in rr if stats(r)]), real_consistency=q([r["consistency"] for r in rr if stats(r)]))
         bands[name] = row
     if not any_band:
-        raise ValueError(f"no positive-count band has {NULL_PER_BAND} null results: the bounds cannot be set")
-    return dict(kind="dm-news-bank-thresholds", version=2, bands=bands, null_quantile=null_quantile, min_instances=GATE["min_instances"],
-                min_episodes=GATE["min_episodes"], physical=dict(PHYSICAL), feature_set=FEATURE_SET,
+        raise ValueError(f"no positive-count band has {NULL_PER_BAND} fit-half null results: the bounds cannot be set")
+    return dict(kind="dm-news-bank-thresholds", version=3, bands=bands, null_quantile=null_quantile, min_instances=GATE["min_instances"],
+                min_episodes=GATE["min_episodes"], physical=dict(PHYSICAL), feature_set=FEATURE_SET, null_split_salt=NULL_SPLIT_SALT,
                 episodes=len(eps), episodes_sha256=hashlib.sha256("\n".join(eps).encode()).hexdigest())
 
 
-#: the Tier B keep/drop rule (reports/dm_bank_tierb_rule.md): pooled over the bands with bounds (>= NULL_PER_BAND nulls), Tier B is kept
-#: only if the real pass rate exceeds TIERB_RATIO x the null pass rate AND the one-sided 97.5% Wilson lower bound of the real pass rate
-#: (over lemmas) exceeds the null pass rate
-TIERB_RATIO = 2.
-TIERB_Z = 1.959963984540054
+def passes_bounds(result: Mapping, thresholds: Mapping) -> bool:
+    """The band's AUC floor and consistency bound (a band without bounds, or missing statistics: no)."""
+    band = (thresholds.get("bands") or {}).get(band_of(len(result.get("positives") or ())) or "", {})
+    a, c = result.get("auc"), result.get("consistency")
+    return bool("min_auc" in band and a is not None and c is not None and a >= band["min_auc"] and c <= band["consistency_max"])
 
 
-def wilson_lower(k: int, n: int, z: float = TIERB_Z) -> float | None:
-    """The Wilson score interval's lower end for ``k`` of ``n`` (one-sided 97.5% at the default z); None without trials."""
+#: the Tier B keep/drop rule (reports/dm_bank_tierb_rule.md; the re-reviewer's version)
+TIERB_RULE = dict(min_real_passing=30, max_expected_false_share=.2, max_floor_share=.5, min_median_auc=.85, upper_confidence=.95)
+
+
+def clopper_pearson_upper(k: int, n: int, confidence: float = TIERB_RULE["upper_confidence"]) -> float | None:
+    """The one-sided Clopper-Pearson upper bound of a binomial rate: the p with P(X <= k; n, p) = 1 - confidence (1 when k = n);
+    None without trials."""
     if n <= 0:
         return None
-    p, d = k / n, 1 + z * z / n
-    return max(0., ((p + z * z / (2 * n)) - z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))) / d)
+    if k >= n:
+        return 1.
+    alpha = 1. - confidence
+
+    def cdf(p):
+        return sum(math.comb(n, i) * p ** i * (1 - p) ** (n - i) for i in range(k + 1))
+    lo, hi = k / n, 1.
+    for _ in range(100):
+        mid = (lo + hi) / 2
+        if cdf(mid) > alpha:
+            lo = mid
+        else:
+            hi = mid
+    return hi
 
 
-def tierb_decision(thresholds: Mapping) -> dict:
-    """Keep or drop Tier B under the declared rule, from ``fit_thresholds``' per-band counts (bank-dev only). Pooled over the bands that
-    have bounds: real pass rate = real lemmas passing / real lemmas; null pass rate likewise over the size-matched nulls. A band without
-    bounds contributes nothing; no band with bounds, or no real lemma in them, drops Tier B."""
-    bands = {k: v for k, v in (thresholds.get("bands") or {}).items() if "min_auc" in v}
-    kr = sum(int(v["real_passed"]) for v in bands.values())
-    nr = sum(int(v["real_all"]) for v in bands.values())
-    kn = sum(int(v["null_passed"]) for v in bands.values())
-    nn = sum(int(v["null_all"]) for v in bands.values())
-    p_real = kr / nr if nr else None
-    p_null = kn / nn if nn else None
-    lower = wilson_lower(kr, nr)
-    keep = bool(p_real is not None and p_null is not None and p_real > TIERB_RATIO * p_null and lower is not None and lower > p_null)
+def tierb_verdict(real: Sequence[Mapping], null_eval: Sequence[Mapping], *, floor_frames: int,
+                  rule: Mapping = TIERB_RULE) -> dict:
+    """Keep or drop Tier B (reports/dm_bank_tierb_rule.md). ``real``: the bank-dev words without a v3d label, each ``{band, passed, auc,
+    proto_frames}`` after the full per-word gate (band bounds, support, physical checks); ``null_eval``: the evaluation half (B) of the null
+    sets through the same gate. Per band b: N_b real words, p0_b = null-B pass rate, U_b its one-sided 95% Clopper-Pearson upper bound;
+    E0 = sum_b N_b U_b; R = real words passing. Keep only if R >= 30 AND E0 / R <= 0.2 AND at most half of the passing prototypes sit at
+    the core floor (``floor_frames``) AND the passing words' median held-out AUC >= 0.85. A band with real words but no null-B set counts
+    U_b = 1."""
+    bands = sorted({r["band"] for r in real if r.get("band")} | {r["band"] for r in null_eval if r.get("band")})
+    per, e0 = {}, 0.
+    for b in bands:
+        nb = sum(1 for r in real if r.get("band") == b)
+        k0 = sum(1 for r in null_eval if r.get("band") == b and r["passed"])
+        n0 = sum(1 for r in null_eval if r.get("band") == b)
+        u = clopper_pearson_upper(k0, n0)
+        u = 1. if u is None else u
+        e0 += nb * u
+        per[b] = dict(real=nb, real_passed=sum(1 for r in real if r.get("band") == b and r["passed"]), null_eval=n0, null_eval_passed=k0,
+                      p0=None if not n0 else round(k0 / n0, 6), u95=round(u, 6), expected_false=round(nb * u, 4))
+    passing = [r for r in real if r["passed"]]
+    R = len(passing)
+    floor_share = sum(1 for r in passing if int(r.get("proto_frames") or 0) <= floor_frames) / R if R else None
+    med_auc = float(np.median([r["auc"] for r in passing])) if R else None
+    checks = dict(real_passing=R >= rule["min_real_passing"],
+                  expected_false_share=bool(R) and e0 / R <= rule["max_expected_false_share"],
+                  floor_share=floor_share is not None and floor_share <= rule["max_floor_share"],
+                  median_auc=med_auc is not None and med_auc >= rule["min_median_auc"])
+    keep = all(checks.values())
     return dict(kind="dm-news-bank-tierb-decision", keep=keep, decision="keep Tier B" if keep else "drop Tier B: only Tier A feeds the bank",
-                bands_used=sorted(bands), real_passed=kr, real_lemmas=nr, null_passed=kn, null_sets=nn,
-                real_pass=None if p_real is None else round(p_real, 6), null_pass=None if p_null is None else round(p_null, 6),
-                real_pass_wilson_lower_97_5=None if lower is None else round(lower, 6), ratio_required=TIERB_RATIO,
-                per_band={k: {x: v.get(x) for x in ("real_all", "real_passed", "real_pass", "null_all", "null_passed", "null_pass", "min_auc",
-                                                    "consistency_max")} for k, v in sorted((thresholds.get("bands") or {}).items())})
+                R=R, E0=round(e0, 4), E0_over_R=None if not R else round(e0 / R, 6), floor_share=None if floor_share is None else round(floor_share, 6),
+                median_auc_passing=None if med_auc is None else round(med_auc, 6), checks=checks, rule=dict(rule), per_band=per,
+                real_words=len(real), null_eval_sets=len(null_eval))
 
 
 def thresholds_sha256(th: Mapping) -> str:
@@ -863,6 +950,6 @@ def bank_sha256(index: Mapping) -> str:
 __all__ = ["FPS", "CORE_SECONDS", "HOP", "MAX_POSITIVES", "MIN_EPISODES", "NEGATIVES", "REFINE", "PREFIX", "VIA", "BANK_VERSION",
            "GROUPS", "INSTRUMENT_RUNS", "lemma", "never_bankable", "caption_lemmas", "bankable", "at_rate", "dominant_side", "frame_features", "episode_stats", "normalise", "frame_costs",
            "window_grid", "window_dtw_multi", "window_dtw", "match", "recut", "split_half", "FEATURE_SETS", "FEATURE_SET", "segment_distance", "pick_positives", "pick_negatives", "SpotParams",
-           "window_scores", "medoid", "auc", "spot", "Span", "assign_joint", "check_disjoint", "tier_b_value", "Physical", "PHYSICAL",
-           "finger_flexion", "physical_flags", "physical_check", "GATE", "BANDS", "NULL_PER_BAND", "band_of", "fit_thresholds", "TIERB_RATIO", "wilson_lower", "tierb_decision", "thresholds_sha256", "gate_word", "entry_of",
+           "relative_margin", "extend", "window_scores", "medoid", "auc", "spot", "Span", "assign_joint", "add_repeats", "check_disjoint", "tier_b_value", "Physical", "PHYSICAL",
+           "finger_flexion", "physical_flags", "physical_check", "GATE", "BANDS", "NULL_PER_BAND", "band_of", "fit_thresholds", "passes_bounds", "TIERB_RULE", "clopper_pearson_upper", "tierb_verdict", "null_half", "MIN_POSITIVES", "thresholds_sha256", "gate_word", "entry_of",
            "exemplar_window", "core_fraction", "bank_entry", "validate_entry", "draw_instance", "fill_table", "bank_sha256"]

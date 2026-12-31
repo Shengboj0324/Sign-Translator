@@ -257,21 +257,86 @@ TIERB_KEY = f"{S.BANK_PREFIX}/{STAGE}/tierb-decision.json"
 
 def tierb_table(dec: dict) -> str:
     """The per-band table the rule reports (counts and rates only)."""
-    lines = ["band | real lemmas | real passed | real pass | null sets | null passed | null pass | AUC floor | consistency bound"]
+    lines = ["band | real words | real passing | null-B sets | null-B passing | p0 | U95 (Clopper-Pearson) | N x U95"]
     for band, v in dec["per_band"].items():
-        lines.append(" | ".join(str(x) for x in (band, v["real_all"], v["real_passed"], v["real_pass"], v["null_all"], v["null_passed"],
-                                                 v["null_pass"], v["min_auc"], v["consistency_max"])))
-    lines.append(f"pooled over {dec['bands_used']}: real {dec['real_passed']}/{dec['real_lemmas']} = {dec['real_pass']} "
-                 f"(Wilson 97.5% lower {dec['real_pass_wilson_lower_97_5']}), null {dec['null_passed']}/{dec['null_sets']} = "
-                 f"{dec['null_pass']}: {dec['decision']}")
+        lines.append(" | ".join(str(x) for x in (band, v["real"], v["real_passed"], v["null_eval"], v["null_eval_passed"], v["p0"], v["u95"],
+                                                 v["expected_false"])))
+    lines.append(f"R = {dec['R']}, E0 = {dec['E0']}, E0/R = {dec['E0_over_R']}, floor share {dec['floor_share']}, median AUC of passing "
+                 f"{dec['median_auc_passing']}; checks {dec['checks']}: {dec['decision']}")
     return "\n".join(lines)
 
 
+def word_gate(r: dict, thresholds: dict, flags_of) -> dict:
+    """One spot result (real word or null set) through the full per-word gate on its own accepted positives: physical checks per
+    instance, support (``min_instances`` from ``min_episodes``) and the band's bounds (no leak check: bank-dev decides nothing else)."""
+    keep = []
+    for m in r["matches"]:
+        if m["positive"] and m["accepted"]:
+            phys, dom = flags_of(m["item"])
+            if not B.physical_check(phys, m["lo"], m["hi"], dom, thresholds["physical"]):
+                keep.append(m)
+    support = len(keep) >= thresholds["min_instances"] and len({m["episode"] for m in keep}) >= thresholds["min_episodes"]
+    return dict(band=B.band_of(len(r.get("positives") or ())), passed=bool(support and B.passes_bounds(r, thresholds)), auc=r.get("auc"),
+                proto_frames=r["prototype"]["hi"] - r["prototype"]["lo"] + 1)
+
+
+def tierb_rows(results: list[dict], thresholds: dict, flags_of, labels, *, weeks: frozenset) -> tuple[list[dict], list[dict]]:
+    """(real rows, null-B rows) for ``dm_bank.tierb_verdict``: bank-dev words **without a v3d label** and the evaluation half of the null
+    sets, each through ``word_gate``. Every episode the results read must be bank-dev."""
+    from signtranslator.generation import word_bank as wb
+    eps = {m["episode"] for r in results if r.get("status") == "spotted" for m in r["matches"]}
+    S.assert_split(sorted(eps), "bank-dev", weeks)
+    lab = set(labels)
+    real, null = [], []
+    for r in results:
+        if r.get("status") != "spotted" or not B.band_of(len(r.get("positives") or ())):
+            continue
+        if r.get("null"):
+            if B.null_half(r["lemma"]) == "eval":
+                null.append(word_gate(r, thresholds, flags_of))
+        else:
+            label = wb.entry_label(r["lemma"], lab)
+            if label is None or label == "I":
+                real.append(word_gate(r, thresholds, flags_of))
+    return real, null
+
+
+def flags_reader(store):
+    """``flags_of(item) -> (Physical, dominant)`` from S2b's features files (cached per episode)."""
+    import dm_bank_spot as SP
+    cache = {}
+
+    def flags_of(item: str):
+        ep = D.episode_of_any(item if "@" in item else item + ".mp4")
+        if ep not in cache:
+            arrays, index = SP.load_episode(store, ep)
+            cache[ep] = (arrays, {i["item"]: i for i in index["items"]}, index["dominant"])
+        arrays, items, dom = cache[ep]
+        it = items[item]
+        sl = slice(it["offset"], it["offset"] + it["frames"])
+        phys = B.Physical(hand={s: arrays[f"hand_{s}"][sl] for s in ("Left", "Right")},
+                          forearm={s: arrays[f"forearm_{s}"][sl] for s in ("Left", "Right")},
+                          elbow_in_image={s: arrays[f"elbow_{s}"][sl] for s in ("Left", "Right")},
+                          wrist_speed={s: arrays[f"speed_{s}"][sl].astype(np.float64) for s in ("Left", "Right")},
+                          finger_speed=arrays["finger_speed"][sl].astype(np.float64), index_extended=arrays["index_extended"][sl])
+        return phys, dom
+    return flags_of
+
+
 def decide_main(a) -> int:
-    """The Tier B keep/drop decision (reports/dm_bank_tierb_rule.md) from the pinned bank-dev thresholds; write-once."""
+    """The Tier B keep/drop decision (reports/dm_bank_tierb_rule.md, which must be declared) on bank-dev: write-once."""
+    import dm_bank_spot as SP
+    import word_bank as WBS
+    if not SP.rule_declared():
+        raise SystemExit("reports/dm_bank_tierb_rule.md is not declared")
     store = open_store(a.store)
     th = json.loads(read_pinned(store, THRESHOLDS_KEY, a.thresholds_sha256))
-    dec = dict(B.tierb_decision(th), thresholds_sha256=a.thresholds_sha256, rule="reports/dm_bank_tierb_rule.md",
+    lem = lemmas_of(store, th["lemmas_sha256"])
+    weeks = S.bank_dev_weeks({c["episode"] for c in lem["clips"].values()}, pinned=lem["weeks_sha256"])
+    results = spot_results(store, "bank-dev", a.shards)
+    real, null = tierb_rows(results, th, flags_reader(store), WBS.selector_labels(S.make_store(a.store)), weeks=weeks)
+    floor = int(round(min(B.CORE_SECONDS) * B.FPS))
+    dec = dict(B.tierb_verdict(real, null, floor_frames=floor), thresholds_sha256=a.thresholds_sha256, rule="reports/dm_bank_tierb_rule.md",
                rule_sha256=sha256((ROOT / "reports" / "dm_bank_tierb_rule.md").read_bytes()))
     body = S.json_bytes(dec)
     store.put(TIERB_KEY, body)
@@ -298,22 +363,7 @@ def gate_main(a) -> int:
     weeks = S.bank_dev_weeks({c["episode"] for c in lem["clips"].values()}, pinned=lem["weeks_sha256"])
     results = spot_results(store, "bank-train", a.shards) if dec["keep"] else []
     assigned = [json.loads(x) for x in store.get(f"{S.BANK_PREFIX}/s2/assign-bank-train.jsonl").decode().splitlines() if x.strip()]
-    cache = {}
-
-    def flags_of(item: str):
-        ep = D.episode_of_any(item if "@" in item else item + ".mp4")
-        if ep not in cache:
-            arrays, index = SP.load_episode(store, ep)
-            cache[ep] = (arrays, {i["item"]: i for i in index["items"]}, index["dominant"])
-        arrays, items, dom = cache[ep]
-        it = items[item]
-        sl = slice(it["offset"], it["offset"] + it["frames"])
-        phys = B.Physical(hand={s: arrays[f"hand_{s}"][sl] for s in ("Left", "Right")},
-                          forearm={s: arrays[f"forearm_{s}"][sl] for s in ("Left", "Right")},
-                          elbow_in_image={s: arrays[f"elbow_{s}"][sl] for s in ("Left", "Right")},
-                          wrist_speed={s: arrays[f"speed_{s}"][sl].astype(np.float64) for s in ("Left", "Right")},
-                          finger_speed=arrays["finger_speed"][sl].astype(np.float64), index_extended=arrays["index_extended"][sl])
-        return phys, dom
+    flags_of = flags_reader(store)
     gate = gate_words(results, assigned, th, flags_of, weeks=weeks, keep_tier_b=dec["keep"])
     body = S.json_bytes(dict(kind="dm-news-bank-gate", thresholds_sha256=a.thresholds_sha256, words=gate))
     store.put(GATE_KEY, body)
@@ -392,7 +442,7 @@ def main(argv=None) -> int:
     f = sub.add_parser("fit-thresholds")
     f.add_argument("--store", default="r2"); f.add_argument("--lemmas-sha256", required=True); f.add_argument("--shards", type=int, default=1)
     dc = sub.add_parser("decide-tierb")
-    dc.add_argument("--store", default="r2"); dc.add_argument("--thresholds-sha256", required=True)
+    dc.add_argument("--store", default="r2"); dc.add_argument("--thresholds-sha256", required=True); dc.add_argument("--shards", type=int, default=1)
     g = sub.add_parser("gate")
     g.add_argument("--store", default="r2"); g.add_argument("--thresholds-sha256", required=True); g.add_argument("--shards", type=int, default=1)
     g.add_argument("--tierb-decision-sha256", required=True)

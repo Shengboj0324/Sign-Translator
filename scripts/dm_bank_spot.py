@@ -386,22 +386,28 @@ def spot_shard(store, lemmas: dict, split: str, shard: int, shards: int, *, work
 
 # ---- the joint assignment ----------------------------------------------------------------------------------------------------------
 
-def read_tier_a(path: str | None) -> dict:
-    """{clip stem: [Span]} from a Tier A JSONL file ({clip, word, lo, hi, value}, frames at 24 fps): plain records, no model."""
+def read_tier_a(path: str | None = None, *, body: bytes | None = None) -> dict:
+    """{clip stem: [Span]} from Tier A's JSONL (``dm_tier_a.tier_a_record``: clip, word, lo, hi, value, occurrence; frames at 24 fps), from a
+    local file or from bytes: plain records, no model."""
     out: dict = collections.defaultdict(list)
-    if not path:
-        return out
-    for line in Path(path).read_text().splitlines():
+    if body is None:
+        if not path:
+            return out
+        body = Path(path).read_bytes()
+    for line in body.decode().splitlines():
         if line.strip():
             r = json.loads(line)
             D.assert_names_training_safe([r["clip"] if r["clip"].endswith(".mp4") else r["clip"] + ".mp4"])
-            out[r["clip"].rsplit(".", 1)[0]].append(B.Span(r["word"], "A", int(r["lo"]), int(r["hi"]), float(r["value"])))
+            stem = r["clip"][:-4] if r["clip"].endswith(".mp4") else r["clip"]          # stems hold dots (2021.1.4): strip only .mp4
+            out[stem].append(B.Span(r["word"], "A", int(r["lo"]), int(r["hi"]), float(r["value"]),
+                                                          int(r.get("occurrence") or 0)))
     return out
 
 
-def assign_clips(results: list[dict], tier_a: dict, *, weeks: frozenset | None = None) -> tuple[list[dict], dict]:
+def assign_clips(results: list[dict], tier_a: dict, *, weeks: frozenset | None = None, items_a: dict | None = None) -> tuple[list[dict], dict]:
     """Per clip, the accepted Tier B instances of every (real) lemma and Tier A's spans, assigned jointly. Returns the chosen instances
     ({lemma, tier, clip, item, episode, lo, hi, distance}) and counts."""
+    items_a = items_a or {}
     by_clip: dict = collections.defaultdict(list)
     meta: dict = {}
     for r in results:
@@ -413,14 +419,16 @@ def assign_clips(results: list[dict], tier_a: dict, *, weeks: frozenset | None =
                 meta[(m["clip"], r["lemma"])] = m
     out, counts = [], collections.Counter()
     for clip in sorted(set(by_clip) | set(tier_a)):
-        chosen, method = B.assign_joint(by_clip.get(clip, []) + tier_a.get(clip, []))
+        first = [s for s in tier_a.get(clip, []) if s.occurrence == 0]
+        chosen, method = B.assign_joint(by_clip.get(clip, []) + first)
+        chosen = B.add_repeats(chosen, [s for s in tier_a.get(clip, []) if s.occurrence > 0])
         counts[method] += 1
         offered = len(by_clip.get(clip, [])) + len(tier_a.get(clip, []))
         counts["dropped"] += offered - len(chosen)
         for s in chosen:
-            m = meta.get((clip, s.word))
-            out.append(dict(lemma=s.word, tier=s.tier, clip=clip, lo=s.lo, hi=s.hi, value=s.value,
-                            item=m["item"] if m else None, episode=m["episode"] if m else D.episode_of(clip + ".mp4"),
+            m = meta.get((clip, s.word)) if s.tier == "B" else None
+            out.append(dict(lemma=s.word, tier=s.tier, clip=clip, lo=s.lo, hi=s.hi, value=s.value, occurrence=s.occurrence,
+                            item=m["item"] if m else items_a.get(clip), episode=m["episode"] if m else D.episode_of(clip + ".mp4"),
                             distance=m["distance"] if m else None))
     if weeks is not None:                                   # the bank is assigned on bank-train only (review N9)
         S.assert_split(sorted({o["episode"] for o in out}), "bank-train", weeks)
@@ -445,6 +453,13 @@ def s1_plan(store, sha: str) -> dict:
 FEATURE_CHUNK = 8
 
 
+def episode_rows(plan: dict, episode: str, rows: list) -> tuple[list[dict], list[dict]]:
+    """(reports, item_raw results) of one episode's chunks, which arrive in any order, restored to the plan's item order."""
+    order = {i["item"]: k for k, i in enumerate(plan["items"][episode])}
+    rows = sorted(rows, key=lambda r: order[r[0]["item"]])
+    return [r for r, _ in rows], [x for _, x in rows]
+
+
 def features_main(a) -> int:
     """Every converted S1 item of the shard through one shared queue of item chunks (``FEATURE_CHUNK``); the parent collects each episode's
     items as they come back and writes the episode (per-episode statistics need all of them) as soon as its last chunk is in."""
@@ -462,17 +477,16 @@ def features_main(a) -> int:
     print(f"corpus dominant side: {dominant}; machine {json.dumps(X.cpu_report(a.workers))}; {len(tasks)} tasks over {len(eps)} episodes",
           flush=True)
     t0, done, peak = time.monotonic(), 0, 0
-    from concurrent.futures import ProcessPoolExecutor
+    from concurrent.futures import ProcessPoolExecutor, as_completed
     with ProcessPoolExecutor(max_workers=a.workers, initializer=X.init_worker) as pool:
-        for (ep, _), res in zip(tasks, pool.map(_features_worker, [(e, names, a.plan_sha256, a.store, dominant) for e, names in tasks],
-                                                 chunksize=1)):
+        futures = {pool.submit(_features_worker, (e, names, a.plan_sha256, a.store, dominant)): e for e, names in tasks}
+        for fut in as_completed(futures):                  # chunks come back in any order: an episode is written when its last is in
+            ep, res = futures[fut], fut.result()
             out, peak = res["rows"], max(peak, res["peak_rss"])
             got[ep] += out
             left[ep] -= 1
             if left[ep] == 0:
-                order = {i["item"]: k for k, i in enumerate(plan["items"][ep])}
-                rows = sorted(got.pop(ep), key=lambda r: order[r[0]["item"]])
-                payload, index = assemble_episode([r for r, _ in rows], [x for _, x in rows], dominant)
+                payload, index = assemble_episode(*episode_rows(plan, ep, got.pop(ep)), dominant)
                 out_ep = write_episode(store, ep, payload, index)
                 done += 1
                 print(f"features {done}/{len(eps)} episodes {json.dumps(out_ep)} ({time.monotonic() - t0:.0f} s)", flush=True)
@@ -568,7 +582,17 @@ def assign_main(a) -> int:
         results += [json.loads(x) for x in store.get(sk).decode().splitlines() if x.strip()]
     lem = load_lemmas(store, a.lemmas_sha256)
     weeks = S.bank_dev_weeks({c["episode"] for c in lem["clips"].values()}, pinned=lem["weeks_sha256"])
-    out, counts = assign_clips(results, read_tier_a(a.tier_a), weeks=weeks)
+    items_a: dict = {}
+    if a.tier_a_sha256:                                  # Tier A's merged spans from the store (dm_tier_a.py merge)
+        import dm_tier_a as TA
+        body = store.get(TA.MERGED_KEY)
+        if hashlib.sha256(body).hexdigest() != a.tier_a_sha256:
+            raise SystemExit(f"{TA.MERGED_KEY}: SHA-256 differs from --tier-a-sha256")
+        tier_a = read_tier_a(body=body)
+        items_a = {json.loads(x)["clip"]: json.loads(x)["item"] for x in body.decode().splitlines() if x.strip()}
+    else:
+        tier_a = read_tier_a(a.tier_a)
+    out, counts = assign_clips(results, tier_a, weeks=weeks, items_a=items_a)
     store.put(key, "".join(json.dumps(o, sort_keys=True) + "\n" for o in out).encode())
     print(f"S2B-ASSIGN-DONE {json.dumps(counts)}", flush=True)
     return 0
@@ -591,7 +615,8 @@ def main(argv=None) -> int:
     sp.add_argument("--tierb-decision-sha256", default=None, help="bank-train only: the stored Tier B decision, which must keep Tier B")
     asg = sub.add_parser("assign")
     asg.add_argument("--store", default="r2"); asg.add_argument("--split", default="bank-train"); asg.add_argument("--shards", type=int, default=1)
-    asg.add_argument("--tier-a", default=None)
+    asg.add_argument("--tier-a", default=None, help="a local Tier A JSONL (tests and small runs)")
+    asg.add_argument("--tier-a-sha256", default=None, help="Tier A's merged spans on the store (dm_tier_a.py merge), by SHA-256")
     asg.add_argument("--lemmas-sha256", required=True)
     a = p.parse_args(argv)
     return dict(features=features_main, lemmas=lemmas_main, spot=spot_main, assign=assign_main)[a.command](a)

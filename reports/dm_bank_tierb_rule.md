@@ -1,69 +1,84 @@
 # DailyMoth news word bank: Tier B keep/drop rule (bank-dev only)
 
 Declared: PENDING. The coordinator replaces this line with `Declared YYYY-MM-DD HH:MM UTC` (clock read with `date -u`) in the declaring
-commit, after review. Until then no S2b spotting may run.
+commit, after review. Until then no S2b spotting runs (`dm_bank_spot.py spot` refuses) and no decision is taken (`decide-tierb` refuses).
 
 ## 1. What this rule decides
 
 Whether Tier B (recurrence spotting, `signtranslator/generation/dm_bank.py`) may feed the news word bank. If it is dropped, only Tier A
-(v3d caption-constrained spotting) feeds the bank. Nothing else is decided here: no read, no adoption, no threshold of any other stage.
+(v3d caption-constrained spotting, `signtranslator/generation/dm_tier_a.py`) feeds the bank. Nothing else is decided here: no read, no
+adoption, no other stage's threshold. A fluent-signer audit of the bank stays a precondition of any adoption read, whatever this rule
+decides.
 
 ## 2. Data
 
-- S2b runs on **bank-dev only**: the 44 training-safe episodes (4,206 clips) of the bank-dev ISO weeks, whose set is pinned by
-  `dm_bank_source.BANK_DEV_WEEKS_SHA256`. Bank-train is not spotted by Tier B before this decision, and only if it keeps Tier B
-  (`dm_bank_spot.py spot --split bank-train` refuses without a stored decision that keeps it).
+- S2b runs on **bank-dev only**: the 44 training-safe episodes (4,206 clips) of the bank-dev ISO weeks, pinned by
+  `dm_bank_source.BANK_DEV_WEEKS_SHA256`. Bank-train is spotted by Tier B only after this rule's verdict keeps Tier B
+  (`dm_bank_spot.py spot --split bank-train` refuses without a stored verdict that keeps it).
 - No evaluation episode, day or week, no evaluation text and no instrument is read. Guest and interview clips (S1 other-person share
   > 0.1) are left out of positives and negatives.
-- **Real lemmas:** every lemma in at least 5 bank-dev captions (`dm_bank_spot.py lemmas`; 816 on the S0 prefix), spotted with up to 40
-  positives from at least 3 episodes and 40 length-matched negatives.
-- **Null sets:** 40 size-matched null pseudo-lemmas per positive-count band that holds real lemmas (`dm_bank_spot.null_sets`, `--null 40`):
-  random bank-dev clips, at least 3 episodes, sizes cycling through that band's real positive counts.
+- **Real words:** lemmas in at least 5 bank-dev captions, spotted with at least 6 and up to 40 positives from at least 3 episodes and 40
+  length-matched negatives. Only words **without a v3d label** (`word_bank.entry_label` exact; the pronoun "I" counts as unlabelled)
+  enter the verdict: the words Tier A cannot carry.
+- **Null sets:** 100 size-matched null pseudo-lemmas per positive-count band that holds real words (random bank-dev clips from at least
+  3 episodes, sizes cycling through the band's real positive counts), split by keyed hash of their names (`dm_bank.null_half`,
+  `NULL_SPLIT_SALT`) into **fit half A** and **evaluation half B**.
 
-## 3. Statistics (frozen)
+## 3. Per-word statistics (frozen)
 
-For each real lemma and null set, `dm_bank.spot` splits positives and negatives by keyed hash into a selection half and a held-out half.
-The selection half alone chooses the prototype. The **held-out half alone** gives:
-- **AUC**: held-out positives' best-match distances against held-out negatives' (Mann-Whitney, ties half);
-- **consistency**: the held-out positives' median distance divided by the held-out negatives' median distance.
+`dm_bank.spot` splits each word's (or null set's) positives and negatives by keyed hash into a selection half and a held-out half. The
+selection half alone chooses the prototype (best relative-margin window, grown while its margin stays >= 90% of its best, medoid,
+refined twice, matches re-cut at the prototype's length). The **held-out half alone** gives the AUC (held-out positives' best-match
+distances against held-out negatives', ties half) and the consistency (held-out positives' median distance over held-out negatives').
 
-Positive-count bands: 2-9, 10-19, 20-39, 40. Per band, from the null sets with both statistics (`dm_bank.fit_thresholds`, bank-dev only):
-- AUC floor = max(0.8, the null's 95% quantile of AUC);
-- consistency bound = the null's 5% quantile of consistency.
+Positive-count bands: 6-9, 10-14, 15-19, 20-29, 30-39, 40. Per band, from **null half A only** (`dm_bank.fit_thresholds`): AUC floor =
+max(0.8, the 95% quantile of half A's AUC); consistency bound = the 5% quantile of half A's consistency. A band with fewer than 20 half-A
+sets with both statistics gets no bounds; its words cannot pass.
 
-A band with fewer than 20 null sets with both statistics gets no bounds and is not used.
+## 4. The per-word gate (real words and null half B alike)
 
-A lemma (or null set) **passes** when its AUC is at least its band's floor AND its consistency is at most its band's bound. A real lemma or
-null set without both statistics (unscored, too few positives) counts as **not passing** in its band.
+A word passes when **all** hold (`dm_bank_build.word_gate`):
+- its AUC is at least its band's floor and its consistency at most its band's bound;
+- support: at least 5 accepted positive instances from at least 3 episodes, counting only instances that pass the physical checks
+  (hands tracked on >= 90% of core frames, dominant forearm solved, elbows in the image, core 0.15-1.2 s, not fingerspelling, not a
+  held point);
+- no leak check here (bank-dev decides nothing but this verdict).
 
-## 4. The decision
+A word or null set without both statistics does not pass.
 
-Pooled over the bands with bounds:
-- real pass rate p_real = real lemmas passing / real lemmas;
-- null pass rate p_null = null sets passing / null sets.
+## 5. The verdict (`dm_bank.tierb_verdict`)
 
-**Tier B is kept only if p_real > 2 x p_null AND the one-sided 97.5% Wilson lower bound of p_real exceeds p_null.** The Wilson bound
-is taken over lemmas, treated as independent trials (z = 1.959964, `dm_bank.wilson_lower`); p_null is used as a point value.
-Otherwise Tier B is dropped and only Tier A feeds the bank. No band with bounds, or no real lemma in them, drops Tier B.
+Per band b: N_b = real words in the band; p0_b = pass rate of null half B in the band; U_b = the one-sided 95% Clopper-Pearson upper
+bound of p0_b (U_b = 1 when the band has real words but no half-B set). E0 = sum over bands of N_b x U_b (the expected number of real
+words passing by chance, at the upper bound). R = real words passing.
 
-The computation is `dm_bank.tierb_decision` on the stored thresholds (`dm_bank_build.py decide-tierb --thresholds-sha256 <sha>`). It
-writes `s3/tierb-decision.json` write-once, and `gate` refuses to run without it.
+**Tier B is kept only if all four hold:**
+1. R >= 30;
+2. E0 / R <= 0.2;
+3. at most half of the passing words' prototypes sit at the 0.3 s core floor (7 frames at 24 fps);
+4. the median held-out AUC of the passing words is >= 0.85.
 
-## 5. Reported
+Otherwise Tier B is dropped and only Tier A feeds the bank.
 
-- The per-band table: real lemmas, real passing, real pass rate, null sets, null passing, null pass rate, AUC floor, consistency bound
-  (`dm_bank_build.tierb_table`).
-- The pooled rates, the Wilson lower bound and the decision.
-- The quantiles of AUC and consistency for real and null per band (in the thresholds file).
-- Counts only; no clip name, episode or caption is reported.
+`dm_bank_build.py decide-tierb` computes it on the stored thresholds and bank-dev results and writes `s3/tierb-decision.json`
+write-once; `gate` refuses to run without it.
 
-## 6. Frozen at the declaring commit
+## 6. Reported
 
-Everything that produces the statistics and the decision is frozen at the declaring commit and is not tuned on any outcome:
+- The per-band table: real words, real passing, null-B sets, null-B passing, p0_b, U_b, N_b x U_b (`dm_bank_build.tierb_table`).
+- R, E0, E0/R, the floor share, the passing words' median held-out AUC, each check and the verdict.
+- Per band, the quantiles of AUC and consistency for half A and for the real words (in the thresholds file).
+- Counts only; no clip name, episode or caption.
+
+## 7. Frozen at the declaring commit
+
+Everything that produces the statistics and the verdict is frozen at the declaring commit and is not tuned on any outcome:
 - the feature set (`dm_bank.FEATURE_SET` = v2: wrists, wrist velocity, 15 finger flexion angles, mouth);
-- the spotter (`SpotParams`: cores 0.3/0.4/0.5/0.7/1.0 s, hop 2, refine 2, medoid share 0.5, accept quantile 0.05, split salt);
-- positives and negatives (`MAX_POSITIVES` 40, `MIN_EPISODES` 3, `NEGATIVES` 40, guest exclusion 0.1);
-- the bands, `NULL_PER_BAND` 20, 40 nulls per band, the null quantile 0.05, the AUC floor 0.8;
-- the ratio 2 and the Wilson bound.
+- the spotter (`SpotParams`: cores 0.3/0.4/0.5/0.7/1.0 s, hop 2, refine 2, medoid share 0.5, accept quantile 0.05, extension share 0.9,
+  step 2, at most 1.2 s, split salt);
+- positives and negatives (6-40 positives from >= 3 episodes, 40 negatives, guest exclusion 0.1);
+- the bands, 100 nulls per band, the A/B split salt, 20 half-A sets per band, the null quantile 0.05, the AUC floor 0.8;
+- the physical rules and the support (5 instances, 3 episodes);
+- the four verdict thresholds (30, 0.2, one half, 0.85) and the 95% Clopper-Pearson bound.
 
-A change to any of these after the declaration voids this rule's decision.
+A change to any of these after the declaration voids this rule's verdict.

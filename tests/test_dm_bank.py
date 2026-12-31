@@ -320,46 +320,11 @@ def results(n, cons, auc=.9, positives=12):
             for c, a in zip(np.linspace(cons, cons + 1, n), np.linspace(auc - .1, auc + .1, n))]
 
 
-def test_thresholds_come_from_bank_dev_only_per_band():
-    eps = TRAIN_EPS
-    weeks = S.bank_dev_weeks(eps)
-    dev = [e for e in eps if S.iso_week(e) in weeks]
-    train = [e for e in eps if S.iso_week(e) not in weeks]
-    null = results(40, 2., auc=.6) + results(30, 3., auc=.85, positives=4)
-    th = B.fit_thresholds(results(10, .5), null, episodes=dev, weeks=weeks)
-    b = th["bands"]["10-19"]
-    assert b["consistency_max"] == pytest.approx(np.quantile(np.linspace(2, 3, 40), .05), abs=1e-5)
-    assert b["min_auc"] == .8                                                           # the null's 95% quantile is below 0.8
-    small = th["bands"]["2-9"]
-    assert small["min_auc"] == pytest.approx(np.quantile(np.linspace(.75, .95, 30), .95), abs=1e-5)   # above 0.8: the null's
-    assert "min_auc" not in th["bands"]["20-39"]                                       # no nulls there: no bounds
-    assert th["min_instances"] == 5 and th["min_episodes"] == 3 and th["feature_set"] == B.FEATURE_SET
-    with pytest.raises(PermissionError):
-        B.fit_thresholds(results(10, .5), null, episodes=dev + [EVAL_EP], weeks=weeks)     # an evaluation episode
-    with pytest.raises(PermissionError):
-        B.fit_thresholds(results(10, .5), null, episodes=dev + train[:1], weeks=weeks)     # a bank-train episode
-    with pytest.raises(ValueError):
-        B.fit_thresholds(results(10, .5), results(5, 2.), episodes=dev, weeks=weeks)       # too few nulls in every band
-
-
-def test_thresholds_from_spot_results_check_every_episode_read():
-    import dm_bank_build as BB
-    weeks = S.bank_dev_weeks(TRAIN_EPS)
-    dev = [e for e in TRAIN_EPS if S.iso_week(e) in weeks]
-    def res(null, k, ep):
-        return dict(status="spotted", null=null, lemma=f"x{k}", consistency=1. + k / 10, auc=.7, positives=["a"] * 12,
-                    prototype=dict(episode=dev[0]), matches=[dict(episode=ep)])
-    ok = [res(True, k, dev[0]) for k in range(25)] + [res(False, 1, dev[-1])]
-    BB.thresholds_from(ok, weeks)
-    with pytest.raises(PermissionError):
-        BB.thresholds_from(ok + [res(False, 2, EVAL_EP)], weeks)          # a negative from an evaluation episode
-
-
 def instances(n, eps):
     return [dict(episode=eps[k % len(eps)], clip=f"c{k}", item=f"i{k}", lo=0, hi=9, distance=.1 * k, tier="B") for k in range(n)]
 
 
-BANDED = dict(min_instances=5, min_episodes=3, bands={"10-19": dict(min_auc=.8, consistency_max=1.), "2-9": dict(null=3, real=1)})
+BANDED = dict(min_instances=5, min_episodes=3, bands={"10-14": dict(min_auc=.8, consistency_max=1.), "6-9": dict(null_fit=3, real=1)})
 
 
 def test_gate_word():
@@ -371,7 +336,7 @@ def test_gate_word():
     assert B.gate_word(dict(good, consistency=1.5), instances(6, TRAIN_EPS[:3]), th, leak_ok=True) == ["consistency"]
     assert B.gate_word(dict(good, auc=.79), instances(6, TRAIN_EPS[:3]), th, leak_ok=True) == ["specificity"]
     assert B.gate_word(good, instances(6, TRAIN_EPS[:3]), th, leak_ok=False) == ["caption_leak"]
-    assert B.gate_word(dict(good, positives=["p"] * 5), instances(6, TRAIN_EPS[:3]), th, leak_ok=True) == ["consistency", "specificity"]
+    assert B.gate_word(dict(good, positives=["p"] * 7), instances(6, TRAIN_EPS[:3]), th, leak_ok=True) == ["consistency", "specificity"]
     assert B.gate_word(dict(good, positives=["p"] * 30), instances(6, TRAIN_EPS[:3]), th, leak_ok=True) == ["consistency", "specificity"]
 
 
@@ -668,7 +633,7 @@ def test_bank_pipeline_end_to_end_on_synthetic_states(tmp_path):
         SP.spot_shard(store, lem, split, 0, 1, workers=1, null=5, log=lambda *a, **k: None)     # nulls are bank-dev's only
     assigned, counts = SP.assign_clips(res, {})
     assert all(a["episode"] in lem["clips"][a["clip"]]["episode"] for a in assigned)
-    th = dict(min_instances=3, min_episodes=3, bands={b: dict(min_auc=.8, consistency_max=1e9) for b in ("2-9", "10-19", "20-39", "40-40")},
+    th = dict(min_instances=3, min_episodes=3, bands={f"{a}-{b}": dict(min_auc=.8, consistency_max=1e9) for a, b in B.BANDS},
               physical=dict(B.PHYSICAL, min_tracked=0.,
                                                                                                fs_share=2., ix_share=2.))
     def flags(item):
@@ -1210,69 +1175,6 @@ def test_run_main_smoke_fails_on_memory(tmp_path, monkeypatch):
 
 # ---- the Tier B keep/drop rule -------------------------------------------------------------------------------------------------------
 
-def bands_for(real_all, real_passed, null_all, null_passed, band="10-19"):
-    return dict(bands={band: dict(min_auc=.8, consistency_max=.9, real_all=real_all, real_passed=real_passed, null_all=null_all,
-                                  null_passed=null_passed, real_pass=None, null_pass=None)})
-
-
-def test_tierb_decision_rule():
-    keep = B.tierb_decision(bands_for(200, 40, 80, 4))                      # 20% vs 5%: ratio 4, Wilson lower ~15% > 5%
-    assert keep["keep"] and keep["real_pass"] == .2 and keep["null_pass"] == .05
-    assert not B.tierb_decision(bands_for(200, 19, 80, 4))["keep"]           # 9.5% < 2 x 5%
-    tight = B.tierb_decision(bands_for(12, 2, 80, 4))                        # 16.7% > 10%, but Wilson lower ~4.7% < 5%
-    assert tight["real_pass"] > 2 * tight["null_pass"] and not tight["keep"]
-    assert not B.tierb_decision(dict(bands={"10-19": dict(null=3, real=5)}))["keep"]                  # no band with bounds
-    assert not B.tierb_decision(bands_for(0, 0, 80, 0))["keep"]                                        # no real lemma
-    zero = B.tierb_decision(bands_for(50, 5, 80, 0))                         # a null that never passes: any real pass beyond chance
-    assert zero["keep"] and zero["real_pass_wilson_lower_97_5"] > 0
-    pooled = dict(bands={**bands_for(100, 30, 40, 1)["bands"], **bands_for(100, 0, 40, 3, band="2-9")["bands"],
-                         "20-39": dict(null=5, real=50, real_all=50)})       # the band without bounds is not pooled
-    d = B.tierb_decision(pooled)
-    assert d["real_lemmas"] == 200 and d["real_passed"] == 30 and d["null_sets"] == 80 and d["null_passed"] == 4 and d["keep"]
-    assert B.wilson_lower(0, 0) is None and abs(B.wilson_lower(50, 100) - .4038) < 1e-3
-
-
-def test_fit_thresholds_counts_unscored_real_lemmas_as_failing():
-    weeks = S.bank_dev_weeks(TRAIN_EPS)
-    dev = [e for e in TRAIN_EPS if S.iso_week(e) in weeks]
-    real = results(10, .1, auc=.99) + [dict(consistency=None, auc=None, positives=["p"] * 12)] * 10
-    th = B.fit_thresholds(real, results(40, 2., auc=.6), episodes=dev, weeks=weeks)
-    b = th["bands"]["10-19"]
-    assert b["real_all"] == 20 and b["real_passed"] == 10 and b["real_pass"] == .5
-    assert b["null_passed"] == 0 or b["null_pass"] <= .1
-
-
-def test_tierb_rule_file_and_guards(tmp_path, monkeypatch):
-    import argparse
-    import dm_bank_build as BB
-    import dm_bank_spot as SP
-    text = (ROOT / "reports" / "dm_bank_tierb_rule.md").read_bytes()[:4000].decode()
-    assert "draft" not in text.lower() and "bank-dev only" in text and "Wilson" in text and "2 x p_null" in text
-    p = tmp_path / "rule.md"
-    p.write_text("# rule\n\nDeclared 2026-12-31 13:05 UTC\n")
-    assert SP.rule_declared(p) and not SP.rule_declared(tmp_path / "none.md")
-    p.write_text("# rule\n\nDeclared: PENDING\n")
-    assert not SP.rule_declared(p)
-    bank = S.BankStore(DirectoryStore(tmp_path / "s"))
-    monkeypatch.setattr(SP, "open_store", lambda spec: bank)
-    monkeypatch.setattr(SP, "RULE_FILE", p)
-    a = argparse.Namespace(store="x", split="bank-dev", smoke_lemmas=0, tierb_decision_sha256=None, lemmas_sha256="0" * 64, shard=0,
-                           shards=1, workers=1, null=40)
-    with pytest.raises(SystemExit, match="not declared"):
-        SP.spot_main(a)                                                      # undeclared rule: no spotting at all
-    p.write_text("# rule\n\nDeclared 2026-12-31 13:05 UTC\n")
-    a.split = "bank-train"
-    with pytest.raises(SystemExit, match="tierb-decision"):
-        SP.spot_main(a)                                                      # bank-train needs a stored decision
-    dec = dict(B.tierb_decision(bands_for(200, 4, 80, 4)), thresholds_sha256="t" * 64)
-    body = S.json_bytes(dec)
-    bank.put(BB.TIERB_KEY, body)
-    a.tierb_decision_sha256 = hashlib.sha256(body).hexdigest()
-    with pytest.raises(SystemExit, match="dropped"):
-        SP.spot_main(a)                                                      # a drop decision: bank-train is never spotted
-    assert "pooled over" in BB.tierb_table(dec)
-
-
 def test_gate_with_tier_a_words_and_a_drop_decision():
     import dm_bank_build as BB
     weeks = S.bank_dev_weeks(TRAIN_EPS)
@@ -1291,3 +1193,231 @@ def test_gate_with_tier_a_words_and_a_drop_decision():
     assert few["court"]["fails"] == ["support"]
     ranked = BB.rank_instances(out["court"])
     assert [i["value"] for i in ranked] == sorted((i["value"] for i in a_inst), reverse=True)
+
+
+# ---- thresholds on null half A, the Tier B verdict (re-review B1, rule item 5) ------------------------------------------------------
+
+def nulls(n, cons, auc, positives=12, prefix="null:10-14"):
+    return [dict(lemma=f"{prefix}:{k}", consistency=float(c), auc=float(a), positives=[f"p{j}" for j in range(positives)])
+            for k, (c, a) in enumerate(zip(np.linspace(cons, cons + 1, n), np.linspace(auc - .1, auc + .1, n)))]
+
+
+def test_thresholds_fit_on_null_half_a_only():
+    weeks = S.bank_dev_weeks(TRAIN_EPS)
+    dev = [e for e in TRAIN_EPS if S.iso_week(e) in weeks]
+    train = [e for e in TRAIN_EPS if S.iso_week(e) not in weeks]
+    nl = nulls(100, 2., .6)
+    fit = [r for r in nl if B.null_half(r["lemma"]) == "fit"]
+    assert 30 < len(fit) < 70
+    th = B.fit_thresholds(results(10, .5), nl, episodes=dev, weeks=weeks)
+    b = th["bands"]["10-14"]
+    assert b["null_fit"] == len(fit) and b["null_eval"] == 100 - len(fit)
+    assert b["consistency_max"] == pytest.approx(np.quantile([r["consistency"] for r in fit], .05), abs=1e-5)
+    assert b["min_auc"] == pytest.approx(max(.8, np.quantile([r["auc"] for r in fit], .95)), abs=1e-5)
+    poisoned = nl + [dict(r, lemma=f"x{k}", consistency=-50.) for k, r in enumerate(nl) if B.null_half(f"x{k}") == "eval"]
+    assert B.fit_thresholds(results(10, .5), poisoned, episodes=dev, weeks=weeks)["bands"]["10-14"] == b | dict(null_eval=b["null_eval"] + sum(
+        1 for k in range(100) if B.null_half(f"x{k}") == "eval"))                     # half B never moves a bound
+    assert "min_auc" not in th["bands"]["6-9"]
+    with pytest.raises(PermissionError):
+        B.fit_thresholds(results(10, .5), nl, episodes=dev + [EVAL_EP], weeks=weeks)
+    with pytest.raises(PermissionError):
+        B.fit_thresholds(results(10, .5), nl, episodes=dev + train[:1], weeks=weeks)
+    with pytest.raises(ValueError):
+        B.fit_thresholds(results(10, .5), nulls(10, 2., .6), episodes=dev, weeks=weeks)
+    assert B.band_of(5) is None and B.band_of(6) == "6-9" and B.band_of(40) == "40-40"
+
+
+def test_thresholds_from_spot_results_check_every_episode_read():
+    import dm_bank_build as BB
+    weeks = S.bank_dev_weeks(TRAIN_EPS)
+    dev = [e for e in TRAIN_EPS if S.iso_week(e) in weeks]
+    def res(null, k, ep):
+        return dict(status="spotted", null=null, lemma=f"null:10-14:{k}" if null else f"x{k}", consistency=1. + k / 100, auc=.7,
+                    positives=["a"] * 12, prototype=dict(episode=dev[0]), matches=[dict(episode=ep)])
+    ok = [res(True, k, dev[0]) for k in range(80)] + [res(False, 1, dev[-1])]
+    BB.thresholds_from(ok, weeks)
+    with pytest.raises(PermissionError):
+        BB.thresholds_from(ok + [res(False, 2, EVAL_EP)], weeks)
+
+
+def test_clopper_pearson_upper():
+    assert B.clopper_pearson_upper(0, 50) == pytest.approx(0.058155, abs=1e-5)
+    assert B.clopper_pearson_upper(3, 50) == pytest.approx(0.147837, abs=1e-5)
+    assert B.clopper_pearson_upper(5, 5) == 1. and B.clopper_pearson_upper(0, 0) is None
+
+
+def vrow(band, passed, auc=.9, frames=12):
+    return dict(band=band, passed=passed, auc=auc, proto_frames=frames)
+
+
+def test_tierb_verdict_rule():
+    real = [vrow("10-14", k < 40) for k in range(100)]
+    null = [vrow("10-14", False) for _ in range(50)]
+    v = B.tierb_verdict(real, null, floor_frames=7)
+    assert v["keep"] and v["R"] == 40 and v["E0"] == pytest.approx(100 * 0.058155, abs=1e-3)    # E0/R = 0.145
+    few = B.tierb_verdict([vrow("10-14", k < 29) for k in range(29)], null, floor_frames=7)
+    assert not few["keep"] and not few["checks"]["real_passing"]                                 # R < 30
+    noisy = B.tierb_verdict(real, [vrow("10-14", k < 3) for k in range(50)], floor_frames=7)    # U = 0.148: E0 = 14.8, E0/R = 0.37
+    assert not noisy["keep"] and not noisy["checks"]["expected_false_share"]
+    floor = B.tierb_verdict([vrow("10-14", k < 40, frames=7 if k < 21 else 12) for k in range(100)], null, floor_frames=7)
+    assert not floor["keep"] and not floor["checks"]["floor_share"]                               # 21 of 40 at the floor
+    weak = B.tierb_verdict([vrow("10-14", k < 40, auc=.84) for k in range(100)], null, floor_frames=7)
+    assert not weak["keep"] and not weak["checks"]["median_auc"]
+    unmatched = B.tierb_verdict(real + [vrow("40-40", False) for _ in range(10)], null, floor_frames=7)
+    assert unmatched["per_band"]["40-40"]["u95"] == 1. and unmatched["E0"] == pytest.approx(v["E0"] + 10, abs=1e-3)
+    assert not B.tierb_verdict([], null, floor_frames=7)["keep"]
+
+
+def test_word_gate_and_tierb_rows(monkeypatch):
+    import dm_bank_build as BB
+    weeks = S.bank_dev_weeks(TRAIN_EPS)
+    dev = [e for e in TRAIN_EPS if S.iso_week(e) in weeks]
+    th = dict(BANDED, physical=dict(B.PHYSICAL))
+    def res(lemma, null, n_acc, auc=.9, cons=.5):
+        return dict(lemma=lemma, null=null, status="spotted", auc=auc, consistency=cons, positives=["p"] * 12,
+                    prototype=dict(lo=0, hi=9), matches=[dict(item=f"i{k}", episode=dev[k % len(dev)], lo=0, hi=9, positive=True,
+                                                             accepted=k < n_acc) for k in range(12)])
+    flags = lambda item: (phys(), "Right")                                      # noqa: E731
+    g = BB.word_gate(res("w", False, 6), th, flags)
+    assert g == dict(band="10-14", passed=len(dev) >= 3, auc=.9, proto_frames=10)
+    assert not BB.word_gate(res("w", False, 4), th, flags)["passed"]                      # support
+    assert not BB.word_gate(res("w", False, 6, auc=.7), th, flags)["passed"]              # bounds
+    bad = lambda item: (phys(hand={"Left": np.zeros(40, bool), "Right": np.zeros(40, bool)}), "Right")   # noqa: E731
+    assert not BB.word_gate(res("w", False, 6), th, bad)["passed"]                         # physical checks drop every instance
+    eval_name = next(f"null:10-14:{k}" for k in range(50) if B.null_half(f"null:10-14:{k}") == "eval")
+    fit_name = next(f"null:10-14:{k}" for k in range(50) if B.null_half(f"null:10-14:{k}") == "fit")
+    rs = [res("court", False, 6), res("zzqx", False, 6), res(eval_name, True, 6), res(fit_name, True, 6)]
+    real, null = BB.tierb_rows(rs, th, flags, ["COURT"], weeks=weeks)
+    assert len(real) == 1 and len(null) == 1                                    # COURT has a v3d label (Tier A's); half A is not counted
+    with pytest.raises(PermissionError):
+        BB.tierb_rows(rs + [dict(res("y", False, 6), matches=[dict(item="i", episode=EVAL_EP, lo=0, hi=9, positive=True, accepted=True)])],
+                      th, flags, [], weeks=weeks)
+
+
+def test_tierb_rule_file_and_guards(tmp_path, monkeypatch):
+    import argparse
+    import dm_bank_build as BB
+    import dm_bank_spot as SP
+    text = (ROOT / "reports" / "dm_bank_tierb_rule.md").read_bytes()[:4000].decode()
+    assert "draft" not in text.lower() and "bank-dev only" in text and "Clopper-Pearson" in text and "E0 / R <= 0.2" in text
+    p = tmp_path / "rule.md"
+    p.write_text("# rule\n\nDeclared 2026-12-31 13:05 UTC\n")
+    assert SP.rule_declared(p) and not SP.rule_declared(tmp_path / "none.md")
+    p.write_text("# rule\n\nDeclared: PENDING\n")
+    assert not SP.rule_declared(p)
+    bank = S.BankStore(DirectoryStore(tmp_path / "s"))
+    monkeypatch.setattr(SP, "open_store", lambda spec: bank)
+    monkeypatch.setattr(SP, "RULE_FILE", p)
+    a = argparse.Namespace(store="x", split="bank-dev", smoke_lemmas=0, tierb_decision_sha256=None, lemmas_sha256="0" * 64, shard=0,
+                           shards=1, workers=1, null=100)
+    with pytest.raises(SystemExit, match="not declared"):
+        SP.spot_main(a)
+    p.write_text("# rule\n\nDeclared 2026-12-31 13:05 UTC\n")
+    a.split = "bank-train"
+    with pytest.raises(SystemExit, match="tierb-decision"):
+        SP.spot_main(a)
+    dec = dict(B.tierb_verdict([vrow("10-14", False)] * 40, [vrow("10-14", False)] * 50, floor_frames=7), thresholds_sha256="t" * 64)
+    body = S.json_bytes(dec)
+    bank.put(BB.TIERB_KEY, body)
+    a.tierb_decision_sha256 = hashlib.sha256(body).hexdigest()
+    with pytest.raises(SystemExit, match="dropped"):
+        SP.spot_main(a)
+    assert "E0/R" in BB.tierb_table(dec)
+
+
+# ---- spotter mutants N1, N2, N3 (re-review) ------------------------------------------------------------------------------------------
+
+def planted_long(seed=7, length=24, n=16):
+    rng = np.random.default_rng(seed)
+    proto = rng.normal(size=(length, 12))
+    at = [int(x) for x in rng.integers(5, 100 - length - 5, n)]
+    feats = [planted(rng, 100, proto, at=a) for a in at] + [planted(rng, 100) for _ in range(n)]
+    return feats, at
+
+
+def test_long_planted_sign_is_recovered_whole_and_matches_are_recut():
+    feats, at = planted_long()
+    r = B.spot(feats, list(range(16)), list(range(16, 32)), key="long")
+    m = r["prototype"]["hi"] - r["prototype"]["lo"] + 1
+    assert 20 <= m <= 29                                                      # a 24-frame sign: not cut to a 10-12 frame core (B2)
+    ious, lens = [], set()
+    for c in range(32):
+        _, lo, hi = r["matches"][c]
+        lens.add(hi - lo + 1)
+        if c < 16:
+            inter = max(0, min(hi, at[c] + 23) - max(lo, at[c]) + 1)
+            ious.append(inter / ((hi - lo + 1) + 24 - inter))
+    assert lens == {m}                                                        # every match re-cut at the prototype's length (kills N3)
+    assert np.median(ious) >= .8
+
+
+def test_auc_and_prototype_use_the_right_halves(monkeypatch):
+    feats, _ = planted_long(seed=11, length=12)
+    seen = {}
+    real_ws = B.window_scores
+
+    def spy(f, positives, negatives, params):
+        seen["pos"], seen["neg"] = list(positives), list(negatives)
+        return real_ws(f, positives, negatives, params)
+    monkeypatch.setattr(B, "window_scores", spy)
+    r = B.spot(feats, list(range(16)), list(range(16, 32)), key="halves")
+    assert seen["pos"] == r["selection"]["positives"] and seen["neg"] == r["selection"]["negatives"]     # kills N2
+    held_pos = [r["matches"][c][0] for c in r["held_out"]["positives"] if c != r["prototype"]["clip"]]
+    held_neg = [r["matches"][c][0] for c in r["held_out"]["negatives"]]
+    all_pos = [r["matches"][c][0] for c in range(16) if c != r["prototype"]["clip"]]
+    all_neg = [r["matches"][c][0] for c in range(16, 32)]
+    assert r["auc"] == B.auc(held_pos, held_neg)
+    feats2 = [f.copy() for f in feats]
+    for c in r["selection"]["positives"]:                                    # selection positives far closer than held-out ones
+        feats2[c] = feats2[c] * 0.
+    r2 = B.spot(feats2, list(range(16)), list(range(16, 32)), key="halves")
+    hp = [r2["matches"][c][0] for c in r2["held_out"]["positives"] if c != r2["prototype"]["clip"]]
+    hn = [r2["matches"][c][0] for c in r2["held_out"]["negatives"]]
+    ap = [r2["matches"][c][0] for c in range(16) if c != r2["prototype"]["clip"]]
+    an = [r2["matches"][c][0] for c in range(16, 32)]
+    assert r2["auc"] == B.auc(hp, hn) and B.auc(ap, an) != B.auc(hp, hn)     # kills N1 (AUC from all positives)
+    assert all_pos and all_neg
+
+
+def test_features_main_restores_episode_order(tmp_path, monkeypatch):
+    import argparse
+    import dm_bank_extract as X
+    import dm_bank_spot as SP
+    ep = TRAIN_EPS[0]
+    items = [dict(item=f"{ep}@{k}000-{k}500", clip=f"000000{k}-{ep}.mp4") for k in range(1, 7)]
+    plan = dict(kind=X.PLAN_KIND, episodes=[ep], items={ep: items}, raw_videos={})
+    bank = S.BankStore(DirectoryStore(tmp_path))
+    bank.put(f"{S.BANK_PREFIX}/s1/DONE.json", S.json_bytes(dict(wrist_image_path_total={"Left": 1., "Right": 2.})))
+    monkeypatch.setattr(SP, "open_store", lambda spec: bank)
+    monkeypatch.setattr(SP, "s1_plan", lambda store, sha: plan)
+    monkeypatch.setattr(SP, "FEATURE_CHUNK", 2)
+    captured = {}
+    monkeypatch.setattr(SP, "assemble_episode", lambda reps, raws, dom: (captured.setdefault("order", [r["item"] for r in reps]) and b"x", {"items": []}))
+    monkeypatch.setattr(SP, "write_episode", lambda store, ep, payload, index: dict(episode=ep))
+
+    class Fut:
+        def __init__(self, v):
+            self.v = v
+
+        def result(self):
+            return self.v
+
+    class Pool:
+        def __init__(self, max_workers, initializer=None):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def submit(self, f, args):
+            _, names, *_ = args
+            return Fut(dict(rows=[(dict(item=n), None) for n in reversed(names)], peak_rss=1))
+    import concurrent.futures as cf
+    monkeypatch.setattr(cf, "ProcessPoolExecutor", Pool)
+    monkeypatch.setattr(cf, "as_completed", lambda fs: list(reversed(list(fs))))      # chunks complete last first
+    a = argparse.Namespace(store="x", plan_sha256="p", shard=0, shards=1, workers=2, check_memory_for=0)
+    SP.features_main(a)
+    assert captured["order"] == [i["item"] for i in items]                    # kills N20
