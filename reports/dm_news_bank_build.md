@@ -182,3 +182,34 @@ scripts, launchers and tests; those test files were rerun under `-W error` and p
 
 Total before any read: about **$4-5.5** for S1 and S2b ($5-7.5 with Tier A), peak $2.24/h. Every stage is write-once and resumable. Nothing
 here declares a read; pinning `DM_INDEX_SHA256`, a rule and a verdict is what would switch candidate v7 on.
+
+## 7. Runbook after S1 (2026-12-31)
+
+Run from a checkout of the launch commit, with the R2 environment loaded (`set -a; source ./.env.r2.local; set +a`). `COMMIT` is the
+40-hex commit to bundle: 2059fa1017006079675ed4c991a00327c3d50cbe (the declaring commit) or any later commit of this branch that keeps
+the declared bytes of `reports/dm_bank_tierb_rule.md` (sha 1231d0f2...) and `reports/dm_tier_a_gate_amendment.md` (sha 4348aa22...):
+`spot`, `decide-tierb` and Tier A `validate` refuse any other bytes. Later commits add only the assignment's use of the Tier B verdict
+(step 8); the steps up to 7 behave the same at 2059fa1. S1 plan: `P=4461ad00ab2d6582161122dbecdd72b63fedb1b3f949c6ad561b50025accca4d`.
+
+1. **S1 merge** (after both shards): `python scripts/dm_bank_extract.py merge --store r2 --plan-sha256 $P --shards 2` (DONE.json).
+2. **Lemma plan** (Mac; deterministic from S0's captions, computed 2026-12-31: `L=3c8075997c316d86bfe2d61f238447ff7a6fa63453312bbacbe52a286f5d3fad`;
+   816 bank-dev lemmas, 2,184 bank-train): `python scripts/dm_bank_spot.py lemmas --store r2 --upload`. It must print sha256 $L.
+3. **S2b on bank-dev** (1 x cpu5c-32, ~45-60 min, ~$1): `COMMIT=<40-hex> PLAN_SHA=$P LEMMAS_SHA=$L bash runpod/fleet/dm_bank_s2_launch.sh`.
+   Features of every S1 item (smoke: one episode, memory check for 16 workers), then the bank-dev spot (smoke: 8 lemmas) with 400 nulls
+   per band. It stops there.
+4. **Thresholds** (Mac): `python scripts/dm_bank_build.py fit-thresholds --store r2 --lemmas-sha256 $L --shards 1` → prints `T` (sha256).
+5. **Tier B verdict** (Mac): `python scripts/dm_bank_build.py decide-tierb --store r2 --thresholds-sha256 $T --shards 1` → prints the
+   per-band table, `keep` and `V` (sha256 of s3/tierb-decision.json).
+6. **Tier A plan** (Mac, after step 2): `python scripts/dm_tier_a.py plan --store r2 --lemmas-sha256 $L --s1-plan-sha256 $P --upload`
+   → prints `A` (sha256 of s2a/plan.json).
+7. **Tier A run** (1 L40S, after the validate phase stored `s2a/validation.json` with a gate and no void; its sha256 is `VA`):
+   `COMMIT=<40-hex> PHASE=run PLAN_SHA=$A VALIDATION_SHA=$VA bash runpod/fleet/dm_tier_a_launch.sh` (smoke 64 items, bank-train, merge;
+   `s2a/tier-a.jsonl`, sha256 `TA` from `shasum` of that object or the merge log).
+8. **Only if the verdict keeps Tier B:** `python scripts/dm_bank_spot.py spot --store r2 --lemmas-sha256 $L --split bank-train
+   --tierb-decision-sha256 $V --workers 16` on a CPU pod (the same launcher pattern; refuses on a drop).
+9. **Assignment** (Mac): `python scripts/dm_bank_spot.py assign --store r2 --split bank-train --shards 1 --lemmas-sha256 $L
+   --tierb-decision-sha256 $V --tier-a-sha256 $TA` (on a drop it assigns Tier A's spans only).
+10. **Gate, leak check, build** (Mac): `python scripts/dm_bank_build.py gate --store r2 --thresholds-sha256 $T --tierb-decision-sha256 $V
+    --shards 1` → `G`; `python scripts/dm_bank_build.py leak-check --store r2 --gate-sha256 $G --secret-file <path>` → `K`;
+    `python scripts/dm_bank_build.py build --store r2 --gate-sha256 $G --leak-sha256 $K` → `index.json` sha (candidate v7's
+    `DM_INDEX_SHA256`, pinned only after a declared read).

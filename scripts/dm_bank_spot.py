@@ -575,12 +575,16 @@ def assign_main(a) -> int:
     if store.exists(key):
         print(f"{key} exists", flush=True)
         return 0
+    import dm_bank_build as BB
+    keep = BB.load_decision(store, a.tierb_decision_sha256)["keep"]        # the Tier B verdict decides whether Tier B spans join
     results = []
-    for k in range(a.shards):
+    for k in range(a.shards if keep else 0):
         sk = f"{S.BANK_PREFIX}/{STAGE}/spot-{a.split}/{k:03d}-of-{a.shards:03d}.jsonl"
         if not store.exists(sk):
             raise SystemExit(f"spot shard {k} of {a.shards} missing")
         results += [json.loads(x) for x in store.get(sk).decode().splitlines() if x.strip()]
+    if not keep and not a.tier_a_sha256:
+        raise SystemExit("Tier B was dropped: the assignment needs Tier A's spans (--tier-a-sha256)")
     lem = load_lemmas(store, a.lemmas_sha256)
     weeks = S.bank_dev_weeks({c["episode"] for c in lem["clips"].values()}, pinned=lem["weeks_sha256"])
     items_a: dict = {}
@@ -619,6 +623,7 @@ def main(argv=None) -> int:
     asg.add_argument("--tier-a", default=None, help="a local Tier A JSONL (tests and small runs)")
     asg.add_argument("--tier-a-sha256", default=None, help="Tier A's merged spans on the store (dm_tier_a.py merge), by SHA-256")
     asg.add_argument("--lemmas-sha256", required=True)
+    asg.add_argument("--tierb-decision-sha256", required=True, help="the stored Tier B verdict: a drop assigns Tier A's spans only")
     a = p.parse_args(argv)
     return dict(features=features_main, lemmas=lemmas_main, spot=spot_main, assign=assign_main)[a.command](a)
 

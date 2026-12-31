@@ -1483,3 +1483,17 @@ def test_features_main_restores_episode_order(tmp_path, monkeypatch):
     a = argparse.Namespace(store="x", plan_sha256="p", shard=0, shards=1, workers=2, check_memory_for=0)
     SP.features_main(a)
     assert captured["order"] == [i["item"] for i in items]                    # kills N20
+
+
+def test_assign_follows_the_tierb_verdict(tmp_path, monkeypatch):
+    import argparse
+    import dm_bank_build as BB
+    import dm_bank_spot as SP
+    bank = S.BankStore(DirectoryStore(tmp_path))
+    monkeypatch.setattr(SP, "open_store", lambda spec: bank)
+    dec = S.json_bytes(dict(B.tierb_verdict([], [], floor_frames=7), thresholds_sha256="t" * 64))    # a drop
+    bank.put(BB.TIERB_KEY, dec)
+    a = argparse.Namespace(store="x", split="bank-train", shards=1, lemmas_sha256="l" * 64, tier_a=None, tier_a_sha256=None,
+                           tierb_decision_sha256=hashlib.sha256(dec).hexdigest())
+    with pytest.raises(SystemExit, match="Tier A"):
+        SP.assign_main(a)                                                    # dropped Tier B and no Tier A: nothing to assign
