@@ -16,9 +16,12 @@ cd "$OPS"
 B=code-dmbank-$COMMIT.tgz
 rm -f "$B"
 bash make_bundle_at.sh "$COMMIT" "$B"
-# Workers set explicitly (WORKERS, default 28), never from nproc (S1's first run took nproc - 4 and ran about 4 busy workers). Features go
-# through one shared queue of item chunks; spotting through one queue of lemmas.
-W=${WORKERS:-28}
+# Workers set explicitly (WORKERS, default 16), never from nproc (run_job_pod.sh exports OMP_NUM_THREADS=8 and GNU nproc honours it: S1's
+# first run got 4 workers). 16: S2 loads no MediaPipe (S1's MediaPipe workers peaked at 4.1-4.8 GB; S2's features and fork-shared
+# spotting workers are far smaller), and the features smoke (one episode) fails if its peak RSS x 16 exceeds 85% of memory.max.
+# MALLOC_ARENA_MAX=2, one BLAS/OpenMP thread per worker. Features go through one shared queue of item chunks; spotting through one queue
+# of lemmas.
+W=${WORKERS:-16}
 S="python scripts/dm_bank_spot.py"
 F="$S features --store r2 --plan-sha256 $PLAN_SHA --workers $W"
 D="$S spot --store r2 --lemmas-sha256 $LEMMAS_SHA --split bank-dev --null 40 --workers $W"
@@ -26,5 +29,5 @@ T="$S spot --store r2 --lemmas-sha256 $LEMMAS_SHA --split bank-train --workers $
 source slot_wait.sh
 wait_slot cpu
 CPU=32 DISK=60 BUNDLE="$B" BAD_DCS="US-NC-1 US-MO-1" bash run_job_pod.sh dm-bank-s2 \
-  "export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1; nproc; $F --shard 0 --shards 217 --workers 1 && $F && $D --smoke-lemmas 8 && $D && $T" >> job_dm-bank-s2.log 2>&1
+  "export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 MALLOC_ARENA_MAX=2; $F --shard 0 --shards 217 --workers 1 --check-memory-for $W && $F && $D --smoke-lemmas 8 && $D && $T" >> job_dm-bank-s2.log 2>&1
 grep -q "JOB-DONE 0" job_dm-bank-s2.log && echo "DM-BANK-S2-DONE $(date -u +%H:%M) UTC" || { echo "ALERT DM bank S2 did not end cleanly"; exit 1; }

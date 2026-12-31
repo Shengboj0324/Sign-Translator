@@ -789,13 +789,14 @@ def test_raw_window_rule_review_n1():
 
 def test_smoke_verdict_thresholds():
     import dm_bank_extract as X
-    good = dict(converted=30, refused=2, frames=6000, extract_seconds=500., hand_any=29., forearm_best=29.)
+    good = dict(converted=30, extracted=30, refused=2, frames=6000, extract_seconds=500., hand_any=29., forearm_best=29.)
     assert X.smoke_verdict(good) == []
     assert X.smoke_verdict(dict(good, refused=10))                            # 75% converted
+    assert X.smoke_verdict(dict(good, extracted=0, frames=0, hand_any=0., forearm_best=0.))   # only resumed or re-solved: no evidence
     assert X.smoke_verdict(dict(good, hand_any=20.))
     assert X.smoke_verdict(dict(good, forearm_best=20.))
     assert X.smoke_verdict(dict(good, extract_seconds=1000.))                # 6 frames/s per worker
-    assert X.smoke_verdict(dict(good, converted=0, refused=0))
+    assert X.smoke_verdict(dict(good, converted=0, extracted=0, refused=0))
 
 
 def test_run_main_smoke_failure_stops_the_job(tmp_path, monkeypatch):
@@ -809,7 +810,7 @@ def test_run_main_smoke_failure_stops_the_job(tmp_path, monkeypatch):
     monkeypatch.setattr(X, "load_extractor", lambda: dict(verify_models=lambda d: {}))
 
     class Pool:
-        def __init__(self, max_workers):
+        def __init__(self, max_workers, initializer=None):
             pass
 
         def __enter__(self):
@@ -820,11 +821,11 @@ def test_run_main_smoke_failure_stops_the_job(tmp_path, monkeypatch):
 
         def map(self, f, jobs, chunksize=1):
             assert jobs
-            return [dict(converted=1, refused=5, errors=0, resumed=0, re_solved=0, frames=100, extract_seconds=1., hand_any=.9,
-                         forearm_best=.9, raw=1) for _ in jobs]
+            return [dict(converted=1, extracted=1, refused=5, errors=0, resumed=0, re_solved=0, frames=100, extract_seconds=1., hand_any=.9,
+                         forearm_best=.9, raw=1, peak_rss=1) for _ in jobs]
     monkeypatch.setattr(X, "ProcessPoolExecutor", Pool)
     a = argparse.Namespace(store="x", plan_sha256=hashlib.sha256(body).hexdigest(), shard=0, shards=1, models_dir=".", workers=1,
-                           smoke_episodes=1, smoke_items=8, min_workers=1, video_cache=str(tmp_path / "videos"))
+                           smoke=8, min_workers=1, video_cache=str(tmp_path / "videos"))
     with pytest.raises(SystemExit, match="smoke failed"):
         X.run_main(a)
     assert not bank.exists(f"{S.BANK_PREFIX}/s1/shards/000-of-001.json")
@@ -863,6 +864,7 @@ def test_run_episode_resumes_from_landmarks_and_records_errors(tmp_path, monkeyp
     out = X.run_episode(bank, plan, ep, ".", log=lambda *a, **k: None)
     assert extracted == [f"{ep}@1000-2000", f"{ep}@2000-3000"]                # the stored landmarks were re-solved, not re-extracted
     assert out["re_solved"] == 1 and out["converted"] == 2 and out["refused"] == 1 and out["errors"] == 1
+    assert out["extracted"] == 1 and out["frames"] == 24                     # the re-solved item adds no frames (review a)
     err = json.loads(bank.get(S.derived_key("s1", "reports", f"{ep}@1000-2000", ".json")))
     assert err["status"] == "refused" and err["refused_by"] == "error:RuntimeError"
     assert bank.get(S.derived_key("s1", "states", f"{ep}@0-1000", ".npz")) == b"state:stored landmarks"
@@ -1093,7 +1095,7 @@ def test_work_queue_chunks_every_item_once():
 
 def test_smoke_verdict_checks_the_whole_pool():
     import dm_bank_extract as X
-    good = dict(converted=30, refused=2, frames=6000, extract_seconds=500., hand_any=29., forearm_best=29.)
+    good = dict(converted=30, extracted=30, refused=2, frames=6000, extract_seconds=500., hand_any=29., forearm_best=29.)
     assert X.smoke_verdict(good, wall_seconds=50., workers=28) == []            # 6000 / 50 / 28 = 4.3 frames/s per worker
     fails = X.smoke_verdict(good, wall_seconds=200., workers=28)               # ~4 busy workers of 28: 1.1
     assert len(fails) == 1 and "overall" in fails[0]
@@ -1107,7 +1109,7 @@ def test_run_main_refuses_too_few_workers(tmp_path, monkeypatch):
     bank.put(X.PLAN_KEY, body)
     monkeypatch.setattr(X, "open_store", lambda spec: bank)
     a = argparse.Namespace(store="x", plan_sha256=hashlib.sha256(body).hexdigest(), shard=0, shards=1, models_dir=".", workers=4,
-                           smoke_episodes=0, smoke_items=8, min_workers=24, video_cache=None)
+                           smoke=0, min_workers=12, video_cache=None)
     with pytest.raises(SystemExit, match="fewer than"):
         X.run_main(a)
 
@@ -1145,3 +1147,62 @@ def test_features_queue_equals_the_sequential_path():
     raws = {it["item"]: SP.item_raw(it, loaders, "Right") for it in reversed(items)}       # computed out of order, by workers
     q = SP.assemble_episode(items, [raws[it["item"]] for it in items], "Right")
     assert seq[0] == q[0] and seq[1] == q[1]
+
+
+def test_smoke_samples_the_first_not_yet_reported_items(tmp_path):
+    import dm_bank_extract as X
+    ep0, ep1 = TRAIN_EPS[0], TRAIN_EPS[1]
+    plan = dict(items={ep0: [dict(item=f"{ep0}@{k}000-{k}500") for k in range(5)], ep1: [dict(item=f"{ep1}@{k}000-{k}500") for k in range(5)]})
+    bank = S.BankStore(DirectoryStore(tmp_path))
+    for k in range(5):                                                        # an earlier run did the whole first episode
+        bank.put(S.derived_key("s1", "reports", f"{ep0}@{k}000-{k}500", ".json"), b"{}")
+    bank.put(S.derived_key("s1", "reports", f"{ep1}@1000-1500", ".json"), b"{}")
+    tasks = X.smoke_tasks(bank, plan, [ep0, ep1], 3, chunk=2)
+    assert tasks == [(ep1, [f"{ep1}@0000-0500", f"{ep1}@2000-2500"]), (ep1, [f"{ep1}@3000-3500"])]
+    assert X.smoke_tasks(bank, plan, [ep0], 3) == []                         # nothing left: the smoke has no evidence and fails
+
+
+def test_memory_verdict_and_limit():
+    import dm_bank_extract as X
+    gib = 2 ** 30
+    assert X.memory_verdict(int(4.5 * gib), 12, 64 * gib) == []              # 54 GiB <= 85% of 64
+    assert X.memory_verdict(int(4.5 * gib), 28, 64 * gib)                    # 126 GiB: the old default would run out of memory
+    assert X.memory_verdict(int(4.5 * gib), 13, 64 * gib)                    # 58.5 GiB > 54.4
+    assert X.memory_verdict(1, 1, None) == ["memory limit unknown"]
+    assert X.memory_limit_bytes() > 0 and X.peak_rss_bytes() > 0
+
+
+def test_run_main_smoke_fails_on_memory(tmp_path, monkeypatch):
+    import argparse
+    import dm_bank_extract as X
+    bank = S.BankStore(DirectoryStore(tmp_path))
+    ep = TRAIN_EPS[0]
+    body = S.json_bytes(dict(kind=X.PLAN_KIND, episodes=[ep], items={ep: [dict(item=f"{ep}@{k}000-{k}500") for k in range(4)]}, raw_videos={}))
+    bank.put(X.PLAN_KEY, body)
+    monkeypatch.setattr(X, "open_store", lambda spec: bank)
+    monkeypatch.setattr(X, "load_extractor", lambda: dict(verify_models=lambda d: {}))
+    monkeypatch.setattr(X, "memory_limit_bytes", lambda: 64 * 2 ** 30)
+
+    class Pool:
+        def __init__(self, max_workers, initializer=None):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def map(self, f, jobs, chunksize=1):
+            return [dict(converted=4, extracted=4, refused=0, errors=0, resumed=0, re_solved=0, frames=4000, extract_seconds=40., hand_any=3.9,
+                         forearm_best=3.9, raw=4, peak_rss=int(4.8 * 2 ** 30)) for _ in jobs]
+    monkeypatch.setattr(X, "ProcessPoolExecutor", Pool)
+    a = argparse.Namespace(store="x", plan_sha256=hashlib.sha256(body).hexdigest(), shard=0, shards=1, models_dir=".", workers=14,
+                           smoke=4, min_workers=10, video_cache=str(tmp_path / "v"))
+    with pytest.raises(SystemExit, match="memory"):
+        X.run_main(a)
+    a.workers = 11
+    assert X.run_main(a) == 0                                                 # 4.8 GiB x 11 = 52.8 GiB <= 85% of 64 GiB
+    a.workers = 12
+    with pytest.raises(SystemExit, match="memory"):
+        X.run_main(a)                                                         # 57.6 GiB > 54.4 GiB: the default of 12 is at the edge

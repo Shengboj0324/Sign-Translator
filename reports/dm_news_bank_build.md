@@ -45,21 +45,30 @@ shard 1 did 5 of 108 episodes in ~1,600 s, ~51 frames/s for the whole 32-vCPU po
 projected ~10 h per shard (~$23 for both, against $3-4.5 planned).
 
 **Cause.** The per-worker rate is what was planned (~13 frames/s per worker: 51 / 4); the number of workers is not. (1) The launcher
-derived the worker count from `nproc - 4`; on these pods `nproc` evidently reported about 8 (inferred from the 4 busy workers; the
-job did not log it), so the pool had 4 workers, not 28. (2) The unit of work was a whole episode (about 94 items, ~25 min for one worker),
+derived the worker count from `nproc - 4`, and `nproc` printed 8 because `run_job_pod.sh` exports `OMP_NUM_THREADS=8` into the job and GNU
+`nproc` honours `OMP_NUM_THREADS`; so the pool had 4 workers, not 28. (2) The unit of work was a whole episode (about 94 items, ~25 min for one worker),
 so even a full pool would leave workers idle near the end of a shard. (3) The smoke checked frames per second **per worker** only, which
 passed at 4 workers.
 
+**Memory.** Measured on the running pods: a MediaPipe worker peaks at 4.1-4.8 GB RSS (55-86 threads each); the cgroup limit is 64 GB, so
+28 workers would run out of memory.
+
 **Fixed for any S1 rerun and for S2** (the running S1 job is untouched; it runs its frozen bundle):
-- Workers are set explicitly (`WORKERS`, default 28), never from `nproc`; `run` refuses fewer than `--min-workers 24` and logs
-  `os.cpu_count`, the scheduler affinity and the cgroup quota at start; the job also prints `nproc`.
+- Workers are set explicitly, never from `nproc`: S1 `WORKERS` default 12 (`MIN_WORKERS` 12), S2 default 16 (no MediaPipe there). `run`
+  logs `os.cpu_count`, the scheduler affinity, the cgroup CPU quota, `memory.max`, `OMP_NUM_THREADS` and `MALLOC_ARENA_MAX` at start.
+  The job sets `MALLOC_ARENA_MAX=2` and one OpenMP/BLAS thread; each worker sets torch and OpenCV to one thread (MediaPipe's own threads
+  cannot be set from its Python tasks API). At 4.77 GB a worker, 12 workers need 57 GB: 89% of 64 GB if the limit is decimal, 83% of
+  64 GiB. The smoke's memory check decides; `WORKERS=11 MIN_WORKERS=11` is the fallback.
+- The smoke takes the shard's first 48 items with **no report yet** (one listing of the reports; the first episodes are already done
+  by the running pods) and counts only items **extracted in this run** (resumed and re-solved items add no frames, tracking or time).
+  It fails when peak RSS x workers exceeds 85% of `memory.max` (logged).
 - One shared work queue of item chunks (`work_queue`, 4 items per task) across all episodes of the shard; the raw video is downloaded
   once per pod into a shared, locked, SHA-checked cache (`cached_raw_video`), not once per task.
-- The smoke uses 7 episodes x 16 items (28 tasks: one per worker) and also checks the whole pool: frames over wall-clock time per
-  requested worker >= 4 (`smoke_verdict(..., wall_seconds, workers)`); the 4-worker run would have failed it.
+- The smoke also checks the whole pool: frames over wall-clock time per requested worker >= 4 (`smoke_verdict(..., wall_seconds,
+  workers)`); the 4-worker run would have failed it.
 - S2b's features go through one shared queue of item chunks (8 items per task; the parent normalises and writes each episode when its
-  last chunk is in, byte-identical to the sequential path, tested); spotting already used one queue of lemmas; the S2 launcher sets
-  `WORKERS=28` too.
+  last chunk is in, byte-identical to the sequential path, tested); spotting already used one queue of lemmas; the features smoke checks
+  peak RSS x 16 against 85% of the limit.
 
 ## 3. S2c validation on ASLLRP (Mac; `reports/dm_bank_validation_asllrp.json`)
 

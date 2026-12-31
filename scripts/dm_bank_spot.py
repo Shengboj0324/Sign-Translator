@@ -461,11 +461,12 @@ def features_main(a) -> int:
     import dm_bank_extract as X
     print(f"corpus dominant side: {dominant}; machine {json.dumps(X.cpu_report(a.workers))}; {len(tasks)} tasks over {len(eps)} episodes",
           flush=True)
-    t0, done = time.monotonic(), 0
+    t0, done, peak = time.monotonic(), 0, 0
     from concurrent.futures import ProcessPoolExecutor
-    with ProcessPoolExecutor(max_workers=a.workers) as pool:
-        for (ep, _), out in zip(tasks, pool.map(_features_worker, [(e, names, a.plan_sha256, a.store, dominant) for e, names in tasks],
+    with ProcessPoolExecutor(max_workers=a.workers, initializer=X.init_worker) as pool:
+        for (ep, _), res in zip(tasks, pool.map(_features_worker, [(e, names, a.plan_sha256, a.store, dominant) for e, names in tasks],
                                                  chunksize=1)):
+            out, peak = res["rows"], max(peak, res["peak_rss"])
             got[ep] += out
             left[ep] -= 1
             if left[ep] == 0:
@@ -475,15 +476,21 @@ def features_main(a) -> int:
                 out_ep = write_episode(store, ep, payload, index)
                 done += 1
                 print(f"features {done}/{len(eps)} episodes {json.dumps(out_ep)} ({time.monotonic() - t0:.0f} s)", flush=True)
-    print("S2B-FEATURES-DONE", flush=True)
+    limit = X.memory_limit_bytes()
+    n = a.check_memory_for or a.workers
+    fails = X.memory_verdict(peak, n, limit)
+    print(f"S2B-FEATURES-DONE peak worker RSS {peak / 2**30:.2f} GiB x {n} workers vs limit {(limit or 0) / 2**30:.1f} GiB: "
+          f"{'OK' if not fails else '; '.join(fails)}", flush=True)
+    if fails and a.check_memory_for:
+        raise SystemExit("ALERT S2 features memory check failed: " + "; ".join(fails))
     return 0
 
 
 _W: dict = {}
 
 
-def _features_worker(args) -> list:
-    """One chunk of an episode's items: [(S1 report, ``item_raw``)] of its converted items."""
+def _features_worker(args) -> dict:
+    """One chunk of an episode's items: {rows: [(S1 report, ``item_raw``)] of its converted items, peak_rss}."""
     episode, names, sha, spec, dominant = args
     if "s" not in _W:
         _W["s"] = open_store(spec)
@@ -494,7 +501,8 @@ def _features_worker(args) -> list:
         r = json.loads(store.get(S.derived_key(S1, "reports", name, ".json")))
         if r.get("status") == "converted":
             out.append((r, item_raw(r, _W["loaders"], dominant)))
-    return out
+    import dm_bank_extract as X
+    return dict(rows=out, peak_rss=X.peak_rss_bytes())
 
 
 def lemmas_main(a) -> int:
@@ -550,6 +558,7 @@ def main(argv=None) -> int:
     f = sub.add_parser("features")
     f.add_argument("--store", default="r2"); f.add_argument("--plan-sha256", required=True)
     f.add_argument("--shard", type=int, default=0); f.add_argument("--shards", type=int, default=1); f.add_argument("--workers", type=int, default=6)
+    f.add_argument("--check-memory-for", type=int, default=0, help="fail if the peak worker RSS x this many workers exceeds 85% of the limit")
     lm = sub.add_parser("lemmas")
     lm.add_argument("--store", default="r2"); lm.add_argument("--upload", action="store_true")
     sp = sub.add_parser("spot")
