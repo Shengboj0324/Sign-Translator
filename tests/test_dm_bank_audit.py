@@ -203,3 +203,21 @@ def test_avatar_failures_are_noted_on_the_sheet():
     rows = [dict(code="W035", lemma="x", sense="", flags=[A.AVATAR_FLAG]), dict(code="W036", lemma="y", sense="", flags=[])]
     text = A.sheet_pages(rows)
     assert text.count("recording only") == 1 and "W035" in text.split("recording only")[0]
+
+
+def test_one_auditor_code_per_sheet(tmp_path):
+    cols = ",".join(A.SHEET_COLUMNS)
+    (tmp_path / "m.csv").write_text(cols + "\nx,W001,officer,,,yes,,,\ny,W002,troops,,,yes,,,\nx,W003,oil,,,yes,,,\n")
+    with pytest.raises(SystemExit, match="one auditor per sheet"):                # U9
+        A.read_answers([tmp_path / "m.csv"], ["x", "y"], SEL)
+
+
+def test_the_engaged_auditors_are_committed():
+    assert A.ENGAGED_AUDITORS == ("R01",)
+    A.check_auditors(["R01"])
+    for bad in (["R01", "R02"], ["R02"], [], ["R01", "R01"]):
+        with pytest.raises(SystemExit, match="committed"):
+            A.check_auditors(bad)
+    src = (ROOT / "scripts" / "dm_bank_audit.py").read_text()
+    apply_src = src[src.index("def apply_main"):src.index("def main(")]
+    assert apply_src.index("check_auditors(a.auditors)") < apply_src.index("read_answers(")

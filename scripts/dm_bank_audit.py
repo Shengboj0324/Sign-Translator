@@ -381,6 +381,10 @@ def render_main(a) -> int:
 SHEET_COLUMNS = ("auditor_code", "code", "english_word", "sense", "flags", "q1_recording", "q2_avatar", "comment", "entered_by")
 
 
+#: The engaged auditors, committed before any sheet is returned (coordinator, 2026-12-31): R01, the project's existing pilot rater.
+#: ``apply`` refuses any other list; adding an auditor needs a commit made before that auditor's sheet is returned, and the rule's
+#: addendum lists exactly these codes.
+ENGAGED_AUDITORS = ("R01",)
 AVATAR_FLAG = "avatar_check_failed"
 AVATAR_NOTE = " — *the avatar did not pass its check: judge Q1 on the recording only*"
 #: the audit's inputs, pinned (R2, beside the renders): the selection (codes, words, flags, sources; private) and the names
@@ -513,6 +517,12 @@ def read_answers(paths, auditors, selection: dict) -> dict[str, str]:
     return {c: "yes" if all(a == "yes" for a in v) else ("no" if "no" in v else "unsure") for c, v in per.items()}
 
 
+def check_auditors(auditors) -> None:
+    """The auditor list given to ``apply`` must be exactly the committed ``ENGAGED_AUDITORS``."""
+    if sorted(auditors) != sorted(ENGAGED_AUDITORS) or len(set(auditors)) != len(auditors):
+        raise SystemExit(f"the auditors {sorted(auditors)} are not the committed engaged auditors {list(ENGAGED_AUDITORS)}")
+
+
 def check_answers(answers: dict, selection: dict) -> dict[str, str]:
     """{lemma: answer}: refused unless the answers cover exactly the selection's codes."""
     words = {r["code"]: r["lemma"] for r in selection["words"]}
@@ -534,6 +544,7 @@ def apply_main(a) -> int:
     if sha256(names_raw) != NAMES_SHA256 or SELECTION_SHA256 is None or sha256(sel_raw) != SELECTION_SHA256:
         raise SystemExit("names.json or selection.json is not the pinned one")
     names, sel = set(json.loads(names_raw)["names"]), json.loads(sel_raw)
+    check_auditors(a.auditors)
     answers = check_answers(read_answers(a.answers, a.auditors, sel), sel)
     out, summary = audited_index(inputs["index"], answers, names)
     out["audit"]["auditors"] = sorted(a.auditors)
@@ -561,7 +572,7 @@ def main(argv=None) -> int:
     q.add_argument("--cache-dir", required=True)
     q.add_argument("--store", default="r2")
     q.add_argument("--answers", nargs="+", required=True, help="entered answer_sheet.csv files, one per auditor")
-    q.add_argument("--auditors", nargs="+", required=True, help="the engaged auditors' codes, as the addendum lists them")
+    q.add_argument("--auditors", nargs="+", required=True, help="the engaged auditors' codes: exactly ENGAGED_AUDITORS")
     a = p.parse_args(argv)
     return {"select": select_main, "names": names_main, "finalize": finalize_main, "render": render_main, "package": package_main,
             "apply": apply_main}[a.command](a)

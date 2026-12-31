@@ -128,17 +128,65 @@ def exemplar_states(index: dict, entries, load_state, draw: int = 0) -> tuple[di
     return states, rows
 
 
-def conform_exemplars(exemplars: dict, generator_states: dict) -> dict:
-    """The bank's exemplars in the generator's channel layouts (``data.layout_adapter.conform``, the declared bridge between the
-    MediaPipe monocular and the Sapiens two-view swing-IK layouts): an unavailable channel (root and head translation, gaze, contact)
-    becomes the generator layout's absent payload; the body and hand rotations keep their values under the generator's frame and
-    convention names. Without a generator state in the sentence there is nothing to join, and the exemplars are returned as they are.
-    The template is the alphabetically first generator state, so the result does not depend on dict order."""
+#: The generator's channel layouts (labels, coordinate frame, units, convention), as every word-cache state of W14b carries them (30 of
+#: 30 cached states of dev draw 221 checked identical, 2026-12-31). The exemplars are conformed to this fixed template, so the result
+#: does not depend on which generator states a sentence holds (none, for a sentence whose v6 has no word); ``layout_misses`` checks a
+#: generator state against it.
+GENERATOR_LAYOUT = {
+    'root_translation': (('torso_anchor',),
+        'two-view-session-world-y-up-metres', 'm', 'body-space-anthropometric-scale-v1'),
+    'body': (('Pelvis', 'Chest', 'LeftUpperArm', 'LeftForearm', 'RightUpperArm', 'RightForearm', 'LeftThigh', 'LeftShin', 'RightThigh', 'RightShin', 'LeftHand', 'RightHand'),
+        'two-view-triangulated-camera1-y-up', 'unitless', 'sapiens-two-view-swing-ik-y-up-v1'),
+    'left_hand': (('LeftHandThumb1', 'LeftHandThumb2', 'LeftHandThumb3', 'LeftHandIndex1', 'LeftHandIndex2', 'LeftHandIndex3', 'LeftHandMiddle1', 'LeftHandMiddle2', 'LeftHandMiddle3', 'LeftHandRing1', 'LeftHandRing2', 'LeftHandRing3', 'LeftHandPinky1', 'LeftHandPinky2', 'LeftHandPinky3'),
+        'two-view-triangulated-camera1-y-up', 'unitless', 'sapiens-two-view-swing-ik-y-up-v1'),
+    'right_hand': (('RightHandThumb1', 'RightHandThumb2', 'RightHandThumb3', 'RightHandIndex1', 'RightHandIndex2', 'RightHandIndex3', 'RightHandMiddle1', 'RightHandMiddle2', 'RightHandMiddle3', 'RightHandRing1', 'RightHandRing2', 'RightHandRing3', 'RightHandPinky1', 'RightHandPinky2', 'RightHandPinky3'),
+        'two-view-triangulated-camera1-y-up', 'unitless', 'sapiens-two-view-swing-ik-y-up-v1'),
+    'head_rotation': (('Head',),
+        'mediapipe-face-geometry-roi-camera-v1', 'unitless', 'mediapipe-tasks-swing-ik-y-up-v1'),
+    'head_translation': (('cyclopean_eye',),
+        'two-view-session-world-y-up-metres', 'm', 'body-space-anthropometric-scale-v1'),
+    'face': (('_neutral', 'browDownLeft', 'browDownRight', 'browInnerUp', 'browOuterUpLeft', 'browOuterUpRight', 'cheekPuff', 'cheekSquintLeft', 'cheekSquintRight', 'eyeBlinkLeft', 'eyeBlinkRight', 'eyeLookDownLeft', 'eyeLookDownRight', 'eyeLookInLeft', 'eyeLookInRight', 'eyeLookOutLeft', 'eyeLookOutRight', 'eyeLookUpLeft', 'eyeLookUpRight', 'eyeSquintLeft', 'eyeSquintRight', 'eyeWideLeft', 'eyeWideRight', 'jawForward', 'jawLeft', 'jawOpen', 'jawRight', 'mouthClose', 'mouthDimpleLeft', 'mouthDimpleRight', 'mouthFrownLeft', 'mouthFrownRight', 'mouthFunnel', 'mouthLeft', 'mouthLowerDownLeft', 'mouthLowerDownRight', 'mouthPressLeft', 'mouthPressRight', 'mouthPucker', 'mouthRight', 'mouthRollLower', 'mouthRollUpper', 'mouthShrugLower', 'mouthShrugUpper', 'mouthSmileLeft', 'mouthSmileRight', 'mouthStretchLeft', 'mouthStretchRight', 'mouthUpperUpLeft', 'mouthUpperUpRight', 'noseSneerLeft', 'noseSneerRight'),
+        'mediapipe-face-blendshape-basis', 'unitless', 'mediapipe-tasks-swing-ik-y-up-v1'),
+    'left_gaze': (('LeftEye',),
+        'mediapipe-face-geometry-roi-camera-v1', 'unitless', 'gaze-blendshape-calibrated-mpiifacegaze-v1'),
+    'right_gaze': (('RightEye',),
+        'mediapipe-face-geometry-roi-camera-v1', 'unitless', 'gaze-blendshape-calibrated-mpiifacegaze-v1'),
+    'blink': (('eyeBlinkLeft', 'eyeBlinkRight'),
+        'mediapipe-eyeBlink-as-eyelid-closure', 'unitless', 'mediapipe-tasks-swing-ik-y-up-v1'),
+    'contact': (('contact-unavailable',),
+        'not-estimated', 'unitless', 'sapiens-two-view-swing-ik-y-up-v1'),
+}
+
+
+def layout_misses(state) -> list[str]:
+    """Where ``state``'s channel layouts differ from ``GENERATOR_LAYOUT``."""
+    out = [f"{n}: missing" for n in GENERATOR_LAYOUT if n not in state.channels]
+    for n, c in state.channels.items():
+        want = GENERATOR_LAYOUT.get(n)
+        if want is None or (tuple(c.labels), c.coordinate_frame, c.units, c.convention) != want:
+            out.append(f"{n}: not the generator's layout")
+    return out
+
+
+def layout_template(state):
+    """``state`` relabelled to ``GENERATOR_LAYOUT`` (its values unused): the fixed template ``conform`` reads."""
+    from dataclasses import replace
+    channels = {}
+    for n, (labels, frame, units, convention) in GENERATOR_LAYOUT.items():
+        c = state.channels[n]
+        if len(labels) != c.values.shape[1]:
+            raise ValueError(f"{n}: {c.values.shape[1]} elements, the generator's layout has {len(labels)}")
+        channels[n] = replace(c, labels=labels, coordinate_frame=frame, units=units, convention=convention)
+    return replace(state, channels=channels)
+
+
+def conform_exemplars(exemplars: dict) -> dict:
+    """The bank's exemplars in the generator's channel layouts (``data.layout_adapter.conform`` against the fixed
+    ``GENERATOR_LAYOUT``: the declared bridge between the MediaPipe monocular and the Sapiens two-view swing-IK layouts): an unavailable
+    channel (root and head translation, gaze, contact) becomes the absent payload; the body and hand rotations keep their values under
+    the generator's frame and convention names; then ``hold_fill``. The same in the declared read and in ``rc_translate``."""
     from signtranslator.data.layout_adapter import conform
-    if not generator_states:
-        return {e: hold_fill(st) for e, st in exemplars.items()}
-    template = generator_states[sorted(generator_states)[0]]
-    return {e: hold_fill(conform(st, template)) for e, st in exemplars.items()}
+    return {e: hold_fill(conform(st, layout_template(st))) for e, st in exemplars.items()}
 
 
 HOLD_FILL = "dm-bank exemplar: a joint's frames lost by the monocular tracker held at its nearest tracked frame"

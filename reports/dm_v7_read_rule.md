@@ -55,8 +55,8 @@ index and `DM_RULE_SHA256`). It is licensed non-commercial only (DailyMoth-70h, 
 - It never changes or unsigns a v6 sign (refused otherwise).
 - A filled word is composed like an admitted entry (the entry's typical seconds in the vocabulary, the medoid's own core fraction) at
   T*'s frames by `engine.compose_variant` with FL0.1, then the finger filter: candidate v6's composition, unchanged.
-- **The medoid joins the generator's clips in the generator's channel layout** (`rc_dm_bank.conform_exemplars`, both in the read and
-  in `rc_translate`):
+- **The medoid joins the generator's clips in the generator's channel layout** (`rc_dm_bank.conform_exemplars`, the same in the read
+  and in `rc_translate`, against the fixed template `rc_dm_bank.GENERATOR_LAYOUT`; the read refuses a generator state off it):
   - `data.layout_adapter.conform` (the declared MediaPipe-to-two-view bridge) turns the monocular state's unavailable channels (root
     and head translation, gaze, contact) into the absent payload, and renames the body and hand rotations' frame and convention;
   - `hold_fill` starts the clip's clock at 0 and holds a joint lost for some frames by the tracker at its nearest tracked frame
@@ -235,10 +235,16 @@ On the 2,000 natural captions, v7 − v6:
   one second of context and the span framed.
   - The package is `reviewer_package/bank_audit/`; the renders are in R2 under `renders/dm-bank-audit-2026-12-31/` with `INDEX.json`.
   - **The auditor sees no reader output, score or ranking.**
+  - The renders show the medoids before the layout conform and the hold (section 2). Q2 describes those renders, not v7's composed
+    form, and decides nothing. The hold changes 29 of the 100 audited medoids, mostly the non-dominant hand's fingers; of the four
+    words whose avatar renders failed the arm check, only W046 is among them.
   - Codes follow a keyed hash of the word.
 - **Question 1 decides:** is the recording's span the sign for the English word in its caption sense? (yes / no / unsure)
   - **'No' and 'unsure' are removed.**
-  - **Every sheet from every engaged auditor is applied.** The addendum lists the engaged auditors' codes; `dm_bank_audit.py apply
+  - **The engaged auditors are committed before any sheet is returned:** `dm_bank_audit.ENGAGED_AUDITORS = ("R01",)`, the project's
+    existing pilot rater. `apply` refuses any auditor list other than the committed one. Adding an auditor needs a commit made
+    before that auditor's sheet is returned, and the addendum must list exactly the committed codes.
+  - **Every sheet from every engaged auditor is applied.** `dm_bank_audit.py apply
     --auditors <codes>` refuses a missing or extra sheet, a sheet carrying two auditor codes, a sheet that does not answer exactly
     W001–W100, or a code whose word differs from the pinned selection (`selection.json` `54a27a88…`). Answers are keyed by code, not by
     English word. A word is kept only if every auditor answers yes.

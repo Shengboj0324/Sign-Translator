@@ -311,11 +311,14 @@ def bank_states(store, index: dict, entries) -> dict:
 
 
 def bank_exemplars(store, index: dict, rows: list[dict], changed, generator_states: dict) -> dict:
-    """The medoids the changed sentences fill, conformed to the generator's channel layouts (``rc_dm_bank.conform_exemplars``), so they
-    join the generator's word clips as candidate v7 ships them."""
+    """The medoids the changed sentences fill, conformed to the generator's fixed channel layouts (``rc_dm_bank.conform_exemplars``), so
+    they join the generator's word clips as candidate v7 ships them; refused unless every generator state holds that layout."""
     import rc_dm_bank as RDB
+    bad = sorted({m for st in generator_states.values() for m in RDB.layout_misses(st)})
+    if bad:
+        raise SystemExit(f"a generator state is not in the pinned layout: {bad[0]}")
     entries = sorted({w for i in changed for w in rows[i]["words7"] if w.startswith("dm:")})
-    return RDB.conform_exemplars(bank_states(store, index, entries), generator_states)
+    return RDB.conform_exemplars(bank_states(store, index, entries))
 
 
 # ---- text level: the plan ----------------------------------------------------------------------------------------------------

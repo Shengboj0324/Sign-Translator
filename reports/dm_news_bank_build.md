@@ -321,6 +321,21 @@ Sentences changed: 180 of 927 (19.4%). The v6 row reproduces the taxonomy's 54.5
   Both are fixed by `rc_dm_bank.conform_exemplars` (the declared layout adapter plus a nearest-frame hold), also used by `rc_translate`.
   The check now gives 180 changed (2 with an empty v6), 32 sampled from 32 episodes, 0 v6 digest misses, and v7 composed on all 180
   at the plan's frames.
+- **Re-review at 588c8ba (2026-12-31).**
+  - The engaged auditor set is committed before any sheet is returned: `dm_bank_audit.ENGAGED_AUDITORS = ("R01",)`, and `apply` refuses
+    any other list.
+  - The exemplars are conformed against a fixed, pinned template (`rc_dm_bank.GENERATOR_LAYOUT`, checked identical on 30 of 30 cached
+    generator states). That makes `rc_translate`'s v7 path equal to the read's, including sentences whose v6 has no word, and the read
+    refuses a generator state off that layout.
+  - New tests cover the Declared line even when the hash check passes, the plan's pin check, run-draw's plan rule, preflight's plan
+    identity, a joint never tracked, and one auditor per sheet.
+- **What the audit's Q2 shows.** The audit renders are of the medoids **before** the conform and the hold: `render_avatar.py` treats
+  untracked joints its own way. Q2 (the avatar) therefore describes those renders, not v7's composed form, and it stays report only.
+  - The hold changes 29 of the 100 audited medoids: W008, W011, W012, W015, W021, W022, W024, W028, W032, W036, W037, W038, W039,
+    W041, W043, W044, W046, W050, W052, W062, W065, W066, W068, W069, W074, W086, W088, W094 and W097. That is 2,043 joint-frames in
+    all, almost all the non-dominant hand's fingers and wrist lost by the tracker.
+  - Of the four whose avatar renders failed the arm check, only **W046** (*medal*) is among them.
+  - Q1 judges the recording, which the hold does not touch.
 - **Before declaration:** the audit and its addendum (`dm_bank_audit.py apply` gives the audited index's SHA-256); the GPU
   reproduction measurement on dev draw 221 (`DM_PHASE=measure`, one L40S, about $1–2), which sets the beam criteria; the dev dry run;
   and review.

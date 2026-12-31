@@ -618,30 +618,67 @@ def test_bank_states_load_each_medoid_at_its_pin(tmp_path):
         R.bank_states(Mem({key: b"other bytes"}), index, ["dm:officer"])
 
 
-def test_exemplars_join_the_generators_layout_and_hold_fill(monkeypatch):
+def lost_frames(state, channel="body", joint=2, frames=slice(3, 6), never=None):
+    """``state`` with ``joint`` untracked on ``frames`` (and ``never`` untracked on every frame), as a monocular clip loses joints."""
     from dataclasses import replace
+    c = state.channels[channel]
+    valid = c.valid.copy()
+    valid[frames, joint] = False
+    if never is not None:
+        valid[:, never] = False
+    return replace(state, channels=dict(state.channels, **{channel: replace(
+        c, values=np.where(valid[..., None], c.values, 0.), valid=valid, observed=c.observed & valid,
+        confidence=np.where(valid, c.confidence, 0.))}))
+
+
+def test_hold_fill_holds_lost_frames_and_leaves_never_tracked_joints_absent():
+    from dataclasses import replace
+    import rc_dm_bank as RDB
+    from tests.test_generation_signing_space import signer_state
+    ex = signer_state(2, frames=12, amplitude=.6)
+    ex = replace(lost_frames(ex, never=5), timestamps=np.asarray(ex.timestamps) + 165.)
+    st = RDB.hold_fill(ex)
+    c = st.channels["body"]
+    assert float(st.timestamps[0]) == 0.
+    assert c.valid[:, 2].all() and not c.observed[3:6, 2].any() and RDB.HOLD_FILL in c.inference_method       # held, not observed
+    assert np.allclose(c.values[3, 2], c.values[2, 2]) and np.allclose(c.values[5, 2], c.values[6, 2])   # nearest tracked frame
+    assert not c.valid[:, 5].any() and np.all(c.values[:, 5] == 0) and not c.observed[:, 5].any()          # D3: never tracked: absent
+    assert np.allclose(c.values[:3, 2], ex.channels["body"].values[:3, 2])
+    untouched = RDB.hold_fill(signer_state(3, frames=8, amplitude=.6))
+    assert all(untouched.channels[n].inference_method == signer_state(3, frames=8, amplitude=.6).channels[n].inference_method
+               for n in untouched.channels)
+
+
+def generator_shaped(state):
+    """The test factory's state with each channel's element count the generator's (an absent channel where they differ)."""
+    from dataclasses import replace
+    import rc_dm_bank as RDB
+    channels = {}
+    for n, c in state.channels.items():
+        k = len(RDB.GENERATOR_LAYOUT[n][0])
+        if c.values.shape[1] == k:
+            channels[n] = c
+        else:
+            T, w = c.values.shape[0], c.values.shape[2]
+            channels[n] = replace(c, values=np.zeros((T, k, w)), valid=np.zeros((T, k), bool), observed=np.zeros((T, k), bool),
+                                  confidence=np.zeros((T, k)), labels=tuple(f"x{j}" for j in range(k)), inference_method=None)
+    return replace(state, channels=channels)
+
+
+def test_exemplars_conform_to_the_fixed_generator_layout(monkeypatch):
     import rc_dm_bank as RDB
     from signtranslator.data import layout_adapter as LA
     from tests.test_generation_signing_space import signer_state
-    gen = signer_state(1, frames=20, amplitude=.6)
-    ex = signer_state(2, frames=12, amplitude=.6)
-    body = ex.channels["body"]
-    valid = body.valid.copy()
-    valid[3:6, 2] = False                                          # one joint lost for three frames
-    values = np.where(valid[..., None], body.values, 0.)
-    lost = replace(body, values=values, valid=valid, observed=body.observed & valid, confidence=np.where(valid, body.confidence, 0.))
-    ex = replace(ex, timestamps=np.asarray(ex.timestamps) + 165., channels=dict(ex.channels, body=lost))
+    ex = generator_shaped(signer_state(2, frames=12, amplitude=.6))
+    assert RDB.layout_misses(ex)                                                  # the test factory's layout is not the generator's
+    tpl = RDB.layout_template(ex)
+    assert RDB.layout_misses(tpl) == []
     seen = []
-    monkeypatch.setattr(LA, "conform", lambda st, template: seen.append(template) or st)
-    out = RDB.conform_exemplars({"dm:x": ex}, {"b": gen, "a": "first"})
-    assert seen == ["first"]                                       # the alphabetically first generator state is the template
-    st = out["dm:x"]
-    assert float(st.timestamps[0]) == 0.
-    c = st.channels["body"]
-    assert c.valid[:, 2].all() and not c.observed[3:6, 2].any() and RDB.HOLD_FILL in c.inference_method       # held, not observed
-    assert np.allclose(c.values[3, 2], c.values[2, 2]) and np.allclose(c.values[5, 2], c.values[6, 2])   # nearest tracked frame
-    assert np.abs(c.values[3:6, 2]).sum() > 0 and np.allclose(c.values[:3, 2], body.values[:3, 2])
-    assert RDB.conform_exemplars({"dm:x": ex}, {})["dm:x"].timestamps[0] == 0.        # no generator word: hold fill only
+    monkeypatch.setattr(LA, "conform", lambda st, template: seen.append(RDB.layout_misses(template)) or st)
+    out = RDB.conform_exemplars({"dm:x": ex})
+    assert seen == [[]] and float(out["dm:x"].timestamps[0]) == 0.               # conformed to the pinned layout, then hold-filled
+    assert RDB.GENERATOR_LAYOUT["body"][2:] == ("unitless", "sapiens-two-view-swing-ik-y-up-v1")
+    assert RDB.GENERATOR_LAYOUT["root_translation"][0] == ("torso_anchor",)
 
 
 def test_the_v7_draw_conforms_its_exemplars():
@@ -649,4 +686,72 @@ def test_the_v7_draw_conforms_its_exemplars():
     run = src[src.index("def run_draw"):src.index("def run_preflight")]
     assert "bank_exemplars(store, index, plan[\"rows\"], changed, states)" in run and "conform_exemplars" in src
     rc = (ROOT / "scripts" / "rc_translate.py").read_text()
-    assert "DMB.conform_exemplars(st_dm, states)" in rc
+    assert "DMB.conform_exemplars(st_dm)" in rc                                   # the same fixed template as the read
+
+
+
+# ---- second re-review (W4, W6, W9, W10) ---------------------------------------------------------------------------------------------
+
+def test_declared_gate_requires_the_declared_line_even_when_the_hash_check_passes(monkeypatch, tmp_path):
+    rule, sha = declared_rule(tmp_path, line=False)
+    monkeypatch.setattr(R, "RULE", rule)
+    monkeypatch.setattr(R, "check_declared", lambda s: s)                       # W4: a hash check that passes on the PENDING rule
+    with pytest.raises(SystemExit, match="Declared"):
+        R.declared_gate(sha)
+    rule2, sha2 = declared_rule(tmp_path / "ok" if (tmp_path / "ok").mkdir() is None else tmp_path)
+    monkeypatch.setattr(R, "RULE", rule2)
+    assert R.declared_gate(sha2) == sha2
+
+
+def test_make_plan_refuses_when_rc0_pins_fail(monkeypatch):
+    monkeypatch.setattr(R, "code_pin_misses", lambda: ["v6 pin: rc_translate.py"])
+    stage("A")
+    with pytest.raises(SystemExit, match="pins"):                                 # W6: refused before anything is opened
+        R.make_plan(None)
+
+
+def test_run_draw_refuses_a_plan_under_another_rule(monkeypatch, tmp_path):
+    monkeypatch.setattr(R, "declared_gate", lambda sha: "declared")
+    monkeypatch.setattr(R, "code_pin_misses", lambda: [])
+    monkeypatch.setattr(R, "open_store", lambda spec, st: stage(st) or Mem())
+    (tmp_path / "plan.json").write_text(json.dumps(dict(stage="A", draws=[221], rule_sha256="other")))
+
+    class A_:
+        stage, store, declared_sha, draw, device = "A", "r2", "declared", 221, "cpu"
+        plan, output_dir = str(tmp_path / "plan.json"), str(tmp_path / "out")
+    with pytest.raises(SystemExit, match="declared plan"):                         # W9
+        R.run_draw(A_())
+
+
+def preflight(monkeypatch, tmp_path, plan, env=ENV):
+    monkeypatch.setattr(R, "declared_gate", lambda sha: "declared")
+    monkeypatch.setattr(R, "code_pin_misses", lambda: [])
+    monkeypatch.setattr(R, "open_store", lambda spec, st: stage(st) or Mem())
+    monkeypatch.setattr(R, "environment", lambda: dict(env))
+    monkeypatch.setattr(R, "stored_draw", lambda store, k: (dict(environment=dict(ENV)), {}))
+    (tmp_path / "plan.json").write_text(json.dumps(plan))
+
+    class A_:
+        stage, store, declared_sha, draws = "A", "r2", "declared", [221, 222]
+    A_.plan = str(tmp_path / "plan.json")
+    return R.run_preflight(A_())
+
+
+def test_preflight_needs_the_plan_made_by_this_code_under_the_declared_rule(monkeypatch, tmp_path):
+    good = dict(rule_sha256="declared", code_digest="c", stage="A")
+    assert preflight(monkeypatch, tmp_path, good) == 0
+    assert preflight(monkeypatch, tmp_path, dict(good, rule_sha256="other")) == R.REFUSED            # W10
+    assert preflight(monkeypatch, tmp_path, dict(good, code_digest="other")) == R.REFUSED
+    assert preflight(monkeypatch, tmp_path, dict(good, stage="B")) == R.REFUSED
+    assert preflight(monkeypatch, tmp_path, good, env=dict(ENV, gpu="NVIDIA A40")) == R.REFUSED
+
+
+def test_the_read_refuses_a_generator_state_off_the_pinned_layout(monkeypatch):
+    import rc_dm_bank as RDB
+    from tests.test_generation_signing_space import signer_state
+    monkeypatch.setattr(R, "bank_states", lambda store, index, entries: {})
+    off = signer_state(1, frames=6, amplitude=.6)
+    with pytest.raises(SystemExit, match="pinned layout"):
+        R.bank_exemplars(Mem(), {}, [], [], {"w": off})
+    on = RDB.layout_template(generator_shaped(off))
+    assert R.bank_exemplars(Mem(), {}, [], [], {"w": on}) == {}
