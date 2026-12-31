@@ -629,6 +629,17 @@ def test_bank_pipeline_end_to_end_on_synthetic_states(tmp_path):
     res = [json.loads(x) for x in store.get(f"{S.BANK_PREFIX}/s2/spot-{split}/000-of-001.jsonl").decode().splitlines()]
     vote = next(r for r in res if r["lemma"] == "vote")
     assert vote["status"] == "spotted" and vote["auc"] >= .8
+    assert not any(k.startswith("_") for r in res for k in r)                # the workers' peak RSS never reaches the stored results
+    import dm_bank_extract as X
+    smoke = SP.spot_shard(store, lem, split, 0, 1, workers=1, smoke=1, check_memory_for=16, log=lambda *a, **k: None)
+    assert smoke["smoke"] == 1 and smoke["peak_rss"] > 0
+    orig = X.memory_limit_bytes
+    try:
+        X.memory_limit_bytes = lambda: 1
+        with pytest.raises(SystemExit, match="memory"):
+            SP.spot_shard(store, lem, split, 0, 1, workers=1, smoke=1, check_memory_for=16, log=lambda *a, **k: None)
+    finally:
+        X.memory_limit_bytes = orig
     with pytest.raises(SystemExit):
         SP.spot_shard(store, lem, split, 0, 1, workers=1, null=5, log=lambda *a, **k: None)     # nulls are bank-dev's only
     assigned, counts = SP.assign_clips(res, {})
@@ -1545,3 +1556,44 @@ def test_assign_with_tier_b_only_when_tier_a_has_no_gate(tmp_path, monkeypatch):
     monkeypatch.setattr(SP, "open_store", lambda spec: bank2)
     with pytest.raises(SystemExit, match="Tier A runs"):
         SP.assign_main(argparse.Namespace(**dict(vars(a), tier_a_absent_validation_sha256=hashlib.sha256(chosen).hexdigest())))
+
+
+def test_fit_main_stores_then_prints_the_per_band_summary(tmp_path, monkeypatch, capsys):
+    import argparse
+    import dm_bank_build as BB
+    weeks = S.bank_dev_weeks(TRAIN_EPS)
+    dev = [e for e in TRAIN_EPS if S.iso_week(e) in weeks]
+    bank = S.BankStore(DirectoryStore(tmp_path))
+    monkeypatch.setattr(BB, "open_store", lambda spec: bank)
+    monkeypatch.setattr(BB, "lemmas_of", lambda store, sha: dict(weeks_sha256=None, clips={f"0000001-{e}": dict(episode=e) for e in TRAIN_EPS}))
+    res = [dict(status="spotted", null=True, lemma=f"null:10-14:{k}", consistency=1. + k / 100, auc=.6 + k / 1000, positives=["a"] * 12,
+                prototype=dict(episode=dev[0]), matches=[dict(episode=dev[0])]) for k in range(80)]
+    monkeypatch.setattr(BB, "spot_results", lambda store, split, shards: res)
+    assert BB.fit_main(argparse.Namespace(store="x", lemmas_sha256="l" * 64, shards=1)) == 0
+    out = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    stored = bank.get(BB.THRESHOLDS_KEY)
+    assert out["sha256"] == hashlib.sha256(stored).hexdigest()
+    th = json.loads(stored)
+    assert out["bands"]["10-14"]["consistency_max"] == th["bands"]["10-14"]["consistency_max"] and out["bands"]["6-9"]["min_auc"] is None
+
+
+def test_bank_train_spot_phase(tmp_path, monkeypatch):
+    import argparse
+    import dm_bank_build as BB
+    import dm_bank_spot as SP
+    text = (ROOT / "runpod/fleet/dm_bank_s2_launch.sh").read_text()
+    train = text.split('if [ "$PHASE" = bank-train ]; then')[1].split("else")[0]
+    assert "--split bank-train --tierb-decision-sha256 $TIERB_SHA" in train and "--smoke-lemmas 8 --check-memory-for $W && $T" in train
+    assert "features" not in train and "$F" not in train                       # features are stored: never touched again
+    assert 'TIERB_SHA:?' in text and "^[0-9a-f]{64}$" in text and "exit 1" in text
+    bank = S.BankStore(DirectoryStore(tmp_path))
+    monkeypatch.setattr(SP, "open_store", lambda spec: bank)
+    drop = S.json_bytes(dict(B.tierb_verdict([], [], floor_frames=7), thresholds_sha256="t" * 64))
+    bank.put(BB.TIERB_KEY, drop)
+    a = argparse.Namespace(store="x", split="bank-train", smoke_lemmas=8, tierb_decision_sha256=hashlib.sha256(drop).hexdigest(),
+                           lemmas_sha256="l" * 64, shard=0, shards=1, workers=1, null=0, check_memory_for=16)
+    with pytest.raises(SystemExit, match="dropped"):
+        SP.spot_main(a)                                                      # the smoke too needs a verdict that keeps Tier B
+    a.tierb_decision_sha256 = None
+    with pytest.raises(SystemExit, match="tierb-decision"):
+        SP.spot_main(a)

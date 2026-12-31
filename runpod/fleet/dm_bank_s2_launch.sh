@@ -9,11 +9,23 @@
 # Per reports/dm_bank_tierb_rule.md this job spots bank-dev only. Bank-train is spotted only after `dm_bank_build.py decide-tierb` stored a
 # decision that keeps Tier B (`dm_bank_spot.py spot --split bank-train --tierb-decision-sha256 <sha>` refuses otherwise).
 #
+# PHASE=bank-train (after the verdict kept Tier B): the bank-train spot only. TIERB_SHA (the stored s3/tierb-decision.json's sha256) is
+# required and must keep Tier B (the spot refuses otherwise, smoke included); features are already stored and are not touched. Smoke
+# first (8 lemmas, nothing written, peak worker RSS x WORKERS <= 85% of memory.max), then the spot; it stops after the bank-train spot.
+#
 # Usage (Mac):  COMMIT=<40-hex commit> PLAN_SHA=<S1 plan sha256> LEMMAS_SHA=<lemmas sha256> bash runpod/fleet/dm_bank_s2_launch.sh
+#               PHASE=bank-train COMMIT=<40-hex> PLAN_SHA=<S1 plan sha256> LEMMAS_SHA=<lemmas sha256> TIERB_SHA=<decision sha256> bash runpod/fleet/dm_bank_s2_launch.sh
 # Then (Mac): dm_bank_spot.py assign; dm_bank_build.py fit-thresholds, gate, leak-check (secret by path), build.
 set -euo pipefail
 : "${COMMIT:?set COMMIT}"; : "${PLAN_SHA:?set PLAN_SHA}"; : "${LEMMAS_SHA:?set LEMMAS_SHA}"
 [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "ALERT COMMIT must be a full 40-hex commit SHA"; exit 2; }
+[[ "$PLAN_SHA" =~ ^[0-9a-f]{64}$ && "$LEMMAS_SHA" =~ ^[0-9a-f]{64}$ ]] || { echo "ALERT PLAN_SHA and LEMMAS_SHA must be 64-hex"; exit 2; }
+PHASE=${PHASE:-bank-dev}
+case "$PHASE" in
+  bank-dev) ;;
+  bank-train) : "${TIERB_SHA:?set TIERB_SHA}"; [[ "$TIERB_SHA" =~ ^[0-9a-f]{64}$ ]] || { echo "ALERT TIERB_SHA must be 64-hex"; exit 2; };;
+  *) echo "ALERT PHASE must be bank-dev or bank-train"; exit 2;;
+esac
 OPS=~/.sign-translator-ops
 cd "$OPS"
 B=code-dmbank-$COMMIT.tgz
@@ -28,8 +40,16 @@ W=${WORKERS:-16}
 S="python scripts/dm_bank_spot.py"
 F="$S features --store r2 --plan-sha256 $PLAN_SHA --workers $W"
 D="$S spot --store r2 --lemmas-sha256 $LEMMAS_SHA --split bank-dev --null 400 --workers $W"
+ENV="export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 MALLOC_ARENA_MAX=2"
+if [ "$PHASE" = bank-train ]; then
+  T="$S spot --store r2 --lemmas-sha256 $LEMMAS_SHA --split bank-train --tierb-decision-sha256 $TIERB_SHA --workers $W"
+  NAME=dm-bank-s2-bank-train
+  CMD="$ENV; $T --smoke-lemmas 8 --check-memory-for $W && $T"
+else
+  NAME=dm-bank-s2
+  CMD="$ENV; $F --shard 0 --shards 217 --workers 1 --check-memory-for $W && $F && $D --smoke-lemmas 8 && $D"
+fi
 source slot_wait.sh
 wait_slot cpu
-CPU=32 DISK=60 BUNDLE="$B" BAD_DCS="US-NC-1 US-MO-1" bash run_job_pod.sh dm-bank-s2 \
-  "export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 MALLOC_ARENA_MAX=2; $F --shard 0 --shards 217 --workers 1 --check-memory-for $W && $F && $D --smoke-lemmas 8 && $D" >> job_dm-bank-s2.log 2>&1
-grep -q "JOB-DONE 0" job_dm-bank-s2.log && echo "DM-BANK-S2-DONE $(date -u +%H:%M) UTC" || { echo "ALERT DM bank S2 did not end cleanly"; exit 1; }
+CPU=32 DISK=60 BUNDLE="$B" BAD_DCS="US-NC-1 US-MO-1" bash run_job_pod.sh $NAME "$CMD" >> job_$NAME.log 2>&1
+grep -q "JOB-DONE 0" job_$NAME.log && echo "DM-BANK-S2-$PHASE-DONE $(date -u +%H:%M) UTC" || { echo "ALERT DM bank S2 $PHASE did not end cleanly"; exit 1; }

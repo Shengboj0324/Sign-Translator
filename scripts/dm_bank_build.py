@@ -249,8 +249,14 @@ def fit_main(a) -> int:
     th.update(lemmas_sha256=a.lemmas_sha256, spot=B.SpotParams().to_dict())
     body = S.json_bytes(th)
     store.put(THRESHOLDS_KEY, body)
-    print(json.dumps(dict(consistency_max=th["consistency_max"], null=th["null"], real=th["real"], sha256=sha256(body))), flush=True)
+    print(json.dumps(dict(thresholds_summary(th), sha256=sha256(body))), flush=True)
     return 0
+
+
+def thresholds_summary(th: dict) -> dict:
+    """What ``fit-thresholds`` prints (output only; the stored file is ``th`` itself): per band its bounds (or none) and counts."""
+    return dict(bands={k: {x: v.get(x) for x in ("min_auc", "consistency_max", "null_fit", "null_eval", "real")}
+                       for k, v in sorted((th.get("bands") or {}).items())}, feature_set=th.get("feature_set"), episodes=th.get("episodes"))
 
 
 TIERB_KEY = f"{S.BANK_PREFIX}/{STAGE}/tierb-decision.json"

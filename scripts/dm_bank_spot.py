@@ -309,7 +309,8 @@ def spot_one(task) -> dict:
         return dict(lemma=lemma, status="unscored")
     def ref(i):
         return dict(clip=clips[i]["name"], item=clips[i]["item"], episode=clips[i]["episode"])
-    return dict(lemma=lemma, status="spotted", null=given is not None, seconds=round(time.monotonic() - t, 2),
+    import dm_bank_extract as X
+    return dict(lemma=lemma, status="spotted", null=given is not None, seconds=round(time.monotonic() - t, 2), _peak_rss=X.peak_rss_bytes(),
                 prototype=dict(ref(r["prototype"]["clip"]), lo=r["prototype"]["lo"], hi=r["prototype"]["hi"]),
                 auc=r["auc"], consistency=r["consistency"], consistency_raw=r["consistency_raw"], threshold=r["threshold"],
                 positives=[clips[i]["name"] for i in P], held_out=[clips[i]["name"] for i in r["held_out"]["positives"]],
@@ -335,9 +336,10 @@ def _init_shared(data, params):
 
 
 def spot_shard(store, lemmas: dict, split: str, shard: int, shards: int, *, workers: int, null: int = 0, smoke: int = 0,
-               log=print) -> dict:
+               check_memory_for: int = 0, log=print) -> dict:
     """One shard of ``split`` (module docstring). ``smoke`` > 0: only the shard's first ``smoke`` lemmas and null sets, timed, nothing
-    written."""
+    written; with ``check_memory_for`` it fails when the workers' peak RSS x that many workers exceeds 85% of the memory limit. Keys
+    starting with ``_`` (the workers' peak RSS) never reach the stored results."""
     if null and split != "bank-dev":
         raise SystemExit("null pseudo-lemmas are the threshold fit's: bank-dev only")
     key = f"{S.BANK_PREFIX}/{STAGE}/spot-{split}/{shard:03d}-of-{shards:03d}.jsonl"
@@ -372,11 +374,19 @@ def spot_shard(store, lemmas: dict, split: str, shard: int, shards: int, *, work
         if pool is not None:
             pool.close()
             pool.join()
+    peak = max([int(r.get("_peak_rss") or 0) for r in out] + [0])
+    out = [{k: v for k, v in r.items() if not k.startswith("_")} for r in out]
     if smoke:
+        import dm_bank_extract as X
         secs = [r["seconds"] for r in out if r.get("seconds") is not None]
+        limit = X.memory_limit_bytes()
+        fails = X.memory_verdict(peak, check_memory_for, limit) if check_memory_for else []
         log(f"S2B-SMOKE-DONE {split} {dict(collections.Counter(r['status'] for r in out))} median {np.median(secs) if secs else None} s per "
-            f"lemma ({time.monotonic() - t0:.0f} s wall)", flush=True)
-        return dict(smoke=len(out))
+            f"lemma ({time.monotonic() - t0:.0f} s wall); peak worker RSS {peak / 2**30:.2f} GiB x {check_memory_for or workers} vs limit "
+            f"{(limit or 0) / 2**30:.1f} GiB: {'OK' if not fails else '; '.join(fails)}", flush=True)
+        if fails:
+            raise SystemExit("ALERT S2b smoke memory check failed: " + "; ".join(fails))
+        return dict(smoke=len(out), peak_rss=peak)
     body = "".join(json.dumps(r, sort_keys=True) + "\n" for r in out).encode()
     store.put(key, body)
     counts = collections.Counter(r["status"] for r in out)
@@ -557,13 +567,14 @@ def spot_main(a) -> int:
     if not a.smoke_lemmas:                                  # no S2b spotting before the rule is declared and pinned in code
         import dm_bank_build as BB
         BB.rule_pinned()
-    if a.split == "bank-train" and not a.smoke_lemmas:        # reports/dm_bank_tierb_rule.md: bank-train only after a keep decision
+    if a.split == "bank-train":                               # reports/dm_bank_tierb_rule.md: bank-train only after a keep decision
         if not a.tierb_decision_sha256:
             raise SystemExit("bank-train spotting needs --tierb-decision-sha256 (the Tier B rule decides on bank-dev first)")
         import dm_bank_build as BB
         if not BB.load_decision(store, a.tierb_decision_sha256)["keep"]:
             raise SystemExit("the Tier B decision dropped Tier B: bank-train is not spotted")
-    spot_shard(store, load_lemmas(store, a.lemmas_sha256), a.split, a.shard, a.shards, workers=a.workers, null=a.null, smoke=a.smoke_lemmas)
+    spot_shard(store, load_lemmas(store, a.lemmas_sha256), a.split, a.shard, a.shards, workers=a.workers, null=a.null, smoke=a.smoke_lemmas,
+               check_memory_for=a.check_memory_for)
     return 0
 
 
@@ -633,6 +644,7 @@ def main(argv=None) -> int:
     sp.add_argument("--shard", type=int, default=0); sp.add_argument("--shards", type=int, default=1); sp.add_argument("--workers", type=int, default=6)
     sp.add_argument("--smoke-lemmas", type=int, default=0, help="smoke: the shard's first N lemmas only, timed, nothing written")
     sp.add_argument("--tierb-decision-sha256", default=None, help="bank-train only: the stored Tier B decision, which must keep Tier B")
+    sp.add_argument("--check-memory-for", type=int, default=0, help="smoke: fail if the peak worker RSS x this many workers exceeds 85% of the limit")
     asg = sub.add_parser("assign")
     asg.add_argument("--store", default="r2"); asg.add_argument("--split", default="bank-train"); asg.add_argument("--shards", type=int, default=1)
     asg.add_argument("--tier-a", default=None, help="a local Tier A JSONL (tests and small runs)")

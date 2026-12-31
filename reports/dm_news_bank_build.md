@@ -152,6 +152,28 @@ not, enters through Tier B's gate; if the verdict drops Tier B, there is no bank
 validation rather than assuming it: `assign --tier-a-absent-validation-sha256 5f48838b...` (refused if that validation chose a gate and is
 not void, and refused with "no bank" when the Tier B verdict dropped Tier B).
 
+## 3d. Tier B result: kept (2026-12-31)
+
+S1 merged: 20,390 of 20,390 items converted, 0 refused, 35.37 h. S2b ran on bank-dev at bb3e46e (one cpu5c-32, JOB-DONE 0, pod
+deleted). `fit-thresholds` stored `s3/thresholds.json`, sha256 `20501d55c22ef842d52d86e1f227d875eb220c59553a5fbc34663d79f910e944` (its
+summary print then failed on the old single-band keys; the stored file was already written and is unaffected; the print is fixed and
+tested). `decide-tierb` (BUNDLE_COMMIT bb3e46e) under the declared rule (sha 1231d0f2...) stored `s3/tierb-decision.json`, sha256
+`34d14d0dc64f0d7cc8097faccbd31b79da3391a3c763b6810db8523fbc74a91c`: **keep Tier B**.
+
+| band | real words (no v3d label) | real passing | null half-B sets | null half-B passing |
+|---|---:|---:|---:|---:|
+| 6-9 | 165 | 29 | 203 | 1 |
+| 10-14 | 91 | 22 | 195 | 1 |
+| 15-19 | 39 | 14 | 198 | 0 |
+| 20-29 | 32 | 10 | 204 | 0 |
+| 30-39 | 12 | 5 | 202 | 0 |
+| 40 | 22 | 10 | 190 | 0 |
+
+R = 90 (>= 30), E0 = 7.586, E0/R = 0.0843 (<= 0.2), floor share 0.278 (<= 0.5), median held-out AUC of the passing words 0.930
+(>= 0.85): all four checks hold. Bank-train spotting may now run (`PHASE=bank-train` of `runpod/fleet/dm_bank_s2_launch.sh`), and the
+bank is Tier B only (section 3c). The verdict says only that Tier B separates real words from size-matched random sets on bank-dev; it is
+not a precision estimate, and the fluent-signer audit stays a precondition of any adoption read.
+
 ## 4. Tests
 
 `tests/test_dm_bank.py` (68 tests). Before the review: the guarded source, clip-SRT pairing, the bank-dev split and its pin, DTW, the
@@ -215,19 +237,13 @@ needs bb2a4f9 or later** (the assignment's `--tierb-decision-sha256`, so a dropp
 1. **S1 merge** (after both shards): `python scripts/dm_bank_extract.py merge --store r2 --plan-sha256 $P --shards 2` (DONE.json).
 2. **Lemma plan** (Mac; deterministic from S0's captions, computed 2026-12-31: `L=3c8075997c316d86bfe2d61f238447ff7a6fa63453312bbacbe52a286f5d3fad`;
    816 bank-dev lemmas, 2,184 bank-train): `python scripts/dm_bank_spot.py lemmas --store r2 --upload`. It must print sha256 $L.
-3. **S2b on bank-dev** (1 x cpu5c-32, ~45-60 min, ~$1): `COMMIT=<40-hex> PLAN_SHA=$P LEMMAS_SHA=$L bash runpod/fleet/dm_bank_s2_launch.sh`.
-   Features of every S1 item (smoke: one episode, memory check for 16 workers), then the bank-dev spot (smoke: 8 lemmas) with 400 nulls
-   per band. It stops there.
-4. **Thresholds** (Mac): `python scripts/dm_bank_build.py fit-thresholds --store r2 --lemmas-sha256 $L --shards 1` → prints `T` (sha256).
-5. **Tier B verdict** (Mac): `python scripts/dm_bank_build.py decide-tierb --store r2 --thresholds-sha256 $T --shards 1` → prints the
-   per-band table, `keep` and `V` (sha256 of s3/tierb-decision.json).
-6. **Tier A plan**: not needed (section 3c: the validation chose no gate; Tier A does not run). Had it chosen one:
-   `python scripts/dm_tier_a.py plan --store r2 --lemmas-sha256 $L --s1-plan-sha256 $P --upload` → `A`.
-7. **Tier A run**: not run (it refuses without a chosen gate). Had it run (sha256 of `s2a/validation.json` `VA`):
-   `COMMIT=<40-hex> PHASE=run PLAN_SHA=$A VALIDATION_SHA=$VA bash runpod/fleet/dm_tier_a_launch.sh` (smoke 64 items, bank-train, merge;
-   `s2a/tier-a.jsonl`; its sha256 `TA` is `records_sha256` in `s2a/tier-a.json`).
-8. **Only if the verdict keeps Tier B:** `python scripts/dm_bank_spot.py spot --store r2 --lemmas-sha256 $L --split bank-train
-   --tierb-decision-sha256 $V --workers 16` on a CPU pod (the same launcher pattern; refuses on a drop).
+3. **S2b on bank-dev**: done at bb3e46e (section 3d).
+4. **Thresholds**: done, `T=20501d55c22ef842d52d86e1f227d875eb220c59553a5fbc34663d79f910e944`.
+5. **Tier B verdict**: done, keep, `V=34d14d0dc64f0d7cc8097faccbd31b79da3391a3c763b6810db8523fbc74a91c`.
+6. **Tier A plan**: not needed (section 3c: the validation chose no gate; Tier A does not run).
+7. **Tier A run**: not run (it refuses without a chosen gate).
+8. **Bank-train spot** (1 x cpu5c-32, 16 workers; smoke of 8 lemmas with the memory check, then the spot; stops there):
+   `PHASE=bank-train COMMIT=<40-hex, this commit or later> PLAN_SHA=$P LEMMAS_SHA=$L TIERB_SHA=$V bash runpod/fleet/dm_bank_s2_launch.sh`.
 9. **Assignment** (Mac; only if step 5 kept Tier B): `python scripts/dm_bank_spot.py assign --store r2 --split bank-train --shards 1
    --lemmas-sha256 $L --tierb-decision-sha256 $V --tier-a-absent-validation-sha256 5f48838b50c77711b1bb53b5fd681d3e06aa843a21521504d95cac818704264c`
    (Tier B only; with Tier A it would be `--tier-a-sha256 $TA`). If step 5 dropped Tier B, the assignment refuses with "no bank".
