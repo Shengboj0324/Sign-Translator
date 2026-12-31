@@ -583,20 +583,35 @@ def assign_main(a) -> int:
         if not store.exists(sk):
             raise SystemExit(f"spot shard {k} of {a.shards} missing")
         results += [json.loads(x) for x in store.get(sk).decode().splitlines() if x.strip()]
-    if not keep and not a.tier_a_sha256:
-        raise SystemExit("Tier B was dropped: the assignment needs Tier A's spans (--tier-a-sha256)")
+    sources = [x for x in (a.tier_a_sha256, a.tier_a_absent_validation_sha256, a.tier_a) if x]
+    if len(sources) != 1:
+        raise SystemExit("give exactly one Tier A source: --tier-a-sha256 (its merged spans), --tier-a-absent-validation-sha256 (the "
+                         "stored validation that chose no gate or voided Tier A), or --tier-a (a local file, tests)")
     lem = load_lemmas(store, a.lemmas_sha256)
     weeks = S.bank_dev_weeks({c["episode"] for c in lem["clips"].values()}, pinned=lem["weeks_sha256"])
     items_a: dict = {}
+    import dm_tier_a as TA
     if a.tier_a_sha256:                                  # Tier A's merged spans from the store (dm_tier_a.py merge)
-        import dm_tier_a as TA
         body = store.get(TA.MERGED_KEY)
         if hashlib.sha256(body).hexdigest() != a.tier_a_sha256:
             raise SystemExit(f"{TA.MERGED_KEY}: SHA-256 differs from --tier-a-sha256")
         tier_a = read_tier_a(body=body)
         items_a = {json.loads(x)["clip"]: json.loads(x)["item"] for x in body.decode().splitlines() if x.strip()}
+    elif a.tier_a_absent_validation_sha256:              # Tier A does not run: proven by its stored validation, not assumed
+        raw = store.get(TA.VALIDATION_KEY)
+        if hashlib.sha256(raw).hexdigest() != a.tier_a_absent_validation_sha256:
+            raise SystemExit(f"{TA.VALIDATION_KEY}: SHA-256 differs from --tier-a-absent-validation-sha256")
+        try:
+            TA.chosen_gate(json.loads(raw))
+        except SystemExit as why:
+            print(f"Tier A absent: {why}", flush=True)
+        else:
+            raise SystemExit("the Tier A validation chose a gate and is not void: Tier A runs, give --tier-a-sha256")
+        tier_a = {}
     else:
         tier_a = read_tier_a(a.tier_a)
+    if not keep and not tier_a:
+        raise SystemExit("no bank: the Tier B verdict dropped Tier B and Tier A has no spans")
     out, counts = assign_clips(results, tier_a, weeks=weeks, items_a=items_a)
     store.put(key, "".join(json.dumps(o, sort_keys=True) + "\n" for o in out).encode())
     print(f"S2B-ASSIGN-DONE {json.dumps(counts)}", flush=True)
@@ -622,6 +637,8 @@ def main(argv=None) -> int:
     asg.add_argument("--store", default="r2"); asg.add_argument("--split", default="bank-train"); asg.add_argument("--shards", type=int, default=1)
     asg.add_argument("--tier-a", default=None, help="a local Tier A JSONL (tests and small runs)")
     asg.add_argument("--tier-a-sha256", default=None, help="Tier A's merged spans on the store (dm_tier_a.py merge), by SHA-256")
+    asg.add_argument("--tier-a-absent-validation-sha256", default=None,
+                     help="Tier A does not run: the stored s2a/validation.json (by SHA-256) that chose no gate or voided it")
     asg.add_argument("--lemmas-sha256", required=True)
     asg.add_argument("--tierb-decision-sha256", required=True, help="the stored Tier B verdict: a drop assigns Tier A's spans only")
     a = p.parse_args(argv)

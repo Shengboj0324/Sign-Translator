@@ -131,6 +131,27 @@ before the declaration, and bank-train refuses without a stored verdict that kee
 bands 6-9/10-14/15-19/20-29/30-39/40, best windows grown while their margin stays >= 90% of the best (a planted 24-frame sign is found
 at 25 frames, median IoU 0.96; v2 cut it to 10-12).
 
+## 3c. Tier A result: no gate (2026-12-31)
+
+The validate phase ran at the declaring commit 2059fa1 (one L40S, JOB-DONE 0); `s2a/validation.json`, sha256
+`5f48838b50c77711b1bb53b5fd681d3e06aa843a21521504d95cac818704264c`. On the dev half (1,261 utterances) every one of the 896 gates emits at
+least 30 spans and the control ratios are about 0.014, but the best centre containment is **0.771** (gate s -0.3, m 2, loc 8, p 0:
+precision at IoU 0.5 0.521, recall 0.076), below the declared floor of **0.80**. That gate sits at the edge of the location-floor axis (8).
+
+**What the declared rules say.** Word bank v1's gate rule (unchanged by the amendment, `reports/dm_tier_a_gate_amendment.md` section 1)
+chooses a gate only among dev-half rows with centre containment >= 0.80, control ratio <= 0.2 and >= 30 spans. No row meets it, so **no
+gate is chosen**. The report half is therefore not read, and the void floors (report-half centre containment < 0.75 or control ratio
+> 0.25) are never reached: the outcome is "no gate", not "void". In v1 this meant the bank job refuses to run ("the validation chose no
+gate (its rule was not met)"); here `dm_tier_a.py run` refuses the same way (`chosen_gate`: "the Tier A validation chose no gate: Tier A
+does not run"). No threshold is changed and the grid is not extended: either would be a post-hoc search on data already read. The
+grid-edge position is reported, as the amendment requires, and not acted on.
+
+**What the bank becomes.** Tier A does not feed it. The bank is **Tier B only**, subject to its declared rule
+(`reports/dm_bank_tierb_rule.md`): if the bank-dev verdict keeps Tier B, bank-train is spotted by Tier B and every gated word, labelled or
+not, enters through Tier B's gate; if the verdict drops Tier B, there is no bank. The assignment proves Tier A's absence from the stored
+validation rather than assuming it: `assign --tier-a-absent-validation-sha256 5f48838b...` (refused if that validation chose a gate and is
+not void, and refused with "no bank" when the Tier B verdict dropped Tier B).
+
 ## 4. Tests
 
 `tests/test_dm_bank.py` (68 tests). Before the review: the guarded source, clip-SRT pairing, the bank-dev split and its pin, DTW, the
@@ -200,15 +221,16 @@ needs bb2a4f9 or later** (the assignment's `--tierb-decision-sha256`, so a dropp
 4. **Thresholds** (Mac): `python scripts/dm_bank_build.py fit-thresholds --store r2 --lemmas-sha256 $L --shards 1` → prints `T` (sha256).
 5. **Tier B verdict** (Mac): `python scripts/dm_bank_build.py decide-tierb --store r2 --thresholds-sha256 $T --shards 1` → prints the
    per-band table, `keep` and `V` (sha256 of s3/tierb-decision.json).
-6. **Tier A plan** (Mac, after step 2): `python scripts/dm_tier_a.py plan --store r2 --lemmas-sha256 $L --s1-plan-sha256 $P --upload`
-   → prints `A` (sha256 of s2a/plan.json).
-7. **Tier A run** (1 L40S, after the validate phase stored `s2a/validation.json` with a gate and no void; its sha256 is `VA`):
+6. **Tier A plan**: not needed (section 3c: the validation chose no gate; Tier A does not run). Had it chosen one:
+   `python scripts/dm_tier_a.py plan --store r2 --lemmas-sha256 $L --s1-plan-sha256 $P --upload` → `A`.
+7. **Tier A run**: not run (it refuses without a chosen gate). Had it run (sha256 of `s2a/validation.json` `VA`):
    `COMMIT=<40-hex> PHASE=run PLAN_SHA=$A VALIDATION_SHA=$VA bash runpod/fleet/dm_tier_a_launch.sh` (smoke 64 items, bank-train, merge;
    `s2a/tier-a.jsonl`; its sha256 `TA` is `records_sha256` in `s2a/tier-a.json`).
 8. **Only if the verdict keeps Tier B:** `python scripts/dm_bank_spot.py spot --store r2 --lemmas-sha256 $L --split bank-train
    --tierb-decision-sha256 $V --workers 16` on a CPU pod (the same launcher pattern; refuses on a drop).
-9. **Assignment** (Mac): `python scripts/dm_bank_spot.py assign --store r2 --split bank-train --shards 1 --lemmas-sha256 $L
-   --tierb-decision-sha256 $V --tier-a-sha256 $TA` (on a drop it assigns Tier A's spans only).
+9. **Assignment** (Mac; only if step 5 kept Tier B): `python scripts/dm_bank_spot.py assign --store r2 --split bank-train --shards 1
+   --lemmas-sha256 $L --tierb-decision-sha256 $V --tier-a-absent-validation-sha256 5f48838b50c77711b1bb53b5fd681d3e06aa843a21521504d95cac818704264c`
+   (Tier B only; with Tier A it would be `--tier-a-sha256 $TA`). If step 5 dropped Tier B, the assignment refuses with "no bank".
 10. **Gate, leak check, build** (Mac): `python scripts/dm_bank_build.py gate --store r2 --thresholds-sha256 $T --tierb-decision-sha256 $V
     --shards 1` → `G`; `python scripts/dm_bank_build.py leak-check --store r2 --gate-sha256 $G --secret-file <path>` → `K`;
     `python scripts/dm_bank_build.py build --store r2 --gate-sha256 $G --leak-sha256 $K` → `index.json` sha (candidate v7's

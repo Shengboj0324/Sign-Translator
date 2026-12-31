@@ -1489,11 +1489,59 @@ def test_assign_follows_the_tierb_verdict(tmp_path, monkeypatch):
     import argparse
     import dm_bank_build as BB
     import dm_bank_spot as SP
+    import dm_tier_a as TA
     bank = S.BankStore(DirectoryStore(tmp_path))
     monkeypatch.setattr(SP, "open_store", lambda spec: bank)
-    dec = S.json_bytes(dict(B.tierb_verdict([], [], floor_frames=7), thresholds_sha256="t" * 64))    # a drop
-    bank.put(BB.TIERB_KEY, dec)
+    lem = dict(weeks_sha256=None, clips={f"0000001-{e}": dict(episode=e, split="x", lemmas=[]) for e in TRAIN_EPS})
+    monkeypatch.setattr(SP, "load_lemmas", lambda store, sha: lem)
+    drop = S.json_bytes(dict(B.tierb_verdict([], [], floor_frames=7), thresholds_sha256="t" * 64))
+    bank.put(BB.TIERB_KEY, drop)
+    nogate = S.json_bytes(dict(kind="dm-news-bank-tier-a-validation", chosen=None, report=None, verdict=None))
+    bank.put(TA.VALIDATION_KEY, nogate)
+    base = dict(store="x", split="bank-train", shards=1, lemmas_sha256="l" * 64, tier_a=None, tier_a_sha256=None,
+                tier_a_absent_validation_sha256=None, tierb_decision_sha256=hashlib.sha256(drop).hexdigest())
+    with pytest.raises(SystemExit, match="exactly one"):
+        SP.assign_main(argparse.Namespace(**base))                           # Tier A's absence must be proven, not assumed
+    a = argparse.Namespace(**dict(base, tier_a_absent_validation_sha256=hashlib.sha256(nogate).hexdigest()))
+    with pytest.raises(SystemExit, match="no bank"):
+        SP.assign_main(a)                                                    # Tier B dropped and Tier A has no gate: nothing feeds the bank
+    with pytest.raises(SystemExit, match="differs"):
+        SP.assign_main(argparse.Namespace(**dict(base, tier_a_absent_validation_sha256="0" * 64)))
+
+
+def test_assign_with_tier_b_only_when_tier_a_has_no_gate(tmp_path, monkeypatch):
+    import argparse
+    import dm_bank_build as BB
+    import dm_bank_spot as SP
+    import dm_tier_a as TA
+    weeks = S.bank_dev_weeks(TRAIN_EPS)
+    train = [e for e in TRAIN_EPS if S.iso_week(e) not in weeks]
+    bank = S.BankStore(DirectoryStore(tmp_path))
+    monkeypatch.setattr(SP, "open_store", lambda spec: bank)
+    lem = dict(weeks_sha256=None, clips={f"0000001-{e}": dict(episode=e, split="x", lemmas=[]) for e in TRAIN_EPS})
+    monkeypatch.setattr(SP, "load_lemmas", lambda store, sha: lem)
+    keep = S.json_bytes(dict(kind="dm-news-bank-tierb-decision", keep=True, thresholds_sha256="t" * 64))
+    bank.put(BB.TIERB_KEY, keep)
+    nogate = S.json_bytes(dict(kind="dm-news-bank-tier-a-validation", chosen=None, report=None, verdict=None))
+    bank.put(TA.VALIDATION_KEY, nogate)
+    res = [dict(lemma="vote", status="spotted", null=False, threshold=1., auc=.9, consistency=.5, positives=["p"] * 12,
+                prototype=dict(clip=f"0000001-{train[0]}", lo=0, hi=9), matches=[
+        dict(clip=f"0000001-{train[0]}", item=f"{train[0]}@0-1000", episode=train[0], distance=.5, lo=0, hi=9, positive=True, accepted=True)])]
+    bank.put(f"{S.BANK_PREFIX}/s2/spot-bank-train/000-of-001.jsonl", "".join(json.dumps(r) + "\n" for r in res).encode())
     a = argparse.Namespace(store="x", split="bank-train", shards=1, lemmas_sha256="l" * 64, tier_a=None, tier_a_sha256=None,
-                           tierb_decision_sha256=hashlib.sha256(dec).hexdigest())
-    with pytest.raises(SystemExit, match="Tier A"):
-        SP.assign_main(a)                                                    # dropped Tier B and no Tier A: nothing to assign
+                           tier_a_absent_validation_sha256=hashlib.sha256(nogate).hexdigest(), tierb_decision_sha256=hashlib.sha256(keep).hexdigest())
+    assert SP.assign_main(a) == 0
+    out = [json.loads(x) for x in bank.get(f"{S.BANK_PREFIX}/s2/assign-bank-train.jsonl").decode().splitlines()]
+    assert [(o["lemma"], o["tier"]) for o in out] == [("vote", "B")]
+    gated = BB.gate_words(res, out, dict(BANDED, physical=dict(B.PHYSICAL)), lambda item: (phys(), "Right"), weeks=weeks)
+    assert set(gated) == {"vote"} and gated["vote"]["tier"] == "B"           # no Tier A word appears
+    chosen = S.json_bytes(dict(kind="dm-news-bank-tier-a-validation", chosen=dict(gate=dict(min_score=-1, min_margin=0, min_loc_margin=1,
+                                                                                         length_penalty=0)), verdict=dict(void=False)))
+    tmp = DirectoryStore(tmp_path / "other")
+    bank2 = S.BankStore(tmp)
+    bank2.put(BB.TIERB_KEY, keep)
+    bank2.put(TA.VALIDATION_KEY, chosen)
+    bank2.put(f"{S.BANK_PREFIX}/s2/spot-bank-train/000-of-001.jsonl", "".join(json.dumps(r) + "\n" for r in res).encode())
+    monkeypatch.setattr(SP, "open_store", lambda spec: bank2)
+    with pytest.raises(SystemExit, match="Tier A runs"):
+        SP.assign_main(argparse.Namespace(**dict(vars(a), tier_a_absent_validation_sha256=hashlib.sha256(chosen).hexdigest())))
