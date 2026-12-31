@@ -723,7 +723,9 @@ GATE = dict(min_instances=5, min_episodes=3, min_auc=.8)
 #: more than one of 20
 BANDS = ((6, 9), (10, 14), (15, 19), (20, 29), (30, 39), (40, 40))     # re-review B1: narrower at small sizes, >= 6 positives
 NULL_PER_BAND = 20                      # the fewest fit-half null sets a band needs for bounds
-NULLS_RUN_PER_BAND = 100                # null sets spotted per band: about half fit the bounds, the other half measures the null pass rate
+NULLS_RUN_PER_BAND = 400                # null sets spotted per band: about half fit the bounds, the other half measures the null pass rate
+                                        # (part C review: at 100, ~50 half-B sets give U >= 0.058 even with no pass, so E0/R <= 0.2 needed
+                                        # R >= ~105; at 400, ~200 give U >= 0.0149 and E0 >= ~5.4 for ~361 words: R >= 30 binds)
 NULL_SPLIT_SALT = "dm-news-bank-v1|null-split"
 
 

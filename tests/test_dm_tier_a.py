@@ -311,3 +311,30 @@ def test_background_margins_equal_the_definition():
     compact = compact_for(spans, {1: score})
     a = T.label_reads(compact, spans, "VOTE", {"VOTE": 1}, cache)
     assert T.label_reads(compact, spans, "VOTE", {"VOTE": 1}, cache) is a and np.allclose(a[2], want)
+
+
+def test_gate_grid_extends_the_location_floor_and_reports_edges():
+    assert max(v for v in T.GATE_GRID["min_loc_margin"] if v is not None) > 1
+    assert len(T.gate_grid()) == 8 * 7 * 8 * 2
+    assert T.grid_edges(dict(min_score=-1., min_margin=-.5, min_loc_margin=8., length_penalty=0.)) == ["min_loc_margin=max", "length_penalty=min"]
+    assert T.grid_edges(dict(min_score=-1., min_margin=-.5, min_loc_margin=2., length_penalty=1.)) == ["length_penalty=max"]
+
+
+def test_validation_needs_the_declared_amendment(tmp_path):
+    import hashlib
+    import dm_tier_a as TA
+    if TA.AMENDMENT_SHA256 != "PENDING":                                     # after the declaring commit the pin must hold
+        assert TA.amendment_pinned() == hashlib.sha256(TA.AMENDMENT_FILE.read_bytes()).hexdigest()
+    text = TA.AMENDMENT_FILE.read_bytes()[:4000].decode()
+    assert "corrected re-measurement" in text and "draft" not in text.lower() and "55c5d772" in text
+    p = tmp_path / "a.md"
+    p.write_text("# amendment\n\nDeclared 2026-12-31 14:00 UTC\n")
+    pin = hashlib.sha256(p.read_bytes()).hexdigest()
+    assert TA.amendment_pinned(p, pin) == pin
+    for bad in ("PENDING", "0" * 64):
+        with pytest.raises(SystemExit):
+            TA.amendment_pinned(p, bad)
+    p.write_text("# amendment\n\nDeclared: PENDING\n")
+    with pytest.raises(SystemExit, match="not declared"):
+        TA.amendment_pinned(p, hashlib.sha256(p.read_bytes()).hexdigest())
+    assert "--smoke 64" in (ROOT / "runpod/fleet/dm_tier_a_launch.sh").read_text().split("validate)")[1].split(";;")[0]

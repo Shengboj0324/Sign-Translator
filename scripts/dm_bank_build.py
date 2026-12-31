@@ -25,6 +25,7 @@ import argparse
 import collections
 import hashlib
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -253,6 +254,39 @@ def fit_main(a) -> int:
 
 
 TIERB_KEY = f"{S.BANK_PREFIX}/{STAGE}/tierb-decision.json"
+#: SHA-256 of reports/dm_bank_tierb_rule.md AS DECLARED. Set in the declaring commit, together with the rule file's Declared line:
+#: stamp the line, compute `shasum -a 256 reports/dm_bank_tierb_rule.md`, write it here, commit both. "PENDING" refuses every S2b spot
+#: and every decision.
+TIERB_RULE_SHA256 = "PENDING"
+TIERB_RULE_FILE = ROOT / "reports" / "dm_bank_tierb_rule.md"
+
+
+def rule_pinned(path: Path | None = None, pin: str | None = None) -> str:
+    """The declared rule's SHA-256, refused unless the file is declared and its bytes are the ones pinned in code (``TIERB_RULE_SHA256``)."""
+    import dm_bank_spot as SP
+    path = TIERB_RULE_FILE if path is None else path
+    pin = TIERB_RULE_SHA256 if pin is None else pin
+    if not SP.rule_declared(path):
+        raise SystemExit(f"{path.name} is not declared")
+    got = sha256(path.read_bytes())
+    if pin == "PENDING" or got != pin:
+        raise SystemExit(f"{path.name} is not the declared rule pinned in code (TIERB_RULE_SHA256): {got[:12]}")
+    return got
+
+
+def code_identity() -> dict:
+    """The commit (git, or the launcher's BUNDLE_COMMIT) and the code tree's digest the decision was computed with."""
+    import subprocess
+    import word_bank as WBS
+    commit = os.environ.get("BUNDLE_COMMIT")
+    if not commit:
+        try:
+            commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+            dirty = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+            commit += "+dirty" if dirty else ""
+        except (OSError, subprocess.CalledProcessError):
+            commit = None
+    return dict(commit=commit, code_digest=WBS.code_digest())
 
 
 def tierb_table(dec: dict) -> str:
@@ -325,10 +359,8 @@ def flags_reader(store):
 
 def decide_main(a) -> int:
     """The Tier B keep/drop decision (reports/dm_bank_tierb_rule.md, which must be declared) on bank-dev: write-once."""
-    import dm_bank_spot as SP
     import word_bank as WBS
-    if not SP.rule_declared():
-        raise SystemExit("reports/dm_bank_tierb_rule.md is not declared")
+    rule_sha = rule_pinned()
     store = open_store(a.store)
     th = json.loads(read_pinned(store, THRESHOLDS_KEY, a.thresholds_sha256))
     lem = lemmas_of(store, th["lemmas_sha256"])
@@ -337,7 +369,7 @@ def decide_main(a) -> int:
     real, null = tierb_rows(results, th, flags_reader(store), WBS.selector_labels(S.make_store(a.store)), weeks=weeks)
     floor = int(round(min(B.CORE_SECONDS) * B.FPS))
     dec = dict(B.tierb_verdict(real, null, floor_frames=floor), thresholds_sha256=a.thresholds_sha256, rule="reports/dm_bank_tierb_rule.md",
-               rule_sha256=sha256((ROOT / "reports" / "dm_bank_tierb_rule.md").read_bytes()))
+               rule_sha256=rule_sha, **code_identity())
     body = S.json_bytes(dec)
     store.put(TIERB_KEY, body)
     print(tierb_table(dec), flush=True)

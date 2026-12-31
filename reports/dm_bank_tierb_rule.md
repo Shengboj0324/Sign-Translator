@@ -1,7 +1,8 @@
 # DailyMoth news word bank: Tier B keep/drop rule (bank-dev only)
 
-Declared: PENDING. The coordinator replaces this line with `Declared YYYY-MM-DD HH:MM UTC` (clock read with `date -u`) in the declaring
-commit, after review. Until then no S2b spotting runs (`dm_bank_spot.py spot` refuses) and no decision is taken (`decide-tierb` refuses).
+Declared: PENDING. The declaring commit replaces this line with `Declared YYYY-MM-DD HH:MM UTC` (clock read with `date -u`) and, in the
+same commit, sets `TIERB_RULE_SHA256` in `scripts/dm_bank_build.py` to this file's SHA-256 as declared. Until both are set, no S2b spotting
+runs (`dm_bank_spot.py spot` refuses) and no decision is taken (`decide-tierb` refuses); afterwards both refuse any other bytes of this file.
 
 ## 1. What this rule decides
 
@@ -20,9 +21,10 @@ decides.
 - **Real words:** lemmas in at least 5 bank-dev captions, spotted with at least 6 and up to 40 positives from at least 3 episodes and 40
   length-matched negatives. Only words **without a v3d label** (`word_bank.entry_label` exact; the pronoun "I" counts as unlabelled)
   enter the verdict: the words Tier A cannot carry.
-- **Null sets:** 100 size-matched null pseudo-lemmas per positive-count band that holds real words (random bank-dev clips from at least
-  3 episodes, sizes cycling through the band's real positive counts), split by keyed hash of their names (`dm_bank.null_half`,
-  `NULL_SPLIT_SALT`) into **fit half A** and **evaluation half B**.
+- **Null sets:** 400 size-matched null pseudo-lemmas per positive-count band that holds bank-dev words (random bank-dev clips from at
+  least 3 episodes, sizes cycling through the positive counts of **all** bank-dev words in the band, labelled ones included:
+  `dm_bank_spot.real_sizes`), split by keyed hash of their names (`dm_bank.null_half`: hash mod 2, so about half each, not exactly) into
+  **fit half A** and **evaluation half B**.
 
 ## 3. Per-word statistics (frozen)
 
@@ -46,11 +48,19 @@ A word passes when **all** hold (`dm_bank_build.word_gate`):
 
 A word or null set without both statistics does not pass.
 
+On bank-train the same gate sees fewer instances per word: the joint assignment (one span per word per clip, disjoint across words,
+Tier A first) removes some accepted instances before support is counted. Bank-train yield will therefore be somewhat lower than the
+bank-dev pass rate suggests.
+
 ## 5. The verdict (`dm_bank.tierb_verdict`)
 
-Per band b: N_b = real words in the band; p0_b = pass rate of null half B in the band; U_b = the one-sided 95% Clopper-Pearson upper
-bound of p0_b (U_b = 1 when the band has real words but no half-B set). E0 = sum over bands of N_b x U_b (the expected number of real
-words passing by chance, at the upper bound). R = real words passing.
+Per band b: N_b = real words in the band whose spot result has status `spotted`; p0_b = pass rate of the null half-B sets in the band
+whose spot result has status `spotted` (that count is the denominator); U_b = the one-sided 95% Clopper-Pearson upper bound of p0_b
+(U_b = 1 when the band has real words but no half-B set). E0 = sum over bands of N_b x U_b (the expected number of real words passing by
+chance, at the upper bound). R = real words passing.
+
+Scale: with about 200 half-B sets per band and none passing, U_b is about 0.0149; for the roughly 361 unlabelled bank-dev words with at
+least 6 positives, E0 is then at least about 5.4, so E0 / R <= 0.2 needs R >= about 27 and the condition R >= 30 binds.
 
 **Tier B is kept only if all four hold:**
 1. R >= 30;
@@ -61,7 +71,8 @@ words passing by chance, at the upper bound). R = real words passing.
 Otherwise Tier B is dropped and only Tier A feeds the bank.
 
 `dm_bank_build.py decide-tierb` computes it on the stored thresholds and bank-dev results and writes `s3/tierb-decision.json`
-write-once; `gate` refuses to run without it.
+write-once, with the rule's SHA-256 and the commit and code digest it ran on; `gate` refuses to run without it, and refuses a decision
+taken on other thresholds.
 
 ## 6. Reported
 
@@ -77,7 +88,7 @@ Everything that produces the statistics and the verdict is frozen at the declari
 - the spotter (`SpotParams`: cores 0.3/0.4/0.5/0.7/1.0 s, hop 2, refine 2, medoid share 0.5, accept quantile 0.05, extension share 0.9,
   step 2, at most 1.2 s, split salt);
 - positives and negatives (6-40 positives from >= 3 episodes, 40 negatives, guest exclusion 0.1);
-- the bands, 100 nulls per band, the A/B split salt, 20 half-A sets per band, the null quantile 0.05, the AUC floor 0.8;
+- the bands, 400 nulls per band, the A/B split salt, 20 half-A sets per band, the null quantile 0.05, the AUC floor 0.8;
 - the physical rules and the support (5 instances, 3 episodes);
 - the four verdict thresholds (30, 0.2, one half, 0.85) and the 95% Clopper-Pearson bound.
 

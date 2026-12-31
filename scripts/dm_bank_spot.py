@@ -554,8 +554,9 @@ def rule_declared(path: Path | None = None) -> bool:
 
 def spot_main(a) -> int:
     store = open_store(a.store)
-    if not a.smoke_lemmas and not rule_declared():
-        raise SystemExit("reports/dm_bank_tierb_rule.md is not declared: no S2b spotting runs before it")
+    if not a.smoke_lemmas:                                  # no S2b spotting before the rule is declared and pinned in code
+        import dm_bank_build as BB
+        BB.rule_pinned()
     if a.split == "bank-train" and not a.smoke_lemmas:        # reports/dm_bank_tierb_rule.md: bank-train only after a keep decision
         if not a.tierb_decision_sha256:
             raise SystemExit("bank-train spotting needs --tierb-decision-sha256 (the Tier B rule decides on bank-dev first)")

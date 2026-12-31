@@ -9,7 +9,9 @@ Subcommands (outputs write-once under ``dm_bank_source.BANK_PREFIX/s2a/``):
 - ``plan --lemmas-sha256 L --s1-plan-sha256 P``: every bank-train clip whose caption lemmas (S2b's lemma plan) map to v3d labels
   (``word_bank.entry_label``; the pronoun label "I" never), with its S1 item; the other-sentence control candidates (the next item's
   candidate labels not in its own caption). ``plan.json``.
-- ``validate``: ASLLRP gloss-timed sentences, train and val signers only (Ben's manifest records and CSV rows are never read), **both**
+- ``validate`` (a corrected re-measurement: word bank v1 already read every ASLLRP train/val session; refused until the amendment
+  ``reports/dm_tier_a_gate_amendment.md`` is declared and pinned, ``AMENDMENT_SHA256``; ``--smoke N`` runs without it, writes nothing):
+  ASLLRP gloss-timed sentences, train and val signers only (Ben's manifest records and CSV rows are never read), **both**
   truth tables joined by collection (``dm_tier_a.truth_join``); captions = the utterances' English translations through the same lemma ->
   label mapping. Sessions (source collections) are split into dev and report halves by keyed hash (``SPLIT_SALT``; grouped by session,
   review 6.1). The gate is chosen on the dev half by word bank v1's declared rule unchanged (``word_bank_tools.choose_declared``: centre
@@ -53,6 +55,10 @@ ASLLRP_MANIFEST = ("acquisition/2026-10-17-v1/derived/asllrp-dai2-v1/gloss-manif
 ASLLRP_PAIRS = "acquisition/2026-10-17-v1/derived/asllrp-dai2-v1/english-gloss-v1/pairs.json"
 GLOSS_MAP = "acquisition/2026-10-17-v1/derived/signbank-v1/asl-citizen-gloss-map.json"
 DURATIONS_FILE = ROOT / "reports" / "word_bank_asllrp_durations_v1.json"
+#: the amendment to word bank v1's gate rule naming Tier A's detector changes (reports/dm_tier_a_gate_amendment.md). Its SHA-256 AS DECLARED
+#: is set here in the declaring commit, together with the file's Declared line; "PENDING" refuses the validation (its smoke excepted).
+AMENDMENT_FILE = ROOT / "reports" / "dm_tier_a_gate_amendment.md"
+AMENDMENT_SHA256 = "PENDING"
 READ_PARTITIONS = ("train", "val")
 NEVER_SIGNERS = ("Ben",)
 #: the smoke's floor: items per second over the smoke's wall clock (v1 read ~30k clips/h on one L40S; this grid has ~2.8x the windows)
@@ -131,7 +137,7 @@ def session_half(session: str) -> str:
 
 
 def asllrp_inputs(store, labels) -> tuple[list[dict], dict]:
-    """Train and val utterances (never Ben: his records are skipped by partition, his CSV rows at parse time), both truth tables, English
+    """Train and val utterances (never Ben: his records are skipped by partition, his CSV rows at the join: the CSV is tokenised whole, then his rows are skipped before any field but the source collection is used), both truth tables, English
     captions, candidates through the lemma -> label mapping."""
     import word_bank as WBS
     from build_asllrp_gloss_manifest import PARTITION, signer as signer_of
@@ -195,7 +201,7 @@ def validate(rows: list[dict], label_index: dict, dur: dict) -> dict:
     dev = [u for u in rows if u["half"] == "dev"]
     rep = [u for u in rows if u["half"] == "report"]
     table = []
-    for g in WBS.gate_grid():
+    for g in T.gate_grid():
         h = half_read(dev, g, label_index, dur)
         table.append(dict(gate=g.to_dict(), key=g.key(), recall=h["recall"], precision=h["precision"], precision_centre=h["precision_centre"],
                           emitted=h["emitted"], control_ratio=h["control_ratio"]))
@@ -207,7 +213,21 @@ def validate(rows: list[dict], label_index: dict, dur: dict) -> dict:
         report["by_collection"] = {c: T.summarise([read_clip(u, "candidates", g, label_index, dur) for u in rep if u["collection"] == c])
                                    for c in sorted({u["collection"] for u in rep})}
         verdict = wt.void_verdict(report)
-    return dict(halves=dict(dev=len(dev), report=len(rep)), dev_table=table, chosen=chosen, report=report, verdict=verdict)
+    return dict(halves=dict(dev=len(dev), report=len(rep)), dev_table=table, chosen=chosen, report=report, verdict=verdict,
+                chosen_at_grid_edge=None if chosen is None else T.grid_edges(chosen["gate"]))
+
+
+def amendment_pinned(path: Path | None = None, pin: str | None = None) -> str:
+    """The amendment's SHA-256, refused unless it is declared and its bytes are the ones pinned in code (``AMENDMENT_SHA256``)."""
+    import re
+    path = AMENDMENT_FILE if path is None else path
+    pin = AMENDMENT_SHA256 if pin is None else pin
+    raw = path.read_bytes()
+    if not re.search(r"^Declared \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC", raw[:4000].decode("utf-8", "replace"), re.M):
+        raise SystemExit(f"{path.name} is not declared")
+    if pin == "PENDING" or sha256(raw) != pin:
+        raise SystemExit(f"{path.name} is not the declared amendment pinned in code (AMENDMENT_SHA256)")
+    return pin
 
 
 def chosen_gate(validation: dict) -> wb.Gate:
@@ -262,12 +282,15 @@ def validate_main(a) -> int:
     torch.set_num_threads(int(os.environ.get("OMP_NUM_THREADS", "1")))
     store = open_store(a.store)
     raw = S.make_store(a.store)
-    if store.exists(VALIDATION_KEY):
+    amendment = None if a.smoke else amendment_pinned()
+    if not a.smoke and store.exists(VALIDATION_KEY):
         print(f"{VALIDATION_KEY} exists", flush=True)
         return 0
     model, labels = WBS.load_selector(raw, a.device, cache=Path(a.cache_dir))
     label_index = {g: i for i, g in enumerate(labels)}
     rows, counts = asllrp_inputs(raw, labels)
+    if a.smoke:                                          # smoke: a keyed sample of sessions' utterances, timed; nothing written
+        rows = sorted(rows, key=lambda u: sha256(f"{SPLIT_SALT}|smoke|{u['name']}".encode()))[:a.smoke]
     dur = durations()
     t0 = time.monotonic()
 
@@ -282,11 +305,23 @@ def validate_main(a) -> int:
             u["compact"] = wb.compact_reads(WBS.window_logp(model, state, spans, a.device, a.batch), keep)
             if (k + 1) % 200 == 0:
                 print(f"validation reads {k + 1}/{len(rows)} ({time.monotonic() - t0:.0f} s)", flush=True)
+    secs_reads = time.monotonic() - t0
     result = dict(kind="dm-news-bank-tier-a-validation", selector=dict(run=wb.SELECTOR_RUN, sha256=wb.SELECTOR_CHECKPOINT_SHA256),
-                  grid=T.GRID.to_dict(), short_frames=T.SHORT_FRAMES, max_repeats=T.MAX_REPEATS, rule="word bank v1's declared gate rule "
-                  "(reports/word_bank_gate_rule.md) unchanged, on corrected truth and the fixed detector; session-grouped halves",
-                  rule_sha256=wt.DECLARED_RULE_SHA256, rule_values=wt.DECLARED_RULE, truth_counts=counts, split_salt=SPLIT_SALT,
-                  **validate(rows, label_index, dur))
+                  grid=T.GRID.to_dict(), short_frames=T.SHORT_FRAMES, max_repeats=T.MAX_REPEATS, gate_grid=T.GATE_GRID,
+                  rule="a corrected re-measurement: word bank v1's declared gate rule (reports/word_bank_gate_rule.md) unchanged, under the "
+                  "amendment reports/dm_tier_a_gate_amendment.md (corrected truth, the fixed detector, session-grouped halves); v1 already "
+                  "read every ASLLRP train/val session", rule_sha256=wt.DECLARED_RULE_SHA256, amendment_sha256=amendment,
+                  rule_values=wt.DECLARED_RULE, truth_counts=counts, split_salt=SPLIT_SALT, **validate(rows, label_index, dur))
+    if a.smoke:
+        rate = len(rows) / secs_reads if secs_reads > 0 else 0.
+        fails = ([] if len(rows) >= max(1, a.smoke // 2) else [f"{len(rows)} utterances read"]) + \
+            ([] if rate >= SMOKE_MIN_ITEMS_PER_SECOND else [f"{rate:.2f} utterances/s < {SMOKE_MIN_ITEMS_PER_SECOND}"]) + \
+            ([] if len(result["dev_table"]) == len(T.gate_grid()) else ["the gate grid was not swept"])
+        print(f"TIER-A-VALIDATE-SMOKE {len(rows)} utterances, {rate:.2f}/s, halves {result['halves']}: "
+              f"{'PASS' if not fails else 'FAIL ' + '; '.join(fails)}", flush=True)
+        if fails:
+            raise SystemExit("ALERT Tier A validation smoke failed: " + "; ".join(fails))
+        return 0
     body = json.dumps(result, indent=1, sort_keys=True, default=float).encode()
     store.put(VALIDATION_KEY, body)
     print(json.dumps(dict(sha256=sha256(body), chosen=result["chosen"], verdict=result["verdict"],
@@ -400,6 +435,7 @@ def main(argv=None) -> int:
     v = sub.add_parser("validate")
     v.add_argument("--store", default="r2"); v.add_argument("--device", default="cuda"); v.add_argument("--cache-dir", required=True)
     v.add_argument("--workers", type=int, default=8); v.add_argument("--batch", type=int, default=512)
+    v.add_argument("--smoke", type=int, default=0, help="smoke: N utterances (keyed sample), timed, nothing written")
     r = sub.add_parser("run")
     r.add_argument("--store", default="r2"); r.add_argument("--device", default="cuda"); r.add_argument("--cache-dir", required=True)
     r.add_argument("--plan-sha256", required=True); r.add_argument("--validation-sha256", required=True)

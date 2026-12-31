@@ -1298,21 +1298,39 @@ def test_tierb_rule_file_and_guards(tmp_path, monkeypatch):
     import argparse
     import dm_bank_build as BB
     import dm_bank_spot as SP
-    text = (ROOT / "reports" / "dm_bank_tierb_rule.md").read_bytes()[:4000].decode()
-    assert "draft" not in text.lower() and "bank-dev only" in text and "Clopper-Pearson" in text and "E0 / R <= 0.2" in text
+    raw = (ROOT / "reports" / "dm_bank_tierb_rule.md").read_bytes()
+    assert "draft" not in raw[:4000].decode().lower()
+    text = raw.decode()
+    assert "bank-dev only" in text and "Clopper-Pearson" in text and "E0 / R <= 0.2" in text and "R >= 30 binds" in text
+    assert "400 size-matched" in text and B.NULLS_RUN_PER_BAND == 400
+    assert "--null 400" in (ROOT / "runpod/fleet/dm_bank_s2_launch.sh").read_text()
+    if BB.TIERB_RULE_SHA256 == "PENDING":                                    # set only in the declaring commit, then it must hold
+        assert not SP.rule_declared(BB.TIERB_RULE_FILE)
+    else:
+        assert BB.rule_pinned() == hashlib.sha256(raw).hexdigest()
     p = tmp_path / "rule.md"
     p.write_text("# rule\n\nDeclared 2026-12-31 13:05 UTC\n")
     assert SP.rule_declared(p) and not SP.rule_declared(tmp_path / "none.md")
+    pin = hashlib.sha256(p.read_bytes()).hexdigest()
+    assert BB.rule_pinned(p, pin) == pin
+    with pytest.raises(SystemExit, match="pinned"):
+        BB.rule_pinned(p, "PENDING")
+    with pytest.raises(SystemExit, match="pinned"):
+        BB.rule_pinned(p, "0" * 64)                                          # other bytes than declared
     p.write_text("# rule\n\nDeclared: PENDING\n")
-    assert not SP.rule_declared(p)
+    with pytest.raises(SystemExit, match="not declared"):
+        BB.rule_pinned(p, hashlib.sha256(p.read_bytes()).hexdigest())
     bank = S.BankStore(DirectoryStore(tmp_path / "s"))
     monkeypatch.setattr(SP, "open_store", lambda spec: bank)
-    monkeypatch.setattr(SP, "RULE_FILE", p)
+    monkeypatch.setattr(BB, "TIERB_RULE_FILE", p)
     a = argparse.Namespace(store="x", split="bank-dev", smoke_lemmas=0, tierb_decision_sha256=None, lemmas_sha256="0" * 64, shard=0,
-                           shards=1, workers=1, null=100)
+                           shards=1, workers=1, null=400)
     with pytest.raises(SystemExit, match="not declared"):
-        SP.spot_main(a)
+        SP.spot_main(a)                                                      # undeclared: no spotting at all
     p.write_text("# rule\n\nDeclared 2026-12-31 13:05 UTC\n")
+    with pytest.raises(SystemExit, match="pinned"):
+        SP.spot_main(a)                                                      # declared but not pinned in code
+    monkeypatch.setattr(BB, "TIERB_RULE_SHA256", hashlib.sha256(p.read_bytes()).hexdigest())
     a.split = "bank-train"
     with pytest.raises(SystemExit, match="tierb-decision"):
         SP.spot_main(a)
@@ -1323,6 +1341,50 @@ def test_tierb_rule_file_and_guards(tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match="dropped"):
         SP.spot_main(a)
     assert "E0/R" in BB.tierb_table(dec)
+
+
+def test_decide_tierb_refuses_an_undeclared_rule(tmp_path, monkeypatch):
+    import argparse
+    import dm_bank_build as BB
+    p = tmp_path / "rule.md"
+    p.write_text("# rule\n\nDeclared: PENDING\n")
+    monkeypatch.setattr(BB, "TIERB_RULE_FILE", p)
+    monkeypatch.setattr(BB, "open_store", lambda spec: (_ for _ in ()).throw(AssertionError("read the store before the rule check")))
+    with pytest.raises(SystemExit, match="not declared"):                   # kills P13
+        BB.decide_main(argparse.Namespace(store="x", thresholds_sha256="t" * 64, shards=1))
+
+
+def test_gate_is_bound_to_the_decisions_thresholds(tmp_path, monkeypatch):
+    import argparse
+    import dm_bank_build as BB
+    bank = S.BankStore(DirectoryStore(tmp_path))
+    th = S.json_bytes(dict(kind="dm-news-bank-thresholds", lemmas_sha256="l" * 64))
+    bank.put(BB.THRESHOLDS_KEY, th)
+    dec = S.json_bytes(dict(B.tierb_verdict([], [], floor_frames=7), thresholds_sha256="o" * 64))      # taken on other thresholds
+    bank.put(BB.TIERB_KEY, dec)
+    monkeypatch.setattr(BB, "open_store", lambda spec: bank)
+    a = argparse.Namespace(store="x", thresholds_sha256=hashlib.sha256(th).hexdigest(), tierb_decision_sha256=hashlib.sha256(dec).hexdigest(),
+                           shards=1)
+    with pytest.raises(SystemExit, match="other|not taken"):                # kills P17
+        BB.gate_main(a)
+
+
+def test_verdict_counts_null_half_b_only():
+    import dm_bank_build as BB
+    weeks = S.bank_dev_weeks(TRAIN_EPS)
+    dev = [e for e in TRAIN_EPS if S.iso_week(e) in weeks]
+    th = dict(BANDED, physical=dict(B.PHYSICAL))
+    def res(lemma, null, auc):
+        return dict(lemma=lemma, null=null, status="spotted", auc=auc, consistency=.5, positives=["p"] * 12, prototype=dict(lo=0, hi=9),
+                    matches=[dict(item=f"i{k}", episode=dev[k % len(dev)], lo=0, hi=9, positive=True, accepted=True) for k in range(12)])
+    names = [f"null:10-14:{k}" for k in range(60)]
+    fit = [res(n, True, .99) for n in names if B.null_half(n) == "fit"]       # half A would all pass
+    ev = [res(n, True, .1) for n in names if B.null_half(n) == "eval"]        # half B all fail
+    real, null = BB.tierb_rows(fit + ev, th, lambda item: (phys(), "Right"), [], weeks=weeks)
+    assert len(null) == len(ev) and not any(r["passed"] for r in null)      # kills P2 (half A used for the verdict)
+    unscored = BB.tierb_rows([dict(res("zzqx", False, .9), status="unscored")], th, lambda item: (phys(), "Right"), [], weeks=weeks)
+    assert unscored == ([], [])                                              # N_b counts only spotted results
+
 
 
 # ---- spotter mutants N1, N2, N3 (re-review) ------------------------------------------------------------------------------------------

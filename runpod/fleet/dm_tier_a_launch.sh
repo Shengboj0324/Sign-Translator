@@ -4,7 +4,9 @@
 # no instrument is imported (tests/test_dm_tier_a.py). Reads S1's states and the Tier A plan under acquisition/2026-12-29-v1/dm-news-bank-v1/
 # (GuardedFetch for the filtered prefix) and ASLLRP's pinned manifest, tables, pairs and gloss map (train and val signers; Ben never read).
 # Writes once under .../dm-news-bank-v1/s2a/. Two phases, each its own pod run, so the validation is pinned before any bank-train read:
-#   PHASE=validate  the ASLLRP validation (dev half chooses the gate by word bank v1's declared rule, report half read once): validation.json
+#   PHASE=validate  smoke (64 utterances, timed, nothing written), then the ASLLRP validation, a corrected re-measurement (dev half chooses
+#                   the gate by word bank v1's declared rule under reports/dm_tier_a_gate_amendment.md, which must be declared and pinned
+#                   in scripts/dm_tier_a.py AMENDMENT_SHA256; report half read once): validation.json
 #   PHASE=run       smoke (the shard's first 64 items, timed; nothing written), then the bank-train spotting, then merge (tier-a.jsonl last)
 # COMMIT must be a full 40-hex commit; the bundle is always rebuilt from it. WORKERS (default 8) are the state-loading threads, set
 # explicitly (never from nproc: run_job_pod.sh exports OMP_NUM_THREADS=8 and GNU nproc honours it). The job exits non-zero after the last
@@ -27,7 +29,9 @@ T="python scripts/dm_tier_a.py"
 CACHE=/root/dm-tier-a-cache
 retry() { echo "{ ok=0; for a in 1 2 3; do $1 && { ok=1; break; }; echo RETRY-\$a; sleep 30; done; [ \$ok = 1 ]; }"; }
 case "$PHASE" in
-  validate) CMD="$ENV && nvidia-smi -L && $(retry "$T validate --store r2 --device cuda --cache-dir $CACHE --workers $W")";;
+  validate)
+    V="$T validate --store r2 --device cuda --cache-dir $CACHE --workers $W"
+    CMD="$ENV && nvidia-smi -L && $V --smoke 64 && $(retry "$V")";;
   run)
     : "${PLAN_SHA:?set PLAN_SHA}"; : "${VALIDATION_SHA:?set VALIDATION_SHA}"
     [[ "$PLAN_SHA" =~ ^[0-9a-f]{64}$ && "$VALIDATION_SHA" =~ ^[0-9a-f]{64}$ ]] || { echo "ALERT PLAN_SHA and VALIDATION_SHA must be 64-hex"; exit 2; }

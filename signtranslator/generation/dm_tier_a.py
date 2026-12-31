@@ -50,6 +50,27 @@ TABLES = {"asllrp-continuous": ("acquisition/2026-10-17-v1/asllrp-dai2-v1/asllrp
                             "27af833206b85ef02dbe6008173c0b1938504ba05943954f76269380c07fe6fb", 60000 / 1001)}
 DRIFT = .03
 STATES = ("annotated", "no_table", "no_row", "malformed", "clock_mismatch")
+#: the gate grid: word bank v1's, with the location floor extended above 1 (part C review): the median-background margin sits on another
+#: scale than v1's best-competitor margin (a clear peak over a -8 background reads about +8)
+GATE_GRID = dict(min_score=(-3., -2., -1.5, -1., -.7, -.5, -.3, -.15), min_margin=(-2., -1., -.5, 0., .5, 1., 2.),
+                 min_loc_margin=(None, 0., .5, 1., 2., 3., 5., 8.), length_penalty=(0., 1.))
+
+
+def gate_grid() -> list[wb.Gate]:
+    import itertools
+    return [wb.Gate(s, m, -math.inf if loc is None else loc, lam) for s, m, loc, lam in
+            itertools.product(GATE_GRID["min_score"], GATE_GRID["min_margin"], GATE_GRID["min_loc_margin"], GATE_GRID["length_penalty"])]
+
+
+def grid_edges(gate: Mapping) -> list[str]:
+    """The axes on which a chosen gate sits at the grid's edge (reported: the choice may want a wider grid)."""
+    out = []
+    for axis in ("min_score", "min_margin", "min_loc_margin", "length_penalty"):
+        vals = [v for v in GATE_GRID[axis] if v is not None]
+        v = gate.get(axis)
+        if v is not None and len(vals) > 1 and v in (min(vals), max(vals)):
+            out.append(f"{axis}={'min' if v == min(vals) else 'max'}")
+    return out
 
 
 # ---- fix 2: the window grid -----------------------------------------------------------------------------------------------------------
@@ -236,7 +257,7 @@ def truth_join(records: Iterable[Mapping], tables: Mapping[str, tuple[list[dict]
                never_signers: Iterable[str] = ("Ben",), signer_of=None, drift: float = DRIFT) -> tuple[list[dict], dict]:
     """(utterances, counts): every manifest record of a read signer with its state (``STATES``) and, when ``annotated``, its truth
     [(label, start s, stop s)] of visible signs whose gloss maps to exactly one selector label (``to_label(gloss) -> label | None``).
-    ``tables``: {collection: (CSV rows, native fps)}; rows of a never-read signer are skipped at parse time. Seconds are measured on the
+    ``tables``: {collection: (CSV rows, native fps)}; the CSV is tokenised whole first; a never-read signer's rows are then skipped at the join, before any of their fields but the source collection is used. Seconds are measured on the
     state's clock: the annotated utterance's length (u1 - u0 + 1 frames at the native rate) must equal the state's seconds within
     ``drift`` (then mapped proportionally), else ``clock_mismatch``."""
     never = set(never_signers)
@@ -340,6 +361,6 @@ def summarise(rows: Sequence[Mapping]) -> dict:
                 precision_centre_ci95=wilson(h, e), recall=round(c / p, 4) if p else None)
 
 
-__all__ = ["FPS", "GRID", "SHORT_FRAMES", "MAX_REPEATS", "MIN_CORE_FRAMES", "TABLES", "DRIFT", "STATES", "window_spans", "best_iou",
+__all__ = ["FPS", "GRID", "GATE_GRID", "gate_grid", "grid_edges", "SHORT_FRAMES", "MAX_REPEATS", "MIN_CORE_FRAMES", "TABLES", "DRIFT", "STATES", "window_spans", "best_iou",
            "background_margins", "Spot", "candidates", "label_reads", "repeats", "core_frames_of", "crop_to_core", "segment", "tier_a_record", "field",
            "parse_table", "truth_join", "score_emissions", "summarise"]

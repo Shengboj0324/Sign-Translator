@@ -83,7 +83,7 @@ def utterances(manifest: dict, csv_raw: bytes) -> list[dict]:
     for row in csv.DictReader(io.StringIO(csv_raw.decode("utf-8-sig"))):
         who = signer_of(row.get("Source collection") or "")
         if who not in READ_SIGNERS:                          # review N7: the test signer's (and any unknown signer's) rows are skipped
-            continue                                         # at parse time, before any field of theirs is read
+            continue                                         # at the join (the CSV is tokenised whole first), before any other field is read
         stem = Path(row["Utterance video filename"]).stem
         if stem in wanted:                                   # only the read utterances' rows are looked at
             start.setdefault(stem, int(row["Start frame of the containing utterance"]))
