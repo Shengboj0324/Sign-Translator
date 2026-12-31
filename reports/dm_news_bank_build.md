@@ -174,6 +174,21 @@ R = 90 (>= 30), E0 = 7.586, E0/R = 0.0843 (<= 0.2), floor share 0.278 (<= 0.5), 
 bank is Tier B only (section 3c). The verdict says only that Tier B separates real words from size-matched random sets on bank-dev; it is
 not a precision estimate, and the fluent-signer audit stays a precondition of any adoption read.
 
+## 3e. The bank is built (2026-12-31)
+
+Chain at 79c94a7 (Tier B only; Tier A had no gate, section 3c):
+
+| Step | Result |
+|---|---|
+| bank-train spot | JOB-DONE 0 |
+| assign (`--tier-a-absent-validation-sha256 5f48838b...`) | 15,725 instances (10,329 exact assignments), 962 dropped by overlap, 0 Tier A |
+| gate | `G=d6b0d24023ae98ab4a7ff7bb85678987dab0f1c4310bc1a96e200a00445d82aa`: 1,860 words gated, **533 pass**; fails (a word can fail several): support 959, consistency 943, specificity 1,125 |
+| leak check (Mac, guarded) | `K=af78548901241076ada7801bb2566793da07baa196067b3848eefbe9a6a0d4b9`: 7,021 instance captions checked, 0 blocked |
+| build | `s3/index.json` sha256 `8e8a7c0f6dbe5abbfba0028ceeee7febf903a08d49b7c2b79f2dcd8d3bf72a63`: **533 words, 5,830 exemplars** |
+
+`8e8a7c0f...` is the bank index candidate v7 would pin as `DM_INDEX_SHA256`, but only after a declared read adopts it; v7 stays off
+until then, and the fluent-signer audit of the top 100 words is a precondition of that read.
+
 ## 4. Tests
 
 `tests/test_dm_bank.py` (68 tests). Before the review: the guarded source, clip-SRT pairing, the bank-dev split and its pin, DTW, the
@@ -242,12 +257,12 @@ needs bb2a4f9 or later** (the assignment's `--tierb-decision-sha256`, so a dropp
 5. **Tier B verdict**: done, keep, `V=34d14d0dc64f0d7cc8097faccbd31b79da3391a3c763b6810db8523fbc74a91c`.
 6. **Tier A plan**: not needed (section 3c: the validation chose no gate; Tier A does not run).
 7. **Tier A run**: not run (it refuses without a chosen gate).
-8. **Bank-train spot** (1 x cpu5c-32, 16 workers; smoke of 8 lemmas with the memory check, then the spot; stops there):
+8. **Bank-train spot**: done at 79c94a7 (section 3e). Command used (1 x cpu5c-32, 16 workers; smoke of 8 lemmas with the memory check):
    `PHASE=bank-train COMMIT=<40-hex, this commit or later> PLAN_SHA=$P LEMMAS_SHA=$L TIERB_SHA=$V bash runpod/fleet/dm_bank_s2_launch.sh`.
-9. **Assignment** (Mac; only if step 5 kept Tier B): `python scripts/dm_bank_spot.py assign --store r2 --split bank-train --shards 1
+9. **Assignment**: done (section 3e). Command: `python scripts/dm_bank_spot.py assign --store r2 --split bank-train --shards 1
    --lemmas-sha256 $L --tierb-decision-sha256 $V --tier-a-absent-validation-sha256 5f48838b50c77711b1bb53b5fd681d3e06aa843a21521504d95cac818704264c`
    (Tier B only; with Tier A it would be `--tier-a-sha256 $TA`). If step 5 dropped Tier B, the assignment refuses with "no bank".
-10. **Gate, leak check, build** (Mac): `python scripts/dm_bank_build.py gate --store r2 --thresholds-sha256 $T --tierb-decision-sha256 $V
+10. **Gate, leak check, build**: done (section 3e: G d6b0d240..., K af785489..., index 8e8a7c0f...). Commands: `python scripts/dm_bank_build.py gate --store r2 --thresholds-sha256 $T --tierb-decision-sha256 $V
     --shards 1` → `G`; `python scripts/dm_bank_build.py leak-check --store r2 --gate-sha256 $G --secret-file <path>` → `K`;
     `python scripts/dm_bank_build.py build --store r2 --gate-sha256 $G --leak-sha256 $K` → `index.json` sha (candidate v7's
     `DM_INDEX_SHA256`, pinned only after a declared read).
