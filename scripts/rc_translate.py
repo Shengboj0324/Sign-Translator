@@ -248,9 +248,27 @@ CANDIDATE_V6 = ROOT / "configs" / "rc0" / "candidate_v6.json"
 WF_RULE_SHA256: str | None = "8eb6f61f1a295e7aa9492e1578047fd2b56787428c73c51ef7b73a10a94ab43c"
 WF_VERDICT_SHA256: str | None = "788e74034ef8d37578b848442bfede0953bb4f51641a3251735adc25a32814a2"
 RC0_TARGET = (CANDIDATE_V6 if WF_VERDICT_SHA256 and WF_RULE_SHA256 else CANDIDATE_V5) if LC_VERDICT_SHA256 else CANDIDATE_V4
+#: RC0 candidate v7 (DRAFT, opt-in): candidate v6 plus B, the DailyMoth news word bank fill (scripts/rc_dm_bank.py,
+#: reports/dm_news_bank_build.md). Never ``rc0``: only its own alias names it, and it runs only when the bank index, the bank read's rule
+#: and its verdict are pinned here (all None: no bank is built and no read is declared), else its alias falls back to candidate v6 (then
+#: v6's chain), visibly. ``--allow-candidate`` runs it unswitched, with a bank index pinned on the command line (``--dm-bank-sha256``).
+CANDIDATE_V7_DM = ROOT / "configs" / "rc0" / "candidate_v7_dm.json"
+CANDIDATE_V7_DM_NAME = "rc0-candidate-v7-dm"
+CANDIDATE_V7_DM_CONFIG_SHA256 = "e273fee14a077df18b826989f389be2092e7d532735adcd733302017bb481fcd"
+DM_RULE_NAME = "reports/dm_news_bank_build.md"
+DM_MODULE = "signtranslator/generation/dm_bank.py"
+DM_COMPOSER = "scripts/rc_dm_bank.py"
+DM_INDEX_KEY = "acquisition/2026-12-29-v1/dm-news-bank-v1/s3/index.json"
+DM_VERDICT_KEY = "acquisition/2026-10-17-v1/youtube-asl-v1/round20/dm-bank-read/stage-b/verdict.json"
+DM_VERDICT_KIND = "dm-bank-read-stage-b-verdict"
+DM_DECISION = ("R+P+L+FL0.1+B", "R+P+L+FL0.1")
+DM_OUTCOME = "B passes"
+DM_INDEX_SHA256: str | None = None
+DM_RULE_SHA256: str | None = None
+DM_VERDICT_SHA256: str | None = None
 CONFIG_ALIASES = {"rc0-official": DEFAULT_CONFIG, "rc0-candidate": CANDIDATE_V1, "rc0-candidate-v2": CANDIDATE_V2,
                   "rc0-candidate-v3": CANDIDATE_V3, "rc0-candidate-v4": CANDIDATE_V4, "rc0-candidate-v5": CANDIDATE_V5,
-                  "rc0-candidate-v6": CANDIDATE_V6, RC0_ALIAS: RC0_TARGET}
+                  "rc0-candidate-v6": CANDIDATE_V6, CANDIDATE_V7_DM_NAME: CANDIDATE_V7_DM, RC0_ALIAS: RC0_TARGET}
 #: the configuration's optional components (absent from official.json, so its canonical hash is unchanged)
 COMPONENTS = ("finger_filter", "vocabulary_gate", "meaning_guard", "nmm", "switch")
 #: candidate v2's further component (V_t's timing)
@@ -264,7 +282,10 @@ MPACK_COMPONENTS = ("meaning_pack",)
 LMISS_COMPONENTS = ("lexical_miss",)
 #: candidate v6's further component (FL0.1: the left-margin freeze in the composition)
 WFREEZE_COMPONENTS = ("wrist_freeze",)
-ALL_COMPONENTS = COMPONENTS + TIMED_COMPONENTS + TSTAR_COMPONENTS + MPACK_COMPONENTS + LMISS_COMPONENTS + WFREEZE_COMPONENTS
+#: candidate v7's further component (B, the news word bank fill)
+DMBANK_COMPONENTS = ("dm_bank",)
+ALL_COMPONENTS = (COMPONENTS + TIMED_COMPONENTS + TSTAR_COMPONENTS + MPACK_COMPONENTS + LMISS_COMPONENTS + WFREEZE_COMPONENTS
+                  + DMBANK_COMPONENTS)
 #: W2(b)'s filters (``w2b_finger_read.FILTERS``; a test holds them equal): name -> (cutoff Hz, Butterworth order)
 FINGER_FILTERS = {"E": (5.0, 4), "W": (1.9, 1)}
 LEVER_COMPONENT = {"F": "finger_filter", "V": "vocabulary_gate"}   # the stacked read's composed levers -> component
@@ -499,6 +520,8 @@ def component_errors(c: dict) -> list[str]:
                           f"(switch.kind {TIMED_VERDICT_KIND})")
     if "wrist_freeze" in c:
         errors += wfreeze_component_errors(c) if "lexical_miss" in c else ["wrist_freeze is built on candidate v5: it needs lexical_miss"]
+    if "dm_bank" in c:
+        errors += dmbank_component_errors(c) if "wrist_freeze" in c else ["dm_bank is built on candidate v6: it needs wrist_freeze"]
     if "meaning_pack" in c:
         if is_tstar(c):
             errors += mpack_component_errors(c)
@@ -871,6 +894,108 @@ def wfreeze_base_errors(c: dict) -> list[str]:
     return [f"candidate v6 must be candidate v5 plus FL0.1 only: {differ} differ from {CANDIDATE_V5}"] if differ else []
 
 
+def is_dmbank(c) -> bool:
+    """Candidate v7: candidate v6 (``is_wfreeze``) with B, the news word bank fill (``dm_bank``)."""
+    return is_wfreeze(c) and "dm_bank" in c
+
+
+DMBANK_KEYS = {"rule", "module", "composer", "index", "base_candidate", "verdict"}
+
+
+def dmbank_component_errors(c: dict) -> list[str]:
+    """Candidate v7's B component: the rule, module and composer, the bank index's key (its SHA-256 is pinned in code only,
+    ``DM_INDEX_SHA256``), the candidate it is built on (candidate v6, by name and canonical SHA-256) and the bank read's verdict."""
+    m = c["dm_bank"]
+    if not isinstance(m, dict) or set(m) != DMBANK_KEYS:
+        return [f"dm_bank: exactly {sorted(DMBANK_KEYS)}"]
+    errors = []
+    if m["rule"] != DM_RULE_NAME or m["module"] != DM_MODULE or m["composer"] != DM_COMPOSER:
+        errors.append(f"dm_bank: rule {DM_RULE_NAME}, module {DM_MODULE}, composer {DM_COMPOSER}")
+    errors += _pin("dm_bank.index", m["index"], dict(key="key"))
+    errors += _pin("dm_bank.base_candidate", m["base_candidate"], dict(name="text", sha256="sha"))
+    errors += _pin("dm_bank.verdict", m["verdict"], dict(key="key", kind="text", decision="decision"))
+    if isinstance(m["verdict"], dict) and m["verdict"].get("decision") != list(DM_DECISION):
+        errors.append(f"dm_bank.verdict.decision: {list(DM_DECISION)}")
+    return errors
+
+
+def dmbank_code_errors(c: dict) -> list[str]:
+    m, errors = c["dm_bank"], []
+    if (m["verdict"].get("key"), m["verdict"].get("kind")) != (DM_VERDICT_KEY, DM_VERDICT_KIND):
+        errors.append("dm_bank.verdict: not the bank read's verdict pinned in code (DM_VERDICT_KEY, DM_VERDICT_KIND)")
+    if m["index"].get("key") != DM_INDEX_KEY:
+        errors.append("dm_bank.index: not the bank index pinned in code (DM_INDEX_KEY)")
+    if m["base_candidate"] != dict(name=CANDIDATE_V6_NAME, sha256=CANDIDATE_V6_CONFIG_SHA256):
+        errors.append("dm_bank.base_candidate: not candidate v6 as pinned in code (CANDIDATE_V6_CONFIG_SHA256)")
+    return errors
+
+
+#: the fields a candidate v7 may differ from candidate v6 in
+DMBANK_OWN_FIELDS = ("name", "description", "sources", "dm_bank")
+
+
+def dmbank_base_errors(c: dict) -> list[str]:
+    """Candidate v7 is candidate v6 plus B: every other field must equal the pinned candidate v6's."""
+    if "dm_bank" not in c:
+        return []
+    v6 = json.loads(Path(CANDIDATE_V6).read_text())
+    if canonical_sha256(v6) != CANDIDATE_V6_CONFIG_SHA256 or v6.get("name") != CANDIDATE_V6_NAME:
+        return [f"{CANDIDATE_V6} is not the pinned candidate v6 (CANDIDATE_V6_CONFIG_SHA256): candidate v7 has no base"]
+    differ = sorted(k for k in set(c) | set(v6) if k not in DMBANK_OWN_FIELDS and c.get(k) != v6.get(k))
+    return [f"candidate v7 must be candidate v6 plus B only: {differ} differ from {CANDIDATE_V6}"] if differ else []
+
+
+def dmbank_switch(store, config: dict, store_spec: str = "r2") -> dict:
+    """Whether candidate v7 is switched on: candidate v6's switch (``wfreeze_switch`` on the pinned candidate v6) AND the bank read's
+    stage-B verdict, with the bank index pinned (``DM_INDEX_SHA256``). Off while any pin is None (today: no bank is built, no read
+    declared). Reads the verdict only for its identity, ``void``, ``adopted``, ``decision`` and ``outcome``."""
+    m = config["dm_bank"]
+    v = m["verdict"]
+    out = dict(on=False, key=v["key"], sha256=None, store=str(store_spec), decision=list(v["decision"]), wfreeze=None)
+    if canonical_sha256(config) != CANDIDATE_V7_DM_CONFIG_SHA256:
+        return dict(out, reason="the configuration is not the pinned candidate v7 (CANDIDATE_V7_DM_CONFIG_SHA256)")
+    if (v["key"], v["kind"]) != (DM_VERDICT_KEY, DM_VERDICT_KIND):
+        return dict(out, reason="the configuration does not name the bank read's verdict pinned in code")
+    if str(store_spec) not in SWITCH_STORES:
+        return dict(out, reason=f"the switch reads the verdicts only from {list(SWITCH_STORES)}, not --store {store_spec}")
+    try:
+        v6, _ = load_config(CANDIDATE_V6, allow_candidate=True)
+    except SystemExit as e:
+        return dict(out, reason=f"candidate v6, the form B is built on, does not load: {e}")
+    wf = wfreeze_switch(store, v6, store_spec)
+    out["wfreeze"] = wf
+    if not DM_INDEX_SHA256 or not DM_RULE_SHA256 or not DM_VERDICT_SHA256:
+        return dict(out, reason="the news bank's index, the bank read's rule and its verdict are not pinned in code yet (DM_INDEX_SHA256, "
+                                "DM_RULE_SHA256, DM_VERDICT_SHA256): candidate v7 waits for them")
+    if not wf["on"]:
+        return dict(out, reason=f"candidate v6's switch is off: {wf['reason']}")
+    store = getattr(store, "inner", store)
+    prefix = v["key"].rsplit("/", 1)[0]
+    if store.list(f"{prefix}/void/"):
+        return dict(out, reason=f"a void marker stands under {prefix}/void/: the read is void")
+    if not store.exists(v["key"]):
+        return dict(out, reason="no bank read verdict is stored")
+    raw = store.get(v["key"])
+    out["sha256"] = hashlib.sha256(raw).hexdigest()
+    if out["sha256"] != DM_VERDICT_SHA256:
+        return dict(out, reason="the stored bank read verdict is not the one pinned in code (DM_VERDICT_SHA256)")
+    try:
+        verdict = json.loads(raw)
+    except json.JSONDecodeError:
+        return dict(out, reason="the stored bank read verdict is not JSON")
+    if not isinstance(verdict, dict) or verdict.get("kind") != DM_VERDICT_KIND or verdict.get("declared_rule_sha256") != DM_RULE_SHA256:
+        return dict(out, reason="the stored object is not the declared bank read's verdict")
+    if verdict.get("void") is not False:
+        return dict(out, reason="the bank read's verdict is void: RC0 keeps candidate v6")
+    if verdict.get("adopted") is not True:
+        return dict(out, reason="the bank read's verdict did not adopt B: RC0 keeps candidate v6")
+    if verdict.get("decision") != list(DM_DECISION) or verdict.get("bank_index_sha256") != DM_INDEX_SHA256:
+        return dict(out, reason=f"the bank read's verdict is not {list(DM_DECISION)} on the pinned bank index")
+    if not str(verdict.get("outcome") or "").startswith(DM_OUTCOME):
+        return dict(out, reason=f"the bank read's verdict's outcome does not open with {DM_OUTCOME!r}")
+    return dict(out, on=True, reason="the bank read adopted B, and candidate v6's five verdicts stand")
+
+
 def component_code_errors(c: dict) -> list[str]:
     """The components' versions against the code here: a changed meaning trace or NMM layer refuses the configuration;
     a switch must name the stacked verdict pinned in code (``STACKED_VERDICT_KEY``, kind, rule SHA-256), or for candidate
@@ -897,6 +1022,8 @@ def component_code_errors(c: dict) -> list[str]:
             errors += lmiss_code_errors(c)
         if is_wfreeze(c):
             errors += wfreeze_code_errors(c)
+        if is_dmbank(c):
+            errors += dmbank_code_errors(c)
     elif "switch" in c:
         s = c["switch"]
         want = dict(verdict_key=STACKED_VERDICT_KEY, kind=STACKED_VERDICT_KIND, declared_rule_sha256=STACKED_RULE_SHA256)
@@ -1015,7 +1142,7 @@ def load_config(path, *, allow_candidate: bool = False) -> tuple[dict, str]:
     errors = config_errors(c)
     if not errors:
         errors = (component_code_errors(c) + base_errors(c) + tstar_base_errors(c) + mpack_base_errors(c) + lmiss_base_errors(c)
-                  + wfreeze_base_errors(c))
+                  + (dmbank_base_errors(c) if "dm_bank" in c else wfreeze_base_errors(c)))
     if errors:
         raise SystemExit(f"{path}: " + "; ".join(errors))
     if not is_official(c) and not allow_candidate:
@@ -1736,6 +1863,8 @@ def wfreeze_switch(store, config: dict, store_spec: str = "r2") -> dict:
 def config_switch(store, config: dict, store_spec: str = "r2") -> dict:
     """The switch of a switched configuration: five reads' for candidate v6, four for candidate v5, three for candidate v4, two for
     candidate v3, the timed read's for candidate v2, the stacked read's otherwise."""
+    if is_dmbank(config):
+        return dmbank_switch(store, config, store_spec)
     if is_wfreeze(config):
         return wfreeze_switch(store, config, store_spec)
     if is_lmiss(config):
@@ -1749,6 +1878,8 @@ def config_switch(store, config: dict, store_spec: str = "r2") -> dict:
 
 def pinned_candidate_sha256(config: dict) -> str:
     """The canonical SHA-256 a switched configuration named by an alias must have."""
+    if is_dmbank(config):
+        return CANDIDATE_V7_DM_CONFIG_SHA256
     if is_wfreeze(config):
         return CANDIDATE_V6_CONFIG_SHA256
     if is_lmiss(config):
@@ -1761,12 +1892,14 @@ def pinned_candidate_sha256(config: dict) -> str:
 
 
 def pin_name(config: dict) -> str:
-    return ("CANDIDATE_V6_CONFIG_SHA256" if is_wfreeze(config) else "CANDIDATE_V5_CONFIG_SHA256" if is_lmiss(config) else "CANDIDATE_V4_CONFIG_SHA256" if is_mpack(config) else "CANDIDATE_V3_CONFIG_SHA256" if is_tstar(config)
+    return ("CANDIDATE_V7_DM_CONFIG_SHA256" if is_dmbank(config) else "CANDIDATE_V6_CONFIG_SHA256" if is_wfreeze(config) else "CANDIDATE_V5_CONFIG_SHA256" if is_lmiss(config) else "CANDIDATE_V4_CONFIG_SHA256" if is_mpack(config) else "CANDIDATE_V3_CONFIG_SHA256" if is_tstar(config)
             else "CANDIDATE_V2_CONFIG_SHA256" if is_timed(config) else "CANDIDATE_CONFIG_SHA256")
 
 
 def switch_source(config: dict) -> str:
     """The verdict(s) a switched configuration is switched on by, as the messages name them."""
+    if is_dmbank(config):
+        return "news bank read, wrist freeze read stage B, L-confirm read, meaning pack read, timing floor and cap read and timed vocabulary read verdicts"
     if is_wfreeze(config):
         return "wrist freeze read stage B, L-confirm read, meaning pack read, timing floor and cap read and timed vocabulary read verdicts"
     if is_lmiss(config):
@@ -1783,7 +1916,7 @@ def switch_chain(switch: dict) -> list[dict]:
     L-confirm verdict), then candidate v5's (``lmiss``, under candidate v6), candidate v4's (``mpack``), candidate v3's (``tstar``),
     then candidate v2's (``timed``)."""
     out, s = [switch], switch
-    for k in ("lmiss", "mpack", "tstar", "timed"):
+    for k in ("wfreeze", "lmiss", "mpack", "tstar", "timed"):
         if s.get(k):
             out.append(s[k])
             s = s[k]
@@ -1833,6 +1966,15 @@ def load_switched(spec, *, allow_candidate: bool, store_factory, store_spec: str
         raise SystemExit(f"--require-switch: {path} ({c['name']}) is not switched on: {switch['reason']}")
     if switch["on"] or allow_candidate:
         return c, sha, switch, None
+    if str(spec) in CONFIG_ALIASES and is_dmbank(c):    # candidate v7 without its pins or verdict: candidate v6 first, then v6's chain
+        message = (f"{spec} ({c['name']}) is not switched on: {switch['reason']} ({switch['key']}). Falling back to RC0 candidate v6 "
+                   f"({CANDIDATE_V6}): B, the news word bank fill, is off; everything of candidate v6 stays as its own switch allows.")
+        print(message, file=sys.stderr, flush=True)
+        c6, sha6, switch6, fb6 = load_switched("rc0-candidate-v6", allow_candidate=False, store_factory=store_factory,
+                                               store_spec=store_spec)
+        return c6, sha6, switch6, dict(requested=str(spec), requested_name=c["name"], requested_path=str(path), requested_file_sha256=sha,
+                                       switch=switch, message=message, to=c6["name"], path=fb6["path"] if fb6 else str(CANDIDATE_V6),
+                                       then=fb6)
     if str(spec) in CONFIG_ALIASES and is_wfreeze(c):   # candidate v6 without the stage-B verdict: candidate v5 first, then v5's chain
         message = (f"{spec} ({c['name']}) is not switched on: {switch['reason']} ({switch['key']}). Falling back to RC0 candidate v5 "
                    f"({CANDIDATE_V5}): FL0.1, the left-margin freeze, is off; everything of candidate v5 stays as its own switch allows.")
@@ -1907,6 +2049,11 @@ def load_switched(spec, *, allow_candidate: bool, store_factory, store_spec: str
         return official, official_sha, None, dict(requested=str(spec), requested_name=c["name"], requested_path=str(path),
                                                   requested_file_sha256=sha, switch=switch, message=message,
                                                   to="official", path=str(DEFAULT_CONFIG))
+    if is_dmbank(c):
+        raise SystemExit(f"{path} ({c['name']}) is a candidate switched on only by the news bank read's verdict together with candidate "
+                         f"v6's five, which do not switch it on: {switch['reason']}; --config {CANDIDATE_V7_DM_NAME} falls back to "
+                         "candidate v6 (then its chain), or give --allow-candidate with --dm-bank-sha256 to run it as an unswitched "
+                         "candidate (the record says so)")
     if is_wfreeze(c):
         raise SystemExit(f"{path} ({c['name']}) is a candidate switched on only by the wrist freeze read's stage-B verdict together with "
                          f"candidate v5's four, which do not switch it on: {switch['reason']}; --config rc0-candidate-v6 falls back to "
@@ -3062,6 +3209,35 @@ def form_label(rec: dict) -> str:
     return rec["config"]["name"]
 
 
+def dmbank_index(args, config: dict, store, switch) -> tuple[dict, str]:
+    """(bank index, its SHA-256): from the store at the configured key, or a local file (``--dm-bank-index``); pinned by
+    ``DM_INDEX_SHA256`` when the switch is on, else (an unswitched ``--allow-candidate`` run) by ``--dm-bank-sha256``."""
+    import rc_dm_bank as DMB
+    want = DM_INDEX_SHA256 if (switch and switch.get("on")) else getattr(args, "dm_bank_sha256", None)
+    path = getattr(args, "dm_bank_index", None)
+    raw = Path(path).read_bytes() if path else store.get(config["dm_bank"]["index"]["key"])
+    return DMB.load_index(raw, want), hashlib.sha256(raw).hexdigest()
+
+
+def dmbank_apply(args, config, bundle, store, plan, lm, states, word_rows, state, frame_plan, segments, sid, switch):
+    """Candidate v7 on one sentence (``scripts/rc_dm_bank.py``): candidate v6's checked state when the fill changes nothing, else the
+    bank form composed and frozen. Returns (state, frame plan, segments, word rows, record)."""
+    import rc_dm_bank as DMB
+    index, index_sha = dmbank_index(args, config, store, switch)
+    form = DMB.dm_form(bundle, args.text, plan, lm, index)
+    rec = dict(form, index=dict(key=config["dm_bank"]["index"]["key"], sha256=index_sha, words=len(index["entries"])), draw=0,
+               licence="DailyMoth-70h, CC BY-NC 4.0: non-commercial only")
+    if not form["changed"]:
+        return state, frame_plan, segments, word_rows, dict(rec, state="candidate v6's, unchanged (the fill changed no row)")
+    dm_entries = [w for w in form["words"] if w.startswith("dm:")]
+    st_dm, rows_dm = DMB.exemplar_states(index, dm_entries, lambda k, h: load_word_state(store, k, h))
+    states7 = dict(states, **st_dm)
+    state7, fp7, seg7, wf = DMB.compose(bundle, config, states7, form, index, sample_id=sid)
+    fp7["predicted_seconds"] = frame_plan["predicted_seconds"]
+    rows7 = dict(word_rows, **rows_dm)
+    return state7, fp7, seg7, rows7, dict(rec, wrist_freeze=wf, state="the bank form, frozen (FL0.1)")
+
+
 def translate(args) -> dict:
     clock = {"start": time.time()}
     rerender = None
@@ -3197,6 +3373,9 @@ def translate(args) -> dict:
                 if "wrist_freeze" in config:          # FL0.1: the wrist freeze read's engine on R+P+L's words, plan and frames
                     state, wf = wfreeze_compose(bundle, config, states, lm, state, frame_plan, sample_id=sid)
                     rec["wrist_freeze"] = wf
+                if "dm_bank" in config:               # B (candidate v7): the news bank fill on v6's plan, then FL0.1 on its words
+                    state, frame_plan, segments, word_rows, rec["dm_bank"] = dmbank_apply(
+                        args, config, bundle, store, plan, lm, states, word_rows, state, frame_plan, segments, sid, switch)
             elif mp:                                    # P: the meaning pack read's own composition of R+P, bit for bit
                 mpack_compose_check(bundle, config, states, mp, state, frame_plan, sample_id=sid)
                 rec["meaning_pack"] = dict(mp, checked_against="meaning_pack_read.compose_at")
@@ -3377,6 +3556,8 @@ def parse_args(argv=None):
     t.add_argument("--device", default="cpu", choices=("cpu",), help="where missing words are generated (MPS: the prior "
                    "loads float64 buffers MPS refuses)")
     t.add_argument("--allow-candidate", action="store_true", help="run a configuration not adopted by a declared read")
+    t.add_argument("--dm-bank-index", default=None, help="candidate v7 only: a local copy of the news bank index (default: the store's)")
+    t.add_argument("--dm-bank-sha256", default=None, help="candidate v7 unswitched (--allow-candidate) only: the bank index's SHA-256")
     t.add_argument("--require-switch", action="store_true", help="a switched candidate (rc0, rc0-candidate-v4, "
                    "rc0-candidate-v3, rc0-candidate-v2, rc0-candidate) must be switched on by its stored verdict(s): exit "
                    "non-zero instead of falling back")

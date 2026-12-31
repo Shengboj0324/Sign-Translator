@@ -1,0 +1,290 @@
+{
+ "kind": "sign-translator-rc-config",
+ "schema_version": 1,
+ "name": "rc0-candidate-v7-dm",
+ "status": "candidate",
+ "description": "RC0 candidate v7 (DRAFT, opt-in): RC0 candidate v6 (configs/rc0/candidate_v6.json, every field unchanged) plus B, the DailyMoth news word bank fill: after R+P+L, popsign_vocab.fill_popsign with the bank's table (via dm-bank, entries dm:<lemma>) gives a token v6 leaves unmatched a spotted exemplar of the channel host's own signing (word-cache state format), composed like an admitted entry at T*'s frames, then FL0.1 (scripts/rc_dm_bank.py). Switched on only when the bank index, the bank read's rule and its verdict are pinned in code (DM_INDEX_SHA256, DM_RULE_SHA256, DM_VERDICT_SHA256; none is yet) and candidate v6's five verdicts stand; --config rc0-candidate-v7-dm otherwise runs candidate v6 (then its chain), visibly. Non-commercial only (DailyMoth-70h, CC BY-NC 4.0). Never the default: rc0 names candidate v6.",
+ "sources": [
+  "reports/timed_vocab_rule.md (declared 2026-12-24 01:34 UTC, SHA-256 404022ca...): the timed vocabulary read decides whether B+F+Vt enters RC0",
+  "R2 round20/timed-vocab-read/verdict.json (SHA-256 09c0d858...): adopted, decision B+F+Vt against B, non-inferior and superior; 800 fresh OpenASL sentences x 32 draws",
+  "R2 round20/timed-vocab-read/inputs/plan.json (SHA-256 8073cf22...): the read's plan: official base, finger filter [5.0, 4], gate v1's words, timing rule timed_vocabulary.timed_frames, no NMM, no meaning guard",
+  "R2 round20/w2b-fingers/verdict.json (W2(b) declared read, 2026-12-22 21:25 UTC): adopted E (5 Hz, order 4) on the official base",
+  "R2 round20/vocab-gate/gate.json (gate v1): not void, 17 admitted, 404 fix targets, spelling not allowed",
+  "signtranslator/planning/meaning_trace.py (meaning-trace-v1), merged at 6dd8e6f (2026-12-23 01:11 UTC) after two independent reviews; it reads the plan only",
+  "reports/timing_floor_cap_rule.md (declared 2026-12-25 10:40 UTC, SHA-256 fcf1b18b...): the timing floor and cap read decides whether T* replaces V_t's timing in RC0",
+  "R2 round20/timing-floor-cap-read/verdict.json (SHA-256 2a86ab56...): adopted, decision B+F+Vt* against B+F+Vt, non-inferior (not superior); 800 fresh OpenASL sentences x 32 draws; 'a configuration that switches it on must cite this verdict'",
+  "R2 round20/timing-floor-cap-read/inputs/plan.json (SHA-256 e7ee4358...): the read's plan: RC0 candidate v2 (b142e5a4...) under the timed verdict 09c0d858, finger filter [5.0, 4], gate v1, T* timing.star_frames with cap 1.75, floor 0.365, single 1.0, core margin 0.1, no NMM, no meaning guard",
+  "reports/meaning_pack_rule.md (declared 2026-12-25 15:18 UTC, SHA-256 2d75c630...): the meaning pack read decides whether P (the modality mapping with its CANNOT fallback) joins the base",
+  "R2 round20/meaning-pack-read/verdict.json (SHA-256 47a4347e...): adopted, decision R+P against R, components [modality], base timing T* (verdict 2a86ab56...), non-inferior and superior on the duration-matched margin; 800 fresh OpenASL sentences x 32 draws, changed subset 899; 'a configuration that switches it on must cite this verdict'",
+  "R2 round20/meaning-pack-read/inputs/plan.json (SHA-256 e02173b3...): the read's plan: RC0 candidate v2 (b142e5a4...) under the timed verdict 09c0d858 at T* (verdict 2a86ab56), finger filter [5.0, 4], gates v1 and v2 (union fix targets 1c28a9ea...), selection R+P = union targets + modality, no NMM, no meaning guard",
+  "R2 round20/vocab-gate-v2/gate.json (SHA-256 d607ff8d...): gate v2, extends gate v1, fix target MUST, admits nothing, no spelling",
+  "signtranslator/generation/meaning_pack.py (pack_selection, map_inability) and scripts/meaning_pack_read.py (selection, timing_record, form_frames, compose_at), merged at a06a5df",
+  "reports/lexical_miss_rule.md (declared 2026-12-27 04:05 UTC, SHA-256 e8e5545a...): the lexical-miss read decides whether L joins RC0 candidate v4",
+  "R2 round20/lexical-miss-read/verdict.json (SHA-256 ae79cc64...): NOT adopted: every guard passed except W5's wrist floor; RC0 candidate v4 stayed",
+  "reports/lexical_miss_confirm_rule.md (declared 2026-12-28 04:40 UTC, SHA-256 02ea51ed...): the L-confirm read asks again on 2,216 fresh captions with W5's floor replaced by a side-dependent wrist non-inferiority guard (project-wide)",
+  "R2 round20/lexical-miss-confirm/inputs/plan.json (SHA-256 8ef5c296...): the L-confirm read's plan: base RC0 candidate v4 (26539f4c...) at T*, forms R+P, R+P+L, R+P+Lf, decision R+P+L against R+P, lever L frozen (lexical_miss.py 5c05d8ec..., concept map v2.1 15e91012...), no NMM, no meaning guard",
+  "R2 round20/lexical-miss-confirm/verdict.json (SHA-256 pinned in code as LC_VERDICT_SHA256 once stored): must be adopted and superior for this configuration to switch on",
+  "signtranslator/generation/lexical_miss.py, concept_map_v2.json (tag v2.1) and scripts/lexical_miss_read.py (selection, timing_record, check_timing), frozen at 7558cbb; scripts/lexical_miss_confirm_read.py declared at c5bf8d6 (code digest 3182cf73...)",
+  "reports/wrist_freeze_rule.md: the wrist freeze read (two stages) decides whether FL0.1 joins candidate v5",
+  "reports/wrist_composition_research.md: the decomposition, the second development set and the choice of FL0.1",
+  "reports/research/dm_news_word_bank.md (branch popsign-vocab-workstream): the news word bank's design",
+  "reports/dm_news_bank_build.md: S1 extraction, S2b Tier B spotting, S2c validation, S3 gate and bank build (nothing built or read yet)"
+ ],
+ "vocabulary": {
+  "mix_key": "acquisition/2026-10-17-v1/youtube-asl-v1/round10-mixed-v1/manifest.json",
+  "mix_sha256": "ccfd10b8961e95523ac7938c84261c89f22c8ae786af961908fbeba21fa5647a",
+  "corpora": [
+   "asllvd-text-v1",
+   "rit-text-r6",
+   "wlasl-text-r6",
+   "semlex-text-v1"
+  ],
+  "extension": null
+ },
+ "stage2_model_sha256": "42389ca48d48ac9923843557d66cd3e98c0faf0d5df54a3d5752ddb41f4e6f21",
+ "duration_model": {
+  "intercept": -0.083,
+  "slope": 0.3691,
+  "records": 18289
+ },
+ "words": {
+  "generator_checkpoint_key": "training-runs/tokens-rvq-d0b-prior-r14b-w14b/checkpoints/step-00030000.pt",
+  "generator_checkpoint_sha256": "0a689471fc6ea90277ba29fd96650119e404da6ccc63907978b9e3edaa71e563",
+  "generator_mix_sha256": "710a3941dce4abf099a336705203a719f441c8cac5847b0e59ed7679d515eb7d",
+  "guidance": 1.5,
+  "part_temperature": {
+   "body": 1.1,
+   "left_hand": 1.1,
+   "right_hand": 1.1,
+   "face": 1.0
+  },
+  "decoder_gains": true,
+  "decoder_gains_key": "training-runs/tokens-rvq-d0b-r3d-d2/decoder-gains-step-00005000.json",
+  "decoder_gains_sha256": "1437b965490ba5dd41b61e3411fb807615cc2431c9a775c8d88d51899c895f45",
+  "samples": 16,
+  "best_of": 16,
+  "scorer": "sign-recognizer-v3d",
+  "scorer_run_sha256": "3b50a8168e9365984a1f5eb42dd1525466e700bae4036c9bb485a23704cd7ba0",
+  "scorer_labels_sha256": "4a8be70f2e91d76c7bf67f3a72019a54f2c9c285bd801b5a44783ac6b18e88ac",
+  "scorer_checkpoint_key": "training-runs/sign-recognizer-v3d/checkpoints/step-00012000.pt",
+  "scorer_checkpoint_sha256": "0c6c10e232037e869f3983ed6df16df44b3e0a092cbfa34d40ca744cbf00a4e2",
+  "caches": [
+   {
+    "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/phase-a/cache-w14b-r10/index.json",
+    "sha256": "d316d544b3a76099e6b5960a8c521ec57aa232f583379b09043b8ec17fc9756a"
+   },
+   {
+    "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/phase-b/cache-w14b-gains-val1000-n16/index.json",
+    "sha256": "fecec2d0e97988b02f4267b7cf795b80ec61e6383b336d903398479f8269fd6a"
+   }
+  ]
+ },
+ "composition": {
+  "variant": "core_crossfade",
+  "timing": "sign-fitted",
+  "length": "predicted",
+  "core_margin": 0.1,
+  "core_squeeze_cap": null
+ },
+ "draw_consensus": null,
+ "avatar": {
+  "resolution": 768,
+  "render_settings_sha256": "f66db03efc05697b46f2ce0634ac1c73bdd41d994fa7f1b35770d6496d6b38b3",
+  "blender_version": "Blender 5.3.0 | build hash: 02f0899d78e3",
+  "code_digest": "5ea19db370026a160479e92528543e839eb7f0bc209c30fe402c85fc5cb6ce64"
+ },
+ "finger_filter": {
+  "hz": 5.0,
+  "order": 4,
+  "verdict": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w2b-fingers/verdict.json",
+   "sha256": "7309f0d4bb8f845bf94aff04a84068302dd604d1362c1ecb763ff574d219e2cd",
+   "kind": "w2b-finger-read-verdict",
+   "declared_rule_sha256": "f83f419c983b890387b96bb34861aa05b43da82bbfc6f5d040f506bce4f637a5",
+   "adopted": "E",
+   "base_arm": "official"
+  }
+ },
+ "vocabulary_gate": {
+  "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/vocab-gate/gate.json",
+  "sha256": "cbbde6092a8b73ca2d135acd61cecb274f06f1bcc75b9959962ec7e351c0790d",
+  "kind": "vocab-gate",
+  "admitted_sha256": "7eaba69bd6c726f98db60a147979cb9cc2bcdd11da0476a2f5e3ed55ce1727e1",
+  "options": {
+   "contractions": true,
+   "digits": true,
+   "gated_words": true,
+   "spelling": false
+  }
+ },
+ "meaning_guard": {
+  "on": true,
+  "version": "meaning-trace-v1",
+  "module": "signtranslator/planning/meaning_trace.py",
+  "merged": "6dd8e6fda0cb5e5e605b19be31e4fde6bf69bc52"
+ },
+ "timed_vocabulary": {
+  "rule": "timed_vocabulary.timed_frames",
+  "module": "signtranslator/generation/timed_vocabulary.py",
+  "empty_density": 1.2824,
+  "read_plan": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/timed-vocab-read/inputs/plan.json",
+   "sha256": "8073cf22f8749eeb5363ad11de4efa3efc13b220ad49c4e85752767c31c64668"
+  }
+ },
+ "timing_floor_cap": {
+  "rule": "timing_floor_cap.star_frames",
+  "module": "signtranslator/generation/timing_floor_cap.py",
+  "constants": {
+   "cap_ratio": 1.75,
+   "floor_fraction": 0.365,
+   "single_fraction": 1.0,
+   "core_margin": 0.1
+  },
+  "base_candidate": {
+   "name": "rc0-candidate-v2",
+   "sha256": "b142e5a446517d6e0359f2c2374f421d9546fa55536e18137cfe7c1c3b5d3772"
+  },
+  "read_plan": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/timing-floor-cap-read/inputs/plan.json",
+   "sha256": "e7ee4358a3b02f134b9515808280158c327e82b11008614b85ad26f13edf71eb"
+  },
+  "verdict": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/timing-floor-cap-read/verdict.json",
+   "sha256": "2a86ab5669fe62e800573e7e5f936937a478f7bc496bfe5403c338b05a80ecfe",
+   "kind": "timing-floor-cap-read-verdict",
+   "declared_rule_sha256": "fcf1b18b2676d41db23f03d919ed7fe78fdc03d189b0c3d2130924cbd19b7b6a",
+   "decision": [
+    "B+F+Vt*",
+    "B+F+Vt"
+   ]
+  }
+ },
+ "meaning_pack": {
+  "rule": "meaning_pack.pack_selection",
+  "module": "signtranslator/generation/meaning_pack.py",
+  "form": "R+P",
+  "components": [
+   "modality"
+  ],
+  "off": [
+   "clock",
+   "names"
+  ],
+  "base_timing": "tstar",
+  "fix_targets": {
+   "gate_v2": {
+    "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/vocab-gate-v2/gate.json",
+    "sha256": "d607ff8d572000b40988e6ac3bd65d4ebd25b771a66e6ec9201f7718d4d3f35b",
+    "kind": "vocab-gate-v2"
+   },
+   "union_sha256": "1c28a9ea66f86b2bee47581884462bf0ceadd65555bee6ca0119ae182dbe26aa"
+  },
+  "base_candidate": {
+   "name": "rc0-candidate-v3",
+   "sha256": "63d65aed95212cd40a7a31328cd4f51d518fe2236a3056fb2c2afc9c9ed3caf8"
+  },
+  "read_plan": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/meaning-pack-read/inputs/plan.json",
+   "sha256": "e02173b3371efe02779804516ebb5f4d1530cf568bfc7f289993b9bbef8bf6ee"
+  },
+  "verdict": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/meaning-pack-read/verdict.json",
+   "sha256": "47a4347e0e225da94cdea6094e7b0da397f82574b9f4034ca6d532b0b8b6c1bf",
+   "kind": "meaning-pack-read-verdict",
+   "declared_rule_sha256": "2d75c63009ca7e2050cb8cffe70e0e8dee8d4af023face6f51b2b380dc759c0e",
+   "decision": [
+    "R+P",
+    "R"
+   ]
+  }
+ },
+ "switch": {
+  "verdict_key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/timed-vocab-read/verdict.json",
+  "kind": "timed-vocab-read-verdict",
+  "declared_rule_sha256": "404022ca9a13fba58bbb5d20feda4a64ca557af7bad91ec4d248e99b1d1679fc",
+  "base": "official",
+  "decision": [
+   "B+F+Vt",
+   "B"
+  ]
+ },
+ "lexical_miss": {
+  "rule": "lexical_miss.map_misses",
+  "module": "signtranslator/generation/lexical_miss.py",
+  "form": "R+P+L",
+  "targets": "any",
+  "base_timing": "tstar",
+  "concept_map": {
+   "file": "signtranslator/generation/concept_map_v2.json",
+   "sha256": "15e91012809eb3cb283424a09c89d414a66170a49ea1c1fccf858a5bf3bc823d",
+   "tag": "v2.1"
+  },
+  "irregular_sha256": "e2b4ebb873d4238a51f84e00d31983c09b7d8b8915c9c14f068383aefb3c90a8",
+  "base_candidate": {
+   "name": "rc0-candidate-v4",
+   "sha256": "26539f4c7313dd884a51cdfa1827fa1a6d3466a38b7894e5cc3f20df31346b6b"
+  },
+  "read_plan": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/inputs/plan.json",
+   "sha256": "8ef5c296982fbc7c428780181ee76c7e9d957595a506c4dac86dd41ec8632c98"
+  },
+  "verdict": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/verdict.json",
+   "kind": "lexical-miss-confirm-verdict",
+   "declared_rule_sha256": "02ea51edd0a466cc857e69e76bd3ffe4b44f446478e8fcac23b8eaae7b019d4c",
+   "decision": [
+    "R+P+L",
+    "R+P"
+   ]
+  },
+  "first_read": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-read/verdict.json",
+   "sha256": "ae79cc64573e9df9ad6f349d8d61b9eccfd0f1739c5077851795061dcae8f4ce",
+   "kind": "lexical-miss-read-verdict",
+   "declared_rule_sha256": "e8e5545a1a98b7b1a471ddde86af56c1a26b637dbb96de0deebd399a9fcb0527"
+  }
+ },
+ "wrist_freeze": {
+  "rule": "reports/wrist_freeze_rule.md",
+  "module": "signtranslator.generation.wrist_composition",
+  "engine": "scripts/wrist_comp/engine.py",
+  "variant": {
+   "freeze": {
+    "left": 0.1
+   }
+  },
+  "base_candidate": {
+   "name": "rc0-candidate-v5",
+   "sha256": "36b4009632ec1388dbc82d9d774515cdfb0f56caf0af589a21d5322e254578de"
+  },
+  "verdict": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/wrist-freeze-read/stage-b/verdict.json",
+   "kind": "wrist-freeze-read-stage-b-verdict",
+   "decision": [
+    "R+P+L+FL0.1",
+    "R+P+L"
+   ]
+  }
+ },
+ "dm_bank": {
+  "rule": "reports/dm_news_bank_build.md",
+  "module": "signtranslator/generation/dm_bank.py",
+  "composer": "scripts/rc_dm_bank.py",
+  "index": {
+   "key": "acquisition/2026-12-29-v1/dm-news-bank-v1/s3/index.json"
+  },
+  "base_candidate": {
+   "name": "rc0-candidate-v6",
+   "sha256": "bd657e748da84f332b4fe8f76517fd1703ab6a17fcfb60dbbda36f716a79840d"
+  },
+  "verdict": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/dm-bank-read/stage-b/verdict.json",
+   "kind": "dm-bank-read-stage-b-verdict",
+   "decision": [
+    "R+P+L+FL0.1+B",
+    "R+P+L+FL0.1"
+   ]
+  }
+ }
+}

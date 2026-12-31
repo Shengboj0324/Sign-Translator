@@ -307,3 +307,54 @@ def utc_now() -> str:
 __all__ = ["MANIFEST_KEY", "TRAIN_TSV", "SRT_TSV", "EXPECTED", "BANK_PREFIX", "PAD_SECONDS", "BANK_DEV_SALT", "BANK_DEV_SHARE",
            "ClipRow", "Source", "open_source", "srt_seconds", "pair_rows", "raw_window", "segment", "iso_week", "week_rank", "bank_dev_weeks", "weeks_sha256", "BANK_DEV_WEEKS_SHA256",
            "bank_split", "SPLITS", "assert_split", "derived_key", "guard_derived_key", "manifest_summary"]
+
+
+# ---- the bank's store: guarded reads, write-once writes under BANK_PREFIX only ------------------------------------------------------
+
+class BankStore:
+    """Reads: the filtered prefix through ``GuardedFetch`` (``fetch``), and the bank's own prefix (``guard_derived_key``); every other key
+    (a mirror, an evaluation set, another run's outputs) is refused. Writes: under ``BANK_PREFIX`` only, write-once (identical bytes
+    accepted, other bytes refused)."""
+
+    def __init__(self, store, extra_reads: tuple = ()) -> None:
+        self._s = store
+        self.fetch = D.GuardedFetch(store.get)
+        self.extra_reads = frozenset(extra_reads)       # exact keys outside both prefixes a stage may read (e.g. ASLLRP inputs)
+
+    def get(self, key: str) -> bytes:
+        k = D.normalise_key(key)
+        if k.lower().startswith(D.FILTERED_PREFIX.lower()):
+            return self.fetch(key)
+        if k.startswith(BANK_PREFIX + "/"):
+            guard_derived_key(k)
+            return self._s.get(k)
+        if k in self.extra_reads:
+            D.guard_key(k)
+            return self._s.get(k)
+        raise PermissionError(f"{key}: not readable by a bank stage")
+
+    def exists(self, key: str) -> bool:
+        k = D.normalise_key(key)
+        if k.startswith(BANK_PREFIX + "/"):
+            guard_derived_key(k)
+            return self._s.exists(k)
+        if k.lower().startswith(D.FILTERED_PREFIX.lower()) or k in self.extra_reads:
+            D.guard_key(k)
+            return self._s.exists(k)
+        raise PermissionError(f"{key}: not readable by a bank stage")
+
+    def list(self, prefix: str) -> list:
+        k = D.normalise_key(prefix)
+        if not k.startswith(BANK_PREFIX + "/"):
+            raise PermissionError(f"{prefix}: a bank stage lists its own prefix only")
+        return self._s.list(k)
+
+    def put(self, key: str, payload: bytes) -> str:
+        k = guard_derived_key(key)
+        digest = hashlib.sha256(payload).hexdigest()
+        if self._s.exists(k):
+            if hashlib.sha256(self._s.get(k)).hexdigest() != digest:
+                raise PermissionError(f"{k}: already stored with other bytes (write-once)")
+            return digest
+        self._s.put(k, payload)
+        return digest

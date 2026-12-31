@@ -1,0 +1,164 @@
+"""Candidate v7 (opt-in, DRAFT): RC0 candidate v6 plus B, the DailyMoth news word bank fill (``reports/dm_news_bank_build.md``). Used by
+``scripts/rc_translate.py`` only when the configuration holds ``dm_bank`` (``configs/rc0/candidate_v7_dm.json``, alias
+``rc0-candidate-v7-dm``); ``rc0`` and every other configuration never import this module.
+
+**Words.** Candidate v6's plan (R+P+L, exactly as ``rc_translate.plan_text`` and ``lmiss_form`` give it), then the news bank fill:
+``popsign_vocab.fill_popsign(rows, text, index["table"], via="dm-bank", prefix="dm:")``, which acts only on tokens v6 leaves unmatched,
+after L, under L's guards (names, modal spans, fixed phrases, ambiguous forms), and never unsigns a token. A filled row's entry is
+``dm:<lemma>``, an exemplar of the bank (``dm_bank.bank_entry``: the word-cache state format, ``state_key``/``state_sha256``, the clip's
+seconds and its core fraction).
+
+**Timing and composition.** The bank's entries join the read views (``rc_translate.read_views``) as admitted entries do: their seconds
+in the vocabulary, their core fractions in ``fractions.entries`` (so the sign-fitted core is the spotted span plus the core margin). The
+frames are T*'s rule (``meaning_pack_read.form_frames`` at ``tstar``) on the filled words, checked first to give candidate v6's own frames on
+v6's words. The state is ``meaning_pack_read.compose_at``'s, then FL0.1 by the wrist freeze read's engine (``engine.compose_variant``),
+exactly as candidate v6 composes; the finger filter follows in ``translate``. A sentence the fill does not change is candidate v6's,
+bit for bit (the record says so).
+
+**Draws.** Draw k uses the entry's k-th ranked exemplar (``dm_bank.draw_instance``; draw 0 the medoid). This entry point composes draw 0.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+for p in (str(ROOT), str(ROOT / "scripts")):
+    if p not in sys.path:
+        sys.path.append(p)
+
+from signtranslator.data import dailymoth as D  # noqa: E402
+from signtranslator.generation import dm_bank as B  # noqa: E402
+
+
+from signtranslator.data.dm_bank_source import BANK_PREFIX  # noqa: E402
+
+
+def load_index(raw: bytes, sha256: str | None) -> dict:
+    """The bank index, refused unless its bytes are the pinned ones and every entry is a valid bank entry."""
+    if not sha256 or hashlib.sha256(raw).hexdigest() != sha256:
+        raise SystemExit("the news bank index is not the pinned one (DM_INDEX_SHA256, or --dm-bank-sha256 for an unswitched run)")
+    index = json.loads(raw)
+    if index.get("kind") != "dm-news-bank-index" or index.get("bank_version") != B.BANK_VERSION or index.get("prefix") != B.PREFIX:
+        raise SystemExit("not a news bank index")
+    for e in index["entries"].values():
+        B.validate_entry(e)
+    if any(not v or k != k.lower() for k, v in index["table"].items()):
+        raise SystemExit("the bank's fill table is malformed")
+    if set(index["table"].values()) - {e["lemma"] for e in index["entries"].values()}:
+        raise SystemExit("the bank's fill table names a lemma without an entry")
+    return index
+
+
+def views(bundle: dict, index: dict, draw: int = 0) -> tuple[dict, dict]:
+    """(b, res): ``rc_translate.read_views`` with the bank's entries (draw ``draw``'s exemplar) as admitted entries: seconds in the
+    vocabulary, core fractions in ``fractions.entries``. A bank entry that collides with an existing entry is refused."""
+    import rc_translate as rc
+    b, res = rc.read_views(bundle)
+    dm = {e: B.draw_instance(x, draw) for e, x in index["entries"].items()}
+    clash = set(dm) & (set(res["vocab"]) | set(b["fractions"]["entries"]))
+    if clash:
+        raise SystemExit(f"bank entries collide with the vocabulary: {sorted(clash)[:3]}")
+    res = dict(res, vocab=dict(res["vocab"], **{e: float(x["seconds"]) for e, x in dm.items()}))
+    b = dict(b, fractions=dict(b["fractions"], entries=dict(b["fractions"]["entries"], **{e: tuple(x["fraction"]) for e, x in dm.items()})))
+    return b, res
+
+
+def dm_form(bundle: dict, text: str, plan: dict, lm: dict, index: dict, draw: int = 0) -> dict:
+    """Candidate v7's words and frames for one sentence (module docstring). ``plan``/``lm``: candidate v6's (``plan_text``,
+    ``lmiss_form``)."""
+    import meaning_pack_read as MPR
+    import round15_stage2 as r2
+    from signtranslator.generation import compositional_grammar as cg
+    from signtranslator.generation import popsign_vocab as PV
+    from signtranslator.generation import vocabulary_expansion as VE
+    rows = PV.fill_popsign(plan["selection"], text, index["table"], via=B.VIA, prefix=B.PREFIX)
+    filled = [r for r in rows if r.get("via") == B.VIA]
+    words, groups = VE.words_and_groups(rows)
+    base = dict(rule="popsign_vocab.fill_popsign (via dm-bank)", changed=bool(filled), words=list(words), base_words=list(lm["words"]),
+                base_frames=lm["frames"], filled=[{k: r[k] for k in ("tokens", "entry", "kind", "source", "form", "gloss")} for r in filled])
+    if not filled:
+        if list(words) != list(lm["words"]):
+            raise SystemExit("the bank fill changed the words without filling a row")
+        return dict(base, frames=lm["frames"])
+    if any(g is not None for g in groups):
+        raise SystemExit("a spelled word in candidate v7: fingerspelling is off")
+    old = [r.get("entry") for r in plan["selection"]]
+    new = [r.get("entry") for r in rows]
+    if any(o is not None and o != n for o, n in zip(old, new)) or len(old) != len(new):
+        raise SystemExit("the bank fill unsigned or changed a planned sign: refused")
+    b, res = views(bundle, index, draw)
+    gr = float(cg.gap_ratio(b["model"]["timing"]))
+    official = MPR.timing_record(text, res, b, "tstar")["official"]
+    if official["frames"] != lm["official_frames"]:
+        raise SystemExit("the official frames under the bank's views are not candidate v6's")
+
+    def frames_of(ws):
+        weights = [float(x) for x in r2.plan_words(list(ws), b["plan_model"], res["vocab"])["weights"]]
+        cores = MPR.sign_cores(ws, b, res)
+        return MPR.form_frames(official, ws, [None] * len(ws), weights, gr, cores, timing="tstar"), weights, cores
+    v6, _, _ = frames_of(lm["words"])
+    if v6["frames"] != lm["frames"]:
+        raise SystemExit("T*'s rule under the bank's views does not give candidate v6's frames on v6's words: refused")
+    fr, weights, cores = frames_of(words)
+    return dict(base, frames=fr["frames"], vt_frames=fr["vt_frames"], weights=weights, sign_cores=cores, added_frames=fr["frames"] - lm["frames"],
+                floor_needs=MPR.floor_list(cores, [None] * len(words)))
+
+
+def exemplar_states(index: dict, entries, load_state, draw: int = 0) -> tuple[dict, dict]:
+    """({entry: state}, {entry: word row}) of the bank entries a sentence uses: draw ``draw``'s exemplar, by key and SHA-256."""
+    states, rows = {}, {}
+    for e in sorted(set(entries)):
+        x = B.draw_instance(index["entries"][e], draw)
+        D.guard_key(x["state_key"])                         # never a DailyMoth mirror key
+        if not x["state_key"].startswith(BANK_PREFIX + "/"):
+            raise SystemExit(f"{e}: its exemplar is not under the bank's prefix")
+        states[e] = load_state(x["state_key"], x["state_sha256"])
+        rows[e] = dict(source="dm-bank", cache=f"{B.BANK_VERSION} draw {draw}", state_key=x["state_key"], state_sha256=x["state_sha256"],
+                       seed=None, index=int(draw) % len(index["entries"][e]["instances"]), score=None, scorer=None, label=None)
+    return states, rows
+
+
+def compose(bundle: dict, config: dict, states: dict, form: dict, index: dict, *, sample_id: str, draw: int = 0):
+    """(state before the finger filter, frame plan, segments, record) of candidate v7: ``compose_at`` at the form's frames, checked equal to
+    the engine's base, then FL0.1 by ``engine.compose_variant``."""
+    from functools import partial
+    import meaning_pack_read as MPR
+    import rc_translate as rc
+    import round15_stage2 as r2
+    from round20_lib import cached_material
+    from signtranslator.generation import wrist_composition as WC
+    from signtranslator.generation.compositional import CORE_RULE
+    sys.path.insert(0, str(ROOT / "scripts" / "wrist_comp"))
+    import engine as ENG
+    b, res = views(bundle, index, draw)
+    words, frames = form["words"], form["frames"]
+    margin = float(config["composition"]["core_margin"])
+    variant = config["wrist_freeze"]["variant"]
+    if variant != rc.WF_VARIANT:
+        raise SystemExit(f"wrist_freeze.variant {variant}: FL0.1 is {rc.WF_VARIANT}")
+    base, fp = MPR.compose_at(b, res, states, words, [None] * len(words), frames, margin=margin, sample_id=sample_id)
+    eng_base, _ = ENG.compose_variant(b, res, states, words, [None] * len(words), frames, None, margin=margin, sample_id=sample_id)
+    if WC.state_digest(eng_base) != WC.state_digest(base):
+        raise SystemExit("the wrist freeze engine's base is not compose_at's on the bank's words: refused")
+    frozen, rec = ENG.compose_variant(b, res, states, words, [None] * len(words), frames, variant, margin=margin, sample_id=sample_id)
+    if rec["frames"] != frames or rec["cores"] != fp["cores"] or len(frozen.timestamps) != frames:
+        raise SystemExit("FL0.1's plan is not the bank form's: refused")
+    planned = r2.plan_words(list(words), b["plan_model"], res["vocab"])
+    job = dict(mode="core_crossfade", words=list(words), generate=planned["generate"], targets=planned["targets"],
+               weights=planned["weights"], block="matched")
+    material = cached_material(job, states, cores=partial(r2.sign_core, fractions=b["fractions"], margin=margin, tighten=False),
+                               rule=dict(CORE_RULE, margin=margin))
+    again, full = r2.render_form(material, job, frames / B.FPS, b["model"], timing="sign-fitted", total_fit="pad", sample_id=sample_id)
+    if WC.state_digest(again) != WC.state_digest(base):
+        raise SystemExit("the bank form's plan does not reproduce compose_at's state: refused")
+    frame_plan = dict(frames=frames, cores=[int(x) for x in full["cores"]], gaps=[int(x) for x in full["gaps"]], fit=full["fit"],
+                      weights=planned["weights"], weight_sources=planned["weight_sources"])
+    return frozen, frame_plan, material["segments"], dict(variant=variant, frozen_frames=int(rec.get("frozen_frames") or 0),
+                                                         base_state_sha256=WC.state_digest(base), state_sha256=WC.state_digest(frozen),
+                                                         checked_against="meaning_pack_read.compose_at and engine.compose_variant")
+
+
+__all__ = ["load_index", "views", "dm_form", "exemplar_states", "compose"]
