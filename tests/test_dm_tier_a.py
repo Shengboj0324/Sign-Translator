@@ -298,3 +298,16 @@ def test_launcher_standards():
     assert "^[0-9a-f]{40}$" in text and "WORKERS" in text and "--smoke" in text and "ok=1" in text and "exit 1" in text
     assert "nproc" not in text.split("W=")[1].split("\n")[0]
     assert D.FILTERED_PREFIX not in text
+
+
+def test_background_margins_equal_the_definition():
+    rng = np.random.default_rng(3)
+    spans = T.window_spans(40)
+    score = rng.normal(size=len(spans))
+    dis = wb.disjoint_matrix(spans)
+    want = np.array([score[i] - np.median(score[dis[i]]) if dis[i].any() else -np.inf for i in range(len(score))])
+    assert np.allclose(T.background_margins(spans, score), want)
+    cache = {}
+    compact = compact_for(spans, {1: score})
+    a = T.label_reads(compact, spans, "VOTE", {"VOTE": 1}, cache)
+    assert T.label_reads(compact, spans, "VOTE", {"VOTE": 1}, cache) is a and np.allclose(a[2], want)

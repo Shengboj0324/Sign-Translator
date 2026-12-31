@@ -96,13 +96,16 @@ def background_margins(spans: np.ndarray, score: np.ndarray) -> np.ndarray:
     """(W,) each window's score minus the median score of the same label over windows whose cores are disjoint from its core;
     -inf when no window is disjoint (no background: abstain). Two equal, separated peaks both keep a high margin."""
     spans, score = np.asarray(spans), np.asarray(score, dtype=np.float64)
+    if not len(score):
+        return np.zeros(0)
     dis = wb.disjoint_matrix(spans)
-    out = np.full(len(score), -np.inf)
-    for i in range(len(score)):
-        bg = score[dis[i]]
-        if len(bg):
-            out[i] = score[i] - float(np.median(bg))
-    return out
+    has = dis.any(axis=1)
+    with np.errstate(all="ignore"):
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            med = np.nanmedian(np.where(dis, score[None, :], np.nan), axis=1)
+    return np.where(has, score - np.where(has, med, 0.), -np.inf)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -121,9 +124,20 @@ class Spot:
 
 
 def candidates(word: str, label: str, spans: np.ndarray, score: np.ndarray, margin: np.ndarray, gate: wb.Gate,
-               keep: int = wb.KEEP) -> list[wb.Candidate]:
-    """``word_bank.word_candidates`` with the background location margin (fix 3)."""
-    return wb.word_candidates(word, label, spans, score, margin, gate, loc=background_margins(spans, score), keep=keep)
+               keep: int = wb.KEEP, loc: np.ndarray | None = None) -> list[wb.Candidate]:
+    """``word_bank.word_candidates`` with the background location margin (fix 3; ``loc``: its precomputed value)."""
+    return wb.word_candidates(word, label, spans, score, margin, gate, loc=background_margins(spans, score) if loc is None else loc, keep=keep)
+
+
+def label_reads(compact: Mapping, spans: np.ndarray, label: str, label_index: Mapping[str, int], cache: dict | None = None) -> tuple:
+    """(score, margin, background loc) of one label over a clip's windows; gate-independent, so cached per clip when ``cache`` is given."""
+    if cache is not None and label in cache:
+        return cache[label]
+    score, margin = wb.label_reads(compact, label_index[label])
+    out = (score, margin, background_margins(spans, score))
+    if cache is not None:
+        cache[label] = out
+    return out
 
 
 def repeats(chosen: Sequence[wb.Candidate], pool: Sequence[wb.Candidate], max_repeats: int = MAX_REPEATS) -> list[tuple[wb.Candidate, int]]:
@@ -175,13 +189,13 @@ def crop_to_core(lo: int, hi: int, core: int) -> tuple[int, int]:
 
 def segment(compact: Mapping, spans: np.ndarray, cands: Sequence[tuple[str, str]], label_index: Mapping[str, int], gate: wb.Gate, *,
             durations: Mapping | None = None, keep: int = wb.KEEP, exact_words: int = wb.EXACT_WORDS,
-            max_repeats: int = MAX_REPEATS) -> dict:
+            max_repeats: int = MAX_REPEATS, cache: dict | None = None) -> dict:
     """One clip: the gate's candidates of every word (fixes 2-3), word bank v1's exact one-span-per-word assignment, the repeats (fix 3),
     every span cropped to its label's core (fix 4). Returns {spots: [Spot] in time order, method, words_gated}."""
     pool, gated = [], 0
     for word, label in cands:
-        score, margin = wb.label_reads(compact, label_index[label])
-        cs = candidates(word, label, spans, score, margin, gate, keep=keep)
+        score, margin, loc = label_reads(compact, spans, label, label_index, cache)
+        cs = candidates(word, label, spans, score, margin, gate, keep=keep, loc=loc)
         gated += bool(cs)
         pool += cs
     chosen, method = wb.assign(pool, exact_words=exact_words)
@@ -327,5 +341,5 @@ def summarise(rows: Sequence[Mapping]) -> dict:
 
 
 __all__ = ["FPS", "GRID", "SHORT_FRAMES", "MAX_REPEATS", "MIN_CORE_FRAMES", "TABLES", "DRIFT", "STATES", "window_spans", "best_iou",
-           "background_margins", "Spot", "candidates", "repeats", "core_frames_of", "crop_to_core", "segment", "tier_a_record", "field",
+           "background_margins", "Spot", "candidates", "label_reads", "repeats", "core_frames_of", "crop_to_core", "segment", "tier_a_record", "field",
            "parse_table", "truth_join", "score_emissions", "summarise"]

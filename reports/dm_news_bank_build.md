@@ -107,6 +107,30 @@ bank's reach: it covers about 10% of the new words. Proposal:
 3. Expect the reach to fall well short of the design's +10 points if Tier B stops; the honest upper bound is then the 136 labelled new
    words.
 
+## 3b. Tier A and the Tier B rule (2026-12-31, after the coordinator's decision)
+
+**Tier A** (`signtranslator/generation/dm_tier_a.py`, `scripts/dm_tier_a.py`, `runpod/fleet/dm_tier_a_launch.sh`): word bank v1 (merged,
+b92b260) with the audit's four defects fixed:
+1. truth from **both** ASLLRP tables joined by (collection, utterance), each at its rate (29.97 / 59.94 fps), explicit states; on the real
+   inputs 2,067 train/val utterances are annotated (1,788 ASLLRP + 279 RIT, 1 RIT malformed), Ben's 4,389 CSV rows skipped at parse time;
+2. 3- and 4-frame cores at stride 1 (a 3-native-frame sign now reaches IoU >= 0.6 at every phase; v1's grid < 0.5);
+3. location margin against the label's median background (two equal peaks both pass; no disjoint window abstains) and up to 2 repeats
+   per placed word, joined into the bank's assignment after the one-span-per-word solve;
+4. every span cropped to its label's in-context median core (ASLLRP durations), the v3d window kept beside it.
+The gate is chosen on a session-grouped dev half by word bank v1's declared rule unchanged and voided by its floors on the report half.
+Candidates: caption lemmas with an **exact** v3d label. The 99 bankable lemmas with only numbered variant labels (ARREST1/2, BAT1/2, ...)
+are excluded: the gloss source has an ASL-LEX code per variant but no sense, and some numbers are other senses. A CPU dry run on 50 real
+ASLLRP utterances exercised the full validation path (reads 0.4 s per utterance on the Mac CPU). Two phases on one L40S: `validate`, then
+(with its SHA pinned) `run` (smoke 64 items, then bank-train, then merge); about 0.5-1 h, ~$1.
+
+**Tier B rule** (`reports/dm_bank_tierb_rule.md`, the re-reviewer's version; declaration line left to the coordinator): bank-dev only;
+100 size-matched nulls per band split into fit half A (bounds) and evaluation half B (null pass rate); real words without a v3d label
+through the full gate; keep Tier B only if R >= 30, E0/R <= 0.2 (E0 = sum of N_b x one-sided 95% Clopper-Pearson upper bound of the
+half-B pass rate), at most half the passing prototypes at the 0.3 s floor and their median held-out AUC >= 0.85. Spotting refuses to run
+before the declaration, and bank-train refuses without a stored verdict that keeps Tier B. Spotter changes folded in: >= 6 positives,
+bands 6-9/10-14/15-19/20-29/30-39/40, best windows grown while their margin stays >= 90% of the best (a planted 24-frame sign is found
+at 25 frames, median IoU 0.96; v2 cut it to 10-12).
+
 ## 4. Tests
 
 `tests/test_dm_bank.py` (68 tests). Before the review: the guarded source, clip-SRT pairing, the bank-dev split and its pin, DTW, the

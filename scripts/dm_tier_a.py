@@ -173,7 +173,7 @@ def asllrp_inputs(store, labels) -> tuple[list[dict], dict]:
 
 def read_clip(u: dict, which: str, gate: wb.Gate, label_index: dict, dur: dict) -> dict:
     cands = u[which]
-    res = T.segment(u["compact"], u["spans"], cands, label_index, gate, durations=dur)
+    res = T.segment(u["compact"], u["spans"], cands, label_index, gate, durations=dur, cache=u.setdefault("_reads", {}))
     emitted = [(s.label, s.lo / T.FPS, (s.hi + 1) / T.FPS) for s in res["spots"]]
     return T.score_emissions(emitted, u["truth"], [lb for _, lb in cands])
 
