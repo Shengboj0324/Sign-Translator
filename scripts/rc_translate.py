@@ -3134,10 +3134,9 @@ def write_face_baseline(rec: dict, medians: dict, out_state: Path, config: dict,
     rec["face_baseline_file"] = dict(path=str(baseline_path(out_state)), sha256=hashlib.sha256(payload).hexdigest(),
                                      medians=medians)
     if args.out:
-        v7 = rec["avatar_check"].get("entry") == V7_ENTRY
+        v7 = dict(options=v7_render_options()) if rec["avatar_check"].get("entry") == V7_ENTRY else {}
         rec["avatar_check"]["render_settings_sha256"] = full_render_settings_sha256(
-            config["avatar"]["resolution"], Path(args.blender), rec["face_baseline_file"]["sha256"],
-            options=v7_render_options() if v7 else None)
+            config["avatar"]["resolution"], Path(args.blender), rec["face_baseline_file"]["sha256"], **v7)
 
 
 def trace_path(args) -> Path:
@@ -3297,7 +3296,8 @@ def translate(args) -> dict:
         if path.exists():
             raise SystemExit(f"{path} exists: refusing to overwrite")
     if args.out:
-        rec["avatar_check"] = check_avatar(config, Path(args.blender), overlay=overlay)
+        rec["avatar_check"] = (check_avatar(config, Path(args.blender)) if overlay is None       # RC0's call, unchanged
+                               else check_avatar(config, Path(args.blender), overlay=overlay))
     seconds = {}
     if args.from_state:
         from evaluate_text_to_motion import at_rate
@@ -3432,10 +3432,10 @@ def translate(args) -> dict:
         t = time.time()
         render_dir = Path(args.render_dir) if args.render_dir else Path(args.out).with_suffix(".render")
         baseline = rec.get("face_baseline_file")
+        extra = dict(entry=overlay["avatar"]["entry"]) if overlay else {}         # RC0's call unchanged without the overlay
         verification = render(out_state, sha, render_dir, resolution=(overlay or config)["avatar"]["resolution"],
                               blender=Path(args.blender), nice=args.nice,
-                              face_baseline_file=Path(baseline["path"]) if baseline else None,
-                              entry=overlay["avatar"]["entry"] if overlay else "scripts/render_avatar.py")
+                              face_baseline_file=Path(baseline["path"]) if baseline else None, **extra)
         if verification["render_settings_sha256"] != rec["avatar_check"]["render_settings_sha256"]:
             raise SystemExit(f"the render ran with settings {verification['render_settings_sha256']}, not the "
                              f"{rec['avatar_check']['render_settings_sha256']} checked before it: the renderer changed (no video copied)")
