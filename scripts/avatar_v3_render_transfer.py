@@ -48,12 +48,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 SEED = 20261231
-#: ONE Blender process at a time (2027-01-01): with two or more rendering at once, byte-identical bundles gave
-#: different videos (GPU contention suspected) and 2.6% of letter crops flipped between runs; one at a time renders
-#: identical frames (the determinism check in reports/avatar_v3_thumb.md). Workers may prepare motion and extract
-#: landmarks in parallel, but every render (skinning, Blender, encoding) holds RENDER_LOCK (an exclusive file lock,
-#: machine-wide for this harness), so at most one Blender process of this harness runs at any time.
-MAX_WORKERS = 2
+#: Renders must be reproducible (2027-01-01, reports/avatar_v3_thumb.md): with several Blender processes at once,
+#: byte-identical bundles gave different videos and 2.6% of letter crops flipped between runs; with one Blender at a
+#: time but MediaPipe extraction running beside it, 93 of 98 frames still differed. So the whole render + extraction
+#: of a clip holds RENDER_LOCK (an exclusive file lock shared by every run of this harness on the machine) and the
+#: harness runs one worker: nothing of it touches the GPU concurrently. Verified by rendering 5 clips twice.
+MAX_WORKERS = 1
 RENDER_LOCK = Path.home() / ".sign-translator-ops" / "avatar-render.lock"
 CAMERA_FILE = ROOT / "reports" / "avatar_v3_selfie_camera.json"
 #: v3 arms and their hand fit (signtranslator.avatar_v3.hand_fit)
@@ -484,16 +484,16 @@ def _job(job: dict) -> dict:
         motion, _ = av.motion(job["state"])
         import fcntl
         with open(RENDER_LOCK, "a") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)              # one Blender at a time (MAX_WORKERS note)
+            fcntl.flock(lock, fcntl.LOCK_EX)              # nothing else of this harness on the GPU (MAX_WORKERS note)
             try:
                 rendered = av.render(motion, job["camera"], out, Path(job["blender"]), job["times"])
+                T.extract([out / "render.mp4"], out / "hol", workers=1)
             finally:
                 fcntl.flock(lock, fcntl.LOCK_UN)
         if not (out / ORACLE_FILES["mesh"]).exists():       # today's renderer writes only the bone02 oracle
             g = arm_globals(job["arm"], av, motion)
             write_oracle(out / ORACLE_FILES["mesh"], lambda side: arm_oracle_points(job["arm"], av, g, side, "mesh"),
                          job["camera"], job["times"])
-        T.extract([out / "render.mp4"], out / "hol", workers=1)
         if arm_code(job["arm"]) != job["code"]:          # the code changed while this render ran: refuse it
             raise RuntimeError("the code, scene or exports changed during this render")
         rig_id = None
@@ -703,7 +703,7 @@ def main(argv=None) -> int:
         c = sub.add_parser(name)
         c.add_argument("--split-dir", required=True)
         c.add_argument("--work-dir", required=True)
-        c.add_argument("--workers", type=int, default=2)
+        c.add_argument("--workers", type=int, default=1)
         c.add_argument("--blender", default="/Applications/Blender.app/Contents/MacOS/Blender")
         c.add_argument("--out", required=True)
         if name in ("run", "oracles"):
