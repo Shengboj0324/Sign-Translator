@@ -139,3 +139,27 @@ Builder's report only: nothing here is adopted. Every handshape number below is 
     - the collision module's parity fill hollows part of the head on this open mesh (penetration numbers only;
       the correction uses front maps).
 - 11:34: development letter read relaunched from scratch (today, v3, v3d1; 120 renders).
+- 11:55: **per-joint retarget diagnosis** (`scripts/avatar_v3_hand_diag.py`, `reports/avatar_v3_hand_diag.json`;
+  DEVELOPMENT, the 40 clips of the letter read, 5,974 observed frames). No render and no reader: each rig's 21 hand
+  points against the source hand, in palm units (wrist → middle MCP), median distance. Fingertips use the oracle
+  definition (0.2 units along the last bone) in every arm.
+
+  | Group | today | v3 | v3 + d1 fit |
+  |---|---|---|---|
+  | Thumb base (pt 1) | 0.179 | 0.172 | 0.176 |
+  | Thumb MCP/IP | 0.194 | 0.272 | 0.146 |
+  | Thumb tip | 0.208 | 0.278 | **0.108** |
+  | Knuckles | 0.103 | 0.121 | 0.103 |
+  | PIP/DIP | 0.184 | 0.181 | 0.167 |
+  | Fingertips | 0.209 | 0.207 | 0.192 |
+  | Thumb-tip → fingertip relation error | 0.14–0.18 | 0.15 | 0.10–0.11 |
+
+  - **Proportions** (finger length over the source): today thumb 0.90 and fingers 0.76–0.82 (short, the known Y↔I
+    cause). v3: middle 1.03, ring 1.01; thumb 1.15, index 1.11, pinky 1.12. The tip definition inflates the last
+    segment.
+  - **Reading.** v3's direction copy places the thumb tip worse than today: its longer thumb amplifies the same
+    direction error. The d1 fit (thumb CMC/MCP/IP and the ring/little arch, placed from palm model v2's target) cuts
+    thumb-tip error by 61% and the thumb relations by about 30%.
+  - The thumb base (point 1) does not move in any arm. It is a fixed point of each rig's palm, and the fit rotates
+    bones rather than moving pivots. That is the remaining structural loss (S→A, E/M/O→N).
+  - These are rig-level numbers; whether they survive the mesh, render and reader is what the letter read measures.
