@@ -1,0 +1,383 @@
+{
+ "kind": "clean-retrain-stage2-plan-calc",
+ "note": "report only; decides nothing",
+ "seed": 0,
+ "exposure": {
+  "w14b_chain": {
+   "L11c": {
+    "steps": 20000,
+    "asllvd_clip_views": 94.9,
+    "word_share_of_draws": 0.852
+   },
+   "F12": {
+    "steps": 60000,
+    "asllvd_clip_views": 74.6,
+    "word_share_of_draws": 0.223
+   },
+   "W14b": {
+    "steps": 30000,
+    "asllvd_clip_views": 27.7,
+    "word_share_of_draws": 0.423
+   },
+   "total_asllvd_clip_views": 197.2
+  },
+  "clean_recipe": {
+   "L11c": {
+    "steps": 20000,
+    "asllvd_clip_views": 118.8,
+    "word_share_of_draws": 0.97
+   },
+   "F12": {
+    "steps": 60000,
+    "asllvd_clip_views": 226.1,
+    "word_share_of_draws": 0.615
+   },
+   "W14b": {
+    "steps": 30000,
+    "asllvd_clip_views": 113.1,
+    "word_share_of_draws": 0.615
+   },
+   "total_asllvd_clip_views": 458.0,
+   "total_without_W14b_leg": 344.9
+  },
+  "clean_epoch_matched": {
+   "L11c_steps": 20000,
+   "F12_steps": 21000,
+   "total_asllvd_clip_views": 197.9
+  },
+  "ratio_clean_recipe_to_w14b_chain": 2.32,
+  "ratio_clean_no_w14b_leg_to_w14b_chain": 1.75
+ },
+ "power": {
+  "ni_margin": -0.024,
+  "a5_draw_sd_500": 0.0245,
+  "rows": [
+   {
+    "captions": 800,
+    "draws": 8,
+    "true_delta": 0.0,
+    "draw_sd": 0.0194,
+    "p_pass": 0.849
+   },
+   {
+    "captions": 800,
+    "draws": 8,
+    "true_delta": -0.005,
+    "draw_sd": 0.0194,
+    "p_pass": 0.663
+   },
+   {
+    "captions": 800,
+    "draws": 8,
+    "true_delta": -0.01,
+    "draw_sd": 0.0194,
+    "p_pass": 0.425
+   },
+   {
+    "captions": 800,
+    "draws": 8,
+    "true_delta": -0.015,
+    "draw_sd": 0.0194,
+    "p_pass": 0.204
+   },
+   {
+    "captions": 800,
+    "draws": 8,
+    "true_delta": -0.02,
+    "draw_sd": 0.0194,
+    "p_pass": 0.071
+   },
+   {
+    "captions": 800,
+    "draws": 8,
+    "true_delta": -0.024,
+    "draw_sd": 0.0194,
+    "p_pass": 0.025
+   },
+   {
+    "captions": 800,
+    "draws": 12,
+    "true_delta": 0.0,
+    "draw_sd": 0.0194,
+    "p_pass": 0.976
+   },
+   {
+    "captions": 800,
+    "draws": 12,
+    "true_delta": -0.005,
+    "draw_sd": 0.0194,
+    "p_pass": 0.874
+   },
+   {
+    "captions": 800,
+    "draws": 12,
+    "true_delta": -0.01,
+    "draw_sd": 0.0194,
+    "p_pass": 0.625
+   },
+   {
+    "captions": 800,
+    "draws": 12,
+    "true_delta": -0.015,
+    "draw_sd": 0.0194,
+    "p_pass": 0.317
+   },
+   {
+    "captions": 800,
+    "draws": 12,
+    "true_delta": -0.02,
+    "draw_sd": 0.0194,
+    "p_pass": 0.094
+   },
+   {
+    "captions": 800,
+    "draws": 12,
+    "true_delta": -0.024,
+    "draw_sd": 0.0194,
+    "p_pass": 0.026
+   },
+   {
+    "captions": 800,
+    "draws": 16,
+    "true_delta": 0.0,
+    "draw_sd": 0.0194,
+    "p_pass": 0.996
+   },
+   {
+    "captions": 800,
+    "draws": 16,
+    "true_delta": -0.005,
+    "draw_sd": 0.0194,
+    "p_pass": 0.956
+   },
+   {
+    "captions": 800,
+    "draws": 16,
+    "true_delta": -0.01,
+    "draw_sd": 0.0194,
+    "p_pass": 0.768
+   },
+   {
+    "captions": 800,
+    "draws": 16,
+    "true_delta": -0.015,
+    "draw_sd": 0.0194,
+    "p_pass": 0.411
+   },
+   {
+    "captions": 800,
+    "draws": 16,
+    "true_delta": -0.02,
+    "draw_sd": 0.0194,
+    "p_pass": 0.121
+   },
+   {
+    "captions": 800,
+    "draws": 16,
+    "true_delta": -0.024,
+    "draw_sd": 0.0194,
+    "p_pass": 0.024
+   },
+   {
+    "captions": 1200,
+    "draws": 8,
+    "true_delta": 0.0,
+    "draw_sd": 0.0158,
+    "p_pass": 0.953
+   },
+   {
+    "captions": 1200,
+    "draws": 8,
+    "true_delta": -0.005,
+    "draw_sd": 0.0158,
+    "p_pass": 0.828
+   },
+   {
+    "captions": 1200,
+    "draws": 8,
+    "true_delta": -0.01,
+    "draw_sd": 0.0158,
+    "p_pass": 0.577
+   },
+   {
+    "captions": 1200,
+    "draws": 8,
+    "true_delta": -0.015,
+    "draw_sd": 0.0158,
+    "p_pass": 0.29
+   },
+   {
+    "captions": 1200,
+    "draws": 8,
+    "true_delta": -0.02,
+    "draw_sd": 0.0158,
+    "p_pass": 0.091
+   },
+   {
+    "captions": 1200,
+    "draws": 8,
+    "true_delta": -0.024,
+    "draw_sd": 0.0158,
+    "p_pass": 0.024
+   },
+   {
+    "captions": 1200,
+    "draws": 12,
+    "true_delta": 0.0,
+    "draw_sd": 0.0158,
+    "p_pass": 0.998
+   },
+   {
+    "captions": 1200,
+    "draws": 12,
+    "true_delta": -0.005,
+    "draw_sd": 0.0158,
+    "p_pass": 0.964
+   },
+   {
+    "captions": 1200,
+    "draws": 12,
+    "true_delta": -0.01,
+    "draw_sd": 0.0158,
+    "p_pass": 0.794
+   },
+   {
+    "captions": 1200,
+    "draws": 12,
+    "true_delta": -0.015,
+    "draw_sd": 0.0158,
+    "p_pass": 0.436
+   },
+   {
+    "captions": 1200,
+    "draws": 12,
+    "true_delta": -0.02,
+    "draw_sd": 0.0158,
+    "p_pass": 0.122
+   },
+   {
+    "captions": 1200,
+    "draws": 12,
+    "true_delta": -0.024,
+    "draw_sd": 0.0158,
+    "p_pass": 0.025
+   },
+   {
+    "captions": 1200,
+    "draws": 16,
+    "true_delta": 0.0,
+    "draw_sd": 0.0158,
+    "p_pass": 1.0
+   },
+   {
+    "captions": 1200,
+    "draws": 16,
+    "true_delta": -0.005,
+    "draw_sd": 0.0158,
+    "p_pass": 0.994
+   },
+   {
+    "captions": 1200,
+    "draws": 16,
+    "true_delta": -0.01,
+    "draw_sd": 0.0158,
+    "p_pass": 0.913
+   },
+   {
+    "captions": 1200,
+    "draws": 16,
+    "true_delta": -0.015,
+    "draw_sd": 0.0158,
+    "p_pass": 0.565
+   },
+   {
+    "captions": 1200,
+    "draws": 16,
+    "true_delta": -0.02,
+    "draw_sd": 0.0158,
+    "p_pass": 0.154
+   },
+   {
+    "captions": 1200,
+    "draws": 16,
+    "true_delta": -0.024,
+    "draw_sd": 0.0158,
+    "p_pass": 0.025
+   }
+  ],
+  "note": "t interval over draw means only; the two-way bootstrap is usually less binding (audit section 4.2)"
+ },
+ "forecast": {
+  "components": {
+   "tokenizer_Tc_prime": {
+    "low_mode_high": [
+     -0.014,
+     -0.0026,
+     0.009
+    ],
+    "source": "stage 1b P: T-c' - d2 round trip -0.0026, bootstrap [-0.0144, +0.0087] (reports/clean_retrain_stage1b.md 5.2)"
+   },
+   "prior_data_loss": {
+    "low_mode_high": [
+     -0.04,
+     -0.01,
+     0.01
+    ],
+    "source": "unmeasured (YouTube never ablated, audit section 3); scale from prior-vs-prior reads: A5 R16-W14b +0.015 [-0.011, +0.037] (plan 'Round 20 A5'), W14b-F12 +0.19 BLEU [-0.07, +0.48] (plan 'Round 15 amendment 5 result'); low end = about a0's whole margin over blank on D20 (+0.017) plus A5's interval width"
+   },
+   "selector_v3d_replaced": {
+    "low_mode_high": [
+     -0.048,
+     -0.024,
+     0.0
+    ],
+    "source": "v3d best-of-16 gain over one sample +0.048 [+0.026, +0.072] (plan 'Round 20 A4 complete'); a clean selector keeps 0-100% of it, mode half (the plan's -0.024 margin is that half)"
+   },
+   "vocabulary_no_recovery": {
+    "low_mode_high": [
+     -0.039,
+     -0.02,
+     0.0
+    ],
+    "source": "clean build loses 6.3-6.9 points of natural content tokens (reports/research/clean_retrain_plan.md 0.1); lever L's +8.5 points gave +0.0478 margin, +0.0306 own likelihood (docs/MODEL_CARD.md) -> 0.0036-0.0056 nats per point; the r10-vs-r14b oracle (plan 'Round 20 A1') gained nothing from doubled coverage -> 0"
+   },
+   "vocabulary_with_rungs_0_to_3": {
+    "low_mode_high": [
+     -0.02,
+     -0.005,
+     0.005
+    ],
+    "source": "rungs (0)-(3) add back +4.7 points (clean_retrain_plan.md 3.2), leaving about -1.6 to -2.2 points"
+   }
+  },
+  "scenarios": {
+   "stage2_read_generator_only (tokenizer + prior)": {
+    "p10": -0.0312,
+    "median": -0.0153,
+    "p90": -0.0013,
+    "p_above_ni_margin": 0.759,
+    "p_above_zero": 0.079
+   },
+   "clean_build_vs_rc0_v6, no vocabulary recovery": {
+    "p10": -0.0816,
+    "median": -0.0594,
+    "p90": -0.0377,
+    "p_above_ni_margin": 0.016,
+    "p_above_zero": 0.0
+   },
+   "clean_build_vs_rc0_v6, with rungs 0-3": {
+    "p10": -0.0671,
+    "median": -0.0463,
+    "p90": -0.0261,
+    "p_above_ni_margin": 0.077,
+    "p_above_zero": 0.001
+   }
+  },
+  "p_stage2_primary_passes_under_forecast": {
+   "800_captions_8_draws": 0.307,
+   "800_captions_12_draws": 0.395,
+   "800_captions_16_draws": 0.454
+  },
+  "assumptions": "independent components, additive on the margin; triangular spreads are judgement bounded by the cited reads, not fitted distributions"
+ }
+}
