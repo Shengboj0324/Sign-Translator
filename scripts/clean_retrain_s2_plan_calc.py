@@ -88,29 +88,52 @@ def exposure() -> dict:
     return out
 
 
-def power(rng: np.random.Generator, sims: int = 20_000) -> dict:
+# Variance models for a paired prior-against-prior v1 margin difference (no multi-draw prior-against-prior read exists).
+# A draw's mean difference = true delta + c + e_draw, with c ~ N(0, SIGMA_C^2 / N) fixed by the caption set (it does not
+# average out over draws) and e_draw ~ N(0, sd_draw^2). Sources: A5 (added words, 8 draws, 500 D20 sentences) has a
+# between-draw SD of 0.0245 (release_licence_audit.md 4.2); the one-draw R16-against-W14b read on D20 (500 sentences) has
+# a per-sentence bootstrap interval [-0.011, +0.037] (plan 'Round 20 A5 sentence read'), SE 0.0122, i.e. a per-caption SD
+# of about 0.27 for one draw, an upper bound on SIGMA_C. The independent reviewer's split of the same figures gives 0.19.
+VARIANCE_MODELS = {
+    "optimistic": {"sd_draw_500": A5_SD_500, "draw_sd_scales_with_captions": True, "sigma_c": 0.19},
+    "conservative": {"sd_draw_500": A5_SD_500, "draw_sd_scales_with_captions": False, "sigma_c": 0.27},
+}
+
+
+def _pass(rng, delta, n, k, model, sims):
+    """P(both the t interval over draws and the two-way normal bound exceed the margin), by simulation."""
     from scipy import stats  # noqa: PLC0415  (scipy is in the project venv)
+    m = VARIANCE_MODELS[model]
+    sd_draw = m["sd_draw_500"] * (math.sqrt(500 / n) if m["draw_sd_scales_with_captions"] else 1.0)
+    se_c = m["sigma_c"] / math.sqrt(n)
+    delta = np.broadcast_to(np.asarray(delta, dtype=float), (sims,))
+    c = rng.normal(0.0, se_c, size=sims)
+    x = rng.normal((delta + c)[:, None], sd_draw, size=(sims, k))
+    mean, s = x.mean(1), x.std(1, ddof=1)
+    lb_t = mean - stats.t.ppf(0.975, k - 1) * s / math.sqrt(k)
+    lb_two = mean - 1.959964 * np.sqrt(s ** 2 / k + se_c ** 2)
+    return float(((lb_t > NI_MARGIN) & (lb_two > NI_MARGIN)).mean())
+
+
+def power(rng: np.random.Generator, sims: int = 20_000) -> dict:
     rows = []
-    for n in (800, 1200):
-        sd = A5_SD_500 * math.sqrt(500 / n)
-        for k in (8, 12, 16):
-            t = stats.t.ppf(0.975, k - 1)
-            for delta in (0.0, -0.005, -0.010, -0.015, -0.020, -0.024):
-                x = rng.normal(delta, sd, size=(sims, k))
-                m = x.mean(1)
-                s = x.std(1, ddof=1)
-                lb = m - t * s / math.sqrt(k)
-                rows.append({"captions": n, "draws": k, "true_delta": delta, "draw_sd": round(sd, 4),
-                             "p_pass": round(float((lb > NI_MARGIN).mean()), 3)})
-    return {"ni_margin": NI_MARGIN, "a5_draw_sd_500": A5_SD_500, "rows": rows,
-            "note": "t interval over draw means only; the two-way bootstrap is usually less binding (audit section 4.2)"}
+    for model in VARIANCE_MODELS:
+        for n in (800, 1600, 2400):
+            for k in (8, 12, 16):
+                for delta in (0.0, -0.005, -0.010, -0.015, -0.020, -0.024):
+                    rows.append({"model": model, "captions": n, "draws": k, "true_delta": delta,
+                                 "p_pass": round(_pass(rng, delta, n, k, model, sims), 3)})
+    return {"ni_margin": NI_MARGIN, "variance_models": VARIANCE_MODELS, "rows": rows,
+            "note": "P(primary passes): t interval over draw means AND a two-way normal bound (draw + caption variance). "
+                    "Captions are assumed independent; clustering by video (<= 2 per video) is left to PT6."}
 
 
 # Component deltas of the v1 likelihood margin over blank at predicted timing, clean build minus RC0 v6 (nats).
 COMPONENTS = {
     "tokenizer_Tc_prime": {
-        "tri": (-0.014, -0.0026, 0.009),
-        "source": "stage 1b P: T-c' - d2 round trip -0.0026, bootstrap [-0.0144, +0.0087] (reports/clean_retrain_stage1b.md 5.2)",
+        "tri": (-0.030, -0.013, 0.009),
+        "source": "stage 1b P: T-c' - d2 round trip -0.0026 [-0.0144, +0.0087] overall, but -0.013 on c03, the 107 clips "
+                  "v1 never trained on (reports/clean_retrain_stage1b.md 5.2; stage 1 audit finding 1): mode -0.013",
     },
     "prior_data_loss": {
         "tri": (-0.040, -0.010, 0.010),
@@ -122,6 +145,11 @@ COMPONENTS = {
         "tri": (-0.048, -0.024, 0.0),
         "source": "v3d best-of-16 gain over one sample +0.048 [+0.026, +0.072] (plan 'Round 20 A4 complete'); a clean "
                   "selector keeps 0-100% of it, mode half (the plan's -0.024 margin is that half)",
+    },
+    "prior_x_selector_interaction": {
+        "tri": (-0.037, -0.010, 0.010),
+        "source": "R16 - W14b was +0.015 at one sample but -0.022 [-0.044, -0.001] at best-of-16 (plan 'Round 20 A5 "
+                  "sentence read', 'R16 at best of 16'): an interaction of about -0.037; applies to the clean build only",
     },
     "vocabulary_no_recovery": {
         "tri": (-0.039, -0.020, 0.0),
@@ -142,39 +170,66 @@ def forecast(rng: np.random.Generator, sims: int = 200_000) -> dict:
         return rng.triangular(lo, mode, hi, size=sims)
 
     tok, prior, sel = draw("tokenizer_Tc_prime"), draw("prior_data_loss"), draw("selector_v3d_replaced")
+    inter = draw("prior_x_selector_interaction")
     voc0, voc1 = draw("vocabulary_no_recovery"), draw("vocabulary_with_rungs_0_to_3")
     scen = {
         "stage2_read_generator_only (tokenizer + prior)": tok + prior,
-        "clean_build_vs_rc0_v6, no vocabulary recovery": tok + prior + sel + voc0,
-        "clean_build_vs_rc0_v6, with rungs 0-3": tok + prior + sel + voc1,
+        "clean_build_vs_rc0_v6, no vocabulary recovery": tok + prior + sel + inter + voc0,
+        "clean_build_vs_rc0_v6, with rungs 0-3": tok + prior + sel + inter + voc1,
     }
     out = {}
     for k, v in scen.items():
         q = np.percentile(v, [10, 50, 90])
         out[k] = {"p10": round(float(q[0]), 4), "median": round(float(q[1]), 4), "p90": round(float(q[2]), 4),
-                  "p_above_ni_margin": round(float((v > NI_MARGIN).mean()), 3), "p_above_zero": round(float((v > 0).mean()), 3)}
+                  "p_true_delta_above_ni_margin": round(float((v > NI_MARGIN).mean()), 3),
+                  "p_true_delta_above_zero": round(float((v > 0).mean()), 3)}
     # P(the stage-2 primary passes) with the true difference drawn from the generator-only forecast.
-    from scipy import stats  # noqa: PLC0415
-    gen = (tok + prior)[:50_000]
+    gen = (tok + prior)[:40_000]
     integrated = {}
-    for k in (8, 12, 16):
-        sd = A5_SD_500 * math.sqrt(500 / 800)
-        x = rng.normal(gen[:, None], sd, size=(gen.size, k))
-        lb = x.mean(1) - stats.t.ppf(0.975, k - 1) * x.std(1, ddof=1) / math.sqrt(k)
-        integrated[f"800_captions_{k}_draws"] = round(float((lb > NI_MARGIN).mean()), 3)
+    for model in VARIANCE_MODELS:
+        for n, k in ((800, 16), (1600, 16), (2400, 16), (1600, 12)):
+            integrated[f"{model}_{n}_captions_{k}_draws"] = round(_pass(rng, gen, n, k, model, gen.size), 3)
     return {"components": {k: {"low_mode_high": v["tri"], "source": v["source"]} for k, v in COMPONENTS.items()},
-            "scenarios": out, "p_stage2_primary_passes_under_forecast": integrated, "assumptions": "independent components, additive on the margin; triangular spreads are "
+            "scenarios": out, "p_stage2_primary_passes_under_forecast": integrated,
+            "note_go": "P(primary) only; GO also needs G1-G4, W1, W2 and N (not simulated here)", "assumptions": "independent components, additive on the margin; triangular spreads are "
             "judgement bounded by the cited reads, not fitted distributions"}
+
+
+def entry_stats(path: str) -> dict:
+    import collections  # noqa: PLC0415
+    import hashlib  # noqa: PLC0415
+    raw = Path(path).read_bytes()
+    recs = json.loads(raw)["records"]
+    clips, perf = collections.Counter(), collections.defaultdict(set)
+    for r in recs:
+        if r["corpus"] in ("asllvd-text-v1", "rit-text-r6") and r["partition"] == "train":
+            t = r["text"].strip().lower()
+            clips[t] += 1
+            perf[t].add((r["corpus"], r["performer_sha256"]))
+    v = sorted(clips.values())
+    pv = sorted(len(x) for x in perf.values())
+    words = ("not", "future", "must", "maybe", "should", "cannot", "one", "two", "three", "four", "five", "six", "seven",
+             "eight", "nine", "ten", "hundred", "thousand", "zero")
+    return {"manifest_sha256": hashlib.sha256(raw).hexdigest(), "entries": len(v), "median_clips": float(np.median(v)),
+            "p10_clips": v[len(v) // 10], "p90_clips": v[9 * len(v) // 10], "entries_1_clip": sum(1 for a in v if a == 1),
+            "entries_le_2_clips": sum(1 for a in v if a <= 2), "median_performers": float(np.median(pv)),
+            "entries_1_performer": sum(1 for a in pv if a == 1),
+            "note": "performer hashes are salted per corpus, so performer counts are upper bounds",
+            "train_clips_of": {w: clips.get(w, 0) for w in words}}
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--output", default="reports/clean_retrain_stage2_plan_calc.json")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--clean-manifest", help="optional local copy of clean-tok-core-v1's manifest.json (SHA-256 22a79baa...) "
+                    "for the clean-entry counts (ASLLVD and RIT train records)")
     a = ap.parse_args()
     rng = np.random.default_rng(a.seed)
     res = {"kind": "clean-retrain-stage2-plan-calc", "note": "report only; decides nothing", "seed": a.seed,
            "exposure": exposure(), "power": power(rng), "forecast": forecast(rng)}
+    if a.clean_manifest:
+        res["clean_entries"] = entry_stats(a.clean_manifest)
     Path(a.output).write_text(json.dumps(res, indent=1) + "\n")
     print(json.dumps({k: res[k] for k in ("exposure",)}, indent=1))
     print(json.dumps(res["forecast"]["scenarios"], indent=1))
