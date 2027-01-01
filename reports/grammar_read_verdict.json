@@ -1,0 +1,90 @@
+{
+ "code_digest": "1f4822833a3a34499088047ff7640c601a1c4f182fb6d6539a9c6d89a68361ad",
+ "declared": "2027-01-01 12:37",
+ "estimand": "N1: sentence-level trigger agreement with one native signer (ASLLRP test, Ben) and no measured harm on dm70 dev; no automatic reader sees the face or the head's meaning, so comprehension is not judged",
+ "kind": "grammar-read-verdict",
+ "n1": {
+  "adopted": false,
+  "guard": {
+   "marked": 56,
+   "passed": true,
+   "problem_count": 0,
+   "spot_changed": -0.00117,
+   "spot_changed_ci95": [
+    -0.00603,
+    0.00345
+   ],
+   "spot_changed_floor": -0.05,
+   "spot_floor": -0.02,
+   "spot_whole": -7e-05
+  },
+  "marker_precision_report_only": {
+   "k": 51,
+   "n": 73,
+   "wilson95": [
+    0.5856,
+    0.7918
+   ]
+  },
+  "primary": {
+   "coverage_passed": true,
+   "passed": false,
+   "reason": "coverage lower 0.7239 vs 0.7, support lower 0.6583 vs 0.7",
+   "resolved": true,
+   "support_passed": false
+  },
+  "summary": {
+   "any_negation_recall": {
+    "k": 56,
+    "n": 69
+   },
+   "coverage": {
+    "k": 51,
+    "n": 61,
+    "share": 0.8361,
+    "wilson95": [
+     0.7239,
+     0.9084
+    ]
+   },
+   "false_trigger_rate_on_unnegated": {
+    "k": 17,
+    "n": 270
+   },
+   "marker_precision_report_only": {
+    "k": 51,
+    "n": 73,
+    "wilson95": [
+     0.5856,
+     0.7918
+    ]
+   },
+   "negative_marker": 61,
+   "support": {
+    "k": 56,
+    "n": 73,
+    "share": 0.7671,
+    "wilson95": [
+     0.6583,
+     0.8492
+    ]
+   },
+   "triggered": 73,
+   "triggered_without_any_negation": {
+    "k": 17,
+    "n": 73
+   },
+   "utterances": 339
+  }
+ },
+ "parts": {
+  "corpus": "3d6286a2605b733145571c2927bf13b1f10347bc102cd8af8eb2faf54af456f7",
+  "n1": "f299702822b7a72d13a12222a7a25fe939bbff0785efa47ea29855174fe2e983"
+ },
+ "phase": "decide",
+ "rule_sha256": "6272b51c319a5080f77ffb060d88578389045754b5c86f03185c3f09c677c8e5",
+ "wf3": {
+  "adopted": false,
+  "withdrawn_before_declaration": "its no-harm wrist guard failed on ASLLRP train and val questions"
+ }
+}
