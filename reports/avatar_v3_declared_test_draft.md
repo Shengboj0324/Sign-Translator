@@ -1,0 +1,113 @@
+# Avatar v3 handshape readability test: rule (DRAFT, NOT DECLARED)
+
+Status: **DRAFT, NOT DECLARED.** Written 2027-01-01 by the avatar v3 builder. I may not declare it. It needs all
+of the following first, and nothing in this file may be read as a declaration:
+
+1. an independent adversarial review;
+2. a frozen candidate (commit, code digest, rig and scene hashes);
+3. the population fetched under a committed owner approval record;
+4. the coordinator's declaration (`Declared YYYY-MM-DD HH:MM UTC` line, bundle frozen at the declaring commit).
+
+The section numbers follow `reports/hand_transfer_declared_test_draft.md`. Its adopted form (the hand-transfer
+adoption test, read once on 12-28) is reused wherever it applies, so this rule invents as little as possible.
+
+## 0. What adoption means
+
+**Question.** Through the pinned phone-selfie grading camera, do avatar v3's rendered hands read as the intended
+letters at least as well as today's RC0 avatar? Confident harm on any letter fails. The test runs on people that no
+hand-transfer, redesign, v2 or v3 work has read.
+
+**Adoption permits one thing only:** the blinded, paired Deaf-rater comparison of RC0's avatar against v3
+(`docs/research/hand_redesign.md` §7 form). That comparison has its own bounds, fixed before anyone rates. The
+default avatar changes only if both pass. RC0's pinned avatar (digest `5ea19db3…`) is never changed; v3 is a new
+avatar version.
+
+**Arms.**
+
+| Arm | What | Command |
+|---|---|---|
+| today (decides) | RC0 avatar, production path | `fingerspelling_render_transfer.Avatar` (render_avatar.py unchanged) |
+| v3 | avatar v3, frozen | `avatar_v3_render_transfer.V3Avatar` (`render_avatar_v3.py` pipeline) |
+
+Both arms render through the pinned selfie camera's intrinsics. v3's camera placement is frozen in
+`reports/avatar_v3_selfie_camera.json`, calibrated on the rt-v1 calibration clips only. Both are re-extracted with
+the clean extractor and read by frozen L1 v3 (decides) and frozen v2 (second reader).
+
+## 1. Frozen candidate (placeholders filled at freeze)
+
+| Item | Value |
+|---|---|
+| Commit | `<40-hex>` |
+| Code digest | `<render_avatar_v3.code_digest()>` plus the harness files |
+| Rig | `reports/avatar_v3_build.json`: rest / vertices / weights rounded SHA-256 `<…>` |
+| Scene | `avatar_v3_scene.blend` SHA-256 `<…>` (R2 `avatar/v3/build-<tag>/`) |
+| Package | zip `73867182…f97b`; the four source files pinned in `signtranslator/avatar_v3/assets.py` |
+| Hand fit | `<none | frozen fit name>`. Chosen on development persons before freezing; never tuned on the population |
+| Camera | `reports/avatar_v3_selfie_camera.json` SHA-256 `<…>` |
+| Blender | 5.3.0 (hash 02f0899d78e3), EEVEE bulk settings |
+
+**Prerequisite, before declaration (development persons only).** A fresh development draw must pass the
+render-versus-oracle gap check of `avatar_v2_render_transfer.py` (bound ±0.04 on the difference of gaps), drawn and
+pre-registered like `reports/avatar_v2_render_prereq_fresh.md`, with clips no v3 iteration used. This shows the v3
+mesh loses no more against its own rig than today's mesh does.
+
+## 2. Population
+
+- **FSboard validation and test persons:** 30 persons, 1,200 files, 9.22 GB. Listed by
+  `scripts/fsboard_valtest_fetch.py draw` from metadata only; list SHA `1675d2e6…`. CC BY 4.0.
+- **Not fetched.** Fetching needs a committed owner approval record (the ask queued on 12-29). **No fresh
+  population exists without it.** Every Route A test and dev person, fa10, the rt-v1/rt-v2 gate persons and the v2
+  prerequisite's persons have been read by hand work.
+- **Eligibility** as the hand-transfer test:
+  - clips 1.5–8 s with at least 3 letters;
+  - spelling-hand presence at least 85%;
+  - a person enters only with at least 10 eligible clips;
+  - at most 20 clips per person, drawn by SHA-256 of a salt fixed at declaration;
+  - the test runs only if at least 24 persons remain.
+
+## 3. Procedure
+
+`avatar_v3_render_transfer.py` gains a `test` command (to be written at freeze). It:
+
+1. refuses a dirty tree, a code digest other than §1's, or a draw SHA other than the declared one;
+2. writes a once-only R2 start marker;
+3. renders both arms (one retry per failed render; a second failure makes the read **INVALID**, reported as such);
+4. extracts the landmarks;
+5. crops letters exactly as the development read did: v2-aligned spans with CER at most 0.2, margins 3–10 with the
+   declared seed, source-window presence at least 0.85, 12 Hz features;
+6. reads with v3 and v2;
+7. applies §4 in code;
+8. writes the result once to R2. It is read once and never re-run.
+
+## 4. Decision
+
+Every bound is one-sided at 97.5%. **Adopt only if T1, T2, T3 and V2 all pass.** This is
+`hand_transfer_test.decide` with these bounds; `scripts/avatar_v3_power.py` `BOUNDS` holds the same values.
+
+| Test | Quantity | Passes when |
+|---|---|---|
+| **T1** | mean per-person accuracy gain, v3 − today | Student-t lower bound ≥ **+0.02** |
+| **T2** | per-person merge-rate difference over the named merges S→A, E→N, M→N, O→N, D→L, Y→I, I→Y (per crop; v3 − today) | t upper bound ≤ **−0.35 × today's mean rate** |
+| **T3** | for every letter with ≥ 20 crops: per-person change in that letter's accuracy | no Holm-corrected (family α 0.025) confident harm below **−0.05** |
+| **V2** | second reader (frozen v2): per-person accuracy gain | t upper bound not below **−0.02** |
+
+**Report-only:**
+- per-letter precision against the source for A, N, L, I, O, M, E, S, D, Y (T4);
+- the rig-oracle accuracy of both arms;
+- the render − oracle gaps;
+- the per-letter confusion tables.
+
+## 5. Power and development numbers
+
+Filled from `reports/avatar_v3_render_transfer_dev.json` and `reports/avatar_v3_power_simulation.json`; see §6 of
+`reports/avatar_v3_build.md`.
+
+## 6. Disclosure
+
+- **The bounds copy the adopted hand-transfer rule.** T2's merge list adds D→L, Y→I and I→Y: the F064 merges that
+  are not thumb merges. That extension was chosen after seeing the development confusions of today's avatar, not
+  v3's.
+- **Development persons are not independent of v3.** v3's camera and any hand fit were chosen on them, so the
+  development power is optimistic.
+- **Scope.** Only fingerspelled letters through a phone-selfie camera are tested. The interpreter-frame product
+  render, lexical signs and the face are not tested.

@@ -79,3 +79,19 @@ Builder's report only: nothing here is adopted. Every handshape number below is 
   - Process note: I edited `avatar_v3_render_transfer.py` (hand-landmark refactor only) while the framing run was
     rendering. The selfie camera and render path were unchanged, so pass 0's measurements stand. It is disclosed
     here because of the no-edit-while-running rule.
+- 10:59: **Hands-in-frame, current RC0 (v6 states)** (`reports/avatar_v3_hands_in_frame_v6states.json`). I
+  composed the ten public demo sentences with `rc_translate --config rc0 --require-switch --no-render`, and both
+  avatars posed the same states:
+
+  | Avatar | Frames with a hand landmark outside the picture | Clips affected |
+  |---|---|---|
+  | RC0 | 253 of 696 | 9 of 10 |
+  | v3 | 0 of 696 | 0 of 10 |
+
+  All of RC0's are the signer's left hand. Per clip, RC0 frames outside: v1-01 24/63, v1-02 27/68, v1-03 16/86,
+  v1-04 13/73, v1-05 0/51, v1-06 58/58, v1-07 32/77, v1-08 40/104, v1-09 35/58, v1-10 8/58. Hand vertices give
+  the same picture.
+  - The v6 states are close to the v4 states the frame was sized on, so this is only partly out of sample. The
+    hanging-arms test is the independent check.
+- 10:50–: development letter read running (40 rt-v2 gate clips, the v2 iterations' development set; today vs v3,
+  two workers).

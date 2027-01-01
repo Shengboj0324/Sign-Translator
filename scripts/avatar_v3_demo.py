@@ -5,8 +5,9 @@
     avatar_v3_demo.py upload --work-dir DIR --prefix renders/avatar-v3-2027-01-01
 
 ``run``, per sentence (one at a time, under ``nice``):
-1. ``rc_translate.py translate "<sentence>" --config rc0 --require-switch --out <id>/rc0/avatar.mp4``: RC0 (today's
-   configuration) composes the state and renders it on RC0's avatar (``render_avatar.py``, digest 5ea19db3, unchanged);
+1. ``rc_translate.py translate "<sentence>" --config rc0 --require-switch --no-render --state-out <id>/rc0/avatar.state.npz``:
+   RC0 (today's configuration) composes the state; then ``--from-state`` that state renders it on RC0's avatar
+   (``render_avatar.py``, digest 5ea19db3, unchanged);
 2. ``render_avatar_v3.py --state <id>/rc0/avatar.state.npz --quality Q``: the SAME state on avatar v3;
 3. the two videos side by side (RC0 left, v3 right, labelled), frame for frame on the state's clock, plus a
    four-frame contact sheet; wall-clock seconds of each step go into ``<id>/timing.json``.
@@ -22,6 +23,7 @@ SHA-256) at the prefix, write-once, re-read after writing (``render_avatar.archi
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -92,11 +94,17 @@ def cmd_run(args) -> int:
         d = work / i
         (d / "rc0").mkdir(parents=True, exist_ok=True)
         timing = {}
-        if not (d / "rc0" / "avatar.mp4").exists():
-            timing["rc0_translate_and_render_s"] = _run(
-                [PY, "scripts/rc_translate.py", "translate", pairs[i], "--config", "rc0", "--require-switch",
-                 "--out", str(d / "rc0" / "avatar.mp4")], d / "rc0" / "run.log")
         state = d / "rc0" / "avatar.state.npz"
+        if not state.exists():                        # RC0 composes the state (no render)
+            timing["rc0_compose_s"] = _run(
+                [PY, "scripts/rc_translate.py", "translate", pairs[i], "--config", "rc0", "--require-switch",
+                 "--no-render", "--state-out", str(state)], d / "rc0" / "state.log")
+        if not (d / "rc0" / "avatar.mp4").exists():   # RC0's avatar renders exactly that state
+            sha = hashlib.sha256(state.read_bytes()).hexdigest()
+            timing["rc0_render_s"] = _run(
+                [PY, "scripts/rc_translate.py", "translate", "--from-state", str(state), "--sha256", sha,
+                 "--out", str(d / "rc0" / "avatar.mp4"), "--state-out", str(d / "rc0" / "render.state.npz")],
+                d / "rc0" / "run.log")
         v3 = d / f"v3-{args.quality}"
         if not (v3 / "avatar.mp4").exists():
             timing[f"v3_{args.quality}_render_s"] = _run(
