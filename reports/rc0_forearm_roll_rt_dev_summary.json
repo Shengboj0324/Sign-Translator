@@ -1,0 +1,878 @@
+{
+ "development": true,
+ "clips": 40,
+ "crops": 508,
+ "persons": 16,
+ "arms": [
+  "today",
+  "today_roll"
+ ],
+ "code": {
+  "scripts/avatar_v3_render_transfer.py": "5ce8436a492a4ce7990317d3e92151ff8f8eefa644ed49bf1890eb35b20c1847",
+  "scripts/render_avatar_v3.py": "82799deaad1e0d670bbb96fb8ff18a61159a3292843dffd571865fc15b22112e",
+  "signtranslator/avatar_v3/rig.py": "c3015a8c83364f3e51e505008f0ea0eade17986c96a31df8431e0bf90ceaabb3",
+  "signtranslator/avatar_v3/hand_fit.py": "8bd83eca17e974bb68719da79fff06c78f00791277fce9c35b11eba43daf761e",
+  "signtranslator/avatar_v3/hands.py": "005bbb5c660a0ae736faea1321dce465557b95b47912433e12a84945b5897e7b",
+  "signtranslator/avatar_v3/retarget.py": "25beb627031da2c71156f7c50b0af20771f73aa8856f23c8278c30774ed261c4",
+  "signtranslator/avatar_v3/check_view.py": "c1a5f3f0762cdf48af353d67f37836cca725aba284c3ed9c8f469152d7b71a0f",
+  "signtranslator/avatar_v3/assets.py": "308c89920064a83373ff4e4351dd4a48808b47180d148a2fb95754a4b1da8b00",
+  "reports/avatar_v3_selfie_camera.json": "98d0a38b56b7f8b377a2f2c353ef1b3912009897f4a25d029070b66748b6a4cd"
+ },
+ "cameras": {
+  "today": {
+   "lens_mm": 38.330357797031276,
+   "location_source": [
+    -1.305328363990539,
+    6.356385842753591,
+    6.25
+   ],
+   "distance": 5.3
+  },
+  "today_roll": {
+   "lens_mm": 38.330357797031276,
+   "location_source": [
+    -1.305328363990539,
+    6.356385842753591,
+    6.25
+   ],
+   "distance": 5.3
+  },
+  "v3": {
+   "lens_mm": 38.330357797031276,
+   "location_source": [
+    -1.156115878745005,
+    6.386378665426357,
+    7.089108149053651
+   ],
+   "distance": 6.392935734834704
+  },
+  "v3d1": {
+   "lens_mm": 38.330357797031276,
+   "location_source": [
+    -1.156115878745005,
+    6.386378665426357,
+    7.089108149053651
+   ],
+   "distance": 6.392935734834704
+  },
+  "v3p": {
+   "lens_mm": 38.330357797031276,
+   "location_source": [
+    -1.156115878745005,
+    6.386378665426357,
+    7.089108149053651
+   ],
+   "distance": 6.392935734834704
+  },
+  "v3pd1": {
+   "lens_mm": 38.330357797031276,
+   "location_source": [
+    -1.156115878745005,
+    6.386378665426357,
+    7.089108149053651
+   ],
+   "distance": 6.392935734834704
+  },
+  "v3s": {
+   "lens_mm": 38.330357797031276,
+   "location_source": [
+    -1.156115878745005,
+    6.386378665426357,
+    7.089108149053651
+   ],
+   "distance": 6.392935734834704
+  },
+  "v3sd1": {
+   "lens_mm": 38.330357797031276,
+   "location_source": [
+    -1.156115878745005,
+    6.386378665426357,
+    7.089108149053651
+   ],
+   "distance": 6.392935734834704
+  },
+  "v3m": {
+   "lens_mm": 38.330357797031276,
+   "location_source": [
+    -1.156115878745005,
+    6.386378665426357,
+    7.089108149053651
+   ],
+   "distance": 6.392935734834704
+  }
+ },
+ "skipped": {
+  "no_hand": 1,
+  "source_window_presence": 82,
+  "misread": 1
+ },
+ "failed": [],
+ "accuracy": {
+  "source": {
+   "mean": 0.9507874015748031,
+   "lo": 0.9161835726272609,
+   "hi": 0.9707735042735042
+  },
+  "today": {
+   "mean": 0.8149606299212598,
+   "lo": 0.7735807950014387,
+   "hi": 0.8424460313389751
+  },
+  "today_oracle": {
+   "mean": 0.7874015748031497,
+   "lo": 0.7545808585671103,
+   "hi": 0.8144693088329474
+  },
+  "today_roll": {
+   "mean": 0.8188976377952756,
+   "lo": 0.7777777777777778,
+   "hi": 0.8442627936659887
+  },
+  "today_roll_oracle": {
+   "mean": 0.7834645669291339,
+   "lo": 0.7474973958333334,
+   "hi": 0.8102769975725379
+  }
+ },
+ "accuracy_v2": {
+  "source": 0.03740157480314961,
+  "today": 0.021653543307086614,
+  "today_oracle": 0.02952755905511811,
+  "today_roll": 0.023622047244094488,
+  "today_roll_oracle": 0.02952755905511811
+ },
+ "gap_oracle_minus_render": {
+  "today": {
+   "mean": -0.027559055118110236,
+   "lo": -0.05181372012769385,
+   "hi": 0.0029855228362691026
+  },
+  "today_roll": {
+   "mean": -0.03543307086614173,
+   "lo": -0.061753106339487655,
+   "hi": -0.006245265151515178
+  }
+ },
+ "confusions": {
+  "source": [
+   [
+    "R->U",
+    3
+   ],
+   [
+    "S->IS",
+    2
+   ],
+   [
+    "L->E",
+    1
+   ],
+   [
+    "U->H",
+    1
+   ],
+   [
+    "E->CE",
+    1
+   ],
+   [
+    "O->N",
+    1
+   ],
+   [
+    "E->TE",
+    1
+   ],
+   [
+    "H->T",
+    1
+   ],
+   [
+    "U->MU",
+    1
+   ],
+   [
+    "F->OF",
+    1
+   ],
+   [
+    "K->CU",
+    1
+   ],
+   [
+    "S->A",
+    1
+   ],
+   [
+    "E->LE",
+    1
+   ],
+   [
+    "W->V",
+    1
+   ],
+   [
+    "P->LP",
+    1
+   ],
+   [
+    "T->ST",
+    1
+   ],
+   [
+    "L->OL",
+    1
+   ],
+   [
+    "A->BA",
+    1
+   ],
+   [
+    "E->T",
+    1
+   ],
+   [
+    "P->A",
+    1
+   ],
+   [
+    "I->C",
+    1
+   ],
+   [
+    "N->ON",
+    1
+   ]
+  ],
+  "today": [
+   [
+    "R->U",
+    15
+   ],
+   [
+    "E->N",
+    9
+   ],
+   [
+    "E->O",
+    5
+   ],
+   [
+    "D->G",
+    5
+   ],
+   [
+    "S->A",
+    5
+   ],
+   [
+    "S->-",
+    3
+   ],
+   [
+    "D->L",
+    2
+   ],
+   [
+    "D->-",
+    2
+   ],
+   [
+    "E->M",
+    2
+   ],
+   [
+    "O->-",
+    2
+   ],
+   [
+    "E->-",
+    1
+   ],
+   [
+    "L->LL",
+    1
+   ],
+   [
+    "U->H",
+    1
+   ],
+   [
+    "E->C",
+    1
+   ],
+   [
+    "I->Y",
+    1
+   ],
+   [
+    "O->N",
+    1
+   ],
+   [
+    "E->ET",
+    1
+   ],
+   [
+    "M->ML",
+    1
+   ],
+   [
+    "U->R",
+    1
+   ],
+   [
+    "E->RE",
+    1
+   ],
+   [
+    "N->A",
+    1
+   ],
+   [
+    "E->TE",
+    1
+   ],
+   [
+    "O->S",
+    1
+   ],
+   [
+    "H->R",
+    1
+   ],
+   [
+    "I->M",
+    1
+   ]
+  ],
+  "today_oracle": [
+   [
+    "E->O",
+    11
+   ],
+   [
+    "E->N",
+    10
+   ],
+   [
+    "E->M",
+    9
+   ],
+   [
+    "R->U",
+    7
+   ],
+   [
+    "D->L",
+    4
+   ],
+   [
+    "S->A",
+    4
+   ],
+   [
+    "D->G",
+    4
+   ],
+   [
+    "Y->I",
+    3
+   ],
+   [
+    "E->-",
+    2
+   ],
+   [
+    "O->A",
+    2
+   ],
+   [
+    "O->-",
+    2
+   ],
+   [
+    "L->G",
+    2
+   ],
+   [
+    "R->RR",
+    2
+   ],
+   [
+    "L->E",
+    1
+   ],
+   [
+    "E->A",
+    1
+   ],
+   [
+    "U->H",
+    1
+   ],
+   [
+    "E->C",
+    1
+   ],
+   [
+    "I->Y",
+    1
+   ],
+   [
+    "T->-",
+    1
+   ],
+   [
+    "H->P",
+    1
+   ],
+   [
+    "O->N",
+    1
+   ],
+   [
+    "M->OA",
+    1
+   ],
+   [
+    "U->R",
+    1
+   ],
+   [
+    "S->-",
+    1
+   ],
+   [
+    "E->EE",
+    1
+   ]
+  ],
+  "today_roll": [
+   [
+    "R->U",
+    15
+   ],
+   [
+    "E->N",
+    9
+   ],
+   [
+    "D->G",
+    6
+   ],
+   [
+    "S->A",
+    5
+   ],
+   [
+    "E->O",
+    4
+   ],
+   [
+    "S->-",
+    3
+   ],
+   [
+    "E->-",
+    2
+   ],
+   [
+    "D->L",
+    2
+   ],
+   [
+    "W->V",
+    2
+   ],
+   [
+    "D->-",
+    2
+   ],
+   [
+    "E->M",
+    2
+   ],
+   [
+    "O->-",
+    2
+   ],
+   [
+    "L->LL",
+    1
+   ],
+   [
+    "U->H",
+    1
+   ],
+   [
+    "E->C",
+    1
+   ],
+   [
+    "I->Y",
+    1
+   ],
+   [
+    "O->N",
+    1
+   ],
+   [
+    "E->ET",
+    1
+   ],
+   [
+    "M->ML",
+    1
+   ],
+   [
+    "U->R",
+    1
+   ],
+   [
+    "E->RE",
+    1
+   ],
+   [
+    "N->A",
+    1
+   ],
+   [
+    "E->TE",
+    1
+   ],
+   [
+    "O->S",
+    1
+   ],
+   [
+    "H->R",
+    1
+   ]
+  ],
+  "today_roll_oracle": [
+   [
+    "E->O",
+    11
+   ],
+   [
+    "E->M",
+    10
+   ],
+   [
+    "E->N",
+    10
+   ],
+   [
+    "R->U",
+    8
+   ],
+   [
+    "D->L",
+    4
+   ],
+   [
+    "S->A",
+    4
+   ],
+   [
+    "D->G",
+    4
+   ],
+   [
+    "Y->I",
+    3
+   ],
+   [
+    "E->-",
+    2
+   ],
+   [
+    "O->A",
+    2
+   ],
+   [
+    "O->-",
+    2
+   ],
+   [
+    "L->G",
+    2
+   ],
+   [
+    "R->RR",
+    2
+   ],
+   [
+    "L->E",
+    1
+   ],
+   [
+    "E->A",
+    1
+   ],
+   [
+    "U->H",
+    1
+   ],
+   [
+    "E->C",
+    1
+   ],
+   [
+    "I->Y",
+    1
+   ],
+   [
+    "T->-",
+    1
+   ],
+   [
+    "H->P",
+    1
+   ],
+   [
+    "O->N",
+    1
+   ],
+   [
+    "M->OA",
+    1
+   ],
+   [
+    "U->R",
+    1
+   ],
+   [
+    "S->-",
+    1
+   ],
+   [
+    "E->EE",
+    1
+   ]
+  ]
+ },
+ "per_letter": {
+  "A": {
+   "n": 42,
+   "source": 0.9761904761904762,
+   "today": 0.9523809523809523,
+   "today_oracle": 0.9523809523809523,
+   "today_roll": 0.9523809523809523,
+   "today_roll_oracle": 0.9523809523809523
+  },
+  "B": {
+   "n": 16,
+   "source": 1.0,
+   "today": 1.0,
+   "today_oracle": 0.9375,
+   "today_roll": 1.0,
+   "today_roll_oracle": 0.9375
+  },
+  "C": {
+   "n": 18,
+   "source": 1.0,
+   "today": 1.0,
+   "today_oracle": 0.9444444444444444,
+   "today_roll": 1.0,
+   "today_roll_oracle": 0.9444444444444444
+  },
+  "D": {
+   "n": 17,
+   "source": 1.0,
+   "today": 0.4117647058823529,
+   "today_oracle": 0.35294117647058826,
+   "today_roll": 0.35294117647058826,
+   "today_roll_oracle": 0.35294117647058826
+  },
+  "E": {
+   "n": 62,
+   "source": 0.9354838709677419,
+   "today": 0.5967741935483871,
+   "today_oracle": 0.3709677419354839,
+   "today_roll": 0.5967741935483871,
+   "today_roll_oracle": 0.3548387096774194
+  },
+  "F": {
+   "n": 9,
+   "source": 0.8888888888888888,
+   "today": 0.8888888888888888,
+   "today_oracle": 1.0,
+   "today_roll": 0.8888888888888888,
+   "today_roll_oracle": 1.0
+  },
+  "G": {
+   "n": 7,
+   "source": 1.0,
+   "today": 1.0,
+   "today_oracle": 1.0,
+   "today_roll": 1.0,
+   "today_roll_oracle": 1.0
+  },
+  "H": {
+   "n": 18,
+   "source": 0.9444444444444444,
+   "today": 0.8888888888888888,
+   "today_oracle": 0.8888888888888888,
+   "today_roll": 0.9444444444444444,
+   "today_roll_oracle": 0.8888888888888888
+  },
+  "I": {
+   "n": 32,
+   "source": 0.96875,
+   "today": 0.90625,
+   "today_oracle": 0.875,
+   "today_roll": 0.90625,
+   "today_roll_oracle": 0.875
+  },
+  "J": {
+   "n": 1,
+   "source": 1.0,
+   "today": 1.0,
+   "today_oracle": 1.0,
+   "today_roll": 1.0,
+   "today_roll_oracle": 1.0
+  },
+  "K": {
+   "n": 8,
+   "source": 0.875,
+   "today": 0.875,
+   "today_oracle": 0.875,
+   "today_roll": 0.875,
+   "today_roll_oracle": 0.875
+  },
+  "L": {
+   "n": 29,
+   "source": 0.9310344827586207,
+   "today": 0.896551724137931,
+   "today_oracle": 0.8620689655172413,
+   "today_roll": 0.896551724137931,
+   "today_roll_oracle": 0.8620689655172413
+  },
+  "M": {
+   "n": 8,
+   "source": 1.0,
+   "today": 0.75,
+   "today_oracle": 0.875,
+   "today_roll": 0.875,
+   "today_roll_oracle": 0.875
+  },
+  "N": {
+   "n": 37,
+   "source": 0.972972972972973,
+   "today": 0.9459459459459459,
+   "today_oracle": 0.9459459459459459,
+   "today_roll": 0.9459459459459459,
+   "today_roll_oracle": 0.9459459459459459
+  },
+  "O": {
+   "n": 37,
+   "source": 0.972972972972973,
+   "today": 0.8378378378378378,
+   "today_oracle": 0.8108108108108109,
+   "today_roll": 0.8648648648648649,
+   "today_roll_oracle": 0.8108108108108109
+  },
+  "P": {
+   "n": 3,
+   "source": 0.3333333333333333,
+   "today": 0.0,
+   "today_oracle": 0.0,
+   "today_roll": 0.0,
+   "today_roll_oracle": 0.0
+  },
+  "R": {
+   "n": 44,
+   "source": 0.9318181818181818,
+   "today": 0.6590909090909091,
+   "today_oracle": 0.7272727272727273,
+   "today_roll": 0.6590909090909091,
+   "today_roll_oracle": 0.7045454545454546
+  },
+  "S": {
+   "n": 36,
+   "source": 0.9166666666666666,
+   "today": 0.6666666666666666,
+   "today_oracle": 0.8055555555555556,
+   "today_roll": 0.6666666666666666,
+   "today_roll_oracle": 0.8055555555555556
+  },
+  "T": {
+   "n": 44,
+   "source": 0.9772727272727273,
+   "today": 0.9545454545454546,
+   "today_oracle": 0.9318181818181818,
+   "today_roll": 0.9545454545454546,
+   "today_roll_oracle": 0.9318181818181818
+  },
+  "U": {
+   "n": 12,
+   "source": 0.8333333333333334,
+   "today": 0.8333333333333334,
+   "today_oracle": 0.75,
+   "today_roll": 0.8333333333333334,
+   "today_roll_oracle": 0.75
+  },
+  "V": {
+   "n": 1,
+   "source": 1.0,
+   "today": 1.0,
+   "today_oracle": 1.0,
+   "today_roll": 1.0,
+   "today_roll_oracle": 1.0
+  },
+  "W": {
+   "n": 14,
+   "source": 0.9285714285714286,
+   "today": 0.8571428571428571,
+   "today_oracle": 0.8571428571428571,
+   "today_roll": 0.8571428571428571,
+   "today_roll_oracle": 0.8571428571428571
+  },
+  "Y": {
+   "n": 10,
+   "source": 1.0,
+   "today": 0.9,
+   "today_oracle": 0.7,
+   "today_roll": 0.9,
+   "today_roll_oracle": 0.7
+  },
+  "Z": {
+   "n": 3,
+   "source": 1.0,
+   "today": 1.0,
+   "today_oracle": 1.0,
+   "today_roll": 1.0,
+   "today_roll_oracle": 1.0
+  }
+ },
+ "today_roll_minus_today": {
+  "mean": 0.003937007874015748,
+  "lo": -0.005063612414058986,
+  "hi": 0.011087090416358707
+ },
+ "today_roll_reads_differing": {
+  "v3": 8,
+  "v2": 73,
+  "crops": 508
+ },
+ "note": "DEVELOPMENT ONLY (rt-v2 gate clips 1-40, 16 persons read by earlier hand work); not an adoption read. today_roll = RC0 production path + forearm-roll-v1 (after the collision correction).",
+ "run_to_run_noise": {
+  "what": "the same code and states rendered twice: this run today vs avatar v3 round 3 today (reports/avatar_v3_render_transfer_dev3_summary.json)",
+  "crops_read_differently": 9,
+  "today_this_run": 0.8149606299212598,
+  "today_v3_round3": 0.8267716535433071,
+  "paired_this_minus_v3_round3": {
+   "mean": -0.011811023622047244,
+   "lo": -0.023924989847984603,
+   "hi": -0.003944385673265833
+  },
+  "today_roll_minus_v3_round3_today": {
+   "mean": -0.007874015748031496,
+   "lo": -0.01724351314441789,
+   "hi": -0.0017208761787075057
+  },
+  "oracle_reads_differing_today_vs_today_roll": 2
+ }
+}

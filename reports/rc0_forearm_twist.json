@@ -1,0 +1,154 @@
+{
+ "kind": "rc0-forearm-twist-summary",
+ "created": "2027-01-01",
+ "branch": "rc0-forearm-twist",
+ "demo": {
+  "states": 10,
+  "frames": 696,
+  "side_frames": 1392,
+  "long_way_side_frames_filtered_state": 115,
+  "long_way_side_frames_raw_state": 113,
+  "roll": {
+   "L": {
+    "frames": 696,
+    "long_way_frames": 95,
+    "outside_range_frames": 74,
+    "changed_frames": 117,
+    "share_jumps_over_30deg_before": 23,
+    "share_jumps_over_30deg_after": 2
+   },
+   "R": {
+    "frames": 696,
+    "long_way_frames": 20,
+    "outside_range_frames": 49,
+    "changed_frames": 52,
+    "share_jumps_over_30deg_before": 16,
+    "share_jumps_over_30deg_after": 2
+   },
+   "both": {
+    "frames": 1392,
+    "long_way_frames": 115,
+    "outside_range_frames": 123,
+    "changed_frames": 169,
+    "share_jumps_over_30deg_before": 39,
+    "share_jumps_over_30deg_after": 4
+   }
+  },
+  "joint_position_maxdiff_mm_after_correction_placement": 2.6645352591003757e-13,
+  "world_rotation_changed_bones": [
+   "lowerarm02.L",
+   "lowerarm02.R"
+  ],
+  "vertex_max_mm": 40.97442810335522,
+  "joint_position_maxdiff_mm_if_fixed_before_correction": 7.62480029401047,
+  "frames_joints_moved_if_fixed_before_correction": 50,
+  "drawn_minus_source_twist_deg": {
+   "p50": 0.0,
+   "p95": 0.977,
+   "max": 9.527,
+   "over_1deg": 67,
+   "over_5deg": 8
+  }
+ },
+ "dev": {
+  "set": "dm70-fresh-v1-dev (development only)",
+  "captions": 927,
+  "composed": 429,
+  "skipped_uncached_word": 498,
+  "frames": 36082,
+  "roll_final_code": {
+   "L": {
+    "frames": 36082,
+    "long_way_frames": 4760,
+    "outside_range_frames": 5108,
+    "changed_frames": 6495,
+    "share_jumps_over_30deg_before": 1199,
+    "share_jumps_over_30deg_after": 164
+   },
+   "R": {
+    "frames": 36082,
+    "long_way_frames": 1265,
+    "outside_range_frames": 5125,
+    "changed_frames": 5196,
+    "share_jumps_over_30deg_before": 735,
+    "share_jumps_over_30deg_after": 172
+   },
+   "both": {
+    "frames": 72164,
+    "long_way_frames": 6025,
+    "outside_range_frames": 10233,
+    "changed_frames": 11691,
+    "share_jumps_over_30deg_before": 1934,
+    "share_jumps_over_30deg_after": 336
+   }
+  },
+  "states_with_long_way": 326,
+  "states_changed": 381,
+  "joint_position_maxdiff_mm_after_correction_placement": 3.552713678800501e-13,
+  "world_rotation_changed_bones": [
+   "lowerarm02.L",
+   "lowerarm02.R"
+  ],
+  "local_rotation_changed_bones": [
+   "lowerarm02.L",
+   "lowerarm02.R",
+   "wrist.L",
+   "wrist.R"
+  ],
+  "vertex_max_mm": 40.97442810335539,
+  "frames_vertex_over_1mm": 8595,
+  "hidden_hand_frames_rc0": 323,
+  "hidden_hand_frames_fixed": 329,
+  "if_fixed_before_correction": {
+   "states": 129,
+   "frames": 2226,
+   "max_mm": 34.08875910750836
+  },
+  "hold_rule_vs_avatar_v3": {
+   "side_frames": 6,
+   "states": 2
+  },
+  "note": "invariance measured with the pre-review limit rule (it changes 6 side-frames, no joint); roll counts with the final code"
+ },
+ "fingerspelling_rt_v2_gate_1_40": {
+  "side_frames": 12728,
+  "long_way": 7,
+  "outside_range": 563,
+  "changed": 565,
+  "clips_changed": 24,
+  "clips": 40,
+  "note": "development clips; stats only; identical under the pre-review and final limit rules"
+ },
+ "renders": {
+  "r2": "renders/rc0-forearm-twist-2027-01-01/",
+  "clips": [
+   "v1-08",
+   "v1-02",
+   "v1-09"
+  ],
+  "summary": {
+   "v1-08": {
+    "frames": 104,
+    "frames_identical": 67,
+    "frames_changed_over_8": 37,
+    "changed_px_max": 3553,
+    "changed_px_median_of_changed": 1642.0
+   },
+   "v1-02": {
+    "frames": 68,
+    "frames_identical": 37,
+    "frames_changed_over_8": 31,
+    "changed_px_max": 4103,
+    "changed_px_median_of_changed": 1265.0
+   },
+   "v1-09": {
+    "frames": 58,
+    "frames_identical": 42,
+    "frames_changed_over_8": 15,
+    "changed_px_max": 4242,
+    "changed_px_median_of_changed": 3638.0
+   }
+  },
+  "local_rc0_frames_equal_production": "v1-08, 5 frames, pixel-identical"
+ }
+}
