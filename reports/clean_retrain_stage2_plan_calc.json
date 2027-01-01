@@ -1,0 +1,945 @@
+{
+ "kind": "clean-retrain-stage2-plan-calc",
+ "note": "report only; decides nothing",
+ "seed": 0,
+ "exposure": {
+  "w14b_chain": {
+   "L11c": {
+    "steps": 20000,
+    "asllvd_clip_views": 94.9,
+    "word_share_of_draws": 0.852
+   },
+   "F12": {
+    "steps": 60000,
+    "asllvd_clip_views": 74.6,
+    "word_share_of_draws": 0.223
+   },
+   "W14b": {
+    "steps": 30000,
+    "asllvd_clip_views": 27.7,
+    "word_share_of_draws": 0.423
+   },
+   "total_asllvd_clip_views": 197.2
+  },
+  "clean_recipe": {
+   "L11c": {
+    "steps": 20000,
+    "asllvd_clip_views": 118.8,
+    "word_share_of_draws": 0.97
+   },
+   "F12": {
+    "steps": 60000,
+    "asllvd_clip_views": 226.1,
+    "word_share_of_draws": 0.615
+   },
+   "W14b": {
+    "steps": 30000,
+    "asllvd_clip_views": 113.1,
+    "word_share_of_draws": 0.615
+   },
+   "total_asllvd_clip_views": 458.0,
+   "total_without_W14b_leg": 344.9
+  },
+  "clean_epoch_matched": {
+   "L11c_steps": 20000,
+   "F12_steps": 21000,
+   "total_asllvd_clip_views": 197.9
+  },
+  "ratio_clean_recipe_to_w14b_chain": 2.32,
+  "ratio_clean_no_w14b_leg_to_w14b_chain": 1.75
+ },
+ "power": {
+  "ni_margin": -0.024,
+  "variance_models": {
+   "optimistic": {
+    "sd_draw_500": 0.0245,
+    "draw_sd_scales_with_captions": true,
+    "sigma_c": 0.19
+   },
+   "conservative": {
+    "sd_draw_500": 0.0245,
+    "draw_sd_scales_with_captions": false,
+    "sigma_c": 0.27
+   }
+  },
+  "rows": [
+   {
+    "model": "optimistic",
+    "captions": 800,
+    "draws": 8,
+    "true_delta": 0.0,
+    "p_pass": 0.704
+   },
+   {
+    "model": "optimistic",
+    "captions": 800,
+    "draws": 8,
+    "true_delta": -0.005,
+    "p_pass": 0.513
+   },
+   {
+    "model": "optimistic",
+    "captions": 800,
+    "draws": 8,
+    "true_delta": -0.01,
+    "p_pass": 0.326
+   },
+   {
+    "model": "optimistic",
+    "captions": 800,
+    "draws": 8,
+    "true_delta": -0.015,
+    "p_pass": 0.163
+   },
+   {
+    "model": "optimistic",
+    "captions": 800,
+    "draws": 8,
+    "true_delta": -0.02,
+    "p_pass": 0.069
+   },
+   {
+    "model": "optimistic",
+    "captions": 800,
+    "draws": 8,
+    "true_delta": -0.024,
+    "p_pass": 0.029
+   },
+   {
+    "model": "optimistic",
+    "captions": 800,
+    "draws": 12,
+    "true_delta": 0.0,
+    "p_pass": 0.781
+   },
+   {
+    "model": "optimistic",
+    "captions": 800,
+    "draws": 12,
+    "true_delta": -0.005,
+    "p_pass": 0.583
+   },
+   {
+    "model": "optimistic",
+    "captions": 800,
+    "draws": 12,
+    "true_delta": -0.01,
+    "p_pass": 0.363
+   },
+   {
+    "model": "optimistic",
+    "captions": 800,
+    "draws": 12,
+    "true_delta": -0.015,
+    "p_pass": 0.18
+   },
+   {
+    "model": "optimistic",
+    "captions": 800,
+    "draws": 12,
+    "true_delta": -0.02,
+    "p_pass": 0.07
+   },
+   {
+    "model": "optimistic",
+    "captions": 800,
+    "draws": 12,
+    "true_delta": -0.024,
+    "p_pass": 0.026
+   },
+   {
+    "model": "optimistic",
+    "captions": 800,
+    "draws": 16,
+    "true_delta": 0.0,
+    "p_pass": 0.824
+   },
+   {
+    "model": "optimistic",
+    "captions": 800,
+    "draws": 16,
+    "true_delta": -0.005,
+    "p_pass": 0.628
+   },
+   {
+    "model": "optimistic",
+    "captions": 800,
+    "draws": 16,
+    "true_delta": -0.01,
+    "p_pass": 0.394
+   },
+   {
+    "model": "optimistic",
+    "captions": 800,
+    "draws": 16,
+    "true_delta": -0.015,
+    "p_pass": 0.198
+   },
+   {
+    "model": "optimistic",
+    "captions": 800,
+    "draws": 16,
+    "true_delta": -0.02,
+    "p_pass": 0.07
+   },
+   {
+    "model": "optimistic",
+    "captions": 800,
+    "draws": 16,
+    "true_delta": -0.024,
+    "p_pass": 0.025
+   },
+   {
+    "model": "optimistic",
+    "captions": 1600,
+    "draws": 8,
+    "true_delta": 0.0,
+    "p_pass": 0.938
+   },
+   {
+    "model": "optimistic",
+    "captions": 1600,
+    "draws": 8,
+    "true_delta": -0.005,
+    "p_pass": 0.799
+   },
+   {
+    "model": "optimistic",
+    "captions": 1600,
+    "draws": 8,
+    "true_delta": -0.01,
+    "p_pass": 0.549
+   },
+   {
+    "model": "optimistic",
+    "captions": 1600,
+    "draws": 8,
+    "true_delta": -0.015,
+    "p_pass": 0.277
+   },
+   {
+    "model": "optimistic",
+    "captions": 1600,
+    "draws": 8,
+    "true_delta": -0.02,
+    "p_pass": 0.093
+   },
+   {
+    "model": "optimistic",
+    "captions": 1600,
+    "draws": 8,
+    "true_delta": -0.024,
+    "p_pass": 0.029
+   },
+   {
+    "model": "optimistic",
+    "captions": 1600,
+    "draws": 12,
+    "true_delta": 0.0,
+    "p_pass": 0.971
+   },
+   {
+    "model": "optimistic",
+    "captions": 1600,
+    "draws": 12,
+    "true_delta": -0.005,
+    "p_pass": 0.868
+   },
+   {
+    "model": "optimistic",
+    "captions": 1600,
+    "draws": 12,
+    "true_delta": -0.01,
+    "p_pass": 0.619
+   },
+   {
+    "model": "optimistic",
+    "captions": 1600,
+    "draws": 12,
+    "true_delta": -0.015,
+    "p_pass": 0.313
+   },
+   {
+    "model": "optimistic",
+    "captions": 1600,
+    "draws": 12,
+    "true_delta": -0.02,
+    "p_pass": 0.1
+   },
+   {
+    "model": "optimistic",
+    "captions": 1600,
+    "draws": 12,
+    "true_delta": -0.024,
+    "p_pass": 0.027
+   },
+   {
+    "model": "optimistic",
+    "captions": 1600,
+    "draws": 16,
+    "true_delta": 0.0,
+    "p_pass": 0.984
+   },
+   {
+    "model": "optimistic",
+    "captions": 1600,
+    "draws": 16,
+    "true_delta": -0.005,
+    "p_pass": 0.901
+   },
+   {
+    "model": "optimistic",
+    "captions": 1600,
+    "draws": 16,
+    "true_delta": -0.01,
+    "p_pass": 0.671
+   },
+   {
+    "model": "optimistic",
+    "captions": 1600,
+    "draws": 16,
+    "true_delta": -0.015,
+    "p_pass": 0.34
+   },
+   {
+    "model": "optimistic",
+    "captions": 1600,
+    "draws": 16,
+    "true_delta": -0.02,
+    "p_pass": 0.106
+   },
+   {
+    "model": "optimistic",
+    "captions": 1600,
+    "draws": 16,
+    "true_delta": -0.024,
+    "p_pass": 0.027
+   },
+   {
+    "model": "optimistic",
+    "captions": 2400,
+    "draws": 8,
+    "true_delta": 0.0,
+    "p_pass": 0.99
+   },
+   {
+    "model": "optimistic",
+    "captions": 2400,
+    "draws": 8,
+    "true_delta": -0.005,
+    "p_pass": 0.929
+   },
+   {
+    "model": "optimistic",
+    "captions": 2400,
+    "draws": 8,
+    "true_delta": -0.01,
+    "p_pass": 0.715
+   },
+   {
+    "model": "optimistic",
+    "captions": 2400,
+    "draws": 8,
+    "true_delta": -0.015,
+    "p_pass": 0.38
+   },
+   {
+    "model": "optimistic",
+    "captions": 2400,
+    "draws": 8,
+    "true_delta": -0.02,
+    "p_pass": 0.12
+   },
+   {
+    "model": "optimistic",
+    "captions": 2400,
+    "draws": 8,
+    "true_delta": -0.024,
+    "p_pass": 0.03
+   },
+   {
+    "model": "optimistic",
+    "captions": 2400,
+    "draws": 12,
+    "true_delta": 0.0,
+    "p_pass": 0.997
+   },
+   {
+    "model": "optimistic",
+    "captions": 2400,
+    "draws": 12,
+    "true_delta": -0.005,
+    "p_pass": 0.961
+   },
+   {
+    "model": "optimistic",
+    "captions": 2400,
+    "draws": 12,
+    "true_delta": -0.01,
+    "p_pass": 0.792
+   },
+   {
+    "model": "optimistic",
+    "captions": 2400,
+    "draws": 12,
+    "true_delta": -0.015,
+    "p_pass": 0.431
+   },
+   {
+    "model": "optimistic",
+    "captions": 2400,
+    "draws": 12,
+    "true_delta": -0.02,
+    "p_pass": 0.131
+   },
+   {
+    "model": "optimistic",
+    "captions": 2400,
+    "draws": 12,
+    "true_delta": -0.024,
+    "p_pass": 0.028
+   },
+   {
+    "model": "optimistic",
+    "captions": 2400,
+    "draws": 16,
+    "true_delta": 0.0,
+    "p_pass": 0.999
+   },
+   {
+    "model": "optimistic",
+    "captions": 2400,
+    "draws": 16,
+    "true_delta": -0.005,
+    "p_pass": 0.979
+   },
+   {
+    "model": "optimistic",
+    "captions": 2400,
+    "draws": 16,
+    "true_delta": -0.01,
+    "p_pass": 0.83
+   },
+   {
+    "model": "optimistic",
+    "captions": 2400,
+    "draws": 16,
+    "true_delta": -0.015,
+    "p_pass": 0.469
+   },
+   {
+    "model": "optimistic",
+    "captions": 2400,
+    "draws": 16,
+    "true_delta": -0.02,
+    "p_pass": 0.134
+   },
+   {
+    "model": "optimistic",
+    "captions": 2400,
+    "draws": 16,
+    "true_delta": -0.024,
+    "p_pass": 0.028
+   },
+   {
+    "model": "conservative",
+    "captions": 800,
+    "draws": 8,
+    "true_delta": 0.0,
+    "p_pass": 0.471
+   },
+   {
+    "model": "conservative",
+    "captions": 800,
+    "draws": 8,
+    "true_delta": -0.005,
+    "p_pass": 0.325
+   },
+   {
+    "model": "conservative",
+    "captions": 800,
+    "draws": 8,
+    "true_delta": -0.01,
+    "p_pass": 0.2
+   },
+   {
+    "model": "conservative",
+    "captions": 800,
+    "draws": 8,
+    "true_delta": -0.015,
+    "p_pass": 0.113
+   },
+   {
+    "model": "conservative",
+    "captions": 800,
+    "draws": 8,
+    "true_delta": -0.02,
+    "p_pass": 0.054
+   },
+   {
+    "model": "conservative",
+    "captions": 800,
+    "draws": 8,
+    "true_delta": -0.024,
+    "p_pass": 0.031
+   },
+   {
+    "model": "conservative",
+    "captions": 800,
+    "draws": 12,
+    "true_delta": 0.0,
+    "p_pass": 0.526
+   },
+   {
+    "model": "conservative",
+    "captions": 800,
+    "draws": 12,
+    "true_delta": -0.005,
+    "p_pass": 0.368
+   },
+   {
+    "model": "conservative",
+    "captions": 800,
+    "draws": 12,
+    "true_delta": -0.01,
+    "p_pass": 0.222
+   },
+   {
+    "model": "conservative",
+    "captions": 800,
+    "draws": 12,
+    "true_delta": -0.015,
+    "p_pass": 0.12
+   },
+   {
+    "model": "conservative",
+    "captions": 800,
+    "draws": 12,
+    "true_delta": -0.02,
+    "p_pass": 0.056
+   },
+   {
+    "model": "conservative",
+    "captions": 800,
+    "draws": 12,
+    "true_delta": -0.024,
+    "p_pass": 0.025
+   },
+   {
+    "model": "conservative",
+    "captions": 800,
+    "draws": 16,
+    "true_delta": 0.0,
+    "p_pass": 0.564
+   },
+   {
+    "model": "conservative",
+    "captions": 800,
+    "draws": 16,
+    "true_delta": -0.005,
+    "p_pass": 0.391
+   },
+   {
+    "model": "conservative",
+    "captions": 800,
+    "draws": 16,
+    "true_delta": -0.01,
+    "p_pass": 0.237
+   },
+   {
+    "model": "conservative",
+    "captions": 800,
+    "draws": 16,
+    "true_delta": -0.015,
+    "p_pass": 0.127
+   },
+   {
+    "model": "conservative",
+    "captions": 800,
+    "draws": 16,
+    "true_delta": -0.02,
+    "p_pass": 0.056
+   },
+   {
+    "model": "conservative",
+    "captions": 800,
+    "draws": 16,
+    "true_delta": -0.024,
+    "p_pass": 0.026
+   },
+   {
+    "model": "conservative",
+    "captions": 1600,
+    "draws": 8,
+    "true_delta": 0.0,
+    "p_pass": 0.588
+   },
+   {
+    "model": "conservative",
+    "captions": 1600,
+    "draws": 8,
+    "true_delta": -0.005,
+    "p_pass": 0.417
+   },
+   {
+    "model": "conservative",
+    "captions": 1600,
+    "draws": 8,
+    "true_delta": -0.01,
+    "p_pass": 0.259
+   },
+   {
+    "model": "conservative",
+    "captions": 1600,
+    "draws": 8,
+    "true_delta": -0.015,
+    "p_pass": 0.139
+   },
+   {
+    "model": "conservative",
+    "captions": 1600,
+    "draws": 8,
+    "true_delta": -0.02,
+    "p_pass": 0.066
+   },
+   {
+    "model": "conservative",
+    "captions": 1600,
+    "draws": 8,
+    "true_delta": -0.024,
+    "p_pass": 0.032
+   },
+   {
+    "model": "conservative",
+    "captions": 1600,
+    "draws": 12,
+    "true_delta": 0.0,
+    "p_pass": 0.689
+   },
+   {
+    "model": "conservative",
+    "captions": 1600,
+    "draws": 12,
+    "true_delta": -0.005,
+    "p_pass": 0.501
+   },
+   {
+    "model": "conservative",
+    "captions": 1600,
+    "draws": 12,
+    "true_delta": -0.01,
+    "p_pass": 0.307
+   },
+   {
+    "model": "conservative",
+    "captions": 1600,
+    "draws": 12,
+    "true_delta": -0.015,
+    "p_pass": 0.159
+   },
+   {
+    "model": "conservative",
+    "captions": 1600,
+    "draws": 12,
+    "true_delta": -0.02,
+    "p_pass": 0.067
+   },
+   {
+    "model": "conservative",
+    "captions": 1600,
+    "draws": 12,
+    "true_delta": -0.024,
+    "p_pass": 0.031
+   },
+   {
+    "model": "conservative",
+    "captions": 1600,
+    "draws": 16,
+    "true_delta": 0.0,
+    "p_pass": 0.749
+   },
+   {
+    "model": "conservative",
+    "captions": 1600,
+    "draws": 16,
+    "true_delta": -0.005,
+    "p_pass": 0.547
+   },
+   {
+    "model": "conservative",
+    "captions": 1600,
+    "draws": 16,
+    "true_delta": -0.01,
+    "p_pass": 0.344
+   },
+   {
+    "model": "conservative",
+    "captions": 1600,
+    "draws": 16,
+    "true_delta": -0.015,
+    "p_pass": 0.171
+   },
+   {
+    "model": "conservative",
+    "captions": 1600,
+    "draws": 16,
+    "true_delta": -0.02,
+    "p_pass": 0.067
+   },
+   {
+    "model": "conservative",
+    "captions": 1600,
+    "draws": 16,
+    "true_delta": -0.024,
+    "p_pass": 0.026
+   },
+   {
+    "model": "conservative",
+    "captions": 2400,
+    "draws": 8,
+    "true_delta": 0.0,
+    "p_pass": 0.631
+   },
+   {
+    "model": "conservative",
+    "captions": 2400,
+    "draws": 8,
+    "true_delta": -0.005,
+    "p_pass": 0.457
+   },
+   {
+    "model": "conservative",
+    "captions": 2400,
+    "draws": 8,
+    "true_delta": -0.01,
+    "p_pass": 0.281
+   },
+   {
+    "model": "conservative",
+    "captions": 2400,
+    "draws": 8,
+    "true_delta": -0.015,
+    "p_pass": 0.159
+   },
+   {
+    "model": "conservative",
+    "captions": 2400,
+    "draws": 8,
+    "true_delta": -0.02,
+    "p_pass": 0.071
+   },
+   {
+    "model": "conservative",
+    "captions": 2400,
+    "draws": 8,
+    "true_delta": -0.024,
+    "p_pass": 0.035
+   },
+   {
+    "model": "conservative",
+    "captions": 2400,
+    "draws": 12,
+    "true_delta": 0.0,
+    "p_pass": 0.761
+   },
+   {
+    "model": "conservative",
+    "captions": 2400,
+    "draws": 12,
+    "true_delta": -0.005,
+    "p_pass": 0.568
+   },
+   {
+    "model": "conservative",
+    "captions": 2400,
+    "draws": 12,
+    "true_delta": -0.01,
+    "p_pass": 0.356
+   },
+   {
+    "model": "conservative",
+    "captions": 2400,
+    "draws": 12,
+    "true_delta": -0.015,
+    "p_pass": 0.176
+   },
+   {
+    "model": "conservative",
+    "captions": 2400,
+    "draws": 12,
+    "true_delta": -0.02,
+    "p_pass": 0.073
+   },
+   {
+    "model": "conservative",
+    "captions": 2400,
+    "draws": 12,
+    "true_delta": -0.024,
+    "p_pass": 0.031
+   },
+   {
+    "model": "conservative",
+    "captions": 2400,
+    "draws": 16,
+    "true_delta": 0.0,
+    "p_pass": 0.829
+   },
+   {
+    "model": "conservative",
+    "captions": 2400,
+    "draws": 16,
+    "true_delta": -0.005,
+    "p_pass": 0.633
+   },
+   {
+    "model": "conservative",
+    "captions": 2400,
+    "draws": 16,
+    "true_delta": -0.01,
+    "p_pass": 0.406
+   },
+   {
+    "model": "conservative",
+    "captions": 2400,
+    "draws": 16,
+    "true_delta": -0.015,
+    "p_pass": 0.202
+   },
+   {
+    "model": "conservative",
+    "captions": 2400,
+    "draws": 16,
+    "true_delta": -0.02,
+    "p_pass": 0.079
+   },
+   {
+    "model": "conservative",
+    "captions": 2400,
+    "draws": 16,
+    "true_delta": -0.024,
+    "p_pass": 0.03
+   }
+  ],
+  "note": "P(primary passes): t interval over draw means AND a two-way normal bound (draw + caption variance). Captions are assumed independent; clustering by video (<= 2 per video) is left to PT6."
+ },
+ "forecast": {
+  "components": {
+   "tokenizer_Tc_prime": {
+    "low_mode_high": [
+     -0.03,
+     -0.013,
+     0.009
+    ],
+    "source": "stage 1b P: T-c' - d2 round trip -0.0026 [-0.0144, +0.0087] overall, but -0.013 on c03, the 107 clips v1 never trained on (reports/clean_retrain_stage1b.md 5.2; stage 1 audit finding 1): mode -0.013"
+   },
+   "prior_data_loss": {
+    "low_mode_high": [
+     -0.04,
+     -0.01,
+     0.01
+    ],
+    "source": "unmeasured (YouTube never ablated, audit section 3); scale from prior-vs-prior reads: A5 R16-W14b +0.015 [-0.011, +0.037] (plan 'Round 20 A5'), W14b-F12 +0.19 BLEU [-0.07, +0.48] (plan 'Round 15 amendment 5 result'); low end = about a0's whole margin over blank on D20 (+0.017) plus the A5-R16 read's half-width (0.024)"
+   },
+   "selector_v3d_replaced": {
+    "low_mode_high": [
+     -0.048,
+     -0.024,
+     0.0
+    ],
+    "source": "v3d best-of-16 gain over one sample +0.048 [+0.026, +0.072] (plan 'Round 20 A4 complete'); a clean selector keeps 0-100% of it, mode half (the plan's -0.024 margin is that half)"
+   },
+   "prior_x_selector_interaction": {
+    "low_mode_high": [
+     -0.037,
+     -0.01,
+     0.01
+    ],
+    "source": "R16 - W14b was +0.015 at one sample but -0.022 [-0.044, -0.001] at best-of-16 (plan 'Round 20 A5 sentence read', 'R16 at best of 16'): an interaction of about -0.037; applies to the clean build only"
+   },
+   "vocabulary_no_recovery": {
+    "low_mode_high": [
+     -0.039,
+     -0.02,
+     0.0
+    ],
+    "source": "clean build loses 6.3-6.9 points of natural content tokens (reports/research/clean_retrain_plan.md 0.1); lever L's +8.5 points gave +0.0478 margin, +0.0306 own likelihood (docs/MODEL_CARD.md) -> 0.0036-0.0056 nats per point; the r10-vs-r14b oracle (plan 'Round 20 A1') gained nothing from doubled coverage -> 0"
+   },
+   "vocabulary_with_rungs_0_to_3": {
+    "low_mode_high": [
+     -0.02,
+     -0.005,
+     0.005
+    ],
+    "source": "rungs (0)-(3) add back +4.7 points (clean_retrain_plan.md 3.2), leaving about -1.6 to -2.2 points"
+   }
+  },
+  "scenarios": {
+   "stage2_read_generator_only (tokenizer + prior)": {
+    "p10": -0.042,
+    "median": -0.0245,
+    "p90": -0.0078,
+    "p_true_delta_above_ni_margin": 0.487,
+    "p_true_delta_above_zero": 0.025
+   },
+   "clean_build_vs_rc0_v6, no vocabulary recovery": {
+    "p10": -0.1073,
+    "median": -0.0805,
+    "p90": -0.0542,
+    "p_true_delta_above_ni_margin": 0.002,
+    "p_true_delta_above_zero": 0.0
+   },
+   "clean_build_vs_rc0_v6, with rungs 0-3": {
+    "p10": -0.0931,
+    "median": -0.0674,
+    "p90": -0.0424,
+    "p_true_delta_above_ni_margin": 0.011,
+    "p_true_delta_above_zero": 0.0
+   }
+  },
+  "p_stage2_primary_passes_under_forecast": {
+   "optimistic_800_captions_16_draws": 0.142,
+   "optimistic_1600_captions_16_draws": 0.204,
+   "optimistic_2400_captions_16_draws": 0.243,
+   "optimistic_1600_captions_12_draws": 0.196,
+   "conservative_800_captions_16_draws": 0.096,
+   "conservative_1600_captions_16_draws": 0.125,
+   "conservative_2400_captions_16_draws": 0.143,
+   "conservative_1600_captions_12_draws": 0.113
+  },
+  "note_go": "P(primary) only; GO also needs G1-G4, W1, W2 and N (not simulated here)",
+  "assumptions": "independent components, additive on the margin; triangular spreads are judgement bounded by the cited reads, not fitted distributions"
+ },
+ "clean_entries": {
+  "manifest_sha256": "22a79baacd04eb5a5805c75990c2a23f66982c0c54be9275b8396500261f79bd",
+  "entries": 2100,
+  "median_clips": 5.0,
+  "p10_clips": 2,
+  "p90_clips": 9,
+  "entries_1_clip": 131,
+  "entries_le_2_clips": 500,
+  "median_performers": 4.0,
+  "entries_1_performer": 140,
+  "note": "performer hashes are salted per corpus, so performer counts are upper bounds",
+  "train_clips_of": {
+   "not": 4,
+   "future": 11,
+   "must": 5,
+   "maybe": 2,
+   "should": 4,
+   "cannot": 5,
+   "one": 9,
+   "two": 5,
+   "three": 6,
+   "four": 6,
+   "five": 7,
+   "six": 6,
+   "seven": 8,
+   "eight": 5,
+   "nine": 6,
+   "ten": 5,
+   "hundred": 4,
+   "thousand": 4,
+   "zero": 5
+  }
+ }
+}
