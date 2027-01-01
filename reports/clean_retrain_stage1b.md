@@ -24,4 +24,27 @@ Branch `clean-retrain-s1b` (from main 16451ca). Started 2027-01-01 16:28 UTC. Al
 | `scripts/clean_tok_s1b_mutants.py` | mutants of the rule, selection, canary, health and guard code |
 | `tests/test_clean_tok_s1b_guards.py`, `tests/test_clean_tok_s1b_rule.py` | adversarial tests |
 
+Defaults unchanged: without the new flags the trainer and `motion_rvq.py` run as before (tested bit-identical with deferral alone; RC0 and stage-1 suites pass). One shared-code change is on the default path: `velocity_matching_loss` no longer updates its running normaliser from a non-finite energy (identical on finite data; RC0 inference never calls it).
+
+## 3. Design evidence (before declaring; Mac CPU, $0 except the pre-declaration smoke)
+
+- **Commitment guard calibration** (offline replay of stored logs up to each run's selected step): one-stage batches have 20–25 × the full-stage commitment (d2c: 2.85 against 0.12), so the guard compares per stage count. At 20 × the per-stage median it would skip 4 of d2's 4,840 steps (2 of them its events above 100), 4 of d1's, and 40 of d2c's (all 18 events above 100).
+- **Health limits** (19 stored checkpoints, 96 health clips; `reports/clean_retrain_stage1b_health_calibration.json`): accepted tokenizers padding ≤ 1.0053, batch ≤ 1.0047, outlier ≤ 267 (d1), zero ≤ 543 (d4); defective d2c steps 4,000–8,000 and T-c padding ≥ 1.91, outlier ≥ 8,322, zero ≥ 29,371. Limits: padding and batch ≤ 1.10, outlier ≤ 1,500, zero ≤ 4,000 (geometric midpoints). The diagnosis's example limits (50×, 10×) would have flagged accepted d1, d3, d4 and s8v9; d2c step 2,000 is healthy under the declared limits.
+- **Condition H on judge sets** (already-read checkpoints only): ASLLVD words d2 1.010 / 1.009, s8c 1.010 / 1.009, T-c 77.7 / 2.43; D20-free d2 1.003 / 1.003, s8c 1.004 / 1.004, T-c 30.2 / 1.17.
+- **d2 canary:** the declared code reproduces stage 1's d2 channel errors within 1.1 × 10⁻⁴ (ASLLVD) and 3.0 × 10⁻⁵ (D20-free) relative; T-c differs by up to 15%.
+- **Plans val signer:** one performer (`fc9f013d…`), 0 hash and 0 state hits among the training records of the clean mix (30,048), round3c (125,015) and round10 (131,354).
+- **Power** (`reports/clean_retrain_stage1b_power.json`): P, G1, G2 jointly 0.94 at no true difference (P 0.992, false GO at the margin 0.019); channels 0.97 / 0.84 (run SD 0.05 / 0.08) if T-c′ matches T-c's batch-1 quality, 0.47 / 0.30 if its non-manual channels are 10% worse, 0.01 at 20% worse; P(GO) 0.73–0.87 in the first case for P(healthy) 0.8–0.95.
+- **Tests and mutants:** 76 stage-1b tests; 62 mutants, 60 killed, 2 equivalent; 372 tokenizer/trainer/stage-1/probe tests and 239 RC0 tests pass under `-W error`.
+
+## 4. Timeline (UTC)
+
+- 16:28 start; 16:37–17:09 health calibration on the Mac (3 lanes).
+- 17:09 fca4e7f (pre-declaration); 17:16–17:47 **pre-declaration smoke** on pod n90sde94ct6cut (L40S secure): prefetch 911 s, 200 steps, selection on the GPU (both checkpoints healthy), read 241 s, smoke verdict; pod deleted (≈ $0.56).
+- Review round 1 of fca4e7f: GO WITH FIXES (3 blocking); 17:54 2095d60. Round 2: GO WITH FIXES (2 blocking); 17:58 66e74fd. Round 3: **GO to declare**.
+- **18:07 declared** at `8423cce72d1b76877f2af25e67b028720fa9d4ad`; rule SHA-256 `99f12abe6be58d6eafa2b1623e7c66787fec0fb51a01432e8e99085efe64d87c`; bundle `code-clean-s1b-8423cce.tgz` (SHA-256 `428a378e…df49`).
+- 18:08 declared smoke launched; L40S secure capacity exhausted (`SUPPLY_CONSTRAINT`) until 18:21.
+- 18:21–19:13 declared smoke on pod 3k4wvgum2gefj1 (deleted, ≈ $0.95): prefetch ~1,000 s, 200 stage-B steps trained, then the stage-B marker failed (a shell-quoting defect introduced by the round-2 fix and not smoked before 18:07) → JOB-DONE 1. No selection, read or verdict; no judge clip read. **First declaration withdrawn.**
+- 19:16–19:18 fix (single quotes; retry on reading the selection), tested locally through the job's own shell functions; checked by the round-3 reviewer and a fresh reviewer (both GO to declare). **Re-declared at 19:18 UTC.**
+
 RESULTS-PLACEHOLDER
+

@@ -26,7 +26,7 @@ from signtranslator.data.text_motion_dataset import R2Store
 s = R2Store(os.environ)
 if s.exists(sys.argv[1]): sys.exit('marker exists (write-once): ' + sys.argv[1])
 from signtranslator.eval import provenance
-digest = provenance.code_digest(extra_files=("runpod/fleet/clean_tok_s1b.sh", "reports/clean_retrain_stage1b_rule.md"))
+digest = provenance.code_digest(extra_files=('runpod/fleet/clean_tok_s1b.sh', 'reports/clean_retrain_stage1b_rule.md'))
 s.put(sys.argv[1], json.dumps(dict(run=sys.argv[2], end=sys.argv[3], detail=sys.argv[4], code_digest=digest),
                               sort_keys=True).encode())" "$@"; }
 mark() { for a in 1 2 3 4 5; do mark_once "$@" && exists "$1" && return 0; exists "$1" && return 1; sleep $((10 * a)); done; return 1; }
@@ -83,7 +83,8 @@ if ! exists $OUT/selection.json; then
   tail -5 /root/stage-select-$R.log; upload "training-runs/$R/stage-select.log" "/root/stage-select-$R.log"
   [ $s = 0 ] || { echo "FAILED selection (status $s)"; echo S1B-DONE; exit 1; }
 fi
-SEL=$(field $OUT/selection.json selected)
+SEL=X; for a in 1 2 3; do SEL=$(field $OUT/selection.json selected) && break; SEL=X; sleep 15; done   # never skip the read on a transient R2 error
+[ "$SEL" != X ] || { echo "cannot read $OUT/selection.json"; echo S1B-DONE; exit 1; }
 # C. the read (once) and the verdict
 if [ -n "$SEL" ] && [ "$SEL" != "None" ] && ! exists $OUT/read.json; then
   timeout 90m python scripts/clean_tok_s1b_check.py read --selection-key $OUT/selection.json \
