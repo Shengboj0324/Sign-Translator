@@ -95,6 +95,9 @@ NOT_LISTED = (
     "rule file to hash.",
     "The one-slot substitution read (verdict round20/slot-substitution/verdict.json): its rule "
     "reports/slot_substitution_rule.md is on a branch, not on main.",
+    "Rule-like files that are not a read's rule: reports/fingerspelling_instrument_rule_erratum.md (an erratum to the L1 v1 "
+    "rule, which stays as declared and is listed above) and reports/wrist_composition/arm_choice_rule.txt (the "
+    "development rule, written 2026-12-29 20:52 UTC, that chose the arm the wrist freeze read then declared).",
     "Rules not declared: reports/fresh_baseline_rule.md, reports/transitions_rule_draft.md, "
     "reports/hand_redesign_declared_test_draft.md (drafts) and reports/fingerspelling_instrument_rule_v3r.md (not "
     "declared under its stop rule).",

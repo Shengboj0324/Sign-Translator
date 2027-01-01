@@ -14,8 +14,9 @@ Branch `v6-demo-docs` from main `c8b3caa`. Mac only, no GPU, no pod, no spend.
   count equal across record, state, PNG frames and decoded video; renderer acceptance, mirror and deterministic re-render
   true; avatar code digest `5ea19db3…` (unchanged); clean tree; stderr informational only; words and frames equal to
   RC0 demo v4's stored INDEX (`f462f78b…`) and to candidate v5's state; guard v1 verdicts equal to v4's.
-- **Motion against candidate v5:** only `body` (8–41 sentence frames) and `left_hand` (every frame, small; the finger
-  filter runs after the freeze) differ; every other channel is identical. FL0.1's `frozen_frames`: 4, 1, 15, 10, 6, 2, 4,
+- **Motion against candidate v5:** only `body` (8–41 sentence frames, largest difference 0.24–1.90) and `left_hand`
+  (every frame: the fingers are held in the margins, largest difference 0.23–1.80, and the finger filter, which runs after
+  the freeze, spreads smaller changes to the other frames) differ; every other channel is identical. FL0.1's `frozen_frames`: 4, 1, 15, 10, 6, 2, 4,
   12, 2, 8.
 - **Framing (report only; the camera is part of the pinned avatar):** no vertex above the top edge; the most-moving 2% of
   mesh vertices below the bottom edge in 0–58 frames per sentence (v4: 0–58; fewer in v6 on v1-02, -07, -08, -09); a
@@ -39,11 +40,11 @@ Branch `v6-demo-docs` from main `c8b3caa`. Mac only, no GPU, no pod, no spend.
 |---|---|---|---|
 | Commits | About 960 | About 1,400 (1,399 at `c8b3caa`) | `git rev-list --count c8b3caa` |
 | Python | 1,021 files, about 210,000 lines (70,267 / 77,360 / 56,683) | 1,329 files, about 340,000 lines (package 83,647, tests 126,524, scripts 124,051) | `git ls-files '*.py'`, line counts at `c8b3caa` |
-| Tests | About 5,800 | About 10,900 (10,919 collected at `c8b3caa`) | `pytest --collect-only -q tests/`: 10,979 with this branch's 60 new ledger tests, no collection error |
+| Tests | About 5,800 | About 10,900 (10,919 collected at `c8b3caa`) | `pytest --collect-only -q tests/`: 10,981 on this branch (its 60 ledger tests and 2 model-card tests added; reviewer's re-collection), no collection error |
 | Plan | 6,200+ lines | 7,200+ lines | `wc -l docs/NEXT_PHASE_PLAN.md`: 7,260 |
 | Compute | $1,224 … since Oct 20 | same figure, marked as of 2026-11-01, not updated | not re-verified (no repository or R2 source for a current total) |
 | Raters | "raters not started / not recruited", "not yet run on real data" | pilot (240 clips) rendered 2026-12-03, one pilot rater (R01) has it, no answers, no rater result; 7 pilot raters, 9 main raters and a Deaf checker still to find | plan, "Road to May 2027" (line 6732); `reviewer_package/recruitment/README.md` |
-| MODEL_CARD, ASLLRP row | "Whether it covers this generator has not been asked" | 2026-12-29 confirmation (covers the clean retrain) and approved wording | plan, "ASLLRP permission confirmed for the clean build (2026-12-29)" |
+| MODEL_CARD, ASLLRP row | "Whether it covers this generator has not been asked" | 2026-12-29 reply ("looks basically OK"; read as also covering the clean retrain) and approved wording | plan, "ASLLRP permission confirmed for the clean build (2026-12-29)" |
 | MODEL_CARD, attribution | citation only | `ASLLRP_ATTRIBUTION` from `scripts/build_model_card.py`, verbatim, in section 9 | tested (`tests/test_model_card_attribution.py`) |
 | MODEL_CARD, clean retrain | 90–130 L40S h ($80–140) | audit's figure (training + one selector read) and the plan's: ≈346 h, ≈$380 ($330–420); minimum ≈125–155 h ($135–170); first stop/go ≈$8 | `reports/release_licence_audit.md`; `reports/research/clean_retrain_plan.md` §6 |
 
@@ -64,6 +65,11 @@ rule's SHA-256 records the file on disk. Cost is recorded only for W3 (about $1.
 the repository. One declared set rule (dm70 fresh sets). Not listed, with reasons in the file: reads whose rule is a plan
 section (October–early December and the lever 2/3 read), the slot-substitution read (rule on a branch, not on main), and
 undeclared drafts.
+
+Independent review (doc diff, every number checked against the repo and R2): 1 blocking finding (the `left_hand`
+difference was called small; fixed above), 4 non-blocking (test count 10,981 on the branch; "confirmed" softened to
+the reply's words; two rule-like files added to the ledger's not-listed reasons; README's open item on attribution
+wording updated). The README's "Status on 2026-11-01" banner is stale and was left for a separate pass.
 
 Tests under `-W error`: the ledger, attribution, RC0 candidate (v1–v6), rc_translate, meaning trace v2, recruitment kit
 and avatar v2 suites, 472 passed. RC0 pins (`configs/`) unchanged; avatar digest `5ea19db3…`.

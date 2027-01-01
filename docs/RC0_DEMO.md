@@ -574,8 +574,10 @@ differ.
 - **Words, lengths and meaning-guard verdicts: nothing.** On all ten, candidate v6 signs the same words in the same number
   of frames as RC0 demo v4, with the same guard verdict, so lever L changes no word on these ten.
 - **Motion: the left arm and left fingers only.** Against candidate v5's state for the same sentence, only two channels
-  differ: `body` (which carries the arm chains) in 8 to 41 frames per sentence, and `left_hand` in every frame, by small
-  amounts (the 5 Hz finger filter runs after the composition, so a held margin shifts the filtered values around it).
+  differ: `body` (which carries the arm chains) in 8 to 41 frames per sentence, and `left_hand` in every frame. The
+  freeze holds the left fingers in the margins too, so the largest `left_hand` difference per sentence is 0.23 to 1.80
+  (the channel's rotation values), about as large as `body`'s 0.24 to 1.90; the 5 Hz finger filter, which runs after the
+  composition, then spreads smaller changes to the other frames.
   `right_hand`, the head, face, gaze, blink and contact channels are identical. In the contact sheets the clearest
   difference is at word edges: in RC0 demo v4 the left hand drops toward the bottom of the frame between signs, and in v6
   it stays nearer the sign it leaves or joins (for example v1-08's first frame).

@@ -424,7 +424,7 @@ Some changes loosened a rule after we saw numbers. Each is disclosed in the plan
 - **Model weights:** not released.
 - **Datasets:** held privately, and not redistributed. Several are research-only or carry specific conditions. Some terms limit how a dataset may be used or discussed, so this README reports no results specific to those corpora. The plan and reports in this repository do discuss them; that is under review.
 - **Clips in this README:** rendered 3D avatar motion for demonstration only, with no video of any real person. The "real" motion and the English sentences come from How2Sign (Duarte et al., CVPR 2021, https://how2sign.github.io/, CC BY-NC 4.0); we recovered and re-rendered the motion. The GIFs in `docs/figures/demo/` are CC BY-NC 4.0, not Apache-2.0.
-- **Known open items:** consent scope for a recogniser trained on recognition-only data but used to pick words; dataset attribution wording; the terms of each source.
+- **Known open items:** consent scope for a recogniser trained on recognition-only data but used to pick words; dataset attribution wording (ASLLRP's was approved on 2026-12-29; the others are open); the terms of each source.
 
 ---
 
