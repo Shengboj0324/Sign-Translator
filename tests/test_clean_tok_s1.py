@@ -275,8 +275,7 @@ def synthetic_read(n=240, words=552, shift=0., sd=.05, bleu_hyps=None, word_drop
     y5_clean[flip] = False
     channels = ["body", "left_hand", "right_hand", "face", "blink", "head_rotation"]
     return dict(
-        declared_read=True, pins={k: True for k in ("clean_config_is_d2s", "clean_parent_config_is_s8s", "clean_is_best",
-                                                     "clean_release_clean", "clean_manifest")},
+        declared_read=True, pins={k: True for k in K.PINS},
         canary={f: dict(reproduced=True) for f in ("real", "blank", "rt_d2")},
         sentences=dict(signs=[f"s{i}" for i in range(n)], groups=["c01", "c03", "c05"] * (n // 3) + ["c01"] * (n % 3),
                        references=refs, hypotheses=hyps,
@@ -329,6 +328,7 @@ def test_void_conditions():
         (lambda r: r["canary"].pop("blank"), "canary incomplete"),
         (lambda r: r["pins"].update(clean_is_best=False), "pin clean_is_best"),
         (lambda r: r["pins"].pop("clean_release_clean"), "pin clean_release_clean"),
+        (lambda r: r["pins"].update(recognizer_pinned=False), "pin recognizer_pinned"),
         (lambda r: r["words"].update(labels=["X"] * 499), "word clips"),
     ]:
         read = synthetic_read()
@@ -375,6 +375,8 @@ def test_the_rule_constants_are_the_declared_ones():
     assert (K.MARGIN_NATS, K.BLEU_MARGIN, K.WORD_MARGIN, K.CHANNEL_RATIO) == (-.024, -.50, -.05, 1.5)
     assert (K.BOOT, K.SEED, K.MIN_WORDS, K.D20_FREE_CLIPS) == (10_000, 0, 500, 240)
     assert K.CLEAN_MIX[1] == "22a79baacd04eb5a5805c75990c2a23f66982c0c54be9275b8396500261f79bd"
+    assert set(K.PINS) == {"clean_config_is_d2s", "clean_parent_config_is_s8s", "clean_is_best", "clean_release_clean",
+                           "clean_manifest", "recognizer_pinned"}
 
 
 def test_primary_needs_both_bounds_strictly_above_the_margin():

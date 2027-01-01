@@ -57,6 +57,10 @@ STORED = {"real": (f"{O}/tok-probes-v1/forms/form-real.json", "498dcb55529b225b0
 GLOSS_MAP = ("acquisition/2026-10-17-v1/derived/signbank-v1/asl-citizen-gloss-map.json",
              "db98b5915bf6fd51fb11b9401b43e66d55225fa54a9bd12dac253b3e26b15ed9")
 RECOGNIZER = "sign-recognizer-v2"
+RECOGNIZER_CHECKPOINT = ("training-runs/sign-recognizer-v2/checkpoints/step-00027000.pt",
+                         "a126bf42c0fa4ce8a00e168efbe785668a9ee98600d1146e0d0503c087ba82fb")
+PINS = ("clean_config_is_d2s", "clean_parent_config_is_s8s", "clean_is_best", "clean_release_clean", "clean_manifest",
+        "recognizer_pinned")
 WORD_CORPORA = ("asllvd-text-v1", "rit-text-r6")
 FORMS = ("real", "blank", "rt_d2", "rt_clean")
 WORD_FORMS = ("real", "rt_d2", "rt_clean")
@@ -142,7 +146,7 @@ def decide(read: dict, *, smoke: bool = False) -> dict:
     if read.get("declared_read") and len(words["labels"]) < MIN_WORDS:
         void.append(f"{len(words['labels'])} word clips, fewer than {MIN_WORDS}")
     pins = read.get("pins") or {}
-    for name in ("clean_config_is_d2s", "clean_parent_config_is_s8s", "clean_is_best", "clean_release_clean", "clean_manifest"):
+    for name in PINS:
         if pins.get(name) is not True:
             void.append(f"pin {name} failed")
     nll = {f: np.asarray(sentences["nll"][f], np.float64) for f in FORMS}
@@ -340,6 +344,9 @@ def run_read(args) -> int:
             stored_check[name] = canary(nll[name], hyps[name], [stored["nll"][i][0] for i in ix], [stored["hypotheses"][i] for i in ix])
     read_done = time.time()
     # words: recogniser v2 on real and both round trips (the recognisability check's path)
+    best_v2 = json.loads(store.get(f"training-runs/{RECOGNIZER}/best.json"))
+    pins["recognizer_pinned"] = bool(best_v2.get("checkpoint_key") == RECOGNIZER_CHECKPOINT[0] and hashlib.sha256(
+        store.get(RECOGNIZER_CHECKPOINT[0])).hexdigest() == RECOGNIZER_CHECKPOINT[1])
     recogniser, labels, _ = load_model(store, RECOGNIZER, args.device)
     wrecords, wclasses = word_records(store, manifest, labels, args.smoke_train)
     cache = ContentCache(Path(tempfile.gettempdir()) / "sign-translator-cache", 8 * 2 ** 30)
