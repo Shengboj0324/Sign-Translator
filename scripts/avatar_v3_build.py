@@ -77,7 +77,21 @@ def main(argv=None) -> int:
     parser.add_argument("--blender", type=Path, default=DEFAULT_BLENDER)
     parser.add_argument("--force", action="store_true")
     parser.add_argument("--upload", action="store_true")
+    parser.add_argument("--upload-only", action="store_true",
+                        help="store the existing build (record, exports, scene) in R2 without rebuilding; refuses if "
+                             "the scene or an export differs from the record")
     args = parser.parse_args(argv)
+    if args.upload_only:
+        record = json.loads(RECORD.read_text())
+        if file_sha(SCENE) != record["scene"]["blend_sha256"]:
+            raise SystemExit("the scene on disk is not the recorded build")
+        for k, sha in record["exports"].items():
+            if file_sha(EXPORT_DIR / f"{k}.npz") != sha:
+                raise SystemExit(f"export {k} is not the recorded build")
+        record["r2"] = upload(record)
+        RECORD.write_text(json.dumps(record, indent=1, sort_keys=True) + "\n")
+        print(json.dumps(record["r2"]))
+        return 0
     EXPORT_DIR.mkdir(parents=True, exist_ok=True)
     for key, (rel, digest, _, kind) in SOURCES.items():
         src = PACKAGE_DIR / rel

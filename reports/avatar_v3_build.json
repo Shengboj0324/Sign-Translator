@@ -28,6 +28,11 @@
    "vertices": 15047
   }
  },
+ "r2": {
+  "bytes": 13923653,
+  "files": 7,
+  "prefix": "avatar/v3/build-78d53d942f04"
+ },
  "rest_orthonormalised_max": 7.95776079898225e-06,
  "rest_rounded_sha256": "37ac774788df3cc5f442704407032ea301fb5473aa1c1692c64ae0577299f27a",
  "scene": {
