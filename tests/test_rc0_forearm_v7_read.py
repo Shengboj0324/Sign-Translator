@@ -111,6 +111,12 @@ def rec(png, bundle_file="b", frames=None, arrays=None):
 def test_aa_needs_every_frame_and_the_bundle_identical():
     a = rec(["1", "2", "3"])
     assert R.aa_check(a, rec(["1", "2", "3"]))["ok"]
+    other_video = rec(["1", "2", "3"])
+    other_video["video_sha256"] = "w"
+    assert not R.aa_check(a, other_video)["ok"]                         # the encoder must reproduce too
+    other_hol = rec(["1", "2", "3"])
+    other_hol["hol_sha256"] = "g"
+    assert not R.aa_check(a, other_hol)["ok"]                           # and the extraction
     bad = R.aa_check(a, rec(["1", "X", "3"]))
     assert not bad["ok"] and bad["png_frames_differing"] == 1
     assert not R.aa_check(a, rec(["1", "2", "3"], bundle_file="c"))["ok"]
@@ -231,7 +237,8 @@ def test_the_declared_guard_refuses_a_draft_or_another_rule(tmp_path):
 
 def test_the_code_digest_covers_the_fix_and_the_harness(tmp_path):
     import shutil
-    files = set(R.CODE_FILES) | {str(p.relative_to(ROOT)) for p in (ROOT / "signtranslator/avatar_render").glob("*.py")}
+    files = R.code_files(ROOT)
+    assert "signtranslator/pose/rotations.py" in files and "scripts/rc_translate.py" in files      # transitive imports covered
     if not (ROOT / "reports/rc0_forearm_v7_draw.json").exists():
         pytest.skip("the draw is not written yet")
     for f in files:
@@ -363,3 +370,82 @@ def test_the_loop_flags_failures_aa_and_pairs(monkeypatch, tmp_path):
     assert not stub_loop(monkeypatch, tmp_path / "c", pair_bad=("c4",))[0]["checks"]["pairs_ok"]
     res = stub_loop(monkeypatch, tmp_path / "d", fail=("c0",))[0]
     assert not res["checks"]["aa_ok"]                                   # an A/A clip whose first render failed proves nothing
+
+
+def test_v2_is_non_inferiority():
+    rows, _ = same_everywhere()
+    rng = np.random.default_rng(4)
+    wide = fulls({f"p{i}": [(.05, .05 + d) for d in rng.normal(.01, .06, 3)] for i in range(15)})
+    d = R.decide(rows, wide)
+    assert d["V2"]["lower"] < 0.02 < d["V2"]["upper"] and not d["V2"]["passed"] and not d["adopt"]
+    one = fulls({"p0": [(.05, .05)]})
+    assert R.decide(rows, one)["V2"]["passed"] is None                 # one person: no bound, INVALID
+
+
+def test_an_unchanged_clip_must_give_the_same_video_and_extraction(tmp_path):
+    inv, r0, r1, d0, d1 = pair_setup(tmp_path, [], ["a", "b", "c"], ["a", "b", "c"], ["x", "y", "z"], ["x", "y", "z"])
+    assert R.pair_checks(inv, r0, r1, d0, d1, 720, 1280)["ok"]
+    r1["video_sha256"] = "other"
+    out = R.pair_checks(inv, r0, r1, d0, d1, 720, 1280)
+    assert not out["ok"] and not out["unchanged_clip_video_and_extraction_identical"]
+
+
+def test_a_stop_is_never_caught_as_a_failed_render(monkeypatch, tmp_path):
+    def stop(*a, **k):
+        raise R.Stop("SIGTERM")
+    monkeypatch.setattr(R, "render_one", stop)
+    with pytest.raises(R.Stop):
+        R.render_quiet(None, None, None, tmp_path / "r", [0.], "blender", "today")
+    calls = []
+
+    def fail(*a, **k):
+        calls.append(1)
+        raise SystemExit("Blender failed")
+    monkeypatch.setattr(R, "render_one", fail)
+    assert R.render_quiet(None, None, None, tmp_path / "r", [0.], "blender", "today")["failed"] and len(calls) == 2
+
+
+def test_contention_waits_for_quiet_before_rerendering(monkeypatch, tmp_path):
+    seen, waits = [], []
+
+    def render(av, m, cam, out_dir, *a, **k):
+        seen.append(1)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        return dict(other_blender_pids=[1] if len(seen) < 3 else [], blender_seconds=1.)
+    monkeypatch.setattr(R, "render_one", render)
+    monkeypatch.setattr(R, "wait_quiet", lambda *a, **k: waits.append(1) or 0.)
+    out = R.render_quiet(None, None, None, tmp_path / "r", [0.], "blender", "today")
+    assert len(seen) == 3 and len(waits) == 2 and not out.get("contended")
+    seen.clear()
+    monkeypatch.setattr(R, "render_one", lambda av, m, cam, out_dir, *a, **k: seen.append(1) or out_dir.mkdir(parents=True, exist_ok=True)
+                        or dict(other_blender_pids=[9], blender_seconds=1.))
+    assert R.render_quiet(None, None, None, tmp_path / "s", [0.], "blender", "today")["contended"] and len(seen) == R.MAX_CONTENDED + 1
+
+
+def test_wait_quiet_returns_after_a_quiet_spell(monkeypatch):
+    state = iter([[1], [1], [], [], [], [], [], [], [], []])
+    monkeypatch.setattr(R, "blender_processes", lambda *a: next(state, []))
+    assert R.wait_quiet(quiet_s=.05, cap_s=5, poll=.02) < 2
+
+
+def test_the_encoder_context_opens_with_one_thread(tmp_path):
+    import av
+    with R.single_thread_encoder():
+        with av.open(str(tmp_path / "x.mp4"), mode="w") as c:
+            s = c.add_stream("libx264", rate=30)
+            s.width, s.height, s.pix_fmt = 64, 64, "yuv420p"
+            s.options = {"preset": "slow"}
+            for k in range(3):
+                for pkt in s.encode(av.VideoFrame.from_ndarray(np.full((64, 64, 3), k * 40, np.uint8), format="rgb24")):
+                    c.mux(pkt)
+            assert s.codec_context.thread_count == 1
+            for pkt in s.encode():
+                c.mux(pkt)
+
+
+def test_touched_crops_are_reported_not_decided():
+    rows, full = same_everywhere()
+    for r in rows[:100]:
+        r["touched"] = True
+    d = R.decide(rows, full)
+    assert d["N1_touched_report_only"]["crops"] == 100 and d["adopt"]

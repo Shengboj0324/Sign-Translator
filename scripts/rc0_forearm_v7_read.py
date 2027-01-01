@@ -20,9 +20,10 @@ discarded and re-rendered (at most ``MAX_CONTENDED`` times; still contended -> t
 differ only at lowerarm02, local rotations only at lowerarm02 and wrist, bone directions within 1e-9); bundle invariants (per-frame
 posed vertices of every mesh bit-identical on every frame whose pose the fix leaves alone; every non-vertex array bit-identical but
 ``provenance`` and the production camera's ``camera.centre``/``camera.span``, which the selfie camera replaces); rig oracles equal
-within 1e-6 px; rendered PNG frames byte-identical on every unchanged frame; the forearm-roll record present on every roll render;
+within 1e-6 px; rendered frames' decoded pixels identical on every unchanged frame; the forearm-roll record present on every roll render;
 the A/A check (``AA_CLIPS`` clips drawn by ``AA_SALT``, both arms rendered a second time: every PNG frame and the bundle
-byte-identical to the first render).
+identical to the first render in decoded pixels, video and extraction; a clip the fix leaves alone gives the
+same video and extraction in both arms).
 """
 from __future__ import annotations
 
@@ -62,6 +63,7 @@ SEED = 20261231                                   # crop margins, as every rende
 AA_SALT = "rc0-forearm-v7-aa-v1:"
 AA_CLIPS = 5
 MAX_CONTENDED = 3
+QUIET_S, QUIET_CAP_S = 60., 7200.                # before a re-render: no Blender seen for 60 s (waiting at most 2 h)
 #: the draw (fixed before declaration): the persons of the allocation's forearm half; per person the list's clips in rank order
 #: (drawn, then the pool), each cut to its annotated span +- ``WINDOW_PAD_S`` (clipped to the video), kept when the spelling
 #: hand is present on >= ``MIN_PRESENCE`` of the annotated span's frames; the first ``CLIPS_PER_PERSON`` kept clips per person;
@@ -71,7 +73,7 @@ MIN_PRESENCE = .85
 CLIPS_PER_PERSON = 10
 MIN_CLIPS = 10
 MIN_PERSONS = 12
-#: the decision (rule section 4): one-sided 97.5% Student-t bounds on per-person values, every person weighted equally
+#: the decision (rule section 3): one-sided 97.5% Student-t bounds on per-person values, every person weighted equally
 BOUNDS = dict(alpha=0.025, n1_margin=-0.02, n2_min_crops=20, n2_harm=-0.05, v2_harm_cer=0.02)
 #: the code the declared read runs (decision, draw, harness, the fix and its wrapper, the production render path, readers,
 #: alignment, features, extractor, camera, configs); pinned by the rule's ``Code digest`` line.
@@ -88,10 +90,23 @@ CODE_FILES = (
     "signtranslator/models/fingerspelling_ctc.py", "signtranslator/data_engineering/video_landmarks.py",
     "signtranslator/data_engineering/landmark_kinematics.py", "configs/fingerspelling/l1_v3_draft.json",
     "reports/fsboard_valtest_v1_list.json", "reports/rc0_forearm_v7_allocation.json", "reports/rc0_forearm_v7_draw.json",
-    "scripts/fsboard_valtest_fetch.py",
+    "scripts/fsboard_valtest_fetch.py", "configs/rc0/candidate_v7.json", "configs/rc0/candidate_v6.json",
 )
+#: the renderer versions the read must run with (candidate v7's overlay; the determinism evidence was measured with these)
+BLENDER_VERSION = "Blender 5.3.0 | build hash: 02f0899d78e3"
+DEV_R2 = "renders/rc0-forearm-v7-dev-2027-01-01/dev_result_full.json"
+V7_AVATAR_DIGEST = "6e0caebd794e57f5a23493e76e8da9950e4bdbfd848bc6e11bfd66ca5a0ace4f"
 #: RC0 v6's avatar code digest (rc_translate.avatar_code_digest), unchanged by this read
 RC0_AVATAR_DIGEST = "5ea19db370026a160479e92528543e839eb7f0bc209c30fe402c85fc5cb6ce64"
+
+
+class Stop(BaseException):
+    """SIGTERM: stops the read (cleanup runs: the render lock is released, subprocess.run kills its Blender child). Never caught
+    as a failed render or a read error."""
+
+
+def _stop(*_):
+    raise Stop("SIGTERM")
 
 
 def log(*parts):
@@ -102,11 +117,18 @@ def sha(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
 
 
+def code_files(root: Path = ROOT, files=CODE_FILES) -> list[str]:
+    """``files`` plus every Python file under scripts/ and signtranslator/ (so every transitive import is covered)."""
+    root = Path(root)
+    py = {str(q.relative_to(root)) for d in ("scripts", "signtranslator") for q in (root / d).rglob("*.py")
+          if "__pycache__" not in q.parts}
+    return sorted(set(files) | py)
+
+
 def code_digest(root: Path = ROOT, files=CODE_FILES) -> str:
-    """SHA-256 over every file the read runs (plus the whole avatar_render package), path and content, sorted."""
+    """SHA-256 over ``code_files`` (path and content, sorted)."""
     h = hashlib.sha256()
-    extra = {str(p.relative_to(root)) for p in (Path(root) / "signtranslator" / "avatar_render").glob("*.py")}
-    for f in sorted(set(files) | extra):
+    for f in code_files(root, files):
         h.update(f.encode() + b"\0" + (Path(root) / f).read_bytes() + b"\0")
     return h.hexdigest()
 
@@ -156,11 +178,9 @@ class Watch:
     def run(self):
         while not self.stop.is_set():
             now = set(blender_processes())
-            new = now - self.before - self.mine
-            # the first new Blender after the lock is ours (run_blender's child); any second one is someone else's
-            if not self.mine and new:
-                children = _children(os.getpid())
-                self.mine |= new & children
+            new = now - self.before - self.mine - self.others
+            if new:                                  # a Blender descended from this process is ours; any other is not
+                self.mine |= new & _children(os.getpid())
                 new -= self.mine
             self.others |= new | (now & self.before)
             self.stop.wait(self.poll)
@@ -350,7 +370,19 @@ def render_quiet(av, motion, camera, out_dir: Path, times, blender: str, arm: st
             rec.update(attempts=attempts, contended=True)
             (out_dir / "render_info.json").write_text(json.dumps(rec, indent=1) + "\n")
             return rec
-        log(f"{out_dir.name} {arm}: another Blender ran during the render ({rec['other_blender_pids']}); re-rendering")
+        log(f"{out_dir.name} {arm}: another Blender ran during the render ({rec['other_blender_pids']}); waiting for quiet, then "
+            "re-rendering")
+        wait_quiet()
+
+
+def wait_quiet(quiet_s: float = QUIET_S, cap_s: float = QUIET_CAP_S, poll: float = 2.) -> float:
+    """Wait until no Blender process has been seen for ``quiet_s`` seconds (at most ``cap_s``); returns the seconds waited."""
+    t0 = last = time.time()
+    while time.time() - last < quiet_s and time.time() - t0 < cap_s:
+        if blender_processes():
+            last = time.time()
+        time.sleep(poll)
+    return time.time() - t0
 
 
 def pair_checks(inv: dict, r0: dict, r1: dict, d0: Path, d1: Path, width: int, height: int) -> dict:
@@ -370,21 +402,24 @@ def pair_checks(inv: dict, r0: dict, r1: dict, d0: Path, d1: Path, width: int, h
         scale = np.array([width, height, 1.])
         odiff = max(float(np.nanmax(np.abs((z0[s] - z1[s]).astype(np.float64) * scale))) for s in ("left", "right"))
     roll_ok = r1.get("forearm_roll") is not None and r1["forearm_roll"].get("version") == "forearm-roll-v1"
-    ok = not vert_bad and not array_bad and not png_bad and odiff <= 1e-6 and roll_ok
+    # a clip whose pose the fix leaves alone must give the same video and the same extraction in both arms
+    unchanged_same = bool(changed) or (r0.get("video_sha256") == r1.get("video_sha256") and r0.get("hol_sha256") == r1.get("hol_sha256"))
+    ok = not vert_bad and not array_bad and not png_bad and odiff <= 1e-6 and roll_ok and unchanged_same
     return dict(ok=bool(ok), unchanged_frames=inv["frames"] - len(changed), changed_frames=len(changed),
                 vertex_frames_differing_unchanged=vert_bad[:20], arrays_differing=array_bad,
                 png_frames_differing_unchanged=png_bad[:20], png_changed_frames_differing=int(png_changed_differ),
-                oracle_max_diff_px=odiff, roll_record=roll_ok)
+                oracle_max_diff_px=odiff, roll_record=roll_ok, unchanged_clip_video_and_extraction_identical=unchanged_same)
 
 
 def aa_check(first: dict, second: dict) -> dict:
     same_png = first.get("png") == second.get("png") and bool(first.get("png"))
     same_bundle = first["bundle"]["file"] == second["bundle"]["file"]
     differing = sum(a != b for a, b in zip(first.get("png", []), second.get("png", []))) if not same_png else 0
-    return dict(ok=bool(same_png and same_bundle), png_identical=bool(same_png), bundle_identical=bool(same_bundle),
-                png_frames_differing=int(differing), frames=len(first.get("png", [])),
-                video_identical=first.get("video_sha256") == second.get("video_sha256"),
-                extraction_identical=first.get("hol_sha256") == second.get("hol_sha256"))
+    video = first.get("video_sha256") is not None and first.get("video_sha256") == second.get("video_sha256")
+    hol = first.get("hol_sha256") is not None and first.get("hol_sha256") == second.get("hol_sha256")
+    return dict(ok=bool(same_png and same_bundle and video and hol), png_identical=bool(same_png), bundle_identical=bool(same_bundle),
+                png_frames_differing=int(differing), frames=len(first.get("png", [])), video_identical=video,
+                extraction_identical=hol)
 
 
 def aa_pick(names: list[str], n: int = AA_CLIPS) -> list[str]:
@@ -393,7 +428,8 @@ def aa_pick(names: list[str], n: int = AA_CLIPS) -> list[str]:
 
 # ---- reading -------------------------------------------------------------------------------------------------------
 
-def read_clip(v2, item: dict, rec, pose, left, right, times, prompt, dirs: dict, rng, skipped) -> tuple[list, dict | None]:
+def read_clip(v2, item: dict, rec, pose, left, right, times, prompt, dirs: dict, rng, skipped,
+              changed: list | None = None) -> tuple[list, dict | None]:
     """(crop rows, full-clip row) of one clip: v2 alignment on the source (CER <= 0.2), every letter cropped at its span with
     margins 3-10 (``rng``), source-window presence >= 0.85, the same window cut from each arm's extraction; the full-clip v2
     CER of each arm's whole render."""
@@ -447,7 +483,9 @@ def read_clip(v2, item: dict, rec, pose, left, right, times, prompt, dirs: dict,
         if len(xs) != 1 + len(arrays):
             skipped["no_render_hand"] += 1
             continue
-        rows.append(dict(person=item["person"], letter=text[k], clip=item["video_name"], x=xs))
+        ct = np.asarray(times, dtype=np.float64)[list(changed or [])] - float(times[0]) if changed else np.zeros(0)
+        touched = bool(((ct >= t0 - 1e-6) & (ct <= t1 + 1e-6)).any())
+        rows.append(dict(person=item["person"], letter=text[k], clip=item["video_name"], touched=touched, x=xs))
     return rows, full
 
 
@@ -469,7 +507,7 @@ def read_rows(store, rows: list) -> None:
 # ---- decision (pure) -----------------------------------------------------------------------------------------------
 
 def decide(rows: list[dict], full: list[dict], b: dict = BOUNDS) -> dict:
-    """N1, N2 and V2 of the rule (section 4). ``rows``: per crop dict(person, letter, read={today, today_roll}); ``full``: per
+    """N1, N2 and V2 of the rule (section 3). ``rows``: per crop dict(person, letter, read={today, today_roll}); ``full``: per
     clip dict(person, today_cer, today_roll_cer)."""
     import hand_transfer_test as HTT
     persons = sorted({r["person"] for r in rows})
@@ -502,22 +540,31 @@ def decide(rows: list[dict], full: list[dict], b: dict = BOUNDS) -> dict:
         v2 = dict(HTT.t_bounds(ch2, b["alpha"]), bound=b["v2_harm_cer"], clips=len(full),
                   cer_today=float(np.mean([r["today_cer"] for r in full])),
                   cer_today_roll=float(np.mean([r["today_roll_cer"] for r in full])))
-        v2["passed"] = v2["lower"] is None or v2["lower"] <= b["v2_harm_cer"]
+        v2["passed"] = None if v2["upper"] is None else v2["upper"] <= b["v2_harm_cer"]    # non-inferiority; None: INVALID
     else:
         v2 = dict(passed=None, note="missing second-reader (frozen v2 full-clip) readings: the read is INVALID")
     out = dict(persons=len(persons), crops=len(rows), N1=n1, N2=n2, V2=v2)
     out["adopt"] = bool(n1["passed"] and n2["passed"] and v2["passed"] is True)
+    touched = [r for r in rows if r.get("touched")]
+    if touched:                                      # report-only: the crops whose window holds a frame the fix changes
+        tp = sorted({r["person"] for r in touched})
+        g = [acc([r for r in touched if r["person"] == p], "today_roll") - acc([r for r in touched if r["person"] == p], "today")
+             for p in tp]
+        out["N1_touched_report_only"] = dict(HTT.t_bounds(g, b["alpha"]), crops=len(touched),
+                                             accuracy_today=acc(touched, "today"), accuracy_today_roll=acc(touched, "today_roll"))
     return out
 
 
 # ---- power simulation (development, quiet) ---------------------------------------------------------------------------
 
 def simulate(rows: list[dict], full: list[dict], persons: int, clips: int, sims: int = 2000, seed: int = 0,
-             shift: float = 0.) -> dict:
+             shift: float = 0., cer_shift: float = 0., letter: str | None = None, letter_shift: float = 0.) -> dict:
     """Adoption probability of this rule's decision on ``persons`` persons x ``clips`` clips, drawn from the development
-    persons (persons with replacement, each person's clips resampled with replacement). ``shift``: a true accuracy change
-    added to the roll arm by flipping a share of today-correct roll readings to wrong (negative) or wrong to right (positive),
-    clip by clip at random, to measure power against a real harm."""
+    persons (persons with replacement, each person's clips resampled with replacement). True harms, added to the v7 arm:
+    ``shift``: a share of v7's correct v3 readings turned wrong (negative) or wrong ones right (positive), crop by crop at
+    random, so the mean accuracy moves by ``shift``; ``cer_shift``: added to v7's full-clip v2 CER of every clip;
+    ``letter``/``letter_shift``: only crops of that letter, their v7 accuracy moved by ``letter_shift``. Records how often
+    each test passes and N2's declared harms."""
     rng = np.random.default_rng(seed)
     clips_of = collections.defaultdict(lambda: collections.defaultdict(list))
     for r in rows:
@@ -525,45 +572,64 @@ def simulate(rows: list[dict], full: list[dict], persons: int, clips: int, sims:
     full_of = {(r["person"], r["clip"]): r for r in full}
     people = sorted(clips_of)
     base = _acc(rows)
+    lbase = _acc([r for r in rows if r["letter"] == letter]) if letter else None
     tally = collections.Counter()
+
+    def moved(read, truth, amount, b):
+        if amount < 0 and read == truth and rng.random() < -amount / max(1e-9, b):
+            return "?"
+        if amount > 0 and read != truth and rng.random() < amount / max(1e-9, 1 - b):
+            return truth
+        return read
     for _ in range(sims):
         rs, fs = [], []
         for pi, k in enumerate(rng.integers(0, len(people), persons)):
             p = people[k]
             ids = sorted(clips_of[p])
-            for j, c in enumerate(rng.integers(0, len(ids), clips)):
-                tag = f"s{pi}"
+            tag = f"s{pi}"
+            for c in rng.integers(0, len(ids), clips):
                 for r in clips_of[p][ids[c]]:
                     read = dict(r["read"])
-                    if shift < 0 and read["today_roll"] == r["letter"] and rng.random() < -shift / max(1e-9, base):
-                        read["today_roll"] = "?"
-                    elif shift > 0 and read["today_roll"] != r["letter"] and rng.random() < shift / max(1e-9, 1 - base):
-                        read["today_roll"] = r["letter"]
+                    read["today_roll"] = moved(read["today_roll"], r["letter"], shift, base)
+                    if letter and r["letter"] == letter:
+                        read["today_roll"] = moved(read["today_roll"], r["letter"], letter_shift, lbase)
                     rs.append(dict(r, person=tag, read=read))
                 f = full_of.get((p, ids[c]))
                 if f is not None:
-                    fs.append(dict(f, person=tag))
+                    fs.append(dict(f, person=tag, today_roll_cer=f["today_roll_cer"] + cer_shift))
         d = decide(rs, fs)
         tally["adopt"] += d["adopt"]
         for k in ("N1", "N2", "V2"):
             tally[k] += bool(d[k]["passed"])
-    return dict(sims=sims, persons=persons, clips_per_person=clips, shift=shift, dev_persons=len(people),
-                adoption_probability=tally["adopt"] / sims, pass_rates={k: tally[k] / sims for k in ("N1", "N2", "V2")})
+        for h in d["N2"]["harm"]:
+            tally["harm:" + h] += 1
+    return dict(sims=sims, persons=persons, clips_per_person=clips, shift=shift, cer_shift=cer_shift, letter=letter,
+                letter_shift=letter_shift, dev_persons=len(people), adoption_probability=tally["adopt"] / sims,
+                pass_rates={k: tally[k] / sims for k in ("N1", "N2", "V2")},
+                n2_harm_rates={k[5:]: v / sims for k, v in sorted(tally.items()) if k.startswith("harm:")})
 
 
 def _acc(rows) -> float:
-    return float(np.mean([r["read"]["today_roll"] == r["letter"] for r in rows]))
+    return float(np.mean([r["read"]["today_roll"] == r["letter"] for r in rows])) if rows else 0.
 
 
 def cmd_simulate(args) -> int:
-    d = json.loads(Path(args.dev).read_text())
+    raw = Path(args.dev).read_bytes()
+    d = json.loads(raw)
     rows, full = d["per_crop"], d["per_clip_full"]
-    out = dict(source=str(args.dev), dev_crops=len(rows), dev_clips=len(full), scenarios=[])
-    for persons, clips in ((14, 12), (14, 10), (12, 10), (14, 20)):
-        for shift in (0., -0.01, -0.02, -0.03, -0.04):
-            s = simulate(rows, full, persons, clips, sims=args.sims, shift=shift)
-            out["scenarios"].append(s)
-            log(json.dumps(s))
+    common = collections.Counter(r["letter"] for r in rows).most_common(1)[0][0]
+    out = dict(source=str(args.dev), source_sha256=sha(raw), source_r2=DEV_R2, dev_crops=len(rows), dev_clips=len(full),
+               scenarios=[])
+    plan = [dict(persons=p, clips=c, shift=sh) for p, c in ((14, 10), (14, 12), (12, 10), (14, 20))
+            for sh in (0., -0.01, -0.02, -0.03, -0.04)]
+    plan += [dict(persons=p, clips=c) for p, c in ((14, 5), (12, 5))]                              # attrition
+    plan += [dict(persons=14, clips=10, cer_shift=x) for x in (0.01, 0.02, 0.03, 0.04)]             # V2 under a real CER harm
+    plan += [dict(persons=14, clips=10, letter=common, letter_shift=x) for x in (-0.15, -0.3, -0.5)]  # N2: one letter harmed
+    for kw in plan:
+        persons, clips = kw.pop("persons"), kw.pop("clips")
+        s_ = simulate(rows, full, persons, clips, sims=args.sims, **kw)
+        out["scenarios"].append(s_)
+        log(json.dumps({k: v for k, v in s_.items() if k not in ("sims", "dev_persons")}))
     Path(args.out).write_text(json.dumps(out, indent=1) + "\n")
     return 0
 
@@ -741,7 +807,7 @@ def render_and_check(items: list, load, work: Path, blender: str, aa: list[str],
     return dict(clips=clips, aa=aa_out, checks=checks)
 
 
-def read_all(store, items: list, load, work: Path, failures: list) -> tuple[list, list, dict]:
+def read_all(store, items: list, load, work: Path, failures: list, changed: dict | None = None) -> tuple[list, list, dict]:
     import fingerspelling_l1_v3 as V3
     v2 = V3.load_v2_checkpoint(store, "cpu")
     rng = np.random.default_rng(SEED)
@@ -754,7 +820,7 @@ def read_all(store, items: list, load, work: Path, failures: list) -> tuple[list
             continue
         dirs = {arm: work / arm / v.replace("/", "_") for arm in ARMS}
         try:
-            r, f = read_clip(v2, item, rec, pose, left, right, times, prompt, dirs, rng, skipped)
+            r, f = read_clip(v2, item, rec, pose, left, right, times, prompt, dirs, rng, skipped, (changed or {}).get(v))
         except (Exception, SystemExit) as error:                        # noqa: BLE001 - recorded; the read is INVALID
             skipped["read_error"] += 1
             errors.append(dict(clip=v, error=repr(error)))
@@ -771,6 +837,7 @@ def summary(rows, full) -> dict:
     ok = lambda r, a: float(r["read"][a] == r["letter"])              # noqa: E731
     return dict(accuracy={a: V2H.person_bootstrap(rows, lambda r, a=a: ok(r, a)) for a in ("source", *ARMS)},
                 roll_minus_today=V2H.person_bootstrap(rows, lambda r: ok(r, "today_roll") - ok(r, "today")),
+                touched_crops=sum(bool(r.get("touched")) for r in rows),
                 reads_differing=dict(v3=sum(r["read"]["today_roll"] != r["read"]["today"] for r in rows),
                                      v2_crops=sum(r["read_v2"]["today_roll"] != r["read_v2"]["today"] for r in rows),
                                      crops=len(rows)),
@@ -802,7 +869,8 @@ def cmd_dev(args) -> int:
     aa = aa_pick([i["video_name"] for i in items])
     res = render_and_check(items, load, work, args.blender, aa,
                            progress=lambda k, n, s: log(f"dev clips {k}/{n} ({s / 60:.1f} min)"))
-    rows, full, skipped = read_all(store, items, load, work, res["checks"]["failed_or_contended"])
+    rows, full, skipped = read_all(store, items, load, work, res["checks"]["failed_or_contended"],
+                                   {v: e["motion"]["changed_frames"] for v, e in res["clips"].items()})
     out = dict(development=True, clips=len(items), persons=len({r["person"] for r in rows}), checks=res["checks"], aa=res["aa"],
                skipped=skipped, decision_dev=decide(rows, full), per_clip=res["clips"], per_crop=rows, per_clip_full=full,
                **summary(rows, full))
@@ -866,11 +934,29 @@ def declared_rule(declared_sha: str, path: Path = RULE_FILE) -> str:
         if not m or m.group(1) != want:
             raise SystemExit(f"ALERT the rule does not pin this {label.lower()}")
     import rc_translate
+    import render_avatar as ra
     if rc_translate.avatar_code_digest() != RC0_AVATAR_DIGEST:
         raise SystemExit("ALERT RC0's avatar code digest changed")
+    if rc_translate.avatar_v7_code_digest() != V7_AVATAR_DIGEST or \
+            json.loads((ROOT / "configs/rc0/candidate_v7.json").read_text())["avatar"]["code_digest"] != V7_AVATAR_DIGEST:
+        raise SystemExit("ALERT candidate v7's renderer digest is not the pinned one")
+    if ra.blender_version(Path(BLENDER)) != BLENDER_VERSION:
+        raise SystemExit(f"ALERT Blender is not {BLENDER_VERSION}")
     if not json.loads(DRAW_FILE.read_text()).get("runs"):
         raise SystemExit("ALERT the draw left fewer than the minimum persons: the read does not run")
     return text
+
+
+def versions() -> dict:
+    """The libraries a render, its encode and its extraction ran with."""
+    import platform
+    import av
+    import mediapipe
+    import torch
+    import render_avatar as ra
+    return dict(blender=ra.blender_version(Path(BLENDER)), python=platform.python_version(), numpy=np.__version__,
+                torch=torch.__version__, pyav=av.__version__, ffmpeg={k: list(v) for k, v in av.library_versions.items()},
+                mediapipe=mediapipe.__version__, macos=platform.mac_ver()[0], machine=platform.machine())
 
 
 def git_clean() -> bool:
@@ -890,12 +976,17 @@ def cmd_run(args) -> int:
     items = d["clips"]
     verify_valtest(store, [i["name"] for i in items])
     commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
-    T.once_marker(store, f"{PREFIX}/started.json", dict(rule_sha256=args.declared_sha, code_digest=code_digest(), commit=commit,
-                                                       draw_sha256=sha(DRAW_FILE.read_bytes()),
-                                                       blender_processes_at_start=blender_processes(),
-                                                       ps=subprocess.run(["ps", "-axo", "pid=,comm="], capture_output=True,
-                                                                         text=True).stdout.count("\n")),
-                  resume=args.resume)
+    if store.exists(f"{PREFIX}/result.json") or store.exists(f"{PREFIX}/verdict.json"):
+        raise SystemExit("ALERT a result of this read is stored: it is read once and never re-run")
+    fields = dict(rule_sha256=args.declared_sha, code_digest=code_digest(), commit=commit, draw_sha256=sha(DRAW_FILE.read_bytes()),
+                  blender_processes_at_start=blender_processes(), versions=versions())
+    status = T.once_marker(store, f"{PREFIX}/started.json", fields, resume=args.resume)
+    if status == "resumed":                          # an interrupted run (no result stored): every render is redone
+        from signtranslator.data_engineering.fsboard import put_once
+        n = 1
+        while put_once(store, f"{PREFIX}/resumed-{n}.json", json.dumps(dict(fields, reason=args.resume_reason,
+                       utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())), sort_keys=True).encode()) != "written":
+            n += 1
     rows_by_name = {r["name"]: r for r in json.loads(LIST_FILE.read_text())["rows"]}
     texts = phrases(store, {i["name"]: rows_by_name[i["name"]] for i in items})
     cache = {}
@@ -919,10 +1010,11 @@ def cmd_run(args) -> int:
     if not ck["aa_ok"]:
         void.append("A/A reproducibility failed")
     result = dict(kind="rc0-forearm-v7-read-result", rule_sha256=args.declared_sha, code_digest=code_digest(), commit=commit,
+                  versions=versions(), v7_avatar_digest=V7_AVATAR_DIGEST, rc0_avatar_digest=RC0_AVATAR_DIGEST,
                   draw_sha256=sha(DRAW_FILE.read_bytes()), checks=ck, aa=res["aa"], per_clip=res["clips"],
                   utc_renders_done=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
     if not void:                                    # letters are read only when every check before reading passed
-        rows, full, skipped = read_all(store, items, load, work, [])
+        rows, full, skipped = read_all(store, items, load, work, [], {v: e["motion"]["changed_frames"] for v, e in res["clips"].items()})
         dec = decide(rows, full)
         persons = dec["persons"]
         if dec["V2"]["passed"] is None:
@@ -941,10 +1033,11 @@ def cmd_run(args) -> int:
     verdict = dict(kind="rc0-forearm-v7-read-verdict", rule_sha256=args.declared_sha, code_digest=code_digest(), commit=commit,
                    result_sha256=sha(blob), verdict=result["verdict"], void=result["void"], void_reasons=void,
                    adopt=bool(result.get("decision", {}).get("adopt")) and not void,
+                   n1_touched_report_only=None if void else result["decision"].get("N1_touched_report_only"),
                    conditions=None if void else {k: {q: result["decision"][k].get(q) for q in
                                                      ("mean", "lower", "upper", "passed", "harm", "family", "margin", "bound")
                                                      if q in result["decision"][k]} for k in ("N1", "N2", "V2")},
-                   candidate="rc0-candidate-v7", utc=result["utc"])
+                   candidate="rc0-candidate-v7", v7_avatar_digest=V7_AVATAR_DIGEST, utc=result["utc"])
     vblob = json.dumps(verdict, indent=1, sort_keys=True, default=float).encode()
     L1.put_or_fail(store, f"{PREFIX}/verdict.json", vblob)
     (ROOT / "reports" / "rc0_forearm_v7_result.json").write_bytes(blob + b"\n")
@@ -957,7 +1050,7 @@ def cmd_run(args) -> int:
 def main(argv=None) -> int:
     import signal
     # SIGTERM runs the cleanup (the render lock is released, subprocess.run kills its Blender child)
-    signal.signal(signal.SIGTERM, lambda *a: sys.exit(143))
+    signal.signal(signal.SIGTERM, _stop)
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="command", required=True)
     c = sub.add_parser("code-digest")
@@ -982,11 +1075,17 @@ def main(argv=None) -> int:
     c = sub.add_parser("run")
     c.add_argument("--declared-sha", required=True)
     c.add_argument("--work-dir", required=True)
-    c.add_argument("--resume", action="store_true")
+    c.add_argument("--resume", action="store_true",
+                   help="continue an interrupted read (only while no result is stored; every render is redone; recorded)")
+    c.add_argument("--resume-reason", default="")
     c.add_argument("--blender", default=BLENDER)
     c.set_defaults(func=cmd_run)
     args = p.parse_args(argv)
-    return args.func(args)
+    try:
+        return args.func(args)
+    except Stop:
+        log("stopped (SIGTERM)")
+        return 143
 
 
 if __name__ == "__main__":

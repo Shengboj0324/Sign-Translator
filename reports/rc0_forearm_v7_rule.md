@@ -2,7 +2,7 @@
 
 Status: NOT YET DECLARED (independent review pending)
 
-Code digest: `be0a376d4397ea74779c5d341fbde54193c8132520dacb4d45c621ba62ea1b38`
+Code digest: `11e84c39afeccda2195ab372806315b22ff172ae7c3d3faaf92eeba5a39d454e`
 
 Allocation SHA-256: `d1f2d9c31d4e0bfca7948353e7f6c826239b3f2bac959575928eb500baf9ea74`
 
@@ -61,23 +61,29 @@ digest `5ea19db3…` stay as they are; v7 is a new candidate with its own digest
 ## 2. Procedure (`rc0_forearm_v7_read.py run --declared-sha <this file's SHA-256>`)
 
 1. **Refuses** unless: this file is declared (a `Declared` line in its first 4,000 bytes, as `declared_rule` checks) and has the given
-   SHA-256; it pins the code digest, the allocation and the draw; RC0's avatar digest is still `5ea19db3…`; the tree is
-   clean; the draw says it runs; the FSboard MANIFEST names the approved list and every drawn video's size and MD5 match.
+   SHA-256; it pins the code digest (every Python file under `scripts/` and `signtranslator/`, so every transitive import,
+   plus the listed JSON files), the allocation and the draw; RC0's avatar digest is still `5ea19db3…` and candidate v7's is
+   `6e0caebd…` (code and overlay); Blender is 5.3.0 (02f0899d78e3); the tree is clean; the draw says it runs; no result of
+   this read is stored; the FSboard MANIFEST names the approved list and every drawn video's size and MD5 match.
 2. Writes the once-only R2 marker `training-runs/rc0-forearm-v7-read/started.json` (commit, code digest, draw SHA, the
-   Blender processes running) before any render.
+   Blender processes running, and the Blender, Python, numpy, torch, PyAV, FFmpeg library and MediaPipe versions) before
+   any render. `--resume` continues only an interrupted read with no stored result: every render is redone, nothing is read
+   before all renders and checks are done, and each resume writes a once-only `resumed-<n>.json` (time, commit, reason).
 3. **Renders** both arms of every drawn clip, clip by clip, arms in alternating order, through `fingerspelling_render_transfer.Avatar`
    (RC0's production path: fill, FILTER_V1, retarget, collision correction; v7 adds the fix), the pinned selfie camera, Blender
    5.3.0 EEVEE, and the selfie path's H.264 encode, then the clean extractor:
    - **One Blender process at a time.** Every Blender run holds the machine-wide atomic lock `~/.sign-translator-ops/blender.lock.d`
      (mkdir succeeds = held; rmdir when that render ends; other agents honour it). While it renders, the process table is
-     polled each second; a render during which any other Blender process ran is discarded and re-rendered (up to 3 times).
+     polled each second; a render during which any other Blender process ran is discarded, and after the machine has had no
+     Blender process for 60 s (waiting at most 2 h) it is rendered again (up to 3 times).
    - **Reproducible encode.** The H.264 encode runs with one encoder thread (`threads=1` added to the codec options; every
      other setting unchanged, both arms alike). Reason in §5.
    - A failed render is retried once; a second failure, or a render still contended after 3 re-renders, makes the read
-     **INVALID**.
-4. **A/A:** the 5 A/A clips are rendered again in both arms after all renders. Every rendered frame's pixels and the bundle
-   Blender reads must be byte-identical to the first render, or the read is **INVALID**. (Video and extraction identity are
-   recorded.)
+     **INVALID**. A stop request (SIGTERM) stops the read (lock released, Blender child killed); it is never counted as a
+     failed render.
+4. **A/A:** the 5 A/A clips are rendered again in both arms after all renders. Every rendered frame's pixels (decoded), the
+   bundle Blender reads, the encoded video and the extraction must be identical to the first render, or the read is
+   **INVALID**.
 5. **Invariants, in code, on every clip, before any letter is read** (any failure: **INVALID**):
    - (a) motion: joint positions within 1e-9, bone directions within 1e-9; world rotations differ only at `lowerarm02.L/R`;
      local rotations only at `lowerarm02.L/R` and `wrist.L/R`;
@@ -85,7 +91,9 @@ digest `5ea19db3…` stay as they are; v7 is a new candidate with its own digest
      and so are the rendered frames' pixels; every other bundle array is identical, except `provenance` and the production
      camera's `camera.centre`/`camera.span` (the selfie camera replaces that camera);
    - (c) the two arms' rig oracles are equal within 1e-6 px;
-   - (d) every v7 render carries the forearm-roll record (`forearm-roll-v1`).
+   - (d) every v7 render carries the forearm-roll record (`forearm-roll-v1`);
+   - (e) every clip whose pose the fix leaves alone on every frame gives the same video and the same extraction in both arms
+     (a reproducibility control on every such clip; development: 16 of 16).
 6. **Reads** (only when 3–5 passed): frozen v2 aligns each source clip (CER ≤ 0.2); every letter is cropped at its v2-aligned
    span with margins of 3–10 frames (seed 20261231), kept when the source window has the hand on ≥ 85% of frames, and the same
    window is cut from each arm's extraction; frozen L1 v3 (`l1v3-a` epoch 106, SHA `6ff25828…`) reads the source and both
@@ -102,12 +110,23 @@ Student t on per-person values, one-sided 97.5%, every person weighted equally (
 |---|---|---|
 | **N1** | per-person letter-accuracy change, v7 − v6 (frozen L1 v3) | t lower bound ≥ **−0.02** |
 | **N2** | for every letter with ≥ 20 crops: per-person change in that letter's accuracy | no Holm-corrected (family α 0.025) confident harm below **−0.05** |
-| **V2** | second reader: per-person change in frozen v2's full-clip CER, v7 − v6 | t lower bound ≤ **+0.02** (no confident harm). Missing readings: **INVALID** |
+| **V2** | second reader: per-person change in frozen v2's full-clip CER, v7 − v6 (higher is worse) | t **upper** bound ≤ **+0.02** (non-inferiority). Missing readings or no bound: **INVALID** |
 
-Also **INVALID**: fewer than 12 persons with crops.
+Also **INVALID**: fewer than 12 persons with crops; any clip that cannot be read.
 
-Report-only: the crops read differently between arms; per-letter confusions; source accuracy; v2's isolated-crop readings;
-changed frames per clip; video and extraction identity in the A/A.
+- **N2 is a gross-harm guard.** With about 14 persons and a few crops of each letter per person, it catches a letter only when
+  that letter loses a lot (§4: a single letter losing 30–50 points); N1 guards the mean.
+- **Dilution is reported.** The fix changes few frames (development: 565 of 6,364), so most crops read the same in both arms
+  and N1's mean is over all crops. Report-only, pre-declared: N1's quantity and bounds on the crops whose window holds at least
+  one frame the fix changes ("touched" crops), with their count.
+
+Report-only: the touched-crop N1; the crops read differently between arms; per-letter confusions; source accuracy; v2's
+isolated-crop readings; changed frames per clip.
+
+**If the read is INVALID.** An INVALID found before any letter is read (render failures, contention, A/A or invariants) leaves
+no reader outcome seen: the forearm half may serve a re-declared read, with the cause fixed and the failure reported. An INVALID
+found after reading (missing readings, fewer than 12 persons, a clip that cannot be read) spends the forearm half. The reserved
+half is never used for this fix.
 
 ## 4. Power (quiet development read, development persons)
 
@@ -145,8 +164,28 @@ not exercise V2).
 - N2 declared a false harm in at most 0.8% of repetitions under a shift (spread over letters), never at the observed effect.
 - **10 clips per person** were chosen on this table and on time: with the shared render lock a clip takes about 3 minutes,
   so 140 clips take about 7 hours; 12 clips would add about 1.5 hours for no measurable power.
-- Caveat: the 16 development persons have 1–10 distinct clips (median 2), so resampling keeps little between-clip variety;
-  the population persons bring 10 distinct clips each. This makes the simulation's N1 variance pessimistic, not optimistic.
+- Caveat: the 16 development persons have 1–10 distinct clips (median 2). Resampling 10 clips from one or two understates
+  clip-to-clip variety, while noisy per-person estimates overstate the spread between persons; the net direction is uncertain.
+- Simulation input: the development result (SHA-256 recorded in the power file; R2
+  `renders/rc0-forearm-v7-dev-2027-01-01/dev_result_full.json`).
+- **Further scenarios** (14 × 10 unless stated; same file):
+
+  | Scenario | adopt | N1 / N2 / V2 pass |
+  |---|---|---|
+  | attrition: 14 × 5 / 12 × 5, observed effect | 1.000 / 1.000 | all pass |
+  | v7 full-clip CER +0.01 on every clip | 1.000 | V2 1.000 |
+  | v7 full-clip CER +0.02 | 0.036 | V2 0.036 |
+  | v7 full-clip CER +0.03 / +0.04 | 0.000 / 0.000 | V2 0.000 |
+  | letter E (the commonest) loses 15 points | 0.143 | N1 0.143, N2 0.901 (E declared harmed 9.9%) |
+  | letter E loses 30 points | 0.001 | N2 0.423 (E harmed 57.7%) |
+  | letter E loses 50 points | 0.000 | N2 0.172 (E harmed 82.8%) |
+
+  V2's CER shift is applied to every clip alike (no added spread), so its V2 rows show the bound's position, not its power
+  under a noisy harm.
+- **Attrition risk.** Frozen v2's alignment pass rate (source CER ≤ 0.2) on FSboard persons is not known before the read (the
+  population is read only by the run; development: 39 of 40 clips). If many clips fail alignment, fewer than 12 persons may
+  have crops and the read is INVALID after reading, which spends the forearm half. At 5 clips per person the read still
+  adopts at the observed effect.
 
 ## 5. Disclosure
 
@@ -172,6 +211,19 @@ not exercise V2).
     the checks hash the decoded pixels.
   - **Population.** The earlier text offered the fresh FSboard persons or the reused rt-v2 gate clips 41–200; the owner chose
     FSboard (approval record). Half of it is kept unread for avatar v3 (§1).
+  - **What was fixed after the population's landmarks were read (no reader outcome).** The draw rule (window ±0.3 s,
+    presence ≥ 0.85 on the annotated span, drawn clips then pool in rank order, ≥ 10 clips per person, ≥ 12 persons) was
+    committed in 03ef68d (21:27 UTC) and has not changed since, except the clip count per person. At 21:26 UTC a scratch run
+    of the draw with 20 clips per person (not committed) read the forearm half's landmark presence and clip lengths to size
+    the read: 14 persons qualify, 2b19 is dropped. After it, and after the development read, the power rows were set to 14
+    persons and the clip count to 10 (23:37 UTC, bb8c072), chosen on the power table and on rendering time. The committed
+    10-clip draw is the rank-order prefix of that 20-clip draw. No reader (v2, v3 or any other) has read any population clip.
+  - **After the independent review** (verdict GO WITH FIXES): V2 became a non-inferiority bound (upper ≤ +0.02; it was
+    "lower ≤ +0.02", no confident harm); the A/A requires video and extraction identity; a clip the fix leaves alone must
+    give the same video and extraction in both arms; contention waits for a quiet machine before re-rendering; a stop is
+    never counted as a failed render; `--resume` is limited and recorded; the Blender version is checked and the library
+    versions recorded; the code digest covers every Python file; the touched-crop N1 is reported; the power simulation
+    gained attrition, V2 and single-letter scenarios.
 - **Two readers, both frozen, neither trained or tuned here.** The fix was not chosen by any letter read: the range is
   B152's, the share RC0's, the rest roll the rig's geometry.
 - **Development persons are not the population.** The development read (§4) used the 40 rt-v2 gate clips (16 competition
