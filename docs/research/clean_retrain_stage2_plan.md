@@ -21,7 +21,7 @@ independent review (section 8).
    - Three pre-tests decide the design:
      - **PT1:** are T-c′'s codes as learnable as d2's?
      - **PT2:** how fast does copying grow with the number of times a word clip is seen?
-     - **PT6:** the variance of a prior-against-prior read, which sets the caption and draw counts.
+     - **PT6:** the variance of a prior-against-prior read, which sets the caption and draw counts (24 draws expected).
    - Then declare the stage-2 rule (section 4.4), review it, and smoke it on the declaring bundle.
 2. **Stage 2 itself:**
    - the clean prior **P0** on T-c′: W14b's chain recipe (the L11c leg, then the F12 leg) on How2Sign c02 plus ASLLVD,
@@ -30,10 +30,11 @@ independent review (section 8).
    - then one declared read against RC0's generator, with vocabulary, word choice, timing and composition held fixed;
    - alongside: the CPU refits (decoder gains, vocabulary, stage-2 timing model, empty-sentence density), and training
      the release-clean selector rc1-c.
-3. **Cost of stage 2:** about **55–81 L40S-hours, ≈ $60–89** plus a CPU pod (≈ $2).
-   - **Declared bound: $120**, with at most 4 L40S at once (≈ $4.4/h).
+3. **Cost of stage 2:** about **55–81 L40S-hours, ≈ $60–89** at 16 draws, plus a CPU pod (≈ $2). If PT6 raises the
+   read to 24 draws, as expected, it is about **74–106 L40S-hours, ≈ $80–116**.
+   - **Declared bound: $130**, with at most 4 L40S at once (≈ $4.4/h).
    - **The whole path to a releasable build** (stages 1 and 1b's ≈ $7.3, then this, then gate S, gate-clean, the
-     release read on a fresh set and gate M; `reports/research/clean_retrain_plan.md` §6) is about **$340–430**.
+     release read on a fresh set and gate M; `reports/research/clean_retrain_plan.md` §6) is about **$340–460**.
 4. **Forecast** (section 3.4; a planning estimate with stated assumptions, not a measurement):
    - **The generator alone (T-c′ + P0 against d2 + W14b):** v1 likelihood margin over blank **−0.025 nats** (median;
      80% range −0.042 to −0.008). That sits right at the −0.024 non-inferiority margin.
@@ -48,8 +49,9 @@ independent review (section 8).
      vocabulary and the tokenizer each cost something, and YouTube's effect on words is the largest unknown.
 5. **The stage-2 rule** has two pre-declared tiers (section 4.4):
    - **GO-PARITY:** non-inferior to W14b at −0.024.
-   - **GO-ADEQUATE:** above blank with its lower bound above 0, no copying, the wrist and face guards held, and the gap
-     to W14b reported with its interval.
+   - **GO-ADEQUATE:** the clean arm's own margin and own sentence-specific margin above blank (lower bounds above 0),
+     BLEU, spotting, wrist, word recognisability, copying and face guards held (G1, G2, G4, W1, W2, N), and the gap to
+     W14b reported with its interval.
    - **STOP:** anything else.
 
    GO-ADEQUATE opens stage 3 only under the owner's D1(b), which is my default.
@@ -60,7 +62,7 @@ independent review (section 8).
      is approved.
 7. **Licence conflict, stated:** the coordinator's brief names CC BY-NC-SA as the intended weights licence, while the
    master plan's default is CC BY-NC (section 6, D2). Until the lawyer answers, **P0 is trained at risk**: a "no
-   share-alike" answer voids T-c′ and P0 (about $20 of training).
+   share-alike" answer voids T-c′, P0 and the whole stage-2 spend (≈ $60–89, reads included).
 8. **Open decisions for the owner** (section 6):
    - **D1:** which bar the clean weights must meet;
    - **D2:** the licence and gaze question, early;
@@ -187,8 +189,10 @@ now.
 **The mix `clean-prior-core-v1`** (new builder, section 5.1).
 - **Source:** round10's own records (`ccfd10b8…`), the trimmed word clips and cleaned sentences F12 and W14b trained
   on, restricted to clean corpora and to the train partitions.
-- **Validation:** How2Sign c04 only (344 clips), for monitoring loss. Nothing is selected on it: the last checkpoint
-  is the candidate.
+- **Validation:** none if the trainer accepts an empty val partition (F12 and W14b ran with `--patience 0`, so val
+  loss selected nothing); the builder code adds that option. Fallback, disclosed: How2Sign c04 (344 clips) for loss
+  monitoring only. c04 is project-wide gate-only and already T-c′'s selection set (stage 1 audit finding 8), so any
+  later gate that reads c04 on a P0-based model carries this. The last checkpoint is the candidate either way.
 - **Excluded:** ASLLVD val, RIT val and plans val. They are rc1-c's gate halves and the spent unseen-signer judge.
   c01, c03, c05, c00 and test are never read.
 
@@ -342,7 +346,7 @@ Hence the two tiers in section 4.4:
 | S2-3 | **F12 leg**: 21k steps (default) or 60k (F12: 33,031 s for 60k). In parallel, rc1-c: T-c′ copies on a CPU pod, then 3–5 h of training | 3.2–9.2 + 3–5 | 7–16 + CPU ≈ 2 |
 | S2-4 | **Word read W**: about 600 labelled clean entries × 16 samples × 2 arms ÷ 2,892 per hour, plus v2 reads; copy check and face activity on CPU | 7–8 | 8–9 |
 | S2-5 | **Sentence read S**: 1,600 captions × 16 draws × 2 arms. Cache: 1,100–1,400 entries × 1 sample × 32 arm-draws ÷ 2,892 ≈ 12–15.5 h. Reads: 51,200 caption-forms × 1.8–2.6 s ≈ 25.6–37 h. Canary about 1–2 h | 39–55 | 42–60 |
-| **Stage 2** | | **≈ 55–81** | **≈ $60–89**, plus ≈ $2 CPU; **bound $120** (one infrastructure rerun of a leg and one read shard) |
+| **Stage 2** | | **≈ 55–81** | **≈ $60–89**, plus ≈ $2 CPU; with 24 draws (expected after PT6): S = 57–80 h, total ≈ 74–106 h, ≈ $80–116; **bound $130** (one infrastructure rerun of a leg and one read shard) |
 
 Rates come from `release_licence_audit.md` §3 and `reports/wrist_freeze_rule.md` §8. The entry count for S is PT5's
 to measure.
@@ -369,7 +373,7 @@ to measure.
 
 | # | When | Check | Stop means | Spent |
 |---|---|---|---|---|
-| C0 | before any pod | PT1: T-c′'s leave-one-out entry accuracy ≥ d2's − 0.05. PT7: leak checks pass. PT6: P(GO-ADEQUATE \| C = W) ≥ 0.8 at the declared size. Rule declared after review. Smoke passes end to end on the declaring bundle | no pod. PT1 failing opens option B or C with evidence; PT6 failing raises the caption count or stops | $0 |
+| C0 | before any pod | PT1: T-c′'s leave-one-out entry accuracy ≥ d2's − 0.05. PT7: leak checks pass. PT6: P(at least GO-ADEQUATE \| C = W), i.e. P(A, G1, G2, G3 own, G4, W1, W2 and N all pass \| C = W), ≥ 0.8 at the declared size. Rule declared after review. Smoke passes end to end on the declaring bundle | no pod. PT1 failing opens option B or C with evidence; PT6 failing raises the caption count or stops | $0 |
 | C1 | L11c leg, step 10k | On a **fixed, hash-pinned list**, the clean subset of round 11's 60 frequent words (`exposure_diagnostic.py --word-list`, recogniser v2), using L11c's stored per-word hits on that same subset: free-run hit rate ≥ 0.20 (round 11's "learnable" gate) **and** ≥ 0.8 × L11c's at step 10k | stop the chain | ≈ $1.5–3 |
 | C2 | L11c leg, step 20k | Free run on the same list ≥ 0.8 × L11c's step-20k value. Health: no non-finite loss, and no run of ≥ 50 consecutive steps with gradient norm > 8 × the running median | stop before the F12 leg | ≈ $3–4.5 |
 | C3 | after the F12 leg | the stage-2 read (4.4) | see outcomes | ≈ $60–89 |
@@ -428,12 +432,14 @@ closes the reviewer's hole: C near blank can no longer pass.
 |---|---|---|
 | G1 | BLEU, two-way lower bound | ≥ −0.50 |
 | G2 | v2 spotting, lower bound | > −0.02 |
-| G3 | sentence-specific margin, lower bound | > −0.024, and C's own sentence-specific margin has a lower bound > 0 |
+| G3 | sentence-specific margin (own minus deranged, `lexical_miss_rule.md` line 161) | **own:** C's own sentence-specific margin has a lower bound > 0 (both tiers). **Paired:** C − W lower bound > −0.024 for GO-PARITY only; report-only under GO-ADEQUATE, because the paired version tracks P and would collapse the lower tier into parity (review 2) |
 | G4 | the project-wide side-dependent wrist guard: δ = 2.5% of the width of **W5's pinned How2Sign real-signer span** (`w5_variant_verdict.SPAN`; `lexical_miss_confirm_rule.md` lines 156 and 256) | passes |
 
 **Word and face conditions** (S2-4 samples; a bootstrap over entries, 10,000 resamples):
 - **W1, recognisability.** The per-entry mean of v2's top-5 over 16 samples, paired C − W. Lower bound > −0.05.
-  Report-only: C's median against 0.9 × W's (W14b official 0.961).
+  Report-only: C's median against 0.9 × W's (W14b official 0.961); and, on the same 16 samples with no new
+  generation, the sample each arm's own PMI (`rerank.word_pmi`) and the exemplar selector E would choose, with W1
+  recomputed on those choices (a pre-look at gate S and at the prior × selector interaction).
 - **W2, copying.** Defined on **pre-gain decoded states**, hands and arms, DTW, per corpus (ASLLVD and RIT apart):
   - **Threshold:** for each arm, the 5th percentile, pooled per corpus, of each train clip's distance from its own
     round trip through *that arm's tokenizer* to the nearest *other* train clip of the same entry. This calibrates out
@@ -441,11 +447,17 @@ closes the reviewer's hole: C near blank can no longer pass.
   - **Copy:** a sample nearer than its arm's threshold to any own-entry train clip.
   - **Condition:** the upper 95% bound of (C's copy share − W's) ≤ **+0.05**.
   - **One-clip entries** (131) have no leave-one-out distance. They are scored against the pooled threshold and also
-    reported apart.
+    reported apart. An entry with clips in both corpora is compared clip by clip, each against its own corpus's
+    threshold.
+  - **Disclosed bias:** the references are ASLLVD and RIT clips only, so W copying its WLASL or Sem-Lex clips is not
+    detected; this leans against C.
   - **The same definition serves the clean plan's P(b) and gate M**, so it is fixed once.
-- **N, non-manual.** The pooled ratio, C over W, of face-channel velocity RMS and of blink rate per second. Each 95%
-  interval must lie inside **[1/1.4, 1.4]**, the stage-1 channel limit. Report-only: both against the real ASLLVD and
-  RIT clips of the same entries' train performers.
+- **N, non-manual.** The pooled ratio, C over W, of face-channel velocity RMS and of blink events per second (an
+  event = an upward crossing of 0.5 by the blink channel). Each 95% interval must lie inside a limit **calibrated
+  before declaring** (PT8): the ratios between sibling generators and tokenizers already stored (R16 against W14b
+  samples; T-c′ against d2 round trips of the same clips), with 1.4 (the stage-1 channel limit) as the upper cap on that
+  limit, and N's power simulated at 600 entries × 16 samples. Report-only: both against the real ASLLVD and RIT clips of
+  the same entries' train performers.
 
 **Void if** (each can be computed):
 - each pod's canary fails: it must reproduce one stored W14b read, an `a0-w14b-r10` D20 clip, exactly;
@@ -455,9 +467,12 @@ closes the reviewer's hole: C near blank can no longer pass.
 - fewer than the declared draws finish.
 
 **Outcomes** (pre-declared; none is decided after seeing data):
-- **GO-PARITY:** P, A, G1–G4, W1, W2 and N all pass.
-- **GO-ADEQUATE:** A, G1–G4, W1, W2 and N pass, but P fails. The gap C − W is reported with both intervals. It opens
-  stage 3 **only under D1(b)**: my default, written into the rule at declaration.
+- **GO-PARITY:** P, A, G1, G2, G3 (own and paired), G4, W1, W2 and N all pass.
+- **GO-ADEQUATE:** A, G1, G2, G3 (own), G4, W1, W2 and N pass, but P (or G3's paired bound) fails. G1 and G2 stay as
+  loose non-inferiority guards in this tier: their margins (−0.50 BLEU, −0.02 spotting) are wide next to P's. The gap
+  C − W is reported with both intervals, and so is **W's own margin over blank**, so that a STOP caused by the form or
+  the set can be told apart from one caused by P0. GO-ADEQUATE opens stage 3 **only under D1(b)**, frozen in the rule
+  at declaration: an owner answer that arrives after the declaration applies only to later stages.
 - **STOP:** A or any guard fails. P0 is not retrained, reselected or re-read to pass.
 - **No "direction only" tier.**
 
@@ -478,7 +493,12 @@ closes the reviewer's hole: C near blank can no longer pass.
 - **1,600 × 16 is chosen** for cost against power: 2,400 adds about $20 of reads for +0.07–0.16 power at −0.010.
 - **PT6** estimates the actual variance components from stored per-sentence, per-draw rows: W5's 24 draws on D20 for
   the draw part, and the R16/W14b one-draw rows for the caption part. It then re-simulates with video clustering.
-- **If P(pass | 0) < 0.8**, the rule raises N toward 2,400 before declaring.
+- **If P(pass | 0) < 0.8** under PT6's measured components, the rule raises **K or N** before declaring. The draw
+  component is likely to dominate, so more draws help more than more captions (1,600 × 24 beats 2,400 × 16; review 2).
+  The conservative model already reads 0.75 at 1,600 × 16, so a raise to 24 draws (about +$25 of reads) is the
+  expected outcome unless PT6 measures a smaller draw component.
+- **The optimistic model overstates power.** Scaling all of A5's draw SD by 1/√N is inconsistent with the R16 caption
+  figure; with a consistent split, power at 1,600 × 16 is 0.88–0.98 at Δ = 0 and 0.46–0.65 at −0.010 (review 2).
 - **W1 power:** 600 entries × 16 samples, binomial SE ≈ 0.01.
 - **W2 power:** set from PT2's baseline copy share.
 - **Multiplicity:** one candidate, one read, and tiers fixed in advance. False parity at the margin ≈ 0.03.
@@ -503,7 +523,8 @@ closes the reviewer's hole: C near blank can no longer pass.
 4. **A new pod script, `runpod/fleet/clean_prior_s2.sh`.** `round5_prior.sh` cannot be reused:
    - it hard-codes `TMSHA=004bf659…` (round3c), which T-c′'s manifest (`22a79baa…`) fails at
      `train_motion_tokens.py` line 407;
-   - its WLASL `--corpus-weight` exits on the clean mix (lines 106–109).
+   - its WLASL weight (passed through `EXTRA_WEIGHTS`) exits on the clean mix (`train_motion_tokens.py` lines 106–109); and
+     the cosine length is `lr_at(..., total=args.steps)` (line 664), hence item 3.
 5. **T-c′ in `RELEASE_CLEAN_TOKENIZERS`** (`recognizer_corpora.py` line 63), after review.
 6. **CPU refits**, each behind a new config name; the RC0 pins and the avatar digest stay byte-identical:
    - the gains;
@@ -525,8 +546,9 @@ closes the reviewer's hole: C near blank can no longer pass.
 | PT3 | Refit the gains for T-c′. Measure round-trip wrist speed with gains against d2's, on c02 train | G4 risk (flag above +5%) | ≈ 1 h |
 | PT4 | Refit the stage-2 model and compare its tables with `42389ca4`. Re-derive `EMPTY_DENSITY` | pins | < 1 h |
 | PT5 | Build r-clean and re-point L. Measure coverage and meaning-guard counts on S's captions (text only, after the size is fixed) | the S entry count and cost; the vocabulary component | < 1 h |
-| **PT6** | Variance components from W5's 24-draw rows and the R16/W14b one-draw rows (D20, a development set). A video-clustered re-simulation of P and A. W's one-sample margin estimated from stored a0 rows | N and K; P(GO-ADEQUATE \| C = W) ≥ 0.8 (C0) | ≈ 2 h |
+| **PT6** | Variance components from W5's 24-draw rows and the R16/W14b one-draw rows (D20, a development set). A video-clustered re-simulation of P and A. W's one-sample margin estimated from stored a0 rows. **Weak evidence for A:** those rows are D20 How2Sign text, r10 and the old timing, not the read's OpenASL R+P+L / r-clean / T* form; a stored OpenASL one-sample W14b read is used instead if one exists | N and K; P(at least GO-ADEQUATE \| C = W), i.e. P(A, G1, G2, G3 own, G4, W1, W2 and N all pass \| C = W), ≥ 0.8 (C0) | ≈ 2 h |
 | PT7 | Leak checks and a dry run of `clean-prior-core-v1`; tests of the `--release-clean` refusals | C0 | ≈ 2 h |
+| PT8 | Guard N's calibration: face velocity RMS and blink-event ratios between stored R16 and W14b samples of the same entries, and between T-c′ and d2 round trips of the same clips; N's power at 600 × 16 | N's limit (capped at 1.4) and power (C0) | ≈ 1–2 h |
 
 No local test can measure YouTube's effect on generated words. The $3 L11c leg (C1, C2) is the cheapest measurement of
 it.
@@ -557,14 +579,23 @@ it.
 round. Stage 2 differs from a quality lever. Without a clean prior, a clean-weights release has probability zero; with
 it, the forecast gives about 0.4–0.6 for GO-ADEQUATE (judgement) and 0.13–0.20 for parity.
 
-**Both are below stage 1b's simulated P(GO) of 0.73–0.87.** This plan therefore does not claim the rule is met today.
-It makes training conditional on evidence gathered first:
-1. PT1, PT2, PT6 and PT7 pass on the Mac at $0.
-2. The owner is told the method and those findings. The notification goes out whatever the results.
-3. Only then the $3 L11c leg, which is itself the first measurement of YouTube's effect, with its own stop (C1, C2).
-4. The F12 leg and the reads ($60–85) follow only after C2.
+**Both are below stage 1b's simulated P(GO) of 0.73–0.87.** Read literally, against stage 1b, the rule could never be
+met by any clean prior, since no pre-test can raise a data-limited forecast to 0.73. **The reading this plan uses,
+stated and flagged to the owner:** for a licence-required component, the previous round is the alternative of not
+training, under which P(a clean-weights release) = 0. Against that, any stage with a pre-tested, positive chance of
+GO-ADEQUATE is a higher chance, and the rule's purpose (no training without evidence it can work) is served by the
+conditions below. This reading is mine, not the owner's; the owner is notified of it with the pre-test results and can
+overrule it.
 
-If PT1 or PT6 fail, no pod runs, and the plan returns to options B–D with those numbers.
+Conditions (each a hard stop; none is waived by notification):
+1. PT1, PT6, PT7 and PT8 pass their stated criteria on the Mac at $0 (PT1: entry accuracy ≥ d2's − 0.05; PT6:
+   P(at least GO-ADEQUATE | C = W) ≥ 0.8 at the declared size; PT7: every leak check; PT8: N's limit calibrated).
+   PT2 has no pass criterion: it sets the schedule (3.2) and W2's baseline.
+2. The owner is notified of the method, the reading above and the pre-test numbers.
+3. Only then the $3 L11c leg, itself the first measurement of YouTube's effect, with its own stops (C1, C2).
+4. The F12 leg and the reads follow only after C2.
+
+If any condition in 1 fails, no pod runs, and the plan returns to options B–D with those numbers.
 
 ---
 
@@ -653,3 +684,26 @@ By default I decide and document; each row gives my default.
 18. ASLLRP val partitions dropped from the prior mix; `--release-clean`'s partition rule unchanged.
 19. Wording fixed: the half-width, the draw counts simulated, the Mac time, and the entry counts added to the calc
     JSON.
+
+**Confirmation review (two passes on 50c8833, 2027-01-01): 16 FIXED, 3 PARTLY; all remaining items applied.**
+- **Blocking, applied:**
+  - C0's "P(GO-ADEQUATE | C = W) ≥ 0.8" could never hold (GO-ADEQUATE requires P to fail). It is now P(at least
+    GO-ADEQUATE | C = W).
+  - G3's paired bound tracked P and collapsed GO-ADEQUATE into parity. Under GO-ADEQUATE only C's own
+    sentence-specific bound counts; the paired bound is parity-only. G1 and G2 are stated to be loose guards.
+  - §5.4 contradicted itself. It now states its reading of the evidence rule (against not training) and flags that
+    reading to the owner, and every pre-test condition is a hard stop.
+- **Partly fixed, now done:**
+  - PMI and E report-only choices are in §4.4's W1.
+  - c04: the prior mix has no val partition if the trainer allows it; otherwise c04 is disclosed as read by P0.
+  - The script's docstring and the "half-width" source text are fixed.
+- **Non-blocking, applied:**
+  - the optimistic model's inconsistency is stated, and the remedy is "raise K or N" (24 draws expected);
+  - W's own margin is reported;
+  - D1 is frozen at declaration;
+  - the headline tier definition is complete;
+  - N is calibrated (PT8) with a blink-event definition;
+  - PT6's weakness is stated;
+  - the at-risk spend is the whole stage;
+  - W2's WLASL blind spot and its both-corpora rule are stated;
+  - the `EXTRA_WEIGHTS` and `lr_at` citation is corrected.

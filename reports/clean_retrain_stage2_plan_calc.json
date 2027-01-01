@@ -838,7 +838,7 @@
      -0.01,
      0.01
     ],
-    "source": "unmeasured (YouTube never ablated, audit section 3); scale from prior-vs-prior reads: A5 R16-W14b +0.015 [-0.011, +0.037] (plan 'Round 20 A5'), W14b-F12 +0.19 BLEU [-0.07, +0.48] (plan 'Round 15 amendment 5 result'); low end = about a0's whole margin over blank on D20 (+0.017) plus A5's interval width"
+    "source": "unmeasured (YouTube never ablated, audit section 3); scale from prior-vs-prior reads: A5 R16-W14b +0.015 [-0.011, +0.037] (plan 'Round 20 A5'), W14b-F12 +0.19 BLEU [-0.07, +0.48] (plan 'Round 15 amendment 5 result'); low end = about a0's whole margin over blank on D20 (+0.017) plus the A5-R16 read's half-width (0.024)"
    },
    "selector_v3d_replaced": {
     "low_mode_high": [

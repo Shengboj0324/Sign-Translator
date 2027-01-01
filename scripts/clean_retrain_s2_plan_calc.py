@@ -9,15 +9,16 @@ Writes ``reports/clean_retrain_stage2_plan_calc.json`` with three blocks used by
    2 row 5; ``reports/clean_retrain_stage1.md`` section 1). ``WeightedRandomSampler`` draws a record with probability
    proportional to its corpus weight (``scripts/train_motion_tokens.py`` lines 542-545), so a clip of corpus c is seen
    ``steps * batch * w_c / sum_k(n_k * w_k)`` times in expectation.
-2. ``power``: P(pass) of the stage-2 sentence read's primary (non-inferiority of the paired v1 margin at -0.024 nats, t
-   interval over K draw means) for true differences and draw counts, by Monte Carlo. The between-draw SD of a paired
-   prior-against-prior likelihood difference is A5's 0.0245 nats on 500 sentences (``reports/release_licence_audit.md``
-   section 4.2 "Power"), scaled by sqrt(500 / N) for N captions.
+2. ``power``: P(pass) of the stage-2 sentence read's parity primary (non-inferiority of the paired v1 margin at -0.024
+   nats), requiring both the t interval over K draw means and a two-way normal bound (draw plus fixed-caption variance),
+   by Monte Carlo under two variance models (``VARIANCE_MODELS``; see the comment there). The optimistic model's full
+   1/sqrt(N) scaling of the draw SD is not consistent with its own caption figure (review 2): it overstates power, so
+   the two models bracket the truth only loosely; PT6 replaces both with measured components.
 3. ``forecast``: a Monte Carlo sum of triangular component deltas (v1 likelihood margin over blank, clean build minus RC0
    v6). Each component's (low, mode, high) and its source are listed in ``COMPONENTS``. It is a planning forecast with
    stated assumptions (independence, additivity), not a measurement.
 
-Run: ``OMP_NUM_THREADS=1 nice python scripts/clean_retrain_s2_plan_calc.py`` (about 10 s; numpy only).
+Run: ``OMP_NUM_THREADS=1 nice python scripts/clean_retrain_s2_plan_calc.py`` (about 1 min; numpy and scipy).
 """
 from __future__ import annotations
 
@@ -139,7 +140,7 @@ COMPONENTS = {
         "tri": (-0.040, -0.010, 0.010),
         "source": "unmeasured (YouTube never ablated, audit section 3); scale from prior-vs-prior reads: A5 R16-W14b +0.015 "
                   "[-0.011, +0.037] (plan 'Round 20 A5'), W14b-F12 +0.19 BLEU [-0.07, +0.48] (plan 'Round 15 amendment 5 "
-                  "result'); low end = about a0's whole margin over blank on D20 (+0.017) plus A5's interval width",
+                  "result'); low end = about a0's whole margin over blank on D20 (+0.017) plus the A5-R16 read's half-width (0.024)",
     },
     "selector_v3d_replaced": {
         "tri": (-0.048, -0.024, 0.0),
