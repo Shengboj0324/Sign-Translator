@@ -19,7 +19,8 @@ and the distance scales with the face width, so the face fills the same share of
 ``selfie_scope_check`` on every render, paired rig oracle per arm. Arms:
 - ``today``: RC0's avatar, production path (``fingerspelling_render_transfer.Avatar``; render_avatar.py unchanged);
 - ``v3``: avatar v3 (``render_avatar_v3`` pipeline: fill, FILTER_V1, v3 retarget, collision on the check view,
-  helpers, correctives), rendered through the v3-placed selfie camera; oracle: v3's joints with its mesh fingertips.
+  helpers, correctives), rendered through the v3-placed selfie camera; oracle: v3's joints with its mesh fingertips;
+- ``v3d1`` / ``v3d1s``: v3 with the opt-in hand fit ``d1`` / ``d1s`` (``signtranslator.avatar_v3.hand_fit``).
 **DEVELOPMENT ONLY.** These persons were read by earlier hand work; nothing here is an adoption read.
 """
 from __future__ import annotations
@@ -43,7 +44,10 @@ sys.path.insert(0, str(ROOT / "scripts"))
 SEED = 20261231
 MAX_WORKERS = 2                                 # Mac safety: at most two Blender processes at once
 CAMERA_FILE = ROOT / "reports" / "avatar_v3_selfie_camera.json"
+#: v3 arms and their hand fit (signtranslator.avatar_v3.hand_fit)
+ARM_FITS = {"v3": "off", "v3d1": "d1", "v3d1s": "d1s"}
 V3_CODE = ("scripts/avatar_v3_render_transfer.py", "scripts/render_avatar_v3.py", "signtranslator/avatar_v3/rig.py",
+           "signtranslator/avatar_v3/hand_fit.py", "signtranslator/avatar_v3/hands.py",
            "signtranslator/avatar_v3/retarget.py", "signtranslator/avatar_v3/check_view.py",
            "signtranslator/avatar_v3/assets.py", "reports/avatar_v3_selfie_camera.json")
 _AV = {}
@@ -143,7 +147,7 @@ def cmd_camera(args) -> int:
 class V3Avatar:
     """The v3 production path of render_avatar_v3.py, with the selfie camera and a rig oracle."""
 
-    def __init__(self):
+    def __init__(self, fit: str = "off"):
         from signtranslator.avatar_render.collision import build_field
         from signtranslator.avatar_v3.check_view import mh_view
         from signtranslator.avatar_v3.retarget import build_binding
@@ -153,6 +157,7 @@ class V3Avatar:
         self.view = mh_view(self.rig)
         self.field = build_field(self.view)
         self.index = self.rig.index()
+        self.fit = fit
         from signtranslator.avatar_v3.hands import tip_offsets
         self.tips = tip_offsets(self.rig)
 
@@ -165,6 +170,8 @@ class V3Avatar:
         filtered = filter_state(filled, FILTER_V1) if motion_filter else filled
         r = retarget_state(self.rig, self.binding, filtered, allow_inferred=True)
         corrected, record = apply_correction(self.view, self.field, r)
+        from signtranslator.avatar_v3.hand_fit import fit_hands
+        corrected, _ = fit_hands(self.rig, corrected, self.fit)
         local, worlds, rolls = finish_pose(self.rig, corrected.local_rotations)
         correctives, crec = corrective_weights(self.rig, worlds, rolls)
         w = r.shape_weights.copy()
@@ -230,7 +237,7 @@ def _avatar(arm: str):
             import fingerspelling_render_transfer as T
             _AV[arm] = T.Avatar()
         else:
-            _AV[arm] = V3Avatar()
+            _AV[arm] = V3Avatar(ARM_FITS[arm])
     return _AV[arm]
 
 
@@ -240,7 +247,7 @@ def _job(job: dict) -> dict:
     info_file = out / "render_info.json"
     if info_file.exists():
         info = json.loads(info_file.read_text())
-        if info.get("arm") != job["arm"] or (job["arm"] == "v3" and info.get("code") != job["code"]):
+        if info.get("arm") != job["arm"] or (job["arm"] in ARM_FITS and info.get("code") != job["code"]):
             return dict(ok=False, out_dir=str(out), error="existing render made by another arm or code")
         return dict(ok=True, out_dir=str(out), resumed=True)
     if out.exists():
@@ -287,7 +294,8 @@ def sources_for(T, c, names, sel):
 
 def cameras() -> dict:
     import fingerspelling_render_transfer as T
-    return dict(today=json.loads(T.CAMERA_FILE.read_text())["camera"], v3=json.loads(CAMERA_FILE.read_text())["camera"])
+    v3 = json.loads(CAMERA_FILE.read_text())["camera"]
+    return dict(today=json.loads(T.CAMERA_FILE.read_text())["camera"], **{arm: v3 for arm in ARM_FITS})
 
 
 def cmd_framing(args) -> int:
@@ -419,16 +427,17 @@ def cmd_run(args) -> int:
                                                                    if r["letter"] == ch])) for arm in keys})
                            for ch in "abcdefghijklmnopqrstuvwxyz" if any(r["letter"] == ch for r in rows)},
                per_crop=rows)
-    if "today" in arms and "v3" in arms:
-        out["v3_minus_today"] = V2H.person_bootstrap(rows, lambda r: ok(r, "v3") - ok(r, "today"))
-        out["decision_forecast_dev"] = HTT.decide([dict(r, read=dict(r["read"], fix=r["read"]["v3"]),
-                                                        read_v2=dict(r["read_v2"], fix=r["read_v2"]["v3"]))
-                                                   for r in rows])
+    import avatar_v3_power as PW
+    for arm in [a for a in arms if a in ARM_FITS] if "today" in arms else []:
+        out[f"{arm}_minus_today"] = V2H.person_bootstrap(rows, lambda r, a=arm: ok(r, a) - ok(r, "today"))
+        out[f"decision_forecast_dev_{arm}"] = HTT.decide([dict(r, read=dict(r["read"], fix=r["read"][arm]),
+                                                               read_v2=dict(r["read_v2"], fix=r["read_v2"][arm]))
+                                                          for r in rows], b=PW.BOUNDS)
     Path(args.out).write_text(json.dumps(out, indent=1, default=float) + "\n")
     print(json.dumps({k: out[k] for k in ("crops", "persons", "accuracy", "gap_oracle_minus_render", "skipped")},
                      default=float))
-    if "v3_minus_today" in out:
-        print("v3 - today", json.dumps(out["v3_minus_today"]))
+    for k in [k for k in out if k.endswith("_minus_today")]:
+        print(k, json.dumps(out[k]))
     return 0
 
 

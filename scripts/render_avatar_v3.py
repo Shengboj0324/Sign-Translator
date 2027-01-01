@@ -56,6 +56,9 @@ CODE_FILES = ("scripts/render_avatar_v3.py", "scripts/avatar_v3_scene.py", "scri
               "scripts/avatar_v3_export.py", "signtranslator/avatar_v3/__init__.py", "signtranslator/avatar_v3/assets.py",
               "signtranslator/avatar_v3/rig.py", "signtranslator/avatar_v3/retarget.py",
               "signtranslator/avatar_v3/check_view.py", "signtranslator/avatar_v3/hands.py",
+              "signtranslator/avatar_v3/hand_fit.py", "signtranslator/hand_transfer/anatomical.py",
+              "signtranslator/hand_transfer/palm_model_v2.py", "reports/hand_redesign_palm_model_v2.json",
+              "reports/hand_transfer_bone_ratios.json",
               "signtranslator/avatar_render/retarget.py",
               "signtranslator/avatar_render/collision.py", "signtranslator/avatar_render/motion_filter.py",
               "signtranslator/avatar_render/motion_quality.py", "signtranslator/avatar_render/retarget_check.py",
@@ -167,11 +170,11 @@ def project(points, centre, span, resolution):
     return np.stack((column, row), axis=-1)
 
 
-def settings_payload(quality: str, face: str, blender: Path) -> dict:
+def settings_payload(quality: str, face: str, blender: Path, hand_fit: str = "off") -> dict:
     import render_avatar as ra
     from signtranslator.avatar_render import collision
     from signtranslator.avatar_render.motion_filter import FILTER_V1
-    return dict(render=RENDER_SETTINGS, quality=quality, face=face, filter=FILTER_V1.describe(),
+    return dict(render=RENDER_SETTINGS, quality=quality, face=face, hand_fit=hand_fit, filter=FILTER_V1.describe(),
                 collision=dict(settings=collision.CORRECTION_V2.__dict__, clearance=collision.CLEARANCE,
                                depth_cap=collision.DEPTH_CAP),
                 code_digest=code_digest(), scene_sha256=hashlib.sha256(SCENE.read_bytes()).hexdigest(),
@@ -302,6 +305,8 @@ def main(argv=None) -> int:
     parser.add_argument("--blender", type=Path, default=DEFAULT_BLENDER)
     parser.add_argument("--quality", choices=("bulk", "demo"), default="bulk")
     parser.add_argument("--face", choices=("neutral", "au"), default="neutral")
+    parser.add_argument("--hand-fit", choices=("off", "d1", "d1s"), default="off",
+                        help="opt-in development hand fit (signtranslator.avatar_v3.hand_fit); off = the direction copy")
     parser.add_argument("--start-seconds", type=float)
     parser.add_argument("--max-seconds", type=float)
     parser.add_argument("--allow-inferred", action="store_true")
@@ -329,7 +334,7 @@ def _render(args) -> int:
 
     timings = {}
     t0 = time.perf_counter()
-    settings_start = ra.payload_sha256(settings_payload(args.quality, args.face, args.blender))
+    settings_start = ra.payload_sha256(settings_payload(args.quality, args.face, args.blender, args.hand_fit))
     state, source_record = ra.load_input_state(args)
     full_frames = len(state.timestamps)
     state = ra.slice_state(state, args.start_seconds, args.max_seconds)
@@ -348,6 +353,8 @@ def _render(args) -> int:
     t1 = time.perf_counter()
     field = build_field(view)
     corrected, collision = apply_correction(view, field, uncorrected)
+    from signtranslator.avatar_v3.hand_fit import fit_hands
+    corrected, fit_record = fit_hands(rig, corrected, args.hand_fit)
     local, worlds, rolls = finish_pose(rig, corrected.local_rotations)
     correctives, corrective_record = corrective_weights(rig, worlds, rolls)
     weights = uncorrected.shape_weights.copy()
@@ -390,7 +397,7 @@ def _render(args) -> int:
     video = args.out_dir / "avatar.mp4"
     encoded = encode_timestamped_video(images, state.timestamps, video, quality=ra.ENCODER["quality"])
     verified = verify_timestamped_video(video, state.timestamps)
-    settings_end = ra.payload_sha256(settings_payload(args.quality, args.face, args.blender))
+    settings_end = ra.payload_sha256(settings_payload(args.quality, args.face, args.blender, args.hand_fit))
     if settings_end != settings_start:
         raise SystemExit("the code, scene, libraries or settings changed while this render ran: it is refused")
     groups = errors["groups"]
@@ -403,7 +410,7 @@ def _render(args) -> int:
         schema_version=1, renderer="scripts/render_avatar_v3.py", avatar="v3", source=source_record,
         sample_id=state.sample_id, clock_id=state.clock_id, frames=len(state.timestamps), source_frames=full_frames,
         window=dict(start_seconds=args.start_seconds, max_seconds=args.max_seconds), quality=args.quality,
-        face=args.face, resolution=resolution, rig=rig.record, binding_sha256=binding.sha256(), bundle_sha256=bundle_sha,
+        face=args.face, hand_fit=args.hand_fit, hand_fit_record=fit_record, resolution=resolution, rig=rig.record, binding_sha256=binding.sha256(), bundle_sha256=bundle_sha,
         video=video.name, video_sha256=hashlib.sha256(video.read_bytes()).hexdigest(),
         camera=dict(kind="orthographic front, one frame for every clip", centre_source=frame()[0].tolist(),
                     span_source_units=frame()[1]),
