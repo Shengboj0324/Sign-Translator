@@ -107,6 +107,16 @@ def render_inside_blender(bundle: Path, out_dir: Path, first_only: bool) -> None
     camera.rotation_euler = (1.5707963267948966, 0., 0.)
     scene.collection.objects.link(camera)
     scene.camera = camera
+    if "camera.selfie" in archive.files:
+        # the pinned phone-selfie grading camera's intrinsics (fingerspelling_render.selfie_camera), placed for v3's
+        # face (avatar_v3_render_transfer.v3_selfie_camera); location in the project frame
+        selfie = json.loads(str(archive["camera.selfie"]))
+        cam.type = "PERSP"
+        cam.sensor_fit = "HORIZONTAL"
+        cam.sensor_width = 36.
+        cam.lens = float(selfie["lens_mm"])
+        camera.location = to_scene(selfie["location_source"]).tolist()
+        scene.render.resolution_x, scene.render.resolution_y = int(selfie["width"]), int(selfie["height"])
     aim = mathutils.Vector(to_scene(settings["aim"]).tolist())
     for name in ("key", "fill", "rim"):
         spec = settings[name]

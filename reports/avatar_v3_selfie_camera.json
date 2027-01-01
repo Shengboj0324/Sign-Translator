@@ -1,0 +1,52 @@
+{
+ "camera": {
+  "kind": "phone-selfie perspective",
+  "width": 720,
+  "height": 1280,
+  "lens_mm": 38.330357797031276,
+  "hfov_deg": 50.30965667153221,
+  "focal_px": 766.6071559406256,
+  "location_source": [
+   -1.3419966328468833,
+   6.291353581236325,
+   6.108762688454367
+  ],
+  "distance": 5.41259027423542,
+  "face_centre_source": [
+   0.08138976634083032,
+   6.951081880542376,
+   0.6961724142189467
+  ],
+  "face_width_source": 1.2302125307265235,
+  "target": {
+   "aspect": 0.5625,
+   "nose_x": 0.78,
+   "nose_y": 0.427,
+   "face_width_over_width": 0.242,
+   "shoulder_y": 0.66,
+   "hand_over_face": 0.464,
+   "hand_x": 0.323,
+   "hand_y": 0.62
+  },
+  "placement": {
+   "rule": "pinned camera carried from the MakeHuman face to v3's by nose tip and ear-to-ear width; distance scaled by the width ratio",
+   "mh_face": {
+    "nose": [
+     0.0,
+     6.909,
+     1.6807
+    ],
+    "width": 1.7586
+   },
+   "v3_face": {
+    "nose": [
+     -0.00893859367351979,
+     6.855707168579102,
+     1.4423950016498566
+    ],
+    "width": 1.7959587275981903
+   },
+   "scale": 1.0212434479689472
+  }
+ }
+}
