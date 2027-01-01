@@ -1,0 +1,296 @@
+{
+ "boot": 10000,
+ "kind": "grammar-read-dev",
+ "note": "ASLLRP train/val aggregates only (test not read); no sentence, gloss or id",
+ "seed": 20270101,
+ "train": {
+  "full_wh": {
+   "changed": 133,
+   "mean_delta_all": 0.059
+  },
+  "n1": {
+   "any_negation_recall": {
+    "k": 459,
+    "n": 507
+   },
+   "coverage": {
+    "k": 394,
+    "n": 430,
+    "share": 0.9163,
+    "wilson95": [
+     0.8863,
+     0.9389
+    ]
+   },
+   "false_trigger_rate_on_unnegated": {
+    "k": 21,
+    "n": 1145
+   },
+   "negative_marker": 430,
+   "support": {
+    "k": 459,
+    "n": 480,
+    "share": 0.9563,
+    "wilson95": [
+     0.934,
+     0.9712
+    ]
+   },
+   "triggered": 480,
+   "triggered_without_any_negation": {
+    "k": 21,
+    "n": 480
+   },
+   "utterances": 1652
+  },
+  "n1_primary": {
+   "coverage_passed": true,
+   "passed": true,
+   "reason": "coverage lower 0.8863 vs 0.7, support lower 0.934 vs 0.7",
+   "resolved": true,
+   "support_passed": true
+  },
+  "wf3": {
+   "all_ci95": [
+    0.0279,
+    0.052
+   ],
+   "all_mean_delta": 0.0397,
+   "changed": 64,
+   "changed_ci95": [
+    0.7876,
+    1.1481
+   ],
+   "changed_lower": 0.7876,
+   "changed_mean_delta": 0.9762,
+   "down": 7,
+   "exact_english": 1020,
+   "exact_wf3": 1060,
+   "per_word": {
+    "when": {
+     "down": 0,
+     "moved": 18,
+     "same": 0,
+     "up": 18
+    },
+    "where": {
+     "down": 3,
+     "moved": 30,
+     "same": 0,
+     "up": 27
+    },
+    "why": {
+     "down": 4,
+     "moved": 16,
+     "same": 1,
+     "up": 11
+    }
+   },
+   "rejected_questions": 69,
+   "same": 1,
+   "up": 56,
+   "utterances": 1574
+  },
+  "wf3_deltas_changed": [
+   -1.333333,
+   -1.0,
+   -1.0,
+   -0.666667,
+   -0.333333,
+   -0.285714,
+   -0.095238,
+   0.0,
+   0.190476,
+   0.2,
+   0.4,
+   0.4,
+   0.4,
+   0.666667,
+   0.666667,
+   0.8,
+   0.8,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.333333,
+   1.333333,
+   1.333333,
+   1.333333,
+   1.333333,
+   1.333333,
+   1.333333,
+   1.333333,
+   1.333333,
+   1.333333,
+   1.333333,
+   1.333333,
+   1.333333,
+   1.333333,
+   1.333333,
+   1.333333,
+   1.333333,
+   1.333333,
+   1.333333,
+   1.333333,
+   2.0,
+   2.0,
+   2.0,
+   2.0,
+   2.0,
+   2.0,
+   2.0,
+   2.0,
+   2.0
+  ],
+  "wf3_primary": {
+   "mean_lower_passed": true,
+   "passed": true,
+   "reason": "up 56, down 7: sign test p 6.818e-11 (< 0.025); mean gain's one-sided 97.5% lower bound 0.7876",
+   "resolved": true,
+   "sign_test_p": 0.0,
+   "sign_test_passed": true
+  }
+ },
+ "val": {
+  "full_wh": {
+   "changed": 51,
+   "mean_delta_all": 0.0519
+  },
+  "n1": {
+   "any_negation_recall": {
+    "k": 52,
+    "n": 58
+   },
+   "coverage": {
+    "k": 46,
+    "n": 51,
+    "share": 0.902,
+    "wilson95": [
+     0.7902,
+     0.9574
+    ]
+   },
+   "false_trigger_rate_on_unnegated": {
+    "k": 8,
+    "n": 354
+   },
+   "negative_marker": 51,
+   "support": {
+    "k": 52,
+    "n": 60,
+    "share": 0.8667,
+    "wilson95": [
+     0.7583,
+     0.9309
+    ]
+   },
+   "triggered": 60,
+   "triggered_without_any_negation": {
+    "k": 8,
+    "n": 60
+   },
+   "utterances": 412
+  },
+  "n1_primary": {
+   "coverage_passed": true,
+   "passed": true,
+   "reason": "coverage lower 0.7902 vs 0.7, support lower 0.7583 vs 0.7",
+   "resolved": true,
+   "support_passed": true
+  },
+  "wf3": {
+   "all_ci95": [
+    0.0414,
+    0.1048
+   ],
+   "all_mean_delta": 0.0717,
+   "changed": 28,
+   "changed_ci95": [
+    0.6976,
+    1.2167
+   ],
+   "changed_lower": 0.6976,
+   "changed_mean_delta": 0.981,
+   "down": 2,
+   "exact_english": 257,
+   "exact_wf3": 277,
+   "per_word": {
+    "when": {
+     "down": 0,
+     "moved": 9,
+     "same": 0,
+     "up": 9
+    },
+    "where": {
+     "down": 0,
+     "moved": 11,
+     "same": 1,
+     "up": 10
+    },
+    "why": {
+     "down": 2,
+     "moved": 8,
+     "same": 0,
+     "up": 6
+    }
+   },
+   "rejected_questions": 23,
+   "same": 1,
+   "up": 25,
+   "utterances": 383
+  },
+  "wf3_deltas_changed": [
+   -1.333333,
+   -0.666667,
+   0.0,
+   0.4,
+   0.666667,
+   0.8,
+   0.8,
+   0.8,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.0,
+   1.333333,
+   1.333333,
+   1.333333,
+   1.333333,
+   1.333333,
+   1.333333,
+   1.333333,
+   1.333333,
+   1.333333,
+   2.0,
+   2.0,
+   2.0
+  ],
+  "wf3_primary": {
+   "mean_lower_passed": true,
+   "passed": true,
+   "reason": "up 25, down 2: sign test p 2.824e-06 (< 0.025); mean gain's one-sided 97.5% lower bound 0.6976",
+   "resolved": true,
+   "sign_test_p": 3e-06,
+   "sign_test_passed": true
+  }
+ }
+}
