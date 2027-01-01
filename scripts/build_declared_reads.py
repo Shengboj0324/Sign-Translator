@@ -81,6 +81,8 @@ READS = (
          verdict=f"{R20}/wrist-freeze-read/stage-a/verdict.json", outcome_from="stage_a"),
     dict(name="Wrist freeze read, stage B (RC0 candidate v6)", rule="reports/wrist_freeze_rule.md",
          verdict=f"{R20}/wrist-freeze-read/stage-b/verdict.json", outcome_from="adopted"),
+    dict(name="Grammar read: negation headshake N1 (RC0 candidate v7b)", rule="reports/grammar_read_rule.md",
+         verdict=f"{R20}/grammar-read/verdict.json", outcome_from="n1"),
 )
 
 #: Declared rules that define a set, not a read (no verdict).
@@ -155,6 +157,9 @@ def outcome_of(spec: dict, v: dict) -> tuple[str, str]:
         d = v["decision"]
         failed = sorted(k for k, t in d.items() if isinstance(t, dict) and t.get("passed") is False)
         return ("failed" if failed else "adopted"), f"decision tests failed: {failed}"
+    if how == "n1":
+        a = v["n1"].get("adopted")
+        return ("adopted" if a is True else "failed"), f"n1.adopted = {json.dumps(a)}"
     if how == "stage_a":
         return ("passed" if v.get("go") is True else "failed"), f"go = {v.get('go')}; outcome = {v.get('outcome')!r}"
     raise ValueError(how)

@@ -298,6 +298,22 @@
    "outcome_basis": "adopted = true; outcome = 'FL0.1 passes: adopted (non-inferior)'",
    "cost_usd": null,
    "cost_source": "not recorded in the repository"
+  },
+  {
+   "name": "Grammar read: negation headshake N1 (RC0 candidate v7b)",
+   "rule": "reports/grammar_read_rule.md",
+   "rule_sha256": "6272b51c319a5080f77ffb060d88578389045754b5c86f03185c3f09c677c8e5",
+   "declared_utc": "2027-01-01 12:37",
+   "rule_last_commit": "75738f9ac792345713361a8505d43cdc4e4a8c80",
+   "verdict_store": "r2",
+   "verdict_key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/grammar-read/verdict.json",
+   "verdict_sha256": "dddb1e5bb1c88324727bdad5c9a09f7ee48d40160799d31cfe124701771c4831",
+   "verdict_rule_sha256": "6272b51c319a5080f77ffb060d88578389045754b5c86f03185c3f09c677c8e5",
+   "declared_commit_in_verdict": "2027-01-01 12:37",
+   "outcome": "failed",
+   "outcome_basis": "n1.adopted = false",
+   "cost_usd": null,
+   "cost_source": "not recorded in the repository"
   }
  ],
  "declared_set_rules": [
