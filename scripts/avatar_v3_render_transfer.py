@@ -48,13 +48,41 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 SEED = 20261231
-#: Renders must be reproducible (2027-01-01, reports/avatar_v3_thumb.md): with several Blender processes at once,
-#: byte-identical bundles gave different videos and 2.6% of letter crops flipped between runs; with one Blender at a
-#: time but MediaPipe extraction running beside it, 93 of 98 frames still differed. So the whole render + extraction
-#: of a clip holds RENDER_LOCK (an exclusive file lock shared by every run of this harness on the machine) and the
-#: harness runs one worker: nothing of it touches the GPU concurrently. Verified by rendering 5 clips twice.
+#: Render noise (2027-01-01, reports/avatar_v3_thumb.md): with several Blender processes at once, byte-identical
+#: bundles gave different videos and 2.6% of letter crops flipped between runs. Serial rendering did NOT make the
+#: videos identical either (first frames identical, then about 8-13% of pixels differ, cause not found), though
+#: today's reads then agreed on 76 of 76 crops and v3q's on 74 of 76. So: the render and extraction of each clip hold
+#: the project's shared Blender lock (BLENDER_LOCK: a directory created atomically with mkdir; every agent's Blender
+#: renders must hold it; held one clip at a time so other renders interleave), one worker, and comparisons are made
+#: within one run, with repeated renders where the noise matters.
 MAX_WORKERS = 1
-RENDER_LOCK = Path.home() / ".sign-translator-ops" / "avatar-render.lock"
+BLENDER_LOCK = Path.home() / ".sign-translator-ops" / "blender.lock.d"
+LOCK_POLL_S = 2.0
+
+
+class blender_lock:
+    """Hold the shared Blender lock: mkdir succeeds = held (an ``owner.json`` inside names the holder); released by
+    removing it. Waits (polling) while another render holds it; never breaks another holder's lock."""
+
+    def __enter__(self):
+        import time
+        waited = 0.
+        while True:
+            try:
+                BLENDER_LOCK.mkdir(parents=False)
+                break
+            except FileExistsError:
+                time.sleep(LOCK_POLL_S)
+                waited += LOCK_POLL_S
+        (BLENDER_LOCK / "owner.json").write_text(json.dumps(dict(pid=os.getpid(), who="avatar_v3_render_transfer",
+                                                                 since=time.time(), waited_s=waited)))
+        return self
+
+    def __exit__(self, *exc):
+        shutil.rmtree(BLENDER_LOCK, ignore_errors=True)
+        return False
+
+
 CAMERA_FILE = ROOT / "reports" / "avatar_v3_selfie_camera.json"
 #: v3 arms and their hand fit (signtranslator.avatar_v3.hand_fit)
 #: v3 arms: hand fit and finger pivots (signtranslator.avatar_v3.rig.PIVOTS). ``v3`` is the current default (skin
@@ -94,7 +122,8 @@ def arm_code(arm: str) -> dict:
     """SHA-256 of every file an arm's render depends on (today: the production path; v3 arms: that plus every v3 file,
     the hand-fit inputs and the scene), so a resumed render made by other code is refused."""
     import render_avatar_v3 as rv
-    files = set(TODAY_CODE) | {str(p.relative_to(ROOT)) for p in (ROOT / "signtranslator" / "avatar_render").glob("*.py")}
+    files = set(TODAY_CODE) | {str(p.relative_to(ROOT)) for p in (ROOT / "signtranslator" / "avatar_render").glob("*.py")} | {
+        "scripts/avatar_v3_render_transfer.py", "signtranslator/avatar_v3/hands.py"}      # harness, parity oracle
     if arm in ARM_FITS:
         files |= set(V3_CODE) | set(rv.CODE_FILES) | {
             "scripts/avatar_v2_build.py", "reports/avatar_v2_hand_rig.json", "signtranslator/hand_transfer/compensation.py",
@@ -120,7 +149,8 @@ def state_sha(state) -> str:
 
 def job_key(arm: str, state, camera: dict, blender: str) -> str:
     import render_avatar as ra
-    payload = dict(arm=arm, fit=ARM_FITS.get(arm), pivots=ARM_PIVOTS.get(arm), thumb_base=ARM_THUMB.get(arm, "fixed"),
+    payload = dict(arm=arm, tip_fraction=TIP_FRACTION, max_workers=MAX_WORKERS, render_lock=str(BLENDER_LOCK),
+                   fit=ARM_FITS.get(arm), pivots=ARM_PIVOTS.get(arm), thumb_base=ARM_THUMB.get(arm, "fixed"),
                    proportions=ARM_PROPS.get(arm, "package"), code=arm_code(arm), state=state_sha(state),
                    camera={k: v for k, v in camera.items() if k != "placement"}, libraries=ra.library_versions(Path(blender)))
     return hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()
@@ -444,6 +474,8 @@ def cmd_oracles(args) -> int:
 # ---- workers ----------------------------------------------------------------------------------------------------------
 
 def _init():
+    import signal
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))     # a killed worker still releases the Blender lock
     os.environ.update(OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", VECLIB_MAXIMUM_THREADS="1")
     for p in (str(ROOT), str(ROOT / "scripts")):
         if p not in sys.path:
@@ -476,20 +508,20 @@ def _job(job: dict) -> dict:
         if hashlib.sha256((out / "render.mp4").read_bytes()).hexdigest() != info.get("video_sha256") or \
                 not sorted((out / "hol").glob("*.npz")):
             return dict(ok=False, out_dir=str(out), error="stored render's video or extraction is not the recorded one")
+        for name, sha in (info.get("oracle_sha256") or {}).items():
+            if not (out / name).exists() or hashlib.sha256((out / name).read_bytes()).hexdigest() != sha:
+                return dict(ok=False, out_dir=str(out), error=f"stored {name} is not the recorded one")
+        if not info.get("oracle_sha256"):
+            return dict(ok=False, out_dir=str(out), error="stored render has no recorded oracle hashes (older harness)")
         return dict(ok=True, out_dir=str(out), resumed=True)
     if out.exists():
         shutil.rmtree(out)
     try:
         av = _avatar(job["arm"])
         motion, _ = av.motion(job["state"])
-        import fcntl
-        with open(RENDER_LOCK, "a") as lock:
-            fcntl.flock(lock, fcntl.LOCK_EX)              # nothing else of this harness on the GPU (MAX_WORKERS note)
-            try:
-                rendered = av.render(motion, job["camera"], out, Path(job["blender"]), job["times"])
-                T.extract([out / "render.mp4"], out / "hol", workers=1)
-            finally:
-                fcntl.flock(lock, fcntl.LOCK_UN)
+        with blender_lock():                              # the shared lock, one clip per hold (MAX_WORKERS note)
+            rendered = av.render(motion, job["camera"], out, Path(job["blender"]), job["times"])
+            T.extract([out / "render.mp4"], out / "hol", workers=1)
         if not (out / ORACLE_FILES["mesh"]).exists():       # today's renderer writes only the bone02 oracle
             g = arm_globals(job["arm"], av, motion)
             write_oracle(out / ORACLE_FILES["mesh"], lambda side: arm_oracle_points(job["arm"], av, g, side, "mesh"),
@@ -503,7 +535,8 @@ def _job(job: dict) -> dict:
         info = dict(arm=job["arm"], key=job["key"], code=job["code"], rig_identity=rig_id,
                     binding_sha256=getattr(getattr(av, "binding", None), "sha256", lambda: None)(), bundle_sha256=rendered.get("bundle_sha256"),
                     video_sha256=hashlib.sha256((out / "render.mp4").read_bytes()).hexdigest(),
-                    frames=rendered.get("frames"))
+                    oracle_sha256={n: hashlib.sha256((out / n).read_bytes()).hexdigest() for n in ORACLE_FILES.values()},
+                    frames=rendered.get("frames"), workers=MAX_WORKERS, render_lock=str(BLENDER_LOCK))
         info_file.write_text(json.dumps(info, indent=1) + "\n")
         return dict(ok=True, out_dir=str(out))
     except Exception as error:

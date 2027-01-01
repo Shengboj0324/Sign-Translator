@@ -11,7 +11,10 @@ recovered landmarks (``anatomical.state_target_hand``: the state's bone directio
 frame, ``thumb_01`` (and with it the whole thumb, its half joint and the thenar helper, which hang from it) is
 translated in the hand's frame so its head lands on that prediction, in the rig's own palm frame and palm length
 (wrist -> middle MCP). The translation is limited to :data:`THUMB_BASE_MAX_DM` (1.5 cm, about the thenar mound's
-extent; an assumption fixed before any letter read), and it is zero wherever the prediction is not finite. Rotations
+extent; set after the development diagnosis had shown a mean offset of about 1.5 cm, before any letter read of this
+switch), and it is zero wherever the prediction is not finite. The limit binds on most frames (the demand is about 2
+cm), so in practice this is close to a fixed re-seat of the CMC towards the wrist and the palm. Caution: the target is
+MediaPipe's landmark 1 and the point moved is B156's CMC pivot, not the same anatomical point. Rotations
 are the direction copy's, unchanged: only the pivot moves. Skinning moves the thumb's skin with it; skin shared with
 the hand (the thenar and the first web) stretches in proportion to its weights.
 
@@ -40,7 +43,9 @@ THUMB_BASES = ("fixed", "movable", "movable_skin")
 #: and leaves the base MediaPipe sees behind (development batch 1: the rig's thumb-base error fell 0.172 -> 0.046 palm
 #: units, the render's reader-view base error only 0.54 -> 0.49). Three rest-space shape channels per side
 #: (``ThumbBase_{X,Y,Z}_{L,R}``, one per axis of the hand's rest frame, weight = the translation's component in dm) move
-#: each vertex by ``mask(v) - w_thumb(v)`` of the translation before skinning, so that in all it moves by ``mask(v)``:
+#: each vertex by ``mask(v) - w_thumb(v)`` of the translation before skinning, so that in all it moves by ``mask(v)``
+#: (exactly at rest rotations and on skin weighted to the hand alone; on skin shared with the thumb bones the shape part
+#: is rotated by the thumb, not the hand: under 5 mm for a 60 degree CMC flexion at the full shift, tested):
 #: 1 on the thumb's own skin, a smooth falloff on hand skin around the thumb's metacarpal (1 within
 #: :data:`THUMB_SKIN_R0` dm of the CMC -> MCP segment, 0 beyond :data:`THUMB_SKIN_R1`, smoothstep between), times the
 #: share of the vertex not on the four fingers' phalanges. Radii fixed a priori (the thenar mound is about 3 cm).
@@ -66,7 +71,7 @@ SEGMENT_POINTS = {"thumb": ((1, 2), (2, 3), (3, 4)), "index": ((5, 6), (6, 7), (
 def mp13_ratios() -> dict:
     """(a, b) MediaPipe point pair -> the median bone length over wrist -> middle MCP (13 diagnostic persons)."""
     d = json.loads(RATIOS_FILE.read_text())
-    if d.get("fit_on") != "the 14 diagnostic persons":
+    if d.get("fit_on") != "the 14 diagnostic persons" or d.get("persons") != 13:   # 13 of the 14 had usable clips
         raise ValueError("unexpected bone-ratio file")
     return {tuple(b): float(r) for b, r in zip(d["bones"], d["ratios"])}
 

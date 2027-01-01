@@ -302,10 +302,9 @@ def test_dev40_scales_each_digit_by_its_factor(rig):
 # ------------------------------------------------------------------------------------------------ movable_skin
 
 @needs_exports
-def test_movable_skin_moves_each_vertex_by_its_mask(monkeypatch):
+def test_movable_skin_moves_each_vertex_by_its_mask():
     """At rest rotations, a thumb-base translation moves every vertex by mask(v) x the translation: pure hand skin by
     its spatial falloff (the bone does not move it), pure thumb skin fully, finger phalanges and the other hand not."""
-    from types import SimpleNamespace
     import render_avatar_v3 as rv
     from signtranslator.avatar_v3.rig import build_rig, rig_identity
     from signtranslator.avatar_v3 import thumb
@@ -316,9 +315,9 @@ def test_movable_skin_moves_each_vertex_by_its_mask(monkeypatch):
     B = len(r.bone_names)
     t = np.zeros((1, B, 3))
     t[0, index["thumb_01_r"]] = [.04, -.08, .05]
-    motion = SimpleNamespace(shape_names=(), shape_weights=np.zeros((1, 0)), local_translations=t)
-    monkeypatch.setattr("dataclasses.replace", lambda obj, **kw: SimpleNamespace(**{**vars(obj), **kw}))
-    m = thumb.with_thumb_shapes(r, motion)
+    from dataclasses import make_dataclass
+    Motion = make_dataclass("Motion", ["shape_names", "shape_weights", "local_translations"], frozen=True)
+    m = thumb.with_thumb_shapes(r, Motion((), np.zeros((1, 0)), t))
     assert m.shape_names[-6:] == ("ThumbBase_X_L", "ThumbBase_Y_L", "ThumbBase_Z_L", "ThumbBase_X_R", "ThumbBase_Y_R",
                                   "ThumbBase_Z_R")
     assert np.allclose(m.shape_weights[0, -3:], t[0, index["thumb_01_r"]])
@@ -345,3 +344,97 @@ def test_movable_skin_needs_the_shapes(rig):
     from signtranslator.avatar_v3.thumb import apply_thumb_base
     with pytest.raises(ValueError):
         apply_thumb_base(rig, object(), "movable_skin")
+
+
+@needs_exports
+def test_thumb_base_on_a_real_state_both_hands(rig):
+    """No fake: a real demo state through the production retarget and palm model v2, both hands. Where the shift is
+    inside the limit, the posed thumb_01 head lies on the implied base in the posed hand's own palm frame; where it is
+    limited, it moves exactly the limit towards it."""
+    from signtranslator.avatar_v3.retarget import build_binding, retarget_state
+    from signtranslator.avatar_v3.thumb import (THUMB_BASE_MAX_DM, DIGITS, forward_kinematics,
+                                                 thumb_base_translations)
+    from signtranslator.hand_transfer.anatomical import state_target_hand, to_palm
+    from signtranslator.avatar_v3.hand_fit import _loaders
+    from signtranslator.pose.multichannel import MultichannelMotion
+    path = Path.home() / ".sign-translator-ops" / "avatar-v3" / "states" / "v4-v1-04.state.npz"
+    if not path.exists():
+        pytest.skip("demo state not present")
+    import hashlib
+    state = MultichannelMotion.load(path, expected_sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+    r = retarget_state(rig, build_binding(rig), state, allow_inferred=True)
+    t, record = thumb_base_translations(rig, r.canonical)
+    g = forward_kinematics(rig, r.local_rotations, t)
+    index = rig.index()
+    palm, ratios = _loaders()
+    checked = 0
+    for side, s in (("Right", "r"), ("Left", "l")):
+        pts = np.zeros((len(g), 21, 3))
+        pts[:, 0] = g[:, index[f"hand_{s}"], :3, 3]
+        for k, d in enumerate(DIGITS):
+            for j in range(3):
+                pts[:, 1 + 4 * k + j] = g[:, index[f"{d}_0{j + 1}_{s}"], :3, 3]
+        target = state_target_hand(r.canonical, palm, ratios, side)[:, 1]
+        got = to_palm(pts)[:, 1]
+        shift = np.linalg.norm(t[:, index[f"thumb_01_{s}"]], axis=-1)
+        inside = shift < THUMB_BASE_MAX_DM - 1e-9
+        assert np.allclose(got[inside], target[inside], atol=1e-6), side
+        assert np.all(shift <= THUMB_BASE_MAX_DM + 1e-12)
+        checked += int(inside.sum())
+        assert record["sides"][side]["frames"] == len(g)
+    assert checked > 0
+
+
+@needs_exports
+def test_movable_skin_is_approximate_under_thumb_rotation():
+    """Disclosed limit (review S2): the shape channels are rest-space, so on skin shared between the hand and the thumb
+    bones they are rotated by the thumb, not the hand. Bound the error for a 60 degree CMC flexion at a 1.5 cm shift."""
+    import render_avatar_v3 as rv
+    from dataclasses import make_dataclass
+    from scipy.spatial.transform import Rotation
+    from signtranslator.avatar_v3.rig import build_rig
+    from signtranslator.avatar_v3 import thumb
+    r = build_rig(thumb_shapes=True)
+    index = r.index()
+    B = len(r.bone_names)
+    rest = r.rest_globals.numpy()
+    local = np.tile(np.eye(3), (1, B, 1, 1))
+    local[0, index["thumb_01_r"]] = Rotation.from_rotvec([0., 0., np.radians(60.)]).as_matrix()
+    t = np.zeros((1, B, 3))
+    t[0, index["thumb_01_r"]] = np.array([.6, -.6, .5]) / np.linalg.norm([.6, -.6, .5]) * thumb.THUMB_BASE_MAX_DM
+    Motion = make_dataclass("Motion", ["shape_names", "shape_weights", "local_translations"], frozen=True)
+    m = thumb.with_thumb_shapes(r, Motion((), np.zeros((1, 0)), t))
+    _, with_base = rv.pose_frames(r, local, m.shape_names, m.shape_weights, t)
+    _, rotated = rv.pose_frames(r, local, (), None)
+    a, b = r.parts["hands"]
+    moved = with_base["hands"][0].astype(np.float64) - rotated["hands"][0]
+    world = rest[index["hand_r"], :3, :3] @ t[0, index["thumb_01_r"]]
+    mask, w_thumb = thumb.thumb_skin_mask(r.bone_names, r.parents, rest, r.rest_vertices.numpy(), r.weights.numpy(),
+                                          (a, b), "r")
+    err = np.linalg.norm(moved - mask[a:b, None] * world[None], axis=1)
+    hand_only = w_thumb[a:b] == 0
+    assert err[hand_only].max() < 1e-5                           # skin on the hand alone: exact
+    assert err.max() < .05                                       # shared skin: under 5 mm (disclosed, not exact)
+
+
+def test_blender_lock_excludes_and_releases(tmp_path, monkeypatch):
+    import threading
+    import time
+    import avatar_v3_render_transfer as H
+    lock = tmp_path / "blender.lock.d"
+    monkeypatch.setattr(H, "BLENDER_LOCK", lock)
+    monkeypatch.setattr(H, "LOCK_POLL_S", 0.05)
+    lock.mkdir()                                              # another agent holds it
+    got = []
+
+    def take():
+        with H.blender_lock():
+            got.append(time.time())
+    th = threading.Thread(target=take)
+    th.start()
+    time.sleep(0.3)
+    assert not got                                            # waits while held
+    released = time.time()
+    lock.rmdir()
+    th.join(5)
+    assert got and got[0] >= released and not lock.exists()   # took it after the release, and released it
