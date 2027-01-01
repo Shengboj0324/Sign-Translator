@@ -440,6 +440,8 @@ AVATAR_V7_EXTRA = ("scripts/render_avatar_roll.py", "signtranslator/avatar_roll/
 #: the declared no-harm read's rule and stored verdict; both None: candidate v7 is not adopted (runs only with --allow-candidate)
 V7_RULE_SHA256: str | None = None
 V7_VERDICT_SHA256: str | None = None
+V7_VERDICT_KEY = "training-runs/rc0-forearm-v7-read/verdict.json"
+V7_VERDICT_KIND = "rc0-forearm-v7-read-verdict"
 #: RC0's own avatar code digest (candidate v6 and before); candidate v7 never changes it
 RC0_AVATAR_CODE_DIGEST = "5ea19db370026a160479e92528543e839eb7f0bc209c30fe402c85fc5cb6ce64"
 CONSENSUS_BODY = (0, 1, 2, 3, 4, 5, 6, 27)                     # scripts/phase3/lever23.py: arm chain, each hand's wrist point
@@ -3012,6 +3014,38 @@ def v7_adopted() -> bool:
     return bool(V7_RULE_SHA256 and V7_VERDICT_SHA256)
 
 
+def rc0_spec(spec) -> str:
+    """``rc0`` names candidate v7 once its read's rule and verdict are pinned (``v7_adopted``); otherwise every spec is itself."""
+    return CANDIDATE_V7_NAME if str(spec) == RC0_ALIAS and v7_adopted() else str(spec)
+
+
+def v7_switch(store, store_spec: str = "r2") -> dict:
+    """Whether the stored verdict of the declared v7 read switches candidate v7 on: the object at ``V7_VERDICT_KEY`` (R2 only,
+    never a cached copy), with the pinned SHA-256, kind ``rc0-forearm-v7-read-verdict``, the pinned rule, not void, verdict
+    ADOPT. Returns ``{on, reason, key, sha256}``."""
+    out = dict(on=False, key=V7_VERDICT_KEY, sha256=None, store=str(store_spec))
+    if not v7_adopted():
+        return dict(out, reason="no v7 verdict is pinned in code (V7_VERDICT_SHA256)")
+    if str(store_spec) not in SWITCH_STORES:
+        return dict(out, reason=f"the switch reads the verdict only from {list(SWITCH_STORES)}, not --store {store_spec}")
+    store = getattr(store, "inner", store)
+    if not store.exists(V7_VERDICT_KEY):
+        return dict(out, reason="no v7 verdict is stored")
+    raw = store.get(V7_VERDICT_KEY)
+    out["sha256"] = hashlib.sha256(raw).hexdigest()
+    if out["sha256"] != V7_VERDICT_SHA256:
+        return dict(out, reason="the stored v7 verdict is not the one pinned in code (V7_VERDICT_SHA256)")
+    try:
+        v = json.loads(raw)
+    except json.JSONDecodeError:
+        return dict(out, reason="the stored v7 verdict is not JSON")
+    if not isinstance(v, dict) or v.get("kind") != V7_VERDICT_KIND or v.get("rule_sha256") != V7_RULE_SHA256:
+        return dict(out, reason="the stored object is not the declared v7 read's verdict")
+    if v.get("void") is not False or v.get("verdict") != "ADOPT" or v.get("adopt") is not True:
+        return dict(out, reason=f"the v7 verdict does not adopt candidate v7 ({v.get('verdict')})")
+    return dict(out, on=True, reason="the declared v7 read adopted candidate v7")
+
+
 def render(state_path: Path, sha: str, out_dir: Path, *, resolution: int, blender: Path, nice: int = 10,
            face_baseline_file: Path | None = None, entry: str = "scripts/render_avatar.py") -> dict:
     """``render_avatar.py`` in its own process (one BLAS thread, ``nice``); returns its verification record.
@@ -3181,13 +3215,21 @@ def form_label(rec: dict) -> str:
 def translate(args) -> dict:
     clock = {"start": time.time()}
     rerender = None
-    spec, overlay, overlay_sha = args.config, None, None
-    if is_avatar_overlay(args.config):               # candidate v7: candidate v6 exactly, rendered by the roll renderer
-        overlay, overlay_sha = load_overlay(AVATAR_OVERLAYS.get(str(args.config), args.config))
+    spec, overlay, overlay_sha, v7_note = rc0_spec(args.config), None, None, None
+    if is_avatar_overlay(spec):                      # candidate v7: candidate v6 exactly, rendered by the roll renderer
+        overlay, overlay_sha = load_overlay(AVATAR_OVERLAYS.get(spec, spec))
         if not v7_adopted() and not args.allow_candidate:
             raise SystemExit(f"{CANDIDATE_V7_NAME} (RC0 candidate v6 rendered by {V7_ENTRY}) is a candidate not adopted by a "
                              "declared read (V7_VERDICT_SHA256 is not set): give --allow-candidate to run it (the record says so)")
-        spec = overlay["base"]
+        if v7_adopted() and not args.from_state:     # adopted: the stored verdict must still switch it on, else candidate v6
+            v7_note = v7_switch(open_store(args.store, Path(args.work_dir)), args.store)
+            if not v7_note["on"]:
+                if getattr(args, "require_switch", False):
+                    raise SystemExit(f"--require-switch: {CANDIDATE_V7_NAME} is not switched on: {v7_note['reason']}")
+                print(f"{CANDIDATE_V7_NAME} is not switched on ({v7_note['reason']}): falling back to its base "
+                      f"{overlay['base']} with RC0's own renderer", file=sys.stderr, flush=True)
+                overlay = overlay_sha = None
+        spec = CANDIDATE_V6_NAME
     if args.from_state:                              # a plain re-render: no store, no switch
         config, config_sha, rerender = rerender_config(spec)
         switch = fallback = None
@@ -3210,6 +3252,8 @@ def translate(args) -> dict:
                models=model_ids(config, None), provenance=provenance())
     if str(args.config) in CONFIG_ALIASES or overlay is not None:
         rec["config"]["requested"] = str(args.config)
+    if v7_note is not None:
+        rec["config"]["v7_switch"] = v7_note
     if overlay is not None:
         rec["config"]["avatar_overlay"] = dict(name=overlay["name"], path=str(AVATAR_OVERLAYS.get(str(args.config), args.config)),
                                                file_sha256=overlay_sha, sha256=canonical_sha256(overlay), base=overlay["base"],

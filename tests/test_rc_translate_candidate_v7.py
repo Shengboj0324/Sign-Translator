@@ -175,3 +175,66 @@ def test_the_roll_wrappers_options_are_rc_translates():
     assert rc.v7_render_options() == rr.options_with_roll(ra.render_options_for())
     assert rc.v7_render_options("b" * 64)["face_baseline_file_sha256"] == "b" * 64
     assert rc.v7_render_options()["forearm_roll"] == overlay()["avatar"]["fix"]
+
+
+# ---- after adoption: rc0 names candidate v7 while its stored verdict switches it on ------------------------------------------
+
+class DictStore:
+    def __init__(self, objects):
+        self.objects = objects
+
+    def exists(self, key):
+        return key in self.objects
+
+    def get(self, key):
+        return self.objects[key]
+
+
+def verdict(**over):
+    v = dict(kind=rc.V7_VERDICT_KIND, rule_sha256="r" * 64, void=False, verdict="ADOPT", adopt=True)
+    v.update(over)
+    return json.dumps(v).encode()
+
+
+def pin(monkeypatch, raw):
+    monkeypatch.setattr(rc, "V7_RULE_SHA256", "r" * 64)
+    monkeypatch.setattr(rc, "V7_VERDICT_SHA256", hashlib.sha256(raw).hexdigest())
+
+
+def test_v7_switch_reads_the_pinned_verdict(monkeypatch):
+    raw = verdict()
+    assert not rc.v7_switch(DictStore({rc.V7_VERDICT_KEY: raw}))["on"]            # nothing pinned yet
+    pin(monkeypatch, raw)
+    assert rc.v7_switch(DictStore({rc.V7_VERDICT_KEY: raw}))["on"]
+    assert not rc.v7_switch(DictStore({}))["on"]
+    assert not rc.v7_switch(DictStore({rc.V7_VERDICT_KEY: raw}), "dir:/x")["on"]
+    for bad in (verdict(void=True), verdict(verdict="NOT ADOPTED", adopt=False), verdict(kind="x"), verdict(rule_sha256="q" * 64)):
+        pin(monkeypatch, bad)
+        assert not rc.v7_switch(DictStore({rc.V7_VERDICT_KEY: bad}))["on"]
+    pin(monkeypatch, raw)
+    assert "not the one pinned" in rc.v7_switch(DictStore({rc.V7_VERDICT_KEY: verdict(extra=1)}))["reason"]
+
+
+def test_rc0_names_v7_only_once_adopted(monkeypatch):
+    assert rc.rc0_spec("rc0") == "rc0" and rc.rc0_spec("rc0-candidate-v6") == "rc0-candidate-v6"
+    pin(monkeypatch, verdict())
+    assert rc.rc0_spec("rc0") == rc.CANDIDATE_V7_NAME and rc.rc0_spec("rc0-candidate-v6") == "rc0-candidate-v6"
+
+
+@pytest.mark.parametrize("on", [True, False])
+def test_adopted_rc0_runs_v7_or_falls_back_to_v6(tmp_path, monkeypatch, capsys, on):
+    pin(monkeypatch, verdict())
+    v6 = json.loads(V6.read_text())
+    seen = {}
+    monkeypatch.setattr(rc, "open_store", lambda *a: None)
+    monkeypatch.setattr(rc, "v7_switch", lambda store, spec="r2": dict(on=on, reason="test"))
+
+    def fake(spec, **kw):
+        seen.update(spec=spec, **kw)
+        raise SystemExit("stop after loading")
+    monkeypatch.setattr(rc, "load_switched", fake)
+    with pytest.raises(SystemExit, match="stop after loading"):
+        rc.main(["translate", "Hello.", "--no-render", "--state-out", str(tmp_path / "s.npz"), "--work-dir", str(tmp_path)])
+    assert seen["spec"] == "rc0-candidate-v6" and seen["require_switch"] is on and seen["allow_candidate"] is False
+    assert ("falling back" in capsys.readouterr().err) is (not on)
+    del v6

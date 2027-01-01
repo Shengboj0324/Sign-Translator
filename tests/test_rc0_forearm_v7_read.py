@@ -322,3 +322,44 @@ def test_sigterm_releases_the_lock_and_stops_the_child(tmp_path):
     p.terminate()
     assert p.wait(10) == 143 and not lock.exists()
     p.stdout.close()
+
+
+# ---- the render loop (stubbed renders) --------------------------------------------------------------------------------------
+
+def stub_loop(monkeypatch, tmp_path, fail=(), aa_diff=False, pair_bad=()):
+    import fingerspelling_render_transfer as T
+    monkeypatch.setattr(R, "avatar", lambda: object())
+    monkeypatch.setattr(T, "source_state", lambda rec, *a: (rec, None))
+    monkeypatch.setattr(R, "arm_motion", lambda av, state, arm: (dict(arm=arm, clip=state), {"forearm_roll": {"version": "forearm-roll-v1"}}))
+    monkeypatch.setattr(R, "motion_invariants", lambda av, a, b: dict(ok=True, changed_frames=[1], frames=3))
+    calls = collections_counter = {}
+
+    def render(av, m, cam, d, times, blender, arm, roll_record=None):
+        clip = m["clip"]
+        n = calls.setdefault((clip, arm), 0)
+        calls[(clip, arm)] = n + 1
+        if clip in fail:
+            return dict(arm=arm, failed=True)
+        png = ["a", "b", "c"] if not (aa_diff and n) else ["a", "X", "c"]
+        return dict(arm=arm, png=png, bundle=dict(file="f", frames={}, arrays={}), video_sha256="v", hol_sha256="h",
+                    forearm_roll=roll_record)
+    monkeypatch.setattr(R, "render_quiet", render)
+    monkeypatch.setattr(R, "pair_checks", lambda inv, r0, r1, d0, d1, w, h: dict(ok=not any(str(d0).endswith(c) for c in pair_bad)))
+    items = [dict(video_name=f"c{i}", person=f"p{i % 3}") for i in range(6)]
+    return R.render_and_check(items, lambda it: (it["video_name"], None, None, None, np.arange(3) / 30., "abc"), tmp_path, "blender",
+                              ["c0", "c1"]), calls
+
+
+def test_the_loop_passes_clean_renders(monkeypatch, tmp_path):
+    res, calls = stub_loop(monkeypatch, tmp_path)
+    ck = res["checks"]
+    assert ck["motion_ok"] and ck["pairs_ok"] and ck["aa_ok"] and ck["failed_or_contended"] == []
+    assert calls[("c0", "today")] == 2 and calls[("c2", "today")] == 1 and len(res["aa"]) == 4
+
+
+def test_the_loop_flags_failures_aa_and_pairs(monkeypatch, tmp_path):
+    assert stub_loop(monkeypatch, tmp_path / "a", fail=("c3",))[0]["checks"]["failed_or_contended"] == ["c3"]
+    assert not stub_loop(monkeypatch, tmp_path / "b", aa_diff=True)[0]["checks"]["aa_ok"]
+    assert not stub_loop(monkeypatch, tmp_path / "c", pair_bad=("c4",))[0]["checks"]["pairs_ok"]
+    res = stub_loop(monkeypatch, tmp_path / "d", fail=("c0",))[0]
+    assert not res["checks"]["aa_ok"]                                   # an A/A clip whose first render failed proves nothing

@@ -684,11 +684,16 @@ def render_and_check(items: list, load, work: Path, blender: str, aa: list[str],
     t0 = time.time()
     for n, item in enumerate(items):
         v = item["video_name"]
-        rec, pose, left, right, times, prompt = load(item)
-        state, _ = T.source_state(rec, pose, left, right, times, v)
-        m0, c0 = arm_motion(av, state, "today")
-        m1, c1 = arm_motion(av, state, "today_roll")
-        inv = motion_invariants(av, m0, m1)
+        try:
+            rec, pose, left, right, times, prompt = load(item)
+            state, _ = T.source_state(rec, pose, left, right, times, v)
+            m0, c0 = arm_motion(av, state, "today")
+            m1, c1 = arm_motion(av, state, "today_roll")
+            inv = motion_invariants(av, m0, m1)
+        except Exception as error:                                     # noqa: BLE001 - recorded; the read is INVALID
+            failures.append(v)
+            clips[v] = dict(item=item, error=repr(error), motion=dict(ok=False, changed_frames=[], frames=0), _recs={})
+            continue
         order = ARMS if n % 2 == 0 else ARMS[::-1]
         recs = {}
         for arm in order:
@@ -710,6 +715,9 @@ def render_and_check(items: list, load, work: Path, blender: str, aa: list[str],
             progress(n + 1, len(items), time.time() - t0)
     aa_out = {}
     for v in aa:
+        if v in failures:
+            aa_out[f"{v}"] = dict(ok=False, failed=True, note="its first render failed")
+            continue
         item = clips[v]["item"]
         rec, pose, left, right, times, prompt = load(item)
         state, _ = T.source_state(rec, pose, left, right, times, v)
@@ -737,7 +745,7 @@ def read_all(store, items: list, load, work: Path, failures: list) -> tuple[list
     import fingerspelling_l1_v3 as V3
     v2 = V3.load_v2_checkpoint(store, "cpu")
     rng = np.random.default_rng(SEED)
-    rows, full, skipped = [], [], collections.Counter()
+    rows, full, skipped, errors = [], [], collections.Counter(), []
     for item in items:
         v = item["video_name"]
         rec, pose, left, right, times, prompt = load(item)
@@ -745,12 +753,17 @@ def read_all(store, items: list, load, work: Path, failures: list) -> tuple[list
             skipped["render_failed"] += 1
             continue
         dirs = {arm: work / arm / v.replace("/", "_") for arm in ARMS}
-        r, f = read_clip(v2, item, rec, pose, left, right, times, prompt, dirs, rng, skipped)
+        try:
+            r, f = read_clip(v2, item, rec, pose, left, right, times, prompt, dirs, rng, skipped)
+        except (Exception, SystemExit) as error:                        # noqa: BLE001 - recorded; the read is INVALID
+            skipped["read_error"] += 1
+            errors.append(dict(clip=v, error=repr(error)))
+            continue
         rows += r
         if f is not None:
             full.append(f)
     read_rows(store, rows)
-    return rows, full, dict(skipped)
+    return rows, full, dict(skipped, read_errors=errors) if errors else dict(skipped)
 
 
 def summary(rows, full) -> dict:
@@ -914,6 +927,8 @@ def cmd_run(args) -> int:
         persons = dec["persons"]
         if dec["V2"]["passed"] is None:
             void.append("missing second-reader readings")
+        if skipped.get("read_error"):
+            void.append(f"{skipped['read_error']} clip(s) could not be read: {skipped.get('read_errors', [])[:3]}")
         if persons < MIN_PERSONS:
             void.append(f"only {persons} persons with crops (< {MIN_PERSONS})")
         result.update(decision=dec, skipped=skipped, per_crop=rows, per_clip_full=full, **summary(rows, full))
