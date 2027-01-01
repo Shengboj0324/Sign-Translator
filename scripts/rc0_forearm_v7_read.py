@@ -68,7 +68,7 @@ MAX_CONTENDED = 3
 #: a person with fewer than ``MIN_CLIPS`` is dropped; the read runs only with >= ``MIN_PERSONS`` persons.
 WINDOW_PAD_S = .3
 MIN_PRESENCE = .85
-CLIPS_PER_PERSON = 12
+CLIPS_PER_PERSON = 10
 MIN_CLIPS = 10
 MIN_PERSONS = 12
 #: the decision (rule section 4): one-sided 97.5% Student-t bounds on per-person values, every person weighted equally
@@ -559,8 +559,8 @@ def cmd_simulate(args) -> int:
     d = json.loads(Path(args.dev).read_text())
     rows, full = d["per_crop"], d["per_clip_full"]
     out = dict(source=str(args.dev), dev_crops=len(rows), dev_clips=len(full), scenarios=[])
-    for persons, clips in ((15, 12), (15, 10), (12, 10), (15, 20), (12, 12)):
-        for shift in (0., -0.02, -0.04):
+    for persons, clips in ((14, 12), (14, 10), (12, 10), (14, 20)):
+        for shift in (0., -0.01, -0.02, -0.03, -0.04):
             s = simulate(rows, full, persons, clips, sims=args.sims, shift=shift)
             out["scenarios"].append(s)
             log(json.dumps(s))

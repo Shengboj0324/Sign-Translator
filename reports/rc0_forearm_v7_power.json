@@ -1,0 +1,267 @@
+{
+ "source": "/private/tmp/claude-501/s/211360666117/scratchpad/v7/dev.json",
+ "dev_crops": 508,
+ "dev_clips": 39,
+ "scenarios": [
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 12,
+   "shift": 0.0,
+   "dev_persons": 16,
+   "adoption_probability": 1.0,
+   "pass_rates": {
+    "N1": 1.0,
+    "N2": 1.0,
+    "V2": 1.0
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 12,
+   "shift": -0.01,
+   "dev_persons": 16,
+   "adoption_probability": 0.977,
+   "pass_rates": {
+    "N1": 0.978,
+    "N2": 0.999,
+    "V2": 1.0
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 12,
+   "shift": -0.02,
+   "dev_persons": 16,
+   "adoption_probability": 0.119,
+   "pass_rates": {
+    "N1": 0.12,
+    "N2": 0.995,
+    "V2": 1.0
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 12,
+   "shift": -0.03,
+   "dev_persons": 16,
+   "adoption_probability": 0.001,
+   "pass_rates": {
+    "N1": 0.001,
+    "N2": 0.994,
+    "V2": 1.0
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 12,
+   "shift": -0.04,
+   "dev_persons": 16,
+   "adoption_probability": 0.0,
+   "pass_rates": {
+    "N1": 0.0,
+    "N2": 0.993,
+    "V2": 1.0
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 10,
+   "shift": 0.0,
+   "dev_persons": 16,
+   "adoption_probability": 1.0,
+   "pass_rates": {
+    "N1": 1.0,
+    "N2": 1.0,
+    "V2": 1.0
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 10,
+   "shift": -0.01,
+   "dev_persons": 16,
+   "adoption_probability": 0.948,
+   "pass_rates": {
+    "N1": 0.948,
+    "N2": 1.0,
+    "V2": 1.0
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 10,
+   "shift": -0.02,
+   "dev_persons": 16,
+   "adoption_probability": 0.132,
+   "pass_rates": {
+    "N1": 0.132,
+    "N2": 0.998,
+    "V2": 1.0
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 10,
+   "shift": -0.03,
+   "dev_persons": 16,
+   "adoption_probability": 0.0,
+   "pass_rates": {
+    "N1": 0.0,
+    "N2": 0.996,
+    "V2": 1.0
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 10,
+   "shift": -0.04,
+   "dev_persons": 16,
+   "adoption_probability": 0.0,
+   "pass_rates": {
+    "N1": 0.0,
+    "N2": 0.992,
+    "V2": 1.0
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 12,
+   "clips_per_person": 10,
+   "shift": 0.0,
+   "dev_persons": 16,
+   "adoption_probability": 1.0,
+   "pass_rates": {
+    "N1": 1.0,
+    "N2": 1.0,
+    "V2": 1.0
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 12,
+   "clips_per_person": 10,
+   "shift": -0.01,
+   "dev_persons": 16,
+   "adoption_probability": 0.919,
+   "pass_rates": {
+    "N1": 0.92,
+    "N2": 0.999,
+    "V2": 1.0
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 12,
+   "clips_per_person": 10,
+   "shift": -0.02,
+   "dev_persons": 16,
+   "adoption_probability": 0.101,
+   "pass_rates": {
+    "N1": 0.101,
+    "N2": 0.999,
+    "V2": 1.0
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 12,
+   "clips_per_person": 10,
+   "shift": -0.03,
+   "dev_persons": 16,
+   "adoption_probability": 0.0,
+   "pass_rates": {
+    "N1": 0.0,
+    "N2": 0.997,
+    "V2": 1.0
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 12,
+   "clips_per_person": 10,
+   "shift": -0.04,
+   "dev_persons": 16,
+   "adoption_probability": 0.0,
+   "pass_rates": {
+    "N1": 0.0,
+    "N2": 0.996,
+    "V2": 1.0
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 20,
+   "shift": 0.0,
+   "dev_persons": 16,
+   "adoption_probability": 1.0,
+   "pass_rates": {
+    "N1": 1.0,
+    "N2": 1.0,
+    "V2": 1.0
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 20,
+   "shift": -0.01,
+   "dev_persons": 16,
+   "adoption_probability": 0.997,
+   "pass_rates": {
+    "N1": 0.999,
+    "N2": 0.998,
+    "V2": 1.0
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 20,
+   "shift": -0.02,
+   "dev_persons": 16,
+   "adoption_probability": 0.136,
+   "pass_rates": {
+    "N1": 0.137,
+    "N2": 0.994,
+    "V2": 1.0
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 20,
+   "shift": -0.03,
+   "dev_persons": 16,
+   "adoption_probability": 0.0,
+   "pass_rates": {
+    "N1": 0.0,
+    "N2": 0.994,
+    "V2": 1.0
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 20,
+   "shift": -0.04,
+   "dev_persons": 16,
+   "adoption_probability": 0.0,
+   "pass_rates": {
+    "N1": 0.0,
+    "N2": 0.992,
+    "V2": 1.0
+   }
+  }
+ ]
+}

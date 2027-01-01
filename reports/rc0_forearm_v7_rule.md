@@ -2,11 +2,11 @@
 
 Status: NOT YET DECLARED (independent review pending)
 
-Code digest: `{{CODE_DIGEST}}`
+Code digest: `be0a376d4397ea74779c5d341fbde54193c8132520dacb4d45c621ba62ea1b38`
 
 Allocation SHA-256: `d1f2d9c31d4e0bfca7948353e7f6c826239b3f2bac959575928eb500baf9ea74`
 
-Draw SHA-256: `{{DRAW_SHA}}`
+Draw SHA-256: `9eb4d11bc78348bb1a9bd55d234bf26cc39720b1fd9282016d067c81d0679303`
 
 ## 0. Question and what adoption permits
 
@@ -17,8 +17,8 @@ that it carries half of the nearest-equivalent forearm roll, limited to −80°.
 extra 180° on 8.35% of development side-frames.
 
 `configs/rc0/candidate_v7.json` is an avatar overlay: base candidate v6 (by its canonical SHA-256), renderer entry
-`scripts/render_avatar_roll.py`, renderer code digest `{{V7_DIGEST}}` (RC0's closure plus the three roll files), settings core
-`{{V7_CORE}}` (RC0's settings plus the option `forearm_roll`), Blender 5.3.0 (02f0899d78e3), 768 px.
+`scripts/render_avatar_roll.py`, renderer code digest `6e0caebd794e57f5a23493e76e8da9950e4bdbfd848bc6e11bfd66ca5a0ace4f` (RC0's closure plus the three roll files), settings core
+`10a85f2e3a88726ffa4ffb8919c749390dfa1191168c5b649728a59dd83cb63d` (RC0's settings plus the option `forearm_roll`), Blender 5.3.0 (02f0899d78e3), 768 px.
 
 **Question.** Through the pinned phone-selfie grading camera, do candidate v7's rendered hands read as the intended letters
 no worse than candidate v6's, on people no reader has read, with no letter confidently harmed?
@@ -53,9 +53,9 @@ digest `5ea19db3…` stay as they are; v7 is a new candidate with its own digest
   checks it).
 - **Draw** (`rc0_forearm_v7_read.py draw`; landmark presence and length only, no reader): per person, the list's clips in
   rank order (drawn 30, then the pool of 10). Each clip is cut to its annotated span ± 0.3 s (clipped to the video) and kept
-  when the spelling hand is present on ≥ 85% of the annotated span's frames. The first **{{K}}** kept clips per person are
+  when the spelling hand is present on ≥ 85% of the annotated span's frames. The first **10** kept clips per person are
   drawn; a person with fewer than 10 kept clips is dropped; **the read runs only with ≥ 12 persons.** Result:
-  **{{PERSONS}} persons**, {{CLIPS}} clips, {{FRAMES}} frames; 2b19 is dropped (6 kept of 40).
+  **14 persons**, 140 clips, 22,945 frames; 2b19 is dropped (6 kept of 40).
 - **A/A clips:** the 5 drawn clips first by SHA-256(`rc0-forearm-v7-aa-v1:` + clip name), listed in the draw file.
 
 ## 2. Procedure (`rc0_forearm_v7_read.py run --declared-sha <this file's SHA-256>`)
@@ -111,7 +111,42 @@ changed frames per clip; video and extraction identity in the A/A.
 
 ## 4. Power (quiet development read, development persons)
 
-{{POWER}}
+**Quiet development read** (`rc0_forearm_v7_read.py dev`, 2027-01-01 21:23–23:25 UTC; rt-v2 gate clips 1–40, 16 development
+persons, 508 crops; exactly §2's procedure; `reports/rc0_forearm_v7_dev_summary.json`, R2
+`renders/rc0-forearm-v7-dev-2027-01-01/`):
+
+| | v6 (today) | v7 (today_roll) | v7 − v6 |
+|---|---|---|---|
+| frozen L1 v3 accuracy [95% person bootstrap] | 0.817 [0.776, 0.844] | 0.821 [0.779, 0.849] | +0.004 [0.000, +0.011] |
+| crops read differently | | | **2 of 508** (both: v7 right, v6 wrong) |
+| frozen v2 full-clip CER (39 clips) | 0.0473 | 0.0464 | −0.0010 |
+| N1 / N2 / V2 on these persons | | | lower bound −0.0014 (pass) / no harm, 9 letters tested / lower bound −0.0032 (pass) |
+
+- Checks: motion invariants 40/40; pair checks 40/40 (5,799 unchanged frames pixel-identical, the 565 changed frames differ);
+  A/A 10/10 renders identical in pixels, bundle, video and extraction; no render contended or failed.
+- Earlier runs of the same clips with the default encoder read 8 and 9 of 508 crops differently; quiet and single-thread
+  encoded, 2.
+
+**Power** (`rc0_forearm_v7_read.py simulate`, `reports/rc0_forearm_v7_power.json`, 1,000 repetitions per scenario): persons
+drawn with replacement from the 16 development persons, each person's clips resampled with replacement, the decision of §3. A
+true harm is simulated by turning a random share of v7's correct readings wrong (shift; v3 readings only, so the shift does
+not exercise V2).
+
+| Persons × clips | adopt, observed effect | shift −0.01 | shift −0.02 | shift −0.03 | shift −0.04 |
+|---|---|---|---|---|---|
+| **14 × 10 (this read)** | **1.000** | 0.948 | 0.132 | 0.000 | 0.000 |
+| 14 × 12 | 1.000 | 0.977 | 0.119 | 0.001 | 0.000 |
+| 12 × 10 (the minimum) | 1.000 | 0.919 | 0.101 | 0.000 | 0.000 |
+| 14 × 20 | 1.000 | 0.997 | 0.136 | 0.000 | 0.000 |
+
+- At the observed development effect the read adopts in every repetition; a true loss of 3 points or more is (almost) never
+  adopted. At a shift of −0.02 the true change is about −0.017 (the development effect is +0.003), inside the margin, so
+  about 12% adoption is expected there.
+- N2 declared a false harm in at most 0.8% of repetitions under a shift (spread over letters), never at the observed effect.
+- **10 clips per person** were chosen on this table and on time: with the shared render lock a clip takes about 3 minutes,
+  so 140 clips take about 7 hours; 12 clips would add about 1.5 hours for no measurable power.
+- Caveat: the 16 development persons have 1–10 distinct clips (median 2), so resampling keeps little between-clip variety;
+  the population persons bring 10 distinct clips each. This makes the simulation's N1 variance pessimistic, not optimistic.
 
 ## 5. Disclosure
 
@@ -151,4 +186,4 @@ changed frames per clip; video and extraction identity in the A/A.
 
 ## 6. Cost
 
-Mac only, $0 compute (no pod). {{COST}}
+Mac only, $0 compute (no pod). About 280 renders plus 10 A/A renders: about 7 hours with the shared render lock. The quiet development read took 2 hours. R2: the read's renders (about 1 GB) go to `renders/rc0-forearm-v7-read-2027-01-02/` with an INDEX.json.
