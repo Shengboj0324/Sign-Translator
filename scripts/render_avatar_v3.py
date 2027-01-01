@@ -39,7 +39,10 @@ SCENE = Path.home() / ".sign-translator-ops" / "avatar-v3" / "scene" / "avatar_v
 #: Everything Blender is told, per quality. Positions are in the project frame (decimetres, x = signer's left, y up,
 #: z towards the camera, pelvis at y = 0); the Blender side converts them to the scene's frame.
 RENDER_SETTINGS = dict(
-    frame_centre=(0., 3.7), frame_span=11.,        # below the hips to above the hair; hands out to 55 cm either side
+    # The whole signing space, rest included: the 42 hand landmarks of the ten public demo states reach x -3.6..+5.9 and
+    # y -2.4..+8.0 dm (hands hanging at rest to wide reaches), the hair top 8.7; this square frame holds that envelope
+    # with at least 0.4 dm to spare on every side (x +-6.4, y -3.1..+9.7). Fixed: the same for every clip.
+    frame_centre=(0., 3.3), frame_span=12.8,
     backdrop=(0.16, 0.17, 0.19), ambient=(0.25, 0.26, 0.28), view_transform="Standard", look="None",
     key=dict(energy=2600., location=(-9., 11., 16.), size=9., colour=(1., .97, .93)),
     fill=dict(energy=1200., location=(11., 6., 14.), size=12., colour=(.93, .96, 1.)),
@@ -52,7 +55,8 @@ ACCEPTANCE = {"upper_arm": 5., "forearm": 5., "finger": 10., "thumb": 10.}      
 CODE_FILES = ("scripts/render_avatar_v3.py", "scripts/avatar_v3_scene.py", "scripts/avatar_v3_build.py",
               "scripts/avatar_v3_export.py", "signtranslator/avatar_v3/__init__.py", "signtranslator/avatar_v3/assets.py",
               "signtranslator/avatar_v3/rig.py", "signtranslator/avatar_v3/retarget.py",
-              "signtranslator/avatar_v3/check_view.py", "signtranslator/avatar_render/retarget.py",
+              "signtranslator/avatar_v3/check_view.py", "signtranslator/avatar_v3/hands.py",
+              "signtranslator/avatar_render/retarget.py",
               "signtranslator/avatar_render/collision.py", "signtranslator/avatar_render/motion_filter.py",
               "signtranslator/avatar_render/motion_quality.py", "signtranslator/avatar_render/retarget_check.py",
               "signtranslator/generation/stream_render.py")
@@ -206,20 +210,28 @@ def write_bundle(path: Path, rig, parts: dict, clock, quality: str, resolution: 
 
 
 def hands_in_frame(rig, parts: dict, globals_, resolution: int) -> dict:
-    """Frames where any hand vertex leaves the picture, per side (the hands part, split at x = 0 of the rest mesh), and
-    those of them in signing space (that side's wrist above the pelvis, y > 0): the interpreter frame must keep those."""
+    """Per frame, are both hands wholly in the picture? Two reads: the 42 hand landmarks (joints and mesh fingertips,
+    ``avatar_v3.hands``) and every hand-mesh vertex, per side; plus the frames of each in signing space (that side's
+    wrist above the pelvis, y > 0). The frame is meant to hold the whole signing space, rest included: every count
+    should be zero."""
     import numpy as np
+    from signtranslator.avatar_v3.hands import hand_points, in_frame, tip_offsets
     centre, span = frame()
+    proj = lambda p: project(p, centre, span, resolution)                                  # noqa: E731
+    tips = tip_offsets(rig)
     a, _ = rig.parts["hands"]
     rest_x = rig.rest_vertices.numpy()[a:a + parts["hands"].shape[1], 0]
     index = rig.index()
     out = {}
     for side, s, mask in (("left", "l", rest_x > 0), ("right", "r", rest_x < 0)):
-        px = project(parts["hands"][:, mask], centre, span, resolution)
-        outside = ((px < 0) | (px > resolution)).any(-1).any(-1)
+        landmarks = in_frame(hand_points(rig, tips, globals_, side.capitalize()), proj, (resolution, resolution))
+        vertices = in_frame(parts["hands"][:, mask], proj, (resolution, resolution))
         signing = globals_[:, index[f"hand_{s}"], 1, 3] > 0.
-        out[side] = dict(frames_outside=int(outside.sum()), frames_outside_in_signing_space=int((outside & signing).sum()),
-                         frames_in_signing_space=int(signing.sum()), frames=int(len(outside)))
+        out[side] = dict(frames=int(len(landmarks)), frames_landmark_outside=int((~landmarks).sum()),
+                         frames_vertex_outside=int((~vertices).sum()),
+                         frames_landmark_outside_in_signing_space=int((~landmarks & signing).sum()),
+                         frames_in_signing_space=int(signing.sum()))
+    out["all_42_landmarks_in_frame_every_frame"] = bool(all(out[k]["frames_landmark_outside"] == 0 for k in ("left", "right")))
     return out
 
 

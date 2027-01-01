@@ -364,3 +364,36 @@ def test_render_v3_cli_is_opt_in_and_pins_code():
     assert all((ROOT / f).exists() for f in rv.CODE_FILES)
     assert len(rv.code_digest()) == 64
     assert rv.RENDER_SETTINGS["quality"]["bulk"]["engine"] == "BLENDER_EEVEE"
+
+
+@needs_exports
+def test_rest_hands_hanging_straight_down_are_in_frame(rig, binding):
+    """Independent of the demo states the frame was sized on: both arms hanging straight down with the hands in line
+    (the lowest rest position) keep all 42 hand landmarks and every hand vertex inside render_avatar_v3's frame."""
+    import render_avatar_v3 as rv
+    from signtranslator.avatar_render.retarget_check import state_from_points
+    from signtranslator.avatar_v3.retarget import rest_landmarks, retarget_state
+    from signtranslator.data_engineering.video_landmarks import L_ELBOW, L_SHOULDER, L_WRIST, R_ELBOW, R_SHOULDER, R_WRIST
+    world, visible, hands = rest_landmarks(rig)
+    world = world.copy()
+    hands = dict(hands)
+    for side, (sh, el, wr) in (("Left", (L_SHOULDER, L_ELBOW, L_WRIST)), ("Right", (R_SHOULDER, R_ELBOW, R_WRIST))):
+        up, fo = (np.linalg.norm(world[0, b] - world[0, a]) for a, b in ((sh, el), (el, wr)))
+        old_wrist = world[0, wr].copy()
+        world[0, el] = world[0, sh] + [0., -up, 0.]
+        world[0, wr] = world[0, el] + [0., -fo, 0.]
+        pts, f = hands[side]
+        rel = pts[0] - old_wrist
+        d = rel[9] / np.linalg.norm(rel[9])                          # turn the hand so it points straight down
+        from signtranslator.avatar_render.retarget import _swing
+        rot = _swing(d[None], np.array([[0., -1., 0.]]))[0]
+        hands[side] = ((rel @ rot.T + world[0, wr])[None], f)
+    state = state_from_points(np.array([0.]), world, visible, hands, sample_id="arms-hanging")
+    r = retarget_state(rig, binding, state, allow_inferred=True)
+    g, parts = rv.pose_frames(rig, r.local_rotations, r.shape_names, r.shape_weights)
+    assert g[0, rig.index()["hand_l"], 1, 3] < -.5                     # the hands really hang low (wrist at the hip)
+    from signtranslator.avatar_v3.hands import hand_points, tip_offsets
+    assert hand_points(rig, tip_offsets(rig), g, "Left")[0, :, 1].min() < -2.   # fingertips at mid-thigh
+    out = rv.hands_in_frame(rig, parts, g, 768)
+    assert out["all_42_landmarks_in_frame_every_frame"]
+    assert out["left"]["frames_vertex_outside"] == 0 and out["right"]["frames_vertex_outside"] == 0

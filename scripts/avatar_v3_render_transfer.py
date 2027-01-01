@@ -10,7 +10,8 @@
 by the same construction (``fingerspelling_render.selfie_camera`` with the pinned target): face centre and face width
 are carried from the MakeHuman rig to v3 by the nose tip and the ear-to-ear head width measured on both rest meshes,
 and the distance scales with the face width, so the face fills the same share of the picture at the same place.
-``framing`` measures the extracted framing of both avatars on the rt-v1 calibration clips (never a gate clip).
+``framing`` measures the extracted framing of both avatars on the rt-v1 calibration clips (never a gate clip);
+``camera --correct-from FRAMING`` then applies one pass of the calibration update (face width, nose), intrinsics held.
 
 **Clips and reading** exactly as ``avatar_v2_render_transfer.py run``: the first ``--clips`` rt-v2 gate clips (the
 40 development clips of the v2 iterations; development persons), v2-aligned letter spans (CER <= 0.2), margins
@@ -108,9 +109,30 @@ def v3_selfie_camera(rig) -> dict:
     return cam
 
 
+def corrected_camera(cam: dict, measured: dict) -> dict:
+    """One calibration pass (``fingerspelling_render_transfer.cmd_calibrate``'s update for face width and nose), with
+    the intrinsics held: the distance scales with the face width, so the field of view and focal length stay pinned."""
+    from fingerspelling_render import selfie_camera
+    t = cam["target"]
+    face_width = cam["face_width_source"] * measured["face_width_over_width"] / t["face_width_over_width"]
+    centre = np.asarray(cam["face_centre_source"], dtype=np.float64)
+    centre[0] += (measured["nose_x"] - t["nose_x"]) * cam["width"] / cam["focal_px"] * cam["distance"]
+    centre[1] -= (measured["nose_y"] - t["nose_y"]) * cam["height"] / cam["focal_px"] * cam["distance"]
+    out = selfie_camera(centre, face_width, cam["distance"] * face_width / cam["face_width_source"], target=t)
+    for k in ("lens_mm", "focal_px", "hfov_deg"):
+        if abs(out[k] - cam[k]) > 1e-9 * max(1., abs(cam[k])):
+            raise SystemExit(f"correction changed {k}")
+        out[k] = cam[k]
+    out["placement"] = dict(cam["placement"], passes=cam["placement"].get("passes", []) + [dict(measured=measured)])
+    return out
+
+
 def cmd_camera(args) -> int:
     from signtranslator.avatar_v3.rig import build_rig
-    cam = v3_selfie_camera(build_rig())
+    if args.correct_from:
+        cam = corrected_camera(json.loads(CAMERA_FILE.read_text())["camera"], json.loads(Path(args.correct_from).read_text())["v3"])
+    else:
+        cam = v3_selfie_camera(build_rig())
     CAMERA_FILE.write_text(json.dumps(dict(camera=cam), indent=1) + "\n")
     print(json.dumps({k: cam[k] for k in ("lens_mm", "distance", "location_source", "placement")}, indent=1))
     return 0
@@ -131,26 +153,8 @@ class V3Avatar:
         self.view = mh_view(self.rig)
         self.field = build_field(self.view)
         self.index = self.rig.index()
-        self.tips = self._tip_offsets()
-
-    def _tip_offsets(self) -> dict:
-        """Per side and finger: the mesh fingertip in the last bone's rest frame (the hand vertex dominated by that
-        bone furthest along its y axis)."""
-        rest = self.rig.rest_globals.numpy()
-        a, b = self.rig.parts["hands"]
-        v = self.rig.rest_vertices.numpy()[a:b]
-        dominant = self.rig.weights.numpy()[a:b].argmax(1)
-        out = {}
-        for s in "lr":
-            for k, f in enumerate(("thumb", "index", "middle", "ring", "pinky")):
-                i = self.index[f"{f}_03_{s}"]
-                pts = v[dominant == i]
-                if not len(pts):
-                    raise ValueError(f"no hand vertex dominated by {f}_03_{s}")
-                along = (pts - rest[i, :3, 3]) @ rest[i, :3, 1]
-                tip = pts[np.argmax(along)]
-                out[(s, k)] = rest[i, :3, :3].T @ (tip - rest[i, :3, 3])
-        return out
+        from signtranslator.avatar_v3.hands import tip_offsets
+        self.tips = tip_offsets(self.rig)
 
     def motion(self, state, motion_filter: bool = True):
         from dataclasses import replace
@@ -170,16 +174,8 @@ class V3Avatar:
         return replace(r, local_rotations=local, target_globals=worlds, shape_weights=w, correctives=crec), record
 
     def hand_points(self, globals_, side: str) -> np.ndarray:
-        s = side[0].lower()
-        out = np.zeros((globals_.shape[0], 21, 3))
-        head = lambda b: globals_[:, self.index[b], :3, 3]                                     # noqa: E731
-        out[:, 0] = head(f"hand_{s}")
-        for k, f in enumerate(("thumb", "index", "middle", "ring", "pinky")):
-            for j in range(3):
-                out[:, 1 + 4 * k + j] = head(f"{f}_0{j + 1}_{s}")
-            g = globals_[:, self.index[f"{f}_03_{s}"]]
-            out[:, 4 + 4 * k] = g[:, :3, 3] + np.einsum("tij,j->ti", g[:, :3, :3], self.tips[(s, k)])
-        return out
+        from signtranslator.avatar_v3.hands import hand_points
+        return hand_points(self.rig, self.tips, globals_, side)
 
     def render(self, motion, camera: dict, out_dir: Path, blender: Path, times) -> dict:
         import render_avatar as ra
@@ -439,7 +435,8 @@ def cmd_run(args) -> int:
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("camera")
+    cam = sub.add_parser("camera")
+    cam.add_argument("--correct-from", help="a framing JSON (the v3 arm's measured framing on the calibration clips)")
     for name in ("framing", "run"):
         c = sub.add_parser(name)
         c.add_argument("--split-dir", required=True)

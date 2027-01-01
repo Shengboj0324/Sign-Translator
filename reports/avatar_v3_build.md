@@ -45,3 +45,37 @@ Builder's report only: nothing here is adopted. Every handshape number below is 
   - no hand leaves the frame in signing space (the left hand hangs below the frame on 11 of 14 rest frames);
   - the render took 25 s: 6.5 s Python (3.8 s collision), 16.4 s Blender (0.23 s per frame).
 - (Times above were corrected against the clock at 10:32; the first draft of this log had them up to 55 min ahead.)
+- 10:45: **Coordinator request: keep the full signing space, rest included, in the frame, and add a hands-in-frame
+  check.** Done:
+  - **Measured** (`scripts/avatar_v3_demo.py hands`): the 42 hand landmarks (21 per hand: wrist, joint heads, mesh
+    fingertips; `signtranslator/avatar_v3/hands.py`) plus every hand vertex, per frame. Both avatars pose each state
+    by their own production path and project through their own fixed camera.
+  - **v3's frame** is now centre (0, 3.3), span 12.8 dm: x ±6.4, y −3.1 to +9.7. It holds the observed envelope
+    (x −3.6 to +5.9, y −2.4 to +8.0 on the ten v4 demo states; hair top 8.7) with at least 0.4 dm to spare.
+  - **Result on the ten RC0 v4 demo states** (`reports/avatar_v3_hands_in_frame_v4states.json`):
+
+    | Avatar | Frames with a hand landmark outside (left + right) | Clips affected |
+    |---|---|---|
+    | RC0 | 271 of 696 | 9 of 10 |
+    | v3 | 0 | 0 of 10 |
+
+    RC0's losses are mostly the resting left hand below the hips.
+  - **Caveat:** v3's frame was sized on these same states, so this is in-sample. Independent checks:
+    - the test `test_rest_hands_hanging_straight_down_are_in_frame` (arms straight down, fingertips at
+      mid-thigh): all 42 landmarks and all hand vertices are inside;
+    - the v6 states are re-checked below.
+  - The render record's `hands_in_frame` now reports landmarks and vertices per side, and frames in signing space.
+- 10:45: selfie-camera framing check on the 8 rt-v1 calibration clips (never gate clips;
+  `reports/avatar_v3_framing_pass0.json`). **v3's first placement was off:**
+
+  | Measure | v3 | today | pinned target |
+  |---|---|---|---|
+  | Face width / frame width | 0.286 | 0.243 | 0.242 |
+  | Nose x | 0.867 | 0.806 | 0.780 |
+  | Hand presence | 0.93 | 1.00 | — |
+
+  The ear-to-ear width measured on the mesh is not MediaPipe's ear distance. One pass of `cmd_calibrate`'s update
+  was applied, with the intrinsics held (distance 5.41 → 6.39), and is being re-verified.
+  - Process note: I edited `avatar_v3_render_transfer.py` (hand-landmark refactor only) while the framing run was
+    rendering. The selfie camera and render path were unchanged, so pass 0's measurements stand. It is disclosed
+    here because of the no-edit-while-running rule.
