@@ -1,0 +1,90 @@
+{
+ "arm_cut": 0.75,
+ "body_cut": 0.8,
+ "body_vertices_dropped": 1963,
+ "bones": 185,
+ "exports": {
+  "arms": "bd08cdd5e6b24eed76dbd59f010399f8c160c931dfc3dea9df7bfa55be6388f9",
+  "body": "cd4b2b8a40ddae7a89fb445fc7b35e886f453f2bf5c9231a690d41a0b27939b3",
+  "body_fbx": "bddc88d65c6f0294f931566b96543d26afb5fad457d4bbeba85e1700045e14dd",
+  "hair": "17a4ac54ed4dea1796fff1644685ca2abc94f07a40d133b6748daffe69beb3ce"
+ },
+ "origin_shift_units": [
+  0.0,
+  -9.589678049087524,
+  0.0
+ ],
+ "parts": {
+  "body": {
+   "faces": 24310,
+   "vertices": 13849
+  },
+  "hair": {
+   "faces": 11454,
+   "vertices": 12044
+  },
+  "hands": {
+   "faces": 29925,
+   "vertices": 15047
+  }
+ },
+ "r2": {
+  "bytes": 13923653,
+  "files": 7,
+  "prefix": "avatar/v3/build-78d53d942f04"
+ },
+ "rest_orthonormalised_max": 7.95776079898225e-06,
+ "rest_rounded_sha256": "37ac774788df3cc5f442704407032ea301fb5473aa1c1692c64ae0577299f27a",
+ "scene": {
+  "blend": "~/.sign-translator-ops/avatar-v3/scene/avatar_v3_scene.blend",
+  "blend_sha256": "53cd645c9b1bb0175e13382bfec58033b6f27f0f61401c670ba3a57243773c1d",
+  "cloth_srgb": [
+   0.13,
+   0.16,
+   0.23
+  ],
+  "hair_linear": [
+   0.306,
+   0.282,
+   0.257
+  ],
+  "hand_tint_linear": [
+   0.8070113538157729,
+   0.9458429917877199,
+   0.9955719838209115
+  ],
+  "images_missing": [
+   "T_B21_Civilian_Dust.png",
+   "T_B21_Twill_N.png",
+   "T_B21_Twill_ORM.png",
+   "T_B27_Civilian_D.png",
+   "T_B27_Civilian_N.png",
+   "T_B27_Civilian_ORM.png",
+   "T_SkinPores_D.png"
+  ],
+  "rest_max_difference_m": {
+   "body": 0.0,
+   "hair": 7.34983078842788e-08,
+   "hands": 0.0
+  },
+  "spec_sha256": "0a77cd2a975c8b8a258d44358de7ed6c80993f4d03fec096e456dbd5f4bcee7d"
+ },
+ "shapes": 149,
+ "sources": {
+  "arms": {
+   "archive_sha256": "bd08cdd5e6b24eed76dbd59f010399f8c160c931dfc3dea9df7bfa55be6388f9",
+   "source_sha256": "8e0fb1d83c9f8fe88a9e2e195975a84380c22d2f040d142ff740d6fa17b7a0bd"
+  },
+  "body": {
+   "archive_sha256": "cd4b2b8a40ddae7a89fb445fc7b35e886f453f2bf5c9231a690d41a0b27939b3",
+   "source_sha256": "264822c4d624607b20e68602522b9bc880e6b2535e28d799893b0e92788e2555"
+  },
+  "hair": {
+   "archive_sha256": "17a4ac54ed4dea1796fff1644685ca2abc94f07a40d133b6748daffe69beb3ce",
+   "source_sha256": "e71ebeb96cdc3d3cd789672d8a8126c105703007dccdf5b421f2b64965f29d81"
+  }
+ },
+ "version": "avatar-v3-rig-1",
+ "vertices_rounded_sha256": "ee9cb7381e1bd76bebb60c31aecb37d099d02587605b0a161dac1bf04113a897",
+ "weights_rounded_sha256": "2edc6f6274ad2ee8251ac90514339118a742ce0e2344646f8e9d8d76932204ef"
+}

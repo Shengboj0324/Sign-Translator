@@ -1,0 +1,125 @@
+{
+ "development": true,
+ "source": "~/.sign-translator-ops/avatar-v3/results/dev40_v3_final.json",
+ "arm": "v3",
+ "crops": 508,
+ "dev_persons": 16,
+ "dev_clips": 39,
+ "reps": 400,
+ "bounds": {
+  "alpha": 0.025,
+  "t1_lower": -0.02,
+  "t2_fraction": 0.35,
+  "t3_min_crops": 20,
+  "t3_harm": -0.05,
+  "v2_harm": -0.02,
+  "thumb_merges": [
+   [
+    "s",
+    "a"
+   ],
+   [
+    "e",
+    "n"
+   ],
+   [
+    "m",
+    "n"
+   ],
+   [
+    "o",
+    "n"
+   ],
+   [
+    "d",
+    "l"
+   ],
+   [
+    "y",
+    "i"
+   ],
+   [
+    "i",
+    "y"
+   ]
+  ],
+  "t4_letters": [
+   "a",
+   "n",
+   "l",
+   "i",
+   "o",
+   "m",
+   "e",
+   "s",
+   "d",
+   "y"
+  ]
+ },
+ "scenarios": {
+  "24_persons_10_clips": {
+   "observed": {
+    "T1": 0.0,
+    "T2": 0.0,
+    "T3": 0.535,
+    "V2": 1.0,
+    "adopt": 0.0
+   },
+   "exchangeable_null": {
+    "T1": 0.13,
+    "T2": 0.0,
+    "T3": 1.0,
+    "V2": 1.0,
+    "adopt": 0.0
+   }
+  },
+  "24_persons_20_clips": {
+   "observed": {
+    "T1": 0.0,
+    "T2": 0.0,
+    "T3": 0.5775,
+    "V2": 1.0,
+    "adopt": 0.0
+   },
+   "exchangeable_null": {
+    "T1": 0.14,
+    "T2": 0.0,
+    "T3": 1.0,
+    "V2": 1.0,
+    "adopt": 0.0
+   }
+  },
+  "30_persons_10_clips": {
+   "observed": {
+    "T1": 0.0,
+    "T2": 0.0,
+    "T3": 0.235,
+    "V2": 1.0,
+    "adopt": 0.0
+   },
+   "exchangeable_null": {
+    "T1": 0.1325,
+    "T2": 0.0,
+    "T3": 1.0,
+    "V2": 1.0,
+    "adopt": 0.0
+   }
+  },
+  "30_persons_20_clips": {
+   "observed": {
+    "T1": 0.0,
+    "T2": 0.0,
+    "T3": 0.26,
+    "V2": 1.0,
+    "adopt": 0.0
+   },
+   "exchangeable_null": {
+    "T1": 0.15,
+    "T2": 0.0,
+    "T3": 1.0,
+    "V2": 1.0,
+    "adopt": 0.0
+   }
+  }
+ }
+}

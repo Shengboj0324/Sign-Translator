@@ -1,0 +1,1612 @@
+{
+ "development": true,
+ "clips": 40,
+ "crops": 508,
+ "persons": 16,
+ "arms": [
+  "today",
+  "v3s",
+  "v3sd1"
+ ],
+ "code": {
+  "scripts/avatar_v3_render_transfer.py": "6d915146bd2b04adbb5a15f632a4af7bf5f573d114d6b3a135c869d26e71feae",
+  "scripts/render_avatar_v3.py": "56a8321221e281bd19234924f4158e4b0d278081c0b8e714e3941b0099335693",
+  "signtranslator/avatar_v3/rig.py": "521df2f1c4f17fb4856ad695ac0524b380fbb6e90019b02bf9ac7a5670578a1e",
+  "signtranslator/avatar_v3/hand_fit.py": "8bd83eca17e974bb68719da79fff06c78f00791277fce9c35b11eba43daf761e",
+  "signtranslator/avatar_v3/hands.py": "005bbb5c660a0ae736faea1321dce465557b95b47912433e12a84945b5897e7b",
+  "signtranslator/avatar_v3/retarget.py": "c997ef71bd6a543e38aa4b965df60b7d2ce7841cae61aa80bf4f1c43ffecb77b",
+  "signtranslator/avatar_v3/check_view.py": "c1a5f3f0762cdf48af353d67f37836cca725aba284c3ed9c8f469152d7b71a0f",
+  "signtranslator/avatar_v3/assets.py": "308c89920064a83373ff4e4351dd4a48808b47180d148a2fb95754a4b1da8b00",
+  "reports/avatar_v3_selfie_camera.json": "98d0a38b56b7f8b377a2f2c353ef1b3912009897f4a25d029070b66748b6a4cd"
+ },
+ "cameras": {
+  "today": {
+   "lens_mm": 38.330357797031276,
+   "location_source": [
+    -1.305328363990539,
+    6.356385842753591,
+    6.25
+   ],
+   "distance": 5.3
+  },
+  "v3": {
+   "lens_mm": 38.330357797031276,
+   "location_source": [
+    -1.156115878745005,
+    6.386378665426357,
+    7.089108149053651
+   ],
+   "distance": 6.392935734834704
+  },
+  "v3d1": {
+   "lens_mm": 38.330357797031276,
+   "location_source": [
+    -1.156115878745005,
+    6.386378665426357,
+    7.089108149053651
+   ],
+   "distance": 6.392935734834704
+  },
+  "v3d1s": {
+   "lens_mm": 38.330357797031276,
+   "location_source": [
+    -1.156115878745005,
+    6.386378665426357,
+    7.089108149053651
+   ],
+   "distance": 6.392935734834704
+  },
+  "v3s": {
+   "lens_mm": 38.330357797031276,
+   "location_source": [
+    -1.156115878745005,
+    6.386378665426357,
+    7.089108149053651
+   ],
+   "distance": 6.392935734834704
+  },
+  "v3sd1": {
+   "lens_mm": 38.330357797031276,
+   "location_source": [
+    -1.156115878745005,
+    6.386378665426357,
+    7.089108149053651
+   ],
+   "distance": 6.392935734834704
+  }
+ },
+ "skipped": {
+  "no_hand": 1,
+  "source_window_presence": 82,
+  "misread": 1
+ },
+ "failed": [
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1414976344",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1999613739",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:924370149",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1745625557",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:164297618",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1861955586",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1848184172",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1730526986",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1851876842",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1211552740",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1814675836",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:135926490",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1744073095",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1867792906",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:569220803",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:550803133",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:827130699",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:136925917",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:558859067",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:2101310218",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:162417012",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:2085068846",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:2064777669",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:2051073597",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1212361385",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1805565959",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:163061411",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1394216063",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1063491898",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1839206115",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1910192282",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1791917806",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1219634322",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1749478084",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1060633921",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1878563614",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1799654035",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:144237697",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:149346699",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  },
+  {
+   "ok": false,
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1792419989",
+   "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
+  }
+ ],
+ "accuracy": {
+  "source": {
+   "mean": 0.9507874015748031,
+   "lo": 0.9161835726272609,
+   "hi": 0.9707735042735042
+  },
+  "today": {
+   "mean": 0.8267716535433071,
+   "lo": 0.7840578852940596,
+   "hi": 0.8569189251263206
+  },
+  "today_oracle": {
+   "mean": 0.7874015748031497,
+   "lo": 0.7545808585671103,
+   "hi": 0.8144693088329474
+  },
+  "v3s": {
+   "mean": 0.7775590551181102,
+   "lo": 0.7223510253783559,
+   "hi": 0.8079551830650646
+  },
+  "v3s_oracle": {
+   "mean": 0.7362204724409449,
+   "lo": 0.6994203390145531,
+   "hi": 0.7772330053127264
+  },
+  "v3sd1": {
+   "mean": 0.7401574803149606,
+   "lo": 0.6920573774994506,
+   "hi": 0.7831814641744548
+  },
+  "v3sd1_oracle": {
+   "mean": 0.8248031496062992,
+   "lo": 0.7859030197444831,
+   "hi": 0.8571428571428571
+  }
+ },
+ "accuracy_v2": {
+  "source": 0.03740157480314961,
+  "today": 0.021653543307086614,
+  "today_oracle": 0.02952755905511811,
+  "v3s": 0.013779527559055118,
+  "v3s_oracle": 0.021653543307086614,
+  "v3sd1": 0.013779527559055118,
+  "v3sd1_oracle": 0.015748031496062992
+ },
+ "gap_oracle_minus_render": {
+  "today": {
+   "mean": -0.03937007874015748,
+   "lo": -0.06190993788819876,
+   "hi": -0.013217237308146432
+  },
+  "v3s": {
+   "mean": -0.04133858267716536,
+   "lo": -0.07678596540570946,
+   "hi": 0.013553847867245776
+  },
+  "v3sd1": {
+   "mean": 0.08464566929133858,
+   "lo": 0.0580093716115041,
+   "hi": 0.11195953314273925
+  }
+ },
+ "confusions": {
+  "source": [
+   [
+    "R->U",
+    3
+   ],
+   [
+    "S->IS",
+    2
+   ],
+   [
+    "L->E",
+    1
+   ],
+   [
+    "U->H",
+    1
+   ],
+   [
+    "E->CE",
+    1
+   ],
+   [
+    "O->N",
+    1
+   ],
+   [
+    "E->TE",
+    1
+   ],
+   [
+    "H->T",
+    1
+   ],
+   [
+    "U->MU",
+    1
+   ],
+   [
+    "F->OF",
+    1
+   ],
+   [
+    "K->CU",
+    1
+   ],
+   [
+    "S->A",
+    1
+   ]
+  ],
+  "today": [
+   [
+    "R->U",
+    14
+   ],
+   [
+    "E->N",
+    9
+   ],
+   [
+    "D->G",
+    5
+   ],
+   [
+    "S->A",
+    5
+   ],
+   [
+    "E->O",
+    4
+   ],
+   [
+    "S->-",
+    3
+   ],
+   [
+    "D->L",
+    2
+   ],
+   [
+    "W->V",
+    2
+   ],
+   [
+    "D->-",
+    2
+   ],
+   [
+    "E->M",
+    2
+   ],
+   [
+    "O->-",
+    2
+   ],
+   [
+    "E->-",
+    1
+   ]
+  ],
+  "today_oracle": [
+   [
+    "E->O",
+    11
+   ],
+   [
+    "E->N",
+    10
+   ],
+   [
+    "E->M",
+    9
+   ],
+   [
+    "R->U",
+    7
+   ],
+   [
+    "D->L",
+    4
+   ],
+   [
+    "S->A",
+    4
+   ],
+   [
+    "D->G",
+    4
+   ],
+   [
+    "Y->I",
+    3
+   ],
+   [
+    "E->-",
+    2
+   ],
+   [
+    "O->A",
+    2
+   ],
+   [
+    "O->-",
+    2
+   ],
+   [
+    "L->G",
+    2
+   ]
+  ],
+  "v3s": [
+   [
+    "S->A",
+    11
+   ],
+   [
+    "O->-",
+    9
+   ],
+   [
+    "D->L",
+    7
+   ],
+   [
+    "E->M",
+    6
+   ],
+   [
+    "D->G",
+    6
+   ],
+   [
+    "R->U",
+    5
+   ],
+   [
+    "O->M",
+    5
+   ],
+   [
+    "T->A",
+    4
+   ],
+   [
+    "S->-",
+    4
+   ],
+   [
+    "I->Y",
+    3
+   ],
+   [
+    "O->A",
+    2
+   ],
+   [
+    "T->Q",
+    2
+   ]
+  ],
+  "v3s_oracle": [
+   [
+    "E->M",
+    15
+   ],
+   [
+    "R->U",
+    13
+   ],
+   [
+    "S->A",
+    10
+   ],
+   [
+    "O->A",
+    8
+   ],
+   [
+    "O->M",
+    7
+   ],
+   [
+    "D->L",
+    5
+   ],
+   [
+    "E->O",
+    5
+   ],
+   [
+    "D->G",
+    5
+   ],
+   [
+    "E->N",
+    4
+   ],
+   [
+    "E->A",
+    3
+   ],
+   [
+    "O->-",
+    3
+   ],
+   [
+    "Y->I",
+    3
+   ]
+  ],
+  "v3sd1": [
+   [
+    "R->U",
+    18
+   ],
+   [
+    "D->L",
+    9
+   ],
+   [
+    "O->E",
+    6
+   ],
+   [
+    "O->C",
+    6
+   ],
+   [
+    "S->E",
+    5
+   ],
+   [
+    "O->-",
+    5
+   ],
+   [
+    "A->-",
+    4
+   ],
+   [
+    "E->C",
+    4
+   ],
+   [
+    "S->-",
+    4
+   ],
+   [
+    "A->S",
+    4
+   ],
+   [
+    "H->-",
+    3
+   ],
+   [
+    "Y->I",
+    2
+   ]
+  ],
+  "v3sd1_oracle": [
+   [
+    "R->U",
+    8
+   ],
+   [
+    "O->-",
+    5
+   ],
+   [
+    "Y->I",
+    5
+   ],
+   [
+    "D->-",
+    5
+   ],
+   [
+    "A->S",
+    4
+   ],
+   [
+    "O->E",
+    3
+   ],
+   [
+    "S->-",
+    3
+   ],
+   [
+    "R->E",
+    3
+   ],
+   [
+    "T->Z",
+    2
+   ],
+   [
+    "N->S",
+    2
+   ],
+   [
+    "K->R",
+    2
+   ],
+   [
+    "E->M",
+    2
+   ]
+  ]
+ },
+ "per_letter": {
+  "A": {
+   "n": 42,
+   "source": 0.9761904761904762,
+   "today": 0.9523809523809523,
+   "today_oracle": 0.9523809523809523,
+   "v3s": 0.9761904761904762,
+   "v3s_oracle": 0.9761904761904762,
+   "v3sd1": 0.6666666666666666,
+   "v3sd1_oracle": 0.7857142857142857
+  },
+  "B": {
+   "n": 16,
+   "source": 1.0,
+   "today": 1.0,
+   "today_oracle": 0.9375,
+   "v3s": 0.75,
+   "v3s_oracle": 0.875,
+   "v3sd1": 0.875,
+   "v3sd1_oracle": 1.0
+  },
+  "C": {
+   "n": 18,
+   "source": 1.0,
+   "today": 1.0,
+   "today_oracle": 0.9444444444444444,
+   "v3s": 0.9444444444444444,
+   "v3s_oracle": 1.0,
+   "v3sd1": 0.9444444444444444,
+   "v3sd1_oracle": 1.0
+  },
+  "D": {
+   "n": 17,
+   "source": 1.0,
+   "today": 0.4117647058823529,
+   "today_oracle": 0.35294117647058826,
+   "v3s": 0.058823529411764705,
+   "v3s_oracle": 0.11764705882352941,
+   "v3sd1": 0.23529411764705882,
+   "v3sd1_oracle": 0.35294117647058826
+  },
+  "E": {
+   "n": 62,
+   "source": 0.9354838709677419,
+   "today": 0.6290322580645161,
+   "today_oracle": 0.3709677419354839,
+   "v3s": 0.7741935483870968,
+   "v3s_oracle": 0.45161290322580644,
+   "v3sd1": 0.8064516129032258,
+   "v3sd1_oracle": 0.9354838709677419
+  },
+  "F": {
+   "n": 9,
+   "source": 0.8888888888888888,
+   "today": 0.8888888888888888,
+   "today_oracle": 1.0,
+   "v3s": 0.8888888888888888,
+   "v3s_oracle": 1.0,
+   "v3sd1": 1.0,
+   "v3sd1_oracle": 1.0
+  },
+  "G": {
+   "n": 7,
+   "source": 1.0,
+   "today": 1.0,
+   "today_oracle": 1.0,
+   "v3s": 1.0,
+   "v3s_oracle": 1.0,
+   "v3sd1": 0.8571428571428571,
+   "v3sd1_oracle": 1.0
+  },
+  "H": {
+   "n": 18,
+   "source": 0.9444444444444444,
+   "today": 0.8888888888888888,
+   "today_oracle": 0.8888888888888888,
+   "v3s": 0.8333333333333334,
+   "v3s_oracle": 0.9444444444444444,
+   "v3sd1": 0.7222222222222222,
+   "v3sd1_oracle": 0.8888888888888888
+  },
+  "I": {
+   "n": 32,
+   "source": 0.96875,
+   "today": 0.9375,
+   "today_oracle": 0.875,
+   "v3s": 0.875,
+   "v3s_oracle": 0.8125,
+   "v3sd1": 0.90625,
+   "v3sd1_oracle": 0.90625
+  },
+  "J": {
+   "n": 1,
+   "source": 1.0,
+   "today": 1.0,
+   "today_oracle": 1.0,
+   "v3s": 1.0,
+   "v3s_oracle": 1.0,
+   "v3sd1": 1.0,
+   "v3sd1_oracle": 1.0
+  },
+  "K": {
+   "n": 8,
+   "source": 0.875,
+   "today": 0.875,
+   "today_oracle": 0.875,
+   "v3s": 0.875,
+   "v3s_oracle": 0.75,
+   "v3sd1": 0.625,
+   "v3sd1_oracle": 0.5
+  },
+  "L": {
+   "n": 29,
+   "source": 0.9310344827586207,
+   "today": 0.896551724137931,
+   "today_oracle": 0.8620689655172413,
+   "v3s": 1.0,
+   "v3s_oracle": 0.9310344827586207,
+   "v3sd1": 0.9655172413793104,
+   "v3sd1_oracle": 0.896551724137931
+  },
+  "M": {
+   "n": 8,
+   "source": 1.0,
+   "today": 1.0,
+   "today_oracle": 0.875,
+   "v3s": 0.875,
+   "v3s_oracle": 0.875,
+   "v3sd1": 0.5,
+   "v3sd1_oracle": 1.0
+  },
+  "N": {
+   "n": 37,
+   "source": 0.972972972972973,
+   "today": 0.9459459459459459,
+   "today_oracle": 0.9459459459459459,
+   "v3s": 0.8918918918918919,
+   "v3s_oracle": 0.972972972972973,
+   "v3sd1": 0.8648648648648649,
+   "v3sd1_oracle": 0.918918918918919
+  },
+  "O": {
+   "n": 37,
+   "source": 0.972972972972973,
+   "today": 0.8378378378378378,
+   "today_oracle": 0.8108108108108109,
+   "v3s": 0.5135135135135135,
+   "v3s_oracle": 0.40540540540540543,
+   "v3sd1": 0.4594594594594595,
+   "v3sd1_oracle": 0.7027027027027027
+  },
+  "P": {
+   "n": 3,
+   "source": 0.3333333333333333,
+   "today": 0.0,
+   "today_oracle": 0.0,
+   "v3s": 0.0,
+   "v3s_oracle": 0.0,
+   "v3sd1": 0.0,
+   "v3sd1_oracle": 0.0
+  },
+  "R": {
+   "n": 44,
+   "source": 0.9318181818181818,
+   "today": 0.6818181818181818,
+   "today_oracle": 0.7272727272727273,
+   "v3s": 0.7954545454545454,
+   "v3s_oracle": 0.5909090909090909,
+   "v3sd1": 0.5681818181818182,
+   "v3sd1_oracle": 0.6363636363636364
+  },
+  "S": {
+   "n": 36,
+   "source": 0.9166666666666666,
+   "today": 0.6666666666666666,
+   "today_oracle": 0.8055555555555556,
+   "v3s": 0.5,
+   "v3s_oracle": 0.6666666666666666,
+   "v3sd1": 0.6388888888888888,
+   "v3sd1_oracle": 0.8055555555555556
+  },
+  "T": {
+   "n": 44,
+   "source": 0.9772727272727273,
+   "today": 0.9545454545454546,
+   "today_oracle": 0.9318181818181818,
+   "v3s": 0.7727272727272727,
+   "v3s_oracle": 0.8636363636363636,
+   "v3sd1": 0.8181818181818182,
+   "v3sd1_oracle": 0.8409090909090909
+  },
+  "U": {
+   "n": 12,
+   "source": 0.8333333333333334,
+   "today": 0.8333333333333334,
+   "today_oracle": 0.75,
+   "v3s": 0.6666666666666666,
+   "v3s_oracle": 0.75,
+   "v3sd1": 0.9166666666666666,
+   "v3sd1_oracle": 0.9166666666666666
+  },
+  "V": {
+   "n": 1,
+   "source": 1.0,
+   "today": 1.0,
+   "today_oracle": 1.0,
+   "v3s": 1.0,
+   "v3s_oracle": 1.0,
+   "v3sd1": 1.0,
+   "v3sd1_oracle": 1.0
+  },
+  "W": {
+   "n": 14,
+   "source": 0.9285714285714286,
+   "today": 0.8571428571428571,
+   "today_oracle": 0.8571428571428571,
+   "v3s": 0.9285714285714286,
+   "v3s_oracle": 0.8571428571428571,
+   "v3sd1": 0.8571428571428571,
+   "v3sd1_oracle": 1.0
+  },
+  "Y": {
+   "n": 10,
+   "source": 1.0,
+   "today": 0.9,
+   "today_oracle": 0.7,
+   "v3s": 1.0,
+   "v3s_oracle": 0.7,
+   "v3sd1": 0.8,
+   "v3sd1_oracle": 0.5
+  },
+  "Z": {
+   "n": 3,
+   "source": 1.0,
+   "today": 1.0,
+   "today_oracle": 1.0,
+   "v3s": 1.0,
+   "v3s_oracle": 1.0,
+   "v3sd1": 1.0,
+   "v3sd1_oracle": 1.0
+  }
+ },
+ "v3s_minus_today": {
+  "mean": -0.04921259842519685,
+  "lo": -0.09885972809939678,
+  "hi": -0.01827438879658202
+ },
+ "decision_forecast_dev_v3s": {
+  "persons": 16,
+  "crops": 508,
+  "T1": {
+   "n": 16,
+   "mean": -0.06922954995423934,
+   "lower": -0.11979852299456217,
+   "upper": -0.018660576913916503,
+   "se": 0.0237251560308654,
+   "accuracy_today": 0.8267716535433071,
+   "accuracy_fix": 0.7775590551181102,
+   "passed": false
+  },
+  "T2": {
+   "n": 16,
+   "mean": 0.029011674867413698,
+   "lower": -0.00186670159200086,
+   "upper": 0.05989005132682826,
+   "se": 0.014487031383754883,
+   "mean_rate_today": 0.03661122923197783,
+   "bound": -0.012813930231192238,
+   "passed": false
+  },
+  "T3": {
+   "letters": {
+    "A": {
+     "crops": 42,
+     "n": 14,
+     "mean": 0.017857142857142856,
+     "lower": -0.020720868865406986,
+     "upper": 0.0564351545796927,
+     "se": 0.017857142857142856,
+     "harm_p": 0.9988963326443421,
+     "harm_declared": false
+    },
+    "E": {
+     "crops": 62,
+     "n": 15,
+     "mean": 0.08083333333333333,
+     "lower": -0.13526659313399986,
+     "upper": 0.2969332598006665,
+     "se": 0.1007559062561726,
+     "harm_p": 0.8924538780973506,
+     "harm_declared": false
+    },
+    "I": {
+     "crops": 32,
+     "n": 13,
+     "mean": -0.07692307692307693,
+     "lower": -0.19038948144057766,
+     "upper": 0.03654332759442379,
+     "se": 0.05207716926048692,
+     "harm_p": 0.30728128805187693,
+     "harm_declared": false
+    },
+    "L": {
+     "crops": 29,
+     "n": 10,
+     "mean": 0.05357142857142857,
+     "lower": -0.027444008192705892,
+     "upper": 0.13458686533556302,
+     "se": 0.03581335465831267,
+     "harm_p": 0.9910866261816218,
+     "harm_declared": false
+    },
+    "N": {
+     "crops": 37,
+     "n": 12,
+     "mean": -0.022222222222222216,
+     "lower": -0.11610874549050358,
+     "upper": 0.07166430104605916,
+     "se": 0.04265659077154904,
+     "harm_p": 0.7358551690935605,
+     "harm_declared": false
+    },
+    "O": {
+     "crops": 37,
+     "n": 11,
+     "mean": -0.36616161616161613,
+     "lower": -0.6237720350936827,
+     "upper": -0.10855119722954953,
+     "se": 0.11561686054817447,
+     "harm_p": 0.010514030834555111,
+     "harm_declared": false
+    },
+    "R": {
+     "crops": 44,
+     "n": 14,
+     "mean": 0.14434523809523808,
+     "lower": -0.08796793122339383,
+     "upper": 0.37665840741387,
+     "se": 0.10753403990733797,
+     "harm_p": 0.953048068053668,
+     "harm_declared": false
+    },
+    "S": {
+     "crops": 36,
+     "n": 15,
+     "mean": -0.14444444444444443,
+     "lower": -0.38830668703475635,
+     "upper": 0.09941779814586746,
+     "se": 0.11369999821616647,
+     "harm_p": 0.21005712491647366,
+     "harm_declared": false
+    },
+    "T": {
+     "crops": 44,
+     "n": 13,
+     "mean": -0.22948717948717945,
+     "lower": -0.4534957197464595,
+     "upper": -0.005478639227899346,
+     "se": 0.10281219993251696,
+     "harm_p": 0.053187533435125604,
+     "harm_declared": false
+    }
+   },
+   "harm": [],
+   "passed": true,
+   "family": 9,
+   "prominent": {
+    "D": null,
+    "M": null,
+    "T": {
+     "crops": 44,
+     "n": 13,
+     "mean": -0.22948717948717945,
+     "lower": -0.4534957197464595,
+     "upper": -0.005478639227899346,
+     "se": 0.10281219993251696,
+     "harm_p": 0.053187533435125604,
+     "harm_declared": false
+    }
+   }
+  },
+  "V2": {
+   "n": 16,
+   "mean": -0.008188219155690384,
+   "lower": -0.03320669794337508,
+   "upper": 0.016830259631994308,
+   "se": 0.011737776688077394,
+   "passed": true,
+   "per_letter": {
+    "A": {
+     "n": 42,
+     "today": 0.047619047619047616,
+     "fix": 0.047619047619047616
+    },
+    "B": {
+     "n": 16,
+     "today": 0.0,
+     "fix": 0.0
+    },
+    "C": {
+     "n": 18,
+     "today": 0.05555555555555555,
+     "fix": 0.05555555555555555
+    },
+    "D": {
+     "n": 17,
+     "today": 0.0,
+     "fix": 0.0
+    },
+    "E": {
+     "n": 62,
+     "today": 0.0,
+     "fix": 0.0
+    },
+    "F": {
+     "n": 9,
+     "today": 0.1111111111111111,
+     "fix": 0.0
+    },
+    "G": {
+     "n": 7,
+     "today": 0.0,
+     "fix": 0.0
+    },
+    "H": {
+     "n": 18,
+     "today": 0.05555555555555555,
+     "fix": 0.05555555555555555
+    },
+    "I": {
+     "n": 32,
+     "today": 0.0625,
+     "fix": 0.0
+    },
+    "J": {
+     "n": 1,
+     "today": 0.0,
+     "fix": 0.0
+    },
+    "K": {
+     "n": 8,
+     "today": 0.0,
+     "fix": 0.0
+    },
+    "L": {
+     "n": 29,
+     "today": 0.0,
+     "fix": 0.0
+    },
+    "M": {
+     "n": 8,
+     "today": 0.125,
+     "fix": 0.0
+    },
+    "N": {
+     "n": 37,
+     "today": 0.0,
+     "fix": 0.0
+    },
+    "O": {
+     "n": 37,
+     "today": 0.02702702702702703,
+     "fix": 0.0
+    },
+    "P": {
+     "n": 3,
+     "today": 0.0,
+     "fix": 0.0
+    },
+    "R": {
+     "n": 44,
+     "today": 0.0,
+     "fix": 0.06818181818181818
+    },
+    "S": {
+     "n": 36,
+     "today": 0.027777777777777776,
+     "fix": 0.0
+    },
+    "T": {
+     "n": 44,
+     "today": 0.022727272727272728,
+     "fix": 0.0
+    },
+    "U": {
+     "n": 12,
+     "today": 0.0,
+     "fix": 0.0
+    },
+    "V": {
+     "n": 1,
+     "today": 0.0,
+     "fix": 0.0
+    },
+    "W": {
+     "n": 14,
+     "today": 0.0,
+     "fix": 0.0
+    },
+    "Y": {
+     "n": 10,
+     "today": 0.0,
+     "fix": 0.0
+    },
+    "Z": {
+     "n": 3,
+     "today": 0.0,
+     "fix": 0.0
+    }
+   }
+  },
+  "T4_report_only": {
+   "A": {
+    "today": 0.851063829787234,
+    "fix": 0.6721311475409836,
+    "source": 0.9534883720930233,
+    "gap_to_source": 0.2813572245520397
+   },
+   "N": {
+    "today": 0.7777777777777778,
+    "fix": 0.868421052631579,
+    "source": 0.972972972972973,
+    "gap_to_source": 0.10455192034139404
+   },
+   "L": {
+    "today": 0.896551724137931,
+    "fix": 0.7837837837837838,
+    "source": 1.0,
+    "gap_to_source": 0.21621621621621623
+   },
+   "I": {
+    "today": 0.967741935483871,
+    "fix": 1.0,
+    "source": 1.0,
+    "gap_to_source": 0.0
+   },
+   "O": {
+    "today": 0.8857142857142857,
+    "fix": 1.0,
+    "source": 1.0,
+    "gap_to_source": 0.0
+   },
+   "M": {
+    "today": 0.6666666666666666,
+    "fix": 0.3181818181818182,
+    "source": 1.0,
+    "gap_to_source": 0.6818181818181819
+   },
+   "E": {
+    "today": 1.0,
+    "fix": 0.9795918367346939,
+    "source": 0.9830508474576272,
+    "gap_to_source": 0.003459010722933309
+   },
+   "S": {
+    "today": 0.9230769230769231,
+    "fix": 1.0,
+    "source": 1.0,
+    "gap_to_source": 0.0
+   },
+   "D": {
+    "today": 1.0,
+    "fix": 1.0,
+    "source": 1.0,
+    "gap_to_source": 0.0
+   },
+   "Y": {
+    "today": 0.9,
+    "fix": 0.7692307692307693,
+    "source": 1.0,
+    "gap_to_source": 0.23076923076923073
+   }
+  },
+  "adopt": false
+ },
+ "v3sd1_minus_today": {
+  "mean": -0.08661417322834646,
+  "lo": -0.1303199250765792,
+  "hi": -0.04075308378114318
+ },
+ "decision_forecast_dev_v3sd1": {
+  "persons": 16,
+  "crops": 508,
+  "T1": {
+   "n": 16,
+   "mean": -0.0953579487280099,
+   "lower": -0.154794967366439,
+   "upper": -0.03592093008958082,
+   "se": 0.027885726294693654,
+   "accuracy_today": 0.8267716535433071,
+   "accuracy_fix": 0.7401574803149606,
+   "passed": false
+  },
+  "T2": {
+   "n": 16,
+   "mean": -0.013795548516658356,
+   "lower": -0.03288216664782016,
+   "upper": 0.005291069614503447,
+   "se": 0.00895475953016244,
+   "mean_rate_today": 0.03661122923197783,
+   "bound": -0.012813930231192238,
+   "passed": false
+  },
+  "T3": {
+   "letters": {
+    "A": {
+     "crops": 42,
+     "n": 14,
+     "mean": -0.3392857142857143,
+     "lower": -0.5661186809641743,
+     "upper": -0.11245274760725432,
+     "se": 0.10499734200451578,
+     "harm_p": 0.008187607050008433,
+     "harm_declared": false
+    },
+    "E": {
+     "crops": 62,
+     "n": 15,
+     "mean": 0.15674603174603174,
+     "lower": -0.034978095600018216,
+     "upper": 0.3484701590920817,
+     "se": 0.08939076712201112,
+     "harm_p": 0.9817741487455702,
+     "harm_declared": false
+    },
+    "I": {
+     "crops": 32,
+     "n": 13,
+     "mean": -0.038461538461538464,
+     "lower": -0.12226203191027803,
+     "upper": 0.0453389549872011,
+     "se": 0.038461538461538464,
+     "harm_p": 0.6153447629558739,
+     "harm_declared": false
+    },
+    "L": {
+     "crops": 29,
+     "n": 10,
+     "mean": 0.03928571428571428,
+     "lower": -0.022654303267093695,
+     "upper": 0.10122573183852225,
+     "se": 0.027380952380952374,
+     "harm_p": 0.9950874661432593,
+     "harm_declared": false
+    },
+    "N": {
+     "crops": 37,
+     "n": 12,
+     "mean": -0.0625,
+     "lower": -0.16123352043762443,
+     "upper": 0.03623352043762443,
+     "se": 0.04485878516032959,
+     "harm_p": 0.39284023506653365,
+     "harm_declared": false
+    },
+    "O": {
+     "crops": 37,
+     "n": 11,
+     "mean": -0.3762626262626263,
+     "lower": -0.6331346228303207,
+     "upper": -0.11939062969493192,
+     "se": 0.11528545285169543,
+     "harm_p": 0.008925316194101226,
+     "harm_declared": false
+    },
+    "R": {
+     "crops": 44,
+     "n": 14,
+     "mean": -0.06696428571428571,
+     "lower": -0.33420043243617825,
+     "upper": 0.20027186100760686,
+     "se": 0.12369932600274014,
+     "harm_p": 0.44651017017027356,
+     "harm_declared": false
+    },
+    "S": {
+     "crops": 36,
+     "n": 15,
+     "mean": 0.005555555555555565,
+     "lower": -0.32004776884883096,
+     "upper": 0.33115887995994214,
+     "se": 0.1518115187112094,
+     "harm_p": 0.6400638462803614,
+     "harm_declared": false
+    },
+    "T": {
+     "crops": 44,
+     "n": 13,
+     "mean": -0.17393162393162392,
+     "lower": -0.3561880349567631,
+     "upper": 0.008324787093515279,
+     "se": 0.08364941152516316,
+     "harm_p": 0.08211650790875319,
+     "harm_declared": false
+    }
+   },
+   "harm": [],
+   "passed": true,
+   "family": 9,
+   "prominent": {
+    "D": null,
+    "M": null,
+    "T": {
+     "crops": 44,
+     "n": 13,
+     "mean": -0.17393162393162392,
+     "lower": -0.3561880349567631,
+     "upper": 0.008324787093515279,
+     "se": 0.08364941152516316,
+     "harm_p": 0.08211650790875319,
+     "harm_declared": false
+    }
+   }
+  },
+  "V2": {
+   "n": 16,
+   "mean": -0.007526843494314722,
+   "lower": -0.03294396037561838,
+   "upper": 0.017890273386988932,
+   "se": 0.011924803443859346,
+   "passed": true,
+   "per_letter": {
+    "A": {
+     "n": 42,
+     "today": 0.047619047619047616,
+     "fix": 0.023809523809523808
+    },
+    "B": {
+     "n": 16,
+     "today": 0.0,
+     "fix": 0.0
+    },
+    "C": {
+     "n": 18,
+     "today": 0.05555555555555555,
+     "fix": 0.05555555555555555
+    },
+    "D": {
+     "n": 17,
+     "today": 0.0,
+     "fix": 0.0
+    },
+    "E": {
+     "n": 62,
+     "today": 0.0,
+     "fix": 0.0
+    },
+    "F": {
+     "n": 9,
+     "today": 0.1111111111111111,
+     "fix": 0.0
+    },
+    "G": {
+     "n": 7,
+     "today": 0.0,
+     "fix": 0.0
+    },
+    "H": {
+     "n": 18,
+     "today": 0.05555555555555555,
+     "fix": 0.0
+    },
+    "I": {
+     "n": 32,
+     "today": 0.0625,
+     "fix": 0.0
+    },
+    "J": {
+     "n": 1,
+     "today": 0.0,
+     "fix": 0.0
+    },
+    "K": {
+     "n": 8,
+     "today": 0.0,
+     "fix": 0.0
+    },
+    "L": {
+     "n": 29,
+     "today": 0.0,
+     "fix": 0.0
+    },
+    "M": {
+     "n": 8,
+     "today": 0.125,
+     "fix": 0.0
+    },
+    "N": {
+     "n": 37,
+     "today": 0.0,
+     "fix": 0.0
+    },
+    "O": {
+     "n": 37,
+     "today": 0.02702702702702703,
+     "fix": 0.0
+    },
+    "P": {
+     "n": 3,
+     "today": 0.0,
+     "fix": 0.0
+    },
+    "R": {
+     "n": 44,
+     "today": 0.0,
+     "fix": 0.11363636363636363
+    },
+    "S": {
+     "n": 36,
+     "today": 0.027777777777777776,
+     "fix": 0.0
+    },
+    "T": {
+     "n": 44,
+     "today": 0.022727272727272728,
+     "fix": 0.0
+    },
+    "U": {
+     "n": 12,
+     "today": 0.0,
+     "fix": 0.0
+    },
+    "V": {
+     "n": 1,
+     "today": 0.0,
+     "fix": 0.0
+    },
+    "W": {
+     "n": 14,
+     "today": 0.0,
+     "fix": 0.0
+    },
+    "Y": {
+     "n": 10,
+     "today": 0.0,
+     "fix": 0.0
+    },
+    "Z": {
+     "n": 3,
+     "today": 0.0,
+     "fix": 0.0
+    }
+   }
+  },
+  "T4_report_only": {
+   "A": {
+    "today": 0.851063829787234,
+    "fix": 0.875,
+    "source": 0.9534883720930233,
+    "gap_to_source": 0.07848837209302328
+   },
+   "N": {
+    "today": 0.7777777777777778,
+    "fix": 0.9142857142857143,
+    "source": 0.972972972972973,
+    "gap_to_source": 0.05868725868725877
+   },
+   "L": {
+    "today": 0.896551724137931,
+    "fix": 0.717948717948718,
+    "source": 1.0,
+    "gap_to_source": 0.28205128205128205
+   },
+   "I": {
+    "today": 0.967741935483871,
+    "fix": 0.90625,
+    "source": 1.0,
+    "gap_to_source": 0.09375
+   },
+   "O": {
+    "today": 0.8857142857142857,
+    "fix": 0.9444444444444444,
+    "source": 1.0,
+    "gap_to_source": 0.05555555555555558
+   },
+   "M": {
+    "today": 0.6666666666666666,
+    "fix": 0.5,
+    "source": 1.0,
+    "gap_to_source": 0.5
+   },
+   "E": {
+    "today": 1.0,
+    "fix": 0.78125,
+    "source": 0.9830508474576272,
+    "gap_to_source": 0.20180084745762716
+   },
+   "S": {
+    "today": 0.9230769230769231,
+    "fix": 0.8214285714285714,
+    "source": 1.0,
+    "gap_to_source": 0.1785714285714286
+   },
+   "D": {
+    "today": 1.0,
+    "fix": 1.0,
+    "source": 1.0,
+    "gap_to_source": 0.0
+   },
+   "Y": {
+    "today": 0.9,
+    "fix": 0.8888888888888888,
+    "source": 1.0,
+    "gap_to_source": 0.11111111111111116
+   }
+  },
+  "adopt": false
+ },
+ "full_result": {
+  "r2_key": "training-runs/avatar-v3/dev/render-transfer-dev40-v2-skin-pivots.json",
+  "sha256": "9431e8f0d6f154ba5fc8263cd88917584f035a33bcfa275ed62c453df0533e48"
+ }
+}

@@ -1,0 +1,351 @@
+{
+ "rule": "per frame, all 21 landmarks of each hand (42) inside the avatar's fixed picture; also every hand vertex; frames_any_landmark_outside sums the two sides' outside frames",
+ "rc0_frame": {
+  "centre": [
+   0.0,
+   4.7
+  ],
+  "span": 9.0
+ },
+ "v3_frame": {
+  "centre": [
+   0.0,
+   3.3
+  ],
+  "span": 12.8
+ },
+ "totals": {
+  "rc0": {
+   "frames": 696,
+   "frames_any_landmark_outside": 271,
+   "clips_with_a_landmark_outside": 9
+  },
+  "v3": {
+   "frames": 696,
+   "frames_any_landmark_outside": 0,
+   "clips_with_a_landmark_outside": 0
+  }
+ },
+ "clips": {
+  "v4-v1-01.state": {
+   "state_sha256": "141e4e3a0b62650153769e907b4b6430766f0393033d1a564ff6fbb42d5edc93",
+   "rc0": {
+    "left": {
+     "frames": 63,
+     "frames_landmark_outside": 24,
+     "frames_vertex_outside": 25
+    },
+    "right": {
+     "frames": 63,
+     "frames_landmark_outside": 0,
+     "frames_vertex_outside": 0
+    }
+   },
+   "v3": {
+    "left": {
+     "frames": 63,
+     "frames_landmark_outside": 0,
+     "frames_vertex_outside": 0,
+     "frames_landmark_outside_in_signing_space": 0,
+     "frames_in_signing_space": 32
+    },
+    "right": {
+     "frames": 63,
+     "frames_landmark_outside": 0,
+     "frames_vertex_outside": 0,
+     "frames_landmark_outside_in_signing_space": 0,
+     "frames_in_signing_space": 63
+    },
+    "all_42_landmarks_in_frame_every_frame": true
+   }
+  },
+  "v4-v1-02.state": {
+   "state_sha256": "13caeeddeb0f8323ca637bbf492b7bfd1316243a06b4d00cdf99d3b2a597a3c0",
+   "rc0": {
+    "left": {
+     "frames": 68,
+     "frames_landmark_outside": 30,
+     "frames_vertex_outside": 30
+    },
+    "right": {
+     "frames": 68,
+     "frames_landmark_outside": 0,
+     "frames_vertex_outside": 0
+    }
+   },
+   "v3": {
+    "left": {
+     "frames": 68,
+     "frames_landmark_outside": 0,
+     "frames_vertex_outside": 0,
+     "frames_landmark_outside_in_signing_space": 0,
+     "frames_in_signing_space": 35
+    },
+    "right": {
+     "frames": 68,
+     "frames_landmark_outside": 0,
+     "frames_vertex_outside": 0,
+     "frames_landmark_outside_in_signing_space": 0,
+     "frames_in_signing_space": 68
+    },
+    "all_42_landmarks_in_frame_every_frame": true
+   }
+  },
+  "v4-v1-03.state": {
+   "state_sha256": "6681771d189fe62391a8b1fce85a482c69f9b9524ddff1c5fbcc60d754c86b81",
+   "rc0": {
+    "left": {
+     "frames": 86,
+     "frames_landmark_outside": 16,
+     "frames_vertex_outside": 18
+    },
+    "right": {
+     "frames": 86,
+     "frames_landmark_outside": 0,
+     "frames_vertex_outside": 0
+    }
+   },
+   "v3": {
+    "left": {
+     "frames": 86,
+     "frames_landmark_outside": 0,
+     "frames_vertex_outside": 0,
+     "frames_landmark_outside_in_signing_space": 0,
+     "frames_in_signing_space": 80
+    },
+    "right": {
+     "frames": 86,
+     "frames_landmark_outside": 0,
+     "frames_vertex_outside": 0,
+     "frames_landmark_outside_in_signing_space": 0,
+     "frames_in_signing_space": 86
+    },
+    "all_42_landmarks_in_frame_every_frame": true
+   }
+  },
+  "v4-v1-04.state": {
+   "state_sha256": "d9958c5bc5b5c5f824ed9295f1bdd0a5a6a686d71ae4e176647b804817951976",
+   "rc0": {
+    "left": {
+     "frames": 73,
+     "frames_landmark_outside": 13,
+     "frames_vertex_outside": 13
+    },
+    "right": {
+     "frames": 73,
+     "frames_landmark_outside": 0,
+     "frames_vertex_outside": 0
+    }
+   },
+   "v3": {
+    "left": {
+     "frames": 73,
+     "frames_landmark_outside": 0,
+     "frames_vertex_outside": 0,
+     "frames_landmark_outside_in_signing_space": 0,
+     "frames_in_signing_space": 59
+    },
+    "right": {
+     "frames": 73,
+     "frames_landmark_outside": 0,
+     "frames_vertex_outside": 0,
+     "frames_landmark_outside_in_signing_space": 0,
+     "frames_in_signing_space": 73
+    },
+    "all_42_landmarks_in_frame_every_frame": true
+   }
+  },
+  "v4-v1-05.state": {
+   "state_sha256": "9ae5918aec857e4d4b367c2ca4f141a9aea3523dc1e294ad5f24b7ade3b34fbf",
+   "rc0": {
+    "left": {
+     "frames": 51,
+     "frames_landmark_outside": 0,
+     "frames_vertex_outside": 0
+    },
+    "right": {
+     "frames": 51,
+     "frames_landmark_outside": 0,
+     "frames_vertex_outside": 0
+    }
+   },
+   "v3": {
+    "left": {
+     "frames": 51,
+     "frames_landmark_outside": 0,
+     "frames_vertex_outside": 0,
+     "frames_landmark_outside_in_signing_space": 0,
+     "frames_in_signing_space": 51
+    },
+    "right": {
+     "frames": 51,
+     "frames_landmark_outside": 0,
+     "frames_vertex_outside": 0,
+     "frames_landmark_outside_in_signing_space": 0,
+     "frames_in_signing_space": 51
+    },
+    "all_42_landmarks_in_frame_every_frame": true
+   }
+  },
+  "v4-v1-06.state": {
+   "state_sha256": "e87d9d6a3e90b6894f24e8486d7e6b8c880d134932210a2addd018a47923daf0",
+   "rc0": {
+    "left": {
+     "frames": 58,
+     "frames_landmark_outside": 58,
+     "frames_vertex_outside": 58
+    },
+    "right": {
+     "frames": 58,
+     "frames_landmark_outside": 0,
+     "frames_vertex_outside": 0
+    }
+   },
+   "v3": {
+    "left": {
+     "frames": 58,
+     "frames_landmark_outside": 0,
+     "frames_vertex_outside": 0,
+     "frames_landmark_outside_in_signing_space": 0,
+     "frames_in_signing_space": 0
+    },
+    "right": {
+     "frames": 58,
+     "frames_landmark_outside": 0,
+     "frames_vertex_outside": 0,
+     "frames_landmark_outside_in_signing_space": 0,
+     "frames_in_signing_space": 58
+    },
+    "all_42_landmarks_in_frame_every_frame": true
+   }
+  },
+  "v4-v1-07.state": {
+   "state_sha256": "2070eabeea5b7e78f240cee93ade0f05c55ca4e05b4e0dbd1e9eeb59b1c37447",
+   "rc0": {
+    "left": {
+     "frames": 77,
+     "frames_landmark_outside": 39,
+     "frames_vertex_outside": 43
+    },
+    "right": {
+     "frames": 77,
+     "frames_landmark_outside": 0,
+     "frames_vertex_outside": 0
+    }
+   },
+   "v3": {
+    "left": {
+     "frames": 77,
+     "frames_landmark_outside": 0,
+     "frames_vertex_outside": 0,
+     "frames_landmark_outside_in_signing_space": 0,
+     "frames_in_signing_space": 23
+    },
+    "right": {
+     "frames": 77,
+     "frames_landmark_outside": 0,
+     "frames_vertex_outside": 0,
+     "frames_landmark_outside_in_signing_space": 0,
+     "frames_in_signing_space": 77
+    },
+    "all_42_landmarks_in_frame_every_frame": true
+   }
+  },
+  "v4-v1-08.state": {
+   "state_sha256": "4f0abdd0378ca6c41dd9ff5240d582a891c97591cd6a26ad804e995a5ddf33a2",
+   "rc0": {
+    "left": {
+     "frames": 104,
+     "frames_landmark_outside": 42,
+     "frames_vertex_outside": 42
+    },
+    "right": {
+     "frames": 104,
+     "frames_landmark_outside": 0,
+     "frames_vertex_outside": 0
+    }
+   },
+   "v3": {
+    "left": {
+     "frames": 104,
+     "frames_landmark_outside": 0,
+     "frames_vertex_outside": 0,
+     "frames_landmark_outside_in_signing_space": 0,
+     "frames_in_signing_space": 57
+    },
+    "right": {
+     "frames": 104,
+     "frames_landmark_outside": 0,
+     "frames_vertex_outside": 0,
+     "frames_landmark_outside_in_signing_space": 0,
+     "frames_in_signing_space": 104
+    },
+    "all_42_landmarks_in_frame_every_frame": true
+   }
+  },
+  "v4-v1-09.state": {
+   "state_sha256": "c224c7e6ef8c9e9243677637cdab1d5dacbf8e2ff165feccc60540d9e017416f",
+   "rc0": {
+    "left": {
+     "frames": 58,
+     "frames_landmark_outside": 39,
+     "frames_vertex_outside": 41
+    },
+    "right": {
+     "frames": 58,
+     "frames_landmark_outside": 0,
+     "frames_vertex_outside": 0
+    }
+   },
+   "v3": {
+    "left": {
+     "frames": 58,
+     "frames_landmark_outside": 0,
+     "frames_vertex_outside": 0,
+     "frames_landmark_outside_in_signing_space": 0,
+     "frames_in_signing_space": 16
+    },
+    "right": {
+     "frames": 58,
+     "frames_landmark_outside": 0,
+     "frames_vertex_outside": 0,
+     "frames_landmark_outside_in_signing_space": 0,
+     "frames_in_signing_space": 58
+    },
+    "all_42_landmarks_in_frame_every_frame": true
+   }
+  },
+  "v4-v1-10.state": {
+   "state_sha256": "0e123e891373f626157934860fb9836e0cba7ca513de4471200656e97cf53ad4",
+   "rc0": {
+    "left": {
+     "frames": 58,
+     "frames_landmark_outside": 10,
+     "frames_vertex_outside": 11
+    },
+    "right": {
+     "frames": 58,
+     "frames_landmark_outside": 0,
+     "frames_vertex_outside": 0
+    }
+   },
+   "v3": {
+    "left": {
+     "frames": 58,
+     "frames_landmark_outside": 0,
+     "frames_vertex_outside": 0,
+     "frames_landmark_outside_in_signing_space": 0,
+     "frames_in_signing_space": 43
+    },
+    "right": {
+     "frames": 58,
+     "frames_landmark_outside": 0,
+     "frames_vertex_outside": 0,
+     "frames_landmark_outside_in_signing_space": 0,
+     "frames_in_signing_space": 58
+    },
+    "all_42_landmarks_in_frame_every_frame": true
+   }
+  }
+ }
+}
