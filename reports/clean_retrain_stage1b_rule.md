@@ -1,6 +1,6 @@
 # Clean retrain stage 1b: the stop/go rule for the stabilised clean tokenizer T-c′
 
-DECLARATION-LINE
+Declared 2027-01-01 18:07 UTC, after three rounds of independent adversarial review (section 10; the third, of 66e74fd: GO to declare). Written at fca4e7f (17:09 UTC); revised at 2095d60 (17:54) and 66e74fd (17:58) after the first two reviews, and at declaration (times from the commits and the clock).
 
 **What it decides.** Whether T-c′, d2's second training stage rerun from stage 1's healthy first-stage checkpoint s8c on the same release-clean data (`clean-tok-core-v1`, `22a79baa…`) with four stability guards, keeps real signing as readable as d2 does and is free of the padding defect that stopped stage 1. GO means stage 2 (the clean prior) may be planned on T-c′. STOP means the clean path does not continue on this recipe. Release of any weights still waits on the lawyer review; this rule decides nothing about release.
 
@@ -163,4 +163,24 @@ Inputs (SHA-checked): stage 1's declared read (T-c against d2; T-c is the neares
 
 ## 10. Independent review
 
-REVIEW-SECTION
+One independent adversarial reviewer (an agent given the rule, the code and the numbers), three rounds, 2027-01-01. Times from the commits.
+
+**Round 1, of fca4e7f (returned between 17:09 and 17:54 UTC): GO WITH FIXES**, 3 blocking and 9 non-blocking findings, all applied at 2095d60:
+1. *Blocking:* health maxima could hide a NaN (Python `max`), and a channel with a NaN unpadded error was dropped. Now every non-finite value makes its measure infinite (`_worst`, `_ratio`); tested with a NaN in the last part's codebook.
+2. *Blocking:* a guarded skip of a non-finite step still stopped training (`flush`). Skipped entries are now exempt.
+3. *Blocking:* a stage B that wrote no checkpoint would have been a scientific STOP. It is now VOID; STOP needs measured rows with none healthy, and the verdict recomputes health and the choice from the stored measures.
+4. H was calibrated on the health clips only: now also on D20-free and ASLLVD with already-read checkpoints, and the read is void if d2 itself fails H.
+5. The canary path never ran before the real read: reproduced on the Mac (1.1 × 10⁻⁴, 3.0 × 10⁻⁵), rounding removed, and the smoke runs it on the GPU.
+6. A non-finite candidate error now fails its condition instead of voiding.
+7. Guard lock-ins: per-part cap histories without ratchet; a stage count skipped on most of its steps stops the run; "more than 100 consecutive" stated.
+8. The bound is cumulative over attempts; the stage-B marker records the code digest (a pin); the dead `sleep` removed.
+9. Plans val signer checked on every training record (a pin).
+10. Tests: EMA and optimizer counted, the job's exact flags, per-stage medians, stopping rules, re-seeding; mutants recorded; velocity normalisers disclosed.
+11. Section 0 says plainly this is a second attempt at the same decision.
+12. Codebook outliers admitted by the limits are reported.
+
+**Round 2, of 2095d60 (returned between 17:54 and 17:58 UTC): GO WITH FIXES**, all 12 confirmed fixed; 2 blocking and 5 non-blocking, all applied at 66e74fd: (1, blocking) the rule promised a VOID-read rerun that the digest pins make impossible: rule 8.5 now says a read voided by a code defect cannot be repeated; (2, blocking) the plans-val signer pin had never run: run on the Mac (pass) and in the smoke; (3) the smoke fails unless d2's GPU channel canary reproduces; (4) a non-finite energy no longer updates the velocity normalisers (shared code; identical on finite data; RC0 inference never calls it); (5) the verdict checks the chosen checkpoint's SHA-256; (6) a trainer test reaches the gradient guard; (7) the `diverged` classification is narrowed to the trainer's own messages.
+
+**Round 3, of 66e74fd (returned between 17:58 UTC and the declaration): GO to declare**, nothing blocking. Its procedural note is followed: declaration line and this section filled first, the first 4,000 bytes checked, the smoke run on the declaring commit's bundle before the real job.
+
+**Mutants** (`scripts/clean_tok_s1b_mutants.py`, `reports/clean_retrain_stage1b_mutants.json`): 62 mutants of the rule, selection, canary, health and guard code; 60 killed by the tests under `-W error`; the 2 survivors are equivalent (R12: a non-finite ratio already fails `<= 1.10`; C2: the top-5 agreement is already 0 when the word order differs). Tests: 76 stage-1b guard and rule tests; 372 tests of the tokenizer, trainer, stage-1 and probe suites and 239 RC0 tests pass under `-W error`.
