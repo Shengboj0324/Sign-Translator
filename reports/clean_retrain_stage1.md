@@ -67,13 +67,16 @@ See `reports/clean_retrain_stage1_rule.md`. In short: on D20-free (240 How2Sign 
 - 11:12 fixes committed (5d21df4). Second review: GO WITH FIXES, 3 blocking (the GO line omitted G4; G4 pooled RIT, which T-c trained on and d2 did not; the 1.25 channel limit had no evidence) and 6 non-blocking (marker and timeout robustness, malformed reads). All applied at 0c6d6ae (11:24): G4 on ASLLVD only; the channel limit calibrated on stored sibling tokenizers and set to 1.4 (equivalent recipes 0.87–1.11, accepted peer d3/d2 up to 1.25, degraded c1024/s8 1.59–2.25; near-limit pairs s6/s8 face 1.40, d2/s8 blink 1.36); malformed reads void. 55 mutants of the decision, leak-check and guard code, all killed.
 - Third review of 0c6d6ae: **GO to declare**, nothing blocking; its two text notes applied.
 - **11:26 UTC: rule declared** at commit `0bac86dd53cd48cf267aa63e372fd53564c9a6a0`; frozen bundle `code-clean-s1-0bac86d.tgz` (SHA-256 `981ac7ee…8465`). The rule file's SHA-256 at declaration is recorded by every verdict (`rule_file_sha256`).
-- 11:29 second smoke launched on the declaring bundle (pod 2cl4lzqhd69ifv).
+- 11:29–12:02 **second smoke on the declaring bundle passed end to end** (pod 2cl4lzqhd69ifv, JOB-DONE 0): prefetch 247 s; s8c-smoke and d2c-smoke 200 steps each (s8c-smoke's checkpoint SHA `1bd1c086…` equals the first smoke's: training is deterministic at seed 0); every pin true (config hashes equal d2's and s8's, arguments as declared, d2c's init is s8c's best, release-clean runs, v2 pinned); read 70 s; verdict written with the code digest check. The verdict on the 200-step tokenizer was STOP on every condition (smoke-train margins: real +1.562, d2 round trip +1.463, 200-step T-c +0.170; v2 top-5 0.84 / 0.84 / 0.06; face error ratio 6.0), so the rule rejects an untrained tokenizer as it should. Keys: `acquisition/2026-10-17-v1/derived/clean-retrain-s1/check-smoke-20270101T114424Z/`.
+- 11:56 **real job launched** from the same bundle (pod 6hd5ajponq34lo, L40S secure $1.09/h). Total spend at launch $1.72/h + $1.09/h (the smoke pod was being deleted; another agent's pod $0.56/h).
 
 ## 4. Pod costs
 
 | Job | Pod | Time | Cost |
 |---|---|---|---|
 | smoke 1 (f6689ac) | 4y24xzproox658, L40S secure | 10:28–10:49 | ≈ $0.40 |
+| smoke 2 (0bac86d, declaring) | 2cl4lzqhd69ifv, L40S secure | 11:29–≈12:02 | ≈ $0.60 |
+| real job (0bac86d) | 6hd5ajponq34lo, L40S secure | 11:56– | running |
 
 ## 5. Results
 
