@@ -172,7 +172,7 @@ def project(points, centre, span, resolution):
     return np.stack((column, row), axis=-1)
 
 
-def settings_payload(quality: str, face: str, blender: Path, hand_fit: str = "off", pivots: str = "package") -> dict:
+def settings_payload(quality: str, face: str, blender: Path, hand_fit: str = "off", pivots: str = "skin") -> dict:
     import render_avatar as ra
     from signtranslator.avatar_render import collision
     from signtranslator.avatar_render.motion_filter import FILTER_V1
@@ -307,7 +307,7 @@ def main(argv=None) -> int:
     parser.add_argument("--blender", type=Path, default=DEFAULT_BLENDER)
     parser.add_argument("--quality", choices=("bulk", "demo"), default="bulk")
     parser.add_argument("--face", choices=("neutral", "au"), default="neutral")
-    parser.add_argument("--finger-pivots", choices=("package", "skin"), default="package",
+    parser.add_argument("--finger-pivots", choices=("package", "skin"), default="skin",
                         help="B156's finger pivots as exported, or re-seated where the skin weights bend (rig.skin_pivots)")
     parser.add_argument("--hand-fit", choices=("off", "d1", "d1s"), default="off",
                         help="opt-in development hand fit (signtranslator.avatar_v3.hand_fit); off = the direction copy")

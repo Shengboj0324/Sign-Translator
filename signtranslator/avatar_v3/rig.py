@@ -224,7 +224,8 @@ def _normalised(weights: np.ndarray) -> np.ndarray:
     return weights / total
 
 
-#: finger pivots: "package" = B156's as exported; "skin" = re-seated where B156's own skin weights bend (see skin_pivots)
+#: finger pivots: "package" = B156's as exported; "skin" (the default since dev round 2) = re-seated where B156's own
+#: skin weights bend (see skin_pivots; B156's PIP/DIP/thumb MCP-IP pivots sit 1-2 cm past the skin's bends)
 PIVOTS = ("package", "skin")
 #: joints re-seated by "skin": (finger, moved bone) -> (the bones rotating WITH the moved bone's side, half helper)
 RESEAT = {(f, f"{f}_0{k}"): k for f in ("index", "middle", "ring", "pinky") for k in (2, 3)}
@@ -298,7 +299,7 @@ def skin_pivots(names, parents, rest: np.ndarray, vertices: np.ndarray, weights:
 
 
 def build_rig(export_dir=EXPORT_DIR, *, body_cut: float = BODY_CUT, arm_cut: float = ARM_CUT,
-              finger_pivots: str = "package") -> V3Rig:
+              finger_pivots: str = "skin") -> V3Rig:
     """Graft the B156 hands onto Civilian_F (see the module doc). Deterministic; records every input hash."""
     body, arms, hair = (load_export(k, export_dir) for k in ("body", "arms", "hair"))
     bs, asx = body.skeleton, arms.skeleton
@@ -422,21 +423,20 @@ def build_rig(export_dir=EXPORT_DIR, *, body_cut: float = BODY_CUT, arm_cut: flo
         moves = skin_pivots(names, parents, rest, vertices, weights_all, parts_v["hands"])
         index_ = {n: i for i, n in enumerate(names)}
         pivot_record = {}
+        package_heads = rest[:, :3, 3].copy()                  # every arc is on the package's own polyline
         for (s_, bone), (x, package) in sorted(moves.items()):
             finger = bone.split("_")[0]
             k = int(bone[-1])
-            heads = rest[[index_[f"{finger}_0{q}_{s_}"] for q in (1, 2, 3)], :3, 3]
+            heads = package_heads[[index_[f"{finger}_0{q}_{s_}"] for q in (1, 2, 3)]]
             seg = heads[k - 1] - heads[k - 2]
-            # the new head on the segment from the previous joint (arc measured from the chain's first joint)
             start = 0. if k == 2 else float(np.linalg.norm(heads[1] - heads[0]))
-            new = heads[k - 2] + (x - start) / np.linalg.norm(seg) * seg if x <= start + np.linalg.norm(seg) else None
-            if new is None:
-                raise ValueError(f"{bone}_{s_}: re-seated pivot beyond its segment")
+            if not start < x <= start + np.linalg.norm(seg):
+                raise ValueError(f"{bone}_{s_}: re-seated pivot outside its own segment")
+            new = heads[k - 2] + (x - start) / np.linalg.norm(seg) * seg
             shift_v = new - rest[index_[f"{bone}_{s_}"], :3, 3]
             for name in (f"{bone}_{s_}", f"{bone}_half_{s_}"):       # a half joint shares its joint's pivot
                 if name in index_:
                     rest[index_[name], :3, 3] += shift_v
-            # the bones below keep their own heads (the child joint is re-seated separately or stays)
             pivot_record[f"{bone}_{s_}"] = dict(arc=x, package_arc=package, moved_units=float(np.linalg.norm(shift_v)))
         rest, q2 = reorient(names, rest)
         frame_change = frame_change @ q2

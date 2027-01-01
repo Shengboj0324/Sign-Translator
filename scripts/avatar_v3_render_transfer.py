@@ -190,7 +190,7 @@ def cmd_camera(args) -> int:
 class V3Avatar:
     """The v3 production path of render_avatar_v3.py, with the selfie camera and a rig oracle."""
 
-    def __init__(self, fit: str = "off", pivots: str = "package"):
+    def __init__(self, fit: str = "off", pivots: str = "skin"):
         from signtranslator.avatar_render.collision import build_field
         from signtranslator.avatar_v3.check_view import mh_view
         from signtranslator.avatar_v3.retarget import build_binding

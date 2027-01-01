@@ -31,8 +31,9 @@ needs_blender = pytest.mark.skipif(not (HAVE_EXPORTS and BLENDER.exists() and PA
 
 @pytest.fixture(scope="module")
 def rig():
+    """The package pivots (the skinning check compares with Blender's own armature, which has them)."""
     from signtranslator.avatar_v3.rig import build_rig
-    return build_rig()
+    return build_rig(finger_pivots="package")
 
 
 @pytest.fixture(scope="module")
