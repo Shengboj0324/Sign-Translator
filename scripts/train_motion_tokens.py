@@ -149,7 +149,7 @@ def plan_warm_start(model, state: dict) -> int:
 def release_clean_block(manifest, args, store) -> dict:
     """Clean retrain (reports/clean_retrain_stage1.md; ``--release-clean``): refuse unless every train and val record is
     a release-clean corpus (``clean_sources.TOKENIZER_CORPORA``, within the recogniser's ``RELEASABLE_CORPORA``) with
-    How2Sign's signer hygiene (train c02, val c04), and unless ``--init-key`` is a release-clean run's checkpoint on this
+    How2Sign's signer hygiene (train c02, val c04) and every other corpus in train only, and unless ``--init-key`` is a release-clean run's checkpoint on this
     same manifest. Returns the ``release`` block written to run.json. Tokenizer stage only (stage 1)."""
     from signtranslator.data_engineering import clean_sources as C
     from signtranslator.generation.recognizer_corpora import RELEASABLE_CORPORA
@@ -167,6 +167,8 @@ def release_clean_block(manifest, args, store) -> dict:
         elif corpus == C.HOW2SIGN and r.get("signer_component") not in (
                 C.HOW2SIGN_TRAIN_COMPONENTS if partition == "train" else C.HOW2SIGN_SELECTION_COMPONENTS):
             bad.append((r.get("sign"), "signer group"))
+        elif corpus != C.HOW2SIGN and partition != "train":
+            bad.append((r.get("sign"), "a non-How2Sign record outside train (the stop/go check's words)"))
     if bad:
         raise SystemExit(f"--release-clean: {len(bad)} records are not release-clean, e.g. {bad[:3]}")
     init = None

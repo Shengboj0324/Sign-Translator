@@ -18,10 +18,12 @@ instruments read both. Nothing here trains; no instrument output feeds training,
 - **Words:** ASLLVD val and RIT val clips of the evaluation mix (round10-mixed-v1) whose Sign Bank gloss maps to exactly
   one class of recogniser v2 (the recognisability check's rule), each as ``real``, ``rt_d2`` and ``rt_clean``
   (``tokenizer_recognisability_check.round_trip``: reconstruction on observed frames, neutral fill elsewhere, no gains).
-- **Channels:** mean reconstruction error per trained channel on D20-free (``tokenizer_domain_check.channel_errors``).
+- **Channels:** mean reconstruction error per trained channel (``tokenizer_domain_check.channel_errors``) on D20-free's
+  stored states and on the word clips' real states (the ASLLRP domain), for each tokenizer.
 - **Report only:** code usage and perplexity per part and stage, wrist and hand statistics, per-signer-group reads.
 
-``verdict`` (anywhere; writes ``verdict.json`` once) applies the declared rule to ``read.json`` (``decide``).
+``verdict`` (anywhere; writes ``verdict.json`` once) applies the declared rule to ``read.json`` (``decide``), and only
+with the code that made the read (the code digests must match).
 ``--smoke-train N`` reads N How2Sign c02 train clips and N train words instead; such a read says ``declared_read``
 false and ``verdict`` refuses it unless ``--smoke``.
 """
@@ -60,7 +62,20 @@ RECOGNIZER = "sign-recognizer-v2"
 RECOGNIZER_CHECKPOINT = ("training-runs/sign-recognizer-v2/checkpoints/step-00027000.pt",
                          "a126bf42c0fa4ce8a00e168efbe785668a9ee98600d1146e0d0503c087ba82fb")
 PINS = ("clean_config_is_d2s", "clean_parent_config_is_s8s", "clean_is_best", "clean_release_clean", "clean_manifest",
-        "recognizer_pinned")
+        "recognizer_pinned", "clean_args_as_declared", "clean_init_is_parent_best")
+# the trainer arguments each clean stage must have recorded (rule section 1; s8's and d2's run.json); smoke runs may differ
+# only in SMOKE_FREE (step counts and intervals)
+_COMMON_ARGS = dict(architecture="rvq", stage="tokenizer", fps=24., conform_to_corpus="how2sign-two-view-text-v1", hidden=512,
+                    code_dim=128, codebook=512, stages=8, down_layers=0, base_blocks=4, batch_size=64, val_batches=32,
+                    max_seconds=20., seed=0, clip=1., ema_decay=.999, quantizer_dropout=.5, skip_grad_spikes=0.,
+                    velocity_cap=0., release_clean=True, manifest_sha256=CLEAN_MIX[1],
+                    trained_channels="body,left_hand,right_hand,head_rotation,face,blink,root_translation,head_translation,left_gaze,right_gaze")
+S8C_ARGS = dict(_COMMON_ARGS, steps=40000, lr=3e-4, warmup=1000, patience=5, val_every=1000, checkpoint_every=2000,
+                codebook_follows_lr=False, velocity_weight=[], corpus_weight=[], init_key=None)
+D2C_ARGS = dict(_COMMON_ARGS, steps=60000, lr=1.5e-4, warmup=500, patience=10, val_every=1000, checkpoint_every=2000,
+                codebook_follows_lr=True, velocity_weight=["head_rotation=0.3", "head_translation=0.3"],
+                corpus_weight=["how2sign-two-view-text-v1=2"])
+SMOKE_FREE = ("steps", "val_every", "checkpoint_every", "manifest_sha256")
 WORD_CORPORA = ("asllvd-text-v1", "rit-text-r6")
 FORMS = ("real", "blank", "rt_d2", "rt_clean")
 WORD_FORMS = ("real", "rt_d2", "rt_clean")
@@ -69,8 +84,9 @@ FPS = 24.
 # ---- the declared rule (reports/clean_retrain_stage1_rule.md): fixed before any clean tokenizer exists --------------
 MARGIN_NATS = -.024          # primary: lower 95% bound of mean(margin_clean - margin_d2) per clip, bootstrap and t
 BLEU_MARGIN = -.50           # guard: corpus BLEU(clean) - BLEU(d2), point estimate
-WORD_MARGIN = -.05           # guard: v2 top-5(clean) - top-5(d2) on the pooled words, point estimate
-CHANNEL_RATIO = 1.5          # guard: every trained channel's error(clean) / error(d2) on D20-free
+WORD_MARGIN = -.05           # guard: v2 top-5(clean) - top-5(d2), point estimate, on ASLLVD's words and on all words
+CHANNEL_RATIO = 1.25         # guards: every channel's error(clean) / error(d2), on D20-free and on the ASLLRP words
+V1_TRAINED_GROUPS = ("c01", "c05")   # How2Sign groups in v1's fine-tuning list (c03: its selection pool); report split
 MIN_WORDS = 500              # void below this many labelled word clips
 BOOT, SEED = 10_000, 0
 CANARY_IDENTICAL, CANARY_NLL = .98, .001
@@ -128,67 +144,98 @@ def primary_passed(bounds: dict) -> bool:
     return bool(bounds["bootstrap"][0] > MARGIN_NATS and bounds["t"][0] > MARGIN_NATS)
 
 
+def channel_ratios(errors: dict) -> tuple[dict, list]:
+    """({channel: error(rt_clean) / error(rt_d2)}, problems): a channel missing from either arm, or a non-finite or
+    non-positive d2 error, is a problem (the read is then void)."""
+    d2, clean = errors.get("rt_d2") or {}, errors.get("rt_clean") or {}
+    problems = [f"channel {k} missing for one arm" for k in sorted(set(d2) ^ set(clean))]
+    ratios = {}
+    for k in sorted(set(d2) & set(clean)):
+        a, b = float(clean[k]), float(d2[k])
+        if not (math.isfinite(a) and math.isfinite(b) and b > 0):
+            problems.append(f"channel {k}: errors {a}, {b}")
+        else:
+            ratios[k] = a / b
+    if not ratios:
+        problems.append("no channel errors")
+    return ratios, problems
+
+
 def decide(read: dict, *, smoke: bool = False) -> dict:
     """The declared rule on one read (reports/clean_retrain_stage1_rule.md section 4). Pure: the same read gives the same
     verdict. Outcome GO only when the read is not void and every condition passes."""
     void = []
     if not read.get("declared_read") and not smoke:
         raise SystemExit("a smoke read is never a verdict (use --smoke to exercise the rule)")
+    declared = bool(read.get("declared_read"))
     sentences, words = read["sentences"], read["words"]
     n = len(sentences["signs"])
-    if read.get("declared_read") and n != D20_FREE_CLIPS:
+    if declared and n != D20_FREE_CLIPS:
         void.append(f"{n} sentences, not D20-free's {D20_FREE_CLIPS}")
     for form, c in (read.get("canary") or {}).items():
         if not c.get("reproduced"):
             void.append(f"canary {form} not reproduced ({c})")
-    if read.get("declared_read") and set((read.get("canary") or {})) != {"real", "blank", "rt_d2"}:
+    if declared and set((read.get("canary") or {})) != {"real", "blank", "rt_d2"}:
         void.append("canary incomplete")
-    if read.get("declared_read") and len(words["labels"]) < MIN_WORDS:
+    if declared and len(words["labels"]) < MIN_WORDS:
         void.append(f"{len(words['labels'])} word clips, fewer than {MIN_WORDS}")
     pins = read.get("pins") or {}
     for name in PINS:
         if pins.get(name) is not True:
             void.append(f"pin {name} failed")
     nll = {f: np.asarray(sentences["nll"][f], np.float64) for f in FORMS}
+    bad = [f for f in FORMS if len(nll[f]) != n or not np.all(np.isfinite(nll[f]))]
+    if bad:
+        void.append(f"non-finite or missing NLL in {bad}")
+        return dict(kind="clean-tok-s1-verdict", outcome="VOID", void=void, direction_only=False, conditions=None,
+                    declared_read=declared, read_sha256=read.get("_sha256"))
     real_over_blank = mean_bounds(nll["blank"] - nll["real"])
-    if read.get("declared_read") and not real_over_blank["bootstrap"][0] > 0:
+    if declared and not real_over_blank["bootstrap"][0] > 0:
         void.append("the instrument does not read real above blank")
     margins = {f: float(np.mean(nll["blank"] - nll[f])) for f in FORMS}
     primary = mean_bounds(nll["rt_d2"] - nll["rt_clean"])        # = margin_clean - margin_d2, clip by clip
     bleu = bleu_difference(sentences["hypotheses"]["rt_clean"], sentences["hypotheses"]["rt_d2"], sentences["references"])
-    y = words["labels"]
     top5 = {f: np.asarray(words["top5"][f], bool) for f in WORD_FORMS}
-    word_diff = mean_bounds(top5["rt_clean"].astype(float) - top5["rt_d2"].astype(float))
-    errors = read["channels"]
-    ratios = {k: errors["rt_clean"][k] / max(errors["rt_d2"][k], 1e-12) for k in sorted(errors["rt_d2"]) if k in errors["rt_clean"]}
+    corpora = np.asarray(words["corpora"])
+    asllvd = corpora == "asllvd-text-v1"
+    word_all = mean_bounds(top5["rt_clean"].astype(float) - top5["rt_d2"].astype(float))
+    word_asllvd = mean_bounds(top5["rt_clean"][asllvd].astype(float) - top5["rt_d2"][asllvd].astype(float))
+    sentence_ratios, p1 = channel_ratios(read["channels"])
+    word_ratios, p2 = channel_ratios(read["channels_words"])
+    void += [f"D20-free {x}" for x in p1] + [f"words {x}" for x in p2]
     conditions = dict(
         primary_likelihood=dict(value=primary, margin=MARGIN_NATS, passed=primary_passed(primary)),
         bleu=dict(value=bleu, margin=BLEU_MARGIN, passed=bool(bleu["difference"] >= BLEU_MARGIN)),
-        words_top5=dict(value=dict(word_diff, clean=float(top5["rt_clean"].mean()), d2=float(top5["rt_d2"].mean()),
-                                   real=float(top5["real"].mean()), clips=len(y)),
-                        margin=WORD_MARGIN, passed=bool(word_diff["mean"] >= WORD_MARGIN)),
-        channels=dict(value={k: round(v, 4) for k, v in ratios.items()}, limit=CHANNEL_RATIO,
-                      passed=bool(ratios) and all(v <= CHANNEL_RATIO for v in ratios.values())))
+        words_top5=dict(value=dict(all=word_all, asllvd=word_asllvd, clips=len(words["labels"]), asllvd_clips=int(asllvd.sum()),
+                                   top5={f: float(top5[f].mean()) for f in WORD_FORMS}),
+                        margin=WORD_MARGIN, passed=bool(word_all["mean"] >= WORD_MARGIN and word_asllvd["mean"] >= WORD_MARGIN)),
+        channels_sentences=dict(value={k: round(v, 4) for k, v in sentence_ratios.items()}, limit=CHANNEL_RATIO,
+                                passed=bool(sentence_ratios) and all(v <= CHANNEL_RATIO for v in sentence_ratios.values())),
+        channels_words=dict(value={k: round(v, 4) for k, v in word_ratios.items()}, limit=CHANNEL_RATIO,
+                            passed=bool(word_ratios) and all(v <= CHANNEL_RATIO for v in word_ratios.values())))
     passed = all(c["passed"] for c in conditions.values())
-    if void:
-        outcome = "VOID"
-    elif passed:
-        outcome = "GO"
-    else:
-        outcome = "STOP"
-    direction_only = (not passed and primary["mean"] >= 0 and bleu["difference"] >= 0
-                      and word_diff["mean"] >= 0 and conditions["channels"]["passed"])
+    outcome = "VOID" if void else ("GO" if passed else "STOP")
+    direction_only = (outcome == "STOP" and primary["mean"] >= 0 and bleu["difference"] >= 0 and word_all["mean"] >= 0
+                      and word_asllvd["mean"] >= 0 and conditions["channels_sentences"]["passed"]
+                      and conditions["channels_words"]["passed"])
     groups = collections.defaultdict(list)
     for i, g in enumerate(sentences.get("groups") or []):
         groups[g].append(i)
+        groups["v1-trained (c01+c05)" if g in V1_TRAINED_GROUPS else "v1-not-trained"].append(i)
     d = nll["rt_d2"] - nll["rt_clean"]
     return dict(kind="clean-tok-s1-verdict", outcome=outcome, void=void, direction_only=bool(direction_only),
                 conditions=conditions, margins_over_blank=margins, real_over_blank=real_over_blank,
-                report_only=dict(per_group={g: dict(n=len(ix), mean=float(d[ix].mean())) for g, ix in sorted(groups.items())},
+                report_only=dict(per_group={g: dict(n=len(ix), mean=float(d[ix].mean()),
+                                                    real_over_blank=float(np.mean(nll["blank"][ix] - nll["real"][ix])))
+                                            for g, ix in sorted(groups.items())},
                                  words_top1={f: float(np.mean(words["top1"][f])) for f in WORD_FORMS},
-                                 words_by_corpus={c: {f: float(np.mean([t for t, cc in zip(words["top5"][f], words["corpora"]) if cc == c]))
-                                                      for f in WORD_FORMS} for c in sorted(set(words["corpora"]))}),
-                declared_read=bool(read.get("declared_read")), read_sha256=read.get("_sha256"),
+                                 domain_ratios={arm: {k: round(float(read["channels_words"][arm][k]) / float(read["channels"][arm][k]), 4)
+                                                      for k in sorted(set(read["channels_words"].get(arm) or {}) & set(read["channels"].get(arm) or {}))
+                                                      if float(read["channels"][arm][k]) > 0}
+                                                for arm in ("rt_d2", "rt_clean")},
+                                 words_by_corpus={c: {f: float(top5[f][corpora == c].mean()) for f in WORD_FORMS}
+                                                  for c in sorted(set(words["corpora"]))}),
+                declared_read=declared, read_sha256=read.get("_sha256"),
                 rule=dict(margin_nats=MARGIN_NATS, bleu_margin=BLEU_MARGIN, word_margin=WORD_MARGIN, channel_ratio=CHANNEL_RATIO,
                           boot=BOOT, seed=SEED, min_words=MIN_WORDS))
 
@@ -201,22 +248,35 @@ def check_sha(payload: bytes, sha: str, what: str) -> None:
         raise SystemExit(f"{what}: SHA-256 {digest}, expected {sha}")
 
 
+def args_as_declared(recorded: dict, expected: dict, *, smoke: bool) -> list[str]:
+    """The recorded trainer arguments that differ from the declared ones (names only)."""
+    return sorted(k for k, v in expected.items() if not (smoke and k in SMOKE_FREE) and recorded.get(k) != v)
+
+
 def clean_pins(store, key: str, sha: str, *, smoke: bool) -> dict:
-    """The clean tokenizer's identity: its bytes, its run (manifest, release block, config equal to d2's) and that it is
-    its run's recorded best checkpoint; its init run (the s8 stage) likewise, with s8's config."""
+    """The clean tokenizer's identity: its bytes; its run (manifest, release block, config equal to d2's, the declared
+    arguments) and that it is its run's recorded best checkpoint; its init run (the s8 stage) likewise, with s8's config
+    and arguments, and that the d2 stage started from the s8 stage's best checkpoint with that checkpoint's SHA-256."""
     check_sha(store.get(key), sha, key)
     run_name = key.split("/")[1]
     run = json.loads(store.get(f"training-runs/{run_name}/run.json"))
     best = json.loads(store.get(f"training-runs/{run_name}/best.json"))
     init = (run.get("release") or {}).get("init") or {}
     parent = json.loads(store.get(f"training-runs/{init['run']}/run.json")) if init.get("run") else {}
+    parent_best = json.loads(store.get(f"training-runs/{init['run']}/best.json")) if init.get("run") else {}
+    args, parent_args = dict(run.get("args") or {}), dict(parent.get("args") or {})
+    args["manifest_sha256"], parent_args["manifest_sha256"] = run.get("manifest_sha256"), parent.get("manifest_sha256")
+    differ = [f"d2c:{k}" for k in args_as_declared(args, D2C_ARGS, smoke=smoke)] + \
+             [f"s8c:{k}" for k in args_as_declared(parent_args, S8C_ARGS, smoke=smoke)]
+    init_ok = bool(parent_best.get("checkpoint_key") and args.get("init_key") == parent_best["checkpoint_key"]
+                   and args.get("init_sha256") == hashlib.sha256(store.get(parent_best["checkpoint_key"])).hexdigest())
     manifest_ok = run.get("manifest_sha256") == CLEAN_MIX[1] and parent.get("manifest_sha256") == CLEAN_MIX[1]
-    return dict(run=run_name, key=key, sha256=sha, init=init,
+    return dict(run=run_name, key=key, sha256=sha, init=init, args_differ=differ,
                 clean_config_is_d2s=run.get("config_sha256") == D2_CONFIG_SHA,
                 clean_parent_config_is_s8s=parent.get("config_sha256") == S8_CONFIG_SHA,
                 clean_is_best=best.get("checkpoint_key") == key,
                 clean_release_clean=bool((run.get("release") or {}).get("release_clean")) and bool((parent.get("release") or {}).get("release_clean")),
-                clean_manifest=bool(manifest_ok or smoke))
+                clean_manifest=bool(manifest_ok or smoke), clean_args_as_declared=not differ, clean_init_is_parent_best=init_ok)
 
 
 def sentence_records(store, smoke_train: int):
@@ -327,7 +387,7 @@ def run_read(args) -> int:
                  rt_d2=[P.decoded_form("round_trip", f, d2, None) for f in filled],
                  rt_clean=[P.decoded_form("round_trip", f, clean, None) for f in filled])
     built = time.time()
-    reader = T1.load_reader(store, args)
+    reader = P.load_reader(store, args)
     candidates = np.zeros((len(texts), 1), np.int64) + np.arange(len(texts))[:, None]
     hyps, nll = {}, {}
     for name in FORMS:
@@ -363,6 +423,7 @@ def run_read(args) -> int:
         top1[name] = [bool(x) for x in (top[:, 0] == y)]
         top5[name] = [bool(x) for x in (top == y[:, None]).any(1)]
     errors = {name: channel_errors(tok, refs)[0] for name, tok in (("rt_d2", d2), ("rt_clean", clean))}
+    errors_words = {name: channel_errors(tok, wreal)[0] for name, tok in (("rt_d2", d2), ("rt_clean", clean))}
     report = dict(
         kind="clean-tok-s1-read", declared_read=declared, code_digest=digest, environment=provenance.environment(),
         pins=pins, d2=dict(key=L.TOKENIZER, sha256=L.TOKENIZER_SHA, config_sha256=d2.config.sha256()),
@@ -372,7 +433,7 @@ def run_read(args) -> int:
         canary=stored_check,
         words=dict(signs=[r["sign"] for r in wrecords], corpora=[r["corpus"] for r in wrecords], labels=wclasses,
                    top1=top1, top5=top5),
-        channels=errors,
+        channels=errors, channels_words=errors_words,
         report_only=dict(codes={name: code_statistics(tok, filled) for name, tok in (("d2", d2), ("clean", clean))},
                          motion={name: L.motion_statistics(forms[name], refs) for name in ("rt_d2", "rt_clean")},
                          hands={name: P.hand_statistics(forms[name], refs) for name in ("real", "rt_d2", "rt_clean")}),
@@ -395,8 +456,12 @@ def run_verdict(args) -> int:
     raw = store.get(args.read_key) if args.read_key else Path(args.read_file).read_bytes()
     read = json.loads(raw)
     read["_sha256"] = hashlib.sha256(raw).hexdigest()
+    from signtranslator.eval import provenance
+    digest = provenance.code_digest(extra_files=(JOB_FILE, RULE_FILE))
+    if read.get("code_digest") != digest:
+        raise SystemExit(f"the read was made by code {read.get('code_digest')}, this verdict's code is {digest}: refused")
     verdict = decide(read, smoke=args.smoke)
-    verdict["read_key"] = args.read_key
+    verdict["read_key"], verdict["code_digest"] = args.read_key, digest
     verdict["rule_file_sha256"] = hashlib.sha256((ROOT / RULE_FILE).read_bytes()).hexdigest() if (ROOT / RULE_FILE).exists() else None
     text = json.dumps(verdict, indent=1, sort_keys=True)
     print(text)

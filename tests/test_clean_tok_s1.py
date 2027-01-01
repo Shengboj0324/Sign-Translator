@@ -249,6 +249,9 @@ def test_release_clean_trains_records_a_release_block_and_chains(tmp_path, monke
     (C.HOW2SIGN, ("c02", "c02", "c04", "c04"), ("train", "train", "train", "val"), "signer group"),   # c04 in train
     (C.HOW2SIGN, ("c02", "c02", "c02", "c02"), ("train", "train", "train", "val"), "signer group"),   # c02 in val
     (C.HOW2SIGN, ("c02", "c02", "c02", "c03"), ("train", "train", "train", "val"), "signer group"),   # c03 in val
+    ("asllvd-text-v1", (None,) * 4, ("train", "train", "train", "val"), "outside train"),           # the check's words
+    ("youtube-asl-v1", (None,) * 4, ("train",) * 4, "'corpus'"),                                    # the corpus itself
+    ("semlex-text-v2", ("c02",) * 4, ("train",) * 4, "'corpus'"),
 ])
 def test_release_clean_refuses_foreign_records(tmp_path, monkeypatch, corpus, groups, partitions, match):
     monkeypatch.setenv("SIGN_CACHE_DIR", str(tmp_path / "cache"))
@@ -260,36 +263,50 @@ def test_release_clean_refuses_foreign_records(tmp_path, monkeypatch, corpus, gr
 
 # ---- the stop/go rule ---------------------------------------------------------------------------------------------------
 
-def synthetic_read(n=240, words=552, shift=0., sd=.05, bleu_hyps=None, word_drop=0., ratio=1.1, seed=1):
+CHANNELS = ["body", "left_hand", "right_hand", "face", "blink", "head_rotation"]
+
+
+def synthetic_read(n=240, asllvd=400, rit=160, shift=0., sd=.05, bleu_hyps=None, asllvd_drop=0, rit_drop=0,
+                   ratio=1.1, word_ratio=1.1, seed=1):
+    """A read where everything passes unless told otherwise. ``shift``: what the clean arm loses (nats, mean over clips);
+    ``*_drop``: how many of that corpus's d2-correct words the clean arm gets wrong (negative: how many it gains)."""
     rng = np.random.default_rng(seed)
     blank = rng.normal(4., .3, n)
     real = blank - .30 + rng.normal(0, .1, n)
     d2 = blank - .19 + rng.normal(0, .1, n)
-    clean = d2 + shift + rng.normal(0, sd, n)                         # shift: what the clean arm loses (nats, per clip)
+    clean = d2 + shift + rng.normal(0, sd, n)
     clean = clean - (np.mean(clean - d2) - shift)                     # exactly: mean(margin_clean - margin_d2) = -shift
     refs = [f"the cat sat on the mat number {i}" for i in range(n)]
     hyps = {"real": refs, "blank": ["the"] * n, "rt_d2": refs, "rt_clean": bleu_hyps or refs}
-    y5_d2 = rng.random(words) < .7
+    corpora = ["asllvd-text-v1"] * asllvd + ["rit-text-r6"] * rit
+    y5_d2 = np.zeros(asllvd + rit, bool)
+    y5_d2[: int(.7 * asllvd)] = True
+    y5_d2[asllvd: asllvd + int(.5 * rit)] = True
     y5_clean = y5_d2.copy()
-    flip = np.flatnonzero(y5_clean)[:int(round(word_drop * words))]
-    y5_clean[flip] = False
-    channels = ["body", "left_hand", "right_hand", "face", "blink", "head_rotation"]
+    for lo, hi, k in ((0, asllvd, asllvd_drop), (asllvd, asllvd + rit, rit_drop)):
+        if k > 0:
+            y5_clean[np.flatnonzero(y5_d2[lo:hi])[:k] + lo] = False
+        elif k < 0:
+            y5_clean[np.flatnonzero(~y5_d2[lo:hi])[:-k] + lo] = True
     return dict(
         declared_read=True, pins={k: True for k in K.PINS},
         canary={f: dict(reproduced=True) for f in ("real", "blank", "rt_d2")},
         sentences=dict(signs=[f"s{i}" for i in range(n)], groups=["c01", "c03", "c05"] * (n // 3) + ["c01"] * (n % 3),
                        references=refs, hypotheses=hyps,
                        nll=dict(real=real.tolist(), blank=blank.tolist(), rt_d2=d2.tolist(), rt_clean=clean.tolist())),
-        words=dict(labels=["X"] * words, corpora=["asllvd-text-v1"] * (words // 2) + ["rit-text-r6"] * (words - words // 2),
-                   top1={f: [False] * words for f in K.WORD_FORMS},
-                   top5=dict(real=[True] * words, rt_d2=y5_d2.tolist(), rt_clean=y5_clean.tolist())),
-        channels=dict(rt_d2={c: 1. for c in channels}, rt_clean={c: (ratio if c == "face" else 1.) for c in channels}))
+        words=dict(labels=["X"] * len(corpora), corpora=corpora, top1={f: [False] * len(corpora) for f in K.WORD_FORMS},
+                   top5=dict(real=[True] * len(corpora), rt_d2=y5_d2.tolist(), rt_clean=y5_clean.tolist())),
+        channels=dict(rt_d2={c: 1. for c in CHANNELS}, rt_clean={c: (ratio if c == "face" else 1.) for c in CHANNELS}),
+        channels_words=dict(rt_d2={c: 2. for c in CHANNELS}, rt_clean={c: (2 * word_ratio if c == "blink" else 2.) for c in CHANNELS}))
 
 
 def test_go_when_everything_holds():
     v = K.decide(synthetic_read())
     assert v["outcome"] == "GO" and not v["void"] and all(c["passed"] for c in v["conditions"].values())
     assert abs(v["conditions"]["primary_likelihood"]["value"]["mean"]) < 1e-9
+    assert set(v["conditions"]) == {"primary_likelihood", "bleu", "words_top5", "channels_sentences", "channels_words"}
+    assert v["report_only"]["per_group"]["v1-trained (c01+c05)"]["n"] == 160
+    assert v["report_only"]["domain_ratios"]["rt_d2"]["body"] == 2. and v["report_only"]["domain_ratios"]["rt_clean"]["blink"] == 2.2
 
 
 def test_each_condition_alone_stops():
@@ -297,22 +314,34 @@ def test_each_condition_alone_stops():
     bad_hyps = [f"completely different words {i}" for i in range(240)]
     v = K.decide(synthetic_read(bleu_hyps=bad_hyps))
     assert v["outcome"] == "STOP" and not v["conditions"]["bleu"]["passed"]
-    v = K.decide(synthetic_read(word_drop=.06))
+    v = K.decide(synthetic_read(asllvd_drop=30, rit_drop=0))                              # 0.075 on ASLLVD, 0.054 pooled
     assert v["outcome"] == "STOP" and not v["conditions"]["words_top5"]["passed"]
-    v = K.decide(synthetic_read(ratio=1.51))
-    assert v["outcome"] == "STOP" and not v["conditions"]["channels"]["passed"]
+    v = K.decide(synthetic_read(ratio=1.26))
+    assert v["outcome"] == "STOP" and not v["conditions"]["channels_sentences"]["passed"]
+    v = K.decide(synthetic_read(word_ratio=1.26))
+    assert v["outcome"] == "STOP" and not v["conditions"]["channels_words"]["passed"]
+
+
+def test_an_asllvd_loss_cannot_hide_behind_rit_gains():
+    v = K.decide(synthetic_read(asllvd_drop=28, rit_drop=-16))       # ASLLVD -0.07, RIT +0.10: pooled -0.021
+    w = v["conditions"]["words_top5"]["value"]
+    assert w["all"]["mean"] > K.WORD_MARGIN and w["asllvd"]["mean"] < K.WORD_MARGIN
+    assert v["outcome"] == "STOP"
+    v = K.decide(synthetic_read(asllvd_drop=0, rit_drop=40))          # RIT alone -0.25 (pooled -0.071): the pooled guard
+    assert v["outcome"] == "STOP" and v["conditions"]["words_top5"]["value"]["asllvd"]["mean"] == 0
 
 
 def test_boundaries_are_as_declared():
-    assert K.decide(synthetic_read(ratio=1.5))["conditions"]["channels"]["passed"]            # <= 1.5 passes
-    assert K.decide(synthetic_read(words=560, word_drop=.05))["conditions"]["words_top5"]["passed"]   # exactly -0.05 passes
-    assert not K.decide(synthetic_read(words=560, word_drop=29 / 560))["conditions"]["words_top5"]["passed"]
+    assert K.decide(synthetic_read(ratio=1.25))["conditions"]["channels_sentences"]["passed"]        # <= 1.25 passes
+    assert K.decide(synthetic_read(word_ratio=1.25))["conditions"]["channels_words"]["passed"]
+    assert K.decide(synthetic_read(asllvd=400, rit=160, asllvd_drop=20))["conditions"]["words_top5"]["passed"]  # exactly -0.05
+    assert not K.decide(synthetic_read(asllvd=400, rit=160, asllvd_drop=21))["conditions"]["words_top5"]["passed"]
     # the primary needs both lower bounds strictly above the margin
     read = synthetic_read(sd=0.)
     d = np.asarray(read["sentences"]["nll"]["rt_d2"])
-    read["sentences"]["nll"]["rt_clean"] = (d - K.MARGIN_NATS).tolist()           # every clip exactly at the margin
+    read["sentences"]["nll"]["rt_clean"] = (d - K.MARGIN_NATS + 1e-4).tolist()
     assert not K.decide(read)["conditions"]["primary_likelihood"]["passed"]
-    read["sentences"]["nll"]["rt_clean"] = (d - K.MARGIN_NATS - 1e-6).tolist()
+    read["sentences"]["nll"]["rt_clean"] = (d - K.MARGIN_NATS - 1e-4).tolist()
     assert K.decide(read)["conditions"]["primary_likelihood"]["passed"]
 
 
@@ -329,17 +358,28 @@ def test_void_conditions():
         (lambda r: r["pins"].update(clean_is_best=False), "pin clean_is_best"),
         (lambda r: r["pins"].pop("clean_release_clean"), "pin clean_release_clean"),
         (lambda r: r["pins"].update(recognizer_pinned=False), "pin recognizer_pinned"),
+        (lambda r: r["pins"].update(clean_args_as_declared=False), "pin clean_args_as_declared"),
+        (lambda r: r["pins"].update(clean_init_is_parent_best=False), "pin clean_init_is_parent_best"),
         (lambda r: r["words"].update(labels=["X"] * 499), "word clips"),
+        (lambda r: r["channels"]["rt_clean"].pop("face"), "channel face missing"),
+        (lambda r: r["channels_words"]["rt_d2"].pop("blink"), "channel blink missing"),
+        (lambda r: r["channels"]["rt_d2"].update(face=0.), "channel face"),
+        (lambda r: r["channels_words"]["rt_clean"].update(body=float("nan")), "channel body"),
+        (lambda r: r["sentences"]["nll"]["rt_clean"].__setitem__(3, float("nan")), "non-finite"),
+        (lambda r: r["sentences"]["nll"]["blank"].pop(), "non-finite or missing"),
     ]:
         read = synthetic_read()
         mutate(read)
         v = K.decide(read)
         assert v["outcome"] == "VOID" and any(why in x for x in v["void"]), why
-    short = synthetic_read(n=239)
-    assert K.decide(short)["outcome"] == "VOID"
+        assert v["direction_only"] is False
+    assert K.decide(synthetic_read(n=239))["outcome"] == "VOID"
     flat = synthetic_read()
     flat["sentences"]["nll"]["real"] = flat["sentences"]["nll"]["blank"]
     assert K.decide(flat)["outcome"] == "VOID"
+    both = synthetic_read(shift=-.005, sd=.6)                 # direction only, but void: never flagged
+    both["pins"]["clean_is_best"] = False
+    assert K.decide(both)["direction_only"] is False
 
 
 def test_smoke_reads_are_never_verdicts():
@@ -369,14 +409,51 @@ def test_statistics():
         K.mean_bounds([1.])
     c = K.canary([1., 2.], ["a", "b"], [1., 2.0005], ["a", "b"])
     assert c["reproduced"] and not K.canary([1., 2.], ["a", "b"], [1., 2.01], ["a", "b"])["reproduced"]
+    assert not K.canary([1., 2.], ["a", "c"], [1., 2.], ["a", "b"])["reproduced"]          # 50% identical
 
 
 def test_the_rule_constants_are_the_declared_ones():
-    assert (K.MARGIN_NATS, K.BLEU_MARGIN, K.WORD_MARGIN, K.CHANNEL_RATIO) == (-.024, -.50, -.05, 1.5)
+    assert (K.MARGIN_NATS, K.BLEU_MARGIN, K.WORD_MARGIN, K.CHANNEL_RATIO) == (-.024, -.50, -.05, 1.25)
     assert (K.BOOT, K.SEED, K.MIN_WORDS, K.D20_FREE_CLIPS) == (10_000, 0, 500, 240)
     assert K.CLEAN_MIX[1] == "22a79baacd04eb5a5805c75990c2a23f66982c0c54be9275b8396500261f79bd"
     assert set(K.PINS) == {"clean_config_is_d2s", "clean_parent_config_is_s8s", "clean_is_best", "clean_release_clean",
-                           "clean_manifest", "recognizer_pinned"}
+                           "clean_manifest", "recognizer_pinned", "clean_args_as_declared", "clean_init_is_parent_best"}
+    assert (K.S8C_ARGS["steps"], K.S8C_ARGS["lr"], K.S8C_ARGS["warmup"], K.S8C_ARGS["patience"]) == (40000, 3e-4, 1000, 5)
+    assert (K.D2C_ARGS["steps"], K.D2C_ARGS["lr"], K.D2C_ARGS["warmup"], K.D2C_ARGS["patience"]) == (60000, 1.5e-4, 500, 10)
+    assert K.D2C_ARGS["corpus_weight"] == ["how2sign-two-view-text-v1=2"] and K.D2C_ARGS["codebook_follows_lr"] is True
+    assert K.S8C_ARGS["velocity_weight"] == [] and K.S8C_ARGS["codebook_follows_lr"] is False
+
+
+def test_args_as_declared_names_every_difference():
+    recorded = dict(K.D2C_ARGS)
+    assert K.args_as_declared(recorded, K.D2C_ARGS, smoke=False) == []
+    recorded.update(lr=3e-4, steps=200)
+    assert K.args_as_declared(recorded, K.D2C_ARGS, smoke=False) == ["lr", "steps"]
+    assert K.args_as_declared(recorded, K.D2C_ARGS, smoke=True) == ["lr"]       # a smoke may only change step counts
+    assert K.args_as_declared({}, K.S8C_ARGS, smoke=False) == sorted(k for k in K.S8C_ARGS if K.S8C_ARGS[k] is not None)
+
+
+def test_the_job_passes_the_declared_arguments():
+    """The pod job's trainer flags are the declared ones (the read's pins check the recorded run.json again)."""
+    job = (ROOT / "runpod/fleet/clean_tok_s1.sh").read_text()
+    for flag in ("--lr 3e-4 --warmup 1000", "--patience 5", "--lr 1.5e-4 --warmup 500", "--patience 10", "--codebook-follows-lr",
+                 "--velocity-weight head_rotation=0.3", "--velocity-weight head_translation=0.3",
+                 "--corpus-weight how2sign-two-view-text-v1=2", "--batch-size 64", "--val-batches 32", "--stages 8",
+                 "--codebook 512", "--hidden 512", "--code-dim 128", "--down-layers 0", "--base-blocks 4", "--release-clean",
+                 "S8_STEPS=40000 D2_STEPS=60000 EVERY=1000", K.CLEAN_MIX[1]):
+        assert flag in job, flag
+
+
+def test_every_helper_the_read_calls_exists():
+    """A missing attribute (the review found tok_v1.load_reader) would crash the pod read: check every ``X.name``."""
+    import re
+    import s2_lib as L
+    import tok_probes as P
+    import tok_v1 as T1
+    source = (ROOT / "scripts/clean_tok_check.py").read_text()
+    for alias, module in (("L", L), ("P", P), ("T1", T1)):
+        for name in set(re.findall(rf"\b{alias}\.([A-Za-z_][A-Za-z0-9_]*)", source)):
+            assert hasattr(module, name), f"{alias}.{name}"
 
 
 def test_primary_needs_both_bounds_strictly_above_the_margin():
@@ -410,3 +487,20 @@ def test_release_clean_init_must_share_the_manifest(tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match="not a release-clean run on this manifest"):
         trainer.main(tokenizer_args(tmp_path, hashlib.sha256(payload).hexdigest(), "d2c", "--release-clean",
                                     "--init-key", key, "--init-sha256", digest8))
+
+
+def test_the_verdict_needs_the_reads_own_code(tmp_path):
+    from signtranslator.eval import provenance
+    read = synthetic_read()
+    read["code_digest"] = "0" * 64
+    (tmp_path / "read.json").write_text(json.dumps(read))
+    with pytest.raises(SystemExit, match="refused"):
+        K.main(["verdict", "--store", f"dir:{tmp_path}", "--read-file", str(tmp_path / "read.json")])
+    read["code_digest"] = provenance.code_digest(extra_files=(K.JOB_FILE, K.RULE_FILE))
+    (tmp_path / "read.json").write_text(json.dumps(read))
+    assert K.main(["verdict", "--store", f"dir:{tmp_path}", "--read-file", str(tmp_path / "read.json"),
+                   "--output-key", "v.json"]) == 0
+    verdict = json.loads((tmp_path / "v.json").read_text())
+    assert verdict["outcome"] == "GO" and verdict["code_digest"] == read["code_digest"]
+    with pytest.raises(SystemExit, match="write-once"):
+        K.main(["verdict", "--store", f"dir:{tmp_path}", "--read-file", str(tmp_path / "read.json"), "--output-key", "v.json"])

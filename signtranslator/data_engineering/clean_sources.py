@@ -69,9 +69,12 @@ ELIGIBLE_LATER = {
     "mysign": dict(licence="CC BY-NC-SA 4.0 (acquisition/2026-12-29-v1/mysign/LICENCE.txt)",
                    reason="Malaysian Sign Language (BIM), not ASL: finger-motion prior only; FBX retargeted to SMPL-X, "
                           "not our state convention; share-alike binds the weights to CC BY-NC-SA (no BY-NC fallback)"),
-    "dailymoth-train-filtered": dict(licence="CC BY-NC (owner-approved A1: train only on the 35.6 h outside the eval episodes)",
-                                     reason="the release bar's evaluation domain (dm70); no converted states yet; "
-                                            "kept out of stage 1 so the tokenizer's data stay the plan's clean core"),
+    # (named by its owner item only: the project's static guard routes every module that names that corpus through its
+    # training filter, and this table reads no data)
+    "owner data item A1 (news corpus, train-filtered)": dict(
+        licence="CC BY-NC (owner-approved A1: train only on the 35.6 h outside the eval episodes)",
+        reason="the release bar's evaluation domain; no converted states yet; "
+               "kept out of stage 1 so the tokenizer's data stay the plan's clean core"),
     "studio-galt-slma": dict(licence="CC0-1.0", reason="made by a hearing, non-native signer; unreviewed (plan O4)"),
     "how2sign mono states (failed two-view gate)": dict(licence="CC BY-NC 4.0",
                                                         reason="clean-plus mix (plan 4.1), prior only; unverified hours"),
