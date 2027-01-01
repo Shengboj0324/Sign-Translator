@@ -85,7 +85,9 @@ FPS = 24.
 MARGIN_NATS = -.024          # primary: lower 95% bound of mean(margin_clean - margin_d2) per clip, bootstrap and t
 BLEU_MARGIN = -.50           # guard: corpus BLEU(clean) - BLEU(d2), point estimate
 WORD_MARGIN = -.05           # guard: v2 top-5(clean) - top-5(d2), point estimate, on ASLLVD's words and on all words
-CHANNEL_RATIO = 1.25         # guards: every channel's error(clean) / error(d2), on D20-free and on the ASLLRP words
+CHANNEL_RATIO = 1.4          # guards: every channel's error(clean) / error(d2), on D20-free and on ASLLVD's words
+                             # (calibrated on stored sibling tokenizers, rule section 4)
+WORD_COUNTS = {"asllvd-text-v1": 411, "rit-text-r6": 141}   # the declared word read (void otherwise)
 V1_TRAINED_GROUPS = ("c01", "c05")   # How2Sign groups in v1's fine-tuning list (c03: its selection pool); report split
 MIN_WORDS = 500              # void below this many labelled word clips
 BOOT, SEED = 10_000, 0
@@ -163,10 +165,19 @@ def channel_ratios(errors: dict) -> tuple[dict, list]:
 
 def decide(read: dict, *, smoke: bool = False) -> dict:
     """The declared rule on one read (reports/clean_retrain_stage1_rule.md section 4). Pure: the same read gives the same
-    verdict. Outcome GO only when the read is not void and every condition passes."""
-    void = []
+    verdict. Outcome GO only when the read is not void and every condition passes. A malformed read is VOID."""
     if not read.get("declared_read") and not smoke:
         raise SystemExit("a smoke read is never a verdict (use --smoke to exercise the rule)")
+    try:
+        return _decide(read)
+    except (KeyError, TypeError, ValueError, IndexError) as error:
+        return dict(kind="clean-tok-s1-verdict", outcome="VOID", void=[f"malformed read: {type(error).__name__}: {error}"],
+                    direction_only=False, conditions=None, declared_read=bool(read.get("declared_read")),
+                    read_sha256=read.get("_sha256"))
+
+
+def _decide(read: dict) -> dict:
+    void = []
     declared = bool(read.get("declared_read"))
     sentences, words = read["sentences"], read["words"]
     n = len(sentences["signs"])
@@ -179,6 +190,18 @@ def decide(read: dict, *, smoke: bool = False) -> dict:
         void.append("canary incomplete")
     if declared and len(words["labels"]) < MIN_WORDS:
         void.append(f"{len(words['labels'])} word clips, fewer than {MIN_WORDS}")
+    counts = collections.Counter(words["corpora"])
+    if declared and dict(counts) != WORD_COUNTS:
+        void.append(f"word clips per corpus {dict(counts)}, not the declared {WORD_COUNTS}")
+    lengths = {len(words["labels"]), len(words["corpora"])} | {len(words[k][f]) for k in ("top1", "top5") for f in WORD_FORMS}
+    shape = []
+    if len(lengths) != 1:
+        shape.append(f"word fields of different lengths {sorted(lengths)}")
+    if len({n, len(sentences["references"]), len(sentences["groups"])} | {len(sentences["hypotheses"][f]) for f in FORMS}) != 1:
+        shape.append("sentence fields of different lengths")
+    if shape:                           # nothing below can be computed clip by clip
+        return dict(kind="clean-tok-s1-verdict", outcome="VOID", void=void + shape, direction_only=False, conditions=None,
+                    declared_read=declared, read_sha256=read.get("_sha256"))
     pins = read.get("pins") or {}
     for name in PINS:
         if pins.get(name) is not True:
@@ -201,7 +224,7 @@ def decide(read: dict, *, smoke: bool = False) -> dict:
     word_all = mean_bounds(top5["rt_clean"].astype(float) - top5["rt_d2"].astype(float))
     word_asllvd = mean_bounds(top5["rt_clean"][asllvd].astype(float) - top5["rt_d2"][asllvd].astype(float))
     sentence_ratios, p1 = channel_ratios(read["channels"])
-    word_ratios, p2 = channel_ratios(read["channels_words"])
+    word_ratios, p2 = channel_ratios(read["channels_words"]["asllvd-text-v1"])
     void += [f"D20-free {x}" for x in p1] + [f"words {x}" for x in p2]
     conditions = dict(
         primary_likelihood=dict(value=primary, margin=MARGIN_NATS, passed=primary_passed(primary)),
@@ -229,10 +252,12 @@ def decide(read: dict, *, smoke: bool = False) -> dict:
                                                     real_over_blank=float(np.mean(nll["blank"][ix] - nll["real"][ix])))
                                             for g, ix in sorted(groups.items())},
                                  words_top1={f: float(np.mean(words["top1"][f])) for f in WORD_FORMS},
-                                 domain_ratios={arm: {k: round(float(read["channels_words"][arm][k]) / float(read["channels"][arm][k]), 4)
-                                                      for k in sorted(set(read["channels_words"].get(arm) or {}) & set(read["channels"].get(arm) or {}))
+                                 domain_ratios={arm: {k: round(float(read["channels_words"]["asllvd-text-v1"][arm][k]) / float(read["channels"][arm][k]), 4)
+                                                      for k in sorted(set(read["channels_words"]["asllvd-text-v1"].get(arm) or {}) & set(read["channels"].get(arm) or {}))
                                                       if float(read["channels"][arm][k]) > 0}
                                                 for arm in ("rt_d2", "rt_clean")},
+                                 channel_ratios_by_word_corpus={c: {k: round(v, 4) for k, v in channel_ratios(e)[0].items()}
+                                                                for c, e in sorted(read["channels_words"].items())},
                                  words_by_corpus={c: {f: float(top5[f][corpora == c].mean()) for f in WORD_FORMS}
                                                   for c in sorted(set(words["corpora"]))}),
                 declared_read=declared, read_sha256=read.get("_sha256"),
@@ -423,7 +448,9 @@ def run_read(args) -> int:
         top1[name] = [bool(x) for x in (top[:, 0] == y)]
         top5[name] = [bool(x) for x in (top == y[:, None]).any(1)]
     errors = {name: channel_errors(tok, refs)[0] for name, tok in (("rt_d2", d2), ("rt_clean", clean))}
-    errors_words = {name: channel_errors(tok, wreal)[0] for name, tok in (("rt_d2", d2), ("rt_clean", clean))}
+    errors_words = {c: {name: channel_errors(tok, [s for s, r in zip(wreal, wrecords) if r["corpus"] == c])[0]
+                        for name, tok in (("rt_d2", d2), ("rt_clean", clean))}
+                    for c in WORD_CORPORA if any(r["corpus"] == c for r in wrecords)}
     report = dict(
         kind="clean-tok-s1-read", declared_read=declared, code_digest=digest, environment=provenance.environment(),
         pins=pins, d2=dict(key=L.TOKENIZER, sha256=L.TOKENIZER_SHA, config_sha256=d2.config.sha256()),

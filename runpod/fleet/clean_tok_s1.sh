@@ -21,15 +21,25 @@ best() { python -c "import os,sys,json; from signtranslator.data.text_motion_dat
 upload() { python -c "import os,sys; from signtranslator.data.text_motion_dataset import R2Store; R2Store(os.environ).put(sys.argv[1], open(sys.argv[2],'rb').read())" "$1" "$2" || true; }
 exists() { python -c "import os,sys; from signtranslator.data.text_motion_dataset import R2Store; sys.exit(0 if R2Store(os.environ).exists(sys.argv[1]) else 1)" "$1"; }
 field() { python -c "import os,sys,json; from signtranslator.data.text_motion_dataset import R2Store; print(json.loads(R2Store(os.environ).get(sys.argv[1]))[sys.argv[2]])" "$1" "$2"; }
-mark() { python -c "
+mark_once() { python -c "
 import os, sys, json
 from signtranslator.data.text_motion_dataset import R2Store
 s = R2Store(os.environ)
 if s.exists(sys.argv[1]): sys.exit('marker exists (write-once): ' + sys.argv[1])
 s.put(sys.argv[1], json.dumps(dict(run=sys.argv[2], key=sys.argv[3], sha256=sys.argv[4]), sort_keys=True).encode())" "$@"; }
+mark() { for a in 1 2 3 4 5; do mark_once "$@" && exists "$1" && return 0; exists "$1" && return 1; sleep $((10 * a)); done; return 1; }
+# a stage whose run finished (its uploaded stage log ends in an early stop or its last step) but has no marker (the pod
+# died between the stage and its marker): the job marks it from the run's best.json instead of resuming the run
+finished() { python -c "
+import os, sys, json
+from signtranslator.data.text_motion_dataset import R2Store
+s = R2Store(os.environ); key = 'training-runs/' + sys.argv[1] + '/stage-tokenizer.log'
+text = s.get(key).decode(errors='replace') if s.exists(key) else ''
+sys.exit(0 if ('\"early_stop\": true' in text or '{\"step\": ' + sys.argv[2] + ', \"val/' in text) else 1)" "$1" "$2"; }
 stage() { local run=$1 name=$2 limit=$3; shift 3; echo "STAGE $name $run $(date -u)"; timeout "$limit" "$@" > "/root/stage-$name-$run.log" 2>&1; local s=$?
   tail -3 "/root/stage-$name-$run.log"; upload "training-runs/$run/stage-$name.log" "/root/stage-$name-$run.log"
-  [ $s = 124 ] && echo "TIMEOUT $name $run after $limit: the job ends with no verdict (rule 7.3)"
+  if [ $s = 124 ]; then echo "TIMEOUT $name $run after $limit: the job ends with no verdict (rule 7.3)"
+    mark "$OUT/timeout-$name-$run.json" "$run" "timeout" "$limit" || true; fi
   [ $s = 0 ] || echo "FAILED $name $run (status $s)"; return $s; }
 nonempty() { [ -n "$2" ] || { echo "empty $1: refusing to continue"; echo S1-DONE; exit 1; }; }
 P=acquisition/2026-10-17-v1/derived/clean-retrain-s1
@@ -43,6 +53,11 @@ else
   SFX= S8_STEPS=40000 D2_STEPS=60000 EVERY=1000 READ="" VERDICT="" OUT=$P/check
 fi
 exists $OUT/verdict.json && { echo "$OUT/verdict.json exists: nothing to do (write-once)"; echo S1-DONE; exit 1; }
+python -c "
+import os, sys
+from signtranslator.data.text_motion_dataset import R2Store
+t = [k for k in R2Store(os.environ).list(sys.argv[1] + '/') if '/timeout-' in k]
+sys.exit('a stage timed out earlier (final, rule 7.3): ' + ', '.join(t) if t else 0)" $OUT || { echo S1-DONE; exit 1; }
 python scripts/prefetch_cache.py $MIX || { echo "states missing or not matching the manifest"; echo S1-DONE; exit 1; }
 COMMON="--architecture rvq --stage tokenizer --manifest-key $MIX --manifest-sha256 $MSHA --fps 24 \
   --conform-to-corpus how2sign-two-view-text-v1 --hidden 512 --code-dim 128 --codebook 512 --stages 8 --down-layers 0 \
@@ -52,6 +67,10 @@ COMMON="--architecture rvq --stage tokenizer --manifest-key $MIX --manifest-sha2
 R8=tokens-rvq-clean-s1-s8c$SFX
 if exists $OUT/stage-A.json; then
   K8=$(field $OUT/stage-A.json key); S8=$(field $OUT/stage-A.json sha256); echo "stage A done earlier: $K8 $S8"
+  nonempty "s8c key from its marker" "$K8"; nonempty "s8c SHA from its marker" "$S8"
+elif finished $R8 $S8_STEPS; then
+  K8=$(best $R8); nonempty "s8c best key" "$K8"; S8=$(sha "$K8"); nonempty "s8c SHA" "$S8"
+  echo "stage A finished earlier without its marker: marking $K8"; mark $OUT/stage-A.json $R8 "$K8" "$S8" || { echo S1-DONE; exit 1; }
 else
   stage $R8 tokenizer 7h python scripts/train_motion_tokens.py $COMMON --run $R8 --steps $S8_STEPS --lr 3e-4 --warmup 1000 \
     --patience 5 || { echo S1-DONE; exit 1; }
@@ -63,6 +82,10 @@ echo "s8c best $K8 $S8"
 R2=tokens-rvq-clean-s1-d2c$SFX
 if exists $OUT/stage-B.json; then
   K2=$(field $OUT/stage-B.json key); S2=$(field $OUT/stage-B.json sha256); echo "stage B done earlier: $K2 $S2"
+  nonempty "d2c key from its marker" "$K2"; nonempty "d2c SHA from its marker" "$S2"
+elif finished $R2 $D2_STEPS; then
+  K2=$(best $R2); nonempty "d2c best key" "$K2"; S2=$(sha "$K2"); nonempty "d2c SHA" "$S2"
+  echo "stage B finished earlier without its marker: marking $K2"; mark $OUT/stage-B.json $R2 "$K2" "$S2" || { echo S1-DONE; exit 1; }
 else
   stage $R2 tokenizer 4h python scripts/train_motion_tokens.py $COMMON --run $R2 --steps $D2_STEPS --lr 1.5e-4 --warmup 500 \
     --patience 10 --codebook-follows-lr --quantizer-dropout 0.5 --velocity-weight head_rotation=0.3 \
@@ -75,7 +98,7 @@ echo "d2c best $K2 $S2"
 # C. the stop/go read (once; a read that exists is never redone) and the verdict
 if ! exists $OUT/read.json; then
   stage $R2 check-read 90m python scripts/clean_tok_check.py read --clean-key "$K2" --clean-sha256 "$S2" \
-    --out-dir /root/clean-check$SFX --device cuda --instrument-cache /root/instrument-cache --upload-key $OUT/read.json $READ \
+    --out-dir /root/clean-check$SFX-$(date -u +%Y%m%dT%H%M%SZ) --device cuda --instrument-cache /root/instrument-cache --upload-key $OUT/read.json $READ \
     || { echo S1-DONE; exit 1; }
 fi
 stage $R2 check-verdict 20m python scripts/clean_tok_check.py verdict --read-key $OUT/read.json --output-key $OUT/verdict.json \

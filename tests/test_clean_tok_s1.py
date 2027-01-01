@@ -266,8 +266,8 @@ def test_release_clean_refuses_foreign_records(tmp_path, monkeypatch, corpus, gr
 CHANNELS = ["body", "left_hand", "right_hand", "face", "blink", "head_rotation"]
 
 
-def synthetic_read(n=240, asllvd=400, rit=160, shift=0., sd=.05, bleu_hyps=None, asllvd_drop=0, rit_drop=0,
-                   ratio=1.1, word_ratio=1.1, seed=1):
+def synthetic_read(n=240, asllvd=411, rit=141, shift=0., sd=.05, bleu_hyps=None, asllvd_drop=0, rit_drop=0,
+                   ratio=1.1, word_ratio=1.1, rit_ratio=1.0, seed=1):
     """A read where everything passes unless told otherwise. ``shift``: what the clean arm loses (nats, mean over clips);
     ``*_drop``: how many of that corpus's d2-correct words the clean arm gets wrong (negative: how many it gains)."""
     rng = np.random.default_rng(seed)
@@ -297,7 +297,9 @@ def synthetic_read(n=240, asllvd=400, rit=160, shift=0., sd=.05, bleu_hyps=None,
         words=dict(labels=["X"] * len(corpora), corpora=corpora, top1={f: [False] * len(corpora) for f in K.WORD_FORMS},
                    top5=dict(real=[True] * len(corpora), rt_d2=y5_d2.tolist(), rt_clean=y5_clean.tolist())),
         channels=dict(rt_d2={c: 1. for c in CHANNELS}, rt_clean={c: (ratio if c == "face" else 1.) for c in CHANNELS}),
-        channels_words=dict(rt_d2={c: 2. for c in CHANNELS}, rt_clean={c: (2 * word_ratio if c == "blink" else 2.) for c in CHANNELS}))
+        channels_words={"asllvd-text-v1": dict(rt_d2={c: 2. for c in CHANNELS},
+                                               rt_clean={c: (2 * word_ratio if c == "blink" else 2.) for c in CHANNELS}),
+                        "rit-text-r6": dict(rt_d2={c: 3. for c in CHANNELS}, rt_clean={c: 3. * rit_ratio for c in CHANNELS})})
 
 
 def test_go_when_everything_holds():
@@ -314,28 +316,41 @@ def test_each_condition_alone_stops():
     bad_hyps = [f"completely different words {i}" for i in range(240)]
     v = K.decide(synthetic_read(bleu_hyps=bad_hyps))
     assert v["outcome"] == "STOP" and not v["conditions"]["bleu"]["passed"]
-    v = K.decide(synthetic_read(asllvd_drop=30, rit_drop=0))                              # 0.075 on ASLLVD, 0.054 pooled
+    v = K.decide(synthetic_read(asllvd_drop=30, rit_drop=0))                              # 0.073 on ASLLVD, 0.054 pooled
     assert v["outcome"] == "STOP" and not v["conditions"]["words_top5"]["passed"]
-    v = K.decide(synthetic_read(ratio=1.26))
+    v = K.decide(synthetic_read(ratio=1.41))
     assert v["outcome"] == "STOP" and not v["conditions"]["channels_sentences"]["passed"]
-    v = K.decide(synthetic_read(word_ratio=1.26))
+    v = K.decide(synthetic_read(word_ratio=1.41))
     assert v["outcome"] == "STOP" and not v["conditions"]["channels_words"]["passed"]
 
 
+def smoke(read):
+    read["declared_read"] = False
+    return read
+
+
+def test_rit_cannot_hide_an_asllvd_channel_loss():
+    v = K.decide(synthetic_read(word_ratio=1.5, rit_ratio=.5))             # ASLLVD blink 1.5x, RIT much better
+    assert v["outcome"] == "STOP" and not v["conditions"]["channels_words"]["passed"]
+    assert K.decide(synthetic_read(rit_ratio=2.))["outcome"] == "GO"        # RIT channels are report only
+    assert v["report_only"]["channel_ratios_by_word_corpus"]["rit-text-r6"]["blink"] == .5
+
+
 def test_an_asllvd_loss_cannot_hide_behind_rit_gains():
-    v = K.decide(synthetic_read(asllvd_drop=28, rit_drop=-16))       # ASLLVD -0.07, RIT +0.10: pooled -0.021
+    v = K.decide(synthetic_read(asllvd_drop=29, rit_drop=-16))       # ASLLVD -0.071, RIT +0.113: pooled -0.024
     w = v["conditions"]["words_top5"]["value"]
     assert w["all"]["mean"] > K.WORD_MARGIN and w["asllvd"]["mean"] < K.WORD_MARGIN
     assert v["outcome"] == "STOP"
-    v = K.decide(synthetic_read(asllvd_drop=0, rit_drop=40))          # RIT alone -0.25 (pooled -0.071): the pooled guard
+    v = K.decide(synthetic_read(asllvd_drop=0, rit_drop=40))          # RIT alone -0.28 (pooled -0.072): the pooled guard
     assert v["outcome"] == "STOP" and v["conditions"]["words_top5"]["value"]["asllvd"]["mean"] == 0
 
 
 def test_boundaries_are_as_declared():
-    assert K.decide(synthetic_read(ratio=1.25))["conditions"]["channels_sentences"]["passed"]        # <= 1.25 passes
-    assert K.decide(synthetic_read(word_ratio=1.25))["conditions"]["channels_words"]["passed"]
-    assert K.decide(synthetic_read(asllvd=400, rit=160, asllvd_drop=20))["conditions"]["words_top5"]["passed"]  # exactly -0.05
-    assert not K.decide(synthetic_read(asllvd=400, rit=160, asllvd_drop=21))["conditions"]["words_top5"]["passed"]
+    assert K.decide(synthetic_read(ratio=1.4))["conditions"]["channels_sentences"]["passed"]         # <= 1.4 passes
+    assert K.decide(synthetic_read(word_ratio=1.4))["conditions"]["channels_words"]["passed"]
+    # exactly -0.05 on ASLLVD passes (400 words: 20 lost); a smoke-sized read, as the declared counts are 411 / 141
+    assert K.decide(smoke(synthetic_read(asllvd=400, rit=160, asllvd_drop=20)), smoke=True)["conditions"]["words_top5"]["passed"]
+    assert not K.decide(smoke(synthetic_read(asllvd=400, rit=160, asllvd_drop=21)), smoke=True)["conditions"]["words_top5"]["passed"]
     # the primary needs both lower bounds strictly above the margin
     read = synthetic_read(sd=0.)
     d = np.asarray(read["sentences"]["nll"]["rt_d2"])
@@ -362,9 +377,14 @@ def test_void_conditions():
         (lambda r: r["pins"].update(clean_init_is_parent_best=False), "pin clean_init_is_parent_best"),
         (lambda r: r["words"].update(labels=["X"] * 499), "word clips"),
         (lambda r: r["channels"]["rt_clean"].pop("face"), "channel face missing"),
-        (lambda r: r["channels_words"]["rt_d2"].pop("blink"), "channel blink missing"),
+        (lambda r: r["channels_words"]["asllvd-text-v1"]["rt_d2"].pop("blink"), "channel blink missing"),
         (lambda r: r["channels"]["rt_d2"].update(face=0.), "channel face"),
-        (lambda r: r["channels_words"]["rt_clean"].update(body=float("nan")), "channel body"),
+        (lambda r: r["channels_words"]["asllvd-text-v1"]["rt_clean"].update(body=float("nan")), "channel body"),
+        (lambda r: r.pop("channels_words"), "malformed"),
+        (lambda r: r["channels"]["rt_clean"].update(face=None), "malformed"),
+        (lambda r: r["words"]["top5"]["rt_clean"].pop(), "different lengths"),
+        (lambda r: r["words"].update(corpora=["asllvd-text-v1"] * 552), "per corpus"),
+        (lambda r: r["sentences"]["hypotheses"]["rt_clean"].pop(), "sentence fields"),
         (lambda r: r["sentences"]["nll"]["rt_clean"].__setitem__(3, float("nan")), "non-finite"),
         (lambda r: r["sentences"]["nll"]["blank"].pop(), "non-finite or missing"),
     ]:
@@ -413,7 +433,8 @@ def test_statistics():
 
 
 def test_the_rule_constants_are_the_declared_ones():
-    assert (K.MARGIN_NATS, K.BLEU_MARGIN, K.WORD_MARGIN, K.CHANNEL_RATIO) == (-.024, -.50, -.05, 1.25)
+    assert (K.MARGIN_NATS, K.BLEU_MARGIN, K.WORD_MARGIN, K.CHANNEL_RATIO) == (-.024, -.50, -.05, 1.4)
+    assert K.WORD_COUNTS == {"asllvd-text-v1": 411, "rit-text-r6": 141}
     assert (K.BOOT, K.SEED, K.MIN_WORDS, K.D20_FREE_CLIPS) == (10_000, 0, 500, 240)
     assert K.CLEAN_MIX[1] == "22a79baacd04eb5a5805c75990c2a23f66982c0c54be9275b8396500261f79bd"
     assert set(K.PINS) == {"clean_config_is_d2s", "clean_parent_config_is_s8s", "clean_is_best", "clean_release_clean",

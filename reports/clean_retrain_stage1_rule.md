@@ -1,6 +1,6 @@
 # Clean retrain stage 1: the stop/go rule for the release-clean tokenizer
 
-Status: written 2027-01-01 10:30 UTC; revised 10:55 UTC after the independent review (section 9); not declared until the revision is checked.
+Status: written 2027-01-01 10:30 UTC; revised 10:55 and 11:40 UTC after two independent reviews (section 9).
 
 **What it decides.** Whether a motion tokenizer trained only on release-clean data (no YouTube-ASL, which is 151.2 of d2's 190.3 training hours) keeps real signing as readable as d2 does. GO means stage 2 (the clean prior) may be planned on it. STOP means the clean path does not continue as planned. Release of any weights still waits on the lawyer review; this rule decides nothing about release.
 
@@ -47,7 +47,7 @@ The read checks the recorded arguments of both stages against this table (`clean
 1. **Canary:** `real`, `blank` and `rt_d2` on the 240 clips must reproduce the stored tok-probes-v1 reads (`form-real.json` `498dcb55…`, `form-blank.json` `12aeebc3…`, `form-rt_nearest.json` `4577be5a…`): identical hypotheses on ≥ 98% of clips and mean |ΔNLL| ≤ 0.001 nats, each.
 2. **Pins:** T-c's run and its init run are `--release-clean` runs on `clean-tok-core-v1`; T-c's config hash is d2's and its parent's is s8's; both runs recorded exactly the arguments of section 1; d2c's init checkpoint is s8c's `best.json` checkpoint with its SHA-256; T-c is its run's `best.json` checkpoint; v2 is the pinned checkpoint.
 3. **Instrument sanity:** `real` over `blank` on v1 has a 95% bootstrap lower bound above 0.
-4. **Counts and values:** exactly 240 sentences; at least 500 word clips; every NLL finite; every trained channel has a finite error for both arms, with d2's above 0.
+4. **Counts and values:** exactly 240 sentences; exactly 411 ASLLVD and 141 RIT word clips (at least 500 in all); every per-clip field of equal length; every NLL finite; every trained channel has a finite error for both arms, with d2's above 0; any malformed field voids the read.
 5. **Code:** the verdict is computed only by the code that made the read (equal code digests, which include this file and the job).
 
 ## 4. The rule
@@ -59,11 +59,11 @@ Per clip i, the likelihood margin of a form is NLL(blank)ᵢ − NLL(form)ᵢ. T
 | P | **Likelihood (primary)** | mean of dᵢ over the 240 clips; 95% intervals by the percentile bootstrap over clips (10,000 resamples, seed 0) and by Student's t (239 df) | **both** lower bounds **> −0.024 nats** |
 | G1 | BLEU guard | corpus BLEU(rt_clean) − BLEU(rt_d2) (`s0_metrics` BLEU; paired bootstrap interval reported) | point estimate **≥ −0.50** |
 | G2 | Words guard | v2 top-5 (rt_clean) − top-5 (rt_d2), on ASLLVD's 411 words **and** on all 552 | both point estimates **≥ −0.05** |
-| G3 | Channel guard, How2Sign | error(T-c) / error(d2) for every trained channel on D20-free | every ratio **≤ 1.25** |
-| G4 | Channel guard, ASLLRP domain | error(T-c) / error(d2) for every channel on the 552 word clips | every ratio **≤ 1.25** |
+| G3 | Channel guard, How2Sign | error(T-c) / error(d2) for every trained channel on D20-free | every ratio **≤ 1.4** |
+| G4 | Channel guard, ASLLRP domain | error(T-c) / error(d2) for every channel on ASLLVD's 411 word clips (RIT's reported) | every ratio **≤ 1.4** |
 
 **Outcomes.**
-- **GO:** not void, and P, G1, G2 and G3 all pass.
+- **GO:** not void, and P, G1, G2, G3 and G4 all pass.
 - **STOP:** not void, and any condition fails. When every point estimate is ≥ 0 and G3 and G4 pass but a bound misses, the verdict also says `direction_only` (still STOP; never on a void read).
 - **VOID:** any condition of section 3.
 
@@ -71,7 +71,12 @@ Per clip i, the likelihood margin of a form is NLL(blank)ᵢ − NLL(form)ᵢ. T
 - −0.024 nats is the plan's gate T (clean-retrain plan section 5) and the release audit's margin: half of the selector's measured best-of-16 gain (+0.048). On D20-free, d2's round trip sits 0.110 nats below real (+0.193 against +0.304 over blank), so the margin allows T-c to lose at most about a fifth of the round trip's own cost.
 - −0.50 BLEU is the plan's and W5's BLEU margin. At 240 sentences BLEU's interval is about ±0.6, so it is a point-estimate guard against a clear loss, not a non-inferiority test.
 - −0.05 top-5 is the plan's recognisability margin. It applies to ASLLVD alone as well as pooled, because T-c trained on RIT and d2 did not: RIT gains must not hide an ASLLVD loss (review finding 5).
-- **1.25 replaces the plan's gate T(b)**, declared here as a change. The plan asked for an ASLLRP-domain blink ratio within [0.8, 1.25], after a How2Sign-only tokenizer encoded ASLLRP blinks 1.91× worse than How2Sign's (the domain check of round 3, whose limit was 1.5 on a tokenizer's own corpus-to-corpus ratio). Here the question is T-c against d2 on the same clips, so each channel's error ratio T-c / d2 must be ≤ 1.25, on How2Sign (G3) and on the ASLLRP domain (G4), for every channel, not only blink. The plan's lower limit 0.8 is dropped: a smaller reconstruction error is not a failure. No instrument reads the face, blink, gaze or head, so G3 and G4 are their only checks. The errors are deterministic for a given checkpoint, so these guards have no sampling noise; T-c's own corpus-to-corpus ratios are reported beside d2's.
+- **G3 and G4 replace the plan's gate T(b)**, declared here as a change. The plan asked for an ASLLRP-domain blink ratio within [0.8, 1.25], after a How2Sign-only tokenizer encoded ASLLRP blinks 1.91× worse than How2Sign's (round 3's domain check, whose 1.5 limit was on one tokenizer's corpus-to-corpus ratio). Here the question is T-c against d2 on the same clips, for every channel, on How2Sign (G3) and on ASLLVD (G4; RIT is left out of the guard because T-c trained on RIT and d2 did not, so RIT gains must not hide an ASLLVD loss). The plan's lower limit 0.8 is dropped: a smaller error is not a failure.
+- **Why 1.4 (calibrated before declaring, from stored reports only).** The round-3c/3d domain-check reports hold per-channel How2Sign-val and ASLLVD errors (300 clips each) of sibling tokenizers. Ratios between them, over all 10 channels and both domains:
+  - equivalent recipes (d4/d3, the same recipe plus a rarely active spike guard; d2/d1, one sampling weight apart; s8v9/s8v8): 0.87–1.11;
+  - a different but accepted recipe (d3, from scratch, against d2, warm-started; both passed round 3d): 0.77–1.25;
+  - clearly degraded or changed configurations: c1024 (4 stages) against s8, blink 1.99, face 1.73, head translation 2.25 (ASLLVD 1.59–1.84); d2 against s8 (the added head-velocity loss), head rotation 1.88 and 2.50.
+  So 1.25 would sit at the edge of ordinary run-to-run and recipe variation, and 1.4 lies between the largest accepted-peer ratio (1.25) and the smallest clear degradation (about 1.6). The errors are means over fixed clips, so a re-read of the same checkpoint reproduces them; what moves them is training (data, seed), which is what this calibration spans. No instrument reads the face, blink, gaze or head, so G3 and G4 are their only checks. T-c's own corpus-to-corpus ratios are reported beside d2's.
 
 **Report only (never decides):** per-signer-group means of dᵢ; chrF; top-1; words by corpus; code usage and perplexity per part and stage; wrist speed and spread; hand statistics against real; margins of every form over blank.
 
@@ -92,7 +97,7 @@ P(P passes) by the true mean difference:
 - G1 passes 89–98% at a true BLEU difference of 0, about 50% at −0.50 and 1–8% at −1.00 (BLEU SD 0.23–0.38).
 - G2 (552 words, 10–30% discordant pairs) passes 98–100% at 0, about 49% at −0.05 and ≤ 1.2% at −0.10.
 - At the margin the false-GO rate of P is up to 3.5% in these simulations, above the nominal 2.5% of a one-sided 95% bound; the rule keeps the margin as declared and states this.
-- Jointly, with every true difference 0 and the dᵢ SD near 0.1, P(GO) ≈ 0.85–0.9. This is worked out by hand from the rows above (P × G1 × G2, taken as independent); G3 and G4 are deterministic and not in it.
+- Jointly, with every true difference 0 and the dᵢ SD near 0.1, P(GO) ≈ 0.85–0.9 from P, G1 and G2 (worked out by hand, taken as independent). G3 and G4 are not simulated: by the calibration in section 4, an equivalent-recipe tokenizer stays within 1.11 and an accepted different one within 1.25, so they would lower this only for a tokenizer that is clearly worse on some channel.
 - Every analogue shares d2's encoder, so none measures the spread of a fully retrained tokenizer; the widest row is the nearest guide to a very different one.
 
 ## 6. Biases, declared
@@ -108,8 +113,8 @@ P(P passes) by the true mean difference:
 ## 7. Procedure and bounds
 
 1. The smoke job (`S1_SMOKE=1`: 200 + 200 steps into fresh timestamped runs, a 16-clip c02-train read and a smoke verdict) must finish on the declaring commit's code before the real job starts. A smoke read is never a verdict.
-2. The real job runs once from a bundle frozen at the declaring commit (`BUNDLE=`, never `POD=`): s8c, then d2c, then the read and the verdict, all write-once under `acquisition/2026-10-17-v1/derived/clean-retrain-s1/check/`. Each finished training stage writes `stage-A.json` / `stage-B.json` (its best key and SHA-256, write-once), and the job never re-enters a finished stage.
-3. **Cost and time bound:** one L40S (secure, $1.09/h). Expected ≈ 6 pod-hours (≈ $6.5; s8's 39k steps took 4.65 h, d2's 15k steps 0.78 h). Timeouts: stage A 7 h, stage B 4 h, read 90 min, verdict 20 min, so at most ≈ 13 h (≈ $14). **A timeout is final:** the job ends with no verdict and the stage is reported as failed; it is not rerun.
+2. The real job runs once from a bundle frozen at the declaring commit (`BUNDLE=`, never `POD=`): s8c, then d2c, then the read and the verdict, all write-once under `acquisition/2026-10-17-v1/derived/clean-retrain-s1/check/`. Each finished training stage writes `stage-A.json` / `stage-B.json` (its best key and SHA-256, write-once, retried); a stage whose run finished (its uploaded log ends in an early stop or its last step) but lost its marker is marked from its `best.json`, never resumed; and the job never re-enters a finished stage. Each read attempt writes to its own local folder. Nothing inside the code digest (this file, the job, `scripts/*.py`, `signtranslator/`) may change between the declaring commit and the real job's bundle; a later verdict rerun needs that checkout.
+3. **Cost and time bound:** one L40S (secure, $1.09/h). Expected ≈ 6 pod-hours (≈ $6.5; s8's 39k steps took 4.65 h, d2's 15k steps 0.78 h). Timeouts: stage A 7 h, stage B 4 h, read 90 min, verdict 20 min, so at most ≈ 13 h (≈ $14). **A timeout is final:** the job writes `timeout-<stage>-<run>.json`, ends with no verdict, and any relaunch refuses to start while such a marker exists; the stage is reported as failed.
 4. **No second chance for T-c:** T-c is not retrained, re-selected or re-read to pass. Limits never change after the read.
 5. **A crash during the read** (not a timeout) reruns the read only, on the checkpoint recorded in `stage-B.json`. A VOID read may be repeated once, on the same checkpoint, only after its cause is found and fixed in code that is reviewed; the fix and its cause are recorded.
 6. **A pod loss or crash during training** (not a timeout) may be rerun from the same bundle. The trainer resumes from its newest checkpoint with a fresh early-stopping count, so a resumed stage can stop later than an uninterrupted one would have; the rerun and this are recorded.
@@ -124,7 +129,7 @@ P(P passes) by the true mean difference:
 
 1. **Blocking: the read called `tok_v1.load_reader`, which does not exist** (it is `tok_probes.load_reader`). Fixed; a test now checks that every `L.`, `P.` and `T1.` name the read uses exists.
 2. **Blocking: a rerun could move T-c.** A rerun re-entered finished stages, and a resumed early-stopped run trains on. Fixed with write-once stage markers (section 7.2) and the rerun rules of 7.3, 7.5 and 7.6.
-3. **Blocking: G3 was mis-justified and dropped the plan's gate T(b).** Replaced by G3 and G4 at 1.25 on both domains (section 4).
+3. **Blocking: G3 was mis-justified and dropped the plan's gate T(b).** Replaced by G3 and G4 on both domains (section 4; the limit was later set to 1.4 by calibration, second review B3).
 4. **Blocking: v1's contamination of 133 of the 240 was not disclosed.** Disclosed in section 6, with the contamination split reported.
 5. **Blocking: RIT gains could hide an ASLLVD loss in G2.** G2 now applies to ASLLVD alone as well as pooled.
 6. Gaze trained: disclosed (section 1).
@@ -136,4 +141,11 @@ P(P passes) by the true mean difference:
 12. Smoke runs get fresh timestamped names.
 13. The trainer guard also refuses non-How2Sign records outside `train`.
 14. The power section states how the joint P(GO) is worked out, and the false-GO rate up to 3.5%.
+
+**Second review (2027-01-01 11:25 UTC, of 5d21df4): GO WITH FIXES; every finding applied.**
+- **B1** the GO line now names G4.
+- **B2** G4 reads ASLLVD's word clips only; RIT's channel ratios are reported.
+- **B3** the channel limit is calibrated on stored sibling tokenizers (section 4) and set to 1.4 instead of 1.25; the "no sampling noise" sentence is corrected; the power section says how G3 and G4 relate to P(GO).
+- **N1** markers are retried, and a finished run without its marker is marked, not resumed. **N2** timeouts leave a marker that blocks any relaunch. **N3** keys read from markers must be non-empty. **N4** each read attempt has its own folder. **N5** malformed reads, wrong per-corpus word counts and length mismatches are void. **N6** the smoke job on the declaring commit remains the end-to-end test of the read, and it must pass before the real job starts.
+- Section 7.2 now says nothing in the code digest may change between the declaring commit and the real bundle.
 
