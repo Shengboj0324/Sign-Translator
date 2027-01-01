@@ -315,3 +315,83 @@ Both arms were re-rendered from scratch under the new render keys. R2
   would not adopt.
 - Power (corrected null, round 3 rows): adopt 0% under the observed effect and 0% under the null. T1's power at a
   true gain of 0 is bracketed at 13–89% by the two null constructions (see the rule §5).
+
+## Demo (final code; 14:49–15:00)
+
+- The ten public demo sentences (docs/RC0_DEMO.md v1-01..v1-10). Each is composed once by RC0
+  (`rc_translate --config rc0 --require-switch --no-render`), and the same state is rendered on RC0's avatar
+  (`--from-state`) and on v3 (demo quality: EEVEE, 128 samples, 1,080 px), side by side.
+- R2 `renders/avatar-v3-2027-01-01/demo/` (270 files, 690 MB, INDEX.json, re-read on write). Each `<id>/` holds:
+  - `rc0/` (RC0 video, state, record, render folder);
+  - `v3-demo/` (v3 video, bundle, verification, logs);
+  - `side_by_side-demo.mp4` and `.png`;
+  - `timing.json`.
+- **Render time per clip:**
+  - RC0 avatar: 22–31 s.
+  - v3 demo quality: 41–77 s for 51–104 frames. Blender takes 0.64–0.67 s per frame; the rest is about 8 s of
+    Python (retarget, collision, skinning) and the frame-0 re-render check.
+  - v3 bulk (768 px, 32 samples): 25 s for 73 frames, 0.23 s per Blender frame.
+- **On all ten, v3 passes:** RC0's acceptance thresholds, the mirror probe, lateral and structural handedness, and
+  all 42 hand landmarks in frame on every frame.
+- The development render set is also archived: R2 `renders/avatar-v3-2027-01-01/dev-render-transfer-r3/` (680
+  files, 207 MB). Local copies were deleted after the verified uploads.
+
+## Summary for the coordinator (15:00)
+
+**What exists** (branch `avatar-v3`; all opt-in; RC0's renderer and avatar digest `5ea19db3…` untouched, tested):
+
+- **Rig and retarget:**
+  - the Civilian_F body with B156's 194-bone hands grafted at the sleeve;
+  - skinning equal to Blender's own deformation to 0.001 mm;
+  - the production retarget method, with B152's 0.33/0.67 twist split, half-joint, web and `wrist_inner` helpers,
+    and a forearm roll limited to B152's range;
+  - B152 wrist correctives, B148_Oppose, the identity preset and the relaxed lids;
+  - an opt-in 56-AU face with gaze eyes.
+- **B156 finger pivots re-seated to the skin's bends** (`finger_pivots="skin"`, the default).
+- **Rendering:** the render scene is built from the package, with textures relinked, a plain dark matte top, the grey
+  bob, a neutral backdrop and soft three-point light. The interpreter frame holds rest and the whole demo signing
+  envelope.
+- **Checks:** the renderer records acceptance, mirror, collision, shake and articulation, hands-in-frame and
+  determinism. The MakeHuman-named check view runs the existing checks on v3.
+- **Development tooling:** the render-transfer harness, the per-joint diagnosis, the flat-hand MediaPipe check, the
+  power simulation and the declared-rule draft.
+
+**Numbers (DEVELOPMENT persons only; 40 clips, 16 persons, 508 crops; three rounds on the same persons):**
+
+| Measure | Result |
+|---|---|
+| Letter reading, round 3 (final code) | today 0.827; v3 0.780; v3 − today −0.047 [−0.096, −0.016] |
+| Render − oracle gap | v3 −0.041, equal to today's −0.039 (round 1 with the package pivots: +0.185 and 0.594) |
+| Hands in frame, RC0 v6 demo states | RC0 253/696 frames outside (9/10 clips); v3 0 (in-sample; hanging-arms test independent) |
+| Selfie framing | v3 face width 0.247, nose 0.757/0.431, presence 0.994 (target 0.242, 0.78/0.427) |
+
+**What failed or is open:**
+- **v3 reads 5 points worse than today on development persons.** The remaining loss is at the rig level: the thumb
+  (S→A, T→A, O), D→L/G, and v3's longer thumb, index and pinky.
+- The opt-in d1 hand fit improves the rig oracle (0.825) but not the render (0.740).
+- The knuckle re-seat candidate was not adopted (flat-hand check mixed).
+- The forearm roll defect (cumulative unwrap) was found by the second review and fixed before round 3.
+- **Process slips, disclosed:** two edits to files a running job was using (no measurement affected; one demo
+  render refused by design and redone), and guessed log times corrected early.
+
+**Declared read:** the rule draft (`reports/avatar_v3_declared_test_draft.md`) is **not declared and should not be
+run for the current v3**. The development forecast fails T1 and T2 (adopt 0%; false adoption 0%). It needs:
+- oracle-tip parity between the arms;
+- a fresh pre-registered prerequisite draw;
+- an independent review;
+- the only unread population, FSboard val/test (30 persons, 9.22 GB), whose fetch needs a committed owner approval.
+
+**For the owner and for signers to judge:**
+- the look (the older Civilian_F, the jacket silhouette, skin, the grey hair and brown-free roots, lighting);
+- whether the smaller figure in the full-signing-space frame is acceptable (0.70× RC0's pixels per unit at
+  768 px, about RC0's scale at 1,080 px);
+- v3's hands against RC0's in the side-by-sides (handshape clarity, the wrist and sleeve, fingers now bending at
+  their visible joints);
+- the opt-in face (the AU brows and mouth; the generated gaze sometimes rolls the eyes);
+- whether to invest next in a movable thumb base and proportion work. That is where the remaining letter loss sits.
+
+**Pre-release lawyer item:** the package's skeleton and body shells derive from Epic's UE5 mannequin (Unreal
+Engine EULA). The owner approved use; release needs review.
+
+**Licences of downloads:** none. No HDRI or other external asset was downloaded; lighting is procedural area
+lights.

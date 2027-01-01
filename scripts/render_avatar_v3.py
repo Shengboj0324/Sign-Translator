@@ -6,7 +6,8 @@
 
 The pipeline is ``render_avatar.py``'s, with the v3 rig (docs/research/avatar_v3_design.md):
 1. gaps filled and every channel filtered with the production filter (``motion_filter.FILTER_V1``);
-2. retargeted by ``signtranslator.avatar_v3.retarget`` (bone directions copied exactly; B152 twist split; helpers);
+2. retargeted by ``signtranslator.avatar_v3.retarget`` (bone directions copied exactly; B152 twist split; helpers) on
+   the v3 rig with its finger pivots re-seated where the skin weights bend (``--finger-pivots skin``, the default);
 3. hands covered by the drawn body moved out along the camera axis by the production correction
    (``collision.apply_correction``), run on the MakeHuman-named view of the v3 rig; then the helpers and the
    shape correctives are recomputed from the corrected arm;
@@ -436,6 +437,9 @@ def _render(args) -> int:
             "Helper and corrective drivers follow the package where it specifies them; wrist flexion helpers and the "
             "Act_ pose correctives are left at rest.",
             "The body's forearm twist pivots use B156's positions (up to 6 mm from the body's own).",
+            "Finger pivots: with --finger-pivots skin (the default) B156's PIP, DIP, thumb MCP and IP pivots are moved "
+            "0.8-1.6 cm proximally to where B156's own skin weights bend (rig.skin_pivots); the mesh and weights are the "
+            "package's. The forearm roll is limited to B152's -80..+87 deg per frame.",
             "EEVEE render; not a qualified avatar appearance or a signing-fidelity result.",
         ], accepted_provenance=False)
     (args.out_dir / "verification.json").write_text(json.dumps(record, indent=2, default=float) + "\n")
