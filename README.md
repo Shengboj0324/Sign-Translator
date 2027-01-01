@@ -4,7 +4,7 @@ Research toward turning English text into American Sign Language (ASL) motion on
 
 > **Status on 2026-11-01: research in progress, not a working translator.** No Deaf reader has judged the output yet. The first milestone (M1) was **not met** on fresh sentences. Licensing and legal terms will be revised properly once the model is finished; see [section 13](#13-legal-status).
 
-This README is a procedural account of the project: what was built, how it was tested, what worked, what failed, and what we got wrong. Measured numbers come from recorded runs; odds and arithmetic are marked as such. The day-by-day record, with rules written before the read and what was already known stated beside them, is [`docs/NEXT_PHASE_PLAN.md`](docs/NEXT_PHASE_PLAN.md) (6,200+ lines).
+This README is a procedural account of the project: what was built, how it was tested, what worked, what failed, and what we got wrong. Measured numbers come from recorded runs; odds and arithmetic are marked as such. The day-by-day record, with rules written before the read and what was already known stated beside them, is [`docs/NEXT_PHASE_PLAN.md`](docs/NEXT_PHASE_PLAN.md) (7,200+ lines).
 
 **Contents:**
 [1. Summary](#1-summary) ·
@@ -93,7 +93,7 @@ Left: our best-scoring composition form so far (added words, predicted timing, r
 | Timing and joining | A text-only model predicts length; word cores are crossfaded over 0.15 s | Runs about 1.2× long, and wrists run too fast |
 | Motion state | 11 channels at 24 fps with validity marks | Stable |
 | Avatar | MakeHuman rig rendered headless in Blender | Preview quality: bald, flat, with hands passing through the body and some shake |
-| Evaluation | Back-translator, recogniser, motion statistics, Deaf raters | Only one accepted sentence instrument; rater tooling built, raters not started |
+| Evaluation | Back-translator, recogniser, motion statistics, Deaf raters | Only one accepted sentence instrument; rater tooling built; one pilot rater has the pilot, no rater results yet |
 | Serving | `signtranslator/serving/` | No measured service level |
 
 ---
@@ -159,7 +159,7 @@ Variants tested on D20 include added common words, left-arm holds, tempo changes
 | Back-translator v2 | Reads 3D states directly, trained on 151,481 clips | **Not accepted**: real 1.871, gap to its best control +0.019 [−0.259, +0.221]. Claims that needed its agreement can't be made until a new instrument passes |
 | Recogniser v3d | Word recogniser trained with decoded-copy augmentation | Picks the best samples, so its own reads of the chosen words are circular, and it never grades them |
 | Recogniser v2 | Word-spotting guard, not fully independent of v3d (shared training data) | Scores can't be compared across word sources |
-| Deaf raters | Comprehension, negation, naturalness | Protocol and tooling built, tested on synthetic data; raters not recruited |
+| Deaf raters | Comprehension, negation, naturalness | Protocol and tooling built. The pilot (240 clips) was rendered on 2026-12-03 and one pilot rater (R01) has had it since; no answers have come back, so there is no rater result. Seven more pilot raters, nine main raters and a Deaf checker are still to find |
 
 ### 4.6 Tried and rejected
 
@@ -349,7 +349,7 @@ Dates are 2026, UTC. Numbers are BLEU unless stated. "Lexicon" is the share of g
 - **Generated motion read above controls on fresh sentences, narrowly:** +0.347 [+0.011, +0.692] over blank on C20, on one instrument and one word draw, with no human reader.
 - **A tokenizer that, on two-camera input without neutral fill, kept 86.9% of the BLEU gap and 64.5% of the likelihood gap, on one D20 read.**
 - **Controls and declared rules that caught our own mistakes:** several tempting results were dropped by them. The measurement itself rests on one imperfect instrument.
-- **A rater study designed and built:** protocol, two-stage sheets, blinding, scoring and simulations, tested on synthetic data only. It still needs a re-check, a real data export, hosting, a Deaf checker and raters.
+- **A rater study designed and built:** protocol, two-stage sheets, blinding, scoring and simulations, first tested on synthetic data. The pilot (240 clips) was rendered on 2026-12-03 and shared with one pilot rater (R01), who has returned no answers yet. The study still needs seven more pilot raters, nine main raters and a Deaf checker.
 - **An unresolved single-camera finding:** real signing reads far lower through that path. It may mean lost detail or an instrument fitted to two-camera motion, and these lead to different work.
 
 ---
@@ -371,7 +371,7 @@ Dates are 2026, UTC. Numbers are BLEU unless stated. "Lexicon" is the share of g
 | Early stop too soon | A noisy monitor stopped an instrument's training at 14,000 of 60,000 steps | Patience raised, disclosed. It later failed on the merits |
 | Pod operations | Idle pods with healthy-looking logs; a self-killing `pkill` left two trainers on one GPU; 6 pods launched against a limit of 5 | Judge by measured use; kill by PID; lock and reservation for slots |
 | Word-draw noise | The same method moved 0.59 between random draws | Multi-draw runs; lead with likelihood |
-| No external readers yet | Raters depend on recruitment, pay, ethics review and a Deaf checker | Tooling is built; it is not yet run on real data |
+| No external readers yet | Raters depend on recruitment, pay, ethics review and a Deaf checker | Tooling is built and the pilot is with one rater (R01) since 2026-12-03; no answers back yet |
 
 ---
 
@@ -424,7 +424,7 @@ Some changes loosened a rule after we saw numbers. Each is disclosed in the plan
 - **Model weights:** not released.
 - **Datasets:** held privately, and not redistributed. Several are research-only or carry specific conditions. Some terms limit how a dataset may be used or discussed, so this README reports no results specific to those corpora. The plan and reports in this repository do discuss them; that is under review.
 - **Clips in this README:** rendered 3D avatar motion for demonstration only, with no video of any real person. The "real" motion and the English sentences come from How2Sign (Duarte et al., CVPR 2021, https://how2sign.github.io/, CC BY-NC 4.0); we recovered and re-rendered the motion. The GIFs in `docs/figures/demo/` are CC BY-NC 4.0, not Apache-2.0.
-- **Known open items:** consent scope for a recogniser trained on recognition-only data but used to pick words; dataset attribution wording; the terms of each source.
+- **Known open items:** consent scope for a recogniser trained on recognition-only data but used to pick words; dataset attribution wording (ASLLRP's was approved on 2026-12-29; the others are open); the terms of each source.
 
 ---
 
@@ -433,11 +433,11 @@ Some changes loosened a rule after we saw numbers. Each is disclosed in the plan
 | Item | Value |
 |---|---|
 | Duration | July 16, 2026 to now; real-data work since mid-October |
-| Commits | About 960 |
-| Python | 1,021 files, about 210,000 lines (package 70,267, tests 77,360, scripts 56,683) |
-| Tests | About 5,800 test cases |
-| Compute | $1,224 over 360 cloud GPU and CPU pods since Oct 20, not counting storage |
-| Plan | 6,200+ lines, chronological |
+| Commits | About 1,400 (1,399 at commit `c8b3caa`, 2027-01-01) |
+| Python | 1,329 files, about 340,000 lines (package 83,647, tests 126,524, scripts 124,051), at `c8b3caa` |
+| Tests | About 10,900 test cases (10,919 collected at `c8b3caa`) |
+| Compute | $1,224 over 360 cloud GPU and CPU pods from Oct 20, not counting storage: the figure as of 2026-11-01, not updated since |
+| Plan | 7,200+ lines, chronological |
 
 ```text
 signtranslator/   package: generation/, eval/, pose/, data/, serving/ and more

@@ -151,7 +151,9 @@ python scripts/rc_translate.py verify --count 260                        # rebui
   form and the meaning guard (with a labelled, unevaluated face-and-head illustration), and the same ten rendered with
   RC0, paired with the official renders, are in [`docs/RC0_DEMO.md`](RC0_DEMO.md), with a re-render of the same ten
   (plus "tree" and "Here's another one.", a How2Sign training caption used only to illustrate length) after the timing
-  floor and cap, and the same ten again with the modality mapping (demo v4). On those ten, the meaning guard now marks 2
+  floor and cap, the same ten again with the modality mapping (demo v4), and the same ten with RC0 as it now ships,
+  candidate v6 (demo v6, 2027-01-01: the same words, lengths and version-1 guard verdicts as demo v4; only the left arm and fingers
+  move differently, held near each sign at its edges). On those ten, the meaning guard now marks 2
   of RC0's outputs incomplete and 1 uncertain (4 and 1 with its version 2), against 4 (6) before the mapping and 6 for the
   official form: "She can't come to the party tonight." is signed SHE CANNOT COME PARTY TONIGHT and is complete, and "We
   will have to wait for an hour." is signed WE FUTURE MUST WAIT FOR HOUR, uncertain because no signer has confirmed the

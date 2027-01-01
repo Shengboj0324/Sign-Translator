@@ -262,7 +262,7 @@ section 5). The corpora, their use here, and their terms:
 |---|---|---|---|
 | How2Sign | Generator, tokenizer, the duration model, sentence evaluation | CC BY-NC 4.0 (README section 13) | Non-commercial |
 | YouTube-ASL | Generator, tokenizer | ID list and annotations CC BY 4.0; the videos stay under YouTube's Terms of Service | Videos and features are not redistributed |
-| ASLLRP DAI 2: ASLLVD, RIT, continuous signing | Generator, the stage-2 timing model, word cores | ASLLRP Sign Bank Data Terms of Use. Permission granted on 2026-10-23 for an earlier release (the planner build in [`releases/research-v2b-planner-v2.MODEL_CARD.md`](../releases/research-v2b-planner-v2.MODEL_CARD.md)): non-commercial release of weights trained in part on ASLLRP/DAI 2, on condition that ASLLRP reviews the attribution wording first. Whether it covers this generator has not been asked | Research and non-commercial |
+| ASLLRP DAI 2: ASLLVD, RIT, continuous signing | Generator, the stage-2 timing model, word cores | ASLLRP Sign Bank Data Terms of Use. Permission granted on 2026-10-23 for an earlier release (the planner build in [`releases/research-v2b-planner-v2.MODEL_CARD.md`](../releases/research-v2b-planner-v2.MODEL_CARD.md)): non-commercial release of weights trained in part on ASLLRP/DAI 2, on condition that ASLLRP reviews the attribution wording first. On 2026-12-29 Carol Neidle (ASLLRP) replied that the clean-retrain plan "looks basically OK" and approved the attribution wording; the project reads this as the October permission also covering the planned clean retrain, in which ASLLRP is a much larger share (the motion generator and its vocabulary included) (section 9; plan, "ASLLRP permission confirmed for the clean build (2026-12-29)"). Data, video and annotations are never redistributed | Research and non-commercial |
 | WLASL | Generator, recogniser | Research terms | Research only |
 | One further lexical corpus | Generator, recogniser | Not named here pending approval under its terms (README section 5) | Research only |
 | ASL Citizen | **Recogniser v3d only**, which chooses each word's best of 16 | Microsoft Research Licence Terms: non-commercial research only, no distribution of the data or modifications, use consistent with the consent (plan, source table near its start) | Research only. Using a model trained on it to choose generated words is on the consent list for review once the model is finished (plan, "Consent finding", 2026-10-31 22:36 UTC, superseded the same night by the owner's decision) |
@@ -276,7 +276,11 @@ is Apache-2.0.
 limited to How2Sign and ASLLRP data cannot ship the official path. Tokenizer d2 holds YouTube-ASL for 151.2 of its 190.3
 training hours. Generator W14b and its text encoder hold YouTube-ASL for 151.2 of 202.7 hours, plus Sem-Lex and WLASL.
 Recogniser v3d, which picks each word's best of 16 and gates V's admitted words, was trained mostly on ASL Citizen,
-Sem-Lex and WLASL. A clean retrain is estimated at 90–130 L40S hours ($80–140), with a large, unmeasured quality risk.
+Sem-Lex and WLASL. The licence audit estimated a clean retrain at 90–130 L40S hours ($80–140), covering training and one
+selector read. The clean-retrain plan (`reports/research/clean_retrain_plan.md`, 2026-12-29, section 6) adds a
+release-decision read on a fresh set and puts the recommended path at about 346 L40S hours, about $380 (range $330–420);
+its minimum path is about 125–155 hours ($135–170). The quality risk is large and unmeasured; the plan's first stop/go
+check, the clean tokenizer (stage C1), costs about $8.
 Weight release is deferred to the owner's consent decision. RC0 is a research release of code, documentation,
 evaluation and avatar demos. Video of real people stays in private storage and is never redistributed. The demo videos show only the
 rendered avatar. Their English sentences come from How2Sign (CC BY-NC 4.0), or were written for the demo.
@@ -666,7 +670,8 @@ understand it.**
   question marking and a sentence whose city name was dropped. Before the modality mapping (RC0 of 2026-12-25) they
   marked 4 and 6 incomplete: "She can't come to the party tonight." is now complete (SHE CANNOT COME …) and "We will
   have to wait for an hour." uncertain (WE FUTURE MUST WAIT …: mapped signs no signer has confirmed)
-  ([`RC0_DEMO.md`](RC0_DEMO.md), demo v4). These are verdicts on ten sentences, not a measurement. Version 2 is opt-in
+  ([`RC0_DEMO.md`](RC0_DEMO.md), demo v4; RC0 v6's renders, demo v6, have the same words and version-1 verdicts). These are
+  verdicts on ten sentences, not a measurement. Version 2 is opt-in
   until it is reviewed.
 - **English order.** A signer may not follow word-for-word English, and nobody has checked.
 - **Too fast, with abrupt joins.** Wrists move about twice real speed, and the 4-frame crossfades between words can look
@@ -893,3 +898,5 @@ Coming changes plug in by configuration, once a declared read adopts them:
 The project record is [`NEXT_PHASE_PLAN.md`](NEXT_PHASE_PLAN.md). Cite How2Sign (Duarte et al., CVPR 2021), ASLLRP
 (Neidle, Opoku and Metaxas 2022, arXiv:2201.07899; DAI 2 and Sign Bank) and YouTube-ASL (Uthus, Tanzer and Georg 2023,
 arXiv:2306.15162), as the README's legal section and the earlier model card in `releases/` set out.
+
+**ASLLRP attribution.** This model was trained in part on data from the American Sign Language Linguistic Research Project (ASLLRP), Boston University, obtained through the Data Access Interface (DAI 2, https://dai.cs.rutgers.edu/dai/s/dai) and the ASLLRP ASL Sign Bank (https://dai.cs.rutgers.edu/dai/s/signbank), under the ASLLRP Sign Bank Data Terms of Use. We thank Carol Neidle, Dimitris Metaxas and the ASLLRP team. No data, video or annotation is redistributed. Please cite C. Neidle, A. Opoku and D. Metaxas (2022), arXiv:2201.07899; C. Neidle, A. Thangali and S. Sclaroff (2012), Challenges in Development of the American Sign Language Lexicon Video Dataset (ASLLVD) Corpus, LREC 2012 workshop, https://www.sign-lang.uni-hamburg.de/lrec/pub/12011.html; and each DAI dataset used (the ASLLRP continuous signing corpus and the RIT sentence collection) as its DAI page specifies. (Wording approved by ASLLRP on 2026-12-29; the same text is `ASLLRP_ATTRIBUTION` in `scripts/build_model_card.py`.)
