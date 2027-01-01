@@ -445,3 +445,65 @@ def test_rest_hands_hanging_straight_down_are_in_frame(rig, binding):
     out = rv.hands_in_frame(rig, parts, g, 768)
     assert out["all_42_landmarks_in_frame_every_frame"]
     assert out["left"]["frames_vertex_outside"] == 0 and out["right"]["frames_vertex_outside"] == 0
+
+
+@needs_exports
+def test_skin_pivots_move_joints_proximally_and_keep_the_mesh(rig):
+    """The skin-derived re-seat: rest mesh and weights unchanged; every re-seated joint moves proximally along its own
+    segment (never past the previous joint), by 0.5-2 cm; each half joint keeps sharing its joint's pivot; bones
+    that are not re-seated keep their heads."""
+    from signtranslator.avatar_v3.rig import RESEAT, build_rig
+    skin = build_rig(finger_pivots="skin")
+    assert torch_equal(skin.rest_vertices, rig.rest_vertices) and torch_equal(skin.weights, rig.weights)
+    a, b = rig.rest_globals.numpy(), skin.rest_globals.numpy()
+    idx = rig.index()
+    moved = set()
+    for s in "lr":
+        for (finger, bone), k in RESEAT.items():
+            i = idx[f"{bone}_{s}"]
+            prev = idx[f"{finger}_0{k - 1}_{s}"]
+            seg = a[i, :3, 3] - a[prev, :3, 3]
+            step = b[i, :3, 3] - a[i, :3, 3]
+            assert .05 < np.linalg.norm(step) < .2, (bone, s, np.linalg.norm(step))          # 0.5-2 cm
+            assert np.linalg.norm(np.cross(step, seg)) < 1e-6 * np.linalg.norm(seg) and step @ seg < 0   # along, back
+            assert np.linalg.norm(b[i, :3, 3] - b[prev, :3, 3]) > .1 and (b[i, :3, 3] - a[prev, :3, 3]) @ seg > 0  # past the previous joint
+            half = f"{bone}_half_{s}"
+            if half in idx:
+                assert np.allclose(b[idx[half], :3, 3], b[i, :3, 3]), half
+                moved.add(idx[half])
+            moved.add(i)
+    others = [j for j in range(len(rig.bone_names)) if j not in moved]
+    assert np.allclose(a[others, :3, 3], b[others, :3, 3], atol=1e-12)
+    assert skin.record["finger_pivots"] == "skin" and rig.record["finger_pivots"] == "package"
+
+
+def torch_equal(x, y) -> bool:
+    import torch
+    return bool(torch.equal(x, y))
+
+
+@needs_exports
+def test_skin_pivot_is_the_half_share_crossing(rig):
+    """Recompute the rotation share (the moved bone's subtree, its half helper at 1/2, over the finger chain) of hand
+    vertices within 0.5 mm of the re-seated index PIP's plane: it is near 1/2 there, well below 1/2 at the package
+    pivot's distal side mirror... i.e. the crossing is where the skin bends, not where the package put the pivot."""
+    from signtranslator.avatar_v3.rig import build_rig
+    skin = build_rig(finger_pivots="skin")
+    idx = rig.index()
+    a, b = rig.parts["hands"]
+    V, W = rig.rest_vertices.numpy()[a:b], rig.weights.numpy()[a:b]
+    names = rig.bone_names
+    chain = [j for j, n in enumerate(names) if n.startswith("index_") and n.endswith("_r")]
+    side = [idx["index_02_r"], idx["index_03_r"]]
+    half = idx["index_02_half_r"]
+    p_new = skin.rest_globals.numpy()[idx["index_02_r"], :3, 3]
+    p_old = rig.rest_globals.numpy()[idx["index_02_r"], :3, 3]
+    axis = p_old - rig.rest_globals.numpy()[idx["index_01_r"], :3, 3]
+    axis /= np.linalg.norm(axis)
+
+    def share_at(p):
+        t = (V - p) @ axis
+        near = (np.abs(t) < .02) & (np.linalg.norm((V - p) - np.outer(t, axis), axis=1) < .25) & (W[:, chain].sum(1) > .5)
+        return float(((W[near][:, side].sum(1) + .5 * W[near, half]) / W[near][:, chain].sum(1)).mean())
+    assert abs(share_at(p_new) - .5) < .12, share_at(p_new)
+    assert share_at(p_old) > .8, share_at(p_old)          # at the package pivot the skin has already bent
