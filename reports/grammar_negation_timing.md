@@ -9,7 +9,7 @@ Times are UTC.
 | Lever | Status |
 |---|---|
 | 1. **WF3**, wh-final for *where*, *when*, *why* | **Failed at development** (section 6): benefit shown on ASLLRP train/val, but its no-harm wrist guard fails there; withdrawn before declaration |
-| 2a. **N1**, the negation headshake | Rule `reports/grammar_read_rule.md`; reviewed once, fixes under re-review; read on ASLLRP test (placement) and dm70 dev (no harm), Mac only |
+| 2a. **N1**, the negation headshake | **Not adopted** (corpus phase of the declared read, 2027-01-01): coverage passes, **support fails** (Wilson lower bound 0.658 < 0.70); the n1 and decide phases complete the verdict (section 5) |
 | 2b. **NE**, negation-sign lengthening (manual emphasis) | **Failed the local pre-test** (section 3); no read |
 | 3. **Timing** (CB clause-boundary pauses, NE, earlier final lengthening / hold / tempo) | **No lever passes the evidence bar** (section 4); no read |
 
@@ -135,7 +135,47 @@ The ASLLRP corpus (train and val) shows:
 - Review 1: 6 blocking findings (e98c90f), which led to WF3's withdrawal and N1-only phases.
 - Review 2: 5 blocking findings (c017196), fixed in the declaring commit.
 
-(Status: see section 0.)
+**Declared** 2027-01-01 12:37 UTC:
+- rule SHA-256 `6272b51c319a5080f77ffb060d88578389045754b5c86f03185c3f09c677c8e5`;
+- code digest `1f482283…`;
+- declaring commit `75738f9`;
+- the Mac phases ran from a clean export of that commit, and the n1 phase on a CPU pod from bundle `code-gr-75738f9.tgz`.
+
+**Dry run before declaring** (dm70 dev, the n1 phase's computation on a CPU pod from the frozen bundle of `c017196`; python 3.12.16,
+torch 2.13.0+cu130; `reports/grammar_read_dev_n1.json`):
+- 0 problems over 448 marked caption-draws. Every stored digest and recogniser reading was reproduced; v1's input, the manual
+  channels and the wrist readings were identical.
+- Spotting −0.0012 [−0.0060, 0.0035] on the 56 marked captions, −0.00007 over the whole set.
+- Largest yaw 6.03°.
+- The guard passes on dev.
+
+**Corpus phase, ASLLRP test (Ben, 339 utterances), read once** (part `round20/grammar-read/parts/corpus.json`, SHA-256
+`3d6286a2…`):
+
+| Measure | k / n | Share | Wilson 95% | Bar | |
+|---|---|---|---|---|---|
+| Coverage (triggered among marked) | 51 / 61 | 0.836 | [0.724, 0.908] | lower bound ≥ 0.70 | pass |
+| **Support** (signed negation among triggered) | **56 / 73** | **0.767** | **[0.658, 0.849]** | lower bound ≥ 0.70 | **FAIL** |
+| Marker precision (report only) | 51 / 73 | 0.699 | [0.586, 0.792] | | |
+| Triggered without any signed negation | 17 / 73 | | | | |
+| Triggered among unnegated utterances | 17 / 270 | | | | |
+
+**N1 is not adopted.**
+- 17 of the 73 utterances whose English the trigger reads as negated hold neither an annotated negative marker nor a manual negation
+  sign in Ben's signing. On train and val that share was 4% and 13%.
+- The test signer's translations negate where his signing does not more often than the development signers'. So an English-triggered
+  headshake would fall where the native signer showed no negation in about a quarter of cases.
+- No individual test utterance was inspected; the figures are aggregates.
+- The power table gave 0.70 at val's accuracy and rates and 0.37–0.40 at 0.85. The observed support (0.77) lies between, so this is
+  a fail at the declared bar, not a near-certain effect.
+- The n1 phase (dm70 dev, no harm) and `decide` still run, so that the verdict is stored and formal. They cannot change the
+  outcome.
+
+**Candidate v7b** (v6 + N1):
+- It was built and tested before the result: `rc_translate` switch, fallback to v6, the `--nmm` refusal, code pins and 20 tests; the
+  third review found no blocking issue.
+- It is **not on this branch**. It is kept on the side branch `grammar-negation-timing-v7b-unadopted` (`f75bfcc`) for any future
+  negation read. Its switch is off there (`GR_VERDICT_SHA256` None), and `rc0` is untouched.
 
 ## 6. WF3, wh-final for *where*, *when*, *why*: failed at development
 
