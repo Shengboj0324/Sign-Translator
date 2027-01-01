@@ -1,4 +1,4 @@
-# DEVELOPMENT instrument check used for reports/avatar_v3_flat_hand_mediapipe.json (arms edited per run: today, v3 package pivots, v3 skin pivots).
+# DEVELOPMENT instrument check (no person data): avatar_v3_flat_hand_check.py ARMS(today,v3p,v3,v3m) WORK_DIR -> WORK_DIR/result.json
 """Flat palm-forward hand, fingers up, on today and v3, selfie camera; MediaPipe vs rig pivots (dev diagnostic)."""
 import sys, json, numpy as np, shutil
 sys.path.insert(0,'.'); sys.path.insert(0,'scripts')
@@ -9,7 +9,7 @@ from avatar_v3_render_transfer import V3Avatar, cameras
 from signtranslator.avatar_render.retarget_check import state_from_points
 from signtranslator.avatar_render.motion_quality import forward_kinematics
 from signtranslator.data_engineering.video_landmarks import R_ELBOW, R_SHOULDER, R_WRIST
-W = Path("/private/tmp/claude-501/s/211360666117/scratchpad/v3/flat"); shutil.rmtree(W, ignore_errors=True); W.mkdir()
+W = Path(sys.argv[2]); shutil.rmtree(W, ignore_errors=True); W.mkdir(parents=True)
 def flat_state(rest_fn, rig, frames=20):
     world, visible, hands = rest_fn(rig)
     world = world.copy(); sh = world[0, R_SHOULDER]
@@ -27,7 +27,9 @@ def flat_state(rest_fn, rig, frames=20):
 cams = cameras(); res = {}
 from signtranslator.avatar_render.retarget import rest_landmarks as mh_rest
 from signtranslator.avatar_v3.retarget import rest_landmarks as v3_rest
-for arm, av, rest_fn in (("v3s", V3Avatar("off", "skin"), v3_rest),):
+import sys as _s
+ARMS = {"today": lambda: T.Avatar(), "v3p": lambda: V3Avatar("off", "package"), "v3": lambda: V3Avatar("off", "skin"), "v3m": lambda: V3Avatar("off", "skin_mcp")}
+for arm, av, rest_fn in [(a, ARMS[a](), mh_rest if a == "today" else v3_rest) for a in _s.argv[1].split(",")]:
     st = flat_state(rest_fn, av.rig)
     m, _ = av.motion(st)
     d = W / arm

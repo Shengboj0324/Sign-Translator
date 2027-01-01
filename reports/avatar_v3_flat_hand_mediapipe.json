@@ -1,5 +1,5 @@
 {
- "what": "DEVELOPMENT instrument check, no person's data: a synthetic flat palm-forward right hand (fingers up) rendered through each arm's selfie camera, extracted with the clean extractor (MediaPipe); per landmark the distance from MediaPipe's landmark to the rig's projected point (hand units = wrist->middle-MCP), and the signed offset along each finger (towards the tip +) of MediaPipe's PIP, DIP and tip. Script: scratchpad flat_mp.py (kept in this report's numbers; the rig points are joint heads and, for v3, mesh fingertips; today's tips are its oracle's 0.2 units).",
+ "what": "DEVELOPMENT instrument check, no person's data: a synthetic flat palm-forward right hand (fingers up) rendered through each arm's selfie camera, extracted with the clean extractor (MediaPipe); per landmark the distance from MediaPipe's landmark to the rig's projected point (hand units = wrist->middle-MCP), and the signed offset along each finger (towards the tip +) of MediaPipe's PIP, DIP and tip. Script: scratchpad flat_mp.py (kept in this report's numbers; the rig points are joint heads and, for v3, mesh fingertips; today's tips are its oracle's 0.2 units). Later runs (scripts/avatar_v3_flat_hand_check.py ARMS WORK_DIR): v3_skin_pivots_final (exact polyline placement, default) and v3_skin_plus_mcp_candidate (knuckles re-seated too: mixed, not adopted).",
  "today": {
   "presence": 1.0,
   "err_hand_units": [
@@ -141,6 +141,102 @@
     -0.04638236852260617,
     -0.06879446391722455,
     -0.078235570695494
+   ]
+  }
+ },
+ "v3_skin_pivots_final": {
+  "presence": 1.0,
+  "err_hand_units": [
+   0.096,
+   0.039,
+   0.079,
+   0.049,
+   0.115,
+   0.096,
+   0.074,
+   0.102,
+   0.083,
+   0.05,
+   0.033,
+   0.055,
+   0.082,
+   0.05,
+   0.031,
+   0.064,
+   0.078,
+   0.073,
+   0.083,
+   0.094,
+   0.078
+  ],
+  "along_finger_pip_dip_tip": {
+   "index": [
+    -0.011219041869689004,
+    -0.056243402570256715,
+    -0.07939979292281713
+   ],
+   "middle": [
+    -0.016139143494518383,
+    -0.0481204655281397,
+    -0.0815425714624711
+   ],
+   "ring": [
+    -0.022726628490092524,
+    -0.05427516770681815,
+    -0.0769542671641243
+   ],
+   "pinky": [
+    -0.052218073833293806,
+    -0.06830875550671961,
+    -0.07818961868081489
+   ]
+  }
+ },
+ "v3_skin_plus_mcp_candidate": {
+  "presence": 1.0,
+  "err_hand_units": [
+   0.106,
+   0.041,
+   0.089,
+   0.057,
+   0.129,
+   0.091,
+   0.083,
+   0.113,
+   0.088,
+   0.058,
+   0.037,
+   0.06,
+   0.087,
+   0.031,
+   0.034,
+   0.069,
+   0.084,
+   0.061,
+   0.09,
+   0.1,
+   0.082
+  ],
+  "along_finger_pip_dip_tip": {
+   "index": [
+    -0.012171456909871842,
+    -0.06071625116410153,
+    -0.08335571835529612
+   ],
+   "middle": [
+    -0.01651981814883518,
+    -0.05128941701014221,
+    -0.08644725989378818
+   ],
+   "ring": [
+    -0.026357991930922683,
+    -0.06057534619091345,
+    -0.08362381506222562
+   ],
+   "pinky": [
+    -0.05946934984821005,
+    -0.07565431319732693,
+    -0.08184527268525257
    ]
   }
  }

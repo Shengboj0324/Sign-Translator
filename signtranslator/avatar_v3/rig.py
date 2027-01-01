@@ -224,24 +224,40 @@ def _normalised(weights: np.ndarray) -> np.ndarray:
     return weights / total
 
 
-#: finger pivots: "package" = B156's as exported; "skin" (the default since dev round 2) = re-seated where B156's own
-#: skin weights bend (see skin_pivots; B156's PIP/DIP/thumb MCP-IP pivots sit 1-2 cm past the skin's bends)
-PIVOTS = ("package", "skin")
-#: joints re-seated by "skin": (finger, moved bone) -> (the bones rotating WITH the moved bone's side, half helper)
-RESEAT = {(f, f"{f}_0{k}"): k for f in ("index", "middle", "ring", "pinky") for k in (2, 3)}
-RESEAT.update({("thumb", "thumb_02"): 2, ("thumb", "thumb_03"): 3})
+#: finger pivots: "package" = B156's as exported; "skin" (the default since dev round 2) = PIP, DIP, thumb MCP and IP
+#: re-seated where B156's own skin weights bend (see skin_pivots; B156's pivots sit 1-2 cm past the skin's bends);
+#: "skin_mcp" = "skin" plus the four finger knuckles (MCP) by the same rule (development candidate)
+PIVOTS = ("package", "skin", "skin_mcp")
+FINGERS4 = ("index", "middle", "ring", "pinky")
 
 
-def skin_pivots(names, parents, rest: np.ndarray, vertices: np.ndarray, weights: np.ndarray, hand_range) -> dict:
-    """Arc positions (from the chain's first joint, source units) where each re-seated joint bends on the skin.
+def _chain(finger: str, s: str) -> list:
+    """The polyline's joints, proximal first: metacarpal head, then the three joints (the thumb has no metacarpal)."""
+    joints = [f"{finger}_0{q}_{s}" for q in (1, 2, 3)]
+    return ([f"{finger}_metacarpal_{s}"] if finger != "thumb" else []) + joints
 
-    Along each finger (the polyline through the package's joint heads, extended to the mesh tip), every hand vertex
-    within 0.25 units of the polyline gets its rotation share for joint j: the summed skin weight of the bones that
-    rotate with j's child side (j's bone and its descendants; a half-joint helper at j counts 1/2, as
-    ``retarget.finish_pose`` gives it half the joint's rotation) over the vertex's weight on the finger's chain.
-    Binned in 0.01-unit arcs, the share rises from 0 to 1 across the joint; the pivot is placed where it crosses 1/2
-    (linear interpolation), i.e. at the centre of the bend the artist's weights define. Returns
-    {(side, bone): (arc, package arc)}."""
+
+def reseated(mode: str) -> list:
+    """The joints a pivot mode re-seats, as (finger, bone stem)."""
+    out = [(f, f"{f}_0{k}") for f in FINGERS4 for k in (2, 3)] + [("thumb", "thumb_02"), ("thumb", "thumb_03")]
+    if mode == "skin_mcp":
+        out += [(f, f"{f}_01") for f in FINGERS4]
+    return out if mode != "package" else []
+
+
+def skin_pivots(names, parents, rest: np.ndarray, vertices: np.ndarray, weights: np.ndarray, hand_range,
+                mode: str = "skin") -> dict:
+    """Arc positions (along the finger's polyline from its first point, source units) where each re-seated joint bends
+    on the skin.
+
+    The polyline runs through the package's joint heads (the metacarpal head first, for the four fingers), extended
+    along the last bone past the tip. Every hand vertex within 0.25 units of it, with more than half of its weight on
+    the finger's chain, gets its rotation share for joint j: the summed skin weight of the bones that rotate with j's
+    child side (j's bone and its descendants; a half-joint helper at j counts 1/2, as ``retarget.finish_pose`` gives it
+    half the joint's rotation) over its weight on the chain. Binned in 0.01-unit arcs, the share rises from 0 to 1
+    across the joint; the pivot goes where it crosses 1/2 (linear interpolation) between the previous joint and the
+    tip, the crossing nearest the package pivot if there are several: the centre of the bend the artist's weights
+    define. Returns {(side, bone stem): (arc, package arc)}."""
     index = {n: i for i, n in enumerate(names)}
     a, b = hand_range
     V, W = vertices[a:b], weights[a:b]
@@ -256,13 +272,11 @@ def skin_pivots(names, parents, rest: np.ndarray, vertices: np.ndarray, weights:
         return out
     out = {}
     for s in "lr":
-        for (finger, bone), k in RESEAT.items():
-            chain = [index[f"{finger}_0{q}_{s}"] for q in (1, 2, 3)]
-            heads = rest[chain, :3, 3]
-            top = index[f"{finger}_metacarpal_{s}"] if finger != "thumb" else index[f"thumb_01_{s}"]
-            fingerset = subtree(top)
-            # polyline: joint heads then on along the last bone to beyond the tip
-            pts = np.vstack([heads, heads[2] + 3. * (heads[2] - heads[1]) / np.linalg.norm(heads[2] - heads[1])])
+        for finger, bone in reseated(mode):
+            chain = _chain(finger, s)
+            heads = rest[[index[n] for n in chain], :3, 3]
+            fingerset = subtree(index[chain[0]])
+            pts = np.vstack([heads, heads[-1] + 3. * (heads[-1] - heads[-2]) / np.linalg.norm(heads[-1] - heads[-2])])
             seg = np.diff(pts, axis=0)
             length = np.linalg.norm(seg, axis=1)
             cum = np.concatenate([[0.], np.cumsum(length)])
@@ -274,21 +288,20 @@ def skin_pivots(names, parents, rest: np.ndarray, vertices: np.ndarray, weights:
             arc = cum[nearest] + t[np.arange(len(V)), nearest] * length[nearest]
             chainw = W[:, sorted(fingerset)].sum(1)
             moved = index[f"{bone}_{s}"]
-            side = subtree(moved)
-            share = W[:, sorted(side)].sum(1)
+            share = W[:, sorted(subtree(moved))].sum(1)
             half = f"{bone}_half_{s}"
             if half in index:
                 share = share + .5 * W[:, index[half]]
             sel = (d.min(1) < .25) & (chainw > .5)
             u, r = arc[sel], share[sel] / chainw[sel]
-            bins = np.arange(0., cum[3] + 1e-9, .01)
+            bins = np.arange(0., cum[len(heads) - 1] + 1e-9, .01)
             which = np.digitize(u, bins)
             prof = np.array([r[which == q].mean() if (which == q).any() else np.nan for q in range(1, len(bins))])
             centres = bins[:-1] + .005
             ok = np.isfinite(prof)
             centres, prof = centres[ok], prof[ok]
-            package = cum[k - 1]
-            lo = cum[k - 2]                                   # search between the previous joint and the tip
+            j = chain.index(f"{bone}_{s}")
+            package, lo = cum[j], cum[j - 1]
             cand = np.flatnonzero((centres[:-1] >= lo) & (prof[:-1] < .5) & (prof[1:] >= .5))
             if not len(cand):
                 raise ValueError(f"{bone}_{s}: no half-share crossing on the skin")
@@ -419,20 +432,21 @@ def build_rig(export_dir=EXPORT_DIR, *, body_cut: float = BODY_CUT, arm_cut: flo
     pivot_record = None
     if finger_pivots not in PIVOTS:
         raise ValueError(f"finger_pivots must be one of {PIVOTS}")
-    if finger_pivots == "skin":
-        moves = skin_pivots(names, parents, rest, vertices, weights_all, parts_v["hands"])
+    if finger_pivots != "package":
+        moves = skin_pivots(names, parents, rest, vertices, weights_all, parts_v["hands"], mode=finger_pivots)
         index_ = {n: i for i, n in enumerate(names)}
         pivot_record = {}
         package_heads = rest[:, :3, 3].copy()                  # every arc is on the package's own polyline
         for (s_, bone), (x, package) in sorted(moves.items()):
             finger = bone.split("_")[0]
-            k = int(bone[-1])
-            heads = package_heads[[index_[f"{finger}_0{q}_{s_}"] for q in (1, 2, 3)]]
-            seg = heads[k - 1] - heads[k - 2]
-            start = 0. if k == 2 else float(np.linalg.norm(heads[1] - heads[0]))
-            if not start < x <= start + np.linalg.norm(seg):
+            chain = _chain(finger, s_)
+            heads = package_heads[[index_[n] for n in chain]]
+            j = chain.index(f"{bone}_{s_}")
+            cum = np.concatenate([[0.], np.cumsum(np.linalg.norm(np.diff(heads, axis=0), axis=1))])
+            if not cum[j - 1] < x <= cum[j]:
                 raise ValueError(f"{bone}_{s_}: re-seated pivot outside its own segment")
-            new = heads[k - 2] + (x - start) / np.linalg.norm(seg) * seg
+            seg = heads[j] - heads[j - 1]
+            new = heads[j - 1] + (x - cum[j - 1]) / np.linalg.norm(seg) * seg
             shift_v = new - rest[index_[f"{bone}_{s_}"], :3, 3]
             for name in (f"{bone}_{s_}", f"{bone}_half_{s_}"):       # a half joint shares its joint's pivot
                 if name in index_:
@@ -475,4 +489,4 @@ def rig_identity(rig: V3Rig) -> str:
 
 
 __all__ = ["V3Rig", "Skinner", "build_rig", "forward_kinematics", "rig_identity", "GAME_BONES", "BODY_CUT", "ARM_CUT",
-           "PARTS", "VERSION", "chain_children", "reorient", "skin_pivots", "PIVOTS"]
+           "PARTS", "VERSION", "chain_children", "reorient", "skin_pivots", "reseated", "PIVOTS"]

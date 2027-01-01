@@ -220,6 +220,37 @@ def _deltas(binding: V3Binding, motion, frames: int) -> dict:
     return deltas
 
 
+def limit_roll(anatomical: np.ndarray) -> np.ndarray:
+    """(T,) wrapped anatomical forearm roll (radians, supination +) limited to :data:`ROLL_RANGE_DEG`, frame by frame.
+
+    Inside the range a frame keeps its own value (no cumulative unwrap: one jump across +-180 deg must not offset the
+    rest of the clip). Outside it, the frame holds the range end the roll left the range by, for the whole excursion,
+    until the roll is back inside: a forearm cannot pass through the far side, and switching ends mid-excursion would
+    snap the twist bones by 167 deg. An excursion with no previous in-range frame (the clip starts outside) takes the
+    end nearer on the circle. A non-finite frame repeats the previous frame's value (0, the rest roll, at the start)."""
+    lo, hi = np.radians(ROLL_RANGE_DEG[0]), np.radians(ROLL_RANGE_DEG[1])
+    out = np.empty(len(anatomical))
+    previous, previous_end = 0., None
+    for t, a in enumerate(np.asarray(anatomical, dtype=np.float64)):
+        if not np.isfinite(a):
+            out[t] = previous
+            continue
+        if lo <= a <= hi:
+            value, previous_end = a, None
+        else:
+            if previous_end is not None:
+                value = previous_end
+            elif t > 0 and lo <= out[t - 1] <= hi and np.isfinite(anatomical[t - 1]):
+                value = lo if abs(out[t - 1] - lo) < abs(out[t - 1] - hi) else hi      # the end it left by
+            else:
+                d_lo = abs((a - lo + np.pi) % (2. * np.pi) - np.pi)
+                d_hi = abs((a - hi + np.pi) % (2. * np.pi) - np.pi)
+                value = lo if d_lo < d_hi else hi
+            previous_end = value
+        out[t] = previous = value
+    return out
+
+
 def helper_bones(rig: V3Rig) -> set:
     """Bones :func:`finish_pose` writes (never driven directly)."""
     out = set()
@@ -264,13 +295,9 @@ def finish_pose(rig: V3Rig, local: np.ndarray) -> tuple[np.ndarray, np.ndarray, 
         relative = np.swapaxes(worlds[:, lo], -1, -2) @ worlds[:, hand] @ rest[hand].T @ rest[lo]
         angle = _twist_about(relative, np.array([0., 1., 0.]))               # the forearm's rest y runs elbow -> wrist
         # _twist_about returns 2 atan2(p, w), which leaves (-pi, pi] when the quaternion's w < 0 (scipy does not
-        # canonicalise): wrap each frame, then UNWRAP along the clip (B152: "unwrap across frames"), so a roll
-        # crossing +-180 deg between frames does not snap the twist bones or swap the correctives; then limit it to
-        # B152's forearm range in anatomical terms (the rest roll is 0 by construction: the binding's rest pose)
-        angle = np.unwrap((angle + np.pi) % (2. * np.pi) - np.pi)
+        # canonicalise): wrap each frame; then limit it to B152's forearm range (limit_roll)
         anatomical = 1. if s == "r" else -1.                                 # supination +: right +, left - (mirror)
-        lo_deg, hi_deg = ROLL_RANGE_DEG
-        angle = anatomical * np.clip(anatomical * angle, np.radians(lo_deg), np.radians(hi_deg))
+        angle = anatomical * limit_roll(anatomical * ((angle + np.pi) % (2. * np.pi) - np.pi))
         rolls[s] = angle
         axis = worlds[:, lo][:, :, 1]
         for stem, share in FOREARM_TWIST.items():
@@ -519,5 +546,5 @@ def aim_eyes(rig: V3Rig, state, local: np.ndarray, worlds: np.ndarray, au: dict)
     return local, worlds, record
 
 
-__all__ = ["V3Binding", "V3Retargeted", "build_binding", "retarget_state", "finish_pose", "corrective_weights",
+__all__ = ["limit_roll", "V3Binding", "V3Retargeted", "build_binding", "retarget_state", "finish_pose", "corrective_weights",
            "au_weights", "drivers", "rest_landmarks", "helper_bones", "AU_SOURCES", "AU_CORRECTIVES", "VERSION"]

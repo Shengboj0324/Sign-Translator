@@ -252,17 +252,33 @@ def test_forearm_roll_split_signed_and_clamped(rig):
 
 
 @needs_exports
-def test_forearm_roll_is_unwrapped_across_frames(rig):
-    """A roll sweeping smoothly through +-180 deg (raw -175 -> +175 the short way) must not snap: frame-to-frame
-    changes of the twist bones stay small (the reviewer's finding: per-frame wrapping jumped 126-180 deg)."""
+def test_forearm_roll_never_snaps_and_recovers_in_range(rig):
+    """Raw rolls about elbow -> wrist crossing +-180 deg and then coming back inside B152's range: no frame-to-frame
+    snap while out of range (hysteresis), and in-range frames keep their own value afterwards (the second review's
+    finding: a cumulative unwrap pinned the rest of a clip to a range end)."""
     from signtranslator.avatar_v3.retarget import finish_pose
     for s in "lr":
-        degrees = [-170., -175., -179., 178., 174., 170.]           # raw roll about elbow -> wrist, continuous
-        _, worlds, rolls = finish_pose(rig, _roll_locals(rig, s, degrees))
-        step = np.abs(np.diff(np.degrees(rolls[s])))
-        assert step.max() < 10., (s, np.degrees(rolls[s]))
-        for stem in ("lowerarm_twist_01", "lowerarm_twist_02"):
-            assert np.abs(np.diff(_signed_twist(rig, worlds, f"{stem}_{s}", s))).max() < 10., (s, stem)
+        anat = 1. if s == "r" else -1.
+        anatomical = [-170., -175., -179., 178., 174., 170., 90., 40., 20., -30.]
+        raw = [anat * d for d in anatomical]
+        _, worlds, rolls = finish_pose(rig, _roll_locals(rig, s, raw))
+        got = anat * np.degrees(rolls[s])
+        assert np.abs(np.diff(got[:7])).max() < 1e-6, got                      # one excursion: one end, no snapping
+        assert got[0] == pytest.approx(-80.)                                  # starts outside: the nearer end
+        assert np.allclose(got[7:], [40., 20., -30.], atol=1e-6), got         # back in range: its own value
+
+
+def test_limit_roll_edges():
+    from signtranslator.avatar_v3.retarget import limit_roll
+    d = lambda x: np.degrees(limit_roll(np.radians(np.asarray(x, dtype=float))))                        # noqa: E731
+    assert np.allclose(d([0., 50., -70., 87., -80.]), [0., 50., -70., 87., -80.])
+    assert np.allclose(d([100.]), [87.]) and np.allclose(d([-100.]), [-80.])
+    assert np.allclose(d([-175.]), [-80.]) and np.allclose(d([175.]), [87.])   # a clip starting outside: nearer end
+    assert np.allclose(d([-60., -100., -179., 179., 100., 60.]), [-60., -80., -80., -80., -80., 60.])  # held, then back
+    assert np.allclose(d([80., 120., 179., -179., -100., -50.]), [80., 87., 87., 87., 87., -50.])
+    out = d([150., np.nan, 30.])
+    assert np.allclose(out, [87., 87., 30.])                                   # NaN repeats the previous frame
+    assert np.allclose(d([np.nan, 10.]), [0., 10.])
 
 
 def _forearm_forward_state(rig, side: str, palm: str):
@@ -453,14 +469,15 @@ def test_skin_pivots_move_joints_proximally_and_keep_the_mesh(rig):
     """The skin-derived re-seat: rest mesh and weights unchanged; every re-seated joint moves proximally along its own
     segment (never past the previous joint), by 0.5-2 cm; each half joint keeps sharing its joint's pivot; bones
     that are not re-seated keep their heads."""
-    from signtranslator.avatar_v3.rig import RESEAT, build_rig
+    from signtranslator.avatar_v3.rig import build_rig, reseated
     skin = build_rig(finger_pivots="skin")
     assert torch_equal(skin.rest_vertices, rig.rest_vertices) and torch_equal(skin.weights, rig.weights)
     a, b = rig.rest_globals.numpy(), skin.rest_globals.numpy()
     idx = rig.index()
     moved = set()
     for s in "lr":
-        for (finger, bone), k in RESEAT.items():
+        for finger, bone in reseated("skin"):
+            k = int(bone[-1])
             i = idx[f"{bone}_{s}"]
             prev = idx[f"{finger}_0{k - 1}_{s}"]
             seg = a[i, :3, 3] - a[prev, :3, 3]

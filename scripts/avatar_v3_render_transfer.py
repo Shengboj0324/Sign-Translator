@@ -51,9 +51,12 @@ SEED = 20261231
 MAX_WORKERS = 2                                 # Mac safety: at most two Blender processes at once
 CAMERA_FILE = ROOT / "reports" / "avatar_v3_selfie_camera.json"
 #: v3 arms and their hand fit (signtranslator.avatar_v3.hand_fit)
-ARM_FITS = {"v3": "off", "v3d1": "d1", "v3d1s": "d1s", "v3s": "off", "v3sd1": "d1"}
-#: finger pivots per v3 arm (signtranslator.avatar_v3.rig.PIVOTS): "s" arms use the skin-derived re-seated pivots
-ARM_PIVOTS = {"v3": "package", "v3d1": "package", "v3d1s": "package", "v3s": "skin", "v3sd1": "skin"}
+#: v3 arms: hand fit and finger pivots (signtranslator.avatar_v3.rig.PIVOTS). ``v3`` is the current default (skin
+#: pivots, no fit); ``v3p*`` the package pivots (development round 1 called them v3 / v3d1); ``v3s*`` round 2's names
+#: for the skin pivots; ``v3m`` skin pivots with the knuckles re-seated too
+ARM_FITS = {"v3": "off", "v3d1": "d1", "v3p": "off", "v3pd1": "d1", "v3s": "off", "v3sd1": "d1", "v3m": "off"}
+ARM_PIVOTS = {"v3": "skin", "v3d1": "skin", "v3p": "package", "v3pd1": "package", "v3s": "skin", "v3sd1": "skin",
+              "v3m": "skin_mcp"}
 V3_CODE = ("scripts/avatar_v3_render_transfer.py", "scripts/render_avatar_v3.py", "signtranslator/avatar_v3/rig.py",
            "signtranslator/avatar_v3/hand_fit.py", "signtranslator/avatar_v3/hands.py",
            "signtranslator/avatar_v3/retarget.py", "signtranslator/avatar_v3/check_view.py",
@@ -77,10 +80,16 @@ def arm_code(arm: str) -> dict:
     import render_avatar_v3 as rv
     files = set(TODAY_CODE) | {str(p.relative_to(ROOT)) for p in (ROOT / "signtranslator" / "avatar_render").glob("*.py")}
     if arm in ARM_FITS:
-        files |= set(V3_CODE) | set(rv.CODE_FILES) | {"scripts/avatar_v2_build.py", "reports/avatar_v2_hand_rig.json"}
+        files |= set(V3_CODE) | set(rv.CODE_FILES) | {
+            "scripts/avatar_v2_build.py", "reports/avatar_v2_hand_rig.json", "signtranslator/hand_transfer/compensation.py",
+            "signtranslator/data_engineering/landmark_kinematics.py", "signtranslator/pose/multichannel.py",
+            "signtranslator/generation/canonical_skeleton.py"}
     out = {f: hashlib.sha256((ROOT / f).read_bytes()).hexdigest() for f in sorted(files) if (ROOT / f).exists()}
     if arm in ARM_FITS:
+        from signtranslator.avatar_v3.assets import EXPORT_DIR
         out["scene"] = hashlib.sha256(rv.SCENE.read_bytes()).hexdigest()
+        for k in ("body", "arms", "hair"):                      # the rig's inputs
+            out[f"export/{k}"] = hashlib.sha256((EXPORT_DIR / f"{k}.npz").read_bytes()).hexdigest()
     return out
 
 
@@ -96,7 +105,7 @@ def state_sha(state) -> str:
 def job_key(arm: str, state, camera: dict, blender: str) -> str:
     import render_avatar as ra
     payload = dict(arm=arm, fit=ARM_FITS.get(arm), pivots=ARM_PIVOTS.get(arm), code=arm_code(arm), state=state_sha(state),
-                   camera={k: v for k, v in camera.items() if k != "placement"}, blender=ra.blender_version(Path(blender)))
+                   camera={k: v for k, v in camera.items() if k != "placement"}, libraries=ra.library_versions(Path(blender)))
     return hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()
 
 
@@ -304,7 +313,10 @@ def _job(job: dict) -> dict:
         info = json.loads(info_file.read_text())
         if info.get("arm") != job["arm"] or info.get("key") != job["key"]:
             return dict(ok=False, out_dir=str(out), error="existing render made by another arm, code, scene, camera, "
-                                                          "state or Blender (refused; remove it to re-render)")
+                                                          "state or libraries (refused; remove it to re-render)")
+        if hashlib.sha256((out / "render.mp4").read_bytes()).hexdigest() != info.get("video_sha256") or \
+                not sorted((out / "hol").glob("*.npz")):
+            return dict(ok=False, out_dir=str(out), error="stored render's video or extraction is not the recorded one")
         return dict(ok=True, out_dir=str(out), resumed=True)
     if out.exists():
         shutil.rmtree(out)
@@ -313,7 +325,14 @@ def _job(job: dict) -> dict:
         motion, _ = av.motion(job["state"])
         rendered = av.render(motion, job["camera"], out, Path(job["blender"]), job["times"])
         T.extract([out / "render.mp4"], out / "hol", workers=1)
-        info = dict(arm=job["arm"], key=job["key"], code=job["code"], bundle_sha256=rendered.get("bundle_sha256"),
+        if arm_code(job["arm"]) != job["code"]:          # the code changed while this render ran: refuse it
+            raise RuntimeError("the code, scene or exports changed during this render")
+        rig_id = None
+        if job["arm"] in ARM_FITS:
+            from signtranslator.avatar_v3.rig import rig_identity
+            rig_id = rig_identity(av.rig)
+        info = dict(arm=job["arm"], key=job["key"], code=job["code"], rig_identity=rig_id,
+                    binding_sha256=getattr(getattr(av, "binding", None), "sha256", lambda: None)(), bundle_sha256=rendered.get("bundle_sha256"),
                     video_sha256=hashlib.sha256((out / "render.mp4").read_bytes()).hexdigest(),
                     frames=rendered.get("frames"))
         info_file.write_text(json.dumps(info, indent=1) + "\n")

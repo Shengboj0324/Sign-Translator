@@ -307,7 +307,7 @@ def main(argv=None) -> int:
     parser.add_argument("--blender", type=Path, default=DEFAULT_BLENDER)
     parser.add_argument("--quality", choices=("bulk", "demo"), default="bulk")
     parser.add_argument("--face", choices=("neutral", "au"), default="neutral")
-    parser.add_argument("--finger-pivots", choices=("package", "skin"), default="skin",
+    parser.add_argument("--finger-pivots", choices=("package", "skin", "skin_mcp"), default="skin",
                         help="B156's finger pivots as exported, or re-seated where the skin weights bend (rig.skin_pivots)")
     parser.add_argument("--hand-fit", choices=("off", "d1", "d1s"), default="off",
                         help="opt-in development hand fit (signtranslator.avatar_v3.hand_fit); off = the direction copy")

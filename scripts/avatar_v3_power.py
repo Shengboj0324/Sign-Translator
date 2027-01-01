@@ -10,8 +10,9 @@ person's own clips (with replacement), and each clip brings all its letter crops
 The draft rule's decision is applied (``hand_transfer_test.decide`` with :data:`BOUNDS`; arms ``fix`` = the v3 arm,
 ``today``). Reported per scenario: how often each test passes and adoption happens, under
 - (a) the development effect as observed;
-- (b) an exchangeable null: per simulated clip the two arms' readings (both readers) are swapped with probability 1/2,
-  so the true gain is 0 while the between-arm variance is kept. Adoption here is a false adoption: it must be rare.
+- (b) an exchangeable null: per (simulated person, unique clip) the two arms' readings (both readers) are swapped with
+  probability 1/2, the same swap every time that clip is drawn, so the true gain is 0 and a person with few clips keeps
+  its between-arm spread. Adoption here is a false adoption: it must be rare.
 The number of development persons and clips resampled is reported. Development persons were read by earlier hand work
 and v3 was built while looking at them, so (a) is optimistic.
 """
@@ -46,8 +47,11 @@ def simulate(rows: list, arm: str, persons: int, clips: int, reps: int, seed: in
         sim = []
         for j, p in enumerate(rng.choice(len(keys), persons)):
             person_clips = sorted(by[keys[p]])
+            # null: one exchangeable swap per (simulated person, unique clip), so a clip drawn several times keeps the
+            # same sign and the between-arm variance of a person with few clips is not averaged away
+            swaps = {c: null and rng.random() < .5 for c in range(len(person_clips))}
             for c in rng.choice(len(person_clips), clips):
-                swap = null and rng.random() < .5
+                swap = swaps[c]
                 for r in by[keys[p]][person_clips[c]]:
                     a, t = (("today", arm) if swap else (arm, "today"))
                     read = dict(r["read"], fix=r["read"][a], today=r["read"][t])
