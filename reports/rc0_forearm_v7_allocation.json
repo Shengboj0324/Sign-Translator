@@ -1,0 +1,172 @@
+{
+ "kind": "rc0-forearm-v7-allocation",
+ "salt": "rc0-forearm-v7-allocation-v1:",
+ "list_file": "reports/fsboard_valtest_v1_list.json",
+ "list_sha256": "1675d2e6a336370abb2f69e3d4439eb1c356fb9ac94b3da0858115776d26f3f0",
+ "rule": "rank the 30 FSboard validation/test persons of the committed list by SHA-256(salt + signer id); the first 15 go to the RC0 forearm-roll v7 no-harm read; the other 15 are RESERVED, unread, for avatar v3's declared read. Written from the committed list's metadata only, before any byte of the population (video, landmarks or reads) was opened.",
+ "written_utc": "2027-01-01T20:51Z",
+ "forearm_v7": [
+  {
+   "split": "test",
+   "signer": "52ff",
+   "rank_sha256": "010176b6b080ed1132bd3837a96609de6345c67e214b3700732caf2c3f003602"
+  },
+  {
+   "split": "validation",
+   "signer": "f896",
+   "rank_sha256": "1d4e968a5139c08ddcce3be283a607eba95fd75ffaeda1d20a6f3dbc12dc9e81"
+  },
+  {
+   "split": "test",
+   "signer": "9fc2",
+   "rank_sha256": "21ea8c5c8af33627078ddd83743605e0a167f8345bb3da588158e65420be0b63"
+  },
+  {
+   "split": "validation",
+   "signer": "5ce0",
+   "rank_sha256": "2208c640d39c4ef4659f812e1501b5cc42d776d846db2dd29d11bab20f40cf35"
+  },
+  {
+   "split": "test",
+   "signer": "616e",
+   "rank_sha256": "28420aa65b2aacbd5d36d8100c0c20ecb350059549330bdee4ab92a8ab2b2afe"
+  },
+  {
+   "split": "validation",
+   "signer": "ebdb",
+   "rank_sha256": "2d6f30beee12afb1ac1b78d60426b288ab288f773d47de2e48b742e9133ee93f"
+  },
+  {
+   "split": "test",
+   "signer": "26de",
+   "rank_sha256": "324004d1565325ad7ad967768ec5698457052ebce156822cc65d30a9e3775bc1"
+  },
+  {
+   "split": "test",
+   "signer": "3ca7",
+   "rank_sha256": "4b553088f12112a870bbae859476e9a2a98497109eb9cd83b57dc79a6bd32cff"
+  },
+  {
+   "split": "test",
+   "signer": "08db",
+   "rank_sha256": "589020929bb1a1be9945edf3a09f62612abf6fbdea8f7313ced14aadcde863df"
+  },
+  {
+   "split": "validation",
+   "signer": "1c15",
+   "rank_sha256": "63ae5361635e87146b1dad9e179a88ce57d33f58c9ce63ba727a4ffff74d563f"
+  },
+  {
+   "split": "test",
+   "signer": "f602",
+   "rank_sha256": "72e7b68f612f087bccc21e7493b18043f1fa5a4f0741fc8bcaa2e4fd68aadae2"
+  },
+  {
+   "split": "validation",
+   "signer": "4e6b",
+   "rank_sha256": "7ae9f90436cc383aa404c263d741dbe3fd1f2df9933db338ddca7060ee01d380"
+  },
+  {
+   "split": "validation",
+   "signer": "661f",
+   "rank_sha256": "7d080348be38a5f100bc69268d55d56ab8dcb093397a0de70c1db8abb014011e"
+  },
+  {
+   "split": "validation",
+   "signer": "2b19",
+   "rank_sha256": "814bcde5477835f6ca4f3fdcb4abd01d5b13eccf696ab59f3c77ac2737d0f056"
+  },
+  {
+   "split": "validation",
+   "signer": "d5fd",
+   "rank_sha256": "8151e9d9ae4e5a02ce584181cbf7f006a58ad4f7cd70353ca0c1b55e9610798a"
+  }
+ ],
+ "reserved_avatar_v3": [
+  {
+   "split": "validation",
+   "signer": "d516",
+   "rank_sha256": "8254d90cbe7034738036d3dfd2944cff1886425b8cb52e401223f1b22b546fa9"
+  },
+  {
+   "split": "test",
+   "signer": "3d3f",
+   "rank_sha256": "894e8ac5439872bf2e7c924b4139ed3f2cd7eab40ef04e4963e7a2d212f03c96"
+  },
+  {
+   "split": "test",
+   "signer": "af6d",
+   "rank_sha256": "8baeb193a28e42b0ee082a8591c8b2b713e7af62ad82372cc6c0944002e4a1e1"
+  },
+  {
+   "split": "validation",
+   "signer": "c6e5",
+   "rank_sha256": "a1b3e318248d8853eec6f53368d5ffe4614f1798e81d85c25fd8493aea9b1b52"
+  },
+  {
+   "split": "test",
+   "signer": "515f",
+   "rank_sha256": "a6a9116744ab22734851403ab61f67a6134ca54278312ce134f53d18ddf1fbb2"
+  },
+  {
+   "split": "test",
+   "signer": "66d7",
+   "rank_sha256": "bf71dbdf814ea4a0c455ab98ef816ad6d007bf391071596c527a4ed20a29daed"
+  },
+  {
+   "split": "validation",
+   "signer": "c28d",
+   "rank_sha256": "c0aa189b1bc598829a767583b1a2c95301c6e1a74f74f8d1777f5cca1faba282"
+  },
+  {
+   "split": "validation",
+   "signer": "28d4",
+   "rank_sha256": "c2492190fd5c554b47050c92751ab95bfb9a4df758919854c60617eadc5e51df"
+  },
+  {
+   "split": "test",
+   "signer": "a1ba",
+   "rank_sha256": "c6f23f5fa816bba8d1c282b483d31e2824ac3610b8a0d670b46854327a7ffa6f"
+  },
+  {
+   "split": "validation",
+   "signer": "a459",
+   "rank_sha256": "cd76cc76a7036130ad3057c06fa32f5c48fb3456296bc8df886269157f43e046"
+  },
+  {
+   "split": "validation",
+   "signer": "aeed",
+   "rank_sha256": "d333b689a9e39d374532ecf9586bf2fa867bf74e546ac4f6129eb63b5bb7307f"
+  },
+  {
+   "split": "test",
+   "signer": "b5c1",
+   "rank_sha256": "f31ac347b38577b0b36692c31aedc062921912f6fb5d2825f554eefedd3dd986"
+  },
+  {
+   "split": "validation",
+   "signer": "001e",
+   "rank_sha256": "f65ec0bc85a31b27df1bb609a123e47b45bf7f3e85e8b5de24aed065275d570e"
+  },
+  {
+   "split": "test",
+   "signer": "67fc",
+   "rank_sha256": "f9a932f8f6530a623bae61e274b527c56d540b3ef8a1f2b9ef761f5a5273f8bd"
+  },
+  {
+   "split": "test",
+   "signer": "df0c",
+   "rank_sha256": "fe34226b8b355ba63620b8e978c5bd89b845544c9ce745dd4b81a58b038e4b16"
+  }
+ ],
+ "counts": {
+  "forearm_v7": {
+   "validation": 8,
+   "test": 7
+  },
+  "reserved_avatar_v3": {
+   "validation": 7,
+   "test": 8
+  }
+ }
+}
