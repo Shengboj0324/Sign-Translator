@@ -1,0 +1,201 @@
+{
+ "dry_run": false,
+ "eligible_not_in_stage1": {
+  "3d-lex-v1.0-asl": {
+   "licence": "CC BY 4.0",
+   "reason": "one take per sign, marker mocap plus gloves: the plan uses it as reference material (gate, exemplar), not training data, because of memorisation risk"
+  },
+  "asl-signs-2023 (Kaggle ISLR)": {
+   "licence": "CC BY 4.0 competition data; rule 7.B forbids redistributing the raw data",
+   "reason": "legacy Holistic landmarks (colour-swap bug, image-normalised); needs the Holistic-to-world adapter and its gate A0 first (plan section 4.4)"
+  },
+  "dailymoth-train-filtered": {
+   "licence": "CC BY-NC (owner-approved A1: train only on the 35.6 h outside the eval episodes)",
+   "reason": "the release bar's evaluation domain (dm70); no converted states yet; kept out of stage 1 so the tokenizer's data stay the plan's clean core"
+  },
+  "gigahands-hand-poses": {
+   "licence": "CC BY-NC 4.0 (acquisition/2026-12-29-v1/gigahands-hand-poses/LICENCE.txt); MANO not included",
+   "reason": "bimanual object manipulation, not signing; 3D keypoints, not our state convention (needs a converter); hand-articulation prior only, a stage 2 option"
+  },
+  "how2sign mono states (failed two-view gate)": {
+   "licence": "CC BY-NC 4.0",
+   "reason": "clean-plus mix (plan 4.1), prior only; unverified hours"
+  },
+  "mysign": {
+   "licence": "CC BY-NC-SA 4.0 (acquisition/2026-12-29-v1/mysign/LICENCE.txt)",
+   "reason": "Malaysian Sign Language (BIM), not ASL: finger-motion prior only; FBX retargeted to SMPL-X, not our state convention; share-alike binds the weights to CC BY-NC-SA (no BY-NC fallback)"
+  },
+  "popsign-v1 / popsign-v2.1": {
+   "licence": "CC BY 4.0 (acquisition/2026-10-17-v1/popsign-v1/LICENCE.txt)",
+   "reason": "raw phone-selfie video only, no states in the project's convention; the plan keeps selfie-domain data out of the tokenizer unless a T+ gate passes; never trains a reader (data card: translation is an unsuitable use)"
+  },
+  "studio-galt-slma": {
+   "licence": "CC0-1.0",
+   "reason": "made by a hearing, non-native signer; unreviewed (plan O4)"
+  }
+ },
+ "excluded_in_sources": {
+  "asl-citizen-video-estimate-v1": 83399,
+  "semlex-text-v2": 107466,
+  "wlasl-sites-v1": 6381,
+  "wlasl-text-r6": 4710,
+  "youtube-asl-v1": 475738
+ },
+ "inputs": {
+  "d20_free": [
+   "acquisition/2026-10-17-v1/youtube-asl-v1/round20/release-audit/d20-free.json",
+   "44bdb083c3ef5f865b704716e608d625d03f5293bc882e306722e75456d38b50"
+  ],
+  "non_clean": [
+   [
+    "acquisition/2026-10-17-v1/youtube-asl-v1/round3c-mixed-v1/manifest.json",
+    "004bf6596a2330ee5f840bfeef0d233174f63d0602f72465b6c28a21078d00fd"
+   ],
+   [
+    "acquisition/2026-10-17-v1/youtube-asl-v1/round10-mixed-v1/manifest.json",
+    "ccfd10b8961e95523ac7938c84261c89f22c8ae786af961908fbeba21fa5647a"
+   ],
+   [
+    "acquisition/2026-10-17-v1/youtube-asl-v1/round14b-mixed-v1/manifest.json",
+    "710a3941dce4abf099a336705203a719f441c8cac5847b0e59ed7679d515eb7d"
+   ],
+   [
+    "acquisition/2026-10-17-v1/youtube-asl-v1/round19-mixed-v1/manifest.json",
+    "99508be68ce97d9696d74691718e852da82133bc3b8f12da3905af414ea0b6af"
+   ],
+   [
+    "acquisition/2026-10-17-v1/derived/asl-citizen-v1/manifest-v1/manifest.json",
+    "708af3a6748742c0ce8d147a984ef1de57abcec94da47ff0ce82391b067661a6"
+   ],
+   [
+    "acquisition/2026-10-17-v1/sem-lex-mirror-v1/semlex-text-v2/manifest.json",
+    "771fe15ac40da7ebf5c129e48b9c16374cbf79b83e7f304fa3558bad40cb6f1e"
+   ],
+   [
+    "acquisition/2026-10-17-v1/derived/wlasl-v0.3/manifest-v1/manifest.json",
+    "596027b94b6f9e4bea7cdd59938a18b5b6cfd047ef6162fcab8dd7c154fb15e9"
+   ]
+  ],
+  "r10": [
+   "acquisition/2026-10-17-v1/youtube-asl-v1/round10-mixed-v1/manifest.json",
+   "ccfd10b8961e95523ac7938c84261c89f22c8ae786af961908fbeba21fa5647a"
+  ],
+  "r3c": [
+   "acquisition/2026-10-17-v1/youtube-asl-v1/round3c-mixed-v1/manifest.json",
+   "004bf6596a2330ee5f840bfeef0d233174f63d0602f72465b6c28a21078d00fd"
+  ]
+ },
+ "kind": "clean-tok-core-provenance",
+ "leak_check": {
+  "d20_free_clips": 240,
+  "evaluation_state_hashes": 10770,
+  "failures": 0,
+  "non_clean_state_hashes": 301974,
+  "non_clean_state_keys": 301974,
+  "records": 30392,
+  "state_hashes_checked": 30392
+ },
+ "manifest_key": "acquisition/2026-10-17-v1/derived/clean-retrain-s1/clean-tok-core-v1/manifest.json",
+ "manifest_sha256": "22a79baacd04eb5a5805c75990c2a23f66982c0c54be9275b8396500261f79bd",
+ "mix": "clean-tok-core-v1",
+ "signers": {
+  "asllrp-dai2-plan-v2": {
+   "performers": 4
+  },
+  "asllrp_family_distinct_performers": 18,
+  "asllvd-text-v1": {
+   "performers": 4
+  },
+  "how2sign-two-view-text-v1": {
+   "train": {
+    "groups": [
+     "c02"
+    ],
+    "signers": [
+     "5",
+     "8"
+    ]
+   },
+   "val": {
+    "groups": [
+     "c04"
+    ],
+    "signers": [
+     "4"
+    ]
+   }
+  },
+  "rit-text-r6": {
+   "performers": 10
+  }
+ },
+ "sources": {
+  "asllrp-dai2-plan-v2": {
+   "dataset": "ASLLRP / DAI 2: continuous utterances and RIT sentences",
+   "licence": "BU DAI terms (no redistribution; non-commercial); written permission from C. Neidle (ASLLRP) to release non-commercial research weights trained in part on ASLLRP / DAI 2 data (2026-10-23), confirmed for the clean build with ASLLRP as a larger share (2026-12-29 19:55 UTC)",
+   "notes": "d2's own records, train partition only",
+   "source_mix": "round3c-mixed-v1",
+   "state_prefix": [
+    "acquisition/2026-10-17-v1/derived/asllrp-dai2-v1/asllrp-continuous-utterances/states/",
+    "acquisition/2026-10-17-v1/derived/asllrp-dai2-v1/rit-sentences-utterances/states/"
+   ],
+   "train": {
+    "hours": 1.909,
+    "records": 1652
+   }
+  },
+  "asllvd-text-v1": {
+   "dataset": "ASLLRP / DAI 2: ASLLVD citation signs (camera 1)",
+   "licence": "BU DAI terms (no redistribution; non-commercial); written permission from C. Neidle (ASLLRP) to release non-commercial research weights trained in part on ASLLRP / DAI 2 data (2026-10-23), confirmed for the clean build with ASLLRP as a larger share (2026-12-29 19:55 UTC)",
+   "notes": "d2's own records (untrimmed clips), train partition only",
+   "source_mix": "round3c-mixed-v1",
+   "state_prefix": [
+    "acquisition/2026-10-17-v1/derived/asllrp-dai2-v1/asllvd-sign-videos/states/"
+   ],
+   "train": {
+    "hours": 3.291,
+    "records": 5156
+   }
+  },
+  "how2sign-two-view-text-v1": {
+   "dataset": "How2Sign (two-view triangulated states; train c02, selection c04)",
+   "licence": "CC BY-NC 4.0",
+   "notes": "state extraction used Sapiens-1B keypoints (CC BY-NC 4.0, credit) and MediaPipe Tasks face models (licence untraced, release audit); gaze channels are calibrated on MPIIFaceGaze (CC BY-NC-SA 4.0): compatible with CC BY-NC-SA weights, must be dropped for CC BY-NC weights",
+   "source_mix": "round3c-mixed-v1",
+   "state_prefix": [
+    "acquisition/2026-10-17-v1/derived/full-v1/how2sign-two-view-v1/states/"
+   ],
+   "train": {
+    "hours": 33.369,
+    "records": 17945
+   },
+   "val": {
+    "hours": 0.545,
+    "records": 344
+   }
+  },
+  "rit-text-r6": {
+   "dataset": "ASLLRP / DAI 2: RIT citation signs",
+   "licence": "BU DAI terms (no redistribution; non-commercial); written permission from C. Neidle (ASLLRP) to release non-commercial research weights trained in part on ASLLRP / DAI 2 data (2026-10-23), confirmed for the clean build with ASLLRP as a larger share (2026-12-29 19:55 UTC)",
+   "notes": "not in d2's mix; the generator mixes' records (round 6 onward), train partition only",
+   "source_mix": "round10-mixed-v1",
+   "state_prefix": [
+    "acquisition/2026-10-17-v1/derived/asllrp-dai2-v1/rit-citation-sign-videos-v2/states/"
+   ],
+   "train": {
+    "hours": 2.744,
+    "records": 5295
+   }
+  }
+ },
+ "totals": {
+  "train": {
+   "hours": 41.313,
+   "records": 30048
+  },
+  "val": {
+   "hours": 0.545,
+   "records": 344
+  }
+ }
+}

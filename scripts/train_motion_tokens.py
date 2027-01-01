@@ -146,6 +146,45 @@ def plan_warm_start(model, state: dict) -> int:
     return len(missing)
 
 
+def release_clean_block(manifest, args, store) -> dict:
+    """Clean retrain (reports/clean_retrain_stage1.md; ``--release-clean``): refuse unless every train and val record is
+    a release-clean corpus (``clean_sources.TOKENIZER_CORPORA``, within the recogniser's ``RELEASABLE_CORPORA``) with
+    How2Sign's signer hygiene (train c02, val c04) and every other corpus in train only, and unless ``--init-key`` is a release-clean run's checkpoint on this
+    same manifest. Returns the ``release`` block written to run.json. Tokenizer stage only (stage 1)."""
+    from signtranslator.data_engineering import clean_sources as C
+    from signtranslator.generation.recognizer_corpora import RELEASABLE_CORPORA
+    if args.stage != "tokenizer":
+        raise SystemExit("--release-clean covers the tokenizer stage only (clean retrain stage 1)")
+    counts, bad = collections.Counter(), []
+    for r in manifest["records"]:
+        partition = r.get("partition")
+        if partition not in ("train", "val"):
+            continue
+        corpus = r.get("corpus")
+        counts[f"{corpus}/{partition}"] += 1
+        if corpus not in C.TOKENIZER_CORPORA or corpus not in RELEASABLE_CORPORA or corpus in C.NON_CLEAN_CORPORA:
+            bad.append((r.get("sign"), "corpus"))
+        elif corpus == C.HOW2SIGN and r.get("signer_component") not in (
+                C.HOW2SIGN_TRAIN_COMPONENTS if partition == "train" else C.HOW2SIGN_SELECTION_COMPONENTS):
+            bad.append((r.get("sign"), "signer group"))
+        elif corpus != C.HOW2SIGN and partition != "train":
+            bad.append((r.get("sign"), "a non-How2Sign record outside train (the stop/go check's words)"))
+    if bad:
+        raise SystemExit(f"--release-clean: {len(bad)} records are not release-clean, e.g. {bad[:3]}")
+    init = None
+    if args.init_key:
+        parts = args.init_key.split("/")
+        if len(parts) < 4 or parts[0] != "training-runs" or parts[2] != "checkpoints":
+            raise SystemExit("--release-clean: --init-key must be training-runs/<run>/checkpoints/<file>")
+        run_key = f"training-runs/{parts[1]}/run.json"
+        run = json.loads(store.get(run_key)) if store.exists(run_key) else {}
+        if not (run.get("release") or {}).get("release_clean") or run.get("manifest_sha256") != args.manifest_sha256:
+            raise SystemExit("--release-clean: --init-key is not a release-clean run on this manifest")
+        init = dict(key=args.init_key, sha256=args.init_sha256, run=parts[1])
+    return dict(release_clean=True, rule="signtranslator/data_engineering/clean_sources.py", init=init,
+                records=dict(sorted(counts.items())))
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--stage", choices=("tokenizer", "prior", "plan-prior"), required=True,
@@ -277,6 +316,8 @@ def main(argv=None) -> int:
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--cache-bytes", type=int, default=8 * 2 ** 30)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--release-clean", action="store_true",
+                        help="clean retrain stage 1: refuse any record outside the release-clean corpora and How2Sign c02 (train) / c04 (val), and any --init-key that is not a release-clean run on this manifest; records a release block in run.json")
     parser.add_argument("--device", default="auto")
     args = parser.parse_args(argv)
     if args.device == "mps":
@@ -305,6 +346,7 @@ def main(argv=None) -> int:
         path = Path(temporary) / "manifest.json"
         path.write_bytes(store.get(args.manifest_key) + b"\n")
         manifest = load_manifest(path, expected_sha256=args.manifest_sha256)
+    release = release_clean_block(manifest, args, store) if args.release_clean else None
     cache = ContentCache(Path(os.environ.get("SIGN_CACHE_DIR", tempfile.gettempdir())) / "sign-translator-cache",
                          args.cache_bytes)
     template = layout_template(manifest, args.conform_to_corpus, cache, store.get) if args.conform_to_corpus else None
@@ -473,7 +515,8 @@ def main(argv=None) -> int:
         store.put(f"{prefix}/run.json", json.dumps(dict(kind=kind, config=config.to_dict(), config_sha256=config.sha256(),
                                                         manifest_key=args.manifest_key,
                                                         manifest_sha256=args.manifest_sha256, args=vars(args),
-                                                        train_records=len(train)), indent=2, sort_keys=True).encode())
+                                                        train_records=len(train), **({"release": release} if release else {})),
+                                    indent=2, sort_keys=True).encode())
     sampler = None
     if args.corpus_weight:
         from torch.utils.data import WeightedRandomSampler

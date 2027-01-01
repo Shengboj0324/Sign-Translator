@@ -1,0 +1,269 @@
+{
+ "clips": "300 per domain per report (domain-check samples)",
+ "inputs": {
+  "c1024": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round3c/tokenizer-domain-check-c1024.json",
+   "sha256": "dd280d5f45a89d3baf3d4ebae96106777068319b416d9556aefddb717ba5c38c"
+  },
+  "d1": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round3d/tokenizer-domain-check-d1.json",
+   "sha256": "349c3666c5293d49e435514bee48e197d849f1baa06f104f6ced0278904b9a07"
+  },
+  "d2": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round3d/tokenizer-domain-check-d2.json",
+   "sha256": "5c58060e4fa37260dddcaa0a7c7d743239baeb2a89464cc78365f1f311aded3b"
+  },
+  "d3": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round3d/tokenizer-domain-check-d3.json",
+   "sha256": "5acabc59acc7985762c6b687a43c574391fbf80c08feefab2b80576440c8baaf"
+  },
+  "d4": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round3d/tokenizer-domain-check-d4.json",
+   "sha256": "5dfedafccf68be93b274bed9e4b4192d6bc2842e9ed53a3acccba48c1d71226f"
+  },
+  "s6": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round3c/tokenizer-domain-check-s6.json",
+   "sha256": "6d9c93ff40acf9c34e478129642c21c678898918df6b57fbbe3ab647b0dc39b4"
+  },
+  "s8": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round3c/tokenizer-domain-check-s8.json",
+   "sha256": "1e412fcaf2a7f2cc9b1176dff83f238856c6976e4f81dc331d84ab3d20cf8b33"
+  },
+  "s8v8": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round3c/tokenizer-domain-check-s8v8.json",
+   "sha256": "93113d669108d162ebae11dfede0871f5acad40c7cac510c84938c1a9efe1d02"
+  },
+  "s8v9": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round3c/tokenizer-domain-check-s8v9.json",
+   "sha256": "6ff5159a7491c8bedce3c5730d6d83eb5f9d89372b36271e130f39e180b9b3ce"
+  }
+ },
+ "kind": "clean-tok-s1-channel-calibration",
+ "pairs": [
+  {
+   "denominator": "d3",
+   "domain": "how2sign_val",
+   "note": "equivalent: same recipe plus a rarely active spike guard",
+   "numerator": "d4",
+   "ratios": {
+    "blink": 1.018,
+    "body": 1.025,
+    "face": 0.981,
+    "head_rotation": 0.965,
+    "head_translation": 1.059,
+    "left_gaze": 1.005,
+    "left_hand": 1.022,
+    "right_gaze": 1.002,
+    "right_hand": 1.046,
+    "root_translation": 1.114
+   }
+  },
+  {
+   "denominator": "d3",
+   "domain": "asllvd",
+   "note": "equivalent: same recipe plus a rarely active spike guard",
+   "numerator": "d4",
+   "ratios": {
+    "blink": 0.979,
+    "body": 1.028,
+    "face": 0.978,
+    "head_rotation": 0.972,
+    "left_hand": 1.005,
+    "right_hand": 1.004
+   }
+  },
+  {
+   "denominator": "d1",
+   "domain": "how2sign_val",
+   "note": "equivalent: one sampling weight apart",
+   "numerator": "d2",
+   "ratios": {
+    "blink": 0.915,
+    "body": 1.035,
+    "face": 0.936,
+    "head_rotation": 1.04,
+    "head_translation": 1.033,
+    "left_gaze": 1.006,
+    "left_hand": 1.044,
+    "right_gaze": 1.009,
+    "right_hand": 1.068,
+    "root_translation": 1.068
+   }
+  },
+  {
+   "denominator": "d1",
+   "domain": "asllvd",
+   "note": "equivalent: one sampling weight apart",
+   "numerator": "d2",
+   "ratios": {
+    "blink": 0.974,
+    "body": 0.961,
+    "face": 0.96,
+    "head_rotation": 0.989,
+    "left_hand": 0.959,
+    "right_hand": 0.949
+   }
+  },
+  {
+   "denominator": "s8v8",
+   "domain": "how2sign_val",
+   "note": "equivalent",
+   "numerator": "s8v9",
+   "ratios": {
+    "blink": 0.995,
+    "body": 1.013,
+    "face": 0.965,
+    "head_rotation": 1.032,
+    "head_translation": 0.866,
+    "left_gaze": 1.012,
+    "left_hand": 1.02,
+    "right_gaze": 1.012,
+    "right_hand": 1.025,
+    "root_translation": 0.939
+   }
+  },
+  {
+   "denominator": "s8v8",
+   "domain": "asllvd",
+   "note": "equivalent",
+   "numerator": "s8v9",
+   "ratios": {
+    "blink": 1.035,
+    "body": 0.975,
+    "face": 1.028,
+    "head_rotation": 1.019,
+    "left_hand": 0.99,
+    "right_hand": 0.992
+   }
+  },
+  {
+   "denominator": "d2",
+   "domain": "how2sign_val",
+   "note": "accepted peer: from scratch vs warm-started",
+   "numerator": "d3",
+   "ratios": {
+    "blink": 1.155,
+    "body": 1.116,
+    "face": 1.202,
+    "head_rotation": 1.218,
+    "head_translation": 0.767,
+    "left_gaze": 0.964,
+    "left_hand": 1.059,
+    "right_gaze": 0.958,
+    "right_hand": 1.064,
+    "root_translation": 0.942
+   }
+  },
+  {
+   "denominator": "d2",
+   "domain": "asllvd",
+   "note": "accepted peer: from scratch vs warm-started",
+   "numerator": "d3",
+   "ratios": {
+    "blink": 0.993,
+    "body": 1.246,
+    "face": 1.01,
+    "head_rotation": 1.152,
+    "left_hand": 1.135,
+    "right_hand": 1.143
+   }
+  },
+  {
+   "denominator": "s8",
+   "domain": "how2sign_val",
+   "note": "accepted pair; head-velocity loss added",
+   "numerator": "d2",
+   "ratios": {
+    "blink": 1.111,
+    "body": 0.983,
+    "face": 1.05,
+    "head_rotation": 1.876,
+    "head_translation": 1.068,
+    "left_gaze": 1.111,
+    "left_hand": 0.876,
+    "right_gaze": 1.117,
+    "right_hand": 0.847,
+    "root_translation": 1.384
+   }
+  },
+  {
+   "denominator": "s8",
+   "domain": "asllvd",
+   "note": "accepted pair; head-velocity loss added",
+   "numerator": "d2",
+   "ratios": {
+    "blink": 1.365,
+    "body": 0.987,
+    "face": 1.264,
+    "head_rotation": 2.499,
+    "left_hand": 0.935,
+    "right_hand": 0.926
+   }
+  },
+  {
+   "denominator": "s8",
+   "domain": "how2sign_val",
+   "note": "6 vs 8 stages",
+   "numerator": "s6",
+   "ratios": {
+    "blink": 1.558,
+    "body": 0.941,
+    "face": 1.399,
+    "head_rotation": 1.021,
+    "head_translation": 1.92,
+    "left_gaze": 1.014,
+    "left_hand": 1.02,
+    "right_gaze": 0.977,
+    "right_hand": 1.076,
+    "root_translation": 1.641
+   }
+  },
+  {
+   "denominator": "s8",
+   "domain": "asllvd",
+   "note": "6 vs 8 stages",
+   "numerator": "s6",
+   "ratios": {
+    "blink": 1.535,
+    "body": 1.021,
+    "face": 1.345,
+    "head_rotation": 1.01,
+    "left_hand": 1.092,
+    "right_hand": 1.129
+   }
+  },
+  {
+   "denominator": "s8",
+   "domain": "how2sign_val",
+   "note": "degraded: 4 stages of 1024",
+   "numerator": "c1024",
+   "ratios": {
+    "blink": 1.993,
+    "body": 0.897,
+    "face": 1.731,
+    "head_rotation": 0.997,
+    "head_translation": 2.253,
+    "left_gaze": 0.975,
+    "left_hand": 0.974,
+    "right_gaze": 0.976,
+    "right_hand": 1.046,
+    "root_translation": 1.779
+   }
+  },
+  {
+   "denominator": "s8",
+   "domain": "asllvd",
+   "note": "degraded: 4 stages of 1024",
+   "numerator": "c1024",
+   "ratios": {
+    "blink": 1.84,
+    "body": 1.014,
+    "face": 1.587,
+    "head_rotation": 1.062,
+    "left_hand": 1.104,
+    "right_hand": 1.14
+   }
+  }
+ ],
+ "purpose": "rule section 4: the 1.4 channel limit (computed 2027-01-01 before declaration; recorded after the read at the audit's request, unchanged)"
+}
