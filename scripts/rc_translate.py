@@ -248,9 +248,17 @@ CANDIDATE_V6 = ROOT / "configs" / "rc0" / "candidate_v6.json"
 WF_RULE_SHA256: str | None = "8eb6f61f1a295e7aa9492e1578047fd2b56787428c73c51ef7b73a10a94ab43c"
 WF_VERDICT_SHA256: str | None = "788e74034ef8d37578b848442bfede0953bb4f51641a3251735adc25a32814a2"
 RC0_TARGET = (CANDIDATE_V6 if WF_VERDICT_SHA256 and WF_RULE_SHA256 else CANDIDATE_V5) if LC_VERDICT_SHA256 else CANDIDATE_V4
+#: RC0 candidate v7b (candidate v6 with N1, the negation headshake alone, drawn after composition; reports/grammar_read_rule.md): runs
+#: only when the grammar read's verdict, pinned by ``GR_VERDICT_SHA256``, adopts N1 and candidate v6's five verdicts switch it on
+#: (``negnmm_switch``); its alias falls back to candidate v6 first (then v6's own chain), visibly. Opt-in: ``rc0`` stays candidate v6
+#: (the coordinator merges and decides any switch of ``rc0``).
+CANDIDATE_V7B = ROOT / "configs" / "rc0" / "candidate_v7b.json"
+#: the grammar read's declared rule and stored verdict, pinned once the verdict is stored and checked; None: candidate v7b is off
+GR_RULE_SHA256: str | None = None
+GR_VERDICT_SHA256: str | None = None
 CONFIG_ALIASES = {"rc0-official": DEFAULT_CONFIG, "rc0-candidate": CANDIDATE_V1, "rc0-candidate-v2": CANDIDATE_V2,
                   "rc0-candidate-v3": CANDIDATE_V3, "rc0-candidate-v4": CANDIDATE_V4, "rc0-candidate-v5": CANDIDATE_V5,
-                  "rc0-candidate-v6": CANDIDATE_V6, RC0_ALIAS: RC0_TARGET}
+                  "rc0-candidate-v6": CANDIDATE_V6, "rc0-candidate-v7b": CANDIDATE_V7B, RC0_ALIAS: RC0_TARGET}
 #: the configuration's optional components (absent from official.json, so its canonical hash is unchanged)
 COMPONENTS = ("finger_filter", "vocabulary_gate", "meaning_guard", "nmm", "switch")
 #: candidate v2's further component (V_t's timing)
@@ -264,7 +272,10 @@ MPACK_COMPONENTS = ("meaning_pack",)
 LMISS_COMPONENTS = ("lexical_miss",)
 #: candidate v6's further component (FL0.1: the left-margin freeze in the composition)
 WFREEZE_COMPONENTS = ("wrist_freeze",)
-ALL_COMPONENTS = COMPONENTS + TIMED_COMPONENTS + TSTAR_COMPONENTS + MPACK_COMPONENTS + LMISS_COMPONENTS + WFREEZE_COMPONENTS
+#: candidate v7b's further component (N1: the negation headshake alone, after composition)
+NEGNMM_COMPONENTS = ("negation_nmm",)
+ALL_COMPONENTS = (COMPONENTS + TIMED_COMPONENTS + TSTAR_COMPONENTS + MPACK_COMPONENTS + LMISS_COMPONENTS + WFREEZE_COMPONENTS
+                  + NEGNMM_COMPONENTS)
 #: W2(b)'s filters (``w2b_finger_read.FILTERS``; a test holds them equal): name -> (cutoff Hz, Butterworth order)
 FINGER_FILTERS = {"E": (5.0, 4), "W": (1.9, 1)}
 LEVER_COMPONENT = {"F": "finger_filter", "V": "vocabulary_gate"}   # the stacked read's composed levers -> component
@@ -422,6 +433,21 @@ WF_ENGINE = "scripts/wrist_comp/engine.py"
 WF_CODE_PINS = ROOT / "configs" / "rc0" / "candidate_v6_code_pins.json"
 WF_CODE_PINS_SHA256 = "b2746830984b3820fc2012b1352ec6c0bd56328fd41830aeda6e73ccc440256d"   # rewritten only if a pinned file changes
 WF_CODE_ROOT = ROOT
+#: ---- candidate v7b (N1) pins: the grammar read's verdict, its declared rule and N1's code -----------------------------------------
+CANDIDATE_V7B_NAME = "rc0-candidate-v7b"
+#: the canonical SHA-256 of configs/rc0/candidate_v7b.json (an edited candidate v7b is refused by its alias)
+CANDIDATE_V7B_CONFIG_SHA256 = "d0d13ff0ca55b359a4392b1fe146708fbe602c51b1c1a15e84b00139e427c4b0"
+GR_VERDICT_KEY = "acquisition/2026-10-17-v1/youtube-asl-v1/round20/grammar-read/verdict.json"
+GR_VERDICT_KIND = "grammar-read-verdict"
+GR_RULE_NAME = "reports/grammar_read_rule.md"
+GR_LEVER = "n1"
+NEGNMM_MODULE = "signtranslator.grammar.negation_nmm"
+NEGNMM_VERSION = "negation-nmm-n1-v1"
+#: N1's code (the lever and the pinned NMM layer it calls), each file's SHA-256; the list itself pinned by SHA-256. Any difference
+#: switches candidate v7b off (``negnmm_switch``).
+GR_CODE_PINS = ROOT / "configs" / "rc0" / "candidate_v7b_code_pins.json"
+GR_CODE_PINS_SHA256 = "d7eef9f94279a32778bdf216f382a0cbedcb69ac778d53484560a277c196a7ff"
+GR_CODE_ROOT = ROOT
 #: the stores the switch may read the verdict from (``--store``): R2 only, never a local directory or a cached copy
 SWITCH_STORES = ("r2",)
 CONSENSUS_BODY = (0, 1, 2, 3, 4, 5, 6, 27)                     # scripts/phase3/lever23.py: arm chain, each hand's wrist point
@@ -499,6 +525,10 @@ def component_errors(c: dict) -> list[str]:
                           f"(switch.kind {TIMED_VERDICT_KIND})")
     if "wrist_freeze" in c:
         errors += wfreeze_component_errors(c) if "lexical_miss" in c else ["wrist_freeze is built on candidate v5: it needs lexical_miss"]
+    if "negation_nmm" in c:
+        errors += negnmm_component_errors(c) if "wrist_freeze" in c else ["negation_nmm is built on candidate v6: it needs wrist_freeze"]
+        if "nmm" in c:
+            errors.append("negation_nmm and nmm both draw the negation headshake: one at most")
     if "meaning_pack" in c:
         if is_tstar(c):
             errors += mpack_component_errors(c)
@@ -862,13 +892,72 @@ WFREEZE_OWN_FIELDS = ("name", "description", "sources", "wrist_freeze")
 def wfreeze_base_errors(c: dict) -> list[str]:
     """Candidate v6 is candidate v5 plus FL0.1: every other field must equal the pinned candidate v5's (``CANDIDATE_V5``, itself checked
     against ``CANDIDATE_V5_CONFIG_SHA256``, and v5 against v4 by ``lmiss_base_errors``)."""
-    if "wrist_freeze" not in c:
+    if "wrist_freeze" not in c or "negation_nmm" in c:     # candidate v7b is checked against candidate v6 (negnmm_base_errors)
         return []
     v5 = json.loads(Path(CANDIDATE_V5).read_text())
     if canonical_sha256(v5) != CANDIDATE_V5_CONFIG_SHA256 or v5.get("name") != CANDIDATE_V5_NAME:
         return [f"{CANDIDATE_V5} is not the pinned candidate v5 (CANDIDATE_V5_CONFIG_SHA256): candidate v6 has no base"]
     differ = sorted(k for k in set(c) | set(v5) if k not in WFREEZE_OWN_FIELDS and c.get(k) != v5.get(k))
     return [f"candidate v6 must be candidate v5 plus FL0.1 only: {differ} differ from {CANDIDATE_V5}"] if differ else []
+
+
+# ---- candidate v7b: N1, the negation headshake alone, on candidate v6 -----------------------------------------------------------------
+
+def is_negnmm(c) -> bool:
+    """Candidate v7b: candidate v6 (``is_wfreeze``) with N1 (``negation_nmm``), switched by six verdicts."""
+    return is_wfreeze(c) and "negation_nmm" in c
+
+
+NEGNMM_KEYS = {"rule", "module", "version", "layer", "parameters_sha256", "base_candidate", "verdict"}
+
+
+def negnmm_component_errors(c: dict) -> list[str]:
+    """Candidate v7b's N1 component: the rule, the module, N1's version, the NMM layer's version and parameters' hash, the candidate it is
+    built on (candidate v6, by name and canonical SHA-256) and the grammar read's verdict (key, kind, lever; its SHA-256 and the declared
+    rule's are pinned in code only, ``GR_VERDICT_SHA256`` and ``GR_RULE_SHA256``)."""
+    m = c["negation_nmm"]
+    if not isinstance(m, dict) or set(m) != NEGNMM_KEYS:
+        return [f"negation_nmm: exactly {sorted(NEGNMM_KEYS)}"]
+    errors = []
+    if m["rule"] != GR_RULE_NAME or m["module"] != NEGNMM_MODULE or m["version"] != NEGNMM_VERSION:
+        errors.append(f"negation_nmm: rule {GR_RULE_NAME}, module {NEGNMM_MODULE}, version {NEGNMM_VERSION}")
+    errors += _pin("negation_nmm", dict(layer=m["layer"], parameters_sha256=m["parameters_sha256"]),
+                   dict(layer="text", parameters_sha256="sha"))
+    errors += _pin("negation_nmm.base_candidate", m["base_candidate"], dict(name="text", sha256="sha"))
+    errors += _pin("negation_nmm.verdict", m["verdict"], dict(key="key", kind="text", lever="text"))
+    if isinstance(m["verdict"], dict) and m["verdict"].get("lever") != GR_LEVER:
+        errors.append(f"negation_nmm.verdict.lever: {GR_LEVER}")
+    return errors
+
+
+def negnmm_code_errors(c: dict) -> list[str]:
+    """Candidate v7b's pins against the code here: the verdict named is the one pinned in code (``GR_VERDICT_*``), the base candidate is
+    candidate v6 as pinned, and the NMM layer's version and parameters are the code's (``nmm_settings``)."""
+    m, errors = c["negation_nmm"], []
+    if (m["verdict"].get("key"), m["verdict"].get("kind")) != (GR_VERDICT_KEY, GR_VERDICT_KIND):
+        errors.append("negation_nmm.verdict: not the grammar read's verdict pinned in code (GR_VERDICT_KEY, GR_VERDICT_KIND)")
+    if m["base_candidate"] != dict(name=CANDIDATE_V6_NAME, sha256=CANDIDATE_V6_CONFIG_SHA256):
+        errors.append("negation_nmm.base_candidate: not candidate v6 as pinned in code (CANDIDATE_V6_CONFIG_SHA256)")
+    here = nmm_settings()
+    if (m["layer"], m["parameters_sha256"]) != (here["version"], here["parameters_sha256"]):
+        errors.append(f"negation_nmm: the NMM layer here is {here}, not the configured layer and parameters")
+    return errors
+
+
+#: the fields a candidate v7b may differ from candidate v6 in
+NEGNMM_OWN_FIELDS = ("name", "description", "sources", "negation_nmm")
+
+
+def negnmm_base_errors(c: dict) -> list[str]:
+    """Candidate v7b is candidate v6 plus N1: every other field must equal the pinned candidate v6's (``CANDIDATE_V6``, itself checked
+    against ``CANDIDATE_V6_CONFIG_SHA256``, and v6 against v5 by ``wfreeze_base_errors``)."""
+    if "negation_nmm" not in c:
+        return []
+    v6 = json.loads(Path(CANDIDATE_V6).read_text())
+    if canonical_sha256(v6) != CANDIDATE_V6_CONFIG_SHA256 or v6.get("name") != CANDIDATE_V6_NAME:
+        return [f"{CANDIDATE_V6} is not the pinned candidate v6 (CANDIDATE_V6_CONFIG_SHA256): candidate v7b has no base"]
+    differ = sorted(k for k in set(c) | set(v6) if k not in NEGNMM_OWN_FIELDS and c.get(k) != v6.get(k))
+    return [f"candidate v7b must be candidate v6 plus N1 only: {differ} differ from {CANDIDATE_V6}"] if differ else []
 
 
 def component_code_errors(c: dict) -> list[str]:
@@ -897,6 +986,8 @@ def component_code_errors(c: dict) -> list[str]:
             errors += lmiss_code_errors(c)
         if is_wfreeze(c):
             errors += wfreeze_code_errors(c)
+        if is_negnmm(c):
+            errors += negnmm_code_errors(c)
     elif "switch" in c:
         s = c["switch"]
         want = dict(verdict_key=STACKED_VERDICT_KEY, kind=STACKED_VERDICT_KIND, declared_rule_sha256=STACKED_RULE_SHA256)
@@ -1015,7 +1106,7 @@ def load_config(path, *, allow_candidate: bool = False) -> tuple[dict, str]:
     errors = config_errors(c)
     if not errors:
         errors = (component_code_errors(c) + base_errors(c) + tstar_base_errors(c) + mpack_base_errors(c) + lmiss_base_errors(c)
-                  + wfreeze_base_errors(c))
+                  + wfreeze_base_errors(c) + negnmm_base_errors(c))
     if errors:
         raise SystemExit(f"{path}: " + "; ".join(errors))
     if not is_official(c) and not allow_candidate:
@@ -1733,9 +1824,94 @@ def wfreeze_switch(store, config: dict, store_spec: str = "r2") -> dict:
                                      "verdicts stand")
 
 
+def negnmm_code_pins() -> dict:
+    """``{path: SHA-256}`` of ``GR_CODE_PINS``, refused (ValueError) unless the file is the one pinned in code (``GR_CODE_PINS_SHA256``),
+    of its kind, with exactly the files and nothing else."""
+    raw = Path(GR_CODE_PINS).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != GR_CODE_PINS_SHA256:
+        raise ValueError("not the code pins pinned in code (GR_CODE_PINS_SHA256)")
+    body = json.loads(raw)
+    if set(body) != {"kind", "files"} or body.get("kind") != "rc0-candidate-v7b-code-pins" or not isinstance(body["files"], dict) \
+            or not body["files"]:
+        raise ValueError("not candidate v7b's code pins (kind and files only)")
+    return dict(body["files"])
+
+
+def negnmm_code_misses(root: Path | None = None) -> list[str]:
+    """The files of ``GR_CODE_PINS`` whose bytes here are not the pinned ones (missing or edited); bytes only, nothing imported."""
+    root = GR_CODE_ROOT if root is None else root
+    try:
+        pins = negnmm_code_pins()
+    except (OSError, ValueError) as e:
+        return [f"{Path(GR_CODE_PINS).name} ({e})"]
+    out = []
+    for rel, sha in pins.items():
+        try:
+            if hashlib.sha256((Path(root) / rel).read_bytes()).hexdigest() != sha:
+                out.append(rel)
+        except OSError:
+            out.append(rel)
+    return out
+
+
+def negnmm_switch(store, config: dict, store_spec: str = "r2") -> dict:
+    """Whether candidate v7b is switched on: candidate v6's switch (``wfreeze_switch`` on the pinned candidate v6: its five verdicts) AND
+    the grammar read's verdict (reports/grammar_read_rule.md).
+
+    Reads the verdict only for its identity (``kind``, ``phase``, ``rule_sha256``) and ``n1.adopted``; no score is read, returned or
+    printed. On only if: ``GR_RULE_SHA256`` and ``GR_VERDICT_SHA256`` are pinned (None until the verdict is stored and checked: off); the
+    configuration is the pinned candidate v7b (``CANDIDATE_V7B_CONFIG_SHA256``) naming the verdict pinned in code; the store is R2, read
+    straight; candidate v6 loads and its switch is on; N1's code is byte for byte the pinned code (``GR_CODE_PINS``); the stored verdict's
+    SHA-256 is ``GR_VERDICT_SHA256``; it is the declared grammar read's verdict and adopts N1. Returns ``{on, reason, key, sha256, store,
+    lever, wfreeze}`` (``wfreeze``: candidate v6's switch, or None)."""
+    m = config["negation_nmm"]
+    v = m["verdict"]
+    key = v["key"]
+    out = dict(on=False, key=key, sha256=None, store=str(store_spec), lever=v.get("lever"), wfreeze=None)
+    if canonical_sha256(config) != CANDIDATE_V7B_CONFIG_SHA256:
+        return dict(out, reason="the configuration is not the pinned candidate v7b (CANDIDATE_V7B_CONFIG_SHA256)")
+    if (key, v["kind"]) != (GR_VERDICT_KEY, GR_VERDICT_KIND):
+        return dict(out, reason="the configuration does not name the grammar read's verdict pinned in code")
+    if str(store_spec) not in SWITCH_STORES:
+        return dict(out, reason=f"the switch reads the verdicts only from {list(SWITCH_STORES)}, not --store {store_spec}")
+    changed = negnmm_code_misses()                  # bytes only, before anything of N1 is imported
+    try:
+        v6, _ = load_config(CANDIDATE_V6, allow_candidate=True)
+    except SystemExit as e:
+        return dict(out, reason=f"candidate v6, the form N1 is built on, does not load: {e}")
+    wf = wfreeze_switch(store, v6, store_spec)
+    out["wfreeze"] = wf
+    if not GR_RULE_SHA256 or not GR_VERDICT_SHA256:
+        return dict(out, reason="the grammar read's verdict is not pinned in code yet (GR_RULE_SHA256, GR_VERDICT_SHA256): "
+                                "candidate v7b waits for it")
+    if changed:
+        return dict(out, reason=f"N1's code is not the pinned code (GR_CODE_PINS): {changed} differ")
+    if not wf["on"]:
+        return dict(out, reason=f"candidate v6's switch is off: {wf['reason']}")
+    store = getattr(store, "inner", store)          # never a cached copy: the stored object itself
+    if not store.exists(key):
+        return dict(out, reason="no grammar read verdict is stored")
+    raw = store.get(key)
+    out["sha256"] = hashlib.sha256(raw).hexdigest()
+    if out["sha256"] != GR_VERDICT_SHA256:
+        return dict(out, reason="the stored grammar read verdict is not the one pinned in code (GR_VERDICT_SHA256)")
+    try:
+        verdict = json.loads(raw)
+    except json.JSONDecodeError:
+        return dict(out, reason="the stored grammar read verdict is not JSON")
+    if not isinstance(verdict, dict) or verdict.get("kind") != GR_VERDICT_KIND or verdict.get("phase") != "decide" \
+            or verdict.get("rule_sha256") != GR_RULE_SHA256:
+        return dict(out, reason="the stored object is not the declared grammar read's verdict")
+    if not isinstance(verdict.get("n1"), dict) or verdict["n1"].get("adopted") is not True:
+        return dict(out, reason="the grammar read did not adopt N1: RC0 keeps candidate v6")
+    return dict(out, on=True, reason="the grammar read adopted N1 (the negation headshake), and candidate v6's five verdicts stand")
+
+
 def config_switch(store, config: dict, store_spec: str = "r2") -> dict:
     """The switch of a switched configuration: five reads' for candidate v6, four for candidate v5, three for candidate v4, two for
-    candidate v3, the timed read's for candidate v2, the stacked read's otherwise."""
+    candidate v3, the timed read's for candidate v2, the stacked read's otherwise; six for candidate v7b."""
+    if is_negnmm(config):
+        return negnmm_switch(store, config, store_spec)
     if is_wfreeze(config):
         return wfreeze_switch(store, config, store_spec)
     if is_lmiss(config):
@@ -1749,6 +1925,8 @@ def config_switch(store, config: dict, store_spec: str = "r2") -> dict:
 
 def pinned_candidate_sha256(config: dict) -> str:
     """The canonical SHA-256 a switched configuration named by an alias must have."""
+    if is_negnmm(config):
+        return CANDIDATE_V7B_CONFIG_SHA256
     if is_wfreeze(config):
         return CANDIDATE_V6_CONFIG_SHA256
     if is_lmiss(config):
@@ -1761,12 +1939,15 @@ def pinned_candidate_sha256(config: dict) -> str:
 
 
 def pin_name(config: dict) -> str:
-    return ("CANDIDATE_V6_CONFIG_SHA256" if is_wfreeze(config) else "CANDIDATE_V5_CONFIG_SHA256" if is_lmiss(config) else "CANDIDATE_V4_CONFIG_SHA256" if is_mpack(config) else "CANDIDATE_V3_CONFIG_SHA256" if is_tstar(config)
+    return ("CANDIDATE_V7B_CONFIG_SHA256" if is_negnmm(config) else "CANDIDATE_V6_CONFIG_SHA256" if is_wfreeze(config) else "CANDIDATE_V5_CONFIG_SHA256" if is_lmiss(config) else "CANDIDATE_V4_CONFIG_SHA256" if is_mpack(config) else "CANDIDATE_V3_CONFIG_SHA256" if is_tstar(config)
             else "CANDIDATE_V2_CONFIG_SHA256" if is_timed(config) else "CANDIDATE_CONFIG_SHA256")
 
 
 def switch_source(config: dict) -> str:
     """The verdict(s) a switched configuration is switched on by, as the messages name them."""
+    if is_negnmm(config):
+        return ("grammar read, wrist freeze read stage B, L-confirm read, meaning pack read, timing floor and cap read and timed vocabulary "
+                "read verdicts")
     if is_wfreeze(config):
         return "wrist freeze read stage B, L-confirm read, meaning pack read, timing floor and cap read and timed vocabulary read verdicts"
     if is_lmiss(config):
@@ -1783,7 +1964,7 @@ def switch_chain(switch: dict) -> list[dict]:
     L-confirm verdict), then candidate v5's (``lmiss``, under candidate v6), candidate v4's (``mpack``), candidate v3's (``tstar``),
     then candidate v2's (``timed``)."""
     out, s = [switch], switch
-    for k in ("lmiss", "mpack", "tstar", "timed"):
+    for k in ("wfreeze", "lmiss", "mpack", "tstar", "timed"):
         if s.get(k):
             out.append(s[k])
             s = s[k]
@@ -1833,6 +2014,15 @@ def load_switched(spec, *, allow_candidate: bool, store_factory, store_spec: str
         raise SystemExit(f"--require-switch: {path} ({c['name']}) is not switched on: {switch['reason']}")
     if switch["on"] or allow_candidate:
         return c, sha, switch, None
+    if str(spec) in CONFIG_ALIASES and is_negnmm(c):    # candidate v7b without the grammar verdict: candidate v6 first, then v6's chain
+        message = (f"{spec} ({c['name']}) is not switched on: {switch['reason']} ({switch['key']}). Falling back to RC0 candidate v6 "
+                   f"({CANDIDATE_V6}): N1, the negation headshake, is off; everything of candidate v6 stays as its own switch allows.")
+        print(message, file=sys.stderr, flush=True)
+        c6, sha6, switch6, fb6 = load_switched("rc0-candidate-v6", allow_candidate=False, store_factory=store_factory,
+                                               store_spec=store_spec)
+        return c6, sha6, switch6, dict(requested=str(spec), requested_name=c["name"], requested_path=str(path), requested_file_sha256=sha,
+                                       switch=switch, message=message, to=c6["name"], path=fb6["path"] if fb6 else str(CANDIDATE_V6),
+                                       then=fb6)
     if str(spec) in CONFIG_ALIASES and is_wfreeze(c):   # candidate v6 without the stage-B verdict: candidate v5 first, then v5's chain
         message = (f"{spec} ({c['name']}) is not switched on: {switch['reason']} ({switch['key']}). Falling back to RC0 candidate v5 "
                    f"({CANDIDATE_V5}): FL0.1, the left-margin freeze, is off; everything of candidate v5 stays as its own switch allows.")
@@ -1907,6 +2097,10 @@ def load_switched(spec, *, allow_candidate: bool, store_factory, store_spec: str
         return official, official_sha, None, dict(requested=str(spec), requested_name=c["name"], requested_path=str(path),
                                                   requested_file_sha256=sha, switch=switch, message=message,
                                                   to="official", path=str(DEFAULT_CONFIG))
+    if is_negnmm(c):
+        raise SystemExit(f"{path} ({c['name']}) is a candidate switched on only by the grammar read's verdict together with candidate v6's "
+                         f"five, which do not switch it on: {switch['reason']}; --config rc0-candidate-v7b falls back to candidate v6 (then "
+                         "its chain), or give --allow-candidate to run it as an unswitched candidate (the record says so)")
     if is_wfreeze(c):
         raise SystemExit(f"{path} ({c['name']}) is a candidate switched on only by the wrist freeze read's stage-B verdict together with "
                          f"candidate v5's four, which do not switch it on: {switch['reason']}; --config rc0-candidate-v6 falls back to "
@@ -2690,6 +2884,17 @@ def wfreeze_compose(bundle: dict, config: dict, states: dict, lm: dict, state, f
                         state_sha256=WC.state_digest(frozen), checked_against="engine.compose_variant (the wrist freeze read's engine)")
 
 
+def negnmm_apply(state, frame_plan: dict, text: str, plan: dict):
+    """(state, record) of N1 on a composed candidate v7b state: ``negation_nmm.apply_negation`` on the plan's English-order words (RC0
+    signs in English order), then the identity check: every channel but face and head rotation must be the input's (refused otherwise)."""
+    from signtranslator.grammar import negation_nmm as N1
+    out, rec = N1.apply_negation(state, frame_plan, text, plan["selection"], plan["entries"])
+    diff = N1.manual_identity(state, out)
+    if diff:
+        raise SystemExit(f"N1 changed channels it must not touch: {diff}")
+    return out, rec
+
+
 def consensus_choice(states, scale=None) -> dict:
     """The draw whose composed motion is nearest the others (phase 3's lever 2): v1-view points, normalised; per pair the
     frame-aligned mean distance of the body points and of the hand-local points, each divided by ``scale`` (default:
@@ -3104,6 +3309,12 @@ def translate(args) -> dict:
     out_state = Path(args.state_out) if args.state_out else Path(args.out).with_suffix(".state.npz")
     texted = not args.from_state                     # components that read the English need the text
     nmm = bool(getattr(args, "nmm", False)) or (texted and bool((config.get("nmm") or {}).get("on")))
+    negnmm = texted and "negation_nmm" in config
+    if negnmm and nmm:
+        raise SystemExit(f"{config['name']} draws the negation headshake (N1): --nmm would draw it twice; run it without --nmm")
+    if negnmm:
+        rec["negation_nmm"] = dict(version=NEGNMM_VERSION, layer=config["negation_nmm"]["layer"],
+                                   parameters_sha256=config["negation_nmm"]["parameters_sha256"], on=True)
     if nmm:
         rec["nmm"] = dict(nmm_settings(), on=True)
         recipe = output_recipe(config, True)
@@ -3113,7 +3324,7 @@ def translate(args) -> dict:
     guard = bool(getattr(args, "meaning_guard", False)) or (texted and (bool((config.get("meaning_guard") or {}).get("on"))
                                                                          or fallback is not None))
     for path in (out_state, record_path(args), *((Path(args.out),) if args.out else ()),
-                 *((baseline_path(out_state),) if nmm or getattr(args, "explicit_face_baseline", False) else ()),
+                 *((baseline_path(out_state),) if nmm or negnmm or getattr(args, "explicit_face_baseline", False) else ()),
                  *((trace_path(args),) if guard else ())):
         # before anything is written
         if path.exists():
@@ -3230,6 +3441,12 @@ def translate(args) -> dict:
             seconds["finger_filter"] = round(time.time() - t, 3)
             rec["finger_filter"] = dict(hz=f["hz"], order=f["order"], adopted=f["verdict"]["adopted"],
                                         verdict=dict(key=f["verdict"]["key"], sha256=f["verdict"]["sha256"]))
+        if negnmm:                                    # N1 (candidate v7b): after compose and the finger filter, before saving
+            state, n1 = negnmm_apply(state, frame_plan, args.text, plan)
+            rec["negation_nmm"].update(markers=n1["markers"], unplaced=n1["unplaced"],
+                                       **{k: n1[k] for k in ("peak_yaw_deg", "brow_coefficients") if k in n1})
+            if n1["markers"] and n1.get("brow_baseline"):
+                write_face_baseline(rec, n1["brow_baseline"], out_state, config, args)
         if nmm:                                       # after compose (either branch), before the state is saved
             from signtranslator.grammar.nmm_layer import apply_nmm
             t = time.time()

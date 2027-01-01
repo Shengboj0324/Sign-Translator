@@ -1,0 +1,7 @@
+{
+ "files": {
+  "signtranslator/grammar/negation_nmm.py": "737485ce9f6db8cb4a28b62ca8c0a04d3633bafdcd4c7ab8967bd32093a3565a",
+  "signtranslator/grammar/nmm_layer.py": "fae27530e17cb3d09c047497d4a888333911d7f9a16843cf510a3972008d5945"
+ },
+ "kind": "rc0-candidate-v7b-code-pins"
+}
