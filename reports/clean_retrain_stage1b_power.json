@@ -1,0 +1,280 @@
+{
+ "bleu": {
+  "+0.00": 0.948,
+  "-0.10": 0.913,
+  "-0.25": 0.787,
+  "-0.50": 0.487,
+  "observed": -0.104,
+  "sd": 0.308
+ },
+ "centres": {
+  "Tc": {
+   "asllvd": {
+    "blink": 1.022,
+    "body": 0.648,
+    "face": 1.089,
+    "head_rotation": 0.883,
+    "left_hand": 0.703,
+    "right_hand": 0.708
+   },
+   "d20": {
+    "blink": 1.031,
+    "body": 0.744,
+    "face": 1.119,
+    "head_rotation": 0.979,
+    "head_translation": 1.197,
+    "left_gaze": 0.765,
+    "left_hand": 0.808,
+    "right_gaze": 0.766,
+    "right_hand": 0.72,
+    "root_translation": 1.169
+   },
+   "plans": {
+    "blink": 1.188,
+    "body": 0.707,
+    "face": 1.191,
+    "head_rotation": 0.872,
+    "left_hand": 0.705,
+    "right_hand": 0.715
+   }
+  },
+  "d2c-2k": {
+   "asllvd": {
+    "blink": 1.142,
+    "body": 0.643,
+    "face": 1.069,
+    "head_rotation": 0.848,
+    "left_hand": 0.716,
+    "right_hand": 0.688
+   },
+   "plans": {
+    "blink": 1.207,
+    "body": 0.701,
+    "face": 1.173,
+    "head_rotation": 0.829,
+    "left_hand": 0.709,
+    "right_hand": 0.686
+   }
+  },
+  "s8c": {
+   "asllvd": {
+    "blink": 0.916,
+    "body": 0.692,
+    "face": 0.873,
+    "head_rotation": 0.397,
+    "left_hand": 0.861,
+    "right_hand": 0.834
+   },
+   "d20": {
+    "blink": 0.919,
+    "body": 0.78,
+    "face": 0.985,
+    "head_rotation": 0.486,
+    "head_translation": 1.376,
+    "left_gaze": 0.723,
+    "left_hand": 0.923,
+    "right_gaze": 0.721,
+    "right_hand": 0.882,
+    "root_translation": 0.987
+   },
+   "plans": {
+    "blink": 0.834,
+    "body": 0.74,
+    "face": 0.94,
+    "head_rotation": 0.364,
+    "left_hand": 0.857,
+    "right_hand": 0.84
+   }
+  }
+ },
+ "channels": {
+  "A: T-c at batch 1 (a stable stage B like T-c without the padding defect)": {
+   "run_sd 0.05": {
+    "all": 0.9726,
+    "per_set": {
+     "asllvd": 0.9999,
+     "d20": 0.9879,
+     "plans": 0.9844
+    }
+   },
+   "run_sd 0.08": {
+    "all": 0.8435,
+    "per_set": {
+     "asllvd": 0.9963,
+     "d20": 0.9176,
+     "plans": 0.9141
+    }
+   }
+  },
+  "B: d2c step 2,000 at batch 1 (less trained)": {
+   "run_sd 0.05": {
+    "all": 0.9706,
+    "per_set": {
+     "asllvd": 0.999,
+     "d20": 0.9873,
+     "plans": 0.9835
+    }
+   },
+   "run_sd 0.08": {
+    "all": 0.8436,
+    "per_set": {
+     "asllvd": 0.9838,
+     "d20": 0.9153,
+     "plans": 0.9162
+    }
+   }
+  },
+  "C: as A, plans val 10% harder than the plans training clips on every channel": {
+   "run_sd 0.05": {
+    "all": 0.6656,
+    "per_set": {
+     "asllvd": 0.9999,
+     "d20": 0.9875,
+     "plans": 0.6732
+    }
+   },
+   "run_sd 0.08": {
+    "all": 0.5083,
+    "per_set": {
+     "asllvd": 0.9969,
+     "d20": 0.9168,
+     "plans": 0.5512
+    }
+   }
+  },
+  "D: as A, non-manual and head channels 10% worse everywhere": {
+   "run_sd 0.05": {
+    "all": 0.4666,
+    "per_set": {
+     "asllvd": 0.9899,
+     "d20": 0.6808,
+     "plans": 0.67
+    }
+   },
+   "run_sd 0.08": {
+    "all": 0.3029,
+    "per_set": {
+     "asllvd": 0.9395,
+     "d20": 0.505,
+     "plans": 0.5455
+    }
+   }
+  },
+  "E: as A, non-manual and head channels 20% worse everywhere": {
+   "run_sd 0.05": {
+    "all": 0.0098,
+    "per_set": {
+     "asllvd": 0.8105,
+     "d20": 0.0753,
+     "plans": 0.0902
+    }
+   },
+   "run_sd 0.08": {
+    "all": 0.0162,
+    "per_set": {
+     "asllvd": 0.6778,
+     "d20": 0.0795,
+     "plans": 0.1248
+    }
+   }
+  }
+ },
+ "inputs": {
+  "diagnosis": {
+   "d20.json": "32cabe7bfdd8e09028488fee74a0907cdea202ba2512a8c93503740851c59bc2",
+   "tr-plan.json": "f598746ac2702d8eb10e37a114ba81e3a6d96ae6831d1399357bd2a8566d0c39",
+   "words-asllvd.json": "ac39e0f65237d29cc09a29a42126e9adc441d27de0ce0c0b294b900230f52da9"
+  },
+  "stage1_read": [
+   "acquisition/2026-10-17-v1/derived/clean-retrain-s1/check/read.json",
+   "cd492595e8b9d42cc04b63a7902431e05710198f958b14890bd533015b9af89f"
+  ]
+ },
+ "kind": "clean-tok-s1b-power",
+ "manual_joint_at_zero": 0.94,
+ "model": {
+  "batch_sd": 0.03,
+  "channel_sims": 20000,
+  "note": "P, G1, G2 and the channel guards taken as independent; health and padding not simulated",
+  "run_sd": [
+   0.05,
+   0.08
+  ],
+  "set_sd": 0.03,
+  "sims": 1000
+ },
+ "observed_mean": -0.0018,
+ "p_go": {
+  "A: T-c at batch 1 (a stable stage B like T-c without the padding defect)": {
+   "run_sd 0.05": {
+    "P(healthy)=0.5": 0.457,
+    "P(healthy)=0.8": 0.732,
+    "P(healthy)=0.95": 0.869
+   },
+   "run_sd 0.08": {
+    "P(healthy)=0.5": 0.397,
+    "P(healthy)=0.8": 0.635,
+    "P(healthy)=0.95": 0.754
+   }
+  },
+  "B: d2c step 2,000 at batch 1 (less trained)": {
+   "run_sd 0.05": {
+    "P(healthy)=0.5": 0.456,
+    "P(healthy)=0.8": 0.73,
+    "P(healthy)=0.95": 0.867
+   },
+   "run_sd 0.08": {
+    "P(healthy)=0.5": 0.397,
+    "P(healthy)=0.8": 0.635,
+    "P(healthy)=0.95": 0.754
+   }
+  },
+  "C: as A, plans val 10% harder than the plans training clips on every channel": {
+   "run_sd 0.05": {
+    "P(healthy)=0.5": 0.313,
+    "P(healthy)=0.8": 0.501,
+    "P(healthy)=0.95": 0.595
+   },
+   "run_sd 0.08": {
+    "P(healthy)=0.5": 0.239,
+    "P(healthy)=0.8": 0.382,
+    "P(healthy)=0.95": 0.454
+   }
+  },
+  "D: as A, non-manual and head channels 10% worse everywhere": {
+   "run_sd 0.05": {
+    "P(healthy)=0.5": 0.219,
+    "P(healthy)=0.8": 0.351,
+    "P(healthy)=0.95": 0.417
+   },
+   "run_sd 0.08": {
+    "P(healthy)=0.5": 0.142,
+    "P(healthy)=0.8": 0.228,
+    "P(healthy)=0.95": 0.271
+   }
+  },
+  "E: as A, non-manual and head channels 20% worse everywhere": {
+   "run_sd 0.05": {
+    "P(healthy)=0.5": 0.005,
+    "P(healthy)=0.8": 0.007,
+    "P(healthy)=0.95": 0.009
+   },
+   "run_sd 0.08": {
+    "P(healthy)=0.5": 0.008,
+    "P(healthy)=0.8": 0.012,
+    "P(healthy)=0.95": 0.014
+   }
+  }
+ },
+ "paired_sd": 0.0864,
+ "primary": {
+  "+0.000": 0.992,
+  "-0.012": 0.55,
+  "-0.024": 0.019
+ },
+ "words": {
+  "+0.000": 1.0,
+  "-0.025": 0.997,
+  "-0.050": 0.29
+ }
+}
