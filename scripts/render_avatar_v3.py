@@ -318,7 +318,7 @@ def main(argv=None) -> int:
                         help="B156's finger pivots as exported, or re-seated where the skin weights bend (rig.skin_pivots)")
     parser.add_argument("--hand-fit", choices=("off", "d1", "d1s"), default="off",
                         help="opt-in development hand fit (signtranslator.avatar_v3.hand_fit); off = the direction copy")
-    parser.add_argument("--thumb-base", choices=("fixed", "movable"), default="fixed",
+    parser.add_argument("--thumb-base", choices=("fixed", "movable", "movable_skin"), default="fixed",
                         help="opt-in, development: the movable thumb base (signtranslator.avatar_v3.thumb)")
     parser.add_argument("--proportions", choices=("package", "mp13", "dev40"), default="package",
                         help="opt-in, development: digits re-bound (signtranslator.avatar_v3.thumb)")
@@ -356,7 +356,8 @@ def _render(args) -> int:
     state = ra.slice_state(state, args.start_seconds, args.max_seconds)
     args.out_dir.mkdir(parents=False, exist_ok=False)
     resolution = RENDER_SETTINGS["quality"][args.quality]["resolution"]
-    rig = build_rig(finger_pivots=args.finger_pivots, proportions=args.proportions)
+    rig = build_rig(finger_pivots=args.finger_pivots, proportions=args.proportions,
+                    thumb_shapes=args.thumb_base == "movable_skin")
     binding = build_binding(rig)
     view = mh_view(rig)
     stored = canonical_motion(state, allow_inferred=args.allow_inferred, rest_locals=binding.rest_locals())
@@ -381,6 +382,9 @@ def _render(args) -> int:
             weights[:, k] = correctives[n]
     final = replace(uncorrected, local_rotations=local, target_globals=worlds, shape_weights=weights,
                     correctives=corrective_record, local_translations=corrected.local_translations)
+    if args.thumb_base == "movable_skin":
+        from signtranslator.avatar_v3.thumb import with_thumb_shapes
+        final = with_thumb_shapes(rig, final)
     timings["collision_s"] = time.perf_counter() - t1
     t1 = time.perf_counter()
     globals_, parts = pose_frames(rig, final.local_rotations, final.shape_names, final.shape_weights,

@@ -277,3 +277,71 @@ def test_harness_arm_tables():
     assert set(H.ARM_THUMB) <= set(H.ARM_FITS) and set(H.ARM_PROPS) <= set(H.ARM_FITS)
     assert H.ARM_THUMB.get("v3", "fixed") == "fixed" and H.ARM_PROPS.get("v3", "package") == "package"
     assert "signtranslator/avatar_v3/thumb.py" in H.V3_CODE
+
+
+@needs_exports
+def test_dev40_scales_each_digit_by_its_factor(rig):
+    from signtranslator.avatar_v3.hands import tip_offsets
+    from signtranslator.avatar_v3.rig import build_rig
+    from signtranslator.avatar_v3.thumb import DEV40_FACTORS
+    r = build_rig(proportions="dev40")
+    assert r.record["proportions_rebound"]["factors"] == DEV40_FACTORS
+
+    def chain(rg, s, d, k):
+        index, rest = rg.index(), rg.rest_globals.numpy()
+        heads = [rest[index[f"{d}_0{q}_{s}"], :3, 3] for q in (1, 2, 3)]
+        heads.append(heads[2] + rest[index[f"{d}_03_{s}"], :3, :3] @ tip_offsets(rg)[(s, k)])
+        return np.array([np.linalg.norm(heads[q + 1] - heads[q]) for q in range(3)])
+    for s in "lr":
+        for k, d in enumerate(("thumb", "index", "middle", "ring", "pinky")):
+            ratio = chain(r, s, d, k) / chain(rig, s, d, k)
+            assert np.allclose(ratio[:2], DEV40_FACTORS[d], atol=1e-9), (s, d, ratio)
+            assert abs(ratio[2] - DEV40_FACTORS[d]) < 2e-2, (s, d, ratio)
+
+
+# ------------------------------------------------------------------------------------------------ movable_skin
+
+@needs_exports
+def test_movable_skin_moves_each_vertex_by_its_mask(monkeypatch):
+    """At rest rotations, a thumb-base translation moves every vertex by mask(v) x the translation: pure hand skin by
+    its spatial falloff (the bone does not move it), pure thumb skin fully, finger phalanges and the other hand not."""
+    from types import SimpleNamespace
+    import render_avatar_v3 as rv
+    from signtranslator.avatar_v3.rig import build_rig, rig_identity
+    from signtranslator.avatar_v3 import thumb
+    r = build_rig(thumb_shapes=True)
+    assert rig_identity(r) != DEFAULT_RIG_IDENTITY and r.record["thumb_shapes"] is True
+    index = r.index()
+    rest = r.rest_globals.numpy()
+    B = len(r.bone_names)
+    t = np.zeros((1, B, 3))
+    t[0, index["thumb_01_r"]] = [.04, -.08, .05]
+    motion = SimpleNamespace(shape_names=(), shape_weights=np.zeros((1, 0)), local_translations=t)
+    monkeypatch.setattr("dataclasses.replace", lambda obj, **kw: SimpleNamespace(**{**vars(obj), **kw}))
+    m = thumb.with_thumb_shapes(r, motion)
+    assert m.shape_names[-6:] == ("ThumbBase_X_L", "ThumbBase_Y_L", "ThumbBase_Z_L", "ThumbBase_X_R", "ThumbBase_Y_R",
+                                  "ThumbBase_Z_R")
+    assert np.allclose(m.shape_weights[0, -3:], t[0, index["thumb_01_r"]])
+    _, parts = rv.pose_frames(r, np.tile(np.eye(3), (1, B, 1, 1)), m.shape_names, m.shape_weights, t)
+    a, b = r.parts["hands"]
+    moved = parts["hands"][0].astype(np.float64) - r.rest_vertices.numpy()[a:b]
+    world = rest[index["hand_r"], :3, :3] @ t[0, index["thumb_01_r"]]
+    mask, w_thumb = thumb.thumb_skin_mask(r.bone_names, r.parents, rest, r.rest_vertices.numpy(), r.weights.numpy(),
+                                          (a, b), "r")
+    want = mask[a:b, None] * world[None]
+    assert np.abs(moved - want).max() < 1e-5                      # float32 vertices
+    carried = mask[a:b] - w_thumb[a:b] > .3
+    assert carried.sum() > 100                                    # hand skin around the metacarpal is carried
+    left = r.rest_vertices.numpy()[a:b, 0] > 0
+    assert np.abs(moved[left]).max() < 1e-6
+    w = r.weights.numpy()[a:b]
+    tips = [index[f"{d}_03_r"] for d in ("index", "middle", "ring", "pinky")]
+    on_tips = w[:, tips].sum(1) > .99
+    assert np.abs(moved[on_tips]).max() < 1e-6
+
+
+@needs_exports
+def test_movable_skin_needs_the_shapes(rig):
+    from signtranslator.avatar_v3.thumb import apply_thumb_base
+    with pytest.raises(ValueError):
+        apply_thumb_base(rig, object(), "movable_skin")

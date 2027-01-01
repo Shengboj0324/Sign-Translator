@@ -34,7 +34,18 @@ from pathlib import Path
 
 import numpy as np
 
-THUMB_BASES = ("fixed", "movable")
+THUMB_BASES = ("fixed", "movable", "movable_skin")
+#: ``movable_skin``: the movable base, plus the thumb's metacarpal skin carried with it. B156 weights most of the thenar
+#: and the thumb's metacarpal skin to the hand, so translating ``thumb_01`` alone moves the thumb from the MCP outwards
+#: and leaves the base MediaPipe sees behind (development batch 1: the rig's thumb-base error fell 0.172 -> 0.046 palm
+#: units, the render's reader-view base error only 0.54 -> 0.49). Three rest-space shape channels per side
+#: (``ThumbBase_{X,Y,Z}_{L,R}``, one per axis of the hand's rest frame, weight = the translation's component in dm) move
+#: each vertex by ``mask(v) - w_thumb(v)`` of the translation before skinning, so that in all it moves by ``mask(v)``:
+#: 1 on the thumb's own skin, a smooth falloff on hand skin around the thumb's metacarpal (1 within
+#: :data:`THUMB_SKIN_R0` dm of the CMC -> MCP segment, 0 beyond :data:`THUMB_SKIN_R1`, smoothstep between), times the
+#: share of the vertex not on the four fingers' phalanges. Radii fixed a priori (the thenar mound is about 3 cm).
+THUMB_SKIN_R0, THUMB_SKIN_R1 = 0.10, 0.30
+THUMB_SHAPE = "ThumbBase_{axis}_{S}"
 PROPORTIONS = ("package", "mp13", "dev40")
 #: ``dev40``: one factor per digit (all three segments), the inverse of the median length ratio (v3 render over the
 #: source) of each digit's chain in the letter reader's own view (MediaPipe on the render against MediaPipe on the real
@@ -204,6 +215,69 @@ def thumb_base_translations(rig, canonical, *, palm_model=None, ratios=None) -> 
     return out, dict(max_dm=THUMB_BASE_MAX_DM, sides=record)
 
 
+def thumb_skin_mask(names, parents, rest: np.ndarray, vertices: np.ndarray, weights: np.ndarray, hand_range,
+                    s: str) -> tuple[np.ndarray, np.ndarray]:
+    """(V,) the total share of the thumb-base translation each vertex should take (module doc) and (V,) its weight on
+    the thumb subtree (which the bone translation already moves)."""
+    index = {n: i for i, n in enumerate(names)}
+    children = {i: [j for j, p in enumerate(parents) if p == i] for i in range(len(names))}
+
+    def subtree(i):
+        out, stack = set(), [i]
+        while stack:
+            k = stack.pop()
+            out.add(k)
+            stack += children[k]
+        return sorted(out)
+    thumb = subtree(index[f"thumb_01_{s}"])
+    fingers = sorted({j for d in DIGITS[1:] for j in subtree(index[f"{d}_01_{s}"])} |
+                     {index[f"{d}_01_half_{s}"] for d in DIGITS[1:] if f"{d}_01_half_{s}" in index})
+    a, b = hand_range
+    v = vertices
+    w_thumb = weights[:, thumb].sum(1)
+    p0, p1 = rest[index[f"thumb_01_{s}"], :3, 3], rest[index[f"thumb_02_{s}"], :3, 3]
+    seg = p1 - p0
+    t = np.clip((v - p0) @ seg / (seg @ seg), 0., 1.)
+    d = np.linalg.norm(v - (p0 + t[:, None] * seg), axis=1)
+    x = np.clip((THUMB_SKIN_R1 - d) / (THUMB_SKIN_R1 - THUMB_SKIN_R0), 0., 1.)
+    spatial = x * x * (3. - 2. * x)
+    on_side = np.zeros(len(v), dtype=bool)
+    on_side[a:b] = np.sign(v[a:b, 0]) == (1. if s == "l" else -1.)
+    mask = np.where(on_side, np.maximum(w_thumb, spatial * (1. - weights[:, fingers].sum(1))), 0.)
+    return np.clip(mask, 0., 1.), np.where(on_side, w_thumb, 0.)
+
+
+def thumb_base_shapes(names, parents, rest: np.ndarray, vertices: np.ndarray, weights: np.ndarray, hand_range) -> dict:
+    """The six ``ThumbBase`` rest-space shapes (module doc): name -> ((K,) vertex indices, (K, 3) deltas per dm)."""
+    index = {n: i for i, n in enumerate(names)}
+    out = {}
+    for s in "lr":
+        mask, w_thumb = thumb_skin_mask(names, parents, rest, vertices, weights, hand_range, s)
+        extra = np.clip(mask - w_thumb, 0., 1.)
+        idx = np.flatnonzero(extra > 1e-6)
+        axes = rest[index[f"hand_{s}"], :3, :3]
+        for k, axis in enumerate("XYZ"):
+            out[THUMB_SHAPE.format(axis=axis, S=s.upper())] = (idx, extra[idx, None] * axes[:, k][None])
+    return out
+
+
+def with_thumb_shapes(rig, motion):
+    """``motion`` (with ``local_translations`` from the movable base) with the ``ThumbBase`` shape weights appended:
+    each side's channel weights are its ``thumb_01`` translation in the hand's rest frame (dm)."""
+    from dataclasses import replace
+    index = rig.index()
+    names, cols = list(motion.shape_names), [motion.shape_weights]
+    for s in "lr":
+        t = motion.local_translations[:, index[f"thumb_01_{s}"]]
+        for k, axis in enumerate("XYZ"):
+            names.append(THUMB_SHAPE.format(axis=axis, S=s.upper()))
+            cols.append(t[:, k:k + 1])
+    missing = [n for n in names if n not in rig.shapes]
+    if missing:
+        raise ValueError(f"rig lacks shapes {missing} (build it with thumb_shapes=True)")
+    return replace(motion, shape_names=tuple(names), shape_weights=np.concatenate(cols, axis=1))
+
+
 def apply_thumb_base(rig, motion, mode: str):
     """``motion`` (a ``V3Retargeted``) with the thumb base ``mode`` applied: "fixed" returns it unchanged; "movable"
     sets its ``local_translations`` (:func:`thumb_base_translations`). Returns (motion, record)."""
@@ -212,9 +286,11 @@ def apply_thumb_base(rig, motion, mode: str):
         raise ValueError(f"thumb_base must be one of {THUMB_BASES}")
     if mode == "fixed":
         return motion, {}
+    if mode == "movable_skin" and not rig.record.get("thumb_shapes"):
+        raise ValueError("movable_skin needs a rig built with thumb_shapes=True")
     translations, record = thumb_base_translations(rig, motion.canonical)
     return replace(motion, local_translations=translations), dict(thumb_base=mode, **record)
 
 
-__all__ = ["apply_thumb_base", "THUMB_BASES", "PROPORTIONS", "THUMB_BASE_MAX_DM", "rebind_proportions", "forward_kinematics",
+__all__ = ["apply_thumb_base", "thumb_base_shapes", "with_thumb_shapes", "thumb_skin_mask", "THUMB_BASES", "PROPORTIONS", "THUMB_BASE_MAX_DM", "rebind_proportions", "forward_kinematics",
            "thumb_base_translations", "mp13_ratios"]

@@ -312,7 +312,7 @@ def skin_pivots(names, parents, rest: np.ndarray, vertices: np.ndarray, weights:
 
 
 def build_rig(export_dir=EXPORT_DIR, *, body_cut: float = BODY_CUT, arm_cut: float = ARM_CUT,
-              finger_pivots: str = "skin", proportions: str = "package") -> V3Rig:
+              finger_pivots: str = "skin", proportions: str = "package", thumb_shapes: bool = False) -> V3Rig:
     """Graft the B156 hands onto Civilian_F (see the module doc). Deterministic; records every input hash.
     ``proportions``: "package" (the default: B156's lengths), or opt-in "mp13" / "dev40" (every digit's segments
     re-bound, ``avatar_v3.thumb.rebind_proportions``)."""
@@ -471,8 +471,15 @@ def build_rig(export_dir=EXPORT_DIR, *, body_cut: float = BODY_CUT, arm_cut: flo
         rest, q3 = reorient(names, rest)
         frame_change = frame_change @ q3
         proportion_record["reorient_max_change"] = float(np.abs(q3 - np.eye(3)).max())
+    if thumb_shapes:                 # opt-in: the movable thumb base's skin channels (avatar_v3.thumb)
+        from .thumb import thumb_base_shapes
+        extra = thumb_base_shapes(names, parents, rest, vertices, weights_all, parts_v["hands"])
+        if set(extra) & set(shapes):
+            raise ValueError("thumb-base shape names collide")
+        shapes.update(extra)
     record = dict(version=VERSION, body_cut=body_cut, arm_cut=arm_cut, finger_pivots=finger_pivots,
                   pivots_reseated=pivot_record, proportions=proportions, proportions_rebound=proportion_record,
+                  **({"thumb_shapes": True} if thumb_shapes else {}),
                   sources={e.key: dict(source_sha256=e.source_sha256, archive_sha256=e.archive_sha256)
                            for e in (body, arms, hair)},
                   parts={p: dict(vertices=int(b - a), faces=int(parts_f[p][1] - parts_f[p][0])) for p, (a, b) in parts_v.items()},

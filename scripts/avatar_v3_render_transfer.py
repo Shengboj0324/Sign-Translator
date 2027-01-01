@@ -48,21 +48,27 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 SEED = 20261231
-MAX_WORKERS = 2                                 # Mac safety: at most two Blender processes at once
+#: ONE Blender process at a time (2027-01-01): with two or more rendering at once, byte-identical bundles gave
+#: different videos (GPU contention suspected) and 2.6% of letter crops flipped between runs; one at a time renders
+#: identical frames (the determinism check in reports/avatar_v3_thumb.md)
+MAX_WORKERS = 1
 CAMERA_FILE = ROOT / "reports" / "avatar_v3_selfie_camera.json"
 #: v3 arms and their hand fit (signtranslator.avatar_v3.hand_fit)
 #: v3 arms: hand fit and finger pivots (signtranslator.avatar_v3.rig.PIVOTS). ``v3`` is the current default (skin
 #: pivots, no fit); ``v3p*`` the package pivots (development round 1 called them v3 / v3d1); ``v3s*`` round 2's names
 #: for the skin pivots; ``v3m`` skin pivots with the knuckles re-seated too
 ARM_FITS = {"v3": "off", "v3d1": "d1", "v3p": "off", "v3pd1": "d1", "v3s": "off", "v3sd1": "d1", "v3m": "off",
-            "v3t": "off", "v3q": "off", "v3tq": "off", "v3r": "off", "v3tr": "off"}
+            "v3t": "off", "v3q": "off", "v3tq": "off", "v3r": "off", "v3tr": "off", "v3u": "off", "v3uq": "off",
+            "v3ur": "off"}
 ARM_PIVOTS = {"v3": "skin", "v3d1": "skin", "v3p": "package", "v3pd1": "package", "v3s": "skin", "v3sd1": "skin",
-              "v3m": "skin_mcp", "v3t": "skin", "v3q": "skin", "v3tq": "skin", "v3r": "skin", "v3tr": "skin"}
+              "v3m": "skin_mcp", "v3t": "skin", "v3q": "skin", "v3tq": "skin", "v3r": "skin", "v3tr": "skin",
+              "v3u": "skin", "v3uq": "skin", "v3ur": "skin"}
 #: branch avatar-v3-thumb (signtranslator.avatar_v3.thumb): ``v3t`` the movable thumb base; ``v3q`` the MediaPipe
 #: 13-person proportions, ``v3r`` the reader-view (dev40) proportions; ``v3tq`` / ``v3tr`` combined. Every other arm
-#: has the fixed base and the package proportions
-ARM_THUMB = {"v3t": "movable", "v3tq": "movable", "v3tr": "movable"}
-ARM_PROPS = {"v3q": "mp13", "v3tq": "mp13", "v3r": "dev40", "v3tr": "dev40"}
+#: has the fixed base and the package proportions. ``v3u*``: the movable base with the thumb's metacarpal skin carried
+ARM_THUMB = {"v3t": "movable", "v3tq": "movable", "v3tr": "movable", "v3u": "movable_skin", "v3uq": "movable_skin",
+             "v3ur": "movable_skin"}
+ARM_PROPS = {"v3q": "mp13", "v3tq": "mp13", "v3r": "dev40", "v3tr": "dev40", "v3uq": "mp13", "v3ur": "dev40"}
 V3_CODE = ("scripts/avatar_v3_render_transfer.py", "scripts/render_avatar_v3.py", "signtranslator/avatar_v3/rig.py",
            "signtranslator/avatar_v3/hand_fit.py", "signtranslator/avatar_v3/hands.py",
            "signtranslator/avatar_v3/retarget.py", "signtranslator/avatar_v3/check_view.py",
@@ -212,7 +218,7 @@ class V3Avatar:
         from signtranslator.avatar_v3.check_view import mh_view
         from signtranslator.avatar_v3.retarget import build_binding
         from signtranslator.avatar_v3.rig import build_rig
-        self.rig = build_rig(finger_pivots=pivots, proportions=proportions)
+        self.rig = build_rig(finger_pivots=pivots, proportions=proportions, thumb_shapes=thumb_base == "movable_skin")
         self.thumb_base = thumb_base
         self.binding = build_binding(self.rig)
         self.view = mh_view(self.rig)
@@ -241,8 +247,12 @@ class V3Avatar:
         for k, n in enumerate(r.shape_names):
             if n in correctives:
                 w[:, k] = correctives[n]
-        return replace(r, local_rotations=local, target_globals=worlds, shape_weights=w, correctives=crec,
-                       local_translations=corrected.local_translations), record
+        out = replace(r, local_rotations=local, target_globals=worlds, shape_weights=w, correctives=crec,
+                      local_translations=corrected.local_translations)
+        if self.thumb_base == "movable_skin":
+            from signtranslator.avatar_v3.thumb import with_thumb_shapes
+            out = with_thumb_shapes(self.rig, out)
+        return out, record
 
     def hand_points(self, globals_, side: str) -> np.ndarray:
         from signtranslator.avatar_v3.hands import hand_points
@@ -680,7 +690,7 @@ def main(argv=None) -> int:
         c = sub.add_parser(name)
         c.add_argument("--split-dir", required=True)
         c.add_argument("--work-dir", required=True)
-        c.add_argument("--workers", type=int, default=2)
+        c.add_argument("--workers", type=int, default=1)
         c.add_argument("--blender", default="/Applications/Blender.app/Contents/MacOS/Blender")
         c.add_argument("--out", required=True)
         if name in ("run", "oracles"):
