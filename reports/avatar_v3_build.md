@@ -103,3 +103,39 @@ Builder's report only: nothing here is adopted. Every handshape number below is 
     my temp renders were removed.
   - At 11:17 UTC, with 26 GB free, I relaunched with a third arm (`v3d1`, the opt-in hand fit). Other agents' jobs
     stay paused until the disk recovers. **Coordinator: disk is the binding constraint.**
+- 11:00–11:30: **independent adversarial review** (subagent given the code and data only). It found 2 blocking, 6
+  should-fix and 8 minor. It also confirmed as correct: frames and units, reorientation, origin shift, skinning
+  (5e-15), graft indexing, the pivots B156 re-seats, the twist split bones, the helper formulas, the
+  supination/extension/ulnar signs, handedness, the check view, the camera intrinsics and RC0 untouched.
+  - **B1 (fixed).** The forearm roll was wrapped one frame at a time. On demo states the twist bones snapped
+    126–180° between frames and SUP/PRON swapped in one frame (4 of 20 clip-sides). Now unwrapped along the clip
+    (B152 "unwrap across frames") and limited to B152's range of −80° to +87° (anatomical).
+  - **B2 (fixed).** The power null (v3 reads replaced by today's) had zero variance and could not fail. Now it
+    swaps the two arms exchangeably per clip; clips are resampled within person; scenarios are 24 and 30 persons
+    by 10 and 20 clips.
+  - **S3 (honest framing).** The hands-in-frame result for v3 is in-sample on those sentences, and the frame is not
+    all of signing space:
+    - the frame top (9.7 dm) is only 1.0 dm above the hair, so overhead reaches are cut (the raised-arm probe's
+      fingertips reach 11.0 dm);
+    - the 12.8 dm span draws v3 at 0.70× RC0's pixels per unit in bulk renders (60 against 85 px/dm); demo quality
+      (1,080 px) restores 84 px/dm.
+    - The frame holds rest, lap-level and lateral signing and everything in the ten sentences; it is a framing
+      choice, not a guarantee.
+  - **S4 (fixed).** The harness resume now keys every render on its arm, every code file it depends on, the scene,
+    the camera, the state content and the Blender version. All earlier renders were discarded and re-rendered.
+  - **S5 (fixed).** The rule's T1 was a superiority bound under a non-inferiority question. T1 is now
+    non-inferiority (lower bound ≥ −0.02), and T2 (merge reduction) stays superiority. Changed before any v3
+    development number was read.
+  - **S6 (fixed).** Both arms' oracles now use the same fingertip definition; v3's mesh tips are report-only.
+  - **S7 (fixed with B2).**
+  - **S8 (fixed).** Tests now perturb the arms, check signed and clamped roll and unwrap across ±180°, and check that
+    the digest covers every imported module. **4 of 4 roll mutants are killed.**
+  - Minor findings fixed: opposition now uses its volar component; `_axes_check` added; `rig_identity` now covers
+    shapes, faces and the frame change.
+  - Minor findings disclosed and unchanged:
+    - the upper-arm twist bones stay at rest, as RC0 (no Untwist);
+    - `wrist_inner` has no translation compensation (at most about 2 mm);
+    - the roll runs about the forearm y axis, not the oblique ulnar line;
+    - the collision module's parity fill hollows part of the head on this open mesh (penetration numbers only;
+      the correction uses front maps).
+- 11:34: development letter read relaunched from scratch (today, v3, v3d1; 120 renders).
