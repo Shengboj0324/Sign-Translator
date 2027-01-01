@@ -1,6 +1,6 @@
 {
  "development": true,
- "source": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/results/dev40_v2.json",
+ "source": "~/.sign-translator-ops/avatar-v3/results/dev40_v2.json",
  "arm": "v3s",
  "crops": 508,
  "dev_persons": 16,

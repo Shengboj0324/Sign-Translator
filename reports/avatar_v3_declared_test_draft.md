@@ -32,7 +32,7 @@ avatar version.
 | Arm | What | Command |
 |---|---|---|
 | today (decides) | RC0 avatar, production path | `fingerspelling_render_transfer.Avatar` (render_avatar.py unchanged) |
-| v3 | avatar v3, frozen | `avatar_v3_render_transfer.V3Avatar` (`render_avatar_v3.py` pipeline) |
+| v3 | avatar v3, frozen: the harness arm `v3` (skin-derived finger pivots, the default; no hand fit unless frozen otherwise) | `avatar_v3_render_transfer.V3Avatar` (`render_avatar_v3.py` pipeline) |
 
 Both arms render through the pinned selfie camera's intrinsics. v3's camera placement is frozen in
 `reports/avatar_v3_selfie_camera.json`, calibrated on the rt-v1 calibration clips only. Both are re-extracted with
@@ -56,8 +56,11 @@ the clean extractor and read by frozen L1 v3 (decides) and frozen v2 (second rea
   difference of gaps within ±0.04.
 - The draw is pre-registered like `reports/avatar_v2_render_prereq_fresh.md`, using clips no v3 iteration used.
 - The check shows that the v3 mesh loses no more against its own rig than today's mesh does.
-- **Both arms' oracles use the same fingertip definition** (0.2 units along the last bone, `oracle.npz`), so the
-  gaps differ only by rig and mesh. v3's mesh-tip oracle (`oracle_mesh.npz`) is report-only.
+- **Both arms' oracles must put the fingertip at the same place relative to each rig's own mesh tip.** Today's
+  harness uses 0.2 units along the last bone for both. On today's rig that lands 2–8 mm inside the finger; on v3
+  (skin pivots) it lands 0–5 mm past the fingertips and about 10 mm short on the thumb (second review, S5). Before
+  declaration, the oracle tip is redefined as a fixed fraction of each rig's last-joint-to-mesh-tip distance, with
+  today's mesh tips computed as v3's are. Both definitions are reported.
 
 ## 2. Population
 
@@ -97,7 +100,7 @@ Every bound is one-sided at 97.5%. **Adopt only if T1, T2, T3 and V2 all pass.**
 | **T1** | mean per-person accuracy gain, v3 − today (non-inferiority) | Student-t lower bound ≥ **−0.02** |
 | **T2** | per-person merge-rate difference over the named merges S→A, E→N, M→N, O→N, D→L, Y→I, I→Y (per crop; v3 − today) | t upper bound ≤ **−0.35 × today's mean rate** |
 | **T3** | for every letter with ≥ 20 crops: per-person change in that letter's accuracy | no Holm-corrected (family α 0.025) confident harm below **−0.05** |
-| **V2** | second reader (frozen v2): per-person accuracy gain | t upper bound not below **−0.02** |
+| **V2** | second reader (frozen v2): per-person accuracy gain | t upper bound not below **−0.02**. **Missing second-reader readings make the read INVALID**, not a pass (`hand_transfer_test.decide` returns None for V2 without them) |
 
 **Report-only:**
 - per-letter precision against the source for A, N, L, I, O, M, E, S, D, Y (T4);

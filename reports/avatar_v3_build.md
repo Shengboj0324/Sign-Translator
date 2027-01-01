@@ -205,7 +205,7 @@ Results:
 
    MediaPipe sees the joints where the weights bend, not where B156's pivots are.
 
-**Fix (opt-in, `finger_pivots="skin"`, `rig.skin_pivots`).**
+**Fix (`finger_pivots="skin"`, `rig.skin_pivots`; the v3 default since 13:42).**
 - Each PIP, DIP, thumb MCP and IP pivot (and the half joint sharing it) moves along its segment to where the
   asset's weights give the child side half the rotation (half helpers count ½, as driven).
 - The mesh and weights are unchanged, so the rest pose is unchanged.
@@ -219,8 +219,78 @@ Results:
 
 ## Process notes
 
-- I edited `render_avatar_v3.py` (the `--finger-pivots` option, default unchanged) while the side-by-side demo was
+- I edited `render_avatar_v3.py` (the `--finger-pivots` option, whose default was unchanged at that point) while the side-by-side demo was
   launching it. The v1-03 v3 render was correctly refused (the code digest differed between its start and end) and
   the demo run stopped after v1-02. The demo will be redone after the rig decision, all sentences on one code
   version.
 - Earlier, I edited `avatar_v3_render_transfer.py` during the framing run (disclosed above).
+
+## Development letter read, round 2 (12:54–13:38; skin pivots; DEVELOPMENT ONLY, same 40 clips)
+
+R2 `training-runs/avatar-v3/dev/render-transfer-dev40-v2-skin-pivots.json`; summary
+`reports/avatar_v3_render_transfer_dev2_summary.json`. Today's arm was resumed from round 1.
+
+| Arm | Render accuracy [95% CI] | Rig oracle | Oracle − render |
+|---|---|---|---|
+| today | 0.827 [0.784, 0.857] | 0.787 | −0.039 |
+| v3s (skin pivots) | **0.778** [0.722, 0.808] | 0.736 | −0.041 |
+| v3s + d1 fit | 0.740 [0.692, 0.783] | 0.825 | +0.085 |
+
+- v3s − today: −0.049 [−0.099, −0.018]. **The mesh no longer loses letters to its rig: the gap equals today's.**
+- What remains is at the rig level (oracle 0.736 against 0.787): the thumb (S→A 11, T→A 4, O unread 9) and D→L 7.
+- Better than today: E 0.63→0.77, R 0.68→0.80, L 0.90→1.00, W, Y.
+- Worse than today: O 0.84→0.51, D 0.41→0.06, S 0.67→0.50, T 0.95→0.77, B 1.00→0.75.
+- The draft rule's forecast: T1 fails (lower bound −0.12), T2 fails (the named merges rise), T3 declares no harm.
+- **Caveat found afterwards:** round 2's v3 arms ran with the cumulative roll unwrap (review 2, B1), which could
+  pin a clip's forearm twist to a range end. That affects forearm and wrist skin, not the fingers. Round 3 re-reads
+  v3 on the fixed code.
+
+## Second adversarial review (13:45–13:55) and dispositions
+
+- **B1, fixed (52cd… follow-up).** The cumulative `np.unwrap` pinned every frame after one ±180° jump to a range
+  end. On demo v1-08, 104 of 104 left-arm frames were held at −80 while the hand was supinated.
+  - Now: a frame inside B152's range keeps its own wrapped roll; an excursion outside holds the end it left by
+    until the roll returns; a clip that starts outside takes the nearer end; NaN repeats the previous frame.
+  - On the ten demo states: 0 in-range frames changed. 43 remaining jumps over 30°: 37 are the generated hand
+    itself turning 46° median (up to 70°) between frames, 6 are re-entries on the other side.
+  - Tests cover the round trip and the edges.
+- **S2.** The tests run on the package pivots, because the Blender parity test must. The default (skin) rig was
+  run through the suite by the reviewer by hand, and the pivot tests cover it. Parametrising all tests is left as a
+  follow-up.
+- **S3, fixed.** Arms renamed: `v3` is the default (skin pivots), `v3p` the package pivots (round 1's v3 / v3d1 are
+  v3p / v3pd1), `v3s` round 2's name. The power script's default arm exists. The build record still holds the
+  package rig's rest hash; the render record (`verification.json`) carries the rig record with `finger_pivots` and
+  the re-seat table.
+- **S4, fixed.** The render key adds the hand-fit modules, canonical skeleton, multichannel, landmark kinematics,
+  the three exports and the library versions. `arm_code` is re-checked after each render, and a resumed render's
+  video SHA and extraction are verified.
+- **S5, open, required before any declaration.** The 0.2-unit oracle tip lands at different places on each rig's
+  real fingertip: today 2–8 mm inside the finger; v3 skin fingers 0–5 mm past the tip and the thumb about 10 mm
+  short. The prerequisite's gap must use one definition relative to each rig's own mesh tip. Recorded in the rule.
+- **S6, fixed.** The null now draws one swap per (simulated person, unique clip). The power simulation is re-run on
+  round 3.
+- **S7, investigated.** `skin_mcp` re-seats the knuckles by the same rule (moves 0.67–0.74 cm). The MediaPipe
+  flat-hand check is mixed: knuckles 0.091/0.058/0.031/0.061 against skin's 0.096/0.050/0.050/0.073, and
+  PIP/DIP/tips slightly worse. Not adopted; kept as a candidate.
+- **Minor.**
+  - The thumb MCP crossing varies up to 2.3 mm across parameters (fingers at most 0.5 mm): recorded.
+  - V2 must require second-reader readings: recorded in the rule.
+  - Home paths were removed from the report JSONs.
+  - The flat-hand check is now a reproducible script with an arms argument.
+  - The `verification.json` limitations and stale wording are to be updated after round 3 (the code files are keyed
+    while that run renders).
+- Verified correct by the reviewer:
+  - the share definition matches `finish_pose`;
+  - the crossing profiles are monotone, with a single crossing, left/right identical and robust to radius and bins;
+  - moved pivots are applied consistently (half joints, reorient, frame change), and the mesh and weights are
+    identical;
+  - the re-seat amounts and the round 2 numbers;
+  - `decide()` bounds equal the rule's;
+  - opposition signs;
+  - `hands_in_frame` cannot pass vacuously;
+  - RC0 files untouched.
+
+## Demo renders and timing (first pass, superseded)
+
+The ten side-by-sides were rendered once (13:42–14:00, demo quality 1,080 px) on the flawed roll code and are being
+redone. Timings per clip from that pass: RC0 render 22–31 s; v3 demo render 47–79 s (63–104 frames).

@@ -83,202 +83,202 @@
  "failed": [
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1414976344",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1414976344",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1999613739",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1999613739",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:924370149",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:924370149",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1745625557",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1745625557",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:164297618",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:164297618",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1861955586",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1861955586",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1848184172",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1848184172",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1730526986",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1730526986",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1851876842",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1851876842",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1211552740",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1211552740",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1814675836",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1814675836",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:135926490",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:135926490",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1744073095",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1744073095",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1867792906",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1867792906",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:569220803",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:569220803",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:550803133",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:550803133",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:827130699",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:827130699",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:136925917",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:136925917",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:558859067",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:558859067",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:2101310218",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:2101310218",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:162417012",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:162417012",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:2085068846",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:2085068846",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:2064777669",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:2064777669",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:2051073597",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:2051073597",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1212361385",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1212361385",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1805565959",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1805565959",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:163061411",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:163061411",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1394216063",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1394216063",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1063491898",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1063491898",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1839206115",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1839206115",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1910192282",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1910192282",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1791917806",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1791917806",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1219634322",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1219634322",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1749478084",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1749478084",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1060633921",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1060633921",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1878563614",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1878563614",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1799654035",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1799654035",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:144237697",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:144237697",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:149346699",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:149346699",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   },
   {
    "ok": false,
-   "out_dir": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1792419989",
+   "out_dir": "~/.sign-translator-ops/avatar-v3/rt-work/dev40/today/aslfs2023:1792419989",
    "error": "existing render made by another arm, code, scene, camera, state or Blender (refused; remove it to re-render)"
   }
  ],
