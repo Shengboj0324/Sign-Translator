@@ -11,24 +11,27 @@ captions end in "?"). What the read measures instead:
 - **WF3, benefit:** the oracle-lexical order test (``asl_order_stats.planner_check``'s method): the signer's own aligned signs put in
   English order, reordered by WF3, Kendall tau against the signed order. For wh-questions the English order is fixed by English
   grammar (the wh-word opens the question), so the translation-direction confound of the other reorderings does not apply.
-- **WF3, no harm:** the wrist speed of the reordered composition against RC0 v6's, on the test's English wh-questions that WF3
-  changes under RC0 v6's own word plan, composed from the generator's stored word caches (dm70 dev draws 221-228). Motion only.
-- **N1, placement:** sentence level, the English trigger against the signer's annotated negative marker (coverage) and against any
-  signed negation (support: a headshake drawn where the signer negated, manually or on the face).
-- **N1, no harm:** construction checks on RC0 v6's composed dm70 dev sentences (draw 221, every caption): every channel but the face
-  and the head rotation is unchanged, instrument v1's input arrays are byte-identical, and the headshake is drawn only where the English
-  negates.
+- **WF3, no harm:** the wrist speed and recogniser v2's spotting of the reordered composition against RC0 v6's, on the partition's
+  English wh-questions that WF3 changes under RC0 v6's own word plan, composed from the generator's stored word caches (the left-margin
+  freeze read's dm70 dev draws 221-228).
+- **N1, trigger agreement (sentence level):** the English trigger against the signer's annotated negative marker (coverage) and
+  against any signed negation (support: a headshake drawn only where the signer negated, manually or on the face).
+- **N1, no harm:** on RC0 v6's composed dm70 dev captions (draws 221-228, every marked caption): every channel but the face and the
+  head rotation unchanged, instrument v1's input arrays and the wrist readings identical, recogniser v2's spotting difference; a
+  marker only where the English holds a negation word.
 
 Subcommands:
     python scripts/grammar_read.py dev --pairs-file P --utterances-file U --output-file OUT          (train/val only; the bars' basis)
     python scripts/grammar_read.py power --dev-file DEV --output-file OUT                            (simulation)
-    python scripts/grammar_read.py motion --partition train|val --pairs-file P --utterances-file U --output-file OUT   (dev motion)
-    python scripts/grammar_read.py construction --output-file OUT                                    (dm70 dev draw 221, CPU)
-    python scripts/grammar_read.py verdict --declared SHA --pairs-file P --utterances-file U --output-file OUT [--upload]
+    python scripts/grammar_read.py dev-no-harm --partition train|val --pairs-file P --utterances-file U --output-file OUT
+    python scripts/grammar_read.py dev-n1 --output-file OUT                                          (dm70 dev, the n1 phase's figures)
+    python scripts/grammar_read.py verdict --phase corpus|wf3|n1|decide --declared SHA [--pairs-file P --utterances-file U] --work-dir W
 
 **Data.** ASLLRP (DAI 2) files are read locally and never committed or uploaded (ASLLRP Data Terms of Use, research only). Outputs
 hold aggregates only: no English sentence, gloss sequence or utterance id. **The test partition is opened only by ``verdict``,
-after the rule file's SHA-256 equals ``--declared`` and the rule carries its ``Declared YYYY-MM-DD HH:MM UTC`` line.**
+after the rule file's SHA-256 equals ``--declared``, the rule carries its ``Declared YYYY-MM-DD HH:MM UTC`` line and its code digest
+equals this code's, and only if no part of that phase is stored yet (each phase writes a started marker and its part to R2,
+write-once, before the local copy; ``decide`` compares the local parts with the stored ones byte for byte).**
 """
 from __future__ import annotations
 
@@ -71,7 +74,14 @@ TEST_UTTERANCES = 339                  # ASLLRP test pairs, counted by build_cor
 MOTION_DRAWS = tuple(range(221, 229))
 WF_STAGE_A = f"{R20}/wrist-freeze-read/stage-a"
 FREEZE = "R+P+L+FL0.1"
-EXTRA_FILES = ("scripts/wrist_comp/engine.py",)
+#: the left-margin freeze read's stored stage-A objects this read reuses, each at its SHA-256 (the stage-A verdict is 4d04f895...)
+STAGE_A_PLAN_SHA256 = "7421e753330b1f9470fe1660456af57257d769f080e8a97bcca9beb6eb35cbc1"
+STAGE_A_RUN_SHA256 = {
+    221: "d01a6eb1af764788afef4a67332c0d7cab8c94ee1ff23726bfcf187bd9f10019", 222: "82be898ea18408c3ad37da655ee4dd26168a4396f5c891ed12c15834adde27c6",
+    223: "d30767b2d764b77c6aac7e85ecab692a6694134becb90df0ee364aff0ed4a0d4", 224: "a40c809113c0a97183e56cce4f5fcaa06cdb1d218ecd205a3fa5c4677c8bba21",
+    225: "7df3086d4747d07303273ae79ed294017790d55de2df1bd44730007315e0745d", 226: "c73c78393477e1ff49d6fd88722ed2e0a505347f6fee87e7cfaf4a9137057b95",
+    227: "7a71cd97e4a53b67be6300a5b3b57e2b954955b6948464ad8628dc17b09c0a6a", 228: "6ca3ff3f16504180bddfa4aaca3f832b493967df0bdccdd282cee7f6f079699f"}
+EXTRA_FILES = ("scripts/wrist_comp/engine.py", "scripts/wrist_comp/stage_guard.py")
 VARIANT = {"freeze": {"left": .1}}
 
 
@@ -220,12 +230,12 @@ def wf3_primary(summary: dict) -> dict:
     p = binomial_upper(up, n)
     lo = summary["changed_lower"]
     ok = p < ALPHA and lo is not None and lo > 0
-    return dict(passed=ok, resolved=True, sign_test_p=round(p, 6), sign_test_passed=p < ALPHA, mean_lower_passed=lo is not None and lo > 0,
+    return dict(passed=ok, resolved=True, sign_test_p=float(f"{p:.6g}"), sign_test_passed=p < ALPHA, mean_lower_passed=lo is not None and lo > 0,
                 reason=f"up {up}, down {down}: sign test p {p:.4g} ({'<' if p < ALPHA else '>='} {ALPHA}); "
                        f"mean gain's one-sided 97.5% lower bound {lo}")
 
 
-# ---- N1: placement -------------------------------------------------------------------------------------------------------------
+# ---- N1: trigger agreement -----------------------------------------------------------------------------------------------------
 
 def n1_rows(items) -> list[dict]:
     from signtranslator.grammar import nmm_layer as NL
@@ -253,6 +263,9 @@ def n1_summary(rows: list[dict]) -> dict:
                              wilson95=[round(x, 4) for x in wilson(sup_k, len(trig))] if trig else None),
                 any_negation_recall=dict(k=sum(r["triggered"] for r in anyneg), n=len(anyneg)),
                 triggered_without_any_negation=dict(k=len(trig) - sup_k, n=len(trig)),
+                marker_precision_report_only=dict(k=sum(r["negative_marker"] for r in trig), n=len(trig),
+                                                  wilson95=[round(x, 4) for x in wilson(sum(r["negative_marker"] for r in trig), len(trig))]
+                                                  if trig else None),
                 false_trigger_rate_on_unnegated=dict(k=sum(r["triggered"] for r in none), n=len(none)))
 
 
@@ -264,6 +277,13 @@ def n1_primary(summary: dict) -> dict:
     c_ok, s_ok = cov["wilson95"][0] >= N1_COVERAGE_FLOOR, sup["wilson95"][0] >= N1_SUPPORT_FLOOR
     return dict(passed=c_ok and s_ok, resolved=True, coverage_passed=c_ok, support_passed=s_ok,
                 reason=f"coverage lower {cov['wilson95'][0]} vs {N1_COVERAGE_FLOOR}, support lower {sup['wilson95'][0]} vs {N1_SUPPORT_FLOOR}")
+
+
+def pinned(store, key: str, sha: str) -> bytes:
+    raw = store.get(key)
+    if hashlib.sha256(raw).hexdigest() != sha:
+        raise SystemExit(f"{key} is not its pinned bytes")
+    return raw
 
 
 # ---- composition (the left-margin freeze read's engine and stored stage-A caches: RC0 v6 = R+P+L+FL0.1, finger filter E) -------------
@@ -280,13 +300,13 @@ class Engine:
         self.res = MPR.resources(store)
         self.b = S.bundle(store, self.res)
         TFC.check_bundle(self.b)
-        plan = json.loads(store.get(f"{WF_STAGE_A}/inputs/plan.json"))
+        plan = json.loads(pinned(store, f"{WF_STAGE_A}/inputs/plan.json", STAGE_A_PLAN_SHA256))
         self.hz, self.order = plan["finger"]
         self.margin = float(plan["base_options"][plan["base_options"].index("--core-margin") + 1])
         self._draw, self._states = None, None
 
     def run(self, draw: int) -> dict:
-        return json.loads(self.store.get(f"{WF_STAGE_A}/draws/draw{draw}/run-draw{draw}.json"))
+        return json.loads(pinned(self.store, f"{WF_STAGE_A}/draws/draw{draw}/run-draw{draw}.json", STAGE_A_RUN_SHA256[draw]))
 
     def states(self, draw: int) -> dict:
         import stacked_read as S
@@ -391,7 +411,7 @@ def wf3_no_harm(texts: list[str], store, *, draws=MOTION_DRAWS, log=print) -> di
             if len(w3.timestamps) != len(v6.timestamps):
                 raise SystemExit("WF3 changed the length")
             a, z = wrist_raw(v6), wrist_raw(w3)
-            partner = cov[(k + 1) % len(cov)]["text"]
+            partner = cov[partner_index(k, len(cov))]["text"]
             o6, p6 = spot.recall(v6, c["text"], partner)
             o3, p3 = spot.recall(w3, c["text"], partner)
             r = rows[k]
@@ -446,27 +466,60 @@ def boot_one_sided(values, *, boot: int = BOOT, seed: int = SEED) -> tuple[float
 
 def dev_records(store) -> list[dict]:
     import dm70_fresh_set as F
-    key, sha = F.PINS["dm70-fresh-v1-dev"]
-    raw = store.get(key)
-    if hashlib.sha256(raw).hexdigest() != sha:
-        raise SystemExit("the dev set is not its pinned bytes")
-    return json.loads(raw)["records"]
+    key, sha = F.FINAL_SETS["dm70-fresh-v1-dev"]
+    return json.loads(pinned(store, key, sha))["records"]
+
+
+def english_negation_word(text: str) -> bool:
+    """An independent check of the English (not ``nmm_layer``'s trigger): a negation word of ``content_words.NEGATION`` (not, no, never,
+    nothing, nobody, none, cannot and every n't contraction, spaced fragments included) or any token ending in n't."""
+    from signtranslator.eval.content_words import NEGATION_WORDS
+    from signtranslator.generation.compositional import normalise
+    return any(t in NEGATION_WORDS or t.endswith("n't") for t in normalise(text))
+
+
+def partner_index(i: int, n: int) -> int:
+    """The spotting partner of caption ``i`` of ``n``: the next one, cyclic (the stored readings' partner in the natural stratum:
+    ``timed_vocab_read.stratum_maps`` with one stratum)."""
+    return (i + 1) % n
+
+
+def n1_caption_problems(st, out, stored: dict, stored_digest_ok: bool, v6_recall: tuple[float, float]) -> list[str]:
+    """The identity and reproduction checks of one marked caption on one draw (empty: all hold): RC0 v6's pre-filter digest is the
+    stored one; recogniser v2's own and partner recall of v6 are the stored readings; N1 leaves every channel but face and head, instrument
+    v1's input (``keypoints2d.from_state``) and the six wrist readings as they were."""
+    import numpy as np
+    import round15_compose_eval as CE
+    from signtranslator.data.keypoints2d import from_state
+    from signtranslator.grammar import negation_nmm as N1
+    out_ = []
+    if not stored_digest_ok:
+        out_.append("RC0 v6's digest is not the stored one")
+    if abs(v6_recall[0] - float(stored["recall"] or 0.)) > 1e-9 or abs(v6_recall[1] - float(stored["recall_mismatched"] or 0.)) > 1e-9:
+        out_.append("recogniser v2 does not reproduce the stored reading of RC0 v6")
+    diff = N1.manual_identity(st, out)
+    if diff:
+        out_.append(f"channels differ: {diff}")
+    p0, v0 = from_state(st)
+    p1, v1 = from_state(out)
+    if not (np.array_equal(p0, p1) and np.array_equal(v0, v1)):
+        out_.append("instrument v1's input differs")
+    if CE.span_readings(st) != CE.span_readings(out):
+        out_.append("a wrist reading differs")
+    return out_
 
 
 def n1_dm70(store, *, draws=MOTION_DRAWS, log=print) -> dict:
-    """Every dm70 dev caption, text level: N1's negation markers on RC0 v6's plan words (only where the English negates). On each
-    draw, every caption with a marker: RC0 v6 re-composed from the stored caches (its pre-filter digest must equal the stored one,
-    and recogniser v2's own and partner recall of it the stored readings), then N1; the channels but face and head unchanged,
-    instrument v1's input (``keypoints2d.from_state``) and the six wrist readings identical, and recogniser v2's spotting of both."""
-    import numpy as np
+    """Every dm70 dev caption, text level: N1's negation markers on RC0 v6's plan words, a problem wherever the English holds no
+    negation word (``english_negation_word``, independent of the trigger). On each draw, every marked caption: RC0 v6 re-composed from
+    the stored caches, then N1, and ``n1_caption_problems``; recogniser v2's spotting difference (N1 - v6, own minus partner recall,
+    the partner ``partner_index``). Aggregates only."""
     import lexical_miss_read as LMR
     import stacked_read as S
-    from signtranslator.data.keypoints2d import from_state
     from signtranslator.generation import wrist_composition as WC
     from signtranslator.grammar import negation_nmm as N1
     from signtranslator.grammar import nmm_layer as NL
     from signtranslator.planning import wh_final as WF
-    import round15_compose_eval as CE
     eng = Engine(store)
     records = dev_records(store)
     texts = [r["text"] for r in records]
@@ -479,21 +532,21 @@ def n1_dm70(store, *, draws=MOTION_DRAWS, log=print) -> dict:
         raise SystemExit("the stored draw's rows are not the dev set's records in order")
     for i, t in enumerate(texts):
         rows, words, groups = LMR.selection(t, eng.res, LMR.ARM)
-        stored = run0["rows"][i]["forms"][FREEZE]
-        if list(words) != list(stored["words"]):
+        if list(words) != list(run0["rows"][i]["forms"][FREEZE]["words"]):
             raise SystemExit(f"caption {i}: the selection's words are not the stored plan's")
-        negated = any(s.marker == "negation" for s in NL.english_scopes(t))
-        counts["english_negated"] += negated
+        triggered = any(s.marker == "negation" for s in NL.english_scopes(t))
+        counts["english_triggered"] += triggered
+        counts["english_negation_word"] += english_negation_word(t)
         counts["wf3_changed"] += bool(words) and WF.wf3_plan(t, rows, list(words))[1]["moved"]
-        scopes, unplaced = N1.negation_scopes(t, rows, list(words)) if words else ([], [])
-        if scopes and not negated:
-            problems.append(f"caption {i}: a negation marker without an English negation")
-        counts["negated_unplaced"] += bool(negated and not scopes)
+        scopes, _ = N1.negation_scopes(t, rows, list(words)) if words else ([], [])
+        if scopes and not english_negation_word(t):
+            problems.append(f"caption {i}: a negation marker without an English negation word")
+        counts["triggered_unplaced"] += bool(triggered and not scopes)
         if scopes:
             marked.append(dict(i=i, rows=rows, words=list(words)))
     counts["marked"] = len(marked)
     spot = Spotter(store)
-    per = {m["i"]: dict(v6=[], n1=[], spot=[]) for m in marked}
+    per = {m["i"]: [] for m in marked}
     for d in draws:
         run = eng.run(d)
         for m in marked:
@@ -502,29 +555,19 @@ def n1_dm70(store, *, draws=MOTION_DRAWS, log=print) -> dict:
             if list(f["words"]) != m["words"]:
                 raise SystemExit(f"draw {d}, caption {i}: the stored words differ between draws")
             pre, st, fp = eng.compose(d, f["words"], f["groups"], f["frames"], f"round15-eval-{S.VARIANT}@predicted:{i}")
-            if WC.state_digest(pre) != f["state_sha256"]:
-                problems.append(f"draw {d}, caption {i}: RC0 v6's digest is not the stored one")
             out, rec = N1.apply_negation(st, fp, texts[i], m["rows"], m["words"])
             counts["headshakes"] += bool(rec["markers"])
-            diff = N1.manual_identity(st, out)
-            if diff:
-                problems.append(f"draw {d}, caption {i}: {diff}")
-            p0, v0 = from_state(st)
-            p1, v1 = from_state(out)
-            if not (np.array_equal(p0, p1) and np.array_equal(v0, v1)):
-                problems.append(f"draw {d}, caption {i}: instrument v1's input differs")
-            if CE.span_readings(st) != CE.span_readings(out):
-                problems.append(f"draw {d}, caption {i}: a wrist reading differs")
-            partner = texts[(i + 1) % n]
+            partner = texts[partner_index(i, n)]
             o6, q6 = spot.recall(st, texts[i], partner)
             o1, q1 = spot.recall(out, texts[i], partner)
-            if abs(o6 - float(f["recall"] or 0.)) > 1e-9 or abs(q6 - float(f["recall_mismatched"] or 0.)) > 1e-9:
-                problems.append(f"draw {d}, caption {i}: recogniser v2 does not reproduce the stored reading of RC0 v6")
-            per[i]["spot"].append((o1 - q1) - (o6 - q6))
+            problems += [f"draw {d}, caption {i}: {x}" for x in
+                         n1_caption_problems(st, out, f, WC.state_digest(pre) == f["state_sha256"], (o6, q6))]
+            per[i].append((o1 - q1) - (o6 - q6))
             counts["peak_yaw_max_mdeg"] = max(counts["peak_yaw_max_mdeg"], int(round(1000 * (rec.get("peak_yaw_deg") or 0))))
         log(f"draw {d}: {len(marked)} marked captions", flush=True)
-    diffs = [statistics.fmean(v["spot"]) for v in per.values()]
-    return dict(captions=n, counts=dict(counts), problems=problems[:50], problem_count=len(problems), spot_changed=diffs)
+    diffs = [statistics.fmean(v) for v in per.values()]
+    return dict(captions=n, draws=list(draws), counts=dict(counts), problems=problems[:50], problem_count=len(problems),
+                spot_changed=diffs)
 
 
 def n1_guard(nd: dict, *, boot: int = BOOT) -> dict:
@@ -547,19 +590,34 @@ def rule_sha256() -> str:
     return sha256_file(RULE_FILE)
 
 
+def rule_head() -> str:
+    """The rule file's first 4,000 bytes."""
+    return RULE_FILE.read_bytes()[:4000].decode("utf-8", errors="ignore")
+
+
 def declared_time() -> str | None:
-    m = re.search(r"Declared (\d{4}-\d\d-\d\d \d\d:\d\d) UTC", RULE_FILE.read_text()[:4000])
+    m = re.search(r"Declared (\d{4}-\d\d-\d\d \d\d:\d\d) UTC", rule_head())
+    return m.group(1) if m else None
+
+
+def pinned_code_digest() -> str | None:
+    """The code digest the declared rule names (``Code digest: <64 hex>`` in its first 4,000 bytes)."""
+    m = re.search(r"Code digest: `?([0-9a-f]{64})`?", rule_head())
     return m.group(1) if m else None
 
 
 def check_declared(sha: str | None) -> str:
     if not sha or sha != rule_sha256():
         raise SystemExit(f"the rule's SHA-256 is {rule_sha256()}, not the declared {sha}")
-    head = RULE_FILE.read_text()[:4000]
+    head = rule_head()
     if re.search(r"draft", head, flags=re.I):
         raise SystemExit("the rule's first 4,000 bytes hold the word 'draft'")
+    if re.search(r"not yet declared", head, flags=re.I):
+        raise SystemExit("the rule's first 4,000 bytes still say it is not yet declared")
     if declared_time() is None:
         raise SystemExit("the rule carries no 'Declared YYYY-MM-DD HH:MM UTC' line")
+    if pinned_code_digest() != code_digest():
+        raise SystemExit(f"the rule names code digest {pinned_code_digest()}, this code is {code_digest()}")
     return sha
 
 
@@ -574,7 +632,7 @@ class Guarded:
     never the test set or FLEURS; no protected set, How2Sign c00 or test), minus that read's stage B, the fresh baseline's prefix and
     the v7 read's prefix; writes write-once under this read's prefix only."""
 
-    REFUSED_PREFIXES = (f"{R20}/wrist-freeze-read/stage-b/", f"{R20}/fresh-baseline-read/", f"{R20}/dm-v7-read/")
+    REFUSED_PREFIXES = (f"{R20}/wrist-freeze-read/stage-b", f"{R20}/fresh-baseline-read", f"{R20}/dm-v7-read")
 
     def __init__(self, inner, writer=None) -> None:
         import wrist_freeze_read as WFR
@@ -596,8 +654,16 @@ class Guarded:
         return self._s.exists(key)
 
     def list(self, prefix: str) -> list:
+        if any(r.startswith(prefix) for r in self.REFUSED_PREFIXES):       # a listing that would name refused keys
+            raise SystemExit(f"{prefix}: a listing over a refused prefix")
         self.check(prefix)
         return self._s.list(prefix)
+
+    def stored(self, key: str) -> bytes | None:
+        """This read's own stored object (the raw store, not the cache), or None."""
+        if not key.startswith(f"{OUT_PREFIX}/"):
+            raise SystemExit(f"{key}: not this read's")
+        return self._w.get(key) if self._w.exists(key) else None
 
     def put(self, key: str, payload: bytes) -> str:
         if not key.startswith(f"{OUT_PREFIX}/"):
@@ -646,61 +712,87 @@ def run_dev_no_harm(args) -> int:
     return 0
 
 
-PHASES = ("corpus", "wf3", "n1", "decide")
+def run_dev_n1(args) -> int:
+    """N1's dm70 dev figures (the n1 phase's computation; dm70 dev is development data, so it may run before declaration)."""
+    nd = n1_dm70(open_store(args.store))
+    write_once(args.output_file, dict(kind="grammar-read-dev-n1", dm70=nd, guard=n1_guard(nd), code_digest=code_digest()))
+    return 0
+
+
+#: WF3 was withdrawn before declaration (its no-harm guard failed on ASLLRP train and val questions: rule section 5), so the declared
+#: read has no WF3 phase and computes nothing of WF3 on the test partition.
+PHASES = ("corpus", "n1", "decide")
 
 
 def part_key(phase: str) -> str:
     return f"{OUT_PREFIX}/parts/{phase}.json"
 
 
+def started_key(phase: str, stamp: str) -> str:
+    return f"{OUT_PREFIX}/started/{phase}-{stamp}.json"
+
+
+def check_parts(parts: dict, declared: str, digest: str) -> None:
+    """Every part of ``corpus``, ``wf3`` and ``n1`` is present and names this rule, this code and its own phase."""
+    for ph in PHASES[:-1]:
+        p = parts.get(ph)
+        if p is None:
+            raise SystemExit(f"part {ph} missing")
+        if (p.get("rule_sha256"), p.get("code_digest"), p.get("phase")) != (declared, digest, ph):
+            raise SystemExit(f"part {ph}: another rule, code or phase")
+
+
 def run_verdict(args) -> int:
-    """The declared read, one phase at a time; each phase's part names the rule and the code; ``decide`` writes the verdict."""
+    """The declared read, one phase at a time (rule section 7). Each phase refuses if its part is already stored; it writes a started
+    marker, then its part, write-once to R2 and to the work directory; ``decide`` reads the stored parts, checks each equals its local
+    copy byte for byte and names this rule, code and phase, and writes the verdict."""
+    import time
     declared = check_declared(args.declared)
     work = Path(args.work_dir)
     work.mkdir(parents=True, exist_ok=True)
     stamp = dict(rule_sha256=declared, declared=declared_time(), code_digest=code_digest())
-    store = open_store(args.store) if (args.phase in ("wf3", "n1") or args.upload) else None
-    if args.phase in ("corpus", "wf3"):
+    store = open_store(args.store)
+    key = VERDICT_KEY if args.phase == "decide" else part_key(args.phase)
+    if store.stored(key) is not None:
+        raise SystemExit(f"{key} is stored already: each phase runs once")
+    store.put(started_key(args.phase, time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())),
+              json.dumps(dict(stamp, phase=args.phase)).encode())
+    if args.phase == "corpus":
         pairs, utterances = load_inputs(args.pairs_file, args.utterances_file)
         items = corpus_items(pairs, utterances, ("test",))
-    if args.phase == "corpus":
-        rows = wf3_rows(items)
-        part = dict(stamp, phase="corpus", wf3=wf3_summary(rows), full_wh=dict(changed=sum(r["changed"] for r in full_wh_rows(items))),
-                    n1=n1_summary(n1_rows(items)))
-    elif args.phase == "wf3":
-        part = dict(stamp, phase="wf3", no_harm=wf3_no_harm([it["rec"]["english"] for it in items], store))
+        part = dict(stamp, phase="corpus", n1=n1_summary(n1_rows(items)))
     elif args.phase == "n1":
         part = dict(stamp, phase="n1", dm70=n1_dm70(store))
     else:
-        parts = {ph: json.loads((work / f"{ph}.json").read_text()) for ph in PHASES[:-1]}
-        for ph, p in parts.items():
-            if (p.get("rule_sha256"), p.get("code_digest"), p.get("phase")) != (declared, stamp["code_digest"], ph):
-                raise SystemExit(f"part {ph}: another rule, code or phase")
+        parts = {}
+        for ph in PHASES[:-1]:
+            raw = store.stored(part_key(ph))
+            if raw is None or raw != (work / f"{ph}.json").read_bytes():
+                raise SystemExit(f"part {ph}: not stored, or the stored part is not the local one")
+            parts[ph] = json.loads(raw)
+        check_parts(parts, declared, stamp["code_digest"])
         part = decide(parts, stamp)
+    data = (json.dumps(part, indent=1, sort_keys=True) + "\n").encode()
+    store.put(key, data)
     path = work / f"{args.phase}.json"
-    sha = write_once(path, part)
-    if args.upload:
-        key = VERDICT_KEY if args.phase == "decide" else part_key(args.phase)
-        store.put(key, path.read_bytes())
-        print("uploaded", key, sha, flush=True)
+    with open(path, "xb") as f:
+        f.write(data)
+    print(key, hashlib.sha256(data).hexdigest(), flush=True)
     return 0
 
 
 def decide(parts: dict, stamp: dict) -> dict:
-    """The verdict (rule sections 5-7): WF3 adopted if its primary and its no-harm guard hold; N1 adopted if its placement and its
-    no-harm guard hold. Each lever alone; aggregates only."""
+    """The verdict (rule section 6): N1 adopted if its trigger agreement and its no-harm guard hold. Aggregates only."""
     c = parts["corpus"]
-    wf3_p = wf3_primary(c["wf3"])
-    wf3_g = wf3_guard(parts["wf3"]["no_harm"])
     n1_p = n1_primary(c["n1"])
     n1_g = n1_guard(parts["n1"]["dm70"])
     return dict(stamp, kind="grammar-read-verdict", phase="decide",
-                wf3=dict(adopted=bool(wf3_p["passed"] and wf3_g["passed"]), primary=wf3_p, guard=wf3_g, summary=c["wf3"],
-                         full_wh_report_only=c["full_wh"]),
-                n1=dict(adopted=bool(n1_p["passed"] and n1_g["passed"]), primary=n1_p, guard=n1_g, summary=c["n1"]),
+                n1=dict(adopted=bool(n1_p["passed"] and n1_g["passed"]), primary=n1_p, guard=n1_g, summary=c["n1"],
+                        marker_precision_report_only=c["n1"].get("marker_precision_report_only")),
+                wf3=dict(adopted=False, withdrawn_before_declaration="its no-harm wrist guard failed on ASLLRP train and val questions"),
                 parts={ph: hashlib.sha256((json.dumps(p, indent=1, sort_keys=True) + "\n").encode()).hexdigest() for ph, p in parts.items()},
-                estimand="ASLLRP test (one native signer, Ben): order agreement and marker placement; dm70 dev and ASLLRP test English for "
-                         "no harm; no automatic reader judges comprehension, the face or ASL order")
+                estimand="N1: sentence-level trigger agreement with one native signer (ASLLRP test, Ben) and no measured harm on dm70 dev; "
+                         "no automatic reader sees the face or the head's meaning, so comprehension is not judged")
 
 
 def simulate_wf3(pool_up, pool_down, p_down: float, rate: float, n_utt: int, *, reps: int, boot: int, seed: int) -> dict:
@@ -808,13 +900,15 @@ def build_parser() -> argparse.ArgumentParser:
     v.add_argument("--utterances-file")
     v.add_argument("--work-dir", required=True)
     v.add_argument("--store", default="r2")
-    v.add_argument("--upload", action="store_true")
+    n1 = sub.add_parser("dev-n1")
+    n1.add_argument("--output-file", required=True)
+    n1.add_argument("--store", default="r2")
     return ap
 
 
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
-    return {"dev": run_dev, "power": run_power, "dev-no-harm": run_dev_no_harm, "verdict": run_verdict}[args.cmd](args)
+    return {"dev": run_dev, "power": run_power, "dev-no-harm": run_dev_no_harm, "dev-n1": run_dev_n1, "verdict": run_verdict}[args.cmd](args)
 
 
 if __name__ == "__main__":

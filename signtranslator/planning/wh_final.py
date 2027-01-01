@@ -5,9 +5,12 @@ moves to the end of the question. Every other sentence keeps the English order. 
 (``asl_order.plan`` with only ``wh_final`` on, ``wh_mode="final"``, no span plan), narrowed by word:
 
 - **Kept:** *where*, *when*, *why*. On ASLLRP's oracle-lexical order test (``scripts/asl_order_stats.py``) their moves raised Kendall
-  tau against the signed order in 55 of 63 train utterances and 25 of 27 val utterances (``reports/asl_order_stats.json``).
+  tau against the signed order in 56 of 64 changed train utterances (7 down, 1 the same) and 25 of 28 val utterances (2 down, 1 the
+  same) (``reports/grammar_read_dev.json``).
 - **Left in English order:** *who* (the val signer fronts or doubles it: 10 up, 13 down), *how* (5 up, 4 down on train),
-  *what* and *which* (too few moves to judge), and any question whose moved wh-signs mix a kept word with another.
+  *what* and *which* (too few moves to judge), and any question whose moved wh-signs hold more than one distinct wh-word (a kept
+  word with another, or two kept words: "Why did you cry when he left?" would move the subordinate *when* too, since the planner's
+  rule 3 moves every wh-word unit inside the question). A repeated same word is one word.
 
 The narrowing was chosen on ASLLRP train and val (the design doc's own mitigation, docs/research/grammar_redesign.md section 3A);
 the test partition (Ben) judges it once, by the declared read.
@@ -53,13 +56,14 @@ def wf3_order(text: str, units) -> tuple[tuple[int, ...], dict]:
             continue
         words = set().union(*(wh_words_of(tokens, units[k]) for k in f.units)) if f.units else set()
         where = {sentence[k] for k in f.units}
-        if words and words <= WF3_WORDS and len(where) == 1:
+        if len(words) == 1 and words <= WF3_WORDS and len(where) == 1:
             s = where.pop()
             accepted.add(s)
             record["sentences"].append(dict(sentence=s, wh=sorted(words), units=list(f.units)))
         else:
             record["rejected"].append(dict(sentences=sorted(where), wh=sorted(words), units=list(f.units),
-                                           reason="a wh-word outside where/when/why" if words else "no wh-word found"))
+                                           reason=("no wh-word found" if not words else "more than one distinct wh-word"
+                                                   if len(words) > 1 else "a wh-word outside where/when/why")))
     order: list[int] = []
     for s in sorted(set(sentence)):
         planned = [k for k in plan.order if sentence[k] == s]

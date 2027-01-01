@@ -50,6 +50,14 @@ def test_wf3_moves_where_when_why_to_the_question_end(text, want):
     assert words == want and rec["moved"] and rec["version"] == WF.VERSION
 
 
+def test_wf3_rejects_two_distinct_wh_words_with_a_reason():
+    rows, words = plan_of("Why did you leave when he left?")
+    order, rec = WF.wf3_plan("Why did you leave when he left?", rows, words)
+    assert not rec["moved"] and rec["rejected"][0]["reason"] == "more than one distinct wh-word"
+    rows, words = plan_of("Who is your teacher?")
+    assert WF.wf3_plan("Who is your teacher?", rows, words)[1]["rejected"][0]["reason"] == "a wh-word outside where/when/why"
+
+
 def test_wf3_reads_a_contracted_wh_word():
     units = [AO.Unit("where", 0, 0), AO.Unit("bathroom", 2, 2)]          # "where's" "the" "bathroom"
     order, rec = WF.wf3_order("Where's the bathroom?", units)
@@ -65,6 +73,8 @@ def test_wf3_reads_a_contracted_wh_word():
     "Why don't you sit down?",              # a suggestion: no marker at all
     "You live where?",                      # already last
     "Where and how do you live?",           # a kept word mixed with another: left
+    "Why did you leave when he left?",      # two kept words (a subordinate when): left
+    "Where did you go when you were young?",
     "",
 ])
 def test_wf3_leaves_everything_else_in_english_order(text):
@@ -247,21 +257,29 @@ def test_wf3_guard_side_rule_and_spotting():
     assert not GR.wf3_guard(nh([0.] * 6, spots=-.03))["passed"]                  # spotting below -0.02
 
 
-def test_check_declared_refuses_undeclared_and_drafts(tmp_path, monkeypatch):
+def test_check_declared_refuses_undeclared_drafts_and_other_code(tmp_path, monkeypatch):
     rule = tmp_path / "rule.md"
-    rule.write_text("# rule\n\nno declaration line here\n")
     monkeypatch.setattr(GR, "RULE_FILE", rule)
-    sha = hashlib.sha256(rule.read_bytes()).hexdigest()
+    digest = GR.code_digest()
+
+    def sha_of(text):
+        rule.write_text(text)
+        return hashlib.sha256(rule.read_bytes()).hexdigest()
+    good = f"# rule\n\n**Declared 2027-01-01 12:00 UTC.** Code digest: `{digest}`.\n"
+    assert GR.check_declared(sha_of(good)) == hashlib.sha256(good.encode()).hexdigest()
     with pytest.raises(SystemExit):
-        GR.check_declared(sha)
-    rule.write_text("# rule\n\n**Declared 2027-01-01 12:00 UTC**\n")
-    sha = hashlib.sha256(rule.read_bytes()).hexdigest()
-    assert GR.check_declared(sha) == sha
+        GR.check_declared("0" * 64)                                              # another file
+    for bad in ("# rule\n\nno declaration line here. Code digest: `%s`\n" % digest,
+                good.replace("# rule", "# rule (draft)"),
+                good.replace("# rule", "# rule NOT YET DECLARED"),
+                good.replace(digest, "0" * 64),
+                good.replace("Code digest", "Code")):
+        with pytest.raises(SystemExit):
+            GR.check_declared(sha_of(bad))
+    # only the first 4,000 bytes count
+    late = "# rule\n\n" + "x" * 4000 + good
     with pytest.raises(SystemExit):
-        GR.check_declared("0" * 64)
-    rule.write_text("# rule (draft)\n\n**Declared 2027-01-01 12:00 UTC**\n")
-    with pytest.raises(SystemExit):
-        GR.check_declared(hashlib.sha256(rule.read_bytes()).hexdigest())
+        GR.check_declared(sha_of(late))
 
 
 def test_dev_reads_no_test_record(tmp_path):
@@ -295,3 +313,181 @@ def test_guarded_store_refuses_test_sets_and_other_reads():
             g.get(key)
     with pytest.raises(SystemExit):
         g.put(f"{GR.R20}/elsewhere.json", b"x")
+
+
+# ---- mutation-killing tests (the review's surviving mutants) ---------------------------------------------------------------
+
+def test_boot_lower_is_the_lower_percentile_of_the_resampled_mean():
+    import math
+    import random
+    import statistics
+    v = [.9, 1.1, -.5, 1.0, .8, 1.2, .95, -.3, 1.05, .7]
+    rng = random.Random(GR.SEED)
+    means = sorted(statistics.fmean(rng.choices(v, k=len(v))) for _ in range(2000))
+    assert GR.boot_lower(v, boot=2000) == means[int(math.floor(GR.ALPHA * 2000))]
+    assert GR.boot_lower(v, boot=2000) < statistics.fmean(v)
+    assert GR.boot_lower([.4] * 5, boot=500) == pytest.approx(.4)
+    lo, hi = GR.boot_one_sided(v, boot=2000)
+    assert lo == GR.boot_lower(v, boot=2000) and lo < statistics.fmean(v) < hi
+
+
+def test_the_sign_test_is_strict_and_ignores_ties(monkeypatch):
+    s = dict(up=8, down=0, changed=10, changed_lower=.2)                     # two ties: n = 8, p = 1/256
+    assert GR.wf3_primary(s)["passed"]
+    monkeypatch.setattr(GR, "ALPHA", GR.binomial_upper(8, 8))
+    assert not GR.wf3_primary(s)["passed"]                                    # p < ALPHA, strictly
+
+
+def test_n1_floors_are_inclusive_and_counts_at_their_minimum(monkeypatch):
+    s = n1_summary(18, 20, 19, 20)
+    lo_c, lo_s = s["coverage"]["wilson95"][0], s["support"]["wilson95"][0]
+    monkeypatch.setattr(GR, "N1_COVERAGE_FLOOR", lo_c)
+    monkeypatch.setattr(GR, "N1_SUPPORT_FLOOR", lo_s)
+    p = GR.n1_primary(s)
+    assert p["resolved"] and p["passed"]                                      # exactly 20 of each, at the floors
+
+
+def test_n1_summary_counts_coverage_support_and_marker_precision():
+    rows = ([dict(triggered=True, negative_marker=True, manual_negation=True)] * 6
+            + [dict(triggered=True, negative_marker=False, manual_negation=True)] * 3
+            + [dict(triggered=True, negative_marker=False, manual_negation=False)] * 1
+            + [dict(triggered=False, negative_marker=True, manual_negation=False)] * 2
+            + [dict(triggered=False, negative_marker=False, manual_negation=False)] * 8)
+    s = GR.n1_summary(rows)
+    assert (s["coverage"]["k"], s["coverage"]["n"]) == (6, 8)
+    assert (s["support"]["k"], s["support"]["n"]) == (9, 10)
+    assert (s["marker_precision_report_only"]["k"], s["marker_precision_report_only"]["n"]) == (6, 10)
+    assert s["false_trigger_rate_on_unnegated"] == dict(k=1, n=9)
+
+
+def nh_sides(pooled, left, right, level=3.0, spots=0.):
+    q = []
+    for p, l, r in zip(pooled, left, right):
+        q.append(dict(level={"pooled": level, "left": level, "right": level}, diff={"pooled": p, "left": l, "right": r}, spot=spots,
+                      cores_min=1.))
+    return dict(counts={}, questions=q)
+
+
+def test_wf3_guard_checks_every_side_with_its_own_delta_and_the_upper_bound():
+    z = [0.] * 6
+    assert GR.wf3_guard(nh_sides(z, z, z))["passed"]
+    assert not GR.wf3_guard(nh_sides(z, [.03] * 6, z))["passed"]            # left alone fails (above the span: upper > delta)
+    assert not GR.wf3_guard(nh_sides(z, [.025] * 6, z))["passed"]           # inside 2 x delta, above delta
+    g = GR.wf3_guard(nh_sides(z, [-.05, .05, .02, 0., .01, .03], z))         # mean .01 < delta, upper > delta: fails
+    assert g["left"]["upper"] > GR.WRIST_DELTA["left"] > g["left"]["mean"] and not g["passed"]
+    assert GR.wf3_guard(nh_sides([0.] * 5, [0.] * 5, [0.] * 5))["resolved"]  # exactly the minimum count
+
+
+def test_wf3_and_n1_spotting_floors_are_inclusive(monkeypatch):
+    g = GR.wf3_guard(nh_sides([0.] * 6, [0.] * 6, [0.] * 6, spots=-.03))
+    monkeypatch.setattr(GR, "SPOT_FLOOR", g["spotting"]["mean"])
+    assert GR.wf3_guard(nh_sides([0.] * 6, [0.] * 6, [0.] * 6, spots=-.03))["passed"]
+    monkeypatch.undo()
+    d = [-.06] * 10
+    monkeypatch.setattr(GR, "N1_SPOT_CHANGED_FLOOR", -.06)
+    assert GR.n1_guard(dict(captions=927, problem_count=0, spot_changed=d))["passed"]
+
+
+def test_n1_guard_holds_the_whole_set_condition():
+    g = GR.n1_guard(dict(captions=100, problem_count=0, spot_changed=[-.045] * 50))   # changed passes, whole -0.0225 fails
+    assert g["spot_changed"] >= GR.N1_SPOT_CHANGED_FLOOR and g["spot_whole"] < GR.SPOT_FLOOR and not g["passed"]
+
+
+def test_check_parts_refuses_other_rules_codes_phases_and_missing_parts():
+    assert GR.PHASES == ("corpus", "n1", "decide")
+    ok = {ph: dict(rule_sha256="r", code_digest="c", phase=ph) for ph in GR.PHASES[:-1]}
+    GR.check_parts(ok, "r", "c")
+    for ph in GR.PHASES[:-1]:
+        for field, value in (("rule_sha256", "x"), ("code_digest", "x"), ("phase", "decide")):
+            bad = {k: dict(v) for k, v in ok.items()}
+            bad[ph][field] = value
+            with pytest.raises(SystemExit):
+                GR.check_parts(bad, "r", "c")
+        with pytest.raises(SystemExit):
+            GR.check_parts({k: v for k, v in ok.items() if k != ph}, "r", "c")
+
+
+def test_guarded_writes_only_its_prefix_and_once():
+    class Inner:
+        def __init__(self, present):
+            self.present, self.puts = present, []
+
+        def exists(self, k):
+            return self.present
+
+        def get(self, k):
+            return b"{}"
+
+        def put(self, k, v):
+            self.puts.append(k)
+            return "sha"
+    import wrist_freeze_read as WFR
+    WFR.configure("A", None)
+    g = GR.Guarded.__new__(GR.Guarded)
+    g._s, g._w, g._allowed = Inner(False), Inner(False), WFR.allowed
+    with pytest.raises(SystemExit):
+        g.put(f"{GR.R20}/elsewhere.json", b"x")                                 # nothing stored there: refused by prefix alone
+    g.put(f"{GR.OUT_PREFIX}/parts/corpus.json", b"x")
+    assert g._w.puts == [f"{GR.OUT_PREFIX}/parts/corpus.json"]
+    g._w = Inner(True)
+    with pytest.raises(SystemExit):
+        g.put(f"{GR.OUT_PREFIX}/parts/corpus.json", b"x")                       # write-once
+    for prefix in (f"{GR.R20}/", f"{GR.R20}/wrist-freeze-read/", f"{GR.R20}/wrist-freeze-read/stage-b"):
+        with pytest.raises(SystemExit):
+            g.list(prefix)
+    with pytest.raises(SystemExit):
+        g.get(f"{GR.R20}/wrist-freeze-read/stage-bx.json")
+
+
+def test_partitions_restores_and_corpus_items_refuses_other_partitions(monkeypatch):
+    import asllrp_gloss_corpus as agc
+    with GR.partitions(("test",)):
+        assert agc.READ_PARTITIONS == ("test",)
+    assert agc.READ_PARTITIONS == ("train", "val")
+    monkeypatch.setattr(agc, "build_corpus", lambda u, p: ([dict(partition="val")], {}))
+    with pytest.raises(SystemExit):
+        GR.corpus_items([], [], ("train",))
+
+
+def test_load_inputs_checks_the_pinned_files(tmp_path):
+    a, b = tmp_path / "p.json", tmp_path / "u.json"
+    a.write_text('{"pairs": []}')
+    b.write_text('{"items": []}')
+    with pytest.raises(SystemExit):
+        GR.load_inputs(a, b)
+
+
+def test_decide_adopts_n1_only_on_both_conditions_and_never_wf3():
+    good_c = dict(n1=n1_summary(90, 100, 95, 100))
+    good_n = dict(dm70=dict(captions=927, problem_count=0, spot_changed=[0.] * 56))
+    v = GR.decide(dict(corpus=good_c, n1=good_n), dict(rule_sha256="r", declared="d", code_digest="c"))
+    assert v["n1"]["adopted"] and not v["wf3"]["adopted"]
+    v = GR.decide(dict(corpus=dict(n1=n1_summary(60, 100, 95, 100)), n1=good_n), dict(rule_sha256="r", declared="d", code_digest="c"))
+    assert not v["n1"]["adopted"]
+    bad_n = dict(dm70=dict(captions=927, problem_count=1, spot_changed=[0.] * 56))
+    v = GR.decide(dict(corpus=good_c, n1=bad_n), dict(rule_sha256="r", declared="d", code_digest="c"))
+    assert not v["n1"]["adopted"]
+
+
+def test_partner_is_the_next_caption_cyclic():
+    assert [GR.partner_index(i, 4) for i in range(4)] == [1, 2, 3, 0]
+
+
+def test_n1_caption_problems_catch_each_check():
+    s, out, *_ = n1_state("I don't like coffee.")
+    stored = dict(recall=.5, recall_mismatched=.25)
+    assert GR.n1_caption_problems(s, out, stored, True, (.5, .25)) == []
+    assert GR.n1_caption_problems(s, out, stored, False, (.5, .25)) == ["RC0 v6's digest is not the stored one"]
+    assert GR.n1_caption_problems(s, out, stored, True, (.5, .3)) == ["recogniser v2 does not reproduce the stored reading of RC0 v6"]
+    from dataclasses import replace
+    body = out.channels["body"]
+    vals = body.values.copy()
+    vals[:, :, :] += .05
+    bad = replace(out, channels=dict(out.channels, body=replace(body, values=vals)))
+    probs = GR.n1_caption_problems(s, bad, stored, True, (.5, .25))
+    assert probs[0].startswith("channels differ") and "instrument v1's input differs" in probs
+
+
+def test_english_negation_word_is_independent_of_the_trigger():
+    assert GR.english_negation_word("I don't like it.") and GR.english_negation_word("Nobody came.")
+    assert not GR.english_negation_word("I like it.") and not GR.english_negation_word("Is it nice?")

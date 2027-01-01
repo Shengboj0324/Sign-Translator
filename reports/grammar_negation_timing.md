@@ -8,10 +8,10 @@ Times are UTC.
 
 | Lever | Status |
 |---|---|
-| 1. **WF3**, wh-final for *where*, *when*, *why* | Rule written (`reports/grammar_read_rule.md`), not yet declared; read on ASLLRP test, Mac only |
-| 2a. **N1**, the negation headshake | Same rule and read |
+| 1. **WF3**, wh-final for *where*, *when*, *why* | **Failed at development** (section 6): benefit shown on ASLLRP train/val, but its no-harm wrist guard fails there; withdrawn before declaration |
+| 2a. **N1**, the negation headshake | Rule `reports/grammar_read_rule.md`; reviewed once, fixes under re-review; read on ASLLRP test (placement) and dm70 dev (no harm), Mac only |
 | 2b. **NE**, negation-sign lengthening (manual emphasis) | **Failed the local pre-test** (section 3); no read |
-| 3. **Timing** | Section 4 |
+| 3. **Timing** (CB clause-boundary pauses, NE, earlier final lengthening / hold / tempo) | **No lever passes the evidence bar** (section 4); no read |
 
 ## 1. What the instruments can see (checked, not assumed)
 
@@ -74,11 +74,78 @@ identity (the generated clip or the reader), not by time. Under the evidence-bef
 
 ## 4. Timing
 
-(in progress)
+**What the release bar asks.** The bar asks that every condition hold "at predicted timing". RC0 v6 already runs at predicted timing:
+- T* frames come from the text-only duration model;
+- then the floor and cap are applied;
+- no reference length is used.
 
-## 5. The grammar read (WF3 and N1)
+So the condition is met by construction. The open question is whether a timing change makes the signing better.
+
+**Measured on dm70 dev (report only).**
+- v6's sentence length is 0.66× the real DailyMoth clip length, pooled (median 0.656 per caption; the official form 0.54).
+- On How2Sign D20 it was 1.2–1.4×.
+- The duration model was fit on How2Sign and under-predicts news signing. The real clips also hold signs the plan does not (pronouns,
+  classifiers), so a shorter composition is expected.
+
+**Levers tested. Every one added time, and every one cost the sentence-specific margin without a content gain:**
+
+| Lever | Where | Margin | Sentence-specific | Spotting | Raw pooled wrist |
+|---|---|---|---|---|---|
+| Final lengthening ×1.67 (+ trim), final hold, tempo 1.07 | OpenASL dev, earlier wrist research | ≈ 0 | −0.015 to −0.031 | | |
+| NE / NE1.5, negation-sign lengthening | dm70 dev, section 3 | | −0.02 to −0.04 | | negation recall down |
+| **CB6**, a 6-frame (0.25 s) pause at each English clause break between signed words | dm70 dev draw 221, 105 changed captions, v6 reproduced 105/105 | +0.0006 [−0.015, 0.017] | **−0.017** [−0.038, 0.005] | +0.002 | −0.113 (by construction) |
+| **CB12**, 0.5 s | same | +0.006 [−0.018, 0.031] | **−0.023** [−0.053, 0.007] | −0.003 | −0.209 |
+
+**Verdict: no timing lever has a better chance than v6; none is declared** (the evidence-before-training rule).
+- Instrument v1 rewards the current density. Added time dilutes the sentence-specific signal.
+- Lower wrist speed from added time is not progress: dm70 test's v6 levels are already inside the real-signer span.
+- Whether signers prefer a slower tempo or clause pauses is a rater question. It belongs in the rater pilot's naturalness items, not
+  an automatic read.
+
+## 5. The grammar read (N1)
 
 Rule `reports/grammar_read_rule.md`, code `scripts/grammar_read.py`. Dev figures are in `reports/grammar_read_dev.json`, power in
-`reports/grammar_read_power.json`.
+`reports/grammar_read_power.json`, and dm70 dev no-harm figures in `reports/grammar_read_dev_n1.json`.
 
 (in progress)
+
+## 6. WF3, wh-final for *where*, *when*, *why*: failed at development
+
+**Benefit, oracle-lexical order on ASLLRP** (`reports/grammar_read_dev.json`): the signer's own aligned signs put in English order,
+reordered by WF3, Kendall tau against the signed order.
+
+| | Changed utterances | Up | Down | Same | Mean gain [95% CI] |
+|---|---:|---:|---:|---:|---|
+| Train | 64 | 56 | 7 | 1 | 0.976 [0.788, 1.148] |
+| Val | 28 | 25 | 2 | 1 | 0.981 [0.698, 1.217] |
+
+Both pass the primary (exact sign test and bootstrap bound). The unrestricted wh_final rule changes 133 and 51 utterances (*who* and
+*how* included).
+
+**No harm: the wrist guard fails.** Setup:
+- RC0 v6 compositions of ASLLRP English wh-questions that WF3 changes under v6's own word plan, at v6's frames;
+- dm70 dev draws 221–228 caches;
+- `grammar_read.py dev-no-harm`, and the independent review's dry runs.
+
+| | Val: 79 questions, 33 changed, 24 covered | Train: 203, 76, 55 |
+|---|---|---|
+| v6 level, pooled / left / right | 1.85 / 1.72 / 1.98 (above the real-signer span) | 2.02 / 1.88 / 2.16 |
+| WF3 − v6, pooled | +0.052 [0.007, 0.105] | +0.042 [0.011, 0.074] |
+| WF3 − v6, left | +0.074 [0.012, 0.139] | +0.050 [0.001, 0.098] |
+| WF3 − v6, right | +0.030 [−0.032, 0.108] | +0.034 [−0.005, 0.078] |
+| Wrist guard (above the span: upper bound ≤ delta 0.017–0.020) | fails on all three sides | fails on all three sides |
+| Spotting | +0.019 (passes) | +0.010 (passes) |
+
+**The cause is the joins, not the timing.** On val, 4 draws, raw wrist difference against v6:
+
+| Variant | Pooled | Left |
+|---|---|---|
+| WF3 | +0.042 [−0.007, 0.098] | +0.074 [0.006, 0.144] |
+| WF3-P: each word keeps its own v6 core frames | +0.046 [−0.003, 0.102] | +0.079 [0.010, 0.150] |
+| Control: every word reversed | +0.034 | +0.050 |
+
+**Decision.**
+- WF3 is withdrawn before declaration and reported as failed at development.
+- The guard was not changed: that would loosen a project-wide rule after seeing the data.
+- The ASLLRP test partition stays unread for order.
+- A wh-final order needs join-aware composition first. It stays a Deaf-rater question (the design doc's 2×2).

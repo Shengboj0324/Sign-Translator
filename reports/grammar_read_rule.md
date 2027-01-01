@@ -1,70 +1,66 @@
-# Grammar read: wh-final (WF3) and the negation headshake (N1), rule
+# Grammar read: the negation headshake (N1), rule
 
-**NOT YET DECLARED.** The declaration replaces this paragraph with a dated declaration line after the independent review and its
-fixes. The read runs on the Mac from the declaring commit, with this file's SHA-256 as `--declared`; it reads ASLLRP's test partition
-once.
+**NOT YET DECLARED.** The declaration will replace this paragraph with a dated declaration line and the code digest, after the
+independent reviews and their fixes. The read then runs on the Mac from the declaring commit, with this file's SHA-256 as
+`--declared`, and reads ASLLRP's test partition once.
 
-Nothing trains. No instrument (back-translator, recogniser, grader) is used for a training loss, reranking or best-of-N. Code:
-`scripts/grammar_read.py` (the read), `signtranslator/planning/wh_final.py` (WF3), `signtranslator/grammar/negation_nmm.py` (N1).
-Tests: `tests/test_grammar_levers.py`. Evidence and history: `reports/grammar_negation_timing.md`.
+This is an evaluation only; nothing trains. No instrument (back-translator, recogniser, grader) is used for a training loss, reranking
+or best-of-N.
+
+| | File |
+|---|---|
+| The read | `scripts/grammar_read.py` |
+| The lever | `signtranslator/grammar/negation_nmm.py` |
+| Tests | `tests/test_grammar_levers.py` |
+| Evidence and history | `reports/grammar_negation_timing.md` |
+| First review | section 10 of that report |
+
+WF3 (wh-final) was prepared in the same rule and **withdrawn before declaration**: its no-harm guard failed on development data
+(section 5).
 
 ## 1. Question and what this read can show
 
-Two opt-in levers, each adopted or not on its own:
+**N1** draws the negation headshake of the existing NMM layer `nmm-layer-v2`, with its negation brows, over the negated predicate,
+on the face and head channels. It draws that marker only: the layer's wh and yes/no faces stay off.
 
-- **WF3.** In a direct wh-question whose wh-sign renders *where*, *when* or *why*, move the wh-sign to the end of the question.
-- **N1.** Draw the negation headshake (and the negation brows) of the existing NMM layer `nmm-layer-v2`, over the negated predicate,
-  on the face and head channels. Only that marker: the wh and yes/no faces stay off.
+Is N1 adopted into a candidate stacked on RC0 v6? It is adopted if both hold:
+- its English trigger agrees, at sentence level, with where a native signer on whom nothing was fitted negated;
+- no measured harm.
 
-**Stated before any read: no automatic reader of this project can judge either lever's benefit.**
+**Stated before any read: no automatic reader of this project can judge N1's benefit.**
+- **Instrument v1 cannot see N1.** It reads 48 arm and hand points and no face or head. With N1 its input arrays are byte-identical
+  (this read checks it on every marked caption and draw), so its likelihood margin, sentence-specific margin and BLEU are unchanged by
+  construction.
+- **Recogniser v2 reads the face and head.** It is trained on multichannel states with face dropout. Its spotting is the one automatic
+  reading N1 can move, so it is a no-harm guard here (section 6).
+- **Nothing here measures comprehension.** Whether Deaf signers read the headshake as negation is the release bar's question
+  ("negation recovered", read by Deaf raters). An adopted N1 becomes part of the candidate the raters see. It does not meet the
+  release bar.
 
-- **N1 is invisible to instrument v1.** v1 reads 48 arm and hand points and no face or head. With N1 its input arrays are
-  byte-identical (this read checks it on every marked caption). Its likelihood margin, sentence-specific margin and BLEU are therefore
-  unchanged by construction, and cannot show a gain.
-- **Recogniser v2 does read the face and head.** Its spotting is a no-harm guard here (section 6).
-- **WF3 cannot be judged by v1.** v1 rewards English order: shuffling the composition's words removes 39–51% of its lead over blank
-  (docs/NEXT_PHASE_PLAN.md, "Word-format forms through v1"), and Stage 2's ASL structure cost the oracle about 0.9 BLEU.
-- **The DailyMoth fresh sets hold no question.** On `dm70-fresh-v1-dev`, 0 of 927 captions end in "?", and WF3 changes none of them.
-  The test set is drawn the same way.
+## 2. The lever
 
-What the read measures instead:
+**N1** (`negation_nmm.apply_negation`, version `negation-nmm-n1-v1`):
+- It calls `nmm_layer`'s own functions with the layer's measured parameters:
+  - `plan_scopes`, filtered to the negation marker;
+  - `frame_markers`, with the shown order;
+  - `draw` and `apply_drawn`.
+- `nmm_layer.py` is pinned by RC0 candidates v4 and v5 and is not edited.
+- Parameters were measured on How2Sign train signer groups c02 and c04 (`reports/nmm_layer.md`): peak-to-peak yaw 12.06°, 1.20 Hz,
+  onset −0.09 s before the first covered core, minimum 0.75 s plus a half cycle, and the negation brows.
+- A text with no negation marker returns the input state object itself.
+- In RC0 v6 it would run after composition and the finger filter, on the plan's English-order words (RC0 signs in English order).
 
-- **WF3's benefit:** order agreement with a native signer's own signing, on a signer no rule was fitted on (section 5).
-- **N1's placement:** whether English-triggered headshakes fall where the native signer negated (section 6).
-- **No harm for each:** motion and spotting for WF3, and construction, identity and spotting for N1.
-
-Whether Deaf signers understand the result better is not measured here. It is the release bar's question (comprehension and
-"negation recovered", read by Deaf raters). An adopted lever becomes part of the candidate the raters will see; it does not meet the
-release bar.
-
-## 2. The levers
-
-**WF3** (`wh_final.wf3_order`, `wf3_plan`; version `wh-final-wf3-v1`):
-- It is the ASL-order planner's rule 3 (`asl_order.plan` with only `wh_final` on, `wh_mode="final"`, no span plan), kept only for a
-  question whose moved wh-signs render *where*, *when* or *why*.
-- Any other wh-question keeps the English order: *who*, *how*, *what*, *which*, and a question mixing a kept word with another.
-- A wh-word inside a yes/no question ("Do you know where…?") does not move.
-- Words are never added, dropped or substituted. Units never cross sentences.
-- In RC0 v6 the reordered words are composed by the left-margin freeze read's engine (`engine.compose_variant` with FL0.1, then
-  finger filter E) at v6's own frames.
-
-**N1** (`negation_nmm.apply_negation`; version `negation-nmm-n1-v1`):
-- It calls `nmm_layer`'s own functions with the layer's measured parameters: `plan_scopes` filtered to negation, `frame_markers` (with
-  the shown order), `draw` and `apply_drawn`.
-- `nmm_layer.py` is pinned by RC0 v4 and v5 and is not edited.
-- Parameters: peak-to-peak yaw 12.06°, 1.20 Hz, onset −0.09 s, minimum 0.75 s, and the negation brows. All were measured on How2Sign
-  train signer groups c02 and c04 (`reports/nmm_layer.md`).
-- A text without a negation marker returns the input state object itself.
-
-**Why these two.**
-- The ASLLRP corpus check supports only wh-final among the reorderings. Time-first, condition-first and negation-final all lower
-  agreement (`reports/asl_order_stats.json`; docs/research/grammar_redesign.md).
-- *who* is the contested word: the val signer moved 10 up and 13 down.
-- In ASLLRP, 80% (train) and 84% (val) of negative-marker spans hold a manual negation, and 13% of negations are marked on the face
-  only.
-- RC0 v6 already keeps the manual negation at the plan level. How2Sign train text misses 23 of 4,383 negations
-  (`reports/meaning_pack_rule.md`), and dm70 dev misses none of its 55 negated captions.
-- The headshake adds the channel ASL grammar expects, over the predicate's scope.
+**Why this lever.**
+- **RC0 v6 already keeps the manual negation.**
+  - On How2Sign train text (c02/c04), 23 of 4,383 negations are missing at the plan level (`reports/meaning_pack_rule.md`).
+  - On dm70 dev, v6 signs a negation entry in all 56 captions whose English the layer reads as negated.
+- **Through instrument v1, the manual sign comes back unevenly.** On dm70 dev, v6's back-translations hold a negation word in 64% of
+  negated captions, against 5.7% of the others. By sign: NOT 83%, CANNOT 41%, NOTHING 21%, NO 18%, NEVER 12%.
+  - Lengthening the negation sign does not help: that lever failed its local test (`reports/grammar_negation_timing.md` section 3).
+- **The headshake is the non-manual marker ASL grammar uses for negation** (Neidle et al. 2000; Pfau & Quer 2002).
+  - In ASLLRP, 26% of train utterances (12% of val) carry a negative marker.
+  - 80% (train) and 84% (val) of those marker spans hold a manual negation sign.
+  - Negation is marked on the face only in 13% of cases.
 
 ## 3. Data and what has been read
 
@@ -72,98 +68,99 @@ release bar.
 
 | File | SHA-256 |
 |---|---|
-| `derived/asllrp-dai2-v1/english-gloss-v1/pairs.json` | `91c9f83f…` (`PAIRS_SHA256`) |
-| `derived/signbank-v1/utterances.json` | `e703e6d1…` (`UTTERANCES_SHA256`) |
+| `derived/asllrp-dai2-v1/english-gloss-v1/pairs.json` | `91c9f83f…` |
+| `derived/signbank-v1/utterances.json` | `e703e6d1…` |
 
-- The partition split is round 15's: val is Jonathan, test is Ben, train is the others.
-- **The test partition: 339 pairs, one signer (Ben).** It is opened only by `verdict`, after `check_declared`.
-- No order, alignment or marker statistic of this project has been computed on it: `asllrp_gloss_corpus.build_corpus` and
-  `asl_order_stats.py` refuse it.
-- Other work used ASLLRP material for other purposes (manifests, fingerspelling and sign-spotting instruments). None of it fitted WF3
-  or N1.
-- The triggers (`nmm_layer` v2) were written on How2Sign English and review probes. The WF3 word list was chosen on ASLLRP train and
-  val (section 8).
+- Both are pinned in code (`PAIRS_SHA256`, `UTTERANCES_SHA256`).
+- The split is round 15's: val is Jonathan, test is Ben, train is the others.
+- **Test partition: 339 pairs, one signer (Ben).** `verdict --phase corpus` opens it, once, after `check_declared`, and reads only
+  three things: each utterance's English, its annotated marker tiers, and its signs' glosses (for the negation class).
+  - No order statistic is computed: nothing of WF3 runs on the test partition.
+- **No order, alignment or marker statistic of this project has been computed on the test partition before.**
+  `asllrp_gloss_corpus.build_corpus` and `asl_order_stats.py` refuse it.
+- Other work used ASLLRP material for other purposes (manifests, fingerspelling and sign-spotting instruments). None of it fitted N1.
+- N1's English triggers (`nmm_layer` v2) were written on How2Sign English and review probe sentences. They were checked against ASLLRP
+  train and val only.
 
-**dm70 dev** (`dm70-fresh-v1-dev`, `40af85a6…`, 927 captions, 48 episodes): the left-margin freeze read's stored stage-A
-draws 221–228 are reused, not re-read:
-- its per-draw plan, words, frames and pre-filter state digests;
-- its cache indexes and word states;
-- recogniser v2's stored own and partner recall.
+**dm70 dev** (`dm70-fresh-v1-dev`, `40af85a6…`, 927 captions, 48 episodes): the left-margin freeze read's stored stage-A draws 221–228
+are reused, not re-read.
+- Reused per draw: the plan, words, frames and pre-filter state digests; the cache indexes and word states; recogniser v2's stored
+  own and partner recall.
+- Pinned by SHA-256: the stage-A plan and each draw's run file (`STAGE_A_PLAN_SHA256`, `STAGE_A_RUN_SHA256`). The dev set is pinned
+  by `dm70_fresh_set.FINAL_SETS`.
+- Reads go through `grammar_read.Guarded`:
+  - the freeze read's stage-A guard: of the fresh sets, the dev set only;
+  - refusing the freeze read's stage B, the fresh baseline's prefix and the v7 read's prefix, and any listing over them.
 
-Reads go through `grammar_read.Guarded`:
-- the freeze read's stage-A guard: of the fresh sets, the dev set only;
-- plus refusal of the freeze read's stage B, the fresh baseline's prefix and the v7 read's prefix.
+**The dm70 test set is not read.** It has had two declared reads (the fresh baseline and FL0.1's stage B), and v7 is planned.
 
-**The dm70 test set is not read.** Its captions have been read by two declared reads, the fresh baseline and FL0.1's stage B, and a
-third (v7) is planned.
+## 4. Measures (identical in `dev`, `power`, `dev-n1` and `verdict`; code constants)
 
-## 4. Measures (identical in `dev`, `power` and `verdict`; code constants)
+**Trigger agreement** (`n1_rows`, `n1_summary`; sentence level, per utterance):
+- **Triggered:** `nmm_layer.english_scopes` gives a negation scope.
+- **Marked:** the signer's annotation holds a `negative` tier.
+- **Signed negation:** marked, or a manual negation sign (`asl_order_stats.sign_class` = negation).
 
-**WF3, oracle-lexical order** (`wf3_rows`, the construction of `asl_order_stats.planner_check`):
-1. Take each utterance with at least two signs aligned to English tokens.
-2. Put the signer's own aligned signs in English order.
-3. Reorder them with `wf3_order` on the utterance's English.
-4. Compute Kendall tau against the signed order.
+From these:
+- **Coverage:** triggered among marked.
+- **Support:** signed negation among triggered.
 
-A **changed** utterance is one whose order WF3 changed. Its gain is tau(WF3) − tau(English); up, down and same count the gain's sign.
-This isolates order from word choice. For wh-questions the English order is set by English grammar (the wh-word opens the question),
-so the translation-direction confound of the other reorderings (design doc, section 2.6) does not arise.
-
-**N1, placement** (`n1_rows`, sentence level, per utterance):
-- **triggered:** `nmm_layer.english_scopes` gives a negation scope;
-- **marked:** the signer's annotation holds a `negative` tier;
-- **signed negation:** marked, or a manual negation sign (`asl_order_stats.sign_class` = negation).
-
-Two rates follow:
-- **coverage** = triggered among marked;
-- **support** = signed negation among triggered.
-
-**WF3, no harm** (`wf3_no_harm`, `wf3_guard`), on the verdict partition's English wh-questions:
-- Only questions WF3 changes under RC0 v6's own word plan (`lexical_miss_read.selection`; v6's frames from
-  `wrist_freeze_read.timing_record`).
-- Only questions whose words every draw's caches hold.
-- Each draw 221–228 composes v6 and WF3 at v6's frames. Per question, take the mean over draws of:
-  - the raw wrist readings (pooled, left, right): v6's level and WF3 − v6;
-  - recogniser v2's spotting difference: (own − partner recall) of WF3 minus that of v6, where the partner is the next composed
-    question, cyclic.
-
-**N1, no harm** (`n1_dm70`, `n1_guard`):
-- **Text level, all 927 dev captions:** N1's markers on v6's plan words (a marker without an English negation is a problem).
-- **Each draw 221–228, each marked caption:**
-  - RC0 v6 is re-composed from the stored caches. Its pre-filter digest must equal the stored one, and recogniser v2's own and partner
-    recall of it must equal the stored readings (the reproduction check).
-  - Then N1. These must be identical to v6's: every channel but the face and head rotation (`manual_identity`), v1's input
-    (`keypoints2d.from_state`) and the six wrist readings.
-  - Recogniser v2's spotting difference is taken, per caption as the mean over draws, with the partner the next dev caption.
-- **Spotting over the whole set** = the sum of the marked captions' differences divided by 927. Unmarked captions are exactly 0: N1
-  returns the input state.
-
-## 5. WF3: adopted if both hold
-
-1. **Primary** (`wf3_primary`), on the test partition:
-   - at least **8** changed utterances whose tau moved (up + down);
-   - the exact one-sided sign test of up against down, **p < 0.025**;
-   - the one-sided 97.5% percentile-bootstrap lower bound of the mean gain over the changed utterances **above 0** (10,000 resamples
-     over utterances, seed 20270101).
-
-   Fewer than 8 is **unresolved**: not adopted, not failed.
-2. **No harm** (`wf3_guard`):
-   - at least **5** composed questions (fewer: unresolved, not adopted);
-   - the **project-wide wrist guard**, raw pooled, left and right (`wrist_guard_history.side_rule`: v6's level on these questions
-     against the real-signer span, the one-sided 97.5% bounds of WF3 − v6 over questions, delta = `wrist_guard_history.margin("raw",
-     side)` = 0.01716, 0.01763, 0.02031);
-   - the mean spotting difference **≥ −0.02**.
+Support asks whether a headshake is drawn only where the native signer negated, manually or on the face. In ASL a headshake with a
+manual negation is grammatical and frequent, and it is obligatory without one. So a triggered utterance negated manually without an
+annotated headshake supports the headshake's place.
 
 Report only:
-- each word's up and down;
-- the mean gain over all utterances with its interval;
-- exact-order shares;
-- the unrestricted wh_final rule's changes;
-- the smallest ratio of a word's core under WF3 to its core under v6 (the T* floor is checked on v6's order).
+- **Marker precision:** marked among triggered, the stricter "this signer also shook the head here".
+- The triggered share of unnegated utterances.
+
+This is sentence-level agreement, not span alignment: no scope boundary is compared.
+
+**No harm** (`n1_dm70`, `n1_caption_problems`, `n1_guard`):
+- **Text level, all 927 dev captions:** N1's markers on v6's plan words. A marker on a caption whose English holds no negation word
+  (`english_negation_word`, which is independent of the trigger) is a problem.
+- **Each draw 221–228, each marked caption:**
+  - RC0 v6 is re-composed from the stored caches (`Engine.compose`: `engine.compose_variant` with FL0.1; the frame plan recomputed as
+    it plans and checked against its record).
+  - Then the finger filter, then N1.
+  - `n1_caption_problems`: v6's pre-filter digest equals the stored one; recogniser v2's own and partner recall of v6 equal the stored
+    readings (the reproduction check); N1 leaves every channel but face and head (`manual_identity`), v1's input
+    (`keypoints2d.from_state`) and the six wrist readings as they were.
+  - Recogniser v2's spotting difference: (own − partner recall) of N1 minus that of v6. The partner is the next dev caption, cyclic,
+    as in the stored readings. Each caption's figure is the mean over draws.
+- **Spotting over the whole set** = the sum of the marked captions' differences divided by 927. An unmarked caption is exactly 0:
+  N1 returns the input state.
+
+## 5. WF3: withdrawn before declaration
+
+WF3 moved the wh-sign of a *where*, *when* or *why* question to the question's end (`signtranslator/planning/wh_final.py`; kept as
+code, off everywhere).
+
+**Its benefit test passed on development data** (oracle-lexical Kendall tau against the signed order, `reports/grammar_read_dev.json`):
+
+| | Changed | Up | Down | Mean gain [CI] |
+|---|---:|---:|---:|---|
+| Train | 64 | 56 | 7 | 0.976 [0.788, 1.148] |
+| Val | 28 | 25 | 2 | 0.981 [0.698, 1.217] |
+
+**Its no-harm guard failed there**, before any test read. The guard is the project-wide wrist guard (`wrist_guard_history.side_rule`)
+on RC0 v6 compositions of ASLLRP English wh-questions, dm70 dev draws 221–228:
+
+| Raw wrist, WF3 − v6 | Val (24 questions) | Train (55 questions) |
+|---|---|---|
+| Pooled | +0.052 [0.007, 0.105] | +0.042 [0.011, 0.074] |
+| Left | +0.074 [0.012, 0.139] | +0.050 [0.001, 0.098] |
+
+- v6's level on these questions (1.85–2.02) is above the real-signer span. There the guard allows a rise of at most delta (0.017).
+- Keeping each sign's own v6 core frames does not remove the rise: val, 4 draws, pooled +0.046, left +0.079.
+- Any reorder raises it: reversing the words gives pooled +0.034.
+
+The cause is the joins between signs, not the timing. A wh-final order needs a join-aware composition before it can pass this guard.
+Changing the guard after seeing this would loosen a project-wide rule on data, so it was not done. **WF3 is reported as failed at
+development and closed under this rule.** The ASLLRP test partition stays unread for order.
 
 ## 6. N1: adopted if both hold
 
-1. **Placement** (`n1_primary`), on the test partition:
+1. **Trigger agreement** (`n1_primary`), on the test partition:
    - at least **20** marked and **20** triggered utterances (fewer: unresolved, not adopted);
    - coverage's Wilson 95% lower bound **≥ 0.70**;
    - support's Wilson 95% lower bound **≥ 0.70**.
@@ -172,75 +169,73 @@ Report only:
 2. **No harm** (`n1_guard`), on dm70 dev draws 221–228:
    - **no** construction, identity or reproduction problem;
    - spotting over the whole set **≥ −0.02** (the project's spotting guard);
-   - spotting on the marked captions **≥ −0.05**. This is the v7 rule's tolerance on a changed subset, since N1 changes only those
-     captions.
+   - spotting on the marked captions **≥ −0.05**, the v7 rule's tolerance on a changed subset (N1 changes only those).
 
-Report only:
-- the recall of any signed negation;
-- the triggered share of unnegated utterances;
-- the largest drawn yaw;
-- the marked captions' spotting interval.
+   The second condition implies about −0.003 over the whole set, so the first never binds. It is kept because it is the project's
+   standing guard.
+
+**Adopted** if 1 and 2 hold. **Not adopted** otherwise. A failed read is reported as failed; unresolved is reported as unresolved.
 
 ## 7. Procedure, outputs and keys
 
 ```
-python scripts/grammar_read.py verdict --phase corpus --declared <sha> --pairs-file P --utterances-file U --work-dir W --upload
-python scripts/grammar_read.py verdict --phase wf3    --declared <sha> --pairs-file P --utterances-file U --work-dir W --upload
-python scripts/grammar_read.py verdict --phase n1     --declared <sha> --work-dir W --upload
-python scripts/grammar_read.py verdict --phase decide --declared <sha> --work-dir W --upload
+python scripts/grammar_read.py verdict --phase corpus --declared <sha> --pairs-file P --utterances-file U --work-dir W
+python scripts/grammar_read.py verdict --phase n1     --declared <sha> --work-dir W
+python scripts/grammar_read.py verdict --phase decide --declared <sha> --work-dir W
 ```
 
-- Each phase writes its part write-once, locally and to `acquisition/2026-10-17-v1/youtube-asl-v1/round20/grammar-read/parts/`.
-- Each part carries the rule's SHA-256, the declared time and the code digest. `decide` refuses parts of another rule, code or phase.
-- The verdict goes to `…/grammar-read/verdict.json` and, as aggregates only, to `reports/grammar_read_verdict.json`. It holds no
-  sentence, gloss or utterance id.
-- A failed phase is re-run from the same commit. A part, once written, is never replaced.
-- **Cost:** Mac only, about 1–2 CPU-hours; no pod.
+**Every phase:**
+1. Refuses unless the rule's SHA-256 is `--declared`, its first 4,000 bytes hold no "draft" and no "not yet declared", it carries its
+   declaration line, and the code digest it names equals the running code's (`check_declared`).
+2. Refuses if its own part (or the verdict) is already stored in R2.
+3. Writes a started marker. Then it writes its part, write-once, to R2 under
+   `acquisition/2026-10-17-v1/youtube-asl-v1/round20/grammar-read/parts/` and to the work directory.
 
-**After the verdict:**
-- An adopted lever joins a candidate configuration stacked on RC0 v6 (not on the unaudited v7 bank) on this branch, with its pins,
-  fallback chain and tests. Main is not switched here.
-- A lever not adopted is reported as failed (or unresolved) and closed under this rule.
+**`decide`:**
+- Reads the stored parts, checks each equals its local copy byte for byte and names this rule, code and phase.
+- Writes `…/grammar-read/verdict.json`. A copy goes to `reports/grammar_read_verdict.json` (aggregates only: no sentence, gloss or id).
 
-## 8. Known before declaration (stated so that nothing here is mistaken for a test result)
+A phase that fails before writing its part is re-run from the same commit. Its started markers show every attempt. A stored part is
+never replaced.
+
+**Cost:** Mac only, about 15 CPU-minutes; no pod.
+
+**If N1 is adopted:**
+- It joins a candidate configuration stacked on RC0 v6, not on the unaudited v7 bank, on this branch.
+- That candidate gets its verdict pin, fallback to v6 and tests.
+- Main is not switched here; the coordinator merges.
+
+## 8. Known before declaration (so that nothing here is mistaken for a test result)
 
 - **ASLLRP train and val** (`reports/grammar_read_dev.json`):
-  - **WF3:** train 64 changed, 56 up, 7 down, mean gain 0.976 [0.788, 1.148]; val 28 changed, 25 up, 2 down, 0.981 [0.698, 1.217].
-    Both pass section 5's primary.
-  - **N1:** coverage 0.916 (train) and 0.902 (val); support 0.956 and 0.867. Wilson lower bounds 0.886 and 0.790 (coverage), 0.934
-    and 0.758 (support).
-  - WF3's word list was chosen from these figures.
-- **Power** (`reports/grammar_read_power.json`; 2,000 simulated test partitions of 339 pairs, 323 with two aligned signs):
-  - **WF3:**
-    - at train's changed rate (4.1%, about 13 changed): pass 0.78 at the pooled down share (12%), 0.56 at 20%, 0.29 at 30%;
-    - at val's rate (7.3%): 0.98, 0.89 and 0.55;
-    - false pass: at a 50% down share 0.02–0.05 (the down pool holds two ties); at an artificial mean-0 gain distribution 0.08.
-    - **The test's small count is the limit.**
-  - **N1:**
-    - at train's rates: pass 1.00 at train's accuracy, 0.98 at val's;
-    - at val's lower negation rates: 0.94 and 0.70;
-    - at true 0.80 / 0.80: 0.32 and 0.10;
-    - at the floor (0.70): 0.00.
-- **The bootstrap bound alone** (the first design) passed 10% of simulated studies at a mean-0 gain. The sign test was added before
-  any read.
-- **WF3 no harm on ASLLRP val questions** (`grammar_read.py dev-no-harm --partition val`): see `reports/grammar_negation_timing.md`.
-- **N1 on dm70 dev draw 221**, computed locally before this rule (scratch harness; the read recomputes it):
-  - 56 marked captions, 56 digests reproduced, 56 recogniser readings reproduced;
-  - 0 manual or v1-input differences;
-  - spotting on the marked captions −0.0147 (3 of 56 changed);
-  - largest yaw 6.03°.
-- **Negation emphasis (lengthening the negation sign), tested locally and failed:** dm70 dev, 56 negated captions, draws 221 and 222.
-  - v1's negation-word recall: v6 33/56 and 35/56; lengthened to its native window 31 and 31; ×1.5: 32 and 29.
-  - Sentence-specific margin −0.02.
-  - It is not part of this read.
+
+  | | Coverage | Lower bound | Support | Lower bound | Marker precision | Lower bound |
+  |---|---|---|---|---|---|---|
+  | Train | 394/430 (0.916) | 0.886 | 459/480 (0.956) | 0.934 | 394/480 (0.821) | 0.784 |
+  | Val | 46/51 (0.902) | 0.790 | 52/60 (0.867) | 0.758 | 46/60 (0.767) | 0.646 |
+
+- **Power** (`reports/grammar_read_power.json`: 2,000 simulated test partitions of 339 pairs, binomial counts at train's or val's
+  rates):
+
+  | Negation rates | At train's accuracy | At val's | At 0.85 | At 0.80 | At the floor (0.70) |
+  |---|---|---|---|---|---|
+  | Train's | 1.00 | 0.98 | 0.87 | 0.32 | 0.00 |
+  | Val's (lower) | 0.94 | 0.70 | 0.37 | 0.10 | 0.00 |
+
+- **The no-harm figures on dm70 dev** (`reports/grammar_read_dev_n1.json`, this code, all 8 draws): see
+  `reports/grammar_negation_timing.md` section 5. dm70 dev is development data, so these figures are known before declaration. The
+  verdict recomputes them under the declared rule.
+- **Negation-sign lengthening (NE) failed its local test**, as did the timing levers (`reports/grammar_negation_timing.md` sections 3
+  and 4). They are not part of this read.
 
 ## 9. Limits
 
-- **One test signer.** ASLLRP's test partition is Ben alone, and val's Jonathan differed on *who*. A pass says Ben's signing agrees;
-  it does not establish a population rate.
-- **The English is a translation of the signing.** For wh-questions English fixes the order, but the signer's choice among ASL orders
-  is still only one signer's.
-- **Placement is not perception.** N1's coverage and support say where a headshake belongs, not that the avatar's headshake reads as
-  negation. The headshake's shape is not negation-specific in How2Sign (controls shake at 10.9° and 1.14 Hz; `reports/nmm_layer.md`).
-- **No instrument can show either lever's benefit** (section 1). Adoption means corpus-supported and no measured harm, not "better
+- **One test signer.** ASLLRP's test partition is Ben alone. A pass says Ben's signing agrees with the trigger at sentence level; it
+  does not give a population rate.
+- **The English is a translation of the signing.** Where the translator wrote a negation the signer did not sign, support falls.
+  Where the signer negated by a lexical sign outside the negation class (HATE for "don't like", KNOW-NOTHING), support also falls, so
+  the measure is conservative there.
+- **Agreement is not perception.** The headshake's shape is not negation-specific in How2Sign: controls shake at 10.9° and 1.14 Hz
+  (`reports/nmm_layer.md`).
+- **No instrument can show the benefit** (section 1). Adoption means corpus-supported placement and no measured harm, not "better
   understood".
