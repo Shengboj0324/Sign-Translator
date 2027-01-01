@@ -13,9 +13,14 @@ adoption test, read once on 12-28) is reused wherever it applies, so this rule i
 
 ## 0. What adoption means
 
-**Question.** Through the pinned phone-selfie grading camera, do avatar v3's rendered hands read as the intended
-letters at least as well as today's RC0 avatar? Confident harm on any letter fails. The test runs on people that no
-hand-transfer, redesign, v2 or v3 work has read.
+**Question.** Through the pinned phone-selfie grading camera, the test asks two things of avatar v3's rendered hands,
+on people that no hand-transfer, redesign, v2 or v3 work has read:
+
+- **Overall:** they read as the intended letters no worse than today's RC0 avatar does (non-inferiority, margin
+  0.02).
+- **Merges:** they clearly reduce the named F064 merges (superiority).
+
+Confident harm on any letter fails the test.
 
 **Adoption permits one thing only:** the blinded, paired Deaf-rater comparison of RC0's avatar against v3
 (`docs/research/hand_redesign.md` §7 form). That comparison has its own bounds, fixed before anyone rates. The
@@ -46,10 +51,13 @@ the clean extractor and read by frozen L1 v3 (decides) and frozen v2 (second rea
 | Camera | `reports/avatar_v3_selfie_camera.json` SHA-256 `<…>` |
 | Blender | 5.3.0 (hash 02f0899d78e3), EEVEE bulk settings |
 
-**Prerequisite, before declaration (development persons only).** A fresh development draw must pass the
-render-versus-oracle gap check of `avatar_v2_render_transfer.py` (bound ±0.04 on the difference of gaps), drawn and
-pre-registered like `reports/avatar_v2_render_prereq_fresh.md`, with clips no v3 iteration used. This shows the v3
-mesh loses no more against its own rig than today's mesh does.
+**Prerequisite, before declaration (development persons only).**
+- A fresh development draw must pass the render-versus-oracle gap check of `avatar_v2_render_transfer.py`: the
+  difference of gaps within ±0.04.
+- The draw is pre-registered like `reports/avatar_v2_render_prereq_fresh.md`, using clips no v3 iteration used.
+- The check shows that the v3 mesh loses no more against its own rig than today's mesh does.
+- **Both arms' oracles use the same fingertip definition** (0.2 units along the last bone, `oracle.npz`), so the
+  gaps differ only by rig and mesh. v3's mesh-tip oracle (`oracle_mesh.npz`) is report-only.
 
 ## 2. Population
 
@@ -86,7 +94,7 @@ Every bound is one-sided at 97.5%. **Adopt only if T1, T2, T3 and V2 all pass.**
 
 | Test | Quantity | Passes when |
 |---|---|---|
-| **T1** | mean per-person accuracy gain, v3 − today | Student-t lower bound ≥ **+0.02** |
+| **T1** | mean per-person accuracy gain, v3 − today (non-inferiority) | Student-t lower bound ≥ **−0.02** |
 | **T2** | per-person merge-rate difference over the named merges S→A, E→N, M→N, O→N, D→L, Y→I, I→Y (per crop; v3 − today) | t upper bound ≤ **−0.35 × today's mean rate** |
 | **T3** | for every letter with ≥ 20 crops: per-person change in that letter's accuracy | no Holm-corrected (family α 0.025) confident harm below **−0.05** |
 | **V2** | second reader (frozen v2): per-person accuracy gain | t upper bound not below **−0.02** |
@@ -104,10 +112,15 @@ Filled from `reports/avatar_v3_render_transfer_dev.json` and `reports/avatar_v3_
 
 ## 6. Disclosure
 
-- **The bounds copy the adopted hand-transfer rule.** T2's merge list adds D→L, Y→I and I→Y: the F064 merges that
-  are not thumb merges. That extension was chosen after seeing the development confusions of today's avatar, not
-  v3's.
+- **Bounds.** T2, T3 and V2 copy the adopted hand-transfer rule.
+  - T1 is a non-inferiority bound (−0.02), not that rule's superiority bound (+0.02). v3 is mainly a visual
+    upgrade; its merge reduction is what T2 demands. This form was chosen after the adversarial review (finding 5)
+    and before any v3 development number was read.
+  - T2's merge list adds D→L, Y→I and I→Y, the F064 merges that are not thumb merges. That extension was chosen
+    after seeing today's avatar's development confusions, not v3's.
 - **Development persons are not independent of v3.** v3's camera and any hand fit were chosen on them, so the
   development power is optimistic.
 - **Scope.** Only fingerspelled letters through a phone-selfie camera are tested. The interpreter-frame product
   render, lexical signs and the face are not tested.
+- **Fairness.** The source states of the letter clips carry no face channels, so both arms render a neutral face.
+  Both arms render with EEVEE, but today's arm uses RC0's own settings and v3 uses its bulk settings.

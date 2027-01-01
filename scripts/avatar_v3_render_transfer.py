@@ -13,13 +13,17 @@ and the distance scales with the face width, so the face fills the same share of
 ``framing`` measures the extracted framing of both avatars on the rt-v1 calibration clips (never a gate clip);
 ``camera --correct-from FRAMING`` then applies one pass of the calibration update (face width, nose), intrinsics held.
 
+**Resume** accepts a stored render only when its key matches: the arm, every code file it depends on (``arm_code``),
+the scene, the camera, the state's content and the Blender version.
+
 **Clips and reading** exactly as ``avatar_v2_render_transfer.py run``: the first ``--clips`` rt-v2 gate clips (the
 40 development clips of the v2 iterations; development persons), v2-aligned letter spans (CER <= 0.2), margins
 3-10 (seed 20261231), source-window presence >= 0.85, 12 Hz features, frozen v3 reads (frozen v2 second reader),
 ``selfie_scope_check`` on every render, paired rig oracle per arm. Arms:
 - ``today``: RC0's avatar, production path (``fingerspelling_render_transfer.Avatar``; render_avatar.py unchanged);
 - ``v3``: avatar v3 (``render_avatar_v3`` pipeline: fill, FILTER_V1, v3 retarget, collision on the check view,
-  helpers, correctives), rendered through the v3-placed selfie camera; oracle: v3's joints with its mesh fingertips;
+  helpers, correctives), rendered through the v3-placed selfie camera; oracle: v3's joints with today's fingertip
+  definition (0.2 units along the last bone; v3's mesh fingertips in ``oracle_mesh.npz``, report-only);
 - ``v3d1`` / ``v3d1s``: v3 with the opt-in hand fit ``d1`` / ``d1s`` (``signtranslator.avatar_v3.hand_fit``).
 **DEVELOPMENT ONLY.** These persons were read by earlier hand work; nothing here is an adoption read.
 """
@@ -53,8 +57,43 @@ V3_CODE = ("scripts/avatar_v3_render_transfer.py", "scripts/render_avatar_v3.py"
 _AV = {}
 
 
+#: what today's arm runs (RC0's production render path through the selfie camera, the clean extractor)
+TODAY_CODE = ("scripts/fingerspelling_render_transfer.py", "scripts/fingerspelling_render.py", "scripts/render_avatar.py",
+              "scripts/render_avatar_selfie.py", "scripts/fingerspelling_landmarks_v3.py",
+              "signtranslator/generation/stream_render.py", "signtranslator/generation/fingerspelling.py")
+
+
 def code_shas() -> dict:
     return {f: hashlib.sha256((ROOT / f).read_bytes()).hexdigest() for f in V3_CODE if (ROOT / f).exists()}
+
+
+def arm_code(arm: str) -> dict:
+    """SHA-256 of every file an arm's render depends on (today: the production path; v3 arms: that plus every v3 file,
+    the hand-fit inputs and the scene), so a resumed render made by other code is refused."""
+    import render_avatar_v3 as rv
+    files = set(TODAY_CODE) | {str(p.relative_to(ROOT)) for p in (ROOT / "signtranslator" / "avatar_render").glob("*.py")}
+    if arm in ARM_FITS:
+        files |= set(V3_CODE) | set(rv.CODE_FILES) | {"scripts/avatar_v2_build.py", "reports/avatar_v2_hand_rig.json"}
+    out = {f: hashlib.sha256((ROOT / f).read_bytes()).hexdigest() for f in sorted(files) if (ROOT / f).exists()}
+    if arm in ARM_FITS:
+        out["scene"] = hashlib.sha256(rv.SCENE.read_bytes()).hexdigest()
+    return out
+
+
+def state_sha(state) -> str:
+    """A content hash of a canonical state (clock and every channel's values and validity)."""
+    h = hashlib.sha256(np.ascontiguousarray(state.timestamps, dtype=np.float64).tobytes())
+    for name in sorted(state.channels):
+        c = state.channels[name]
+        h.update(name.encode() + np.ascontiguousarray(c.values).tobytes() + np.ascontiguousarray(c.valid).tobytes())
+    return h.hexdigest()
+
+
+def job_key(arm: str, state, camera: dict, blender: str) -> str:
+    import render_avatar as ra
+    payload = dict(arm=arm, fit=ARM_FITS.get(arm), code=arm_code(arm), state=state_sha(state),
+                   camera={k: v for k, v in camera.items() if k != "placement"}, blender=ra.blender_version(Path(blender)))
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()
 
 
 # ---- camera ------------------------------------------------------------------------------------------------------------
@@ -184,6 +223,15 @@ class V3Avatar:
         from signtranslator.avatar_v3.hands import hand_points
         return hand_points(self.rig, self.tips, globals_, side)
 
+    def bone_tip_points(self, globals_, side: str) -> np.ndarray:
+        """The 21 points with today's oracle fingertip: the last bone's head plus 0.2 units along its y axis."""
+        out = self.hand_points(globals_, side)
+        s = side[0].lower()
+        for k, f in enumerate(("thumb", "index", "middle", "ring", "pinky")):
+            g = globals_[:, self.index[f"{f}_03_{s}"]]
+            out[:, 4 + 4 * k] = g[:, :3, 3] + .2 * g[:, :3, 1]
+        return out
+
     def render(self, motion, camera: dict, out_dir: Path, blender: Path, times) -> dict:
         import render_avatar as ra
         import render_avatar_v3 as rv
@@ -206,13 +254,16 @@ class V3Avatar:
         images = [ra.read_png(out_dir / "frames" / f"frame-{i:06d}.png") for i in range(len(times))]
         encode_timestamped_video(images, np.asarray(times, dtype=np.float64) - float(times[0]), out_dir / "render.mp4",
                                  quality="constant")
-        oracle = {}
-        for side in ("Left", "Right"):
-            px = project_selfie(self.hand_points(globals_, side), camera)
-            oracle[side] = np.concatenate([px / np.array([camera["width"], camera["height"]]),
-                                           np.zeros(px.shape[:-1] + (1,))], axis=-1).astype(np.float32)
-        np.savez_compressed(out_dir / "oracle.npz", left=oracle["Left"], right=oracle["Right"],
-                            times=np.asarray(times, dtype=np.float64) - float(times[0]))
+        # oracle.npz: the fingertip as today's oracle defines it (0.2 units along the last bone), so the two arms'
+        # oracles differ only by the rig; oracle_mesh.npz (report-only): v3's mesh fingertips
+        for name, points in (("oracle.npz", self.bone_tip_points), ("oracle_mesh.npz", self.hand_points)):
+            oracle = {}
+            for side in ("Left", "Right"):
+                px = project_selfie(points(globals_, side), camera)
+                oracle[side] = np.concatenate([px / np.array([camera["width"], camera["height"]]),
+                                               np.zeros(px.shape[:-1] + (1,))], axis=-1).astype(np.float32)
+            np.savez_compressed(out_dir / name, left=oracle["Left"], right=oracle["Right"],
+                                times=np.asarray(times, dtype=np.float64) - float(times[0]))
         shutil.rmtree(out_dir / "frames")
         bundle.unlink()
         return dict(frames=len(images), bundle_sha256=bundle_sha)
@@ -247,8 +298,9 @@ def _job(job: dict) -> dict:
     info_file = out / "render_info.json"
     if info_file.exists():
         info = json.loads(info_file.read_text())
-        if info.get("arm") != job["arm"] or (job["arm"] in ARM_FITS and info.get("code") != job["code"]):
-            return dict(ok=False, out_dir=str(out), error="existing render made by another arm or code")
+        if info.get("arm") != job["arm"] or info.get("key") != job["key"]:
+            return dict(ok=False, out_dir=str(out), error="existing render made by another arm, code, scene, camera, "
+                                                          "state or Blender (refused; remove it to re-render)")
         return dict(ok=True, out_dir=str(out), resumed=True)
     if out.exists():
         shutil.rmtree(out)
@@ -257,7 +309,7 @@ def _job(job: dict) -> dict:
         motion, _ = av.motion(job["state"])
         rendered = av.render(motion, job["camera"], out, Path(job["blender"]), job["times"])
         T.extract([out / "render.mp4"], out / "hol", workers=1)
-        info = dict(arm=job["arm"], code=job["code"], bundle_sha256=rendered.get("bundle_sha256"),
+        info = dict(arm=job["arm"], key=job["key"], code=job["code"], bundle_sha256=rendered.get("bundle_sha256"),
                     video_sha256=hashlib.sha256((out / "render.mp4").read_bytes()).hexdigest(),
                     frames=rendered.get("frames"))
         info_file.write_text(json.dumps(info, indent=1) + "\n")
@@ -307,7 +359,8 @@ def cmd_framing(args) -> int:
     cams, code = cameras(), code_shas()
     work = Path(args.work_dir) / "framing"
     jobs = [dict(arm=arm, state=s[7], camera=cams[arm], out_dir=str(work / arm / s[1].replace("/", "_")),
-                 blender=args.blender, times=s[6], code=code) for arm in ("today", "v3") for s in sources]
+                 blender=args.blender, times=s[6], code=arm_code(arm),
+                 key=job_key(arm, s[7], cams[arm], args.blender)) for arm in ("today", "v3") for s in sources]
     res = render_jobs(jobs, args.workers, T.log)
     stats = collections.defaultdict(list)
     for j, r in zip(jobs, res):
@@ -340,7 +393,8 @@ def cmd_run(args) -> int:
     work = Path(args.work_dir)
     dirs = {arm: work / arm for arm in arms}
     jobs = [dict(arm=arm, state=s[7], camera=cams[arm], out_dir=str(dirs[arm] / s[1].replace("/", "_")),
-                 blender=args.blender, times=s[6], code=code) for arm in arms for s in sources]
+                 blender=args.blender, times=s[6], code=arm_code(arm),
+                 key=job_key(arm, s[7], cams[arm], args.blender)) for arm in arms for s in sources]
     res = render_jobs(jobs, args.workers, T.log)
     retry = [j for j, r in zip(jobs, res) if not r["ok"]]
     if retry:

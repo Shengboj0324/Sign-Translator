@@ -358,11 +358,18 @@ def build_rig(export_dir=EXPORT_DIR, *, body_cut: float = BODY_CUT, arm_cut: flo
 
 
 def rig_identity(rig: V3Rig) -> str:
-    """A content hash of the rig (names, parents, rest, vertices, weights), as ``makehuman_attachment._rig_identity``."""
-    value = hashlib.sha256(json.dumps([rig.bone_names, rig.parents, rig.asset_commit, rig.coordinate_units]).encode())
+    """A content hash of the rig: names, parents, rest, vertices, weights (as ``makehuman_attachment._rig_identity``),
+    and the faces, the frame change and every shape delta."""
+    value = hashlib.sha256(json.dumps([rig.bone_names, rig.parents, rig.asset_commit, rig.coordinate_units,
+                                       [list(f) for f in rig.faces]]).encode())
     for tensor in (rig.rest_vertices, rig.rest_globals, rig.weights):
         value.update(str((tensor.dtype, tuple(tensor.shape))).encode())
         value.update(tensor.detach().cpu().contiguous().numpy().tobytes())
+    if rig.frame_change is not None:
+        value.update(np.ascontiguousarray(rig.frame_change).tobytes())
+    for name in sorted(rig.shapes):
+        idx, delta = rig.shapes[name]
+        value.update(name.encode() + np.ascontiguousarray(idx).tobytes() + np.ascontiguousarray(delta).tobytes())
     return value.hexdigest()
 
 

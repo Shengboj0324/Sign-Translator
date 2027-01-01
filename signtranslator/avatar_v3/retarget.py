@@ -49,6 +49,8 @@ WRIST_CHANNELS = {"PRON_UlnarHead": ("-roll", 45., 80.), "SUP_Flat": ("roll", 45
                   "TWIST_Vol": ("|roll|", 60., 87.), "WRIST_DTM_Ext": ("along", 30., 50.),
                   "WRIST_DTM_Flex": ("-along", 30., 55.), "WRIST_Dev_U": ("across", 15., 35.),
                   "WRIST_Dev_R": ("-across", 15., 20.)}
+#: B152's forearm range (package README: pronation -80 deg to supination +87 deg), anatomical sign (supination +)
+ROLL_RANGE_DEG = (-80., 87.)
 OPPOSE_FULL_DEG = 60.          # B148 RIG.md's trial thumb CMC abduction limit; an assumption, see the design note
 #: MediaPipe blendshape -> ((AU shape, weight), ...). Names follow the signer's own side on both (package: "_L is the
 #: person's own left"; MediaPipe "Left" assumed to be the signer's left, as today's renderer assumes).
@@ -171,8 +173,19 @@ class V3Binding:
         return out
 
 
+def _axes_check(rig: V3Rig) -> None:
+    """As the production ``_rig_axes_check``: x = signer's left, y = up, z = facing, checked on the rest geometry."""
+    index, heads = rig.index(), rig.rest_globals.numpy()[:, :3, 3]
+    left = _unit(heads[index["upperarm_l"]] - heads[index["upperarm_r"]])
+    up = _unit(heads[index["neck_01"]] - heads[index["pelvis"]])
+    facing = _unit((heads[index["eye_L"]] + heads[index["eye_R"]]) / 2 - heads[index["head"]])
+    if not (left[0] > .99 and up[1] > .95 and facing[2] > .5):
+        raise ValueError(f"v3 rest geometry is not x=left, y=up, z=facing: {left}, {up}, {facing}")
+
+
 def build_binding(rig: V3Rig) -> V3Binding:
     rig.validate()
+    _axes_check(rig)
     world, visible, hands = rest_landmarks(rig)
     rotations, hand_rotations = solve_rotations(world, visible, hands)
     local = {name: value[0][0] for name, value in rotations.items()}
@@ -251,8 +264,13 @@ def finish_pose(rig: V3Rig, local: np.ndarray) -> tuple[np.ndarray, np.ndarray, 
         relative = np.swapaxes(worlds[:, lo], -1, -2) @ worlds[:, hand] @ rest[hand].T @ rest[lo]
         angle = _twist_about(relative, np.array([0., 1., 0.]))               # the forearm's rest y runs elbow -> wrist
         # _twist_about returns 2 atan2(p, w), which leaves (-pi, pi] when the quaternion's w < 0 (scipy does not
-        # canonicalise): wrap, so a share of the roll is a share of the short way round
-        angle = (angle + np.pi) % (2. * np.pi) - np.pi
+        # canonicalise): wrap each frame, then UNWRAP along the clip (B152: "unwrap across frames"), so a roll
+        # crossing +-180 deg between frames does not snap the twist bones or swap the correctives; then limit it to
+        # B152's forearm range in anatomical terms (the rest roll is 0 by construction: the binding's rest pose)
+        angle = np.unwrap((angle + np.pi) % (2. * np.pi) - np.pi)
+        anatomical = 1. if s == "r" else -1.                                 # supination +: right +, left - (mirror)
+        lo_deg, hi_deg = ROLL_RANGE_DEG
+        angle = anatomical * np.clip(anatomical * angle, np.radians(lo_deg), np.radians(hi_deg))
         rolls[s] = angle
         axis = worlds[:, lo][:, :, 1]
         for stem, share in FOREARM_TWIST.items():
@@ -312,9 +330,12 @@ def corrective_weights(rig: V3Rig, worlds: np.ndarray, rolls: dict) -> tuple[dic
         t1 = index[f"thumb_01_{s}"]
         rest_dir = rest[t1][:, 1]
         now = np.einsum("tji,tj->ti", hand_delta, worlds[:, t1][:, :, 1])                 # in the hand's rest frame
-        toward_palm = (now - rest_dir) @ -dorsal > 0.                                     # moved towards the volar side
-        angle = np.degrees(np.arccos(np.clip(now @ rest_dir, -1., 1.)))
-        opposition = np.where(toward_palm, angle, 0.)
+        # the swing's component towards the palm: the angle of ``now`` in the plane of the rest direction and the volar
+        # direction orthogonal to it (positive towards the palm)
+        volar = -dorsal - (-dorsal @ rest_dir) * rest_dir
+        volar = volar / np.linalg.norm(volar)
+        opposition = np.degrees(np.arctan2(now @ volar, now @ rest_dir))
+        opposition = np.where(opposition > 1e-6, opposition, 0.)                 # rounding at rest is not a swing
         out[f"B148_Oppose_{S_}"] = np.clip(opposition / OPPOSE_FULL_DEG, 0., 1.)
         record[side] = dict(roll_deg_p05_p50_p95=np.percentile(roll, [5, 50, 95]).round(2).tolist(),
                             extension_deg_p05_p50_p95=np.percentile(extension, [5, 50, 95]).round(2).tolist(),

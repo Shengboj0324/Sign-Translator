@@ -162,8 +162,13 @@ def test_numpy_skinning_matches_blender(rig, tmp_path):
 def _rest_state(rig, frames=3, perturb=None, seed=0):
     from signtranslator.avatar_render.retarget_check import state_from_points
     from signtranslator.avatar_v3.retarget import rest_landmarks
+    from signtranslator.data_engineering.video_landmarks import L_ELBOW, L_WRIST, R_ELBOW, R_WRIST
     world, visible, hands = rest_landmarks(rig)
     world = np.repeat(world, frames, 0)
+    if perturb is not None:                           # move elbows and wrists too, so the arm checks are not at rest
+        rng = np.random.default_rng(seed + 100)
+        for j in (L_ELBOW, L_WRIST, R_ELBOW, R_WRIST):
+            world[:, j] += rng.normal(0, 8 * perturb, (frames, 3))
     visible = np.repeat(visible, frames, 0)
     hands = {k: (np.repeat(p, frames, 0), np.repeat(f, frames)) for k, (p, f) in hands.items()}
     if perturb is not None:
@@ -196,6 +201,7 @@ def test_direction_copy_is_exact_on_perturbed_hands(rig, binding):
     from signtranslator.avatar_v3.retarget import retarget_state
     state = _rest_state(rig, frames=4, perturb=.08, seed=2)
     r = retarget_state(rig, binding, state, allow_inferred=True)
+    assert np.abs(r.local_rotations[:, rig.index()["lowerarm_l"]] - np.eye(3)).max() > .05     # arms really moved
     view = mh_view(rig)
     stored = canonical_motion(state, allow_inferred=True, rest_locals=binding.rest_locals())
     checked = replace(r, canonical=replace(r.canonical, raw_valid=stored.raw_valid, chain_valid=stored.chain_valid))
@@ -204,30 +210,58 @@ def test_direction_copy_is_exact_on_perturbed_hands(rig, binding):
         assert e[g]["n"] > 0 and e[g]["max_deg"] < 1e-4, (g, e[g])
 
 
-@needs_exports
-def test_forearm_roll_split_and_wrap(rig):
-    """A hand rolled by +170 deg and by -170 deg about the forearm: the twist bones take 1/3 and 2/3 of the short way
-    round, wrist_inner all of it, never the long way (the RC0 defect this module avoids)."""
+def _roll_locals(rig, s: str, degrees) -> np.ndarray:
+    """Locals with only hand_<s> rolled about the forearm axis by each of ``degrees`` (one frame each)."""
     from signtranslator.avatar_render.retarget import _expmap
-    from signtranslator.avatar_v3.retarget import finish_pose
     idx = rig.index()
     rest = rig.rest_globals.numpy()[:, :3, :3]
+    lo, hand = idx[f"lowerarm_{s}"], idx[f"hand_{s}"]
+    rel = rest[lo].T @ rest[hand]
+    local = np.tile(np.eye(3), (len(degrees), len(rig.bone_names), 1, 1))
+    for t, deg in enumerate(degrees):
+        local[t, hand] = rel.T @ _expmap(np.array([0., 1., 0.]) * np.radians(deg)) @ rel   # forearm rest y: elbow->wrist
+    return local
+
+
+def _signed_twist(rig, worlds, bone: str, s: str) -> np.ndarray:
+    """Signed angle (deg) of ``bone``'s world delta relative to the forearm's, about the forearm axis."""
+    from signtranslator.avatar_render.retarget import _twist_about
+    idx = rig.index()
+    rest = rig.rest_globals.numpy()[:, :3, :3]
+    lo, b = idx[f"lowerarm_{s}"], idx[bone]
+    rel = np.swapaxes(worlds[:, lo] @ rest[lo].T, -1, -2) @ (worlds[:, b] @ rest[b].T)
+    axis = worlds[0, lo][:, 1]
+    return np.degrees((_twist_about(rel, axis) + np.pi) % (2 * np.pi) - np.pi)
+
+
+@needs_exports
+def test_forearm_roll_split_signed_and_clamped(rig):
+    """Inside B152's range the twist bones take +1/3 and +2/3 of the SIGNED roll and wrist_inner all of it; beyond it
+    the roll is held at the range's end (pronation -80, supination +87, anatomical sign; right + / left - about
+    elbow -> wrist)."""
+    from signtranslator.avatar_v3.retarget import finish_pose
     for s in "lr":
-        for deg in (170., -170., 60.):
-            local = np.tile(np.eye(3), (1, len(rig.bone_names), 1, 1))
-            lo, hand = idx[f"lowerarm_{s}"], idx[f"hand_{s}"]
-            axis_local = np.array([0., 1., 0.])                          # forearm rest y = elbow -> wrist
-            # hand local rotation equal to a roll about the forearm axis expressed in the hand's parent-relative frame
-            rel = rest[lo].T @ rest[hand]
-            roll = _expmap(axis_local * np.radians(deg))
-            local[0, hand] = rel.T @ roll @ rel
-            out, worlds, rolls = finish_pose(rig, local)
-            assert np.degrees(rolls[s][0]) == pytest.approx(deg, abs=1e-6)
+        anat = 1. if s == "r" else -1.
+        for deg, want in ((60., 60.), (-40., -40.), (120., 87.), (-120., -80.)):   # one clip each (no unwrap link)
+            _, worlds, rolls = finish_pose(rig, _roll_locals(rig, s, [anat * deg]))
+            assert np.degrees(rolls[s][0]) == pytest.approx(anat * want, abs=1e-6), (s, deg)
             for stem, share in (("lowerarm_twist_02", 1 / 3), ("lowerarm_twist_01", 2 / 3), ("wrist_inner", 1.)):
-                b = idx[f"{stem}_{s}"]
-                d = worlds[0, b] @ rest[b].T @ np.linalg.inv(worlds[0, lo] @ rest[lo].T)
-                angle = np.degrees(np.arccos(np.clip((np.trace(d) - 1) / 2, -1, 1)))
-                assert angle == pytest.approx(abs(deg) * share, abs=1e-5), (s, deg, stem)
+                got = _signed_twist(rig, worlds, f"{stem}_{s}", s)[0]
+                assert got == pytest.approx(anat * want * share, abs=1e-5), (s, deg, stem, got)
+
+
+@needs_exports
+def test_forearm_roll_is_unwrapped_across_frames(rig):
+    """A roll sweeping smoothly through +-180 deg (raw -175 -> +175 the short way) must not snap: frame-to-frame
+    changes of the twist bones stay small (the reviewer's finding: per-frame wrapping jumped 126-180 deg)."""
+    from signtranslator.avatar_v3.retarget import finish_pose
+    for s in "lr":
+        degrees = [-170., -175., -179., 178., 174., 170.]           # raw roll about elbow -> wrist, continuous
+        _, worlds, rolls = finish_pose(rig, _roll_locals(rig, s, degrees))
+        step = np.abs(np.diff(np.degrees(rolls[s])))
+        assert step.max() < 10., (s, np.degrees(rolls[s]))
+        for stem in ("lowerarm_twist_01", "lowerarm_twist_02"):
+            assert np.abs(np.diff(_signed_twist(rig, worlds, f"{stem}_{s}", s))).max() < 10., (s, stem)
 
 
 def _forearm_forward_state(rig, side: str, palm: str):
@@ -359,9 +393,23 @@ def test_collision_correction_runs_and_keeps_hand_rotation(rig, binding):
 # ---------------------------------------------------------------------------------------------------- render-side
 
 def test_render_v3_cli_is_opt_in_and_pins_code():
+    import ast
     import render_avatar_v3 as rv
-    assert "render_avatar.py" not in " ".join(rv.CODE_FILES[:1])
     assert all((ROOT / f).exists() for f in rv.CODE_FILES)
+    # every repository module render_avatar_v3 and the v3 package import is covered by the code digest
+    imported = set()
+    for f in ("scripts/render_avatar_v3.py", *[str(p.relative_to(ROOT)) for p in (ROOT / "signtranslator" / "avatar_v3").glob("*.py")]):
+        for node in ast.walk(ast.parse((ROOT / f).read_text())):
+            if isinstance(node, ast.ImportFrom) and node.module and node.level:
+                base = "signtranslator/avatar_v3" if f.startswith("signtranslator") else "scripts"
+                parts = base.split("/")[:len(base.split("/")) - (node.level - 1)]
+                imported.add("/".join(parts + node.module.split(".")) + ".py")
+            elif isinstance(node, ast.Import):
+                for n in node.names:
+                    if (ROOT / "scripts" / f"{n.name}.py").exists():
+                        imported.add(f"scripts/{n.name}.py")
+    imported = {i for i in imported if (ROOT / i).exists()}
+    assert imported <= set(rv.CODE_FILES), sorted(imported - set(rv.CODE_FILES))
     assert len(rv.code_digest()) == 64
     assert rv.RENDER_SETTINGS["quality"]["bulk"]["engine"] == "BLENDER_EEVEE"
 
