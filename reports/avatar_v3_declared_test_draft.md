@@ -170,7 +170,12 @@ crops; development persons read by all earlier hand work, and mp13 was chosen am
 
 - Forecast with §4's bounds: **T1 passes** (lower −0.009 ≥ −0.02). **T2 fails**: the named merges do not fall;
   Y→I rises from 0 to 4 crops (Y 0.90 → 0.60, 10 crops). T3 shows no confident harm.
-- A second serial render of today and v3q is in §5 of `reports/avatar_v3_thumb.md`.
+- **Second serial render (q2b):** today 0.821, v3q 0.860. v3q − today +0.039 [−0.006, +0.072] (bootstrap), +0.027
+  [−0.013, +0.068] (t); T1 passes, T2 fails.
+- **Mean of the two renders:** today 0.819, v3q 0.860. v3q − today +0.041 [−0.003, +0.072], t +0.030 [−0.010,
+  +0.070].
+- Between the two renders, 6 (today) and 10 (v3q) of 508 crops flipped. Details in `reports/avatar_v3_thumb.md` §5
+  and `reports/avatar_v3_thumb_dev_summary.json`.
 - **Render noise is not in these intervals.** Serial renders of byte-identical bundles still differ. Between two
   serial renders, 2 of 76 v3q crops flipped (5 clips); under contention, 13 of 508 crops flipped.
 

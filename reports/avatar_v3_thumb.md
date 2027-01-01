@@ -14,7 +14,7 @@ No FSboard val/test file and no held-out person was read.
 - 15:13–15:20: **oracle-tip parity** (step 1) implemented and validated (below).
 - 15:16–15:31: **per-joint, per-letter diagnosis** (step 2) on the round-3 renders (below).
 - 15:31–15:36: movable thumb base and two proportion switches implemented, tested, committed (4115732).
-- 15:36: development batch 1 started (today resumed; v3, v3t, v3q, v3r rendered from scratch).
+- 15:36: development batch 1 started (today resumed; v3, v3t, v3q, v3r rendered from scratch). R2: renders/avatar-v3-thumb-2027-01-01/ (INDEX.json; parts exploratory-batch1, determinism-serial, quiet-q1, quiet-q2b); results training-runs/avatar-v3/dev/thumb-2027-01-01/.
 
 ## 1. Oracle-tip parity
 
@@ -351,3 +351,52 @@ the defaults are bit-equal. The reading of the numbers and the reproducibility s
 - **q1 (18:17–20:29) ran before the shared lock existed.** It rendered serially with respect to itself. Whether the
   other agent rendered during it is not known.
 - **q2b** (fresh work dir, today and v3q, 40 clips, shared lock) started at 20:48: the second render of both arms.
+
+### q2b: the second serial render of today and v3q (20:48–22:42, shared lock, code 90dc654)
+
+| | today | v3q | v3q − today (bootstrap) | v3q − today (t, rule T1) |
+|---|---|---|---|---|
+| q1 | 0.817 [0.778, 0.848] | 0.860 [0.818, 0.885] | +0.043 [0.000, +0.074] | +0.033 [−0.009, +0.075] |
+| q2b | 0.821 [0.785, 0.850] | 0.860 [0.814, 0.888] | +0.039 [−0.006, +0.072] | +0.027 [−0.013, +0.068] |
+| **mean of both renders** | **0.819** [0.782, 0.848] | **0.860** [0.815, 0.886] | **+0.041 [−0.003, +0.072]** | **+0.030 [−0.010, +0.070]** |
+
+- **Run-to-run noise on all 40 clips** (same code, serial): today 6 of 508 crops flip correctness (8 readings
+  change), v3q 10 of 508 (12 change). Net: today q1 − q2b −0.004 [−0.014, +0.003]; v3q 0.000 [−0.011, +0.014]. The
+  parity oracles barely move (0 and 1 flips): the noise is in the render.
+- Rule forecast on q2b: T1 passes (lower −0.013), T2 fails (unchanged merges; Y→I 4).
+- Per letter, consistent across both renders: v3q is better on E (+0.22–0.26), M, D, G; level on S and O; worse on
+  Y (0.60 against 0.90, 10 crops), N (−0.05/−0.06), A (−0.02/−0.05), T, I and C.
+
+## 8. Summary (22:45)
+
+**Result (DEVELOPMENT persons only, in-sample, v3q chosen among several arms):**
+- Under quiet serial rendering, with today re-rendered in the same runs, **v3 with the mp13 proportion re-bind
+  (`v3q`) reads 0.860 against today's 0.819**.
+  - Mean of two renders: +0.041 [−0.003, +0.072] (bootstrap); +0.030 [−0.010, +0.070] with the rule's Student-t.
+  - It is non-inferior by the draft rule's T1 on both renders and fails T2 on both.
+- **The default v3 reads 0.776** (−0.041 [−0.105, −0.003] against today in the same run; round 3 said −0.047).
+- **This is not a finding for adoption.** The CI includes zero, the persons are development persons, and render noise
+  is about 1–2% of crops per render.
+
+**What changed (all opt-in; defaults and RC0 byte-identical, tested):**
+- Oracle-tip parity on both rigs.
+- A per-letter reader-view diagnosis tool.
+- `proportions="mp13"` (and `dev40`).
+- `thumb_base="movable"` and `"movable_skin"`.
+- The harness: render noise measured, one worker under the shared Blender lock, stricter resume keys.
+
+**What failed:**
+- **The movable thumb base.** It halves the rig's thumb error and raises the parity oracle (v3t 0.819 against 0.760;
+  v3uq 0.866), but the render does not follow. v3t reads +0.016 over v3 (exploratory). v3uq reads 0.821, 3.9 points
+  below v3q. MediaPipe does not see B156's moved CMC as the moved landmark.
+- **Deterministic rendering.** Even serial, videos from identical bundles differ after the first frames (cause not
+  found).
+- **v3q's Y regresses** (Y→I). **v3u alone and dev40 were not read quietly.**
+
+**Next (for the coordinator):**
+- If v3q is pursued:
+  - a fresh pre-registered prerequisite draw with two renders per arm;
+  - a decision on whether T2 (merge reduction) applies to a visual upgrade;
+  - a look at Y/I (the mp13 pinky is 8–17% longer, the thumb 17–23% shorter).
+- The mesh-level cause of the thumb-base failure: B156's thenar weights.
+- Render non-determinism: Blender session state.
