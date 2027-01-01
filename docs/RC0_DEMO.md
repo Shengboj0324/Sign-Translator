@@ -1,12 +1,13 @@
 # RC0 demo set
 
-*Five parts: the eight official-form demos rendered on 2026-12-21; the RC0 demo v1, ten sentences rendered on
+*Six parts: the eight official-form demos rendered on 2026-12-21; the RC0 demo v1, ten sentences rendered on
 2026-12-23 with the official configuration and the meaning guard; the RC0 demo v2, the same ten sentences rendered on
 2026-12-24 with the official configuration, the finger filter, the timed vocabulary fixes and the meaning guard; the
-RC0 demo v3, the same ten plus two, rendered on 2026-12-25 with the timing floor and cap added; and the RC0 demo v4, the
-same ten rendered on 2026-12-26 with the modality mapping added. Since 2026-12-30 RC0 (`--config rc0`, the default) is
-candidate v6, which adds lever L for vocabulary misses (candidate v5) and the left-margin freeze FL0.1; no demo has been
-rendered with candidate v6 yet (see the last part).*
+RC0 demo v3, the same ten plus two, rendered on 2026-12-25 with the timing floor and cap added; the RC0 demo v4, the
+same ten rendered on 2026-12-26 with the modality mapping added; and the RC0 demo v6, the same ten rendered on 2027-01-01
+with RC0 as it now ships (`--config rc0`, the default since 2026-12-30: candidate v6, which adds lever L for vocabulary
+misses (candidate v5) and the left-margin freeze FL0.1). No demo was rendered with candidate v5, which was RC0 from
+2026-12-29 to 2026-12-30.*
 
 There are eight sentences, rendered with the official configuration (`configs/rc0/official.json`, its earlier file `a2542a1a…`, before the pins were added) at commit 4ec2730.
 The machine-readable set is `configs/rc0/demo_set.json`, and the tool is `scripts/rc0_demo.py`.
@@ -420,7 +421,11 @@ A render took 6–14 s of Blender time; each run took 18–65 s end to end, the 
 CPU first (candidate v3 keeps its own local word cache, so *ticket*, *Sunday*, *apple*, *bus* and *brother* were
 generated again; every word clip has the same SHA-256 as in candidate v2's state for the same sentence).
 
-# RC0 demo v4: RC0 as it now ships (rendered 2026-12-26)
+# RC0 demo v4: RC0 as it shipped on 2026-12-26
+
+*Kept as rendered. Since 2026-12-30 RC0 is candidate v6 (RC0 demo v6, at the end of this page), which keeps candidate
+v4's words and lengths on these ten sentences; this section describes RC0 as it was on 2026-12-26, and its renders are the
+"v4" side of demo v6's pairs.*
 
 **What RC0 was from 2026-12-26 to 2026-12-29.** RC0 was candidate v4 (`configs/rc0/candidate_v4.json`), then the default of
 `rc_translate.py` (`--config rc0`; from 2026-12-29 RC0 was candidate v5, candidate v4 with lever L for vocabulary misses, and since 2026-12-30 it is candidate v6, candidate v5 with the left-margin freeze;
@@ -523,15 +528,67 @@ CPU first (candidate v4 keeps its own local word cache, so *ticket*, *Sunday*, *
 again; every word clip has the same SHA-256 as in candidate v3's state for the same sentence). CANNOT, FUTURE and MUST were
 stored words.
 
-# RC0 since 2026-12-30: candidate v6 (no new demo rendered)
+# RC0 demo v6: RC0 as it now ships (rendered 2027-01-01)
 
-**What changed.** RC0 is candidate v6 (`configs/rc0/candidate_v6.json`, `--config rc0`): candidate v5 with **FL0.1, the
-left-margin freeze**, in the composition. In the 0.1 s margin around each word's sign, the left arm and fingers are held at
-the pose nearest the sign's own first or last left-wrist position, so the left hand no longer travels in and out of every
-word. The words and the timing are candidate v5's, so every demo sentence above keeps its signed words; only the left
-hand's motion in the margins differs. The switch, read from the project's store as `translate` reads it, is on
-(`reports/rc0_candidate_v6_switch.json`); if any of its five verdicts or the freeze's pinned code fails, `--config rc0`
-runs candidate v5, visibly.
+**What RC0 is.** Since 2026-12-30 RC0 is candidate v6 (`configs/rc0/candidate_v6.json`, `--config rc0`, the default of
+`rc_translate.py`): candidate v5 with **FL0.1, the left-margin freeze**, in the composition. Candidate v5 (RC0 from
+2026-12-29 to 2026-12-30, never rendered as a demo) is candidate v4 (RC0 demo v4 above) with **lever L** for vocabulary
+misses: an irregular-form table and a concept map that sign a missed word with an official entry. In the 0.1 s margin
+around each word's sign, FL0.1 holds the left arm and fingers at the pose nearest the sign's own first or last left-wrist
+position, so the left hand no longer travels in and out of every word. Candidate v6 switches on only when five stored
+verdicts, pinned in the code, adopt their forms (the timed vocabulary, timing floor and cap, meaning pack, lexical-miss
+confirmation and wrist freeze stage-B reads; `reports/declared_reads.json` lists them); if any check fails, `--config rc0`
+runs candidate v5, then its own fallback chain, and names the fallback on the output line.
+
+**Same ten sentences, same checks.** The ten sentences are RC0 demo v1's to v4's, rendered with the same avatar and
+settings (768 px, EEVEE; avatar code digest `5ea19db3…`, unchanged). `rc0_demo.py check-texts` printed "no match" for all
+ten again on 2027-01-01, and a preflight run with `--require-switch` confirmed the switch was on before any render. Every
+render was made from a clean tree at commit `c8b3caa` (main) and records the stage-B verdict it was switched on by
+(`788e7403…`). For each sentence two state-only runs were made beside the render: candidate v5's state
+(`--config rc0-candidate-v5 --no-render`), and a second `--config rc0` run, whose state has the same SHA-256 as the
+rendered one for all ten, so the rendered output is what `rc_translate` produces on main. No sentence of the rater draw was
+rendered.
+
+## The ten sentences, RC0 demo v4 against RC0 demo v6
+
+Frames are at 24 fps. The meaning guard is version 1, RC0's default.
+
+| id | Sentence | Words signed (v4 = v6) | Frames (v4 = v6) | Guard v1 (v4 = v6) | Word-clip frames held by FL0.1 | Sentence frames whose `body` channel differs from candidate v5 |
+|---|---|---|---|---|---|---|
+| v1-01 | I don't have any money. | NOT ANY MONEY | 63 | complete | 4 | 15 |
+| v1-02 | Please don't touch the stove. | PLEASE NOT TOUCH | 68 | complete | 1 | 14 |
+| v1-03 | She can't come to the party tonight. | SHE CANNOT COME PARTY TONIGHT | 86 | complete | 15 | 41 |
+| v1-04 | Where can I buy a train ticket? | WHERE CAN BUY TRAIN TICKET | 73 | complete | 10 | 34 |
+| v1-05 | Is the store open on Sunday? | STORE OPEN ON SUNDAY | 51 | complete | 6 | 21 |
+| v1-06 | I need 3 apples. | THREE APPLE | 58 | complete | 2 | 19 |
+| v1-07 | The bus leaves at 7 o'clock. | BUS LEAVE SEVEN | 77 | incomplete (*o'clock*) | 4 | 17 |
+| v1-08 | We will have to wait for an hour. | WE FUTURE MUST WAIT FOR HOUR | 104 | uncertain (mapped signs) | 12 | 32 |
+| v1-09 | Why don't you sit down? | WHY NOT SIT DOWN | 58 | incomplete (suggestion signed with NOT) | 2 | 8 |
+| v1-10 | My brother lives in Chicago. | MY BROTHER LIVE IN | 58 | complete | 8 | 26 |
+
+"Word-clip frames held by FL0.1" is the record's `wrist_freeze.frozen_frames`, counted in the word clips before they are
+joined; the sentence's frames are composed from the clips (retimed and cross-faded at the joins), so the two counts
+differ.
+
+**What changed against RC0 demo v4.**
+- **Words, lengths and meaning-guard verdicts: nothing.** On all ten, candidate v6 signs the same words in the same number
+  of frames as RC0 demo v4, with the same guard verdict, so lever L changes no word on these ten.
+- **Motion: the left arm and left fingers only.** Against candidate v5's state for the same sentence, only two channels
+  differ: `body` (which carries the arm chains) in 8 to 41 frames per sentence, and `left_hand` in every frame, by small
+  amounts (the 5 Hz finger filter runs after the composition, so a held margin shifts the filtered values around it).
+  `right_hand`, the head, face, gaze, blink and contact channels are identical. In the contact sheets the clearest
+  difference is at word edges: in RC0 demo v4 the left hand drops toward the bottom of the frame between signs, and in v6
+  it stays nearer the sign it leaves or joins (for example v1-08's first frame).
+- **The render checks.** All ten renders passed the renderer's acceptance and mirror checks and its deterministic
+  re-render; record, state, PNG frames and decoded video agree on the frame count for every one; stderr holds only
+  informational lines.
+- **Framing, report only.** The camera is part of RC0's pinned avatar, so it was not changed. Measured on the rendered
+  mesh, with the same measure on RC0 demo v4's renders beside it: no vertex passes the top edge in any frame of either.
+  The most-moving 2% of mesh vertices (the hands and forearms) reach below the bottom edge, where the frame cuts at the
+  hips, in 0 to 58 frames per sentence in v6 and 0 to 58 in v4, in one to six fewer frames in v6 on four sentences and
+  the same number on the other six; this is a resting hand partly out of the picture. Some vertex passes the side edge
+  in v1-03 (13 frames; 12 in v4), v1-04 (2; 2) and v1-07 (3; 2). In v1-03's frames this is the left hand, partly outside
+  the picture at the right edge, in v4 as in v6.
 
 **Its declared read (automatic readers only).** On 2,000 fresh DailyMoth news sentences × 15 word draws (450 FLEURS
 sentences reported beside, deciding nothing), against RC0 of 2026-12-29: likelihood margin over blank **−0.0073** (95% interval −0.0103 to −0.0044;
@@ -545,5 +602,44 @@ RC0 v4 0.162, official 0.152 (v5 minus v4 +0.092, 95% interval +0.081 to +0.104;
 real 0.399, RC0 v5 0.211 on this news domain. The real reference was read from 224-px clips, which likely understates real
 signing for these readers.
 
-**Not yet done.** No demo has been rendered with candidate v6 and no rater has seen the held left hand. A render of the
-ten RC0 demo sentences with `--config rc0` would show the change; whether the held hand looks natural is unevaluated.
+These are ten sentences, a demonstration rather than a measurement. **No Deaf reader has seen these videos**, no automatic
+instrument has read these sentences, and nobody has judged whether the held left hand looks natural.
+
+## Where the outputs are
+
+- **R2, write-once:** `renders/rc0-demo-v6-2027-01-01/`. Each `<id>/candidate-v6/` holds the video (`avatar.mp4`), the
+  record (`avatar.json`, with the words, frames, the wrist freeze's frozen frames and the five verdicts it was switched on
+  by), the meaning trace, the composed state, the render folder (PNG frames, bundle, verification, mirror probe,
+  re-render, Blender logs), a four-frame contact sheet (`preview.png`) and the run's printed output, with an `INDEX.json`
+  of bytes and SHA-256. Each `<id>/v5-state/` holds candidate v5's state, record and printed output for the same sentence,
+  and each `<id>/v6-repro/` the second `--config rc0` run's state. `pairs/<id>.png` puts RC0 demo v4's contact sheet
+  above v6's. `INDEX.json` at the prefix (sha `2e4f7b32…`) lists the ten items with their sentence, model version
+  (RC0 v6, `rc0-candidate-v6`), command, words, frames, guard verdicts, the avatar digest, the checks, the channels that
+  differ from candidate v5, the framing measure, hashes, and a paired listing against RC0 demo v4's render. `tools/`
+  holds the render, check and upload scripts, the render log, the checks and the check-texts outcome. In all, 1,007
+  objects of 679,325,586 bytes; the top `INDEX.json` records 679,122,019 bytes in its `bytes` field, the sum over the files
+  its items, pairs and tools list, without the `INDEX.json` files themselves. Every object was re-read after writing and
+  checked against its index.
+- **Not in git:** no video, frame or state. The local copies were deleted after the upload was verified.
+
+## Render commands (as run, 2027-01-01)
+
+```bash
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
+DEMO=~/sign-translator-demos/rc0-demo-v6
+RC="nice -n 10 python scripts/rc_translate.py translate"
+
+python scripts/rc0_demo.py check-texts        # must print "no match" for all ten
+$RC "I don't have any money." --config rc0 --require-switch --no-render --state-out "$DEMO/preflight/s.state.npz"
+
+render_v6() {   # render_v6 ID "SENTENCE": RC0 (candidate v6), candidate v5's state, and a second RC0 state-only run
+  $RC "$2" --config rc0 --require-switch --out "$DEMO/$1/candidate-v6/avatar.mp4" --keep-frames
+  $RC "$2" --config rc0-candidate-v5 --require-switch --no-render --state-out "$DEMO/$1/v5-state/s.state.npz"
+  $RC "$2" --config rc0 --require-switch --no-render --state-out "$DEMO/$1/v6-repro/s.state.npz"
+}
+render_v6 v1-01 "I don't have any money."
+# ... and so on for v1-02 to v1-10
+```
+
+One Blender render ran at a time. A run took 25–66 s end to end; the longer ones generated an uncached word on the CPU
+first (*ticket*, *Sunday*, *apple*, *bus*, *brother*).
