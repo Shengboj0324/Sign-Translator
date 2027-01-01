@@ -1,0 +1,147 @@
+{
+ "what": "DEVELOPMENT instrument check, no person's data: a synthetic flat palm-forward right hand (fingers up) rendered through each arm's selfie camera, extracted with the clean extractor (MediaPipe); per landmark the distance from MediaPipe's landmark to the rig's projected point (hand units = wrist->middle-MCP), and the signed offset along each finger (towards the tip +) of MediaPipe's PIP, DIP and tip. Script: scratchpad flat_mp.py (kept in this report's numbers; the rig points are joint heads and, for v3, mesh fingertips; today's tips are its oracle's 0.2 units).",
+ "today": {
+  "presence": 1.0,
+  "err_hand_units": [
+   0.188,
+   0.057,
+   0.07,
+   0.06,
+   0.068,
+   0.058,
+   0.012,
+   0.036,
+   0.084,
+   0.011,
+   0.031,
+   0.019,
+   0.024,
+   0.02,
+   0.026,
+   0.006,
+   0.02,
+   0.063,
+   0.031,
+   0.016,
+   0.067
+  ],
+  "along_finger_pip_dip_tip": {
+   "index": [
+    0.008,
+    -0.036,
+    -0.084
+   ],
+   "middle": [
+    0.024,
+    -0.008,
+    -0.02
+   ],
+   "ring": [
+    0.022,
+    -0.006,
+    -0.016
+   ],
+   "pinky": [
+    -0.031,
+    -0.015,
+    -0.067
+   ]
+  }
+ },
+ "v3_package_pivots": {
+  "presence": 1.0,
+  "err_hand_units": [
+   0.096,
+   0.039,
+   0.163,
+   0.164,
+   0.113,
+   0.094,
+   0.158,
+   0.228,
+   0.082,
+   0.048,
+   0.161,
+   0.218,
+   0.081,
+   0.05,
+   0.166,
+   0.223,
+   0.078,
+   0.073,
+   0.188,
+   0.226,
+   0.078
+  ],
+  "along_finger_pip_dip_tip": {
+   "index": [
+    -0.133,
+    -0.205,
+    -0.078
+   ],
+   "middle": [
+    -0.157,
+    -0.215,
+    -0.08
+   ],
+   "ring": [
+    -0.164,
+    -0.219,
+    -0.077
+   ],
+   "pinky": [
+    -0.172,
+    -0.211,
+    -0.078
+   ]
+  }
+ },
+ "v3_skin_pivots": {
+  "presence": 1.0,
+  "err_hand_units": [
+   0.096,
+   0.039,
+   0.079,
+   0.048,
+   0.114,
+   0.096,
+   0.074,
+   0.102,
+   0.083,
+   0.05,
+   0.033,
+   0.055,
+   0.082,
+   0.05,
+   0.031,
+   0.064,
+   0.078,
+   0.072,
+   0.079,
+   0.094,
+   0.078
+  ],
+  "along_finger_pip_dip_tip": {
+   "index": [
+    -0.01160681960532276,
+    -0.0561578600937695,
+    -0.07905601252534311
+   ],
+   "middle": [
+    -0.014346925236051095,
+    -0.046656939495245874,
+    -0.08212743536185638
+   ],
+   "ring": [
+    -0.022804124932607445,
+    -0.05456998037181438,
+    -0.077664754644281
+   ],
+   "pinky": [
+    -0.04638236852260617,
+    -0.06879446391722455,
+    -0.078235570695494
+   ]
+  }
+ }
+}

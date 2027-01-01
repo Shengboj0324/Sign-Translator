@@ -224,7 +224,81 @@ def _normalised(weights: np.ndarray) -> np.ndarray:
     return weights / total
 
 
-def build_rig(export_dir=EXPORT_DIR, *, body_cut: float = BODY_CUT, arm_cut: float = ARM_CUT) -> V3Rig:
+#: finger pivots: "package" = B156's as exported; "skin" = re-seated where B156's own skin weights bend (see skin_pivots)
+PIVOTS = ("package", "skin")
+#: joints re-seated by "skin": (finger, moved bone) -> (the bones rotating WITH the moved bone's side, half helper)
+RESEAT = {(f, f"{f}_0{k}"): k for f in ("index", "middle", "ring", "pinky") for k in (2, 3)}
+RESEAT.update({("thumb", "thumb_02"): 2, ("thumb", "thumb_03"): 3})
+
+
+def skin_pivots(names, parents, rest: np.ndarray, vertices: np.ndarray, weights: np.ndarray, hand_range) -> dict:
+    """Arc positions (from the chain's first joint, source units) where each re-seated joint bends on the skin.
+
+    Along each finger (the polyline through the package's joint heads, extended to the mesh tip), every hand vertex
+    within 0.25 units of the polyline gets its rotation share for joint j: the summed skin weight of the bones that
+    rotate with j's child side (j's bone and its descendants; a half-joint helper at j counts 1/2, as
+    ``retarget.finish_pose`` gives it half the joint's rotation) over the vertex's weight on the finger's chain.
+    Binned in 0.01-unit arcs, the share rises from 0 to 1 across the joint; the pivot is placed where it crosses 1/2
+    (linear interpolation), i.e. at the centre of the bend the artist's weights define. Returns
+    {(side, bone): (arc, package arc)}."""
+    index = {n: i for i, n in enumerate(names)}
+    a, b = hand_range
+    V, W = vertices[a:b], weights[a:b]
+    children = {i: [j for j, p in enumerate(parents) if p == i] for i in range(len(names))}
+
+    def subtree(i):
+        out, stack = set(), [i]
+        while stack:
+            k = stack.pop()
+            out.add(k)
+            stack += children[k]
+        return out
+    out = {}
+    for s in "lr":
+        for (finger, bone), k in RESEAT.items():
+            chain = [index[f"{finger}_0{q}_{s}"] for q in (1, 2, 3)]
+            heads = rest[chain, :3, 3]
+            top = index[f"{finger}_metacarpal_{s}"] if finger != "thumb" else index[f"thumb_01_{s}"]
+            fingerset = subtree(top)
+            # polyline: joint heads then on along the last bone to beyond the tip
+            pts = np.vstack([heads, heads[2] + 3. * (heads[2] - heads[1]) / np.linalg.norm(heads[2] - heads[1])])
+            seg = np.diff(pts, axis=0)
+            length = np.linalg.norm(seg, axis=1)
+            cum = np.concatenate([[0.], np.cumsum(length)])
+            rel = V[:, None, :] - pts[None, :-1]
+            t = np.clip((rel * seg[None]).sum(-1) / length ** 2, 0., 1.)
+            foot = pts[None, :-1] + t[..., None] * seg[None]
+            d = np.linalg.norm(V[:, None, :] - foot, axis=-1)
+            nearest = d.argmin(1)
+            arc = cum[nearest] + t[np.arange(len(V)), nearest] * length[nearest]
+            chainw = W[:, sorted(fingerset)].sum(1)
+            moved = index[f"{bone}_{s}"]
+            side = subtree(moved)
+            share = W[:, sorted(side)].sum(1)
+            half = f"{bone}_half_{s}"
+            if half in index:
+                share = share + .5 * W[:, index[half]]
+            sel = (d.min(1) < .25) & (chainw > .5)
+            u, r = arc[sel], share[sel] / chainw[sel]
+            bins = np.arange(0., cum[3] + 1e-9, .01)
+            which = np.digitize(u, bins)
+            prof = np.array([r[which == q].mean() if (which == q).any() else np.nan for q in range(1, len(bins))])
+            centres = bins[:-1] + .005
+            ok = np.isfinite(prof)
+            centres, prof = centres[ok], prof[ok]
+            package = cum[k - 1]
+            lo = cum[k - 2]                                   # search between the previous joint and the tip
+            cand = np.flatnonzero((centres[:-1] >= lo) & (prof[:-1] < .5) & (prof[1:] >= .5))
+            if not len(cand):
+                raise ValueError(f"{bone}_{s}: no half-share crossing on the skin")
+            q = cand[np.argmin(np.abs(centres[cand] - package))]
+            x = centres[q] + (.5 - prof[q]) / (prof[q + 1] - prof[q]) * (centres[q + 1] - centres[q])
+            out[(s, bone)] = (float(x), float(package))
+    return out
+
+
+def build_rig(export_dir=EXPORT_DIR, *, body_cut: float = BODY_CUT, arm_cut: float = ARM_CUT,
+              finger_pivots: str = "package") -> V3Rig:
     """Graft the B156 hands onto Civilian_F (see the module doc). Deterministic; records every input hash."""
     body, arms, hair = (load_export(k, export_dir) for k in ("body", "arms", "hair"))
     bs, asx = body.skeleton, arms.skeleton
@@ -340,7 +414,34 @@ def build_rig(export_dir=EXPORT_DIR, *, body_cut: float = BODY_CUT, arm_cut: flo
             if name in shapes:
                 raise ValueError(f"shape {name} on two parts")
             shapes[name] = (nz + start, d[nz])
-    record = dict(version=VERSION, body_cut=body_cut, arm_cut=arm_cut,
+    weights_all = np.concatenate(weights_list)
+    pivot_record = None
+    if finger_pivots not in PIVOTS:
+        raise ValueError(f"finger_pivots must be one of {PIVOTS}")
+    if finger_pivots == "skin":
+        moves = skin_pivots(names, parents, rest, vertices, weights_all, parts_v["hands"])
+        index_ = {n: i for i, n in enumerate(names)}
+        pivot_record = {}
+        for (s_, bone), (x, package) in sorted(moves.items()):
+            finger = bone.split("_")[0]
+            k = int(bone[-1])
+            heads = rest[[index_[f"{finger}_0{q}_{s_}"] for q in (1, 2, 3)], :3, 3]
+            seg = heads[k - 1] - heads[k - 2]
+            # the new head on the segment from the previous joint (arc measured from the chain's first joint)
+            start = 0. if k == 2 else float(np.linalg.norm(heads[1] - heads[0]))
+            new = heads[k - 2] + (x - start) / np.linalg.norm(seg) * seg if x <= start + np.linalg.norm(seg) else None
+            if new is None:
+                raise ValueError(f"{bone}_{s_}: re-seated pivot beyond its segment")
+            shift_v = new - rest[index_[f"{bone}_{s_}"], :3, 3]
+            for name in (f"{bone}_{s_}", f"{bone}_half_{s_}"):       # a half joint shares its joint's pivot
+                if name in index_:
+                    rest[index_[name], :3, 3] += shift_v
+            # the bones below keep their own heads (the child joint is re-seated separately or stays)
+            pivot_record[f"{bone}_{s_}"] = dict(arc=x, package_arc=package, moved_units=float(np.linalg.norm(shift_v)))
+        rest, q2 = reorient(names, rest)
+        frame_change = frame_change @ q2
+    record = dict(version=VERSION, body_cut=body_cut, arm_cut=arm_cut, finger_pivots=finger_pivots,
+                  pivots_reseated=pivot_record,
                   sources={e.key: dict(source_sha256=e.source_sha256, archive_sha256=e.archive_sha256)
                            for e in (body, arms, hair)},
                   parts={p: dict(vertices=int(b - a), faces=int(parts_f[p][1] - parts_f[p][0])) for p, (a, b) in parts_v.items()},
@@ -348,7 +449,7 @@ def build_rig(export_dir=EXPORT_DIR, *, body_cut: float = BODY_CUT, arm_cut: flo
                   body_vertices_dropped=int((~body_keep).sum()), rest_orthonormalised_max=orthonormalised,
                   origin_shift_units=shift.tolist())
     rig = V3Rig(tuple(names), parents, torch.from_numpy(vertices), torch.from_numpy(rest),
-                torch.from_numpy(np.concatenate(weights_list)), tuple(faces), tuple(groups), tuple(materials),
+                torch.from_numpy(weights_all), tuple(faces), tuple(groups), tuple(materials),
                 parts_v, parts_f, source_index, source_faces, shapes, frame_change, record)
     rig.validate()
     record["rest_rounded_sha256"] = hashlib.sha256(np.round(rest, 9).tobytes()).hexdigest()
@@ -374,4 +475,4 @@ def rig_identity(rig: V3Rig) -> str:
 
 
 __all__ = ["V3Rig", "Skinner", "build_rig", "forward_kinematics", "rig_identity", "GAME_BONES", "BODY_CUT", "ARM_CUT",
-           "PARTS", "VERSION", "chain_children", "reorient"]
+           "PARTS", "VERSION", "chain_children", "reorient", "skin_pivots", "PIVOTS"]

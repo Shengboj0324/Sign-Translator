@@ -24,7 +24,9 @@ the scene, the camera, the state's content and the Blender version.
 - ``v3``: avatar v3 (``render_avatar_v3`` pipeline: fill, FILTER_V1, v3 retarget, collision on the check view,
   helpers, correctives), rendered through the v3-placed selfie camera; oracle: v3's joints with today's fingertip
   definition (0.2 units along the last bone; v3's mesh fingertips in ``oracle_mesh.npz``, report-only);
-- ``v3d1`` / ``v3d1s``: v3 with the opt-in hand fit ``d1`` / ``d1s`` (``signtranslator.avatar_v3.hand_fit``).
+- ``v3d1`` / ``v3d1s``: v3 with the opt-in hand fit ``d1`` / ``d1s`` (``signtranslator.avatar_v3.hand_fit``);
+- ``v3s`` / ``v3sd1``: v3 with the finger pivots re-seated where the skin weights bend (``rig.skin_pivots``), without
+  / with the d1 fit.
 **DEVELOPMENT ONLY.** These persons were read by earlier hand work; nothing here is an adoption read.
 """
 from __future__ import annotations
@@ -49,7 +51,9 @@ SEED = 20261231
 MAX_WORKERS = 2                                 # Mac safety: at most two Blender processes at once
 CAMERA_FILE = ROOT / "reports" / "avatar_v3_selfie_camera.json"
 #: v3 arms and their hand fit (signtranslator.avatar_v3.hand_fit)
-ARM_FITS = {"v3": "off", "v3d1": "d1", "v3d1s": "d1s"}
+ARM_FITS = {"v3": "off", "v3d1": "d1", "v3d1s": "d1s", "v3s": "off", "v3sd1": "d1"}
+#: finger pivots per v3 arm (signtranslator.avatar_v3.rig.PIVOTS): "s" arms use the skin-derived re-seated pivots
+ARM_PIVOTS = {"v3": "package", "v3d1": "package", "v3d1s": "package", "v3s": "skin", "v3sd1": "skin"}
 V3_CODE = ("scripts/avatar_v3_render_transfer.py", "scripts/render_avatar_v3.py", "signtranslator/avatar_v3/rig.py",
            "signtranslator/avatar_v3/hand_fit.py", "signtranslator/avatar_v3/hands.py",
            "signtranslator/avatar_v3/retarget.py", "signtranslator/avatar_v3/check_view.py",
@@ -91,7 +95,7 @@ def state_sha(state) -> str:
 
 def job_key(arm: str, state, camera: dict, blender: str) -> str:
     import render_avatar as ra
-    payload = dict(arm=arm, fit=ARM_FITS.get(arm), code=arm_code(arm), state=state_sha(state),
+    payload = dict(arm=arm, fit=ARM_FITS.get(arm), pivots=ARM_PIVOTS.get(arm), code=arm_code(arm), state=state_sha(state),
                    camera={k: v for k, v in camera.items() if k != "placement"}, blender=ra.blender_version(Path(blender)))
     return hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()
 
@@ -186,12 +190,12 @@ def cmd_camera(args) -> int:
 class V3Avatar:
     """The v3 production path of render_avatar_v3.py, with the selfie camera and a rig oracle."""
 
-    def __init__(self, fit: str = "off"):
+    def __init__(self, fit: str = "off", pivots: str = "package"):
         from signtranslator.avatar_render.collision import build_field
         from signtranslator.avatar_v3.check_view import mh_view
         from signtranslator.avatar_v3.retarget import build_binding
         from signtranslator.avatar_v3.rig import build_rig
-        self.rig = build_rig()
+        self.rig = build_rig(finger_pivots=pivots)
         self.binding = build_binding(self.rig)
         self.view = mh_view(self.rig)
         self.field = build_field(self.view)
@@ -288,7 +292,7 @@ def _avatar(arm: str):
             import fingerspelling_render_transfer as T
             _AV[arm] = T.Avatar()
         else:
-            _AV[arm] = V3Avatar(ARM_FITS[arm])
+            _AV[arm] = V3Avatar(ARM_FITS[arm], ARM_PIVOTS[arm])
     return _AV[arm]
 
 
