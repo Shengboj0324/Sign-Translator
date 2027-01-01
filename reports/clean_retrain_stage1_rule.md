@@ -1,6 +1,6 @@
 # Clean retrain stage 1: the stop/go rule for the release-clean tokenizer
 
-Status: written 2027-01-01 10:30 UTC; revised 10:55 and 11:40 UTC after two independent reviews (section 9).
+Declared 2027-01-01 11:26 UTC, after three independent reviews (section 9; the third, of 0c6d6ae: GO to declare). Written at 6bf51ce (10:29 UTC); revised at 5d21df4 (11:12) and 0c6d6ae (11:24) after the first two reviews, and at declaration (times from the commits and the clock; reviewers' own time stamps are not used).
 
 **What it decides.** Whether a motion tokenizer trained only on release-clean data (no YouTube-ASL, which is 151.2 of d2's 190.3 training hours) keeps real signing as readable as d2 does. GO means stage 2 (the clean prior) may be planned on it. STOP means the clean path does not continue as planned. Release of any weights still waits on the lawyer review; this rule decides nothing about release.
 
@@ -76,6 +76,7 @@ Per clip i, the likelihood margin of a form is NLL(blank)ᵢ − NLL(form)ᵢ. T
   - equivalent recipes (d4/d3, the same recipe plus a rarely active spike guard; d2/d1, one sampling weight apart; s8v9/s8v8): 0.87–1.11;
   - a different but accepted recipe (d3, from scratch, against d2, warm-started; both passed round 3d): 0.77–1.25;
   - clearly degraded or changed configurations: c1024 (4 stages) against s8, blink 1.99, face 1.73, head translation 2.25 (ASLLVD 1.59–1.84); d2 against s8 (the added head-velocity loss), head rotation 1.88 and 2.50.
+  - near the limit (third review): s6 against s8 (6 against 8 stages), face 1.40 on How2Sign and 1.35 on ASLLVD (s6's blink is 1.56); and between the two accepted tokenizers d2 and s8, outside the head channels the loss targets, ASLLVD blink 1.36 and How2Sign root translation 1.38. So 1.4 is close to ratios seen between accepted tokenizers, and a T-c that differs from d2 as much as d2 differs from s8 could pass or fail G3/G4 on one channel.
   So 1.25 would sit at the edge of ordinary run-to-run and recipe variation, and 1.4 lies between the largest accepted-peer ratio (1.25) and the smallest clear degradation (about 1.6). The errors are means over fixed clips, so a re-read of the same checkpoint reproduces them; what moves them is training (data, seed), which is what this calibration spans. No instrument reads the face, blink, gaze or head, so G3 and G4 are their only checks. T-c's own corpus-to-corpus ratios are reported beside d2's.
 
 **Report only (never decides):** per-signer-group means of dᵢ; chrF; top-1; words by corpus; code usage and perplexity per part and stage; wrist speed and spread; hand statistics against real; margins of every form over blank.
@@ -113,7 +114,7 @@ P(P passes) by the true mean difference:
 ## 7. Procedure and bounds
 
 1. The smoke job (`S1_SMOKE=1`: 200 + 200 steps into fresh timestamped runs, a 16-clip c02-train read and a smoke verdict) must finish on the declaring commit's code before the real job starts. A smoke read is never a verdict.
-2. The real job runs once from a bundle frozen at the declaring commit (`BUNDLE=`, never `POD=`): s8c, then d2c, then the read and the verdict, all write-once under `acquisition/2026-10-17-v1/derived/clean-retrain-s1/check/`. Each finished training stage writes `stage-A.json` / `stage-B.json` (its best key and SHA-256, write-once, retried); a stage whose run finished (its uploaded log ends in an early stop or its last step) but lost its marker is marked from its `best.json`, never resumed; and the job never re-enters a finished stage. Each read attempt writes to its own local folder. Nothing inside the code digest (this file, the job, `scripts/*.py`, `signtranslator/`) may change between the declaring commit and the real job's bundle; a later verdict rerun needs that checkout.
+2. The real job runs once from a bundle frozen at the declaring commit (`BUNDLE=`, never `POD=`): s8c, then d2c, then the read and the verdict, all write-once under `acquisition/2026-10-17-v1/derived/clean-retrain-s1/check/`. Each finished training stage writes `stage-A.json` / `stage-B.json` (its best key and SHA-256, write-once, retried); a stage whose run finished (its uploaded log ends in an early stop or its last step) but lost its marker is marked from its `best.json`, never resumed, and such a mark is recorded as a deviation (its `best.json` could be older than the true best if the trainer died while uploading); and the job never re-enters a finished stage. Each read attempt writes to its own local folder. Nothing inside the code digest (this file, the job, `scripts/*.py`, `signtranslator/`) may change between the declaring commit and the real job's bundle; a later verdict rerun needs that checkout.
 3. **Cost and time bound:** one L40S (secure, $1.09/h). Expected ≈ 6 pod-hours (≈ $6.5; s8's 39k steps took 4.65 h, d2's 15k steps 0.78 h). Timeouts: stage A 7 h, stage B 4 h, read 90 min, verdict 20 min, so at most ≈ 13 h (≈ $14). **A timeout is final:** the job writes `timeout-<stage>-<run>.json`, ends with no verdict, and any relaunch refuses to start while such a marker exists; the stage is reported as failed.
 4. **No second chance for T-c:** T-c is not retrained, re-selected or re-read to pass. Limits never change after the read.
 5. **A crash during the read** (not a timeout) reruns the read only, on the checkpoint recorded in `stage-B.json`. A VOID read may be repeated once, on the same checkpoint, only after its cause is found and fixed in code that is reviewed; the fix and its cause are recorded.
@@ -125,7 +126,7 @@ P(P passes) by the true mean difference:
 - **STOP:** the clean prior is not trained on T-c. The options named by the plan: T-c+ with more clean hand and selfie data (asl-signs after gate A0, PopSign), a longer s8c, or the owner's tier-B licence decision (CC BY-NC-SA admitting Sem-Lex and MySign). Each needs its own evidence first.
 - **In both cases** the verdict, the read and every number go to `reports/clean_retrain_stage1.md`, the project sheet and memory.
 
-## 9. Independent review (2027-01-01 10:40 UTC, of commit 6bf51ce): GO WITH FIXES; every finding applied
+## 9. Independent review (2027-01-01, of commit 6bf51ce, returned about 10:40 UTC): GO WITH FIXES; every finding applied
 
 1. **Blocking: the read called `tok_v1.load_reader`, which does not exist** (it is `tok_probes.load_reader`). Fixed; a test now checks that every `L.`, `P.` and `T1.` name the read uses exists.
 2. **Blocking: a rerun could move T-c.** A rerun re-entered finished stages, and a resumed early-stopped run trains on. Fixed with write-once stage markers (section 7.2) and the rerun rules of 7.3, 7.5 and 7.6.
@@ -142,10 +143,12 @@ P(P passes) by the true mean difference:
 13. The trainer guard also refuses non-How2Sign records outside `train`.
 14. The power section states how the joint P(GO) is worked out, and the false-GO rate up to 3.5%.
 
-**Second review (2027-01-01 11:25 UTC, of 5d21df4): GO WITH FIXES; every finding applied.**
+**Second review (2027-01-01, of 5d21df4, between 11:12 and 11:24 UTC): GO WITH FIXES; every finding applied.**
 - **B1** the GO line now names G4.
 - **B2** G4 reads ASLLVD's word clips only; RIT's channel ratios are reported.
 - **B3** the channel limit is calibrated on stored sibling tokenizers (section 4) and set to 1.4 instead of 1.25; the "no sampling noise" sentence is corrected; the power section says how G3 and G4 relate to P(GO).
 - **N1** markers are retried, and a finished run without its marker is marked, not resumed. **N2** timeouts leave a marker that blocks any relaunch. **N3** keys read from markers must be non-empty. **N4** each read attempt has its own folder. **N5** malformed reads, wrong per-corpus word counts and length mismatches are void. **N6** the smoke job on the declaring commit remains the end-to-end test of the read, and it must pass before the real job starts.
 - Section 7.2 now says nothing in the code digest may change between the declaring commit and the real bundle.
+
+**Third review (2027-01-01, of 0c6d6ae, returned at about 11:26 UTC): GO to declare**, no blocking item. Its two text notes are applied above (the near-limit calibration pairs in section 4; a marker made from a finished run is a recorded deviation, section 7.2). Its third note stands as the procedure: the smoke job on the declaring commit is the end-to-end test of read and verdict, and the real job starts only after it passes.
 
