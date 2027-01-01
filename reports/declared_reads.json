@@ -314,6 +314,22 @@
    "outcome_basis": "n1.adopted = false",
    "cost_usd": null,
    "cost_source": "not recorded in the repository"
+  },
+  {
+   "name": "Clean retrain stage 1: clean tokenizer stop/go check",
+   "rule": "reports/clean_retrain_stage1_rule.md",
+   "rule_sha256": "da87ae32a86fd63ab9f4e10f6cc4f2f11471ef51788a2cb8f5b18d8e2ab9b795",
+   "declared_utc": "2027-01-01 11:26",
+   "rule_last_commit": "0bac86dd53cd48cf267aa63e372fd53564c9a6a0",
+   "verdict_store": "r2",
+   "verdict_key": "acquisition/2026-10-17-v1/derived/clean-retrain-s1/check/verdict.json",
+   "verdict_sha256": "968eaec8a159a12a306af4d087183d0f5a479ae26c93058f10ded9090dbfedb2",
+   "verdict_rule_sha256": null,
+   "declared_commit_in_verdict": null,
+   "outcome": "failed",
+   "outcome_basis": "outcome = 'STOP'; conditions failed: ['channels_words']",
+   "cost_usd": null,
+   "cost_source": "not recorded in the repository"
   }
  ],
  "declared_set_rules": [
