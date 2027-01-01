@@ -312,8 +312,13 @@ def skin_pivots(names, parents, rest: np.ndarray, vertices: np.ndarray, weights:
 
 
 def build_rig(export_dir=EXPORT_DIR, *, body_cut: float = BODY_CUT, arm_cut: float = ARM_CUT,
-              finger_pivots: str = "skin") -> V3Rig:
-    """Graft the B156 hands onto Civilian_F (see the module doc). Deterministic; records every input hash."""
+              finger_pivots: str = "skin", proportions: str = "package") -> V3Rig:
+    """Graft the B156 hands onto Civilian_F (see the module doc). Deterministic; records every input hash.
+    ``proportions``: "package" (the default: B156's lengths), or opt-in "mp13" / "dev40" (every digit's segments
+    re-bound, ``avatar_v3.thumb.rebind_proportions``)."""
+    from .thumb import PROPORTIONS
+    if proportions not in PROPORTIONS:
+        raise ValueError(f"proportions must be one of {PROPORTIONS}")
     body, arms, hair = (load_export(k, export_dir) for k in ("body", "arms", "hair"))
     bs, asx = body.skeleton, arms.skeleton
     for name in ARM_CHAIN:
@@ -454,8 +459,20 @@ def build_rig(export_dir=EXPORT_DIR, *, body_cut: float = BODY_CUT, arm_cut: flo
             pivot_record[f"{bone}_{s_}"] = dict(arc=x, package_arc=package, moved_units=float(np.linalg.norm(shift_v)))
         rest, q2 = reorient(names, rest)
         frame_change = frame_change @ q2
+    proportion_record = None
+    if proportions != "package":
+        from .hands import mesh_tip_offsets
+        from .thumb import DEV40_FACTORS, rebind_proportions
+        a, b = parts_v["hands"]
+        tips = mesh_tip_offsets(names, rest, vertices[a:b], weights_all[a:b],
+                                {(s_, k): f"{f}_03_{s_}" for s_ in "lr" for k, f in enumerate(FINGERS)})
+        rest, vertices, proportion_record = rebind_proportions(
+            names, parents, rest, vertices, weights_all, tips, factors=DEV40_FACTORS if proportions == "dev40" else None)
+        rest, q3 = reorient(names, rest)
+        frame_change = frame_change @ q3
+        proportion_record["reorient_max_change"] = float(np.abs(q3 - np.eye(3)).max())
     record = dict(version=VERSION, body_cut=body_cut, arm_cut=arm_cut, finger_pivots=finger_pivots,
-                  pivots_reseated=pivot_record,
+                  pivots_reseated=pivot_record, proportions=proportions, proportions_rebound=proportion_record,
                   sources={e.key: dict(source_sha256=e.source_sha256, archive_sha256=e.archive_sha256)
                            for e in (body, arms, hair)},
                   parts={p: dict(vertices=int(b - a), faces=int(parts_f[p][1] - parts_f[p][0])) for p, (a, b) in parts_v.items()},

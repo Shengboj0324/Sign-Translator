@@ -57,7 +57,8 @@ CODE_FILES = ("scripts/render_avatar_v3.py", "scripts/avatar_v3_scene.py", "scri
               "scripts/avatar_v3_export.py", "signtranslator/avatar_v3/__init__.py", "signtranslator/avatar_v3/assets.py",
               "signtranslator/avatar_v3/rig.py", "signtranslator/avatar_v3/retarget.py",
               "signtranslator/avatar_v3/check_view.py", "signtranslator/avatar_v3/hands.py",
-              "signtranslator/avatar_v3/hand_fit.py", "signtranslator/hand_transfer/anatomical.py",
+              "signtranslator/avatar_v3/hand_fit.py", "signtranslator/avatar_v3/thumb.py",
+              "signtranslator/hand_transfer/anatomical.py",
               "signtranslator/hand_transfer/palm_model_v2.py", "reports/hand_redesign_palm_model_v2.json",
               "reports/hand_transfer_bone_ratios.json", "scripts/avatar_v2_build.py", "reports/avatar_v2_hand_rig.json",
               "scripts/render_avatar.py", "signtranslator/avatar_render/makehuman.py",
@@ -173,11 +174,14 @@ def project(points, centre, span, resolution):
     return np.stack((column, row), axis=-1)
 
 
-def settings_payload(quality: str, face: str, blender: Path, hand_fit: str = "off", pivots: str = "skin") -> dict:
+def settings_payload(quality: str, face: str, blender: Path, hand_fit: str = "off", pivots: str = "skin",
+                     thumb_base: str = "fixed", proportions: str = "package") -> dict:
     import render_avatar as ra
     from signtranslator.avatar_render import collision
     from signtranslator.avatar_render.motion_filter import FILTER_V1
-    return dict(render=RENDER_SETTINGS, quality=quality, face=face, hand_fit=hand_fit, finger_pivots=pivots, filter=FILTER_V1.describe(),
+    return dict(render=RENDER_SETTINGS, quality=quality, face=face, hand_fit=hand_fit, finger_pivots=pivots,
+                **({} if thumb_base == "fixed" and proportions == "package" else
+                   dict(thumb_base=thumb_base, proportions=proportions)), filter=FILTER_V1.describe(),
                 collision=dict(settings=collision.CORRECTION_V2.__dict__, clearance=collision.CLEARANCE,
                                depth_cap=collision.DEPTH_CAP),
                 code_digest=code_digest(), scene_sha256=hashlib.sha256(SCENE.read_bytes()).hexdigest(),
@@ -196,10 +200,12 @@ def run_blender(blender: Path, bundle: Path, frames_dir: Path, log: Path, first_
     return time.perf_counter() - started
 
 
-def pose_frames(rig, local, shape_names, shape_weights):
-    """(T, B, 4, 4) globals and per-part (T, V, 3) vertices."""
-    from signtranslator.avatar_v3.rig import Skinner, forward_kinematics
-    globals_ = forward_kinematics(rig, local)
+def pose_frames(rig, local, shape_names, shape_weights, translations=None):
+    """(T, B, 4, 4) globals and per-part (T, V, 3) vertices. ``translations``: the movable thumb base's bone offsets
+    (``avatar_v3.thumb``), None by default (rotations only: exactly the production forward kinematics)."""
+    from signtranslator.avatar_v3.rig import Skinner
+    from signtranslator.avatar_v3.thumb import forward_kinematics
+    globals_ = forward_kinematics(rig, local, translations)
     vertices = Skinner(rig, shape_names)(globals_, shape_weights)
     return globals_, {p: vertices[:, a:b].astype("float32") for p, (a, b) in rig.parts.items()}
 
@@ -312,6 +318,10 @@ def main(argv=None) -> int:
                         help="B156's finger pivots as exported, or re-seated where the skin weights bend (rig.skin_pivots)")
     parser.add_argument("--hand-fit", choices=("off", "d1", "d1s"), default="off",
                         help="opt-in development hand fit (signtranslator.avatar_v3.hand_fit); off = the direction copy")
+    parser.add_argument("--thumb-base", choices=("fixed", "movable"), default="fixed",
+                        help="opt-in, development: the movable thumb base (signtranslator.avatar_v3.thumb)")
+    parser.add_argument("--proportions", choices=("package", "mp13", "dev40"), default="package",
+                        help="opt-in, development: digits re-bound (signtranslator.avatar_v3.thumb)")
     parser.add_argument("--start-seconds", type=float)
     parser.add_argument("--max-seconds", type=float)
     parser.add_argument("--allow-inferred", action="store_true")
@@ -339,13 +349,14 @@ def _render(args) -> int:
 
     timings = {}
     t0 = time.perf_counter()
-    settings_start = ra.payload_sha256(settings_payload(args.quality, args.face, args.blender, args.hand_fit, args.finger_pivots))
+    settings_start = ra.payload_sha256(settings_payload(args.quality, args.face, args.blender, args.hand_fit, args.finger_pivots,
+                                                 args.thumb_base, args.proportions))
     state, source_record = ra.load_input_state(args)
     full_frames = len(state.timestamps)
     state = ra.slice_state(state, args.start_seconds, args.max_seconds)
     args.out_dir.mkdir(parents=False, exist_ok=False)
     resolution = RENDER_SETTINGS["quality"][args.quality]["resolution"]
-    rig = build_rig(finger_pivots=args.finger_pivots)
+    rig = build_rig(finger_pivots=args.finger_pivots, proportions=args.proportions)
     binding = build_binding(rig)
     view = mh_view(rig)
     stored = canonical_motion(state, allow_inferred=args.allow_inferred, rest_locals=binding.rest_locals())
@@ -360,6 +371,8 @@ def _render(args) -> int:
     corrected, collision = apply_correction(view, field, uncorrected)
     from signtranslator.avatar_v3.hand_fit import fit_hands
     corrected, fit_record = fit_hands(rig, corrected, args.hand_fit)
+    from signtranslator.avatar_v3.thumb import apply_thumb_base
+    corrected, thumb_record = apply_thumb_base(rig, corrected, args.thumb_base)
     local, worlds, rolls = finish_pose(rig, corrected.local_rotations)
     correctives, corrective_record = corrective_weights(rig, worlds, rolls)
     weights = uncorrected.shape_weights.copy()
@@ -367,10 +380,11 @@ def _render(args) -> int:
         if n in correctives:
             weights[:, k] = correctives[n]
     final = replace(uncorrected, local_rotations=local, target_globals=worlds, shape_weights=weights,
-                    correctives=corrective_record)
+                    correctives=corrective_record, local_translations=corrected.local_translations)
     timings["collision_s"] = time.perf_counter() - t1
     t1 = time.perf_counter()
-    globals_, parts = pose_frames(rig, final.local_rotations, final.shape_names, final.shape_weights)
+    globals_, parts = pose_frames(rig, final.local_rotations, final.shape_names, final.shape_weights,
+                                  final.local_translations)
     timings["skin_s"] = time.perf_counter() - t1
     bundle = args.out_dir / "bundle.npz"
     bundle_sha = write_bundle(bundle, rig, parts, state.timestamps, args.quality, resolution,
@@ -402,7 +416,8 @@ def _render(args) -> int:
     video = args.out_dir / "avatar.mp4"
     encoded = encode_timestamped_video(images, state.timestamps, video, quality=ra.ENCODER["quality"])
     verified = verify_timestamped_video(video, state.timestamps)
-    settings_end = ra.payload_sha256(settings_payload(args.quality, args.face, args.blender, args.hand_fit, args.finger_pivots))
+    settings_end = ra.payload_sha256(settings_payload(args.quality, args.face, args.blender, args.hand_fit, args.finger_pivots,
+                                                 args.thumb_base, args.proportions))
     if settings_end != settings_start:
         raise SystemExit("the code, scene, libraries or settings changed while this render ran: it is refused")
     groups = errors["groups"]
@@ -415,7 +430,8 @@ def _render(args) -> int:
         schema_version=1, renderer="scripts/render_avatar_v3.py", avatar="v3", source=source_record,
         sample_id=state.sample_id, clock_id=state.clock_id, frames=len(state.timestamps), source_frames=full_frames,
         window=dict(start_seconds=args.start_seconds, max_seconds=args.max_seconds), quality=args.quality,
-        face=args.face, hand_fit=args.hand_fit, finger_pivots=args.finger_pivots, hand_fit_record=fit_record, resolution=resolution, rig=rig.record, binding_sha256=binding.sha256(), bundle_sha256=bundle_sha,
+        face=args.face, hand_fit=args.hand_fit, finger_pivots=args.finger_pivots, thumb_base=args.thumb_base,
+        thumb_base_record=thumb_record, proportions=args.proportions, hand_fit_record=fit_record, resolution=resolution, rig=rig.record, binding_sha256=binding.sha256(), bundle_sha256=bundle_sha,
         video=video.name, video_sha256=hashlib.sha256(video.read_bytes()).hexdigest(),
         camera=dict(kind="orthographic front, one frame for every clip", centre_source=frame()[0].tolist(),
                     span_source_units=frame()[1]),

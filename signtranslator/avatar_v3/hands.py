@@ -9,23 +9,29 @@ import numpy as np
 FINGERS = ("thumb", "index", "middle", "ring", "pinky")
 
 
-def tip_offsets(rig) -> dict:
-    """(side, finger index) -> the mesh fingertip in the last bone's rest frame."""
-    index = rig.index()
-    rest = rig.rest_globals.numpy()
-    a, b = rig.parts["hands"]
-    v = rig.rest_vertices.numpy()[a:b]
-    dominant = rig.weights.numpy()[a:b].argmax(1)
+def mesh_tip_offsets(bone_names, rest: np.ndarray, vertices: np.ndarray, weights: np.ndarray, last_bones: dict) -> dict:
+    """key -> the mesh fingertip of a finger in its last bone's rest frame: among the vertices whose dominant skin
+    weight is the last bone, the one furthest along that bone's rest ``y`` (the finger's direction). ``last_bones``:
+    key -> the last bone's name. Rig-agnostic: the same definition for avatar v3 and for RC0's MakeHuman rig, so both
+    rigs' oracle fingertips sit at the same place relative to their own meshes (the oracle-tip parity of the draft rule)."""
+    index = {n: i for i, n in enumerate(bone_names)}
+    dominant = np.asarray(weights).argmax(1)
     out = {}
-    for s in "lr":
-        for k, f in enumerate(FINGERS):
-            i = index[f"{f}_03_{s}"]
-            pts = v[dominant == i]
-            if not len(pts):
-                raise ValueError(f"no hand vertex dominated by {f}_03_{s}")
-            tip = pts[np.argmax((pts - rest[i, :3, 3]) @ rest[i, :3, 1])]
-            out[(s, k)] = rest[i, :3, :3].T @ (tip - rest[i, :3, 3])
+    for key, bone in last_bones.items():
+        i = index[bone]
+        pts = vertices[dominant == i]
+        if not len(pts):
+            raise ValueError(f"no vertex dominated by {bone}")
+        tip = pts[np.argmax((pts - rest[i, :3, 3]) @ rest[i, :3, 1])]
+        out[key] = rest[i, :3, :3].T @ (tip - rest[i, :3, 3])
     return out
+
+
+def tip_offsets(rig) -> dict:
+    """(side, finger index) -> the mesh fingertip in the last bone's rest frame (hand-part vertices only)."""
+    a, b = rig.parts["hands"]
+    return mesh_tip_offsets(rig.bone_names, rig.rest_globals.numpy(), rig.rest_vertices.numpy()[a:b],
+                            rig.weights.numpy()[a:b], {(s, k): f"{f}_03_{s}" for s in "lr" for k, f in enumerate(FINGERS)})
 
 
 def hand_points(rig, tips: dict, globals_: np.ndarray, side: str) -> np.ndarray:
@@ -49,4 +55,4 @@ def in_frame(points: np.ndarray, project, resolution_xy) -> np.ndarray:
     return ((px[..., 0] >= 0) & (px[..., 0] <= w) & (px[..., 1] >= 0) & (px[..., 1] <= h)).all(-1)
 
 
-__all__ = ["tip_offsets", "hand_points", "in_frame", "FINGERS"]
+__all__ = ["mesh_tip_offsets", "tip_offsets", "hand_points", "in_frame", "FINGERS"]
