@@ -16,7 +16,7 @@ Branch `clean-retrain-s1` (from main c8b3caa). Started 2027-01-01 10:04 UTC. All
 | ASLLVD citation signs (ASLLRP / DAI 2) | d2's own records, train | BU DAI terms + Neidle's written NC-weights permission (10-23; clean build confirmed 12-29) | train | 5,156 | 3.291 | 4 performers |
 | RIT citation signs (ASLLRP / DAI 2) | round10-mixed-v1, train | as ASLLVD | train | 5,295 | 2.744 | 10 performers |
 | ASLLRP continuous utterances + RIT sentences | d2's own records, train | as ASLLVD | train | 1,652 | 1.909 | 4 performers |
-| **Total train** | | | | **30,048** | **41.313** | 2 How2Sign + 18 distinct ASLLRP performers |
+| **Total train** | | | | **30,048** | **41.313** | 2 How2Sign + 16 distinct ASLLRP performers (erratum: the builder's 18 double-counts RIT-P02 and RIT-P03, whose performer hashes are salted per corpus; audit finding 4) |
 
 Against d2's mix (round3c-mixed-v1, 124,421 train records, 190.3 h): YouTube-ASL's 99,918 records (151.2 h) are gone; RIT is added; How2Sign c04 moves from train to selection; c01/c03/c05 are not read at all (d2 selected on them).
 
@@ -68,7 +68,8 @@ See `reports/clean_retrain_stage1_rule.md`. In short: on D20-free (240 How2Sign 
 - Third review of 0c6d6ae: **GO to declare**, nothing blocking; its two text notes applied.
 - **11:26 UTC: rule declared** at commit `0bac86dd53cd48cf267aa63e372fd53564c9a6a0`; frozen bundle `code-clean-s1-0bac86d.tgz` (SHA-256 `981ac7ee…8465`). The rule file's SHA-256 at declaration is recorded by every verdict (`rule_file_sha256`).
 - 11:29–12:02 **second smoke on the declaring bundle passed end to end** (pod 2cl4lzqhd69ifv, JOB-DONE 0): prefetch 247 s; s8c-smoke and d2c-smoke 200 steps each (s8c-smoke's checkpoint SHA `1bd1c086…` equals the first smoke's: training is deterministic at seed 0); every pin true (config hashes equal d2's and s8's, arguments as declared, d2c's init is s8c's best, release-clean runs, v2 pinned); read 70 s; verdict written with the code digest check. The verdict on the 200-step tokenizer was STOP on every condition (smoke-train margins: real +1.562, d2 round trip +1.463, 200-step T-c +0.170; v2 top-5 0.84 / 0.84 / 0.06; face error ratio 6.0), so the rule rejects an untrained tokenizer as it should. Keys: `acquisition/2026-10-17-v1/derived/clean-retrain-s1/check-smoke-20270101T114424Z/`.
-- 11:56 **real job launched** from the same bundle (pod 6hd5ajponq34lo, L40S secure $1.09/h). Total spend at launch $1.72/h + $1.09/h (the smoke pod was being deleted; another agent's pod $0.56/h).
+- 11:56 **real job launched** from the same bundle (pod 6hd5ajponq34lo, L40S secure $1.09/h). Account spend just before launch was $1.72/h (the smoke pod, $1.09, then being deleted, and another agent's pod, $0.56); this job added $1.09/h, so this stage never exceeded $2.18/h.
+- 12:03–13:42 s8c; 13:42–14:44 d2c; 14:44–14:53 read and verdict; 14:59 pod deleted after its log was verified in R2.
 
 ## 4. Pod costs
 
@@ -76,8 +77,72 @@ See `reports/clean_retrain_stage1_rule.md`. In short: on D20-free (240 How2Sign 
 |---|---|---|---|
 | smoke 1 (f6689ac) | 4y24xzproox658, L40S secure | 10:28–10:49 | ≈ $0.40 |
 | smoke 2 (0bac86d, declaring) | 2cl4lzqhd69ifv, L40S secure | 11:29–≈12:02 | ≈ $0.60 |
-| real job (0bac86d) | 6hd5ajponq34lo, L40S secure | 11:56– | running |
+| real job (0bac86d) | 6hd5ajponq34lo, L40S secure | 11:56–14:59 (3.05 h) | ≈ $3.33 |
+| **Stage 1 total** | | ≈ 3.95 pod-hours | **≈ $4.31** (bound declared: ≈ $6.5 expected, $14 maximum) |
 
 ## 5. Results
 
-Pending.
+### 5.1 Training (recipe as declared; curves from the stage logs in `training-runs/<run>/stage-tokenizer.log`)
+
+| Stage | Run | Steps run | Best step (val loss on c04) | Notes | Best checkpoint SHA-256 |
+|---|---|---:|---|---|---|
+| A, s8c | `tokens-rvq-clean-s1-s8c` | 27,000 (early stop, patience 5) | 22,000 (0.1586) | one spike (0.31 at 25k), recovered | `86bb44d3c692e0d998121294eeb8c5a322fa86e1f7d95ae3ad20f351d329b091` |
+| B, d2c | `tokens-rvq-clean-s1-d2c` | 16,000 (early stop, patience 10) | 6,000 (0.2257) | spike to 5.77 at 3k, recovered; diverged from 11k (val 1.7e9) | `1f67e6ea6dc8cae9ab51da792b5ae6133f83cf7ef787d57d3f6118e56269502f` |
+
+d2's own run behaved the same way (best 5,000, divergence at 8–9k), so T-c, d2c's pre-divergence best checkpoint, is the recipe's output, as for d2. Stage markers: `…/check/stage-A.json`, `…/check/stage-B.json`.
+
+### 5.2 The declared read: **STOP** (not void)
+
+Keys (write-once): `acquisition/2026-10-17-v1/derived/clean-retrain-s1/check/read.json` (SHA-256 `cd492595e8b9d42cc04b63a7902431e05710198f958b14890bd533015b9af89f`), `…/check/verdict.json` (`968eaec8a159a12a306af4d087183d0f5a479ae26c93058f10ded9090dbfedb2`). Code digest `ef4009e7…` in both; rule file SHA-256 `da87ae32…`.
+
+**Validity:** canary reproduced on all three forms (identical hypotheses 1.0, mean |ΔNLL| 3e-6); all 8 pins true, no argument differs; real over blank +0.304 (lower bound 0.243); 240 sentences; words 411 ASLLVD + 141 RIT.
+
+| Condition | Value | Limit | Result |
+|---|---|---|---|
+| P: likelihood margin, T-c − d2 (nats) | −0.0018; bootstrap [−0.0128, +0.0090], t [−0.0128, +0.0092]; SD 0.086 | both lower bounds > −0.024 | pass |
+| G1: BLEU T-c − d2 | 4.231 − 4.334 = −0.104 [−0.689, +0.482] | ≥ −0.50 | pass |
+| G2: v2 top-5 T-c − d2 | ASLLVD −0.0024 [−0.020, +0.015]; all −0.0091 [−0.024, +0.005] (real 0.746, d2 0.761, T-c 0.752) | both ≥ −0.05 | pass |
+| G3: channel error ratio T-c / d2, How2Sign D20-free | max 1.207 (head translation); body 0.74, hands 0.71–0.80, face 1.15, blink 1.06 | all ≤ 1.4 | pass |
+| **G4: channel error ratio T-c / d2, ASLLVD words** | **blink 2.52, face 2.35**; head rotation 0.91, body 0.67, hands 0.81–0.83 | all ≤ 1.4 | **FAIL** |
+
+`direction_only` is false (G4 fails). Margins over blank: real +0.304, d2 round trip +0.193, T-c round trip +0.192.
+
+**Report only.**
+- RIT words (not in the guard): channel ratios blink 2.14, face 2.04, hands 0.81–0.87, body 0.67; top-5 T-c 0.518 against d2 0.546 (−0.028: the pro-T-c bias expected from T-c having trained on RIT did not appear).
+- Each tokenizer's own ASLLVD / How2Sign error ratio: T-c blink 1.89, face 1.37, right hand 1.64; d2 blink 0.80, face 0.67, right hand 1.40. T-c's blink and face gap matches October's How2Sign-only tokenizer (blink 1.91×), the failure the plan's gate T(b) was written for.
+- Codebooks on D20-free (stage 1): T-c uses more codes at higher perplexity in the hands (left 429 codes, perplexity 264, against d2's 278 / 74; right 446 / 310 against 382 / 120) and slightly fewer in the face (460 / 186 against 471 / 214).
+- Wrist speed on tracked frames (median, v1's view): T-c 0.856, d2 0.824.
+- Per signer group, T-c − d2 margin: c01 −0.002 (105), c03 −0.005 (107), c05 +0.012 (28).
+
+### 5.3 What the result means
+
+- **Manual signing: no loss found.** T-c reconstructs body and hands better than d2 on How2Sign (0.71–0.80 of d2's error) and on ASLLRP words (0.67–0.83), and v2 reads T-c's round-tripped ASLLVD words as well as d2's (−0.002). v1's sentence read is non-inferior within −0.024 nats, **but** (audit finding 1) v1 separates real from blank only on the 133 clips it trained on: on the 107 c03 clips it never saw, real over blank is +0.089 (t lower bound −0.004), and T-c − d2 there is −0.005 [−0.024, +0.014]. So the v1 evidence rests mostly on remembered sentences; the channel errors and v2 are the stronger evidence for the manual channels.
+- **Non-manual face and blink on the ASLLRP (monocular) domain: a large loss.** T-c's errors are 2.4–2.5× d2's on ASLLVD and about 2× on RIT, far outside anything seen between accepted sibling tokenizers (at most 1.36 on a non-head channel; `reports/clean_retrain_stage1_channel_calibration.json`). No instrument reads these channels, and the avatar's non-manual layer (brows, head) depends on them.
+- **Likely cause (not yet isolated):** YouTube-ASL's 151 h of monocular MediaPipe faces, which share the ASLLRP data's extraction signature, are what let d2 encode those faces; T-c's face encoder learned mostly from How2Sign's two-view faces (75% of its draws). T-c had more ASLLRP data than d2 (11% + 11% of draws) and still fails, on RIT as well. Not yet excluded: d2c's loss spike at step 3,000, and differences in how untracked face frames enter the error.
+- **Per the rule, the clean prior is not trained on T-c.** The 1.4 limit is not relaxed, T-c is not re-read, and no other checkpoint (s8c, another d2c step) is substituted (rule 7.4).
+
+## 6. Harsh audit of the stage (independent; 2027-01-01, after the verdict): SOUND WITH CORRECTIONS
+
+The auditor re-ran `decide` on the stored read and recomputed every number independently (BLEU with its own code, the bootstrap with another seed), re-ran the leak check over all seven manifests (no clean state matches any of 475,738 YouTube entries, Sem-Lex, WLASL, ASL Citizen or 38,182 evaluation entries), confirmed the code that ran equals the declared code (`git diff 0bac86d` empty for code; digest `ef4009e7…` local and in the outputs), and confirmed the word signers (ASLLVD's and RIT's val signers) are in no training corpus. Findings and what was done:
+
+1. v1 separates real from blank only on clips it trained on; the primary pass rests on those (section 5.3, now stated). The verdict does not change.
+2. G4 is real (paired, same clips, same code; not a units or layout artefact), but its cause is not isolated: report-only CPU diagnostics are the next step (section 7).
+3. The 1.4 calibration is now recorded with its R2 keys and SHA-256s in `reports/clean_retrain_stage1_channel_calibration.json` (values unchanged from the declared rule). T-c would also fail the plan's T(b) (1.89 > 1.25) and round 3's 1.5 rule, so the verdict does not hinge on 1.4.
+4. **Erratum:** 16 distinct ASLLRP performers, not 18 (section 1; the declared rule's section 1 and the stored provenance say 18 and stay as written, because the rule file is inside the declared code digest).
+5. RIT's expected pro-T-c bias did not appear (section 5.2).
+6. The word and channel path has no canary against stored reads (both arms share it); stage 1b should add one for d2's ASLLVD errors and top-5.
+7. Report gaps filled: results, costs, training curves, pod deletion, the spend line. The "MediaPipe Tasks licence untraced" note applies to the ASLLRP states as well as How2Sign's (`clean_sources.py` names only How2Sign; left unchanged because it is inside the digest; noted here for the lawyer review).
+8. Wording: the rule's void condition 4 says "every trained channel"; the code checks the channels with valid frames (6 of 10 on ASLLVD). c04 is now T-c's selection set, so any later gate that reads c04 on a T-c-based model carries that bias.
+9. "Only the data changes" holds at the argument level (config hashes and all recorded arguments), and d2c's pre-divergence best is a fair T-c.
+
+## 7. Recommendation for stage 2
+
+1. **Do not train the clean prior on T-c** (declared STOP). Do not relax 1.4, re-read T-c or substitute another checkpoint.
+2. **First, report-only CPU diagnostics (no GPU, about a day of Mac work, declared before running):** s8c's best against s8 on the same 411 / 141 word clips (does the gap exist before d2c's spike?); per-clip signal scale and face-validity fractions; errors with untracked face frames filled by the nearest value; errors on ASLLVD / RIT train-signer clips. They decide between "missing monocular face data" and "d2c instability".
+3. **If data is the cause: a declared stage 1b, T-c+,** under the same G1–G4 limits and the same judges (ASLLVD's and RIT's val signers stay unread by design work):
+   - the best clean source is **PopSign** (CC BY 4.0, 47 signers): a signer-balanced subset extracted with our own MediaPipe Tasks path, so the face blendshapes match ASLLRP's; the loss masked to face, blink and head so hands and body are untouched. This needs the owner's O3-style approval for extraction at that scale (the download is already held);
+   - not asl-signs (legacy landmarks, no blendshapes, colour-swap bug), and not a higher ASLLRP weight (T-c already oversampled ASLLRP, and RIT failed despite training on it);
+   - a face-only fine-tune still moves the shared decoder, so G3 and G4 must be re-checked on every channel;
+   - cost about the same as stage 1 (about $4–8) plus extraction on CPU pods.
+4. **Or the owner's tier-B licence decision** (CC BY-NC-SA admitting Sem-Lex, whose webcam faces are also monocular MediaPipe).
+5. Release still waits on the lawyer review whatever stage 1b shows.
