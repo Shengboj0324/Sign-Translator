@@ -9,7 +9,7 @@ Times are UTC.
 | Lever | Status |
 |---|---|
 | 1. **WF3**, wh-final for *where*, *when*, *why* | **Failed at development** (section 6): benefit shown on ASLLRP train/val, but its no-harm wrist guard fails there; withdrawn before declaration |
-| 2a. **N1**, the negation headshake | **Not adopted** (corpus phase of the declared read, 2027-01-01): coverage passes, **support fails** (Wilson lower bound 0.658 < 0.70); the n1 and decide phases complete the verdict (section 5) |
+| 2a. **N1**, the negation headshake | **Not adopted**: the declared read's verdict (`round20/grammar-read/verdict.json`, SHA-256 `dddb1e5b…`) shows coverage passing, **support failing** (Wilson lower bound 0.658 < 0.70), and the no-harm guard passing (section 5) |
 | 2b. **NE**, negation-sign lengthening (manual emphasis) | **Failed the local pre-test** (section 3); no read |
 | 3. **Timing** (CB clause-boundary pauses, NE, earlier final lengthening / hold / tempo) | **No lever passes the evidence bar** (section 4); no read |
 
@@ -168,8 +168,21 @@ torch 2.13.0+cu130; `reports/grammar_read_dev_n1.json`):
 - No individual test utterance was inspected; the figures are aggregates.
 - The power table gave 0.70 at val's accuracy and rates and 0.37–0.40 at 0.85. The observed support (0.77) lies between, so this is
   a fail at the declared bar, not a near-certain effect.
-- The n1 phase (dm70 dev, no harm) and `decide` still run, so that the verdict is stored and formal. They cannot change the
-  outcome.
+**n1 phase** (CPU pod `p0e1nva3tgcc1r`, bundle `code-gr-75738f9.tgz`, python 3.12.16, torch 2.13.0+cu130; part SHA-256
+`f2997028…`):
+- 0 problems in 448 marked caption-draws;
+- spotting −0.0012 [−0.0060, 0.0035] on the marked captions, −0.00007 over the whole set;
+- the guard passes.
+
+These are identical to the dry run.
+
+**Verdict** (`decide` on the Mac from a clean export of `75738f9`, part hashes from the printed lines):
+- `acquisition/2026-10-17-v1/youtube-asl-v1/round20/grammar-read/verdict.json`, SHA-256
+  `dddb1e5bb1c88324727bdad5c9a09f7ee48d40160799d31cfe124701771c4831`, copied to `reports/grammar_read_verdict.json`;
+- **N1: adopted false** (placement: coverage passed, support failed; guard passed);
+- **WF3: adopted false** (withdrawn before declaration).
+
+**Cost:** two CPU pods (the dry run about 1.4 h, the n1 phase about 1.2 h), about $1.5 in all. No GPU.
 
 **Candidate v7b** (v6 + N1):
 - It was built and tested before the result: `rc_translate` switch, fallback to v6, the `--nmm` refusal, code pins and 20 tests; the
