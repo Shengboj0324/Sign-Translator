@@ -85,6 +85,8 @@ READS = (
          verdict=f"{R20}/grammar-read/verdict.json", outcome_from="n1"),
     dict(name="Clean retrain stage 1: clean tokenizer stop/go check", rule="reports/clean_retrain_stage1_rule.md",
          verdict="acquisition/2026-10-17-v1/derived/clean-retrain-s1/check/verdict.json", outcome_from="go_stop"),
+    dict(name="Clean retrain stage 1b: stable second stage, stop/go check", rule="reports/clean_retrain_stage1b_rule.md",
+         verdict="acquisition/2026-10-17-v1/derived/clean-retrain-s1b/check/verdict.json", outcome_from="go_stop"),
 )
 
 #: Declared rules that define a set, not a read (no verdict).

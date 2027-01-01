@@ -330,6 +330,22 @@
    "outcome_basis": "outcome = 'STOP'; conditions failed: ['channels_words']",
    "cost_usd": null,
    "cost_source": "not recorded in the repository"
+  },
+  {
+   "name": "Clean retrain stage 1b: stable second stage, stop/go check",
+   "rule": "reports/clean_retrain_stage1b_rule.md",
+   "rule_sha256": "03b8ed77d13b6267e6f60e660eabbed8219f0c3a20cc468f7ae5657ee18ac5a3",
+   "declared_utc": "2027-01-01 19:18",
+   "rule_last_commit": "1cb9d0ba47464530ba73c1eab3e6a2983c61cb2e",
+   "verdict_store": "r2",
+   "verdict_key": "acquisition/2026-10-17-v1/derived/clean-retrain-s1b/check/verdict.json",
+   "verdict_sha256": "b7d770184ace0132246dc37a36797b19f9046e1ae3fdb7b09c054abdd2d74e7b",
+   "verdict_rule_sha256": null,
+   "declared_commit_in_verdict": null,
+   "outcome": "passed",
+   "outcome_basis": "outcome = 'GO'; conditions failed: []",
+   "cost_usd": null,
+   "cost_source": "not recorded in the repository"
   }
  ],
  "declared_set_rules": [
