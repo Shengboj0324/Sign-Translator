@@ -247,7 +247,7 @@ R2 `training-runs/avatar-v3/dev/render-transfer-dev40-v2-skin-pivots.json`; summ
 
 ## Second adversarial review (13:45–13:55) and dispositions
 
-- **B1, fixed (52cd… follow-up).** The cumulative `np.unwrap` pinned every frame after one ±180° jump to a range
+- **B1, fixed (93c1b6b).** The cumulative `np.unwrap` pinned every frame after one ±180° jump to a range
   end. On demo v1-08, 104 of 104 left-arm frames were held at −80 while the hand was supinated.
   - Now: a frame inside B152's range keeps its own wrapped roll; an excursion outside holds the end it left by
     until the roll returns; a clip that starts outside takes the nearer end; NaN repeats the previous frame.

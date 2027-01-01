@@ -503,8 +503,8 @@ def torch_equal(x, y) -> bool:
 @needs_exports
 def test_skin_pivot_is_the_half_share_crossing(rig):
     """Recompute the rotation share (the moved bone's subtree, its half helper at 1/2, over the finger chain) of hand
-    vertices within 0.5 mm of the re-seated index PIP's plane: it is near 1/2 there, well below 1/2 at the package
-    pivot's distal side mirror... i.e. the crossing is where the skin bends, not where the package put the pivot."""
+    vertices within 2 mm of the plane through each right-hand re-seated PIP, across the finger: about 1/2 at the
+    re-seated pivot, above 0.8 at the package pivot (where the skin has already bent)."""
     from signtranslator.avatar_v3.rig import build_rig
     skin = build_rig(finger_pivots="skin")
     idx = rig.index()
@@ -525,3 +525,12 @@ def test_skin_pivot_is_the_half_share_crossing(rig):
         return float(((W[near][:, side].sum(1) + .5 * W[near, half]) / W[near][:, chain].sum(1)).mean())
     assert abs(share_at(p_new) - .5) < .12, share_at(p_new)
     assert share_at(p_old) > .8, share_at(p_old)          # at the package pivot the skin has already bent
+    for f in ("middle", "ring", "pinky"):                  # the other fingers' PIPs too
+        side = [idx[f"{f}_02_r"], idx[f"{f}_03_r"]]
+        half = idx[f"{f}_02_half_r"]
+        chain = [j for j, n in enumerate(names) if n.startswith(f"{f}_") and n.endswith("_r")]
+        p_new = skin.rest_globals.numpy()[idx[f"{f}_02_r"], :3, 3]
+        p_old = rig.rest_globals.numpy()[idx[f"{f}_02_r"], :3, 3]
+        axis = p_old - rig.rest_globals.numpy()[idx[f"{f}_01_r"], :3, 3]
+        axis /= np.linalg.norm(axis)
+        assert abs(share_at(p_new) - .5) < .15 and share_at(p_old) > .75, (f, share_at(p_new), share_at(p_old))
