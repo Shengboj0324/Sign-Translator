@@ -88,17 +88,36 @@ def load_health_states(store, manifest, cache_dir: str) -> tuple[list[dict], lis
 
 # ---- measures (pure functions of a model and states) ---------------------------------------------------------------------
 
+def _worst(values) -> float:
+    """The largest value, or inf when any value is not finite (a NaN never hides behind a finite maximum)."""
+    values = [float(v) for v in values]
+    if not values:
+        return float("inf")
+    return float("inf") if not all(math.isfinite(v) for v in values) else max(values)
+
+
+def _ratio(a, b) -> float:
+    """a / b for a health ratio: inf unless both are finite and b > 0."""
+    a, b = float(a), float(b)
+    return a / b if math.isfinite(a) and math.isfinite(b) and b > 0 else float("inf")
+
+
 def codebook_statistics(model) -> dict:
-    parts = {}
-    worst, top = 0., 0.
+    parts, ratios, tops = {}, [], []
     for part, _ in model.parts:
         norms = model.quantizers[part].codes.detach().double().norm(dim=-1)          # (Q, C)
         largest, median = norms.max(1).values, norms.median(1).values
-        ratios = (largest / median.clamp_min(1e-12)).tolist()
-        parts[part] = dict(max_norm=[round(float(x), 3) for x in largest], median_norm=[round(float(x), 4) for x in median],
-                           ratio=[round(float(x), 2) for x in ratios])
-        worst, top = max(worst, max(ratios)), max(top, float(largest.max()))
-    return dict(parts=parts, outlier_ratio=round(worst, 3), max_norm=round(top, 3))
+        r = [_ratio(a, b) for a, b in zip(largest.tolist(), median.tolist())]
+        if not bool(torch_isfinite_all(norms)):
+            r.append(float("inf"))
+        parts[part] = dict(max_norm=[float(x) for x in largest], median_norm=[float(x) for x in median], ratio=r)
+        ratios += r; tops += largest.tolist()
+    return dict(parts=parts, outlier_ratio=_worst(ratios), max_norm=_worst(tops))
+
+
+def torch_isfinite_all(tensor) -> bool:
+    import torch
+    return bool(torch.isfinite(tensor).all())
 
 
 def _round_trip(model, unit, frames: int):
@@ -147,26 +166,26 @@ def measure(model, states, *, pads=PADS, batch: int = BATCH) -> dict:
                     for part, z in latents.items():
                         z = z[0].cpu()
                         top = float(z[valid].norm(dim=-1).max()) if bool(valid.any()) else 0.
-                        real_max[part] = max(real_max.get(part, 0.), top)
+                        real_max[part] = _worst([real_max.get(part, 0.), top]) if math.isfinite(top) else float("nan")
         for i in range(0, len(states), batch):
             b = collate_multichannel(states[i:i + batch])
             unit = diffusion_targets(cfg, b)
             rec, _ = _round_trip(model, unit.to(device), unit.shape[1])
             _accumulate(batched, model, b, unit, rec.cpu())
         zero = model.encode(torch.zeros(1, ZERO_FRAMES, cfg_width(model), device=device))
-    errors = {p: {k: s / n for k, (s, n) in alone[p].items()} for p in alone}
-    b16 = {k: s / n for k, (s, n) in batched.items()}
-    padding_ratio = max(errors[p][k] / errors[0][k] for p in pads for k in errors[0] if errors[0][k] > 0)
-    batch_ratio = max(b16[k] / errors[0][k] for k in errors[0] if errors[0][k] > 0)
-    zero_parts = {part: dict(zero=round(float(z[0].norm(dim=-1).max()), 3), real=round(real_max[part], 3))
+    errors = {p: {k: (s / n if n else float("nan")) for k, (s, n) in alone[p].items()} for p in alone}
+    b16 = {k: (s / n if n else float("nan")) for k, (s, n) in batched.items()}
+    channels = sorted(set(errors[0]) | set(b16) | {k for p in pads for k in errors[p]})
+    # a channel whose unpadded error is not finite and positive makes every ratio of that channel inf (never dropped)
+    padding_ratio = _worst([_ratio(errors[p].get(k, float("nan")), errors[0].get(k, float("nan"))) for p in pads
+                            for k in channels]) if pads else None
+    batch_ratio = _worst([_ratio(b16.get(k, float("nan")), errors[0].get(k, float("nan"))) for k in channels])
+    zero_parts = {part: dict(zero=float(z[0].norm(dim=-1).max()), real=float(real_max.get(part, float("nan"))))
                   for part, z in zero.items()}
-    zero_ratio = max(v["zero"] / max(v["real"], 1e-12) for v in zero_parts.values())
-    return dict(codebook=codebook_statistics(model), zero=dict(parts=zero_parts, zero_ratio=round(zero_ratio, 3)),
-                padding=dict(errors={str(p): {k: round(v, 6) for k, v in e.items()} for p, e in errors.items()},
-                             padding_ratio=round(padding_ratio, 4)),
-                batch=dict(b1={k: round(v, 6) for k, v in errors[0].items()}, b16={k: round(v, 6) for k, v in b16.items()},
-                           batch_ratio=round(batch_ratio, 4)),
-                clips=len(states))
+    zero_ratio = _worst([_ratio(v["zero"], v["real"]) for v in zero_parts.values()])
+    return dict(codebook=codebook_statistics(model), zero=dict(parts=zero_parts, zero_ratio=zero_ratio),
+                padding=dict(errors={str(p): e for p, e in errors.items()}, padding_ratio=padding_ratio),
+                batch=dict(b1=errors[0], b16=b16, batch_ratio=batch_ratio), clips=len(states))
 
 
 def full_float32() -> None:
@@ -190,12 +209,44 @@ def healthy(measures: dict) -> dict:
     return dict(healthy=not failed, failed=failed, values=values, limits=limits)
 
 
+STAGE1_READ = ("acquisition/2026-10-17-v1/derived/clean-retrain-s1/check/read.json",
+               "cd492595e8b9d42cc04b63a7902431e05710198f958b14890bd533015b9af89f")
+
+
+def judge_states(store, which: str, cache_dir: str):
+    """Stage 1's judge clips as its read loaded them: D20-free's 240 (``clean_tok_check.sentence_records``) or
+    ASLLVD's 411 val words (in the order of stage 1's read)."""
+    import s2_lib as L
+    if which == "d20":
+        import clean_tok_check as K
+        _, records, _ = K.sentence_records(store, 0)
+        return records, L.load_states(store, records, threads=2)
+    from evaluate_text_to_motion import at_rate
+    from signtranslator.data.layout_adapter import conform
+    from signtranslator.data_engineering.corpus_manifest import ContentCache, load_sample
+    raw = store.get(STAGE1_READ[0])
+    if hashlib.sha256(raw).hexdigest() != STAGE1_READ[1]:
+        raise SystemExit("stage 1 read SHA mismatch")
+    read = json.loads(raw)
+    emix = L.load_manifest_at(store, L.EVAL_MIX, L.EVAL_MIX_SHA)
+    at = {(r["corpus"], r["sign"]): r for r in emix["records"] if r.get("partition") == "val"}
+    records = [at[(c, s)] for s, c in zip(read["words"]["signs"], read["words"]["corpora"]) if c == "asllvd-text-v1"]
+    cache = ContentCache(Path(cache_dir), 4 * 2 ** 30)
+    template = load_sample(next(r for r in emix["records"] if r.get("corpus") == L.H2S and r.get("partition") == "train"),
+                           "continuous", cache=cache, fetch=store.get)
+    return records, [at_rate(conform(load_sample(r, "continuous", cache=cache, fetch=store.get), template), FPS)
+                     for r in records]
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--checkpoints", required=True, help="NAME=KEY[@SHA256],...; KEY may be prior:KEY (its tokenizer)")
     parser.add_argument("--out", required=True)
     parser.add_argument("--cache", required=True)
     parser.add_argument("--threads", type=int, default=1)
+    parser.add_argument("--set", default="health", choices=("health", "d20", "asllvd-words"),
+                        help="health: the health clips; d20 / asllvd-words: stage 1's judge clips in its read's order "
+                             "(calibration of condition H and the d2 canary; report only)")
     args = parser.parse_args(argv)
     import io
     import torch
@@ -205,9 +256,12 @@ def main(argv=None) -> int:
     from train_text_to_motion import make_store
     torch.set_num_threads(args.threads)
     store = make_store("r2")
-    manifest = L.load_manifest_at(store, *CLEAN_MIX)
-    records, states = load_health_states(store, manifest, args.cache)
-    out = dict(records=[dict(corpus=r["corpus"], sign=r["sign"], partition=r["partition"]) for r in records],
+    if args.set == "health":
+        manifest = L.load_manifest_at(store, *CLEAN_MIX)
+        records, states = load_health_states(store, manifest, args.cache)
+    else:
+        records, states = judge_states(store, args.set, args.cache)
+    out = dict(set=args.set, records=[dict(corpus=r["corpus"], sign=r["sign"], partition=r["partition"]) for r in records],
                limits=dict(outlier_ratio=OUTLIER_RATIO_LIMIT, zero_ratio=ZERO_RATIO_LIMIT,
                            padding_ratio=PADDING_RATIO_LIMIT, batch_ratio=BATCH_RATIO_LIMIT), checkpoints={})
     for item in args.checkpoints.split(","):

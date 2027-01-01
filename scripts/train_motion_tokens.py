@@ -608,7 +608,7 @@ def main(argv=None) -> int:
             for (entry, key), value in zip(cells, values):
                 entry[key] = value
         for entry in pending:
-            if not math.isfinite(entry["loss"]):
+            if not math.isfinite(entry["loss"]) and not entry.get("skipped"):   # a guarded skip changed nothing
                 raise FloatingPointError(f"non-finite loss at step {entry['step'] - 1}")
         pending.clear()
 
@@ -649,7 +649,8 @@ def main(argv=None) -> int:
     accepted, skipped, consecutive = collections.deque(maxlen=200), 0, 0      # --skip-grad-spikes state
     # stage 1b guards (opt-in): commitment history per stage count, the codebook write cap's per-part history
     commitments = collections.defaultdict(lambda: collections.deque(maxlen=200))
-    kept_norms = collections.deque(maxlen=200)
+    outcomes = collections.defaultdict(lambda: collections.deque(maxlen=200))     # per stage count: skipped or not
+    kept_norms = collections.defaultdict(lambda: collections.deque(maxlen=200))   # per part: largest kept latent norm
     skipped_commitment, refused_writes = 0, 0
     if args.defer_codebook_updates:
         model.defer_codebook_update = True
@@ -665,6 +666,7 @@ def main(argv=None) -> int:
                 # full rate through warmup (the codebooks must form), then the cosine decay's share of the peak
                 model.codebook_rate = 1. if step < args.warmup else optimizer.param_groups[0]["lr"] / args.lr
                 model.codebook_reseed = model.codebook_rate >= .25
+            skipped_entry = False
             try:
                 loss, terms = loss_of(motion, tokens, mask, loci, train=True, spans=spans)
                 optimizer.zero_grad(set_to_none=True)
@@ -683,6 +685,11 @@ def main(argv=None) -> int:
                                                          > args.skip_commitment_spikes * statistics.median(history)):
                         skip = True
                         skipped_commitment += 1
+                if args.skip_commitment_spikes > 0:    # one stage count skipped on most of its steps: not a spike
+                    outcomes[used].append(skip)
+                    if len(outcomes[used]) >= 100 and sum(outcomes[used]) > len(outcomes[used]) / 2:
+                        raise SystemExit(f"over half of the last {len(outcomes[used])} steps with {used} stages skipped "
+                                         f"at step {step}: the run is diverging")
                 if args.skip_grad_spikes > 0 or args.skip_commitment_spikes > 0:
                     if skip:
                         skipped += 1; consecutive += 1
@@ -699,16 +706,19 @@ def main(argv=None) -> int:
                     ema.update(model)
                     if args.defer_codebook_updates:
                         cap = None
-                        if args.codebook_write_cap > 0 and len(kept_norms) >= 20:
-                            cap = args.codebook_write_cap * torch.tensor(np.median(np.asarray(kept_norms), 0),
-                                                                         device=device)
-                        stats = model.apply_pending_codebook_update(
-                            cap=cap if cap is not None else (torch.full((len(model.parts),), float("inf"), device=device)
-                                                             if args.codebook_write_cap > 0 else None))
+                        if args.codebook_write_cap > 0:        # per part; inf (finite latents only) until 20 values
+                            cap = torch.tensor([args.codebook_write_cap * statistics.median(kept_norms[k])
+                                                if len(kept_norms[k]) >= 20 else float("inf")
+                                                for k in range(len(model.parts))], device=device)
+                        stats = model.apply_pending_codebook_update(cap=cap)
                         if stats is not None:
-                            kept_norms.append(stats["kept_max"]); refused_writes += int(sum(stats["refused"]))
+                            refused_writes += int(sum(stats["refused"]))
+                            for k, (top, kept) in enumerate(zip(stats["kept_max"], stats["kept"])):
+                                if kept:                       # a part that kept nothing adds no value (no ratchet)
+                                    kept_norms[k].append(top)
                 elif args.defer_codebook_updates:
                     model.discard_pending_codebook_update()
+                    skipped_entry = True
                 optimizer.zero_grad(set_to_none=True)
             except Exception:
                 flush()                        # an unread non-finite loss before this failure is its cause
@@ -718,6 +728,7 @@ def main(argv=None) -> int:
                          **(dict(skipped_steps=skipped) if args.skip_grad_spikes > 0 or args.skip_commitment_spikes > 0 else {}),
                          **(dict(skipped_commitment=skipped_commitment) if args.skip_commitment_spikes > 0 else {}),
                          **(dict(refused_codebook_writes=refused_writes) if args.codebook_write_cap > 0 else {}),
+                         **(dict(skipped=True) if skipped_entry else {}),
                          seconds=round(time.monotonic() - started, 1), **{f"train/{k}": v for k, v in terms.items()})
             log.append(entry)
             pending.append(entry)

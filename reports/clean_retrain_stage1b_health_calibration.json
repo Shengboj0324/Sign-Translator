@@ -620,6 +620,83 @@
   "count": 96,
   "signs_sha256": "0098b97923a2308f2a590ba3934b4aab8f61733e9ab57cf7e3cba40c8ae785ab"
  },
+ "judge_sets": {
+  "d2_canary_against_stage1_read": {
+   "asllvd_words_max_relative": 0.00011,
+   "d20_free_max_relative": 3.04e-05,
+   "limit": 0.001,
+   "tc_asllvd_max_relative": 0.147
+  },
+  "note": "Condition H's calibration on stage 1's judge clips with checkpoints the diagnosis had already read on them (d2, s8c, T-c); Mac CPU float32, the declared code (2027-01-01 17:14-17:38 UTC). Plans val was not read.",
+  "results": {
+   "asllvd-Tc": {
+    "clips": 411,
+    "set": "asllvd-words",
+    "sha256": "1f67e6ea6dc8cae9ab51da792b5ae6133f83cf7ef787d57d3f6118e56269502f",
+    "values": {
+     "batch_ratio": 2.4334466299228765,
+     "outlier_ratio": 350539.076726389,
+     "padding_ratio": 77.68961221965505,
+     "zero_ratio": 719690.5439288616
+    }
+   },
+   "asllvd-d2": {
+    "clips": 411,
+    "set": "asllvd-words",
+    "sha256": "021ee00a777261f915c2738efb671115c71eaf790f953ffc791931761dda08de",
+    "values": {
+     "batch_ratio": 1.009412230203359,
+     "outlier_ratio": 23.59959017175777,
+     "padding_ratio": 1.0101798013039414,
+     "zero_ratio": 4.617620653245577
+    }
+   },
+   "asllvd-s8c": {
+    "clips": 411,
+    "set": "asllvd-words",
+    "sha256": "86bb44d3c692e0d998121294eeb8c5a322fa86e1f7d95ae3ad20f351d329b091",
+    "values": {
+     "batch_ratio": 1.0090163903709803,
+     "outlier_ratio": 37.81136084756769,
+     "padding_ratio": 1.0098637148987175,
+     "zero_ratio": 0.9783746209493428
+    }
+   },
+   "d20-Tc": {
+    "clips": 240,
+    "set": "d20",
+    "sha256": "1f67e6ea6dc8cae9ab51da792b5ae6133f83cf7ef787d57d3f6118e56269502f",
+    "values": {
+     "batch_ratio": 1.16768442415301,
+     "outlier_ratio": 350539.076726389,
+     "padding_ratio": 30.198314870901907,
+     "zero_ratio": 629862.5595752349
+    }
+   },
+   "d20-d2": {
+    "clips": 240,
+    "set": "d20",
+    "sha256": "021ee00a777261f915c2738efb671115c71eaf790f953ffc791931761dda08de",
+    "values": {
+     "batch_ratio": 1.0026558479933259,
+     "outlier_ratio": 23.59959017175777,
+     "padding_ratio": 1.0032881271118443,
+     "zero_ratio": 5.890082981188098
+    }
+   },
+   "d20-s8c": {
+    "clips": 240,
+    "set": "d20",
+    "sha256": "86bb44d3c692e0d998121294eeb8c5a322fa86e1f7d95ae3ad20f351d329b091",
+    "values": {
+     "batch_ratio": 1.0037331727991397,
+     "outlier_ratio": 37.81136084756769,
+     "padding_ratio": 1.0040058181658835,
+     "zero_ratio": 1.2934267690226129
+    }
+   }
+  }
+ },
  "kind": "clean-tok-s1b-health-calibration",
  "limits": {
   "batch_ratio": 1.1,

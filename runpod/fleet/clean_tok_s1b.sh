@@ -4,8 +4,8 @@
 # (86bb44d3...), on the same clean mix, with the stability guards:
 #   B. d2c': lr 1.5e-4 cosine over 60000, warmup 500, patience 10, codebooks follow the lr, head velocity 0.3, How2Sign
 #      x2 (d2's arguments) + --defer-codebook-updates --skip-grad-spikes 8 --skip-commitment-spikes 20
-#      --codebook-write-cap 10; bounded at 3 h of wall time: at the bound (or at the trainer's divergence stop) training
-#      ends and selection proceeds among the checkpoints written (rule 7);
+#      --codebook-write-cap 10; bounded at 3 h of wall time over all attempts: at the bound, at the trainer's divergence
+#      stop or at a non-finite forward, training ends and selection proceeds among the checkpoints written (rule 8.3);
 #   S. selection: the health of every validated checkpoint (clean_tok_s1b_check.py select); the best validation loss
 #      among the healthy ones; none healthy: the verdict is STOP;
 #   C. the read of the selected checkpoint against d2 and the verdict.
@@ -25,7 +25,10 @@ import os, sys, json
 from signtranslator.data.text_motion_dataset import R2Store
 s = R2Store(os.environ)
 if s.exists(sys.argv[1]): sys.exit('marker exists (write-once): ' + sys.argv[1])
-s.put(sys.argv[1], json.dumps(dict(run=sys.argv[2], end=sys.argv[3], detail=sys.argv[4]), sort_keys=True).encode())" "$@"; }
+from signtranslator.eval import provenance
+digest = provenance.code_digest(extra_files=("runpod/fleet/clean_tok_s1b.sh", "reports/clean_retrain_stage1b_rule.md"))
+s.put(sys.argv[1], json.dumps(dict(run=sys.argv[2], end=sys.argv[3], detail=sys.argv[4], code_digest=digest),
+                              sort_keys=True).encode())" "$@"; }
 mark() { for a in 1 2 3 4 5; do mark_once "$@" && exists "$1" && return 0; exists "$1" && return 1; sleep $((10 * a)); done; return 1; }
 P=acquisition/2026-10-17-v1/derived/clean-retrain-s1b
 MIX=acquisition/2026-10-17-v1/derived/clean-retrain-s1/clean-tok-core-v1/manifest.json
@@ -36,9 +39,9 @@ S8S=86bb44d3c692e0d998121294eeb8c5a322fa86e1f7d95ae3ad20f351d329b091
 [ "$(sha $S8K)" = $S8S ] || { echo "s8c SHA mismatch"; echo S1B-DONE; exit 1; }
 if [ "${S1B_SMOKE:-0}" = 1 ]; then
   T=$(date -u +%Y%m%dT%H%M%SZ)
-  R=tokens-rvq-clean-s1b-d2c-smoke-$T STEPS=200 EVERY=100 LIMIT=20m READ="--smoke-train 16" SMOKE="--smoke" OUT=$P/check-smoke-$T
+  R=tokens-rvq-clean-s1b-d2c-smoke-$T STEPS=200 EVERY=100 BOUND=1200 READ="--smoke-train 16" SMOKE="--smoke" OUT=$P/check-smoke-$T
 else
-  R=tokens-rvq-clean-s1b-d2c STEPS=60000 EVERY=1000 LIMIT=3h READ="" SMOKE="" OUT=$P/check
+  R=tokens-rvq-clean-s1b-d2c STEPS=60000 EVERY=1000 BOUND=10800 READ="" SMOKE="" OUT=$P/check
 fi
 exists $OUT/verdict.json && { echo "$OUT/verdict.json exists: nothing to do (write-once)"; echo S1B-DONE; exit 1; }
 python scripts/prefetch_cache.py $MIX || { echo "states missing or not matching the manifest"; echo S1B-DONE; exit 1; }
@@ -46,8 +49,15 @@ python scripts/prefetch_cache.py $MIX || { echo "states missing or not matching 
 if exists $OUT/stage-B.json; then
   echo "stage B done earlier: $(field $OUT/stage-B.json end) $(field $OUT/stage-B.json detail)"
 else
-  echo "STAGE B $R $(date -u)"
-  timeout $LIMIT python scripts/train_motion_tokens.py --architecture rvq --stage tokenizer --manifest-key $MIX \
+  # the bound is cumulative over attempts (rule 8.3): the first attempt records its start; a rerun gets the rest
+  exists $OUT/stage-B-start.json || python -c "
+import os, sys, json, time
+from signtranslator.data.text_motion_dataset import R2Store
+R2Store(os.environ).put(sys.argv[1], json.dumps(dict(start=int(time.time()))).encode())" $OUT/stage-B-start.json
+  START=$(field $OUT/stage-B-start.json start); LEFT=$(( BOUND - ($(date -u +%s) - START) ))
+  echo "STAGE B $R $(date -u), ${LEFT}s of the ${BOUND}s bound left"
+  [ $LEFT -gt 60 ] || LEFT=1
+  timeout ${LEFT}s python scripts/train_motion_tokens.py --architecture rvq --stage tokenizer --manifest-key $MIX \
     --manifest-sha256 $MSHA --fps 24 --conform-to-corpus how2sign-two-view-text-v1 --hidden 512 --code-dim 128 \
     --codebook 512 --stages 8 --down-layers 0 --base-blocks 4 --batch-size 64 --val-every $EVERY --val-batches 32 \
     --checkpoint-every $((EVERY * 2)) --workers 10 --cache-bytes 107374182400 --release-clean --run $R --steps $STEPS \
@@ -58,10 +68,9 @@ else
     > /root/stage-B-$R.log 2>&1
   s=$?
   tail -3 /root/stage-B-$R.log; upload "training-runs/$R/stage-tokenizer.log" "/root/stage-B-$R.log"
-  sleep 30                                    # the trainer's background uploads of its last checkpoint
   if [ $s = 0 ]; then END=finished
-  elif [ $s = 124 ]; then END=time-bound        # rule 7: training ends at the bound; selection proceeds
-  elif grep -q "consecutive gradient spikes" /root/stage-B-$R.log; then END=diverged
+  elif [ $s = 124 ]; then END=time-bound        # rule 8.3: training ends at the bound; selection proceeds
+  elif grep -qE "the run is diverging|FloatingPointError|nonfinite|must be finite" /root/stage-B-$R.log; then END=diverged
   else echo "FAILED stage B (status $s): the job ends with no verdict (a pod loss or crash may be rerun, rule 7)"
     echo S1B-DONE; exit 1; fi
   mark $OUT/stage-B.json $R $END "status $s, $(grep -c '"step"' /root/stage-B-$R.log) log lines" || { echo S1B-DONE; exit 1; }

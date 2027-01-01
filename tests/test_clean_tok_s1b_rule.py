@@ -24,8 +24,14 @@ H = load("clean_tok_health")
 CH = ("body", "left_hand", "right_hand", "face", "blink", "head_rotation")
 
 
+def health_measures(ok=True):
+    return dict(codebook=dict(outlier_ratio=20. if ok else 9e5), zero=dict(zero_ratio=3.), padding=dict(padding_ratio=1.004),
+                batch=dict(batch_ratio=1.003))
+
+
 def healthy_row(key, step, loss, ok=True):
-    return dict(key=key, sha256=key * 8, step=step, val_loss=loss, health=dict(healthy=ok))
+    m = health_measures(ok)
+    return dict(key=key, sha256=key * 8, step=step, val_loss=loss, health=H.healthy(m), measures=m)
 
 
 def selection():
@@ -82,6 +88,7 @@ def test_a_good_read_is_go_and_reports_every_condition():
 
 def test_no_healthy_checkpoint_is_stop_without_a_read():
     sel = selection()
+    sel["rows"] = [healthy_row(k, st, l, ok=False) for k, st, l in (("a", 4000, .2), ("b", 6000, .21))]
     sel["selected"] = None
     v = S.decide(None, sel)
     assert v["outcome"] == "STOP" and "no healthy" in v["reason"]
@@ -89,6 +96,45 @@ def test_no_healthy_checkpoint_is_stop_without_a_read():
 
 def test_a_selection_without_a_read_is_void():
     assert S.decide(None, selection())["outcome"] == "VOID"
+
+
+def test_a_stage_b_that_wrote_no_checkpoint_is_void_not_stop():
+    sel = selection()
+    sel["rows"], sel["selected"] = [], None
+    v = S.decide(None, sel)
+    assert v["outcome"] == "VOID" and "wrote none" in v["void"][0]
+
+
+def test_stored_health_flags_and_the_stored_choice_are_recomputed_from_the_measures():
+    sel = selection()
+    sel["rows"][0]["health"] = dict(healthy=True)                      # claims a poisoned checkpoint is healthy
+    assert outcome(good_read(), sel) == "VOID"
+    sel = selection()
+    sel["selected"] = None                                             # claims nothing is healthy
+    assert S.decide(None, sel)["outcome"] == "VOID"
+    sel = selection()
+    for r in sel["rows"]:
+        r["measures"] = health_measures(False); r["health"] = H.healthy(r["measures"])
+    sel["selected"] = None
+    v = S.decide(None, sel)
+    assert v["outcome"] == "STOP" and v["checkpoints"] == 3
+
+
+def test_a_non_finite_candidate_error_fails_its_condition_and_a_bad_d2_error_voids():
+    read = good_read()
+    read["channels"]["asllrp-dai2-plan-v2"]["b1"]["rt_clean"]["face"] = float("nan")
+    v = S.decide(read, selection())
+    assert v["outcome"] == "STOP" and not v["conditions"]["channels_G4p"]["passed"]
+    read = good_read()
+    read["channels"]["asllrp-dai2-plan-v2"]["b1"]["rt_d2"]["face"] = float("inf")
+    assert outcome(read) == "VOID"
+
+
+@pytest.mark.parametrize("field, value", [("padding_ratio", 1.11), ("batch_ratio", float("nan"))])
+def test_d2_failing_the_padding_limits_on_a_judge_set_voids_the_read(field, value):
+    read = good_read()
+    read["padding"]["asllvd-text-v1"]["rt_d2"][field] = value
+    assert outcome(read) == "VOID"
 
 
 def test_smoke_selections_and_reads_are_never_verdicts():
@@ -173,11 +219,15 @@ def test_a_selection_that_is_not_the_declared_rule_voids_the_read():
     sel = selection()
     sel["selected"] = dict(key="a", sha256="a" * 8, step=4000, val_loss=.20)          # the unhealthy lower-loss one
     read = good_read()
-    read["candidate"]["key"] = "a"
+    read["candidate"].update(key="a", sha256="a" * 8)
     assert outcome(read, sel) == "VOID"
     sel = selection()
-    sel["rows"][1]["health"]["healthy"] = False                                        # then c (2000) is the first healthy
+    sel["rows"][1]["measures"] = health_measures(False)                                # then c (2000) is the first healthy
+    sel["rows"][1]["health"] = H.healthy(sel["rows"][1]["measures"])
     assert outcome(good_read(), sel) == "VOID"
+    read = good_read()
+    read["candidate"]["sha256"] = "x" * 8                                              # right key, other bytes
+    assert outcome(read) == "VOID"
 
 
 def test_select_from_orders_by_loss_then_step_and_skips_unhealthy_and_non_finite():
@@ -241,3 +291,46 @@ def test_the_declared_arguments_are_d2s_plus_the_guards_and_s8c():
     assert S.D2C1B_ARGS["skip_grad_spikes"] == 8. and S.D2C1B_ARGS["skip_commitment_spikes"] == 20.
     assert S.D2C1B_ARGS["init_key"] == S.S8C[0] and S.MARGIN_NATS == -.024 and S.CHANNEL_RATIO == 1.4
     assert S.BLEU_MARGIN == -.5 and S.WORD_MARGIN == -.05
+
+
+def test_health_never_lets_a_nan_hide_behind_a_finite_maximum():
+    import torch
+    from signtranslator.data.multichannel import collate_multichannel  # noqa: F401
+    from signtranslator.generation.motion_rvq import MotionRVQ
+    from tests.test_generation_motion_rvq import small
+    from tests.test_generation_signing_space import signer_state
+    states = [signer_state(s, frames=20 + 3 * s, amplitude=.4) for s in range(3)]
+    torch.manual_seed(0)
+    model = MotionRVQ(small(states[0])).eval()
+    clean = H.measure(model, states, pads=(1, 2), batch=2)
+    assert H.healthy(clean)["values"]["padding_ratio"] < 10 and all(
+        np.isfinite(v) for v in H.healthy(clean)["values"].values())
+    last = model.parts[-1][0]                                          # poison a code of the last part, not the first
+    with torch.no_grad():
+        model.quantizers[last].codes[1, 3, 0] = float("nan")
+    poisoned = H.measure(model, states, pads=(1, 2), batch=2)
+    assert poisoned["codebook"]["outlier_ratio"] == float("inf") and not H.healthy(poisoned)["healthy"]
+    assert H._worst([1., float("nan"), 2.]) == float("inf") and H._worst([float("nan"), 1.]) == float("inf")
+    assert H._ratio(float("nan"), 1.) == float("inf") and H._ratio(1., 0.) == float("inf") and H._ratio(2., 1.) == 2.
+
+
+def test_an_asllvd_word_loss_fails_g2_even_when_the_pooled_words_pass():
+    read = good_read()
+    top = read["words"]["top5"]["rt_clean"]
+    hits = [i for i in range(411) if top[i]][:25]                     # -25/411 = -0.061 on ASLLVD, -0.045 pooled
+    for i in hits:
+        top[i] = False
+    v = S.decide(read, selection())
+    assert v["conditions"]["words_top5"]["value"]["all"]["mean"] >= S.WORD_MARGIN
+    assert v["outcome"] == "STOP" and not v["conditions"]["words_top5"]["passed"]
+
+
+def test_the_health_clips_are_the_declared_seeded_draw():
+    manifest = dict(records=[dict(corpus=c, partition=p, sign=f"{c}-{p}-{i}") for c, p, _ in H.HEALTH_SAMPLE for i in range(40)])
+    rng = np.random.default_rng(H.HEALTH_SEED)
+    expected = []
+    for corpus, partition, n in H.HEALTH_SAMPLE:
+        rows = [r for r in manifest["records"] if r["corpus"] == corpus and r["partition"] == partition]
+        expected += [rows[i]["sign"] for i in sorted(rng.choice(len(rows), n, replace=False))]
+    assert [r["sign"] for r in H.health_records(manifest)] == expected
+    assert H.HEALTH_SEED == 1 and [n for *_, n in H.HEALTH_SAMPLE] == [32, 16, 16, 16, 16]

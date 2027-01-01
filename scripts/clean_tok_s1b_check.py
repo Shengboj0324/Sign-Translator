@@ -44,6 +44,8 @@ RUN = "tokens-rvq-clean-s1b-d2c"
 S8C = ("training-runs/tokens-rvq-clean-s1-s8c/checkpoints/step-00022000.pt",
        "86bb44d3c692e0d998121294eeb8c5a322fa86e1f7d95ae3ad20f351d329b091")
 S8C_RUN = "tokens-rvq-clean-s1-s8c"
+D2_MIX = ("acquisition/2026-10-17-v1/youtube-asl-v1/round3c-mixed-v1/manifest.json",
+          "004bf6596a2330ee5f840bfeef0d233174f63d0602f72465b6c28a21078d00fd")
 STAGE1_READ = ("acquisition/2026-10-17-v1/derived/clean-retrain-s1/check/read.json",
                "cd492595e8b9d42cc04b63a7902431e05710198f958b14890bd533015b9af89f")
 # d2c' records exactly d2's stage-B arguments (stage 1's D2C_ARGS) plus the four guards and s8c as its init
@@ -55,7 +57,8 @@ SETS = ("d20", "asllvd-text-v1", "rit-text-r6", PLAN_CORPUS)      # channel-erro
 GUARDED = {"d20": "G3", "asllvd-text-v1": "G4", PLAN_CORPUS: "G4p"}
 PADDING_SETS = ("d20", "asllvd-text-v1", PLAN_CORPUS)              # condition H
 PINS = ("cand_config_is_d2s", "cand_parent_config_is_s8s", "cand_release_clean", "cand_manifest",
-        "cand_args_as_declared", "cand_init_is_s8c", "cand_is_selected", "cand_healthy_recheck", "recognizer_pinned")
+        "cand_args_as_declared", "cand_init_is_s8c", "cand_is_selected", "cand_healthy_recheck", "recognizer_pinned",
+        "stage_b_same_code", "plans_val_signer_unseen")
 # ---- the declared rule (reports/clean_retrain_stage1b_rule.md): stage 1's limits, unchanged -----------------------
 MARGIN_NATS, BLEU_MARGIN, WORD_MARGIN, CHANNEL_RATIO = K.MARGIN_NATS, K.BLEU_MARGIN, K.WORD_MARGIN, K.CHANNEL_RATIO
 PADDING_LIMIT, BATCH_LIMIT = H.PADDING_RATIO_LIMIT, H.BATCH_RATIO_LIMIT
@@ -82,29 +85,63 @@ def _verdict(outcome, void, **kw) -> dict:
 
 
 def decide(read: dict | None, selection: dict, *, smoke: bool = False) -> dict:
-    """The declared rule (rule section 5). Pure: the same inputs give the same verdict. STOP when the selection has no
-    healthy checkpoint; VOID on a malformed read or any void condition; GO only when every condition passes."""
+    """The declared rule (rule section 5). Pure: the same inputs give the same verdict. STOP when the selection measured
+    at least one checkpoint and none is healthy (health recomputed here from the stored measures); VOID when it measured
+    none (an infrastructure failure, not a result), on a malformed read or any void condition; GO only when every
+    condition passes."""
     if not smoke and (not selection.get("declared") or (read is not None and not read.get("declared_read"))):
         raise SystemExit("a smoke selection or read is never a verdict (use --smoke to exercise the rule)")
-    if selection.get("selected") is None:
-        return _verdict("STOP", [], reason="no healthy checkpoint (rule 3)", conditions=None,
-                        selection_sha256=selection.get("_sha256"), declared_read=False)
+    base = dict(selection_sha256=selection.get("_sha256"))
+    try:
+        rows = list(selection["rows"])
+        problems = [f"checkpoint {r.get('key')}: stored health differs from its measures" for r in rows
+                    if H.healthy(r["measures"])["healthy"] != bool(r["health"]["healthy"])]
+        chosen = select_from([dict(r, health=H.healthy(r["measures"])) for r in rows])
+    except (KeyError, TypeError, ValueError) as error:
+        return _verdict("VOID", [f"malformed selection: {type(error).__name__}: {error}"], conditions=None,
+                        declared_read=False, **base)
+    stored = selection.get("selected")
+    if problems or (chosen is None) != (stored is None) or (chosen is not None and chosen["key"] != stored.get("key")):
+        return _verdict("VOID", problems + ["the stored selection is not the declared selection rule"], conditions=None,
+                        declared_read=False, **base)
+    if not rows:
+        return _verdict("VOID", ["no checkpoint with a validation loss was measured (stage B wrote none)"],
+                        conditions=None, declared_read=False, **base)
+    if chosen is None:
+        return _verdict("STOP", [], reason="no healthy checkpoint (rule 3)", conditions=None, declared_read=False,
+                        checkpoints=len(rows), **base)
     if read is None:
         return _verdict("VOID", ["a checkpoint was selected but there is no read"], conditions=None,
-                        selection_sha256=selection.get("_sha256"), declared_read=False)
+                        declared_read=False, **base)
     try:
         return _decide(read, selection)
     except (KeyError, TypeError, ValueError, IndexError, ZeroDivisionError) as error:
         return _verdict("VOID", [f"malformed read: {type(error).__name__}: {error}"], conditions=None,
-                        declared_read=bool(read.get("declared_read")), read_sha256=read.get("_sha256"),
-                        selection_sha256=selection.get("_sha256"))
+                        declared_read=bool(read.get("declared_read")), read_sha256=read.get("_sha256"), **base)
+
+
+def candidate_ratios(errors: dict) -> tuple[dict, list]:
+    """({channel: error(rt_clean) / error(rt_d2)}, problems). A channel missing from either arm, or a d2 error that is
+    not finite and positive, is a problem (void); a candidate error that is not finite is a ratio of inf (it fails)."""
+    d2, clean = errors.get("rt_d2") or {}, errors.get("rt_clean") or {}
+    problems = [f"channel {k} missing for one arm" for k in sorted(set(d2) ^ set(clean))]
+    ratios = {}
+    for k in sorted(set(d2) & set(clean)):
+        a, b = float(clean[k]), float(d2[k])
+        if not (math.isfinite(b) and b > 0):
+            problems.append(f"channel {k}: d2 error {b}")
+        else:
+            ratios[k] = a / b if math.isfinite(a) else float("inf")
+    if not ratios:
+        problems.append("no channel errors")
+    return ratios, problems
 
 
 def _ratios_both(channels: dict, name: str) -> tuple[dict, list]:
     """({"b16": ratios, "b1": ratios}, problems) of one set."""
     out, problems = {}, []
     for batching in ("b16", "b1"):
-        ratios, p = K.channel_ratios(channels[name][batching])
+        ratios, p = candidate_ratios(channels[name][batching])
         out[batching] = ratios
         problems += [f"{name} {batching} {x}" for x in p]
     return out, problems
@@ -140,9 +177,8 @@ def _decide(read: dict, selection: dict) -> dict:
     void += [f"pin {name} failed" for name in PINS if pins.get(name) is not True]
     if read.get("selection_sha256") != selection.get("_sha256"):
         void.append("the read names another selection")
-    chosen = select_from(selection.get("rows") or [])
-    if chosen is None or chosen.get("key") != selection["selected"].get("key") or \
-            selection["selected"].get("key") != (read.get("candidate") or {}).get("key"):
+    if selection["selected"].get("key") != (read.get("candidate") or {}).get("key") or \
+            selection["selected"].get("sha256") != (read.get("candidate") or {}).get("sha256"):
         void.append("the read's checkpoint is not the declared selection")
     nll = {f: np.asarray(sentences["nll"][f], np.float64) for f in K.FORMS}
     if any(len(nll[f]) != n or not np.all(np.isfinite(nll[f])) for f in K.FORMS):
@@ -170,6 +206,12 @@ def _decide(read: dict, selection: dict) -> dict:
         conditions[f"channels_{code}"] = dict(value={b: {k: round(v, 4) for k, v in r.items()} for b, r in ratios.items()},
                                              limit=CHANNEL_RATIO, passed=bool(passed))
     padding = read["padding"]
+    for s_ in PADDING_SETS:                  # H is calibrated only if d2 itself passes it on every judge set
+        d2h = padding[s_]["rt_d2"]
+        if not all(isinstance(d2h[k], (int, float)) and math.isfinite(d2h[k]) and d2h[k] <= lim
+                   for k, lim in (("padding_ratio", PADDING_LIMIT), ("batch_ratio", BATCH_LIMIT))):
+            void.append(f"d2 itself fails the padding-health limits on {s_} ({d2h['padding_ratio']}, {d2h['batch_ratio']}): "
+                        "condition H is miscalibrated")
     health = {s: dict(padding_ratio=float(padding[s]["rt_clean"]["padding_ratio"]),
                       batch_ratio=float(padding[s]["rt_clean"]["batch_ratio"])) for s in PADDING_SETS}
     finite = all(math.isfinite(v) for h in health.values() for v in h.values())
@@ -272,12 +314,35 @@ def run_select(args) -> int:
     return 0
 
 
-def _measure_on(model, states, device):
+def _measure_on(model, states, device, **kw):
     """``clean_tok_health.measure`` with the model on ``device`` (moved back to the CPU afterwards)."""
     try:
-        return H.measure(model.to(device), states)
+        return H.measure(model.to(device), states, **kw)
     finally:
         model.cpu()
+
+
+def stage_b_code(store, selection_key: str) -> str | None:
+    """The code digest the stage-B marker beside the selection recorded (the training ran on this code)."""
+    key = selection_key.rsplit("/", 1)[0] + "/stage-B.json"
+    return json.loads(store.get(key)).get("code_digest") if store.exists(key) else None
+
+
+def plans_signer_unseen(store, eval_manifest) -> bool:
+    """Plans val is one performer whose hash is on no training record, and none of whose states is a training state,
+    of the clean mix, d2's mix (round3c) or the evaluation mix."""
+    import s2_lib as L
+    val = [r for r in eval_manifest["records"] if r.get("corpus") == PLAN_CORPUS and r.get("partition") == "val"]
+    performers = {r.get("performer_sha256") for r in val}
+    if len(val) != PLANS_VAL or len(performers) != 1 or None in performers:
+        return False
+    states = {r["continuous"]["state_sha256"] for r in val}
+    for manifest in (L.load_manifest_at(store, *K.CLEAN_MIX), L.load_manifest_at(store, *D2_MIX), eval_manifest):
+        for r in manifest["records"]:
+            if r.get("partition") == "train" and (r.get("performer_sha256") in performers
+                                                  or (r.get("continuous") or {}).get("state_sha256") in states):
+                return False
+    return True
 
 
 def cand_pins(store, selection: dict, candidate_key: str, candidate_sha: str, *, smoke: bool) -> dict:
@@ -417,12 +482,21 @@ def run_read(args) -> int:
             channels[name]["b16"][arm], channels[name]["b1"][arm] = m["batch"]["b16"], m["batch"]["b1"]
             padding[name][arm] = dict(padding_ratio=m["padding"]["padding_ratio"], batch_ratio=m["batch"]["batch_ratio"],
                                       errors=m["padding"]["errors"], zero=m["zero"], codebook=m["codebook"])
-    canary_d2 = {}
+    raw1 = store.get(STAGE1_READ[0])
+    K.check_sha(raw1, STAGE1_READ[1], STAGE1_READ[0])
+    stage1 = json.loads(raw1)
+    canary_d2, smoke_canary = {}, None
     if declared:
-        raw1 = store.get(STAGE1_READ[0])
-        K.check_sha(raw1, STAGE1_READ[1], STAGE1_READ[0])
         canary_d2 = d2_canary(channels, top5["rt_d2"], [r["sign"] for r in wrecords], [r["corpus"] for r in wrecords],
-                              json.loads(raw1))
+                              stage1)
+    else:                                     # a smoke still exercises the canary's channel path (d2 only)
+        now = {name: {"b16": {"rt_d2": _measure_on(d2, H.judge_states(store, which, args.cache)[1], device,
+                                                   pads=())["batch"]["b16"]}}
+               for name, which in (("d20", "d20"), ("asllvd-text-v1", "asllvd-words"))}
+        smoke_canary = d2_canary(now, stage1["words"]["top5"]["rt_d2"], stage1["words"]["signs"],
+                                 stage1["words"]["corpora"], stage1)
+    pins["plans_val_signer_unseen"] = plans_signer_unseen(store, manifest) if not smoke else True
+    pins["stage_b_same_code"] = stage_b_code(store, args.selection_key) == digest
     report = dict(
         kind="clean-tok-s1b-read", declared_read=declared and not smoke, code_digest=digest,
         environment=provenance.environment(), pins=pins, health_recheck=recheck,
@@ -431,7 +505,7 @@ def run_read(args) -> int:
         d2=dict(key=L.TOKENIZER, sha256=L.TOKENIZER_SHA), instrument=instrument, recognizer=K.RECOGNIZER,
         sentences=dict(set=list(K.D20_FREE) if declared else f"smoke:c02-train:{args.smoke_train}", signs=signs,
                        groups=[r.get("signer_component") for r in records], references=texts, hypotheses=hyps, nll=nll),
-        canary=stored_check, canary_d2=canary_d2,
+        canary=stored_check, canary_d2=canary_d2, smoke_canary_d2_channels=smoke_canary,
         words=dict(signs=[r["sign"] for r in wrecords], corpora=[r["corpus"] for r in wrecords], labels=wclasses,
                    top1=top1, top5=top5),
         plans_clips=len(prows), plans_signs=[r["sign"] for r in prows],

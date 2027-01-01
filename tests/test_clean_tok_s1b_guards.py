@@ -138,8 +138,9 @@ def test_discarding_a_deferred_update_leaves_the_codebooks_byte_identical_and_ap
 SPIKES = (26, 27)          # training forward calls (1-based) whose latents are multiplied by 1e6
 
 
-def run_with_spikes(tmp_path, monkeypatch, flags, *, steps=30, name="g"):
-    """Train a tiny tokenizer with spike steps injected; returns (snapshots per training call, log, script)."""
+def run_with_spikes(tmp_path, monkeypatch, flags, *, steps=30, name="g", spikes=SPIKES, dropout="0", counts=None):
+    """Train a tiny tokenizer with spike steps injected; returns (snapshots per training call, log, script).
+    ``counts`` (a dict) receives the number of weight-EMA updates and optimizer steps."""
     monkeypatch.setenv("SIGN_CACHE_DIR", str(tmp_path / "cache"))
     digest = store_with_manifest(tmp_path / "store")
     script = load_script()
@@ -151,31 +152,103 @@ def run_with_spikes(tmp_path, monkeypatch, flags, *, steps=30, name="g"):
             calls[0] += 1
             snapshots[calls[0]] = dict(books=books(self), weights={n: p.detach().clone() for n, p in self.named_parameters()})
         z = real(self, unit)
-        if self.training and calls[0] in SPIKES:
+        if self.training and calls[0] in spikes:
             z = {k: v * 1e6 for k, v in z.items()}
         return z
     monkeypatch.setattr(script.MotionRVQ, "encode", encode)
+    if counts is not None:
+        counts.update(ema=0, step=0)
+        ema_update, adam_step = script.WeightEMA.update, torch.optim.AdamW.step
+
+        def counted_ema(self, model):
+            counts["ema"] += 1
+            return ema_update(self, model)
+
+        def counted_step(self, *a, **k):
+            counts["step"] += 1
+            return adam_step(self, *a, **k)
+        monkeypatch.setattr(script.WeightEMA, "update", counted_ema)
+        monkeypatch.setattr(torch.optim.AdamW, "step", counted_step)
     store = tmp_path / "store"
     assert script.main(["--store", f"dir:{store}", "--manifest-key", "manifest.json", "--manifest-sha256", digest,
                         "--batch-size", "2", "--warmup", "1", "--checkpoint-every", "100", "--val-every", "100",
                         "--workers", "0", "--trained-channels", "body,head_rotation,face", "--architecture", "rvq",
                         "--stage", "tokenizer", "--run", name, "--hidden", "16", "--code-dim", "8", "--codebook", "16",
-                        "--stages", "2", "--down-layers", "1", "--quantizer-dropout", "0", "--steps", str(steps)] + flags) == 0
+                        "--stages", "2", "--down-layers", "1", "--quantizer-dropout", dropout, "--steps", str(steps)] + flags) == 0
     log = json.loads((store / f"training-runs/{name}/log/step-{steps:08d}.json").read_text())
     return snapshots, log, store
 
 
 GUARDS = ["--defer-codebook-updates", "--skip-commitment-spikes", "20", "--codebook-write-cap", "10"]
+JOB_FLAGS = ["--defer-codebook-updates", "--skip-grad-spikes", "8", "--skip-commitment-spikes", "20",
+             "--codebook-write-cap", "10"]                          # the job's exact guard set
 
 
-def test_injected_spike_steps_change_no_codebook_no_weight_and_are_counted(tmp_path, monkeypatch):
-    snaps, log, _ = run_with_spikes(tmp_path, monkeypatch, GUARDS)
+@pytest.mark.parametrize("flags", [GUARDS, JOB_FLAGS])
+def test_injected_spike_steps_change_no_codebook_no_weight_no_ema_no_optimizer_and_are_counted(tmp_path, monkeypatch, flags):
+    counts = {}
+    snaps, log, _ = run_with_spikes(tmp_path, monkeypatch, flags, counts=counts)
     for k in SPIKES:                                # the state after a spike step equals the state before it
         assert same(snaps[k]["books"], snaps[k + 1]["books"])
         assert same(snaps[k]["weights"], snaps[k + 1]["weights"])
     assert not same(snaps[SPIKES[0] - 1]["books"], snaps[SPIKES[0]]["books"])    # an ordinary step does move them
+    assert counts == dict(ema=30 - len(SPIKES), step=30 - len(SPIKES))          # no EMA update, no optimizer step
     assert log[-1]["skipped_commitment"] == len(SPIKES) and log[-1]["skipped_steps"] == len(SPIKES)
     assert log[-1]["refused_codebook_writes"] == 0
+    assert [e["step"] for e in log if e.get("skipped")] == [k for k in SPIKES]
+
+
+def test_a_skipped_non_finite_step_does_not_stop_the_run(tmp_path, monkeypatch):
+    """A guarded skip of a non-finite loss changed nothing, so the finiteness refusal exempts it."""
+    monkeypatch.setenv("SIGN_CACHE_DIR", str(tmp_path / "cache"))
+    digest = store_with_manifest(tmp_path / "store")
+    script = load_script()
+    real, calls = script.rvq_loss, iter(range(10 ** 6))
+
+    def poisoned(model, motion, **kw):
+        loss, terms = real(model, motion, **kw)
+        if model.training and next(calls) == 25:
+            return loss * float("nan"), dict(terms, commitment=terms["commitment"] * float("nan"))
+        return loss, terms
+    monkeypatch.setattr(script, "rvq_loss", poisoned)
+    store = tmp_path / "store"
+    assert script.main(["--store", f"dir:{store}", "--manifest-key", "manifest.json", "--manifest-sha256", digest,
+                        "--batch-size", "2", "--warmup", "1", "--checkpoint-every", "30", "--val-every", "100",
+                        "--workers", "0", "--trained-channels", "body,head_rotation,face", "--architecture", "rvq",
+                        "--stage", "tokenizer", "--run", "nf", "--hidden", "16", "--code-dim", "8", "--codebook", "16",
+                        "--stages", "2", "--down-layers", "1", "--steps", "30", "--quantizer-dropout", "0"] + JOB_FLAGS) == 0
+    log = json.loads((store / "training-runs/nf/log/step-00000030.json").read_text())
+    assert log[-1]["skipped_steps"] == 1 and [e["step"] for e in log if e.get("skipped")] == [26]
+
+
+def test_the_commitment_guard_compares_each_step_with_steps_of_the_same_stage_count(tmp_path, monkeypatch):
+    """Quantiser dropout: one-stage batches have a far larger commitment than full ones; a pooled median would skip
+    them as spikes. Here every third step uses one stage with 100x the commitment: none may be skipped."""
+    monkeypatch.setenv("SIGN_CACHE_DIR", str(tmp_path / "cache"))
+    digest = store_with_manifest(tmp_path / "store")
+    script = load_script()
+    real, calls = script.rvq_loss, iter(range(10 ** 6))
+
+    def staged(model, motion, **kw):
+        if not model.training:
+            return real(model, motion, **kw)
+        one = next(calls) % 3 == 0
+        loss, terms = real(model, motion, stages=1 if one else 2)
+        return loss, dict(terms, commitment=terms["commitment"] * 0 + (100. if one else 1.), stages=1. if one else 2.)
+    monkeypatch.setattr(script, "rvq_loss", staged)
+    store = tmp_path / "store"
+    assert script.main(["--store", f"dir:{store}", "--manifest-key", "manifest.json", "--manifest-sha256", digest,
+                        "--batch-size", "2", "--warmup", "1", "--checkpoint-every", "90", "--val-every", "100",
+                        "--workers", "0", "--trained-channels", "body,head_rotation,face", "--architecture", "rvq",
+                        "--stage", "tokenizer", "--run", "st", "--hidden", "16", "--code-dim", "8", "--codebook", "16",
+                        "--stages", "2", "--down-layers", "1", "--steps", "90"] + GUARDS) == 0
+    log = json.loads((store / "training-runs/st/log/step-00000090.json").read_text())
+    assert log[-1]["skipped_commitment"] == 0
+
+
+def test_a_run_whose_every_step_spikes_stops_itself_as_diverging(tmp_path, monkeypatch):
+    with pytest.raises(SystemExit, match="the run is diverging"):
+        run_with_spikes(tmp_path, monkeypatch, JOB_FLAGS, steps=200, name="div", spikes=set(range(26, 10 ** 6)))
 
 
 def test_without_the_guards_the_same_injection_poisons_the_codebooks(tmp_path, monkeypatch):
@@ -236,7 +309,8 @@ def test_the_guards_refuse_incomplete_or_negative_settings(tmp_path, monkeypatch
     with pytest.raises(SystemExit, match=message):
         script.main(["--store", f"dir:{tmp_path / 'store'}", "--manifest-key", "manifest.json", "--manifest-sha256", digest,
                      "--workers", "0", "--trained-channels", "body,head_rotation,face", "--architecture", "rvq",
-                     "--stage", "tokenizer", "--run", "x", "--steps", "1"] + flags)
+                     "--stage", "tokenizer", "--run", "x", "--steps", "1", "--batch-size", "2", "--hidden", "16",
+                     "--code-dim", "8", "--codebook", "16", "--down-layers", "1"] + flags)
 
 
 def test_the_guards_are_refused_outside_the_rvq_tokenizer_stage(tmp_path, monkeypatch):
@@ -247,3 +321,28 @@ def test_the_guards_are_refused_outside_the_rvq_tokenizer_stage(tmp_path, monkey
         script.main(["--store", f"dir:{tmp_path / 'store'}", "--manifest-key", "manifest.json", "--manifest-sha256", digest,
                      "--workers", "0", "--trained-channels", "body,head_rotation,face", "--architecture", "vq",
                      "--stage", "tokenizer", "--run", "x", "--steps", "1", "--defer-codebook-updates"])
+
+
+def test_a_stage_count_skipped_on_most_of_its_steps_stops_the_run_even_without_a_long_streak(tmp_path, monkeypatch):
+    """Two of every three steps spike: never 100 in a row, but the commitment guard would lock that count out."""
+    with pytest.raises(SystemExit, match="over half of the last"):
+        run_with_spikes(tmp_path, monkeypatch, JOB_FLAGS, steps=200, name="lock",
+                        spikes={k for k in range(26, 10 ** 6) if k % 3})
+
+
+def test_dead_codes_are_reseeded_only_from_kept_tokens():
+    batch, config = batch_and_config()
+    from signtranslator.generation.text_to_motion import diffusion_targets
+    torch.manual_seed(0)
+    model = MotionRVQ(config).train()
+    with torch.no_grad():
+        for p, _ in model.parts:
+            model.quantizers[p].code_mass[:, :6] = 1e-6                  # dead codes in every stage of every part
+        latents = model.encode(diffusion_targets(config.motion, batch))
+        for v in latents.values():
+            v[0] = v[0] * 1e6                                            # one example's tokens are spikes
+        _, codes, inputs = model.quantize(latents)
+        model.update_codebooks(inputs, codes, model.token_valid(batch.frame_valid),
+                               cap=torch.full((len(model.parts),), 50.))
+    top = max(float(model.quantizers[p].codes.norm(dim=-1).max()) for p, _ in model.parts)
+    assert top < 100.                                                    # no re-seeded code is a spike latent

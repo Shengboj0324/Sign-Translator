@@ -295,8 +295,8 @@ class MotionRVQ(nn.Module):
 
         ``cap`` (clean retrain stage 1b, opt-in): a (P,) tensor of latent norms, one per part. A valid token whose latent
         (its stage-1 input) is longer than its part's cap, or not finite, is written to no stage of that part: it adds nothing to the
-        code masses and sums and is never drawn to re-seed a dead code. Returns ``{"kept_max": [P], "refused": [P]}``
-        (the largest kept latent norm and the refused token count per part) when ``cap`` is given; None otherwise
+        code masses and sums and is never drawn to re-seed a dead code. Returns ``{"kept_max": [P], "refused": [P],
+        "kept": [P]}`` (the largest kept latent norm, the refused and kept token counts per part) when ``cap`` is given; None otherwise
         (``cap`` None is the earlier update, operation for operation).
         """
         if self.codebook_rate <= 0:
@@ -313,7 +313,7 @@ class MotionRVQ(nn.Module):
             norms = inputs[0][:, rows].norm(dim=-1)                                     # (P, N valid)
             keep = torch.isfinite(norms) & (norms <= cap.to(norms.dtype)[:, None])      # non-finite: always refused
             kept = torch.where(keep, norms, torch.zeros_like(norms)).max(1).values
-            stats = dict(kept_max=kept.tolist(), refused=(~keep).sum(1).tolist())
+            stats = dict(kept_max=kept.tolist(), refused=(~keep).sum(1).tolist(), kept=keep.sum(1).tolist())
         selected = []
         for q, x in enumerate(inputs):
             x = x[:, rows]                                                              # (P, N valid, D)
