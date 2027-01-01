@@ -65,6 +65,8 @@ _AV = {}
 
 
 #: what today's arm runs (RC0's production render path through the selfie camera, the clean extractor)
+#: ``today_roll``: today's path with RC0's forearm roll fix (scripts/render_avatar_roll.py; report-only development arm)
+ROLL_CODE = ("scripts/render_avatar_roll.py", "signtranslator/avatar_roll/__init__.py", "signtranslator/avatar_roll/forearm_roll.py")
 TODAY_CODE = ("scripts/fingerspelling_render_transfer.py", "scripts/fingerspelling_render.py", "scripts/render_avatar.py",
               "scripts/render_avatar_selfie.py", "scripts/fingerspelling_landmarks_v3.py",
               "signtranslator/generation/stream_render.py", "signtranslator/generation/fingerspelling.py")
@@ -79,6 +81,8 @@ def arm_code(arm: str) -> dict:
     the hand-fit inputs and the scene), so a resumed render made by other code is refused."""
     import render_avatar_v3 as rv
     files = set(TODAY_CODE) | {str(p.relative_to(ROOT)) for p in (ROOT / "signtranslator" / "avatar_render").glob("*.py")}
+    if arm == "today_roll":
+        files |= set(ROLL_CODE)
     if arm in ARM_FITS:
         files |= set(V3_CODE) | set(rv.CODE_FILES) | {
             "scripts/avatar_v2_build.py", "reports/avatar_v2_hand_rig.json", "signtranslator/hand_transfer/compensation.py",
@@ -300,6 +304,16 @@ def _avatar(arm: str):
         if arm == "today":
             import fingerspelling_render_transfer as T
             _AV[arm] = T.Avatar()
+        elif arm == "today_roll":
+            import fingerspelling_render_transfer as T
+            import render_avatar_roll as RR
+
+            class RollAvatar(T.Avatar):
+                """Today's production path, the collision correction followed by the forearm roll fix."""
+                def motion(self, state, motion_filter: bool = True):
+                    with RR.roll_correction():
+                        return super().motion(state, motion_filter)
+            _AV[arm] = RollAvatar()
         else:
             _AV[arm] = V3Avatar(ARM_FITS[arm], ARM_PIVOTS[arm])
     return _AV[arm]
@@ -370,7 +384,8 @@ def sources_for(T, c, names, sel):
 def cameras() -> dict:
     import fingerspelling_render_transfer as T
     v3 = json.loads(CAMERA_FILE.read_text())["camera"]
-    return dict(today=json.loads(T.CAMERA_FILE.read_text())["camera"], **{arm: v3 for arm in ARM_FITS})
+    today = json.loads(T.CAMERA_FILE.read_text())["camera"]
+    return dict(today=today, today_roll=today, **{arm: v3 for arm in ARM_FITS})
 
 
 def cmd_framing(args) -> int:
@@ -505,6 +520,11 @@ def cmd_run(args) -> int:
                            for ch in "abcdefghijklmnopqrstuvwxyz" if any(r["letter"] == ch for r in rows)},
                per_crop=rows)
     import avatar_v3_power as PW
+    if "today" in arms and "today_roll" in arms:
+        out["today_roll_minus_today"] = V2H.person_bootstrap(rows, lambda r: ok(r, "today_roll") - ok(r, "today"))
+        out["today_roll_reads_differing"] = dict(v3=sum(r["read"]["today_roll"] != r["read"]["today"] for r in rows),
+                                                 v2=sum(r["read_v2"]["today_roll"] != r["read_v2"]["today"] for r in rows),
+                                                 crops=len(rows))
     for arm in [a for a in arms if a in ARM_FITS] if "today" in arms else []:
         out[f"{arm}_minus_today"] = V2H.person_bootstrap(rows, lambda r, a=arm: ok(r, a) - ok(r, "today"))
         out[f"decision_forecast_dev_{arm}"] = HTT.decide([dict(r, read=dict(r["read"], fix=r["read"][arm]),
