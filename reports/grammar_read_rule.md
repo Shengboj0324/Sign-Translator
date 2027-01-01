@@ -1,9 +1,10 @@
 # Grammar read: the negation headshake (N1), rule
 
-**NOT YET DECLARED.** The declaration will replace this paragraph with a dated declaration line and the code digest, after the
-independent reviews and their fixes. The read then runs from the declaring commit, with this file's SHA-256 as `--declared`, and reads
-ASLLRP's test partition once: the `corpus` and `decide` phases on the Mac, the `n1` phase on a CPU pod from a bundle frozen at the
-declaring commit (the Mac's disk guard pauses long local jobs).
+**Declared 2027-01-01 12:37 UTC**, after three independent reviews and their fixes (`reports/grammar_negation_timing.md` section 5).
+Code digest: `1f4822833a3a34499088047ff7640c601a1c4f182fb6d6539a9c6d89a68361ad` (`grammar_read.code_digest()` of commit 8a38388, whose code is the
+declaring commit's; only this file differs). The read runs from the declaring commit, with this file's SHA-256 as `--declared`, and reads
+ASLLRP's test partition once: the `corpus` and `decide` phases on the Mac from a clean export of the declaring commit, the `n1` phase on
+a CPU pod from a bundle frozen at the declaring commit (the Mac's disk guard pauses long local jobs).
 
 This is an evaluation only; nothing trains. No instrument (back-translator, recogniser, grader) is used for a training loss, reranking
 or best-of-N.
@@ -203,7 +204,8 @@ python scripts/grammar_read.py verdict --phase decide --declared <sha> --work-di
 
 **`decide`:**
 - Reads the stored parts, checks each one's SHA-256 against the hash its phase printed (`--part-sha256`) and that each names this
-  rule, code and phase.
+  rule, code and phase. The hashes are copied from each phase's printed line (the Mac console for corpus, the pod's job log for n1),
+  never recomputed from the stored objects.
 - Writes `…/grammar-read/verdict.json`. It is copied by hand to `reports/grammar_read_verdict.json` (aggregates only: no sentence,
   gloss or id).
 
@@ -235,9 +237,16 @@ No GPU is used.
   | Train's | 1.00 | 0.98 | 0.86 | 0.33 | 0.00 |
   | Val's (lower) | 0.94 | 0.71 | 0.40 | 0.10 | 0.00 |
 
-- **The no-harm figures on dm70 dev** (`reports/grammar_read_dev_n1.json`, this code, all 8 draws): see
-  `reports/grammar_negation_timing.md` section 5. dm70 dev is development data, so these figures are known before declaration. The
-  verdict recomputes them under the declared rule.
+- **The no-harm figures on dm70 dev** (`reports/grammar_read_dev_n1.json`: a CPU pod from the frozen bundle of c017196, whose
+  `n1_dm70` is this code's, python 3.12.16, torch 2.13.0+cu130; all 8 draws; the review's Mac run of the same draws agrees to the
+  printed digit):
+  - 0 problems: every stored digest and every stored recogniser reading reproduced; v1's input, the manual channels and the wrist
+    readings identical on all 448 marked caption-draws;
+  - 56 marked captions (the 56 the trigger reads as negated; 57 hold a negation word, the 57th is "Winter Haven"), 448 headshakes,
+    largest yaw 6.03°, none unplaced;
+  - spotting on the marked captions −0.0012 [−0.0060, 0.0035]; over the whole set −0.00007. The guard passes on dev.
+  dm70 dev is development data, so these figures are known before declaration; the verdict recomputes them under the declared rule,
+  on a pod of the same image.
 - **Negation-sign lengthening (NE) failed its local test**, as did the timing levers (`reports/grammar_negation_timing.md` sections 3
   and 4). They are not part of this read.
 
