@@ -115,7 +115,7 @@ def main(argv=None) -> int:
             if checks[part] > 1e-5:
                 raise SystemExit(f"scene {part}: vertices differ from the rig by {checks[part]} m")
         missing = sorted(str(x) for x in scene_rest["missing"])
-    record = dict(rig.record, scene=dict(blend=str(SCENE), spec_sha256=file_sha(spec_path),
+    record = dict(rig.record, scene=dict(blend=str(SCENE).replace(str(Path.home()), "~"), spec_sha256=file_sha(spec_path),
                                          rest_max_difference_m=checks, images_missing=missing,
                                          cloth_srgb=CLOTH_SRGB, hair_linear=HAIR_LINEAR,
                                          hand_tint_linear=spec["hand_tint_linear"]),

@@ -31,7 +31,7 @@
  "rest_orthonormalised_max": 7.95776079898225e-06,
  "rest_rounded_sha256": "37ac774788df3cc5f442704407032ea301fb5473aa1c1692c64ae0577299f27a",
  "scene": {
-  "blend": "/Users/jiangshengbo/.sign-translator-ops/avatar-v3/scene/avatar_v3_scene.blend",
+  "blend": "~/.sign-translator-ops/avatar-v3/scene/avatar_v3_scene.blend",
   "blend_sha256": "53cd645c9b1bb0175e13382bfec58033b6f27f0f61401c670ba3a57243773c1d",
   "cloth_srgb": [
    0.13,
