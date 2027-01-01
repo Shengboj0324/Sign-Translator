@@ -46,5 +46,69 @@ Defaults unchanged: without the new flags the trainer and `motion_rvq.py` run as
 - 18:21–19:13 declared smoke on pod 3k4wvgum2gefj1 (deleted, ≈ $0.95): prefetch ~1,000 s, 200 stage-B steps trained, then the stage-B marker failed (a shell-quoting defect introduced by the round-2 fix and not smoked before 18:07) → JOB-DONE 1. No selection, read or verdict; no judge clip read. **First declaration withdrawn.**
 - 19:16–19:18 fix (single quotes; retry on reading the selection), tested locally through the job's own shell functions; checked by the round-3 reviewer and a fresh reviewer (both GO to declare). **Re-declared at 19:18 UTC.**
 
-RESULTS-PLACEHOLDER
+- 19:18 re-declared; 19:18–19:39 **smoke on the declaring bundle passed** (pod jba59nvir55lnj, deleted): every pin true (incl. `stage_b_same_code`, `plans_val_signer_unseen`), d2's channel canary on the pod GPU 1.07 × 10⁻⁴ (limit 10⁻³), smoke verdict computed.
+- 19:40 real job launched from `code-clean-s1b-1cb9d0b.tgz` (SHA-256 `194558d6…461f`); pod yi0v4ot3v7luxt (L40S secure) 19:46–20:48; prefetch 303 s; stage B 19:54–≈20:08; selection; read 1,796 s; verdict; pod deleted after its log was verified in R2.
+
+## 5. Results
+
+### 5.1 Stage B (d2c′) and selection
+
+- **The run stopped itself as diverging at step 2,557** ("over half of the last 200 steps with 8 stages skipped"), recorded in `stage-B.json` as `diverged` (status 1; code digest `66e985c0…` = the read's). Up to step 2,000: 18 steps skipped (16 by the gradient guard, 2 by the commitment guard; the largest skipped commitment 66.7, the largest accepted 3.23), 1 codebook write refused. From step 2,000 to 2,557 the gradient spikes became continuous: 192 skips in all by step 2,550 (21 by the commitment guard; gradient norms up to 548 against a median 2.3) and 6 refused writes. **The guards kept every spike out of the weights, the weight EMA and the codebooks, but they did not make d2's stage-B recipe stable on the clean mix:** it turned unstable at about the same point as stage 1's d2c (first commitment event above 100 at step 2,747; here continuous gradient spikes from about step 2,000).
+- Validated checkpoints: step 1,000 (val loss 0.2897) and step 2,000 (0.2500); both healthy. Selection (`selection.json`, SHA-256 `97251f21…884f`): **T-c′ = step 2,000**, `training-runs/tokens-rvq-clean-s1b-d2c/checkpoints/step-00002000.pt`, SHA-256 `1e0b9e6b243ebacd49d52ebf882270606a27a1094341246613b368097a326f94`.
+
+| Checkpoint | val loss | outlier ratio (≤ 1,500) | zero ratio (≤ 4,000) | padding ratio (≤ 1.10) | batch ratio (≤ 1.10) | healthy |
+|---|---:|---:|---:|---:|---:|---|
+| step 1,000 | 0.2897 | 60.1 | 12.2 | 1.0039 | 1.0035 | yes |
+| **step 2,000** | **0.2500** | 55.0 | 119.8 | 1.0039 | 1.0020 | **yes (selected)** |
+
+(T-c, for comparison: 350,539; 710,084; 28.4; 1.55. T-c′'s largest codebook entry over its stage median is 55, against d2's 23.6 and stage 1's d2c step 2,000's 730.)
+
+### 5.2 The declared read: **GO** (not void)
+
+Keys (write-once, `acquisition/2026-10-17-v1/derived/clean-retrain-s1b/check/`): `read.json` SHA-256 `c93cd6a8529b3e65e48ffb94c55ede967e2ea9ac18ed407589f287db8a692443`; `verdict.json` SHA-256 `b7d770184ace0132246dc37a36797b19f9046e1ae3fdb7b09c054abdd2d74e7b`; code digest `66e985c0…997b` in the selection, marker, read and verdict; rule file SHA-256 `03b8ed77d13b6267e6f60e660eabbed8219f0c3a20cc468f7ae5657ee18ac5a3`.
+
+**Validity:** stage 1's canary reproduced (identical hypotheses real 1.000, blank 1.000, rt_d2 0.996; mean |ΔNLL| ≤ 3.2 × 10⁻⁵); d2 canary on the word/channel path reproduced (channels max relative 1.07 × 10⁻⁴; top-5 identical 1.000, same order); every pin true (arguments as declared, no argument differs; init s8c; config hashes; release-clean; manifest; selected checkpoint and bytes; health re-check on the pod: outlier 55.0, zero 119.8, padding 1.0039, batch 1.0020; v2 pinned; stage-B code digest; plans val signer); real over blank +0.304 (lower bound 0.243); 240 sentences, 411 + 141 words, 412 plans clips; d2 itself passes H on every set.
+
+| Condition | Value | Limit | Result |
+|---|---|---|---|
+| P: likelihood margin T-c′ − d2 (nats) | −0.0026; bootstrap [−0.0144, +0.0087], t [−0.0141, +0.0089]; SD 0.090 | both lower bounds > −0.024 | pass |
+| G1: BLEU T-c′ − d2 | 4.102 − 4.337 = −0.235 [−0.837, +0.327] | ≥ −0.50 | pass |
+| G2: v2 top-5 T-c′ − d2 | ASLLVD +0.0049 [−0.012, +0.022]; all −0.0018 [−0.016, +0.013] (real 0.746, d2 0.761, T-c′ 0.759) | both ≥ −0.05 | pass |
+| G3: channels, D20-free, b1 / b16 | max root translation 1.177 / 1.179; face 1.104 / 1.106, head translation 1.046 / 1.043, blink 1.023 / 1.024; hands 0.67–0.72, body 0.72 | every ratio ≤ 1.4 | pass |
+| G4: channels, ASLLVD words, b1 / b16 | max blink 1.142 / 1.154; face 1.059 / 1.056; head rotation 0.84; hands 0.67–0.71; body 0.64 | every ratio ≤ 1.4 | pass |
+| **G4′: channels, ASLLRP plans val (fresh signer), b1 / b16** | **blink 1.382 / 1.374, face 1.378 / 1.375**; head rotation 0.79; hands 0.68–0.71; body 0.70 | every ratio ≤ 1.4 | **pass, by 0.02** |
+| H: T-c′ padding / batch ratio | D20-free 1.0038 / 1.0021; ASLLVD 1.0108 / 1.0062; plans val 1.0046 / 1.0036 | all ≤ 1.10 | pass |
+
+Margins over blank: real +0.304, d2 round trip +0.193, T-c′ round trip +0.191.
+
+**Report only.** RIT words: channel ratios blink 1.168 / 1.236 (b1 / b16), face 1.074 / 1.095, hands 0.67–0.71; top-5 T-c′ 0.525 against d2 0.546. Per signer group, T-c′ − d2: c01 +0.004 (105), c03 −0.013 (107, the group v1 did not train on), c05 +0.013 (28). Top-1: real 0.560, d2 0.558, T-c′ 0.553. d2's own padding / batch ratios: D20-free 1.003 / 1.003, ASLLVD 1.010 / 1.009, RIT 1.007 / 1.006, plans val 1.007 / 1.007.
+
+### 5.3 What the result means
+
+- **By the declared rule, GO:** T-c′ is a healthy, release-clean tokenizer whose manual channels are better than d2's (0.64–0.72 of d2's error everywhere), whose sentence and word readability is within every margin, and which shows no padding defect (every ratio ≤ 1.011, as d2).
+- **Three plain caveats for stage 2's planning (they do not change the verdict):**
+  1. **The recipe is still unstable.** The guards did their job (no poisoned codebook, no padding pathology), but d2's stage-B recipe on the clean mix diverged at about step 2,000–2,500 again, and T-c′ is a 2,000-step stage-B checkpoint, the same training length as stage 1's d2c step 2,000. Any further training or refit on this recipe inherits the instability.
+  2. **The fresh-signer face and blink are at the limit:** 1.38 against 1.4 on ASLLRP plans val (Jonathan). This is the 10–40% non-manual deficit on monocular faces seen in the diagnosis (missing YouTube faces), now measured on an unseen signer; the power section's scenario C (plans val 10% harder) was the relevant one. The margin is 0.02; a T-c′ slightly worse there would have STOPped.
+  3. **This is the second attempt at the same decision** on P, G1 and G2's clips (the rule's section 0); P's false-GO risk across the two attempts is about 2 × 0.019.
+- Per rule section 9: stage 2 may be planned on T-c′ (refit decoder gains on How2Sign c02 train, list T-c′ in `RELEASE_CLEAN_TOKENIZERS` after review, then the clean prior under its own declared gate). Given caveat 2, the clean prior's gate should read non-manual channels on a fresh monocular signer, and the gap to YouTube-trained faces stays a release-domain risk (DailyMoth-like video).
+
+## 6. Costs and pods (L40S secure, ≈ $1.09/h)
+
+| Pod | Job | Time (UTC) | ≈ Cost | Deleted |
+|---|---|---|---|---|
+| n90sde94ct6cut | pre-declaration smoke (fca4e7f) | 17:16–17:47 | $0.56 | yes |
+| 3k4wvgum2gefj1 | declared smoke (8423cce, failed: marker defect) | 18:21–19:13 | $0.94 | yes |
+| jba59nvir55lnj | smoke on the declaring bundle (1cb9d0b) | 19:18–19:39 | $0.38 | yes |
+| yi0v4ot3v7luxt | real job (1cb9d0b) | 19:46–20:48 | $1.13 | yes |
+| **Stage 1b total** | | ≈ 2.8 pod-hours | **≈ $3.0** (budget $8) | all deleted |
+
+Mac work: health calibration (19 checkpoints) and judge-set calibration on CPU, 1 thread per process, at most 3 processes, niced; scratch deleted after the run. RC0 pins unchanged (no file under `configs/` changed; RC0 suites pass).
+
+## 7. What could not be done
+
+- Stabilising d2's stage-B recipe itself: the guards prevent damage, not the instability (section 5.3). A lower stage-B learning rate or a shorter warm-up of the head-velocity loss would need its own evidence and declared stage.
+- The power section could not measure P(a healthy checkpoint exists) before the run; in the event two checkpoints existed, both healthy.
+- Plans val's padding behaviour under d2 was not calibrated before the read (it stayed unread); in the read d2 sits at 1.007 / 1.007 there.
+- The RIT citation performers (P01–P16) cannot be matched to the plans val performer by name; a shared person with RIT's training performers is not fully excluded.
+
 
