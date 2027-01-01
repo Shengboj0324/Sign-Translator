@@ -1,7 +1,7 @@
 {
  "development": true,
- "source": "~/.sign-translator-ops/avatar-v3/results/dev40_v2.json",
- "arm": "v3s",
+ "source": "~/.sign-translator-ops/avatar-v3/results/dev40_v3_final.json",
+ "arm": "v3",
  "crops": 508,
  "dev_persons": 16,
  "dev_clips": 39,
@@ -61,12 +61,12 @@
    "observed": {
     "T1": 0.0,
     "T2": 0.0,
-    "T3": 0.53,
+    "T3": 0.535,
     "V2": 1.0,
     "adopt": 0.0
    },
    "exchangeable_null": {
-    "T1": 0.615,
+    "T1": 0.13,
     "T2": 0.0,
     "T3": 1.0,
     "V2": 1.0,
@@ -77,12 +77,12 @@
    "observed": {
     "T1": 0.0,
     "T2": 0.0,
-    "T3": 0.57,
+    "T3": 0.5775,
     "V2": 1.0,
     "adopt": 0.0
    },
    "exchangeable_null": {
-    "T1": 0.8575,
+    "T1": 0.14,
     "T2": 0.0,
     "T3": 1.0,
     "V2": 1.0,
@@ -93,12 +93,12 @@
    "observed": {
     "T1": 0.0,
     "T2": 0.0,
-    "T3": 0.225,
+    "T3": 0.235,
     "V2": 1.0,
     "adopt": 0.0
    },
    "exchangeable_null": {
-    "T1": 0.73,
+    "T1": 0.1325,
     "T2": 0.0,
     "T3": 1.0,
     "V2": 1.0,
@@ -109,12 +109,12 @@
    "observed": {
     "T1": 0.0,
     "T2": 0.0,
-    "T3": 0.2375,
+    "T3": 0.26,
     "V2": 1.0,
     "adopt": 0.0
    },
    "exchangeable_null": {
-    "T1": 0.8875,
+    "T1": 0.15,
     "T2": 0.0,
     "T3": 1.0,
     "V2": 1.0,

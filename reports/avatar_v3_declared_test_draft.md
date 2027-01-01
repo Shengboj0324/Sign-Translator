@@ -119,24 +119,31 @@ two rounds on them):
 | 1 | v3, package pivots, d1 fit | 0.463 | −0.364 [−0.417, −0.324] |
 | 2 | v3, skin pivots (the current default) | 0.778 | −0.049 [−0.099, −0.018] |
 | 2 | v3, skin pivots, d1 fit | 0.740 | −0.087 [−0.130, −0.041] |
+| 3 (final code, forearm-roll fix) | **v3, skin pivots (the candidate)** | **0.780** | **−0.047 [−0.096, −0.016]** |
 
 Today's avatar reads 0.827 and the source 0.951. Summaries are in `reports/avatar_v3_render_transfer_dev_summary.json`
 and `reports/avatar_v3_render_transfer_dev2_summary.json`.
 
-**Power** (`reports/avatar_v3_power_simulation.json`; round 2 v3s rows, 400 reps per scenario; clips resampled
-within 16 development persons):
+**Power** (`reports/avatar_v3_power_simulation.json`; round 3 v3 rows; 400 repetitions per scenario; clips
+resampled within 16 development persons, who have 1–10 unique clips, median 2):
 
-| Population | Adopt under the observed development effect | Adopt under the exchangeable null | T1 passes under the null (non-inferiority at true gain 0) |
+| Population | Adopt under the observed development effect | Adopt under the exchangeable null | T1 passes under the null |
 |---|---|---|---|
-| 24 persons × 10–20 clips | 0% | 0% | 62–86% |
-| 30 persons × 10–20 clips | 0% | 0% | 73–89% |
+| 24 persons × 10–20 clips | 0% | 0% | 13–14% |
+| 30 persons × 10–20 clips | 0% | 0% | 13–15% |
 
-- **Under the observed effect** T1 and T2 always fail: v3s is 5 points below today and its named merges rise. T3
-  passes 23–57%.
-- **Under the null** T2 guards against false adoption: it fails whenever there is no real merge reduction, so false
-  adoption is 0%.
+- **Under the observed effect** T1 and T2 always fail: v3 is 5 points below today and its named merges rise. T3
+  passes 24–58%.
+- **Under the null** T2 guards against false adoption (0%).
+- **T1's power at a true gain of 0 is bracketed, not known.**
+  - With one swap per (simulated person, unique clip), a person drawn from a 1–2-clip development person keeps one
+    sign across 10–20 draws. That overstates a real person's variance, since a real person has 10–20 distinct
+    clips, so 13–15% is pessimistic.
+  - The first version (one swap per drawn clip) understated the variance: 62–89%.
+  - A real estimate needs development persons with ≥ 10 clips each.
 
-**Conclusion: do not declare or run this test for the current v3.** On development persons it would fail. A
+**Conclusion: do not declare or run this test for the current v3** (round 3 forecast: T1 −0.067, lower bound −0.125;
+T2 upper bound +0.060 against −0.013; no T3 harm). On development persons it would fail. A
 future v3, for example one with a movable thumb base, must first clear the development forecast, then a fresh
 pre-registered prerequisite, then the review, before the FSboard population is fetched.
 

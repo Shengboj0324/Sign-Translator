@@ -294,3 +294,24 @@ R2 `training-runs/avatar-v3/dev/render-transfer-dev40-v2-skin-pivots.json`; summ
 
 The ten side-by-sides were rendered once (13:42–14:00, demo quality 1,080 px) on the flawed roll code and are being
 redone. Timings per clip from that pass: RC0 render 22–31 s; v3 demo render 47–79 s (63–104 frames).
+
+## Development letter read, round 3 (14:02–14:48; final code; DEVELOPMENT ONLY, same 40 clips)
+
+Both arms were re-rendered from scratch under the new render keys. R2
+`training-runs/avatar-v3/dev/render-transfer-dev40-v3-final.json`; summary
+`reports/avatar_v3_render_transfer_dev3_summary.json`.
+
+| Arm | Render accuracy [95% CI] | Rig oracle | Oracle − render |
+|---|---|---|---|
+| source | 0.951 | — | — |
+| today | 0.827 [0.785, 0.854] | 0.787 | −0.039 |
+| **v3** (skin pivots, roll fix) | **0.780** [0.725, 0.809] | 0.738 | −0.041 |
+
+- v3 − today: **−0.047 [−0.096, −0.016]**.
+- Today re-rendered reads exactly as in round 1 (0.827), so the arm reproduces.
+- The roll fix changed nothing for the letters (round 2: 0.778).
+- Top v3 confusions: S→A 10, O unread 10, D→L 7, E→M 6, D→G 6.
+- The draft rule's forecast: T1 −0.067 (lower bound −0.125), T2 upper bound +0.060 against −0.013, no T3 harm:
+  would not adopt.
+- Power (corrected null, round 3 rows): adopt 0% under the observed effect and 0% under the null. T1's power at a
+  true gain of 0 is bracketed at 13–89% by the two null constructions (see the rule §5).
