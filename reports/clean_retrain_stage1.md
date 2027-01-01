@@ -52,18 +52,22 @@ Against d2's mix (round3c-mixed-v1, 124,421 train records, 190.3 h): YouTube-ASL
 | `scripts/clean_tok_check.py` | the stop/go read (pod) and `decide`, the rule in code |
 | `scripts/clean_tok_power.py` | the power simulation (`reports/clean_retrain_stage1_power.json`) |
 | `runpod/fleet/clean_tok_s1.sh` | the pod job: s8c, d2c, read, verdict; write-once stage markers |
-| `tests/test_clean_tok_s1.py` | 38 tests; 50 mutants of the decision, leak-check and guard code, all killed |
+| `tests/test_clean_tok_s1.py` | 38 test cases; 55 mutants of the decision, leak-check and guard code, all killed |
 
 RC0 pins are untouched: no pinned file changed (`corpus_manifest.py`, the only nearby pinned file, is unmodified).
 
 ## 3. The stop/go rule
 
-See `reports/clean_retrain_stage1_rule.md`. In short: on D20-free (240 How2Sign val clips), T-c's and d2's round trips of the same nearest-filled real clips are read by instrument v1. The primary condition is non-inferiority of the likelihood margin (both 95% lower bounds of the paired mean difference > −0.024 nats). Guards: BLEU (point ≥ −0.50); recogniser v2 top-5 on ASLLVD and on all 552 held-out-signer words (points ≥ −0.05); per-channel reconstruction error T-c / d2 ≤ 1.25 on How2Sign and on the ASLLRP domain. The read is void if the d2 arm does not reproduce the stored reads, a pin fails, or the instrument does not separate real from blank.
+See `reports/clean_retrain_stage1_rule.md`. In short: on D20-free (240 How2Sign val clips), T-c's and d2's round trips of the same nearest-filled real clips are read by instrument v1. The primary condition is non-inferiority of the likelihood margin (both 95% lower bounds of the paired mean difference > −0.024 nats). Guards: BLEU (point ≥ −0.50); recogniser v2 top-5 on ASLLVD and on all 552 held-out-signer words (points ≥ −0.05); per-channel reconstruction error T-c / d2 ≤ 1.4 on How2Sign (D20-free) and on ASLLVD's words. The read is void if the d2 arm does not reproduce the stored reads, a pin fails, or the instrument does not separate real from blank.
 
 **Timeline.**
 - 10:30 rule written; power simulated (P(primary passes) 0.93–1.00 at no true difference for a paired SD ≤ 0.105, 0.53 at SD 0.18; false GO at the margin 1.7–3.5%).
 - 10:40 independent review of 6bf51ce: **GO WITH FIXES**, 5 blocking findings (a missing helper that would have crashed the read; a rerun that could move T-c; G3 mis-justified and the plan's gate T(b) dropped; v1's contamination of 133 of the 240 undisclosed; RIT gains able to hide an ASLLVD loss) and 9 non-blocking. All applied (rule section 9).
 - 10:28–10:49 first smoke (commit f6689ac, pod 4y24xzproox658): prefetch 577 s, s8c-smoke and d2c-smoke trained (200 steps each, about 0.26 s per step), read failed as expected (the rule file did not exist at that commit). Cost about $0.40.
+- 11:12 fixes committed (5d21df4). Second review: GO WITH FIXES, 3 blocking (the GO line omitted G4; G4 pooled RIT, which T-c trained on and d2 did not; the 1.25 channel limit had no evidence) and 6 non-blocking (marker and timeout robustness, malformed reads). All applied at 0c6d6ae (11:24): G4 on ASLLVD only; the channel limit calibrated on stored sibling tokenizers and set to 1.4 (equivalent recipes 0.87–1.11, accepted peer d3/d2 up to 1.25, degraded c1024/s8 1.59–2.25; near-limit pairs s6/s8 face 1.40, d2/s8 blink 1.36); malformed reads void. 55 mutants of the decision, leak-check and guard code, all killed.
+- Third review of 0c6d6ae: **GO to declare**, nothing blocking; its two text notes applied.
+- **11:26 UTC: rule declared** at commit `0bac86dd53cd48cf267aa63e372fd53564c9a6a0`; frozen bundle `code-clean-s1-0bac86d.tgz` (SHA-256 `981ac7ee…8465`). The rule file's SHA-256 at declaration is recorded by every verdict (`rule_file_sha256`).
+- 11:29 second smoke launched on the declaring bundle (pod 2cl4lzqhd69ifv).
 
 ## 4. Pod costs
 
