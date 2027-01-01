@@ -231,6 +231,10 @@ class MotionRVQ(nn.Module):
         # the codebook update's rate (1: the configured EMA) and whether dead codes are re-seeded; the trainer sets
         # them each step when config.codebook_follows_lr (runtime state, not saved)
         self.codebook_rate, self.codebook_reseed = 1., True
+        # clean retrain stage 1b (opt-in, runtime state, not saved): with ``defer_codebook_update`` the training forward
+        # keeps its EMA codebook update in ``pending_codebook_update`` instead of applying it, so the trainer applies it
+        # (``apply_pending_codebook_update``) only after the step has passed its spike checks, or discards it
+        self.defer_codebook_update, self.pending_codebook_update = False, None
 
     def _pad(self, x: torch.Tensor) -> tuple[torch.Tensor, int]:
         frames = x.shape[1]
@@ -279,7 +283,8 @@ class MotionRVQ(nn.Module):
         return quantized, grid.reshape(*z.shape[1:-1], -1), inputs                      # j = q·P + p
 
     @torch.no_grad()
-    def update_codebooks(self, inputs, codes: torch.Tensor, valid: torch.Tensor) -> None:
+    def update_codebooks(self, inputs, codes: torch.Tensor, valid: torch.Tensor,
+                         cap: torch.Tensor | None = None) -> dict | None:
         """The EMA codebook update of every part's :meth:`ResidualQuantizer.update`, batched over parts.
 
         The valid tokens are selected once for all parts and stages (one wait for the GPU).
@@ -287,21 +292,37 @@ class MotionRVQ(nn.Module):
         sums in another order, and these sums are what makes the update identical to the
         per-part one. Dead codes are re-seeded part by part and stage by stage, drawing
         random numbers in the same order.
+
+        ``cap`` (clean retrain stage 1b, opt-in): a (P,) tensor of latent norms, one per part. A valid token whose latent
+        (its stage-1 input) is longer than its part's cap, or not finite, is written to no stage of that part: it adds nothing to the
+        code masses and sums and is never drawn to re-seed a dead code. Returns ``{"kept_max": [P], "refused": [P]}``
+        (the largest kept latent norm and the refused token count per part) when ``cap`` is given; None otherwise
+        (``cap`` None is the earlier update, operation for operation).
         """
         if self.codebook_rate <= 0:
-            return
+            return None
         names, size = [part for part, _ in self.parts], self.config.codebook
         ema = 1. - (1. - self.config.ema) * min(float(self.codebook_rate), 1.)
         rows = valid.reshape(-1).nonzero()[:, 0]
         if not len(rows) or not inputs:
-            return
+            return None
         grid = codes.reshape(-1, self.config.stages, len(names))[rows]                 # (N valid, Q, P)
         mass, total, book = (self._codebook_buffers(n) for n in ("code_mass", "code_sum", "codes"))
+        keep, stats = None, None
+        if cap is not None:
+            norms = inputs[0][:, rows].norm(dim=-1)                                     # (P, N valid)
+            keep = torch.isfinite(norms) & (norms <= cap.to(norms.dtype)[:, None])      # non-finite: always refused
+            kept = torch.where(keep, norms, torch.zeros_like(norms)).max(1).values
+            stats = dict(kept_max=kept.tolist(), refused=(~keep).sum(1).tolist())
         selected = []
         for q, x in enumerate(inputs):
             x = x[:, rows]                                                              # (P, N valid, D)
+            if keep is not None:                  # a refused token's values never reach a sum (not even as 0 · inf)
+                x = torch.where(keep[..., None], x, torch.zeros_like(x))
             selected.append(x)
             onehot = x.new_zeros(*x.shape[:2], size).scatter_(2, grid[:, q].T[..., None], 1.)
+            if keep is not None:
+                onehot = onehot * keep[..., None].to(onehot.dtype)
             mass[:, q].mul_(ema).add_(onehot.sum(1), alpha=1 - ema)
             sums = torch.stack([onehot[k].T @ x[k] for k in range(len(names))])
             total[:, q].mul_(ema).add_(sums, alpha=1 - ema)
@@ -310,19 +331,40 @@ class MotionRVQ(nn.Module):
             quantizer = self.quantizers[part]
             quantizer.code_mass.copy_(mass[k]); quantizer.code_sum.copy_(total[k]); quantizer.codes.copy_(book[k])
         if not self.codebook_reseed:
-            return
+            return stats
         dead = mass[:, :len(inputs)] < 1e-3                                             # (P, used, C)
         if not bool(dead.any()):
-            return
+            return stats
         for k, part in enumerate(names):
             quantizer = self.quantizers[part]
             for q, x in enumerate(selected):
                 if not bool(dead[k, q].any()):
                     continue
+                if keep is not None:              # re-seed from kept tokens only (none kept: the dead codes wait)
+                    pool = x[k][keep[k]]
+                    if not len(pool):
+                        continue
+                    pick = torch.randint(pool.shape[0], (int(dead[k, q].sum()),), device=x.device)
+                    quantizer.codes[q][dead[k, q]] = pool[pick]
+                    quantizer.code_sum[q][dead[k, q]] = pool[pick]
+                    quantizer.code_mass[q][dead[k, q]] = 1.
+                    continue
                 pick = torch.randint(x.shape[1], (int(dead[k, q].sum()),), device=x.device)
                 quantizer.codes[q][dead[k, q]] = x[k][pick]
                 quantizer.code_sum[q][dead[k, q]] = x[k][pick]
                 quantizer.code_mass[q][dead[k, q]] = 1.
+        return stats
+
+    def apply_pending_codebook_update(self, cap: torch.Tensor | None = None) -> dict | None:
+        """Apply (and clear) the update a deferred training forward kept; see :meth:`update_codebooks` for ``cap``."""
+        pending, self.pending_codebook_update = self.pending_codebook_update, None
+        if pending is None:
+            raise RuntimeError("no pending codebook update (was the forward run with defer_codebook_update?)")
+        return self.update_codebooks(*pending, cap=cap)
+
+    def discard_pending_codebook_update(self) -> None:
+        """Drop the update a deferred training forward kept (a skipped step writes nothing into the codebooks)."""
+        self.pending_codebook_update = None
 
     def split_codes(self, codes: torch.Tensor) -> dict:
         """(B, K, J) stage-major indices -> part -> (B, K, Q)."""
@@ -343,7 +385,10 @@ class MotionRVQ(nn.Module):
         quantized, codes, inputs = self.quantize(latents, stages)
         valid = self.token_valid(frame_valid)
         if self.training:
-            self.update_codebooks(inputs, codes, valid)
+            if self.defer_codebook_update:
+                self.pending_codebook_update = ([x.detach() for x in inputs], codes.detach(), valid.detach())
+            else:
+                self.update_codebooks(inputs, codes, valid)
         straight = {part: latents[part] + (quantized[part] - latents[part]).detach() for part, _ in self.parts}
         return self.decode_latents(straight, unit.shape[1]), latents, quantized, codes, valid
 

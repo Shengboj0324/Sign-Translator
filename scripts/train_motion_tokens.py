@@ -199,6 +199,18 @@ def main(argv=None) -> int:
     parser.add_argument("--skip-grad-spikes", type=float, default=0.,
                         help="skip the update (optimizer and EMA) of a step whose gradient norm exceeds this multiple of "
                              "the running median of the last 200 accepted steps (after 500 steps); 0 = off (round 3d)")
+    parser.add_argument("--defer-codebook-updates", action="store_true",
+                        help="rvq tokenizer (clean retrain stage 1b): apply a step's EMA codebook update only after the "
+                             "step passed every spike check (skipped steps write nothing into the codebooks)")
+    parser.add_argument("--skip-commitment-spikes", type=float, default=0.,
+                        help="rvq tokenizer, needs --defer-codebook-updates: skip the update (optimizer, weight EMA and "
+                             "codebooks) of a step whose commitment loss is non-finite or exceeds this multiple of the "
+                             "running median of the last 200 accepted steps that used the same number of quantiser "
+                             "stages (once 20 such steps exist); 0 = off (stage 1b)")
+    parser.add_argument("--codebook-write-cap", type=float, default=0.,
+                        help="rvq tokenizer, needs --defer-codebook-updates: a valid token whose latent norm exceeds this "
+                             "multiple of its part's running median (last 200 accepted steps, once 20 exist) of the "
+                             "per-step largest kept latent norm is written into no codebook; 0 = off (stage 1b)")
     parser.add_argument("--quantizer-dropout", type=float, default=.5,
                         help="rvq: probability a batch trains on a random number of stages (round 3c amendment 8)")
     parser.add_argument("--base-blocks", type=int, default=0, help="rvq: residual blocks at full frame rate")
@@ -338,6 +350,15 @@ def main(argv=None) -> int:
                          "--plan-corruption-prior-sha256 (and they need it)")
     if args.init_text_key and (args.stage != "plan-prior" or not args.init_text_sha256):
         raise SystemExit("--init-text-key is for --stage plan-prior and needs --init-text-sha256")
+    guards = args.skip_commitment_spikes > 0 or args.codebook_write_cap > 0
+    if (guards or args.defer_codebook_updates) and (args.stage != "tokenizer" or args.architecture != "rvq"):
+        raise SystemExit("--defer-codebook-updates, --skip-commitment-spikes and --codebook-write-cap are for the rvq "
+                         "tokenizer stage")
+    if guards and not args.defer_codebook_updates:
+        raise SystemExit("--skip-commitment-spikes and --codebook-write-cap need --defer-codebook-updates (otherwise "
+                         "a skipped step has already written into the codebooks)")
+    if args.skip_commitment_spikes < 0 or args.codebook_write_cap < 0:
+        raise SystemExit("--skip-commitment-spikes and --codebook-write-cap must be >= 0")
     store = make_store(args.store)
     device = torch.device("cuda" if args.device == "auto" and torch.cuda.is_available() else
                           ("cpu" if args.device == "auto" else args.device))
@@ -626,6 +647,12 @@ def main(argv=None) -> int:
         return args.patience and stale >= args.patience
 
     accepted, skipped, consecutive = collections.deque(maxlen=200), 0, 0      # --skip-grad-spikes state
+    # stage 1b guards (opt-in): commitment history per stage count, the codebook write cap's per-part history
+    commitments = collections.defaultdict(lambda: collections.deque(maxlen=200))
+    kept_norms = collections.deque(maxlen=200)
+    skipped_commitment, refused_writes = 0, 0
+    if args.defer_codebook_updates:
+        model.defer_codebook_update = True
     while step < args.steps:
         for batch in loader:
             if step >= args.steps:
@@ -649,20 +676,48 @@ def main(argv=None) -> int:
                     if not math.isfinite(value) or (len(accepted) >= 50 and step >= 500
                                                      and value > args.skip_grad_spikes * statistics.median(accepted)):
                         skip = True
+                if args.skip_commitment_spikes > 0:    # stage 1b: against steps with the same number of stages
+                    commitment, used = float(terms["commitment"]), int(terms["stages"])
+                    history = commitments[used]
+                    if not math.isfinite(commitment) or (len(history) >= 20 and commitment
+                                                         > args.skip_commitment_spikes * statistics.median(history)):
+                        skip = True
+                        skipped_commitment += 1
+                if args.skip_grad_spikes > 0 or args.skip_commitment_spikes > 0:
+                    if skip:
                         skipped += 1; consecutive += 1
                         if consecutive > 100:
                             raise SystemExit(f"over 100 consecutive gradient spikes at step {step}: the run is diverging")
                     else:
-                        accepted.append(value); consecutive = 0
+                        if args.skip_grad_spikes > 0:
+                            accepted.append(value)
+                        if args.skip_commitment_spikes > 0:
+                            history.append(commitment)
+                        consecutive = 0
                 if not skip:
                     optimizer.step()
                     ema.update(model)
+                    if args.defer_codebook_updates:
+                        cap = None
+                        if args.codebook_write_cap > 0 and len(kept_norms) >= 20:
+                            cap = args.codebook_write_cap * torch.tensor(np.median(np.asarray(kept_norms), 0),
+                                                                         device=device)
+                        stats = model.apply_pending_codebook_update(
+                            cap=cap if cap is not None else (torch.full((len(model.parts),), float("inf"), device=device)
+                                                             if args.codebook_write_cap > 0 else None))
+                        if stats is not None:
+                            kept_norms.append(stats["kept_max"]); refused_writes += int(sum(stats["refused"]))
+                elif args.defer_codebook_updates:
+                    model.discard_pending_codebook_update()
                 optimizer.zero_grad(set_to_none=True)
             except Exception:
                 flush()                        # an unread non-finite loss before this failure is its cause
                 raise
             step += 1
-            entry = dict(step=step, loss=loss.detach(), grad_norm=norm.detach(), **(dict(skipped_steps=skipped) if args.skip_grad_spikes > 0 else {}),
+            entry = dict(step=step, loss=loss.detach(), grad_norm=norm.detach(),
+                         **(dict(skipped_steps=skipped) if args.skip_grad_spikes > 0 or args.skip_commitment_spikes > 0 else {}),
+                         **(dict(skipped_commitment=skipped_commitment) if args.skip_commitment_spikes > 0 else {}),
+                         **(dict(refused_codebook_writes=refused_writes) if args.codebook_write_cap > 0 else {}),
                          seconds=round(time.monotonic() - started, 1), **{f"train/{k}": v for k, v in terms.items()})
             log.append(entry)
             pending.append(entry)

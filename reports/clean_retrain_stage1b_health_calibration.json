@@ -1,0 +1,631 @@
+{
+ "checkpoints": {
+  "Tc": {
+   "failed": [
+    "batch_ratio",
+    "outlier_ratio",
+    "padding_ratio",
+    "zero_ratio"
+   ],
+   "healthy_under_declared_limits": false,
+   "key": "training-runs/tokens-rvq-clean-s1-d2c/checkpoints/step-00006000.pt",
+   "role": "DEFECTIVE: stage 1 candidate (d2c step 6,000)",
+   "sha256": "1f67e6ea6dc8cae9ab51da792b5ae6133f83cf7ef787d57d3f6118e56269502f",
+   "values": {
+    "batch_ratio": 1.5533,
+    "outlier_ratio": 350539.077,
+    "padding_ratio": 28.3993,
+    "zero_ratio": 710084.403
+   },
+   "zero_parts": {
+    "body": {
+     "real": 180.497,
+     "zero": 19.435
+    },
+    "face": {
+     "real": 234.802,
+     "zero": 17.605
+    },
+    "left_hand": {
+     "real": 75.993,
+     "zero": 53961444.0
+    },
+    "right_hand": {
+     "real": 69.118,
+     "zero": 24.211
+    }
+   }
+  },
+  "c1024": {
+   "failed": [],
+   "healthy_under_declared_limits": true,
+   "key": "training-runs/tokens-rvq-d0b-r3c-c1024/checkpoints/step-00019000.pt",
+   "role": "round 3c sibling (4 stages)",
+   "sha256": "5b0e88364be6f726c0f87f8c3702f037cb24d507fa1ed08aee910391e7032381",
+   "values": {
+    "batch_ratio": 1.0027,
+    "outlier_ratio": 7.931,
+    "padding_ratio": 1.003,
+    "zero_ratio": 0.097
+   },
+   "zero_parts": {
+    "body": {
+     "real": 222.002,
+     "zero": 10.556
+    },
+    "face": {
+     "real": 63.622,
+     "zero": 4.838
+    },
+    "left_hand": {
+     "real": 68.056,
+     "zero": 6.609
+    },
+    "right_hand": {
+     "real": 61.064,
+     "zero": 2.926
+    }
+   }
+  },
+  "d1": {
+   "failed": [],
+   "healthy_under_declared_limits": true,
+   "key": "training-runs/tokens-rvq-d0b-r3d-d1/checkpoints/step-00006000.pt",
+   "role": "accepted sibling (round 3d)",
+   "sha256": "33b8a226489ab9e05649722e9a24eb9b76bf835d270a6dbee9201c83762f107d",
+   "values": {
+    "batch_ratio": 1.0025,
+    "outlier_ratio": 267.315,
+    "padding_ratio": 1.0042,
+    "zero_ratio": 509.187
+   },
+   "zero_parts": {
+    "body": {
+     "real": 248.313,
+     "zero": 26.29
+    },
+    "face": {
+     "real": 144.39,
+     "zero": 8.117
+    },
+    "left_hand": {
+     "real": 70.691,
+     "zero": 76.602
+    },
+    "right_hand": {
+     "real": 65.629,
+     "zero": 33417.414
+    }
+   }
+  },
+  "d2": {
+   "failed": [],
+   "healthy_under_declared_limits": true,
+   "key": "training-runs/tokens-rvq-d0b-r3d-d2/checkpoints/step-00005000.pt",
+   "role": "accepted (comparator; RC0 tokenizer)",
+   "sha256": "021ee00a777261f915c2738efb671115c71eaf790f953ffc791931761dda08de",
+   "values": {
+    "batch_ratio": 1.003,
+    "outlier_ratio": 23.6,
+    "padding_ratio": 1.0034,
+    "zero_ratio": 5.037
+   },
+   "zero_parts": {
+    "body": {
+     "real": 212.799,
+     "zero": 39.139
+    },
+    "face": {
+     "real": 166.112,
+     "zero": 8.019
+    },
+    "left_hand": {
+     "real": 69.191,
+     "zero": 348.533
+    },
+    "right_hand": {
+     "real": 63.868,
+     "zero": 95.862
+    }
+   }
+  },
+  "d2c-1k": {
+   "failed": [],
+   "healthy_under_declared_limits": true,
+   "key": "training-runs/tokens-rvq-clean-s1-d2c/checkpoints/step-00001000.pt",
+   "role": "d2c step 1,000 (before its events)",
+   "sha256": "932e0bd9a2f62a7e76f719ffffaa462ec8723e7db0170f8a512c34ccca8f03fc",
+   "values": {
+    "batch_ratio": 1.0029,
+    "outlier_ratio": 25.983,
+    "padding_ratio": 1.0039,
+    "zero_ratio": 17.75
+   },
+   "zero_parts": {
+    "body": {
+     "real": 185.598,
+     "zero": 22.711
+    },
+    "face": {
+     "real": 258.66,
+     "zero": 18.52
+    },
+    "left_hand": {
+     "real": 68.029,
+     "zero": 1207.491
+    },
+    "right_hand": {
+     "real": 68.358,
+     "zero": 266.235
+    }
+   }
+  },
+  "d2c-2k": {
+   "failed": [],
+   "healthy_under_declared_limits": true,
+   "key": "training-runs/tokens-rvq-clean-s1-d2c/checkpoints/step-00002000.pt",
+   "role": "d2c step 2,000 (before its logged events; codebook outliers)",
+   "sha256": "d5b69a44901df2607afd762d9960e8f15ebc72a72232a4421f08fee6513456ab",
+   "values": {
+    "batch_ratio": 1.003,
+    "outlier_ratio": 730.312,
+    "padding_ratio": 1.0166,
+    "zero_ratio": 26.82
+   },
+   "zero_parts": {
+    "body": {
+     "real": 189.278,
+     "zero": 23.509
+    },
+    "face": {
+     "real": 267.468,
+     "zero": 21.049
+    },
+    "left_hand": {
+     "real": 70.85,
+     "zero": 1900.23
+    },
+    "right_hand": {
+     "real": 71.436,
+     "zero": 1355.215
+    }
+   }
+  },
+  "d2c-4k": {
+   "failed": [
+    "outlier_ratio",
+    "padding_ratio",
+    "zero_ratio"
+   ],
+   "healthy_under_declared_limits": false,
+   "key": "training-runs/tokens-rvq-clean-s1-d2c/checkpoints/step-00004000.pt",
+   "role": "DEFECTIVE: d2c step 4,000",
+   "sha256": "d51cb056ae341ed107eb9f6f613536162851fc55d831946c81734d286c05cc0b",
+   "values": {
+    "batch_ratio": 1.0454,
+    "outlier_ratio": 129932.859,
+    "padding_ratio": 3.6304,
+    "zero_ratio": 29371.47
+   },
+   "zero_parts": {
+    "body": {
+     "real": 179.889,
+     "zero": 23.943
+    },
+    "face": {
+     "real": 251.281,
+     "zero": 23.028
+    },
+    "left_hand": {
+     "real": 58.284,
+     "zero": 1711886.75
+    },
+    "right_hand": {
+     "real": 71.453,
+     "zero": 18.546
+    }
+   }
+  },
+  "d2c-5k": {
+   "failed": [
+    "batch_ratio",
+    "outlier_ratio",
+    "padding_ratio",
+    "zero_ratio"
+   ],
+   "healthy_under_declared_limits": false,
+   "key": "training-runs/tokens-rvq-clean-s1-d2c/checkpoints/step-00005000.pt",
+   "role": "DEFECTIVE: d2c step 5,000",
+   "sha256": "71fa007151aaec08c18e1161188f33e885e795a71cb1cbea5db564d3203e50cd",
+   "values": {
+    "batch_ratio": 1.7386,
+    "outlier_ratio": 26514384.583,
+    "padding_ratio": 59.4498,
+    "zero_ratio": 239247.958
+   },
+   "zero_parts": {
+    "body": {
+     "real": 180.565,
+     "zero": 21.687
+    },
+    "face": {
+     "real": 237.565,
+     "zero": 19.186
+    },
+    "left_hand": {
+     "real": 65.366,
+     "zero": 15638682.0
+    },
+    "right_hand": {
+     "real": 69.284,
+     "zero": 20.477
+    }
+   }
+  },
+  "d2c-8k": {
+   "failed": [
+    "batch_ratio",
+    "outlier_ratio",
+    "padding_ratio",
+    "zero_ratio"
+   ],
+   "healthy_under_declared_limits": false,
+   "key": "training-runs/tokens-rvq-clean-s1-d2c/checkpoints/step-00008000.pt",
+   "role": "DEFECTIVE: d2c step 8,000",
+   "sha256": "75da2dd273abad31aa0deca1a1f5dcc4650cc5a0399d8de7943bfe43866474a7",
+   "values": {
+    "batch_ratio": 1.7284,
+    "outlier_ratio": 8322.033,
+    "padding_ratio": 1.9128,
+    "zero_ratio": 9492630.642
+   },
+   "zero_parts": {
+    "body": {
+     "real": 177.2,
+     "zero": 15.522
+    },
+    "face": {
+     "real": 247.087,
+     "zero": 16.677
+    },
+    "left_hand": {
+     "real": 103.799,
+     "zero": 985325568.0
+    },
+    "right_hand": {
+     "real": 69.76,
+     "zero": 26.26
+    }
+   }
+  },
+  "d3": {
+   "failed": [],
+   "healthy_under_declared_limits": true,
+   "key": "training-runs/tokens-rvq-d0b-r3d-d3/checkpoints/step-00039000.pt",
+   "role": "accepted sibling (round 3d)",
+   "sha256": "3bc73664a4c4b8d5f7f60ee3d6ccffde8ca72cadf09188a59f8244f8d375aa99",
+   "values": {
+    "batch_ratio": 1.0047,
+    "outlier_ratio": 141.985,
+    "padding_ratio": 1.0052,
+    "zero_ratio": 41.244
+   },
+   "zero_parts": {
+    "body": {
+     "real": 254.456,
+     "zero": 42.556
+    },
+    "face": {
+     "real": 148.675,
+     "zero": 5306.816
+    },
+    "left_hand": {
+     "real": 68.68,
+     "zero": 2832.614
+    },
+    "right_hand": {
+     "real": 62.035,
+     "zero": 30.586
+    }
+   }
+  },
+  "d4": {
+   "failed": [],
+   "healthy_under_declared_limits": true,
+   "key": "training-runs/tokens-rvq-d0b-r3d-d4/checkpoints/step-00031000.pt",
+   "role": "accepted sibling (round 3d, --skip-grad-spikes 8)",
+   "sha256": "df721ff86b6766524bb04b11b1de3131ebb78f1ee33ce986ed164b598b429f14",
+   "values": {
+    "batch_ratio": 1.0043,
+    "outlier_ratio": 49.21,
+    "padding_ratio": 1.0047,
+    "zero_ratio": 542.881
+   },
+   "zero_parts": {
+    "body": {
+     "real": 255.472,
+     "zero": 119.218
+    },
+    "face": {
+     "real": 147.855,
+     "zero": 150.751
+    },
+    "left_hand": {
+     "real": 65.646,
+     "zero": 35637.988
+    },
+    "right_hand": {
+     "real": 60.839,
+     "zero": 12.683
+    }
+   }
+  },
+  "full-v1": {
+   "failed": [],
+   "healthy_under_declared_limits": true,
+   "key": "training-runs/tokens-rvq-d0b-full-v1/checkpoints/step-00009000.pt",
+   "role": "earlier full-corpus tokenizer (4 stages)",
+   "sha256": "e9ff7cc1dfd6b5a63daa9610796fb04f3062c7a25060ee2c98bca895903ef8bc",
+   "values": {
+    "batch_ratio": 1.0029,
+    "outlier_ratio": 26.938,
+    "padding_ratio": 1.0034,
+    "zero_ratio": 0.573
+   },
+   "zero_parts": {
+    "body": {
+     "real": 197.15,
+     "zero": 6.588
+    },
+    "face": {
+     "real": 69.641,
+     "zero": 5.685
+    },
+    "left_hand": {
+     "real": 52.839,
+     "zero": 30.261
+    },
+    "right_hand": {
+     "real": 49.196,
+     "zero": 4.741
+    }
+   }
+  },
+  "s6": {
+   "failed": [],
+   "healthy_under_declared_limits": true,
+   "key": "training-runs/tokens-rvq-d0b-r3c-s6/checkpoints/step-00020000.pt",
+   "role": "round 3c sibling",
+   "sha256": "7b9396dfccd7edc37924189f904a0b7b5294d29bf7bdb9e81641e4d3f3f0c95e",
+   "values": {
+    "batch_ratio": 1.0033,
+    "outlier_ratio": 15.051,
+    "padding_ratio": 1.0036,
+    "zero_ratio": 0.34
+   },
+   "zero_parts": {
+    "body": {
+     "real": 222.466,
+     "zero": 10.258
+    },
+    "face": {
+     "real": 59.525,
+     "zero": 4.674
+    },
+    "left_hand": {
+     "real": 67.166,
+     "zero": 22.624
+    },
+    "right_hand": {
+     "real": 62.538,
+     "zero": 21.29
+    }
+   }
+  },
+  "s8": {
+   "failed": [],
+   "healthy_under_declared_limits": true,
+   "key": "training-runs/tokens-rvq-d0b-r3c-s8/checkpoints/step-00034000.pt",
+   "role": "accepted (d2 stage A)",
+   "sha256": "36f2c84ec96d958d2d1adb3feb15413fca1ed07bac3cf3e3e5b9db2b6b0606e1",
+   "values": {
+    "batch_ratio": 1.0039,
+    "outlier_ratio": 33.907,
+    "padding_ratio": 1.0046,
+    "zero_ratio": 7.016
+   },
+   "zero_parts": {
+    "body": {
+     "real": 245.249,
+     "zero": 19.306
+    },
+    "face": {
+     "real": 71.754,
+     "zero": 4.768
+    },
+    "left_hand": {
+     "real": 85.105,
+     "zero": 597.065
+    },
+    "right_hand": {
+     "real": 83.07,
+     "zero": 373.264
+    }
+   }
+  },
+  "s8c": {
+   "failed": [],
+   "healthy_under_declared_limits": true,
+   "key": "training-runs/tokens-rvq-clean-s1-s8c/checkpoints/step-00022000.pt",
+   "role": "clean stage A (stage 1b init)",
+   "sha256": "86bb44d3c692e0d998121294eeb8c5a322fa86e1f7d95ae3ad20f351d329b091",
+   "values": {
+    "batch_ratio": 1.0047,
+    "outlier_ratio": 37.811,
+    "padding_ratio": 1.0053,
+    "zero_ratio": 1.025
+   },
+   "zero_parts": {
+    "body": {
+     "real": 190.261,
+     "zero": 13.753
+    },
+    "face": {
+     "real": 62.691,
+     "zero": 19.068
+    },
+    "left_hand": {
+     "real": 68.119,
+     "zero": 69.841
+    },
+    "right_hand": {
+     "real": 68.693,
+     "zero": 62.972
+    }
+   }
+  },
+  "s8c-6k": {
+   "failed": [],
+   "healthy_under_declared_limits": true,
+   "key": "training-runs/tokens-rvq-clean-s1-s8c/checkpoints/step-00006000.pt",
+   "role": "clean stage A, early",
+   "sha256": "628a7bfd09add34a71e82a62cf5b51191c66b14550d3968a2de5197bacd54212",
+   "values": {
+    "batch_ratio": 1.0027,
+    "outlier_ratio": 24.256,
+    "padding_ratio": 1.003,
+    "zero_ratio": 0.071
+   },
+   "zero_parts": {
+    "body": {
+     "real": 202.518,
+     "zero": 5.776
+    },
+    "face": {
+     "real": 58.739,
+     "zero": 4.181
+    },
+    "left_hand": {
+     "real": 45.334,
+     "zero": 1.897
+    },
+    "right_hand": {
+     "real": 42.774,
+     "zero": 1.902
+    }
+   }
+  },
+  "s8v8": {
+   "failed": [],
+   "healthy_under_declared_limits": true,
+   "key": "training-runs/tokens-rvq-d0b-r3c-s8v8/checkpoints/step-00000500.pt",
+   "role": "round 3c sibling",
+   "sha256": "129b34fe5f0be7544c6d0da3c21147fda48f3cef8ffd11240d043eabfa30a2b5",
+   "values": {
+    "batch_ratio": 1.0044,
+    "outlier_ratio": 56.698,
+    "padding_ratio": 1.0047,
+    "zero_ratio": 0.444
+   },
+   "zero_parts": {
+    "body": {
+     "real": 250.66,
+     "zero": 10.624
+    },
+    "face": {
+     "real": 134.456,
+     "zero": 25.85
+    },
+    "left_hand": {
+     "real": 81.543,
+     "zero": 36.174
+    },
+    "right_hand": {
+     "real": 71.258,
+     "zero": 2.273
+    }
+   }
+  },
+  "s8v9": {
+   "failed": [],
+   "healthy_under_declared_limits": true,
+   "key": "training-runs/tokens-rvq-d0b-r3c-s8v9/checkpoints/step-00003000.pt",
+   "role": "round 3c sibling",
+   "sha256": "2f1e666972aa03a9caee36dd7372da38963fcdd6ce0990d66faf8745c9fbb6e5",
+   "values": {
+    "batch_ratio": 1.0046,
+    "outlier_ratio": 164.874,
+    "padding_ratio": 1.0049,
+    "zero_ratio": 1.303
+   },
+   "zero_parts": {
+    "body": {
+     "real": 269.235,
+     "zero": 12.005
+    },
+    "face": {
+     "real": 138.249,
+     "zero": 34.973
+    },
+    "left_hand": {
+     "real": 91.029,
+     "zero": 118.611
+    },
+    "right_hand": {
+     "real": 82.07,
+     "zero": 2.606
+    }
+   }
+  },
+  "w14b-tok": {
+   "failed": [],
+   "healthy_under_declared_limits": true,
+   "key": "training-runs/tokens-rvq-d0b-prior-r14b-w14b/checkpoints/step-00030000.pt",
+   "role": "RC0: the tokenizer state embedded in the pinned W14b prior",
+   "sha256": "0a689471fc6ea90277ba29fd96650119e404da6ccc63907978b9e3edaa71e563",
+   "values": {
+    "batch_ratio": 1.003,
+    "outlier_ratio": 23.6,
+    "padding_ratio": 1.0034,
+    "zero_ratio": 5.037
+   },
+   "zero_parts": {
+    "body": {
+     "real": 212.799,
+     "zero": 39.139
+    },
+    "face": {
+     "real": 166.112,
+     "zero": 8.019
+    },
+    "left_hand": {
+     "real": 69.191,
+     "zero": 348.533
+    },
+    "right_hand": {
+     "real": 63.868,
+     "zero": 95.862
+    }
+   }
+  }
+ },
+ "clips": {
+  "by_corpus_partition": {
+   "asllrp-dai2-plan-v2/train": 16,
+   "asllvd-text-v1/train": 16,
+   "how2sign-two-view-text-v1/train": 16,
+   "how2sign-two-view-text-v1/val": 32,
+   "rit-text-r6/train": 16
+  },
+  "count": 96,
+  "signs_sha256": "0098b97923a2308f2a590ba3934b4aab8f61733e9ab57cf7e3cba40c8ae785ab"
+ },
+ "kind": "clean-tok-s1b-health-calibration",
+ "limits": {
+  "batch_ratio": 1.1,
+  "outlier_ratio": 1500.0,
+  "padding_ratio": 1.1,
+  "zero_ratio": 4000.0
+ },
+ "measured": "2027-01-01 16:37-17:09 UTC, Mac CPU, 1 thread per process, float32 (errors summed in float64 in this run; the declared code sums as channel_errors does, a difference below 1e-6 relative)"
+}
