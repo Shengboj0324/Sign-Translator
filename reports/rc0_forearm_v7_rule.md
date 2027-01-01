@@ -1,8 +1,8 @@
 # RC0 candidate v7 (RC0 v6 + forearm-roll-v1): paired no-harm read on render-transfer letters
 
-Status: NOT YET DECLARED (independent review pending)
+Declared 2027-01-01 23:54 UTC (after an independent adversarial review and a re-review, both GO WITH FIXES; every must-fix applied; no reader has read any population clip)
 
-Code digest: `11e84c39afeccda2195ab372806315b22ff172ae7c3d3faaf92eeba5a39d454e`
+Code digest: `a977cda5067af009061c96945e397068e5ae8e4904a5bd7c4309f56837bda05d`
 
 Allocation SHA-256: `d1f2d9c31d4e0bfca7948353e7f6c826239b3f2bac959575928eb500baf9ea74`
 
@@ -99,7 +99,10 @@ digest `5ea19db3…` stay as they are; v7 is a new candidate with its own digest
    window is cut from each arm's extraction; frozen L1 v3 (`l1v3-a` epoch 106, SHA `6ff25828…`) reads the source and both
    arms (decides); frozen L1 v2 (`l1v2-a` epoch 116, SHA `516d83b3…`) reads each arm's whole render (full-clip CER, V2).
 7. Applies §3 in code and writes `result.json` and `verdict.json` once to R2 `training-runs/rc0-forearm-v7-read/`. Read once,
-   never re-run. A failed or invalid read is reported as such.
+   never re-run. A failed or invalid read is reported as such. The run uses the declaring commit's tree exactly (a separate
+   checkout of that commit; nothing merged before it), since the code digest covers every tracked Python file. If the run
+   stops between writing `result.json` and `verdict.json`, the verdict is written by hand from the stored result and the
+   gap reported.
 
 ## 3. Decision
 
@@ -192,7 +195,7 @@ not exercise V2).
 - **Where this rule comes from.** It follows the earlier, undeclared text `reports/rc0_forearm_roll_rule_draft.md` (the
   forearm-twist investigator's) and the adopted hand-transfer rule (`reports/hand_transfer_declared_test_draft.md`, declared
   2026-12-28: per-person Student t, Holm per-letter harm at −0.05). N1's margin (−0.02), N2 and the invariants are that text's.
-  Changes, all made before any byte of the population was read:
+  Changes, all made before any reader read any population clip (the landmark-presence draw is disclosed below):
   - **V2 reads whole clips.** The earlier text's V2 used frozen v2 on isolated letter crops. Frozen v2 cannot read isolated
     letters (about 2–4% accuracy on development crops; 73 of 508 development crops read differently between two renders
     of the same skeleton), so that V2 could not fail for a real reason. V2 here is frozen v2's full-clip CER, the second

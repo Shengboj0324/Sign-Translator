@@ -118,10 +118,10 @@ def sha(b: bytes) -> str:
 
 
 def code_files(root: Path = ROOT, files=CODE_FILES) -> list[str]:
-    """``files`` plus every Python file under scripts/ and signtranslator/ (so every transitive import is covered)."""
-    root = Path(root)
-    py = {str(q.relative_to(root)) for d in ("scripts", "signtranslator") for q in (root / d).rglob("*.py")
-          if "__pycache__" not in q.parts}
+    """``files`` plus every git-tracked Python file under scripts/ and signtranslator/ (so every transitive import is covered;
+    untracked copies, e.g. iCloud duplicates, are not), listed from this checkout."""
+    out = subprocess.run(["git", "ls-files", "scripts", "signtranslator"], cwd=ROOT, capture_output=True, text=True, check=True)
+    py = {f for f in out.stdout.splitlines() if f.endswith(".py")}
     return sorted(set(files) | py)
 
 
@@ -997,7 +997,7 @@ def cmd_run(args) -> int:
             cache[item["name"]] = (*c[:5], texts[item["name"]])
         return cache[item["name"]]
     work = Path(args.work_dir)
-    res = render_and_check(items, load, work, args.blender, d["aa_clips"],
+    res = render_and_check(items, load, work, BLENDER, d["aa_clips"],
                            progress=lambda k, n, s: log(f"clips {k}/{n} ({s / 60:.1f} min)"))
     ck = res["checks"]
     void = []
@@ -1072,13 +1072,12 @@ def main(argv=None) -> int:
     c.add_argument("--out", required=True)
     c.add_argument("--sims", type=int, default=2000)
     c.set_defaults(func=cmd_simulate)
-    c = sub.add_parser("run")
+    c = sub.add_parser("run")                        # renders with BLENDER only: the binary whose version is checked
     c.add_argument("--declared-sha", required=True)
     c.add_argument("--work-dir", required=True)
     c.add_argument("--resume", action="store_true",
                    help="continue an interrupted read (only while no result is stored; every render is redone; recorded)")
     c.add_argument("--resume-reason", default="")
-    c.add_argument("--blender", default=BLENDER)
     c.set_defaults(func=cmd_run)
     args = p.parse_args(argv)
     try:
