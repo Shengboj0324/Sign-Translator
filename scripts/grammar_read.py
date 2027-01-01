@@ -1,31 +1,36 @@
-"""The grammar read (``reports/grammar_read_rule.md``): two opt-in levers judged once on ASLLRP's test partition (Ben), Mac only.
+"""The grammar read (``reports/grammar_read_rule.md``): the negation headshake N1 judged once on ASLLRP's test partition (Ben), and
+the development tools of WF3, withdrawn before declaration.
 
-- **WF3** (``signtranslator/planning/wh_final.py``): wh-final for *where*, *when*, *why*.
-- **N1** (``signtranslator/grammar/negation_nmm.py``): the negation headshake alone.
+- **N1** (``signtranslator/grammar/negation_nmm.py``): the negation headshake alone. The declared read's lever.
+- **WF3** (``signtranslator/planning/wh_final.py``): wh-final for *where*, *when*, *why*. Its benefit and no-harm figures on ASLLRP
+  train and val (``dev``, ``dev-no-harm``) are kept; it failed its no-harm wrist guard there, so the declared read computes nothing of it.
 
-No instrument (back-translator, recogniser, grader) reads anything here. Automatic readers cannot judge either lever: instrument v1
-reads 48 arm and hand points and no face or head, so it cannot see N1; it rewards English order (shuffling the composition's words
-removes 39-51% of its lead over blank), so it cannot judge WF3; and the DailyMoth fresh sets hold no question at all (dev: 0 of 927
-captions end in "?"). What the read measures instead:
+No instrument is trained, reranked or selected on here. Automatic readers cannot judge either lever: instrument v1 reads 48 arm and
+hand points and no face or head, so it cannot see N1; it rewards English order (shuffling the composition's words removes 39-51% of its
+lead over blank), so it cannot judge WF3; and the DailyMoth fresh sets hold no question at all (dev: 0 of 927 captions end in "?").
 
-- **WF3, benefit:** the oracle-lexical order test (``asl_order_stats.planner_check``'s method): the signer's own aligned signs put in
-  English order, reordered by WF3, Kendall tau against the signed order. For wh-questions the English order is fixed by English
-  grammar (the wh-word opens the question), so the translation-direction confound of the other reorderings does not apply.
-- **WF3, no harm:** the wrist speed and recogniser v2's spotting of the reordered composition against RC0 v6's, on the partition's
-  English wh-questions that WF3 changes under RC0 v6's own word plan, composed from the generator's stored word caches (the left-margin
-  freeze read's dm70 dev draws 221-228).
-- **N1, trigger agreement (sentence level):** the English trigger against the signer's annotated negative marker (coverage) and
-  against any signed negation (support: a headshake drawn only where the signer negated, manually or on the face).
-- **N1, no harm:** on RC0 v6's composed dm70 dev captions (draws 221-228, every marked caption): every channel but the face and the
-  head rotation unchanged, instrument v1's input arrays and the wrist readings identical, recogniser v2's spotting difference; a
-  marker only where the English holds a negation word.
+The declared read (N1):
+
+- **Trigger agreement (sentence level), ASLLRP test:** the English trigger against the signer's annotated negative marker (coverage)
+  and against any signed negation (support: a headshake drawn only where the signer negated, manually or on the face).
+- **No harm, dm70 dev:** on RC0 v6's composed captions (draws 221-228, every marked caption): every channel but the face and the head
+  rotation unchanged, instrument v1's input arrays and the wrist readings identical, recogniser v2's spotting difference; a marker
+  only where the English holds a negation word.
+
+WF3's development tools (not part of the declared read; train and val only):
+
+- **Benefit:** the oracle-lexical order test (``asl_order_stats.planner_check``'s method): the signer's own aligned signs put in
+  English order, reordered by WF3, Kendall tau against the signed order.
+- **No harm:** the wrist speed and recogniser v2's spotting of the reordered composition against RC0 v6's, on English wh-questions
+  that WF3 changes under RC0 v6's own word plan, composed from the left-margin freeze read's stored dm70 dev caches (draws 221-228).
 
 Subcommands:
     python scripts/grammar_read.py dev --pairs-file P --utterances-file U --output-file OUT          (train/val only; the bars' basis)
     python scripts/grammar_read.py power --dev-file DEV --output-file OUT                            (simulation)
-    python scripts/grammar_read.py dev-no-harm --partition train|val --pairs-file P --utterances-file U --output-file OUT
+    python scripts/grammar_read.py dev-no-harm --partition train|val --pairs-file P --utterances-file U --output-file OUT   (WF3, dev only)
     python scripts/grammar_read.py dev-n1 --output-file OUT                                          (dm70 dev, the n1 phase's figures)
-    python scripts/grammar_read.py verdict --phase corpus|wf3|n1|decide --declared SHA [--pairs-file P --utterances-file U] --work-dir W
+    python scripts/grammar_read.py verdict --phase corpus|n1|decide --declared SHA [--pairs-file P --utterances-file U] --work-dir W
+        [--part-sha256 corpus=SHA,n1=SHA]   (decide)
 
 **Data.** ASLLRP (DAI 2) files are read locally and never committed or uploaded (ASLLRP Data Terms of Use, research only). Outputs
 hold aggregates only: no English sentence, gloss sequence or utterance id. **The test partition is opened only by ``verdict``,
@@ -243,7 +248,7 @@ def n1_rows(items) -> list[dict]:
     for it in items:
         text = it["rec"]["english"]
         trig = any(s.marker == "negation" for s in NL.english_scopes(text))
-        gold = any(m["tier"] == "negative" for m in it["markers"])
+        gold = any(m.get("tier") == "negative" for m in it["rec"]["markers"])     # the raw tiers: a marker without a token span counts
         manual = any(c == "negation" for c in it["classes"])
         out.append(dict(triggered=trig, negative_marker=gold, manual_negation=manual))
     return out
@@ -574,7 +579,7 @@ def n1_guard(nd: dict, *, boot: int = BOOT) -> dict:
     """The rule's section 6 (no harm): no construction, identity or reproduction problem; recogniser v2's spotting difference
     (N1 − v6) at least SPOT_FLOOR on the whole dev set (unmarked captions are exactly 0) and at least N1_SPOT_CHANGED_FLOOR on the
     marked captions."""
-    d = nd["spot_changed"]
+    d = nd["spot_changed"]           # no marked caption: both spotting differences are 0 and pass (nothing was drawn)
     whole = sum(d) / nd["captions"]
     changed = statistics.fmean(d) if d else 0.
     out = dict(problem_count=nd["problem_count"], marked=len(d), spot_whole=round(whole, 5), spot_changed=round(changed, 5),
@@ -715,7 +720,8 @@ def run_dev_no_harm(args) -> int:
 def run_dev_n1(args) -> int:
     """N1's dm70 dev figures (the n1 phase's computation; dm70 dev is development data, so it may run before declaration)."""
     nd = n1_dm70(open_store(args.store))
-    write_once(args.output_file, dict(kind="grammar-read-dev-n1", dm70=nd, guard=n1_guard(nd), code_digest=code_digest()))
+    write_once(args.output_file, dict(kind="grammar-read-dev-n1", dm70=nd, guard=n1_guard(nd), code_digest=code_digest(),
+                                      environment=environment()))
     return 0
 
 
@@ -733,7 +739,7 @@ def started_key(phase: str, stamp: str) -> str:
 
 
 def check_parts(parts: dict, declared: str, digest: str) -> None:
-    """Every part of ``corpus``, ``wf3`` and ``n1`` is present and names this rule, this code and its own phase."""
+    """Every part of ``corpus`` and ``n1`` is present and names this rule, this code and its own phase."""
     for ph in PHASES[:-1]:
         p = parts.get(ph)
         if p is None:
@@ -742,39 +748,55 @@ def check_parts(parts: dict, declared: str, digest: str) -> None:
             raise SystemExit(f"part {ph}: another rule, code or phase")
 
 
-def run_verdict(args) -> int:
-    """The declared read, one phase at a time (rule section 7). Each phase refuses if its part is already stored; it writes a started
-    marker, then its part, write-once to R2 and to the work directory; ``decide`` reads the stored parts, checks each equals its local
-    copy byte for byte and names this rule, code and phase, and writes the verdict."""
+def environment() -> dict:
+    from signtranslator.eval import provenance
+    return provenance.environment()
+
+
+def run_verdict(args, *, store=None) -> int:
+    """The declared read, one phase at a time (rule section 7). Each phase refuses unless the rule is declared and names this code,
+    refuses if its part (or the verdict) is already stored or its local file exists, writes a started marker, then its part (with the
+    machine's environment) write-once to R2 and to the work directory, and prints the part's SHA-256. ``decide`` reads the stored parts,
+    checks each against the SHA-256 its phase printed (``--part-sha256 corpus=...,n1=...``: the n1 part is made on a pod, its hash is in
+    the pod's log), checks that each names this rule, code and phase, and writes the verdict."""
     import time
     declared = check_declared(args.declared)
+    if args.store != "r2" and store is None:
+        raise SystemExit("the verdict reads and writes R2 only (write-once there is what makes each phase run once)")
     work = Path(args.work_dir)
     work.mkdir(parents=True, exist_ok=True)
+    path = work / f"{args.phase}.json"
+    if path.exists():
+        raise SystemExit(f"{path} exists: each phase runs once")
     stamp = dict(rule_sha256=declared, declared=declared_time(), code_digest=code_digest())
-    store = open_store(args.store)
+    store = open_store(args.store) if store is None else store
     key = VERDICT_KEY if args.phase == "decide" else part_key(args.phase)
     if store.stored(key) is not None:
         raise SystemExit(f"{key} is stored already: each phase runs once")
-    store.put(started_key(args.phase, time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())),
+    expected = {}
+    if args.phase == "decide":
+        expected = dict(x.split("=", 1) for x in (args.part_sha256 or "").split(",") if x)
+        if sorted(expected) != sorted(PHASES[:-1]):
+            raise SystemExit(f"decide needs --part-sha256 with {list(PHASES[:-1])}")
+    store.put(started_key(args.phase, time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + f"-{time.time_ns() % 10 ** 9:09d}"),
               json.dumps(dict(stamp, phase=args.phase)).encode())
     if args.phase == "corpus":
         pairs, utterances = load_inputs(args.pairs_file, args.utterances_file)
         items = corpus_items(pairs, utterances, ("test",))
-        part = dict(stamp, phase="corpus", n1=n1_summary(n1_rows(items)))
+        part = dict(stamp, phase="corpus", environment=environment(), n1=n1_summary(n1_rows(items)))
     elif args.phase == "n1":
-        part = dict(stamp, phase="n1", dm70=n1_dm70(store))
+        part = dict(stamp, phase="n1", environment=environment(), dm70=n1_dm70(store))
     else:
         parts = {}
         for ph in PHASES[:-1]:
             raw = store.stored(part_key(ph))
-            if raw is None or raw != (work / f"{ph}.json").read_bytes():
-                raise SystemExit(f"part {ph}: not stored, or the stored part is not the local one")
+            if raw is None or hashlib.sha256(raw).hexdigest() != expected[ph]:
+                raise SystemExit(f"part {ph}: not stored, or not the part its phase printed")
             parts[ph] = json.loads(raw)
         check_parts(parts, declared, stamp["code_digest"])
         part = decide(parts, stamp)
     data = (json.dumps(part, indent=1, sort_keys=True) + "\n").encode()
     store.put(key, data)
-    path = work / f"{args.phase}.json"
     with open(path, "xb") as f:
         f.write(data)
     print(key, hashlib.sha256(data).hexdigest(), flush=True)
@@ -900,6 +922,7 @@ def build_parser() -> argparse.ArgumentParser:
     v.add_argument("--utterances-file")
     v.add_argument("--work-dir", required=True)
     v.add_argument("--store", default="r2")
+    v.add_argument("--part-sha256", help="decide: corpus=<sha>,n1=<sha> as each phase printed")
     n1 = sub.add_parser("dev-n1")
     n1.add_argument("--output-file", required=True)
     n1.add_argument("--store", default="r2")

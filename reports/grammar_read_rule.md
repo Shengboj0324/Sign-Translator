@@ -1,8 +1,9 @@
 # Grammar read: the negation headshake (N1), rule
 
 **NOT YET DECLARED.** The declaration will replace this paragraph with a dated declaration line and the code digest, after the
-independent reviews and their fixes. The read then runs on the Mac from the declaring commit, with this file's SHA-256 as
-`--declared`, and reads ASLLRP's test partition once.
+independent reviews and their fixes. The read then runs from the declaring commit, with this file's SHA-256 as `--declared`, and reads
+ASLLRP's test partition once: the `corpus` and `decide` phases on the Mac, the `n1` phase on a CPU pod from a bundle frozen at the
+declaring commit (the Mac's disk guard pauses long local jobs).
 
 This is an evaluation only; nothing trains. No instrument (back-translator, recogniser, grader) is used for a training loss, reranking
 or best-of-N.
@@ -73,8 +74,9 @@ Is N1 adopted into a candidate stacked on RC0 v6? It is adopted if both hold:
 
 - Both are pinned in code (`PAIRS_SHA256`, `UTTERANCES_SHA256`).
 - The split is round 15's: val is Jonathan, test is Ben, train is the others.
-- **Test partition: 339 pairs, one signer (Ben).** `verdict --phase corpus` opens it, once, after `check_declared`, and reads only
-  three things: each utterance's English, its annotated marker tiers, and its signs' glosses (for the negation class).
+- **Test partition: 339 pairs, one signer (Ben).** `verdict --phase corpus` opens it, once, after `check_declared`. It builds the
+  corpus records and runs `asl_order_stats.analyse` (which also aligns signs to English; nothing of the alignment is stored or used),
+  and uses three things: each utterance's English, its raw annotated marker tiers, and its signs' glosses (for the negation class).
   - No order statistic is computed: nothing of WF3 runs on the test partition.
 - **No order, alignment or marker statistic of this project has been computed on the test partition before.**
   `asllrp_gloss_corpus.build_corpus` and `asl_order_stats.py` refuse it.
@@ -151,10 +153,13 @@ on RC0 v6 compositions of ASLLRP English wh-questions, dm70 dev draws 221–228:
 | Left | +0.074 [0.012, 0.139] | +0.050 [0.001, 0.098] |
 
 - v6's level on these questions (1.85–2.02) is above the real-signer span. There the guard allows a rise of at most delta (0.017).
-- Keeping each sign's own v6 core frames does not remove the rise: val, 4 draws, pooled +0.046, left +0.079.
-- Any reorder raises it: reversing the words gives pooled +0.034.
+- Exploratory (val, 4 draws, not controls of a declared design): keeping each sign's own v6 core frames gives pooled +0.046
+  [−0.003, 0.102], left +0.079 [0.010, 0.150]; reversing the words gives pooled +0.034 [−0.017, 0.090]. Both pooled intervals include
+  0; reversal also moves the wh-sign last (for two-sign questions it is WF3 itself); and the stand-in render path was not checked to
+  reproduce v6 itself. **That the rise comes from the joins rather than the timing is a hypothesis, not a finding.**
+- At about 24 questions this guard passes only about 2–3% of the time even at a true zero effect (the review's simulation on val's
+  centred differences): any future wh-final lever needs a no-harm design sized before any data is seen.
 
-The cause is the joins between signs, not the timing. A wh-final order needs a join-aware composition before it can pass this guard.
 Changing the guard after seeing this would loosen a project-wide rule on data, so it was not done. **WF3 is reported as failed at
 development and closed under this rule.** The ASLLRP test partition stays unread for order.
 
@@ -172,33 +177,41 @@ development and closed under this rule.** The ASLLRP test partition stays unread
    - spotting on the marked captions **≥ −0.05**, the v7 rule's tolerance on a changed subset (N1 changes only those).
 
    The second condition implies about −0.003 over the whole set, so the first never binds. It is kept because it is the project's
-   standing guard.
+   standing guard. With no marked caption both differences are 0 and pass (nothing is drawn).
 
 **Adopted** if 1 and 2 hold. **Not adopted** otherwise. A failed read is reported as failed; unresolved is reported as unresolved.
 
 ## 7. Procedure, outputs and keys
 
 ```
+# Mac (the ASLLRP files are local and never leave it)
 python scripts/grammar_read.py verdict --phase corpus --declared <sha> --pairs-file P --utterances-file U --work-dir W
-python scripts/grammar_read.py verdict --phase n1     --declared <sha> --work-dir W
-python scripts/grammar_read.py verdict --phase decide --declared <sha> --work-dir W
+# CPU pod, bundle frozen at the declaring commit (make_bundle_at.sh <commit>; launched with BUNDLE=, never POD=)
+python scripts/grammar_read.py verdict --phase n1     --declared <sha> --work-dir /tmp/gr
+# Mac: each part's SHA-256 as its phase printed it (the n1 phase's line is in the pod's job log in R2)
+python scripts/grammar_read.py verdict --phase decide --declared <sha> --work-dir W --part-sha256 corpus=<sha>,n1=<sha>
 ```
 
 **Every phase:**
 1. Refuses unless the rule's SHA-256 is `--declared`, its first 4,000 bytes hold no "draft" and no "not yet declared", it carries its
    declaration line, and the code digest it names equals the running code's (`check_declared`).
-2. Refuses if its own part (or the verdict) is already stored in R2.
-3. Writes a started marker. Then it writes its part, write-once, to R2 under
-   `acquisition/2026-10-17-v1/youtube-asl-v1/round20/grammar-read/parts/` and to the work directory.
+2. Refuses if its own part (or the verdict) is already stored in R2, or its file already exists in the work directory. The verdict
+   reads and writes R2 only.
+3. Writes a started marker. Then it writes its part, with the machine's environment (python, torch, transformers, tokenizers, GPU),
+   write-once, to R2 under `acquisition/2026-10-17-v1/youtube-asl-v1/round20/grammar-read/parts/` and to the work directory, and
+   prints the part's SHA-256.
 
 **`decide`:**
-- Reads the stored parts, checks each equals its local copy byte for byte and names this rule, code and phase.
-- Writes `…/grammar-read/verdict.json`. A copy goes to `reports/grammar_read_verdict.json` (aggregates only: no sentence, gloss or id).
+- Reads the stored parts, checks each one's SHA-256 against the hash its phase printed (`--part-sha256`) and that each names this
+  rule, code and phase.
+- Writes `…/grammar-read/verdict.json`. It is copied by hand to `reports/grammar_read_verdict.json` (aggregates only: no sentence,
+  gloss or id).
 
 A phase that fails before writing its part is re-run from the same commit. Its started markers show every attempt. A stored part is
 never replaced.
 
-**Cost:** Mac only, about 15 CPU-minutes; no pod.
+**Cost:** the corpus and decide phases take seconds on the Mac. The n1 phase is about 15 CPU-minutes on one CPU pod (about $0.2).
+No GPU is used.
 
 **If N1 is adopted:**
 - It joins a candidate configuration stacked on RC0 v6, not on the unaudited v7 bank, on this branch.
@@ -219,8 +232,8 @@ never replaced.
 
   | Negation rates | At train's accuracy | At val's | At 0.85 | At 0.80 | At the floor (0.70) |
   |---|---|---|---|---|---|
-  | Train's | 1.00 | 0.98 | 0.87 | 0.32 | 0.00 |
-  | Val's (lower) | 0.94 | 0.70 | 0.37 | 0.10 | 0.00 |
+  | Train's | 1.00 | 0.98 | 0.86 | 0.33 | 0.00 |
+  | Val's (lower) | 0.94 | 0.71 | 0.40 | 0.10 | 0.00 |
 
 - **The no-harm figures on dm70 dev** (`reports/grammar_read_dev_n1.json`, this code, all 8 draws): see
   `reports/grammar_negation_timing.md` section 5. dm70 dev is development data, so these figures are known before declaration. The
@@ -237,5 +250,5 @@ never replaced.
   the measure is conservative there.
 - **Agreement is not perception.** The headshake's shape is not negation-specific in How2Sign: controls shake at 10.9° and 1.14 Hz
   (`reports/nmm_layer.md`).
-- **No instrument can show the benefit** (section 1). Adoption means corpus-supported placement and no measured harm, not "better
+- **No instrument can show the benefit** (section 1). Adoption means sentence-level trigger agreement with one native signer and no measured harm, not "better
   understood".

@@ -21,7 +21,7 @@ sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "scripts" / "wrist_comp")]
 import grammar_read as GR  # noqa: E402
 
 VOCAB = {w: .5 for w in ("where", "when", "why", "who", "what", "how", "how many", "live", "teacher", "leave", "store", "open",
-                         "brother", "bathroom", "go", "school", "after", "know", "library", "sit", "down", "not", "like",
+                         "brother", "bathroom", "eat", "has", "go", "school", "after", "know", "library", "sit", "down", "not", "like",
                          "coffee", "tea", "love", "never", "eat", "meat", "he", "it", "is")}
 
 
@@ -39,11 +39,11 @@ def wf3(text):
 # ---- WF3 ------------------------------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("text, want", [
-    ("Where do you live?", ["live", "where"]),
+    ("Where do you eat?", ["eat", "where"]),
     ("When does the store open?", ["store", "open", "when"]),
     ("Why did you leave?", ["leave", "why"]),
     ("Where did he go after school?", ["he", "go", "after", "school", "where"]),
-    ("So where do you live?", ["live", "where"]),
+    ("So where do you eat?", ["eat", "where"]),
 ])
 def test_wf3_moves_where_when_why_to_the_question_end(text, want):
     words, rec = wf3(text)
@@ -66,9 +66,9 @@ def test_wf3_reads_a_contracted_wh_word():
 
 @pytest.mark.parametrize("text", [
     "Who is your teacher?",                 # who: contested, left in English order
-    "How many brothers do you have?",       # how: left
+    "How many brothers has he?",             # how: left
     "What do you like?",                    # what: left
-    "Do you know where the library is?",    # a yes/no question: no wh scope
+    "Do you know where the store is?",      # a yes/no question: no wh scope
     "I know where he lives.",               # a statement
     "Why don't you sit down?",              # a suggestion: no marker at all
     "You live where?",                      # already last
@@ -84,17 +84,17 @@ def test_wf3_leaves_everything_else_in_english_order(text):
 
 
 def test_wf3_never_crosses_sentences_and_judges_each_question_alone():
-    text = "Who is your teacher? Where do you live? I like tea."
+    text = "Who is your teacher? Where do you eat? I like tea."
     words, rec = wf3(text)
-    assert words == ["who", "teacher", "live", "where", "like", "tea"]
+    assert words == ["who", "teacher", "eat", "where", "like", "tea"]
     assert [s["wh"] for s in rec["sentences"]] == [["where"]] and len(rec["rejected"]) == 1
     assert rec["rejected"][0]["wh"] == ["who"]
 
 
 def test_wf3_is_rule_3_of_the_planner_restricted_by_word():
     """Wherever WF3 moves, its order is the planner's wh_final order; where the planner moves who/how/what, WF3 does not."""
-    for text in ("Where do you live?", "Why did you leave?", "When does the store open?", "Who is your teacher?",
-                 "How many brothers do you have?"):
+    for text in ("Where do you eat?", "Why did you leave?", "When does the store open?", "Who is your teacher?",
+                 "How many brothers has he?"):
         rows, words = plan_of(text)
         units = AO.units_from_rows(rows, words)
         full = AO.plan(text, units, AO.Rules.only("wh_final"))
@@ -113,9 +113,9 @@ def test_wf3_rules_are_only_wh_final():
 
 
 def test_wf3_refuses_words_out_of_english_order():
-    rows, words = plan_of("Where do you live?")
+    rows, words = plan_of("Where do you eat?")
     with pytest.raises(ValueError):
-        WF.wf3_plan("Where do you live?", rows, list(reversed(words)))
+        WF.wf3_plan("Where do you eat?", rows, list(reversed(words)))
 
 
 # ---- N1 -------------------------------------------------------------------------------------------------------------------
@@ -140,7 +140,7 @@ def test_n1_draws_the_negation_marker_only():
     assert np.array_equal(out.channels["face"].values, full.channels["face"].values)
 
 
-@pytest.mark.parametrize("text", ["Where do you live?", "Is it open?", "I like tea.", "Don't you like tea?"])
+@pytest.mark.parametrize("text", ["Where do you eat?", "Is it open?", "I like tea.", "Don't you like tea?"])
 def test_n1_leaves_questions_and_unnegated_text_untouched(text):
     s, out, rec, *_ = n1_state(text)
     assert out is s and rec["markers"] == []
@@ -283,7 +283,7 @@ def test_check_declared_refuses_undeclared_drafts_and_other_code(tmp_path, monke
 
 
 def test_dev_reads_no_test_record(tmp_path):
-    pairs = [dict(id="a", source="s", utterance="u1", partition="train", english="Where do you live?", glosses=["WHERE"]),
+    pairs = [dict(id="a", source="s", utterance="u1", partition="train", english="Where do you eat?", glosses=["WHERE"]),
              dict(id="b", source="s", utterance="u2", partition="test", english="Where is it?", glosses=["WHERE"])]
     utts = [dict(source="s", utterance="u1", collection="asllrp-continuous", frames=[0, 30],
                  signs=[dict(gloss="WHERE", frames=[0, 10])]),
@@ -486,8 +486,178 @@ def test_n1_caption_problems_catch_each_check():
     bad = replace(out, channels=dict(out.channels, body=replace(body, values=vals)))
     probs = GR.n1_caption_problems(s, bad, stored, True, (.5, .25))
     assert probs[0].startswith("channels differ") and "instrument v1's input differs" in probs
+    assert "a wrist reading differs" in probs
 
 
 def test_english_negation_word_is_independent_of_the_trigger():
     assert GR.english_negation_word("I don't like it.") and GR.english_negation_word("Nobody came.")
     assert not GR.english_negation_word("I like it.") and not GR.english_negation_word("Is it nice?")
+
+
+# ---- run_verdict end to end on a fake store (review 2, B2) ----------------------------------------------------------------
+
+class FakeStore:
+    def __init__(self):
+        self.objects = {}
+
+    def stored(self, key):
+        assert key.startswith(GR.OUT_PREFIX + "/")
+        return self.objects.get(key)
+
+    def put(self, key, data):
+        assert key.startswith(GR.OUT_PREFIX + "/") and key not in self.objects
+        self.objects[key] = data
+
+
+def verdict_args(phase, work, **kw):
+    import types
+    return types.SimpleNamespace(phase=phase, declared="sha", work_dir=str(work), store="r2", pairs_file="p", utterances_file="u",
+                                 part_sha256=kw.get("part_sha256"))
+
+
+@pytest.fixture
+def verdict_env(monkeypatch, tmp_path):
+    calls = dict(partitions=[], declared=0)
+
+    def declared(sha):
+        calls["declared"] += 1
+        assert sha == "sha"
+        return sha
+    monkeypatch.setattr(GR, "check_declared", declared)
+    monkeypatch.setattr(GR, "declared_time", lambda: "2027-01-01 12:00")
+    monkeypatch.setattr(GR, "code_digest", lambda: "digest")
+    monkeypatch.setattr(GR, "environment", lambda: dict(python="x"))
+    monkeypatch.setattr(GR, "load_inputs", lambda p, u: ([], []))
+
+    def items(pairs, utts, names):
+        calls["partitions"].append(names)
+        return []
+    monkeypatch.setattr(GR, "corpus_items", items)
+    monkeypatch.setattr(GR, "n1_rows", lambda items: [dict(triggered=True, negative_marker=True, manual_negation=True)] * 30)
+    monkeypatch.setattr(GR, "n1_dm70", lambda store: dict(captions=927, problem_count=0, spot_changed=[0.] * 56))
+    return calls, FakeStore(), tmp_path
+
+
+def test_run_verdict_reads_test_once_and_decides_from_printed_hashes(verdict_env, capsys):
+    calls, store, work = verdict_env
+    assert GR.run_verdict(verdict_args("corpus", work), store=store) == 0
+    assert calls["partitions"] == [("test",)] and calls["declared"] == 1
+    corpus_sha = capsys.readouterr().out.split()[-1]
+    assert any(k.startswith(f"{GR.OUT_PREFIX}/started/corpus-") for k in store.objects)
+    fresh = FakeStore()
+    with pytest.raises(SystemExit):                                 # the local part exists: no second read, nothing put
+        GR.run_verdict(verdict_args("corpus", work), store=fresh)
+    assert fresh.objects == {} and calls["partitions"] == [("test",)]
+    (work / "corpus.json").unlink()
+    with pytest.raises(SystemExit):                                 # the stored part exists: no second read
+        GR.run_verdict(verdict_args("corpus", work), store=store)
+    assert calls["partitions"] == [("test",)]
+    GR.run_verdict(verdict_args("n1", work), store=store)
+    n1_sha = capsys.readouterr().out.split()[-1]
+    with pytest.raises(SystemExit):
+        GR.run_verdict(verdict_args("decide", work, part_sha256=f"corpus={corpus_sha}"), store=store)   # a hash missing
+    with pytest.raises(SystemExit):
+        GR.run_verdict(verdict_args("decide", work, part_sha256=f"corpus={corpus_sha},n1={'0' * 64}"), store=store)
+    GR.run_verdict(verdict_args("decide", work, part_sha256=f"corpus={corpus_sha},n1={n1_sha}"), store=store)
+    v = json.loads(store.objects[GR.VERDICT_KEY])
+    assert v["n1"]["adopted"] and not v["wf3"]["adopted"] and v["rule_sha256"] == "sha" and v["code_digest"] == "digest"
+    assert json.loads(store.objects[GR.part_key("corpus")])["environment"] == dict(python="x")
+
+
+def test_run_verdict_decide_checks_the_parts(verdict_env, monkeypatch, capsys):
+    calls, store, work = verdict_env
+    GR.run_verdict(verdict_args("corpus", work), store=store)
+    c = capsys.readouterr().out.split()[-1]
+    GR.run_verdict(verdict_args("n1", work), store=store)
+    n = capsys.readouterr().out.split()[-1]
+    monkeypatch.setattr(GR, "code_digest", lambda: "other")
+    with pytest.raises(SystemExit):
+        GR.run_verdict(verdict_args("decide", work, part_sha256=f"corpus={c},n1={n}"), store=store)
+
+
+def test_run_verdict_refuses_another_store_and_an_undeclared_rule(verdict_env, monkeypatch, tmp_path):
+    import types
+    args = types.SimpleNamespace(phase="corpus", declared="sha", work_dir=str(tmp_path / "w"), store="dir:/tmp/x", pairs_file="p",
+                                 utterances_file="u", part_sha256=None)
+    with pytest.raises(SystemExit):
+        GR.run_verdict(args)
+    monkeypatch.setattr(GR, "check_declared", lambda sha: (_ for _ in ()).throw(SystemExit("undeclared")))
+    calls, store, work = verdict_env
+    with pytest.raises(SystemExit):
+        GR.run_verdict(verdict_args("corpus", work), store=store)
+    assert calls["partitions"] == [] and not store.objects
+
+
+def test_declared_constants():
+    assert (GR.ALPHA, GR.N1_COVERAGE_FLOOR, GR.N1_SUPPORT_FLOOR, GR.N1_MIN_GOLD, GR.N1_MIN_TRIGGERED) == (.025, .70, .70, 20, 20)
+    assert (GR.SPOT_FLOOR, GR.N1_SPOT_CHANGED_FLOOR, GR.MOTION_DRAWS) == (-.02, -.05, tuple(range(221, 229)))
+    assert GR.PAIRS_SHA256.startswith("91c9f83f") and GR.UTTERANCES_SHA256.startswith("e703e6d1")
+
+
+def test_n1_guard_with_no_marked_caption_passes():
+    assert GR.n1_guard(dict(captions=927, problem_count=0, spot_changed=[]))["passed"]
+
+
+def test_n1_rows_read_the_raw_tiers_and_the_sign_classes():
+    its = [dict(rec=dict(english="I don't like it.", markers=[dict(tier="negative")]), markers=[], classes=["other"]),
+           dict(rec=dict(english="I like it.", markers=[dict(tier="topic/focus")]), markers=[], classes=["negation"]),
+           dict(rec=dict(english="Nobody came.", markers=[]), markers=[dict(tier="negative")], classes=["other"]),
+           dict(rec=dict(english="Where did you eat?", markers=[dict(tier="wh question")]), markers=[], classes=["wh"])]
+    rows = GR.n1_rows(its)
+    assert [(r["triggered"], r["negative_marker"], r["manual_negation"]) for r in rows] == [
+        (True, True, False), (False, False, True), (True, False, False), (False, False, False)]
+
+
+def test_coverage_and_support_are_not_interchangeable():
+    rows = ([dict(triggered=True, negative_marker=True, manual_negation=False)] * 5
+            + [dict(triggered=False, negative_marker=True, manual_negation=False)] * 5
+            + [dict(triggered=True, negative_marker=False, manual_negation=False)] * 1)
+    s = GR.n1_summary(rows)
+    assert (s["coverage"]["k"], s["coverage"]["n"], s["support"]["k"], s["support"]["n"]) == (5, 10, 5, 6)
+
+
+def test_english_negation_word_reads_nt_contractions():
+    assert GR.english_negation_word("They weren't here.") and GR.english_negation_word("It ain't so.")
+    assert GR.english_negation_word("You oughtn't go.")                 # an n't contraction outside the fixed list
+
+
+def test_pinned_refuses_other_bytes():
+    class S:
+        def get(self, k):
+            return b"abc"
+    assert GR.pinned(S(), "k", hashlib.sha256(b"abc").hexdigest()) == b"abc"
+    with pytest.raises(SystemExit):
+        GR.pinned(S(), "k", "0" * 64)
+
+
+def test_guarded_stored_reads_only_its_own_keys_from_the_raw_store():
+    class Inner:
+        def __init__(self, v):
+            self.v = v
+
+        def exists(self, k):
+            return True
+
+        def get(self, k):
+            return self.v
+    g = GR.Guarded.__new__(GR.Guarded)
+    g._s, g._w = Inner(b"cache"), Inner(b"raw")
+    assert g.stored(f"{GR.OUT_PREFIX}/parts/n1.json") == b"raw"
+    with pytest.raises(SystemExit):
+        g.stored(f"{GR.R20}/other.json")
+
+
+def test_manual_identity_compares_validity_too():
+    s, out, *_ = n1_state("I don't like coffee.")
+    from dataclasses import replace
+    body = s.channels["body"]
+    valid, conf, obs, vals = body.valid.copy(), body.confidence.copy(), body.observed.copy(), body.values.copy()
+    valid[0, 0], conf[0, 0], obs[0, 0] = False, 0., False
+    vals[0, 0] = 0.
+    bad = replace(out, channels=dict(out.channels, body=replace(body, valid=valid, confidence=conf, observed=obs, values=vals)))
+    assert "body.valid" in N1.manual_identity(s, bad)
+
+
+def test_wf3_never_accepts_a_non_moving_firing():
+    rows, words = plan_of("You live where?")
+    assert not WF.wf3_plan("You live where?", rows, words)[1]["sentences"]

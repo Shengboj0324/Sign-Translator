@@ -202,7 +202,8 @@ def test_the_pinned_rc0_v4_files_this_work_reads_are_untouched():
 def test_nothing_in_the_release_path_imports_the_planner():
     hits = []
     for p in list((ROOT / "signtranslator").rglob("*.py")) + list((ROOT / "scripts").glob("*.py")):
-        if p.name in ("asl_order.py", "asl_order_stats.py", "asl_order_demo.py", "asl_order_rater_power.py"):
+        if p.name in ("asl_order.py", "asl_order_stats.py", "asl_order_demo.py", "asl_order_rater_power.py",
+                      "wh_final.py", "grammar_read.py"):      # WF3 (opt-in, withdrawn) and its development read: not the release path
             continue
         if "asl_order" in p.read_text(errors="ignore"):
             hits.append(str(p.relative_to(ROOT)))

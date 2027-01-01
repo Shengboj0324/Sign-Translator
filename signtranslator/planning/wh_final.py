@@ -12,8 +12,9 @@ moves to the end of the question. Every other sentence keeps the English order. 
   word with another, or two kept words: "Why did you cry when he left?" would move the subordinate *when* too, since the planner's
   rule 3 moves every wh-word unit inside the question). A repeated same word is one word.
 
-The narrowing was chosen on ASLLRP train and val (the design doc's own mitigation, docs/research/grammar_redesign.md section 3A);
-the test partition (Ben) judges it once, by the declared read.
+The narrowing was chosen on ASLLRP train and val (the design doc's own mitigation, docs/research/grammar_redesign.md section 3A).
+WF3 failed its no-harm wrist guard on those partitions and was withdrawn before declaration (``reports/grammar_read_rule.md``
+section 5); the test partition was never read for it.
 
 **Input:** the English text and its plan units in English order (``asl_order.Unit``: entry and English token span, as
 ``asl_order.units_from_rows`` builds them from a selection). **Output** (``wf3_order``): the unit shown at each position

@@ -107,7 +107,35 @@ So the condition is met by construction. The open question is whether a timing c
 Rule `reports/grammar_read_rule.md`, code `scripts/grammar_read.py`. Dev figures are in `reports/grammar_read_dev.json`, power in
 `reports/grammar_read_power.json`, and dm70 dev no-harm figures in `reports/grammar_read_dev_n1.json`.
 
-(in progress)
+**Research basis.** Negation in ASL is carried by the manual sign and by a negative headshake over its scope:
+- the headshake can negate alone and aligns with constituents (Veinberg & Wilbur 1990, *Sign Language Studies* 68);
+- it starts before the manual sign and spreads over its scope (Neidle et al. 2000; Neidle et al. 2022, arXiv:2201.07899);
+- ASL and other sign languages differ in how manual NOT and the headshake combine (Pfau & Quer 2002).
+
+For avatars, Kacorri & Huenerfauth (2016, ACL P16-1196) generated five NMM types, negative included, and Deaf raters preferred the
+modelled face over a neutral one.
+
+The ASLLRP corpus (train and val) shows:
+- a negative marker in 26% of train utterances and 12% of val;
+- a manual negation sign inside 80% and 84% of those spans;
+- face-only negation in 13%.
+
+**Dev figures** (ASLLRP train / val; the bars are Wilson lower bounds ≥ 0.70):
+
+| | Train | Val |
+|---|---|---|
+| Coverage | 0.916 (lower bound 0.886) | 0.902 (0.790) |
+| Support | 0.956 (0.934) | 0.867 (0.758) |
+| Marker precision (report only) | 0.821 (0.784) | 0.767 (0.646) |
+
+**Power.** At train's negation rates: 1.00 at train's accuracy, 0.98 at val's. At val's lower rates: 0.94 and 0.71. At the floor:
+0.00.
+
+**Reviews.**
+- Review 1: 6 blocking findings (e98c90f), which led to WF3's withdrawal and N1-only phases.
+- Review 2: 5 blocking findings (c017196), fixed in the declaring commit.
+
+(Status: see section 0.)
 
 ## 6. WF3, wh-final for *where*, *when*, *why*: failed at development
 
