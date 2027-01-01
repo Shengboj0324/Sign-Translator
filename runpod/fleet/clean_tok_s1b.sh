@@ -5,7 +5,7 @@
 #   B. d2c': lr 1.5e-4 cosine over 60000, warmup 500, patience 10, codebooks follow the lr, head velocity 0.3, How2Sign
 #      x2 (d2's arguments) + --defer-codebook-updates --skip-grad-spikes 8 --skip-commitment-spikes 20
 #      --codebook-write-cap 10; bounded at 3 h of wall time over all attempts: at the bound, at the trainer's divergence
-#      stop or at a non-finite forward, training ends and selection proceeds among the checkpoints written (rule 8.3);
+#      stop or at the trainer's non-finite-loss refusal, training ends and selection proceeds (rule 8.3);
 #   S. selection: the health of every validated checkpoint (clean_tok_s1b_check.py select); the best validation loss
 #      among the healthy ones; none healthy: the verdict is STOP;
 #   C. the read of the selected checkpoint against d2 and the verdict.
@@ -70,7 +70,7 @@ R2Store(os.environ).put(sys.argv[1], json.dumps(dict(start=int(time.time()))).en
   tail -3 /root/stage-B-$R.log; upload "training-runs/$R/stage-tokenizer.log" "/root/stage-B-$R.log"
   if [ $s = 0 ]; then END=finished
   elif [ $s = 124 ]; then END=time-bound        # rule 8.3: training ends at the bound; selection proceeds
-  elif grep -qE "the run is diverging|FloatingPointError|nonfinite|must be finite" /root/stage-B-$R.log; then END=diverged
+  elif grep -qE "the run is diverging|non-finite loss at step" /root/stage-B-$R.log; then END=diverged
   else echo "FAILED stage B (status $s): the job ends with no verdict (a pod loss or crash may be rerun, rule 7)"
     echo S1B-DONE; exit 1; fi
   mark $OUT/stage-B.json $R $END "status $s, $(grep -c '"step"' /root/stage-B-$R.log) log lines" || { echo S1B-DONE; exit 1; }

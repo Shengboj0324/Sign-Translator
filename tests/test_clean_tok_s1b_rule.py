@@ -334,3 +334,11 @@ def test_the_health_clips_are_the_declared_seeded_draw():
         expected += [rows[i]["sign"] for i in sorted(rng.choice(len(rows), n, replace=False))]
     assert [r["sign"] for r in H.health_records(manifest)] == expected
     assert H.HEALTH_SEED == 1 and [n for *_, n in H.HEALTH_SAMPLE] == [32, 16, 16, 16, 16]
+
+
+def test_a_stored_selection_naming_other_bytes_for_the_chosen_key_is_void():
+    sel = selection()
+    sel["selected"]["sha256"] = "z" * 8
+    read = good_read()
+    read["candidate"]["sha256"] = "z" * 8
+    assert outcome(read, sel) == "VOID"

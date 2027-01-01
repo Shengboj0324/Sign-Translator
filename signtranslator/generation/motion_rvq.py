@@ -418,7 +418,7 @@ def velocity_matching_loss(prediction: torch.Tensor, channel, frame_valid: torch
     # 22000 with the per-batch form).
     pairs = pair.sum()
     energy = ((dt ** 2).sum() / pairs).detach().to(scale.dtype)
-    if prediction.requires_grad:
+    if prediction.requires_grad and bool(torch.isfinite(energy)):     # a non-finite batch never poisons the scale
         scale.copy_(energy if float(scale) == 0. else momentum * scale + (1. - momentum) * energy)
     denominator = (scale if float(scale) > 0. else energy).to(err.dtype)
     return (err ** 2).sum() / pairs / (denominator + 1e-12)

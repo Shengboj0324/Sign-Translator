@@ -346,3 +346,12 @@ def test_dead_codes_are_reseeded_only_from_kept_tokens():
                                cap=torch.full((len(model.parts),), 50.))
     top = max(float(model.quantizers[p].codes.norm(dim=-1).max()) for p, _ in model.parts)
     assert top < 100.                                                    # no re-seeded code is a spike latent
+
+
+def test_the_gradient_guard_alone_keeps_a_deferred_spike_out_after_its_warm_up(tmp_path, monkeypatch):
+    """The grad guard starts at step 500: a spike at step 510 with no commitment guard is skipped by it."""
+    snaps, log, _ = run_with_spikes(tmp_path, monkeypatch, ["--defer-codebook-updates", "--skip-grad-spikes", "8",
+                                                            "--codebook-write-cap", "10"], steps=515, name="grad",
+                                    spikes={510})
+    assert same(snaps[510]["books"], snaps[511]["books"]) and same(snaps[510]["weights"], snaps[511]["weights"])
+    assert log[-1]["skipped_steps"] >= 1 and 510 in [e["step"] for e in log if e.get("skipped")]

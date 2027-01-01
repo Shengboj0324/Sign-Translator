@@ -60,6 +60,8 @@ MUTANTS = {
     "R24 word counts unchecked": (CHECK, "if declared and dict(counts) != K.WORD_COUNTS:", "if False:"),
     "R25 missing channel ignored": (CHECK, "        void += problems\n", "        pass\n"),
     "R26 no checkpoint is STOP": (CHECK, "    if not rows:\n", "    if False:\n"),
+    "R32 stored checkpoint bytes trusted": (CHECK, 'chosen["key"] != stored.get("key") or chosen["sha256"] != stored.get("sha256"))):',
+                                            'chosen["key"] != stored.get("key"))):'),
     "R27 stored health trusted": (CHECK, 'if H.healthy(r["measures"])["healthy"] != bool(r["health"]["healthy"])]', "if False]"),
     "R28 non-finite candidate passes": (CHECK, 'ratios[k] = a / b if math.isfinite(a) else float("inf")',
                                         "ratios[k] = a / b if math.isfinite(a) else 0."),
@@ -111,6 +113,8 @@ MUTANTS = {
                                             'if not math.isfinite(entry["loss"]):'),
     "G15 lock-in monitor off": (TRAIN, "                    if len(outcomes[used]) >= 100 and sum(outcomes[used]) > len(outcomes[used]) / 2:",
                                 "                    if False:"),
+    "G16 grad guard keeps the update": (TRAIN, "                elif args.defer_codebook_updates:\n                    model.discard_pending_codebook_update()\n                    skipped_entry = True\n",
+                                        "                elif args.defer_codebook_updates:\n                    model.apply_pending_codebook_update()\n                    skipped_entry = True\n"),
     "G12 guards without deferral allowed": (TRAIN, "    if guards and not args.defer_codebook_updates:", "    if False:"),
     "G13 defer flag not set on the model": (TRAIN, "        model.defer_codebook_update = True\n", "        pass\n"),
 }

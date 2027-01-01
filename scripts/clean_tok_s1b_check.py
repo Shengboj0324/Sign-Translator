@@ -101,7 +101,8 @@ def decide(read: dict | None, selection: dict, *, smoke: bool = False) -> dict:
         return _verdict("VOID", [f"malformed selection: {type(error).__name__}: {error}"], conditions=None,
                         declared_read=False, **base)
     stored = selection.get("selected")
-    if problems or (chosen is None) != (stored is None) or (chosen is not None and chosen["key"] != stored.get("key")):
+    if problems or (chosen is None) != (stored is None) or (chosen is not None and (
+            chosen["key"] != stored.get("key") or chosen["sha256"] != stored.get("sha256"))):
         return _verdict("VOID", problems + ["the stored selection is not the declared selection rule"], conditions=None,
                         declared_read=False, **base)
     if not rows:
@@ -336,7 +337,9 @@ def plans_signer_unseen(store, eval_manifest) -> bool:
     performers = {r.get("performer_sha256") for r in val}
     if len(val) != PLANS_VAL or len(performers) != 1 or None in performers:
         return False
-    states = {r["continuous"]["state_sha256"] for r in val}
+    states = {(r.get("continuous") or {}).get("state_sha256") for r in val} - {None}
+    if len(states) != PLANS_VAL:
+        return False
     for manifest in (L.load_manifest_at(store, *K.CLEAN_MIX), L.load_manifest_at(store, *D2_MIX), eval_manifest):
         for r in manifest["records"]:
             if r.get("partition") == "train" and (r.get("performer_sha256") in performers
@@ -495,7 +498,9 @@ def run_read(args) -> int:
                for name, which in (("d20", "d20"), ("asllvd-text-v1", "asllvd-words"))}
         smoke_canary = d2_canary(now, stage1["words"]["top5"]["rt_d2"], stage1["words"]["signs"],
                                  stage1["words"]["corpora"], stage1)
-    pins["plans_val_signer_unseen"] = plans_signer_unseen(store, manifest) if not smoke else True
+        if not smoke_canary["channels_reproduced"]:
+            raise SystemExit(f"smoke: d2's channel canary is not reproduced on this device ({smoke_canary})")
+    pins["plans_val_signer_unseen"] = plans_signer_unseen(store, manifest)      # manifests only: the smoke runs it too
     pins["stage_b_same_code"] = stage_b_code(store, args.selection_key) == digest
     report = dict(
         kind="clean-tok-s1b-read", declared_read=declared and not smoke, code_digest=digest,
