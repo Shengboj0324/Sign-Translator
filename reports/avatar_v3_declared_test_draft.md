@@ -107,8 +107,35 @@ Every bound is one-sided at 97.5%. **Adopt only if T1, T2, T3 and V2 all pass.**
 
 ## 5. Power and development numbers
 
-Filled from `reports/avatar_v3_render_transfer_dev.json` and `reports/avatar_v3_power_simulation.json`; see §6 of
-`reports/avatar_v3_build.md`.
+**Development reads** (the 40 rt-v2 gate clips: 16 persons, 508 crops; development persons already read by hand work;
+two rounds on them):
+
+| Round | Arm | Accuracy | v3 − today [95% person CI] |
+|---|---|---|---|
+| 1 | v3, package pivots | 0.594 | −0.232 [−0.290, −0.184] |
+| 1 | v3, package pivots, d1 fit | 0.463 | −0.364 [−0.417, −0.324] |
+| 2 | v3, skin pivots (the current default) | 0.778 | −0.049 [−0.099, −0.018] |
+| 2 | v3, skin pivots, d1 fit | 0.740 | −0.087 [−0.130, −0.041] |
+
+Today's avatar reads 0.827 and the source 0.951. Summaries are in `reports/avatar_v3_render_transfer_dev_summary.json`
+and `reports/avatar_v3_render_transfer_dev2_summary.json`.
+
+**Power** (`reports/avatar_v3_power_simulation.json`; round 2 v3s rows, 400 reps per scenario; clips resampled
+within 16 development persons):
+
+| Population | Adopt under the observed development effect | Adopt under the exchangeable null | T1 passes under the null (non-inferiority at true gain 0) |
+|---|---|---|---|
+| 24 persons × 10–20 clips | 0% | 0% | 62–86% |
+| 30 persons × 10–20 clips | 0% | 0% | 73–89% |
+
+- **Under the observed effect** T1 and T2 always fail: v3s is 5 points below today and its named merges rise. T3
+  passes 23–57%.
+- **Under the null** T2 guards against false adoption: it fails whenever there is no real merge reduction, so false
+  adoption is 0%.
+
+**Conclusion: do not declare or run this test for the current v3.** On development persons it would fail. A
+future v3, for example one with a movable thumb base, must first clear the development forecast, then a fresh
+pre-registered prerequisite, then the review, before the FSboard population is fetched.
 
 ## 6. Disclosure
 
