@@ -50,8 +50,11 @@ sys.path.insert(0, str(ROOT / "scripts"))
 SEED = 20261231
 #: ONE Blender process at a time (2027-01-01): with two or more rendering at once, byte-identical bundles gave
 #: different videos (GPU contention suspected) and 2.6% of letter crops flipped between runs; one at a time renders
-#: identical frames (the determinism check in reports/avatar_v3_thumb.md)
-MAX_WORKERS = 1
+#: identical frames (the determinism check in reports/avatar_v3_thumb.md). Workers may prepare motion and extract
+#: landmarks in parallel, but every render (skinning, Blender, encoding) holds RENDER_LOCK (an exclusive file lock,
+#: machine-wide for this harness), so at most one Blender process of this harness runs at any time.
+MAX_WORKERS = 2
+RENDER_LOCK = Path.home() / ".sign-translator-ops" / "avatar-render.lock"
 CAMERA_FILE = ROOT / "reports" / "avatar_v3_selfie_camera.json"
 #: v3 arms and their hand fit (signtranslator.avatar_v3.hand_fit)
 #: v3 arms: hand fit and finger pivots (signtranslator.avatar_v3.rig.PIVOTS). ``v3`` is the current default (skin
@@ -479,7 +482,17 @@ def _job(job: dict) -> dict:
     try:
         av = _avatar(job["arm"])
         motion, _ = av.motion(job["state"])
-        rendered = av.render(motion, job["camera"], out, Path(job["blender"]), job["times"])
+        import fcntl
+        with open(RENDER_LOCK, "a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)              # one Blender at a time (MAX_WORKERS note)
+            try:
+                rendered = av.render(motion, job["camera"], out, Path(job["blender"]), job["times"])
+            finally:
+                fcntl.flock(lock, fcntl.LOCK_UN)
+        if not (out / ORACLE_FILES["mesh"]).exists():       # today's renderer writes only the bone02 oracle
+            g = arm_globals(job["arm"], av, motion)
+            write_oracle(out / ORACLE_FILES["mesh"], lambda side: arm_oracle_points(job["arm"], av, g, side, "mesh"),
+                         job["camera"], job["times"])
         T.extract([out / "render.mp4"], out / "hol", workers=1)
         if arm_code(job["arm"]) != job["code"]:          # the code changed while this render ran: refuse it
             raise RuntimeError("the code, scene or exports changed during this render")
@@ -690,7 +703,7 @@ def main(argv=None) -> int:
         c = sub.add_parser(name)
         c.add_argument("--split-dir", required=True)
         c.add_argument("--work-dir", required=True)
-        c.add_argument("--workers", type=int, default=1)
+        c.add_argument("--workers", type=int, default=2)
         c.add_argument("--blender", default="/Applications/Blender.app/Contents/MacOS/Blender")
         c.add_argument("--out", required=True)
         if name in ("run", "oracles"):
