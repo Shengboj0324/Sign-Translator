@@ -424,6 +424,24 @@ WF_CODE_PINS_SHA256 = "b2746830984b3820fc2012b1352ec6c0bd56328fd41830aeda6e73ccc
 WF_CODE_ROOT = ROOT
 #: the stores the switch may read the verdict from (``--store``): R2 only, never a local directory or a cached copy
 SWITCH_STORES = ("r2",)
+#: ---- candidate v7 (RC0 candidate v6 rendered with forearm-roll-v1; reports/rc0_forearm_v7_rule.md) --------------------------------
+#: An avatar overlay, not a configuration: ``configs/rc0/candidate_v7.json`` names its base (candidate v6, by its canonical SHA-256)
+#: and replaces only the renderer: ``scripts/render_avatar_roll.py`` (RC0's ``render_avatar.py`` unchanged plus the forearm roll fix
+#: after the collision correction), its code digest (``avatar_v7_code_digest``) and its settings core (the render options gain
+#: ``forearm_roll``). The state, its record's configuration and every state-reading check are the base's, byte for byte. Opt-in:
+#: ``--config rc0-candidate-v7 --allow-candidate`` (``rc0`` stays candidate v6) until the declared read's verdict is pinned here.
+CANDIDATE_V7 = ROOT / "configs" / "rc0" / "candidate_v7.json"
+CANDIDATE_V7_NAME = "rc0-candidate-v7"
+AVATAR_OVERLAY_KIND = "rc0-avatar-overlay"
+AVATAR_OVERLAYS = {CANDIDATE_V7_NAME: CANDIDATE_V7}
+V7_ENTRY = "scripts/render_avatar_roll.py"
+#: the roll renderer's own files beyond RC0's avatar closure (its imports are inside that closure: a test checks it)
+AVATAR_V7_EXTRA = ("scripts/render_avatar_roll.py", "signtranslator/avatar_roll/__init__.py", "signtranslator/avatar_roll/forearm_roll.py")
+#: the declared no-harm read's rule and stored verdict; both None: candidate v7 is not adopted (runs only with --allow-candidate)
+V7_RULE_SHA256: str | None = None
+V7_VERDICT_SHA256: str | None = None
+#: RC0's own avatar code digest (candidate v6 and before); candidate v7 never changes it
+RC0_AVATAR_CODE_DIGEST = "5ea19db370026a160479e92528543e839eb7f0bc209c30fe402c85fc5cb6ce64"
 CONSENSUS_BODY = (0, 1, 2, 3, 4, 5, 6, 27)                     # scripts/phase3/lever23.py: arm chain, each hand's wrist point
 CONSENSUS_HANDS = tuple(range(7, 27)) + tuple(range(28, 48))   # its 40 hand-local points
 
@@ -2726,12 +2744,13 @@ def consensus_choice(states, scale=None) -> dict:
 
 # ---- render -------------------------------------------------------------------------------------------------------
 
-def render_settings_core_sha256(resolution: int, blender: Path) -> str:
+def render_settings_core_sha256(resolution: int, blender: Path, options: dict | None = None) -> str:
     """``render_avatar.settings_payload`` without its code digest and library versions: the render table, filter,
     collision correction, encoder, options, resolution and assets. The configuration pins this and the Blender version;
-    the full settings hash, code included, is in each render's record."""
+    the full settings hash, code included, is in each render's record. ``options``: None for RC0's renderer (its default
+    options), ``v7_render_options()`` for candidate v7's."""
     import render_avatar as ra
-    payload = ra.settings_payload(resolution, blender=blender)
+    payload = ra.settings_payload(resolution, blender=blender, options=options)
     return ra.payload_sha256({k: v for k, v in payload.items() if k not in ("code_digest", "libraries")})
 
 
@@ -2880,37 +2899,128 @@ def avatar_code_digest(root: Path = ROOT) -> str:
     return digest.hexdigest()
 
 
-def full_render_settings_sha256(resolution: int, blender: Path, face_baseline_sha256: str | None = None) -> str:
+def full_render_settings_sha256(resolution: int, blender: Path, face_baseline_sha256: str | None = None,
+                                options: dict | None = None) -> str:
     """``render_avatar.settings_sha256`` as the render will compute it, with the options its ``main`` builds
-    (``render_options_for``): the defaults, plus the baseline file's hash when ``--face-baseline-file`` is given."""
+    (``render_options_for``): the defaults, plus the baseline file's hash when ``--face-baseline-file`` is given.
+    ``options`` given (candidate v7): the roll renderer's options (``v7_render_options``), the baseline file's hash included."""
     import render_avatar as ra
+    if options is not None:
+        return ra.settings_sha256(resolution, blender=blender, options=v7_render_options(face_baseline_sha256))
     return ra.settings_sha256(resolution, blender=blender, options=ra.render_options_for(face_baseline_file_sha256=face_baseline_sha256))
 
 
-def check_avatar(config: dict, blender: Path) -> dict:
+def check_avatar(config: dict, blender: Path, overlay: dict | None = None) -> dict:
     """Stop unless the renderer here is the configured one: its code digest, the settings core and the Blender version.
-    Also returns the full settings hash (code and libraries included), which the render's own record must then equal."""
+    Also returns the full settings hash (code and libraries included), which the render's own record must then equal.
+    ``overlay`` (candidate v7's avatar overlay): the roll renderer's digest and settings instead of the base's."""
     import render_avatar as ra
-    a = config["avatar"]
-    code = avatar_code_digest()
+    a = overlay["avatar"] if overlay else config["avatar"]
+    code = avatar_v7_code_digest() if overlay else avatar_code_digest()
     if code != a["code_digest"]:
         raise SystemExit(f"the avatar renderer's code here hashes to {code}, not the configured {a['code_digest']}")
     version = ra.blender_version(blender)
     if version != a["blender_version"]:
         raise SystemExit(f"Blender here is {version!r}, not the configured {a['blender_version']!r}")
-    core = render_settings_core_sha256(a["resolution"], blender)
+    options = v7_render_options() if overlay else None
+    core = render_settings_core_sha256(a["resolution"], blender, options=options)
     if core != a["render_settings_sha256"]:
         raise SystemExit(f"the avatar render settings here hash to {core}, not the configured {a['render_settings_sha256']}")
-    return dict(avatar_code_digest=code, render_settings_core_sha256=core, blender_version=version,
-                render_settings_sha256=full_render_settings_sha256(a["resolution"], blender))
+    out = dict(avatar_code_digest=code, render_settings_core_sha256=core, blender_version=version,
+               render_settings_sha256=full_render_settings_sha256(a["resolution"], blender, options=options))
+    if overlay:
+        out.update(entry=a["entry"], rc0_avatar_code_digest=avatar_code_digest())
+    return out
+
+
+def avatar_v7_code_files(root: Path = ROOT) -> list[Path]:
+    """RC0's avatar code files plus the roll renderer's own (``AVATAR_V7_EXTRA``)."""
+    root = Path(root)
+    return sorted(set(avatar_code_files(root)) | {root / f for f in AVATAR_V7_EXTRA})
+
+
+def avatar_v7_code_digest(root: Path = ROOT) -> str:
+    """``avatar_code_digest``'s hash over ``avatar_v7_code_files``: candidate v7's renderer (RC0's digest 5ea19db3 is unchanged)."""
+    root = Path(root).resolve()
+    digest = hashlib.sha256()
+    for path in sorted({f.resolve() for f in avatar_v7_code_files(root)}, key=lambda q: str(q.relative_to(root))):
+        digest.update(str(path.relative_to(root)).encode() + b"\0" + hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
+
+
+def v7_render_options(face_baseline_sha256: str | None = None) -> dict:
+    """The render options ``render_avatar_roll.py``'s ``main`` builds (RC0's plus ``forearm_roll``)."""
+    import render_avatar as ra
+    import render_avatar_roll as rr
+    return rr.options_with_roll(ra.render_options_for(face_baseline_file_sha256=face_baseline_sha256))
+
+
+def is_avatar_overlay(spec) -> bool:
+    """A ``--config`` value naming an avatar overlay (candidate v7): its alias, or a file of kind ``AVATAR_OVERLAY_KIND``."""
+    if str(spec) in AVATAR_OVERLAYS:
+        return True
+    path = Path(spec)
+    if not path.is_file() or path.suffix != ".json":
+        return False
+    try:
+        return json.loads(path.read_bytes()).get("kind") == AVATAR_OVERLAY_KIND
+    except (json.JSONDecodeError, AttributeError):
+        return False
+
+
+def overlay_errors(o: dict) -> list[str]:
+    """Candidate v7's overlay: exactly its fields; base candidate v6 by name and canonical SHA-256; the roll renderer."""
+    from signtranslator.avatar_roll.forearm_roll import ROLL_RANGE_DEG, SHARE, VERSION
+    errors = []
+    keys = {"kind", "schema_version", "name", "status", "description", "base", "base_config_sha256", "avatar"}
+    if not isinstance(o, dict) or set(o) != keys:
+        return [f"an avatar overlay has exactly the fields {sorted(keys)}"]
+    if (o["kind"], o["schema_version"], o["name"], o["status"]) != (AVATAR_OVERLAY_KIND, 1, CANDIDATE_V7_NAME, "candidate"):
+        errors.append(f"kind {AVATAR_OVERLAY_KIND}, schema_version 1, name {CANDIDATE_V7_NAME}, status candidate")
+    if o["base"] != CANDIDATE_V6_NAME or o["base_config_sha256"] != CANDIDATE_V6_CONFIG_SHA256:
+        errors.append(f"base: {CANDIDATE_V6_NAME} with canonical SHA-256 {CANDIDATE_V6_CONFIG_SHA256}")
+    a = o["avatar"]
+    want = {"entry", "fix", "resolution", "render_settings_sha256", "blender_version", "code_digest"}
+    if not isinstance(a, dict) or set(a) != want:
+        return errors + [f"avatar: exactly {sorted(want)}"]
+    if a["entry"] != V7_ENTRY:
+        errors.append(f"avatar.entry: {V7_ENTRY}")
+    if a["fix"] != dict(version=VERSION, range_deg=list(ROLL_RANGE_DEG), share=SHARE):
+        errors.append("avatar.fix: the forearm roll fix's version, range and share as the code has them")
+    if not isinstance(a["resolution"], int) or a["resolution"] < 16 or a["resolution"] % 2 or not _sha(a["render_settings_sha256"]) \
+            or not isinstance(a["blender_version"], str) or not _sha(a["code_digest"]):
+        errors.append("avatar: resolution (an even integer >= 16), render_settings_sha256 and code_digest (64 hex), blender_version")
+    if a.get("code_digest") == RC0_AVATAR_CODE_DIGEST:
+        errors.append("avatar.code_digest: candidate v7's renderer cannot carry RC0's own digest")
+    return errors
+
+
+def load_overlay(path) -> tuple[dict, str]:
+    """(overlay, the file's SHA-256), after every check."""
+    raw = Path(path).read_bytes()
+    try:
+        o = json.loads(raw)
+    except json.JSONDecodeError as e:
+        raise SystemExit(f"{path}: not JSON ({e})")
+    errors = overlay_errors(o)
+    if errors:
+        raise SystemExit(f"{path}: " + "; ".join(errors))
+    return o, hashlib.sha256(raw).hexdigest()
+
+
+def v7_adopted() -> bool:
+    return bool(V7_RULE_SHA256 and V7_VERDICT_SHA256)
 
 
 def render(state_path: Path, sha: str, out_dir: Path, *, resolution: int, blender: Path, nice: int = 10,
-           face_baseline_file: Path | None = None) -> dict:
+           face_baseline_file: Path | None = None, entry: str = "scripts/render_avatar.py") -> dict:
     """``render_avatar.py`` in its own process (one BLAS thread, ``nice``); returns its verification record.
-    ``face_baseline_file``: the NMM layer's brow baseline (``--face-baseline-file``); None, the default, passes nothing."""
+    ``face_baseline_file``: the NMM layer's brow baseline (``--face-baseline-file``); None, the default, passes nothing.
+    ``entry``: the renderer script (candidate v7: ``V7_ENTRY``, which takes every ``render_avatar.py`` argument)."""
+    if entry not in ("scripts/render_avatar.py", V7_ENTRY):
+        raise SystemExit(f"unknown renderer entry {entry}")
     env = dict(os.environ, OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", VECLIB_MAXIMUM_THREADS="1")
-    cmd = [sys.executable, str(ROOT / "scripts" / "render_avatar.py"), "--state", str(state_path), "--sha256", sha,
+    cmd = [sys.executable, str(ROOT / entry), "--state", str(state_path), "--sha256", sha,
            "--out-dir", str(out_dir), "--resolution", str(resolution), "--allow-inferred", "--blender", str(blender)]
     if face_baseline_file is not None:
         cmd += ["--face-baseline-file", str(face_baseline_file)]
@@ -2990,8 +3100,10 @@ def write_face_baseline(rec: dict, medians: dict, out_state: Path, config: dict,
     rec["face_baseline_file"] = dict(path=str(baseline_path(out_state)), sha256=hashlib.sha256(payload).hexdigest(),
                                      medians=medians)
     if args.out:
+        v7 = rec["avatar_check"].get("entry") == V7_ENTRY
         rec["avatar_check"]["render_settings_sha256"] = full_render_settings_sha256(
-            config["avatar"]["resolution"], Path(args.blender), rec["face_baseline_file"]["sha256"])
+            config["avatar"]["resolution"], Path(args.blender), rec["face_baseline_file"]["sha256"],
+            options=v7_render_options() if v7 else None)
 
 
 def trace_path(args) -> Path:
@@ -3054,6 +3166,10 @@ def form_label(rec: dict) -> str:
     """The form that ran, as the printed line and the record's ``form`` give it: the configuration's name, the configuration
     fallen back to (``official``, ``rc0-candidate-v2`` for candidate v3 without the T* verdict, ``rc0-candidate-v3`` for
     candidate v4 without the meaning pack verdict) with the fallback's reason, or a re-render of a stored state."""
+    ov = rec["config"].get("avatar_overlay")
+    if ov:
+        base = "stored state re-rendered" if rec.get("mode") == "from_state" or rec["config"].get("rerender") else ov["base"]
+        return f"{ov['name']} ({base}, rendered by {ov['avatar']['entry']})"
     if rec.get("mode") == "from_state" or rec["config"].get("rerender"):
         return "stored state re-rendered (official avatar settings)"
     fb = rec["config"].get("fallback")
@@ -3065,16 +3181,26 @@ def form_label(rec: dict) -> str:
 def translate(args) -> dict:
     clock = {"start": time.time()}
     rerender = None
+    spec, overlay, overlay_sha = args.config, None, None
+    if is_avatar_overlay(args.config):               # candidate v7: candidate v6 exactly, rendered by the roll renderer
+        overlay, overlay_sha = load_overlay(AVATAR_OVERLAYS.get(str(args.config), args.config))
+        if not v7_adopted() and not args.allow_candidate:
+            raise SystemExit(f"{CANDIDATE_V7_NAME} (RC0 candidate v6 rendered by {V7_ENTRY}) is a candidate not adopted by a "
+                             "declared read (V7_VERDICT_SHA256 is not set): give --allow-candidate to run it (the record says so)")
+        spec = overlay["base"]
     if args.from_state:                              # a plain re-render: no store, no switch
-        config, config_sha, rerender = rerender_config(args.config)
+        config, config_sha, rerender = rerender_config(spec)
         switch = fallback = None
         if rerender is None and not is_official(config) and not args.allow_candidate:
-            config, config_sha = load_config(config_path(args.config))     # refuses, as before
+            config, config_sha = load_config(config_path(spec))     # refuses, as before
     else:
-        config, config_sha, switch, fallback = load_switched(args.config, allow_candidate=args.allow_candidate,
+        config, config_sha, switch, fallback = load_switched(spec, allow_candidate=args.allow_candidate and overlay is None,
                                                              store_factory=lambda: open_store(args.store, Path(args.work_dir)),
                                                              store_spec=args.store,
-                                                             require_switch=getattr(args, "require_switch", False))
+                                                             require_switch=getattr(args, "require_switch", False) or overlay is not None)
+        if overlay is not None and canonical_sha256(config) != overlay["base_config_sha256"]:
+            raise SystemExit(f"{CANDIDATE_V7_NAME}: its base did not run as {overlay['base']} (a fallback or another "
+                             "configuration): refused")
     rec = dict(kind=RECORD_KIND, schema_version=1, notice=NOTICE, created_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                text=args.text, config=dict(path=str(fallback["path"] if fallback else DEFAULT_CONFIG if rerender
                                                     else config_path(args.config)),
@@ -3082,8 +3208,16 @@ def translate(args) -> dict:
                                             declared_status=config["status"],
                                             file_sha256=config_sha, sha256=canonical_sha256(config), settings=config),
                models=model_ids(config, None), provenance=provenance())
-    if str(args.config) in CONFIG_ALIASES:
+    if str(args.config) in CONFIG_ALIASES or overlay is not None:
         rec["config"]["requested"] = str(args.config)
+    if overlay is not None:
+        rec["config"]["avatar_overlay"] = dict(name=overlay["name"], path=str(AVATAR_OVERLAYS.get(str(args.config), args.config)),
+                                               file_sha256=overlay_sha, sha256=canonical_sha256(overlay), base=overlay["base"],
+                                               base_config_sha256=overlay["base_config_sha256"], avatar=overlay["avatar"],
+                                               adopted=v7_adopted(), rule_sha256=V7_RULE_SHA256, verdict_sha256=V7_VERDICT_SHA256)
+        rec.setdefault("warnings", []).append(
+            f"{CANDIDATE_V7_NAME}: the state is {overlay['base']}'s, rendered by {V7_ENTRY} (forearm-roll-v1)"
+            + ("" if v7_adopted() else "; not adopted by a declared read"))
     if switch is not None:
         rec["config"]["switch"] = switch
     if rerender is not None:
@@ -3119,7 +3253,7 @@ def translate(args) -> dict:
         if path.exists():
             raise SystemExit(f"{path} exists: refusing to overwrite")
     if args.out:
-        rec["avatar_check"] = check_avatar(config, Path(args.blender))
+        rec["avatar_check"] = check_avatar(config, Path(args.blender), overlay=overlay)
     seconds = {}
     if args.from_state:
         from evaluate_text_to_motion import at_rate
@@ -3254,9 +3388,10 @@ def translate(args) -> dict:
         t = time.time()
         render_dir = Path(args.render_dir) if args.render_dir else Path(args.out).with_suffix(".render")
         baseline = rec.get("face_baseline_file")
-        verification = render(out_state, sha, render_dir, resolution=config["avatar"]["resolution"],
+        verification = render(out_state, sha, render_dir, resolution=(overlay or config)["avatar"]["resolution"],
                               blender=Path(args.blender), nice=args.nice,
-                              face_baseline_file=Path(baseline["path"]) if baseline else None)
+                              face_baseline_file=Path(baseline["path"]) if baseline else None,
+                              entry=overlay["avatar"]["entry"] if overlay else "scripts/render_avatar.py")
         if verification["render_settings_sha256"] != rec["avatar_check"]["render_settings_sha256"]:
             raise SystemExit(f"the render ran with settings {verification['render_settings_sha256']}, not the "
                              f"{rec['avatar_check']['render_settings_sha256']} checked before it: the renderer changed (no video copied)")
