@@ -163,3 +163,64 @@ Builder's report only: nothing here is adopted. Every handshape number below is 
   - The thumb base (point 1) does not move in any arm. It is a fixed point of each rig's palm, and the fit rotates
     bones rather than moving pivots. That is the remaining structural loss (S→A, E/M/O→N).
   - These are rig-level numbers; whether they survive the mesh, render and reader is what the letter read measures.
+
+## Development letter read, round 1 (11:34–12:41; DEVELOPMENT ONLY)
+
+Setup and storage:
+- The 40 rt-v2 gate clips of the v2 iterations, giving 16 persons and 508 letter crops. These persons were read by
+  earlier hand work.
+- Frozen L1 v3 reads; the pinned selfie camera (v3 placement calibrated on rt-v1 calibration clips); the reading
+  and cropping are `avatar_v2_render_transfer`'s.
+- Code at 1885edb. Full result in R2 `training-runs/avatar-v3/dev/render-transfer-dev40-v1.json` (sha
+  `140c5526…`); summary `reports/avatar_v3_render_transfer_dev_summary.json`.
+
+Results:
+
+| Arm | Render accuracy [95% person CI] | Rig oracle | Oracle − render |
+|---|---|---|---|
+| source | 0.951 | — | — |
+| today (RC0 avatar) | 0.827 [0.784, 0.857] | 0.787 | −0.039 |
+| v3, package pivots | 0.594 [0.541, 0.637] | 0.780 | +0.185 |
+| v3 + d1 fit | 0.463 [0.411, 0.492] | 0.829 | +0.366 |
+
+- v3 − today: −0.232 [−0.290, −0.184]. v3 + d1 − today: −0.364.
+- v3 confusions: O unread 18; S→M 10; E→M 9; S→A 9; E→C 8. With d1: E→C 25, O→C 17, S→E 16.
+- **Reading:** v3's rig gets the letters as well as today's, and the fit improves the rig, but the rendered v3 hand
+  loses them.
+
+## Root cause (development; no person's data beyond the 40 clips)
+
+1. **Extraction against projected joints** (the stored renders): v3's extracted landmarks lie 0.18 hand units from
+   its joints, against 0.05 for today. The error grows distally: knuckles 0.08, PIP 0.16, DIP 0.24.
+2. **The asset's own weights:** along each finger, the B156 skin hands over to the middle phalanx about 0.11–0.13
+   dm before the PIP pivot, where the PIP crease helper is centred. It hands over to the distal phalanx 0.14–0.16 dm
+   before the DIP pivot, and the thumb's MCP/IP 0.08/0.11 dm before theirs. **Each phalanx therefore turns about a
+   point 1–2 cm past its own bend.** The fingers claw (C, M) and closed letters open up.
+3. **A synthetic flat palm-forward hand through MediaPipe** (`reports/avatar_v3_flat_hand_mediapipe.json`):
+
+   | Rig | MediaPipe PIP offset from the pivot (hand units) | DIP offset |
+   |---|---|---|
+   | today | −0.03 to +0.02 | −0.04 to −0.01 |
+   | v3, package pivots | −0.13 to −0.17 | −0.20 to −0.22 |
+
+   MediaPipe sees the joints where the weights bend, not where B156's pivots are.
+
+**Fix (opt-in, `finger_pivots="skin"`, `rig.skin_pivots`).**
+- Each PIP, DIP, thumb MCP and IP pivot (and the half joint sharing it) moves along its segment to where the
+  asset's weights give the child side half the rotation (half helpers count ½, as driven).
+- The mesh and weights are unchanged, so the rest pose is unchanged.
+- It is derived from the asset alone, with no person's data and no reader.
+- **Independent check (MediaPipe, flat hand):**
+  - PIP offset −0.01 to −0.05, DIP −0.05 to −0.07;
+  - thumb MCP/IP error 0.08/0.05 (from 0.16/0.16).
+- Pivots moved 1.15–1.58 cm (fingers) and 0.8/1.1 cm (thumb).
+- **Round 2** (today, v3s, v3sd1) started at 12:54 on the same 40 clips. That is a second development round on the
+  same persons, disclosed as such.
+
+## Process notes
+
+- I edited `render_avatar_v3.py` (the `--finger-pivots` option, default unchanged) while the side-by-side demo was
+  launching it. The v1-03 v3 render was correctly refused (the code digest differed between its start and end) and
+  the demo run stopped after v1-02. The demo will be redone after the rig decision, all sentences on one code
+  version.
+- Earlier, I edited `avatar_v3_render_transfer.py` during the framing run (disclosed above).
