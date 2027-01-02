@@ -5,7 +5,7 @@
  "source": {
   "local": "/Volumes/v3q-renders/work/dev_result_full.json",
   "sha256": "2ae3cfa9bb959df55a86e3a7f561ea62327e23e6065d31cda0174866ab476c62",
-  "r2": "renders/avatar-v3q-dev-2027-01-02/dev_result_full.json"
+  "r2": "renders/avatar-v3q-dev-2027-01-02/files/dev_result_full.json"
  },
  "commit_run": "9a2a5fd",
  "utc": "2027-01-02T10:04Z..11:41Z",
@@ -11370,5 +11370,12 @@
  "blender_seconds": {
   "rc0": 1579.8,
   "v3q": 1688.0
+ },
+ "r2_renders": {
+  "prefix": "renders/avatar-v3q-dev-2027-01-02/",
+  "index": "renders/avatar-v3q-dev-2027-01-02/INDEX.json",
+  "files": 4354,
+  "gb": 3.15,
+  "smoke": "renders/avatar-v3q-smoke-2027-01-02/ (59 files)"
  }
 }

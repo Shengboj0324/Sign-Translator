@@ -2,7 +2,7 @@
 
 Status: NOT DECLARED. Written 2027-01-02 for the coordinator. To declare: replace this whole line with one line of the exact form `Declared YYYY-MM-DD HH:MM UTC` (optionally followed by text), commit, and run from a checkout of that commit. The run refuses this file while this line (or the word "draft") is in its first 4,000 bytes.
 
-Code digest: `adcc2ce68dc5ac523b75a72e002ebc7076ffb32d9e24da77a0fad56c62731b94`
+Code digest: `3750206e9a04cfddd97e67d7934c7098ec1ee7a8bd2009ecdb65cb770fe90e31`
 
 Allocation SHA-256: `d1f2d9c31d4e0bfca7948353e7f6c826239b3f2bac959575928eb500baf9ea74`
 
@@ -147,7 +147,7 @@ FSboard validation/test person would then remain for a re-run.
 
 **Quiet development read** (`avatar_v3q_read.py dev`, 2027-01-02 10:04–11:41 UTC, commit 9a2a5fd; rt-v2 gate clips 1–40,
 16 development persons, 508 crops; exactly §3's rendering and reading; `reports/avatar_v3q_dev_summary.json`, R2
-`renders/avatar-v3q-dev-2027-01-02/`). Development persons were read by all earlier hand work and mp13 was chosen on them.
+`renders/avatar-v3q-dev-2027-01-02/`, INDEX.json, 4,354 files). Development persons were read by all earlier hand work and mp13 was chosen on them.
 
 | | rc0 (RC0 today, v7) | v3q | v3q − rc0 |
 |---|---|---|---|
@@ -178,7 +178,9 @@ expected change is 0 and both arms share the person's own reading quality (the s
 the development per-letter changes (shrunk, 10 pseudo-crops). **V2:** the 39 development per-clip CER changes resampled
 per clip (centred for the null; raw for observed). **Person spread:** a per-person random change of v3q's accuracy,
 N(0, σ), and of its CER change, N(0, σ₂), i.e. persons differing in how much v3q helps or hurts them. Development
-estimates, beyond crop sampling: **σ ≈ 0.053, σ₂ ≈ 0.08** (16 persons with 1–10 clips; both very noisy, and possibly
+estimates, beyond crop sampling: **σ ≈ 0.053–0.060, σ₂ ≈ 0.08** (method of moments: the per-person mean gain's variance,
+after removing each letter's development change, minus the variance crop sampling alone gives, 0.0089 − 0.0060; the
+reviewer's estimate 0.060; the CER change 0.0117 − 0.0050; 16 persons with 1–10 clips; both very noisy, and possibly
 inflated by clip effects in persons with 1–2 clips, though no clip-level excess was detectable). The table is given at
 no spread, half the estimate and the estimate.
 
@@ -190,7 +192,7 @@ no spread, half the estimate and the estimate.
 | **Y 0.80 → 0.50** (the development drop) | **0.012** (T3b catches Y 98.6%) | 0.006 | 0.001 |
 | Y 0.80 → 0.65 | 0.362 (Y caught 49%) | 0.077 | 0.016 |
 | E loses 0.15 / 0.30 | 0.057 / 0.000 | 0.011 / 0.000 | 0.003 / 0.000 |
-| V2: every clip's CER +0.01 / +0.02 / +0.03 | 0.382 / 0.028 / 0.000 | 0.054 / 0.011 / 0.002 | |
+| V2: every clip's CER +0.01 / +0.02 / +0.03 | 0.382 / 0.028 / 0.000 | 0.054 / 0.011 / 0.002 | 0.016 / 0.005 / 0.002 |
 
 | Null, fewer clips or persons (attrition) | σ = 0 | σ = 0.03 | σ = 0.053 |
 |---|---|---|---|
@@ -206,8 +208,9 @@ no spread, half the estimate and the estimate.
   79.5%. More clips cannot remove person spread; only more persons could, and there are no more.
 - **The read can fail a harmless v3q.** If persons really differ in v3q's effect as much as the development estimate,
   a v3q exactly as readable as RC0 is adopted about 3% of the time (18% at half the estimate), mostly through V2 and
-  T1. A NOT ADOPTED verdict is then weak evidence of harm. The false-adoption side is safe in every spread setting (true
-  −0.02: at most 2.2%; the Y drop: at most 1.2%).
+  T1. A NOT ADOPTED verdict is then weak evidence of harm. For the modelled harms of −0.02 and larger on every letter and
+  letter drops of 0.30, false adoption stays at most 2.2% in every spread setting. Smaller single-letter harms can pass:
+  at σ = 0, Y 0.80 → 0.65 is adopted 36% and E −0.15 5.7%.
 - **Forecast.** Under the observed development effect the read adopts about 3–14%, depending on the spread: T1 passes
   (0.91–1.00), but V2 fails (passes 0.05–0.26) and the Y drop fails T3b about 40%. **As declared, this read will most
   likely not adopt v3q.**
@@ -267,7 +270,8 @@ no spread, half the estimate and the estimate.
 - **The power base uses the forearm half.** The simulation draws FSboard-shaped persons from the forearm read's 14
   persons (their real crops, letters and RC0 v7 readings, `reports/rc0_forearm_v7_result.json`); those persons are
   already spent for avatar work and are not part of this read.
-- **Independent review** (2027-01-02, one reviewer given only the code and this rule): GO WITH FIXES. Applied: T3b
+- **Independent review** (2027-01-02, one reviewer given only the code and this rule): GO WITH FIXES; re-review of the
+  fixes: GO (three wording nits, applied). Applied: T3b
   compares whole counts (a difference of float means missed exact −0.15 drops); the power simulation gained the person
   spread (the table without it was much too optimistic for T1 and V2) and harm labels on the post-swap accuracy; the
   arm keys cover RC0's MakeHuman intake and the v3 package textures (loaded by path at render time); both readers are

@@ -86,7 +86,7 @@ CODE_FILES = tuple(sorted(set(F7.CODE_FILES) - {"reports/rc0_forearm_v7_draw.jso
     "scripts/avatar_v3q_read.py", "scripts/avatar_v3_render_transfer.py", "scripts/render_avatar_v3.py",
     "scripts/avatar_v3_power.py", "reports/avatar_v3_selfie_camera.json", "reports/avatar_v2_hand_rig.json",
     "reports/avatar_v3_build.json"])
-DEV_R2 = "renders/avatar-v3q-dev-2027-01-02/dev_result_full.json"
+DEV_R2 = "renders/avatar-v3q-dev-2027-01-02/files/dev_result_full.json"      # store_local_files.py adds files/
 FOREARM_RESULT = ROOT / "reports" / "rc0_forearm_v7_result.json"
 
 log = F7.log
@@ -666,8 +666,11 @@ def cmd_simulate(args) -> int:
                discordance={str(k): v for k, v in disc.items()}, letter_shifts_observed=obs,
                scenarios=[])
     plan = []
-    #: person-to-person spread of the arm difference beyond crop sampling (development: 0.053 on accuracy, 0.08 on the
-    #: full-clip CER change, both noisy): the table is given without it, at half and at the development estimate
+    #: person-to-person spread of the arm difference beyond crop sampling, method of moments on the development read:
+    #: per-crop gain (v3q right - rc0 right) minus the letter's shrunk development change; person means' observed variance
+    #: minus the variance expected from crop sampling (and clip effects, estimated as 0): 0.0089 - 0.0060 -> sd 0.053
+    #: (the independent reviewer's estimate by a similar route: 0.060); the full-clip CER change: per-person means'
+    #: variance 0.0117 against 0.0050 expected -> sd 0.08. Both very noisy (16 persons). Table: 0, about half, estimate.
     spreads = ((0., 0.), (0.03, 0.04), (0.053, 0.08))
     for ps, vs in spreads:
         sp = dict(person_sd=ps, v2_person_sd=vs)

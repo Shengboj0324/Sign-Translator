@@ -1,7 +1,7 @@
 {
  "dev": "/Volumes/v3q-renders/work/dev_result_full.json",
  "dev_sha256": "2ae3cfa9bb959df55a86e3a7f561ea62327e23e6065d31cda0174866ab476c62",
- "dev_r2": "renders/avatar-v3q-dev-2027-01-02/dev_result_full.json",
+ "dev_r2": "renders/avatar-v3q-dev-2027-01-02/files/dev_result_full.json",
  "base": "reports/rc0_forearm_v7_result.json",
  "base_sha256": "0d72806e087b7047e6e96b900501841d7d4defdd6c10e5eee5b0f1a3e3c19757",
  "base_crops": 1824,
