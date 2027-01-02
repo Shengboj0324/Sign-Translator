@@ -354,6 +354,8 @@ class V3Avatar:
 #: lies furthest along its rest y), carried rigidly by that bone. RC0's mesh tips use its drawn body faces only (the
 #: MakeHuman helper tights and skirt extend past the fingers).
 TIP_DEFS = ("bone02", "mesh")
+#: arms rendered on RC0's MakeHuman rig (today's production path; ``today_roll`` adds the forearm roll fix)
+TODAY_ARMS = ("today", "today_roll")
 TIP_FRACTION = 1.0
 FINGER_NAMES = ("thumb", "index", "middle", "ring", "pinky")
 ORACLE_FILES = {"bone02": "oracle.npz", "mesh": "oracle_tip.npz"}
@@ -391,8 +393,9 @@ def today_oracle_points(av, globals_, side: str, tip: str) -> np.ndarray:
 
 
 def arm_globals(arm: str, av, motion) -> np.ndarray:
-    """(T, B, 4, 4) bone globals of an arm's motion, as its render computes them."""
-    if arm == "today":
+    """(T, B, 4, 4) bone globals of an arm's motion, as its render computes them (``today`` and ``today_roll`` share
+    RC0's MakeHuman rig; the roll fix changes only local rotations)."""
+    if arm in TODAY_ARMS:
         import torch
         return np.stack([av.rig.pose(torch.from_numpy(np.ascontiguousarray(m))).bone_globals.numpy()
                          for m in motion.local_rotations])
@@ -401,7 +404,7 @@ def arm_globals(arm: str, av, motion) -> np.ndarray:
 
 
 def arm_oracle_points(arm: str, av, globals_, side: str, tip: str) -> np.ndarray:
-    return today_oracle_points(av, globals_, side, tip) if arm == "today" else av.oracle_points(globals_, side, tip)
+    return today_oracle_points(av, globals_, side, tip) if arm in TODAY_ARMS else av.oracle_points(globals_, side, tip)
 
 
 def write_oracle(path: Path, points_fn, camera: dict, times) -> dict:
