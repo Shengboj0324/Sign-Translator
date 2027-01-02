@@ -227,3 +227,26 @@ def test_health_flags_nonfinite_and_a_50_step_spike_run():
     short = [dict(e, grad_norm=9.) if 200 <= i < 249 else e for i, e in enumerate(base)]
     assert K.health(short)["passes"]
     assert not K.health(base[:10] + [dict(step=11, loss=float("nan"), grad_norm=1.)])["passes"]
+
+
+def test_exposure_wrapper_supplies_the_refit_gains_without_editing_exposure_diagnostic(monkeypatch):
+    import sys
+    sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
+    spec = importlib.util.spec_from_file_location("clean_prior_s2_exposure", ROOT / "scripts/clean_prior_s2_exposure.py")
+    W = importlib.util.module_from_spec(spec); spec.loader.exec_module(W)
+    import evaluate_text_to_motion as E
+    import exposure_diagnostic as X
+    seen = {}
+
+    def fake_main(argv):
+        from evaluate_text_to_motion import accepted_decoder_gains
+        seen["argv"], seen["gains"] = argv, accepted_decoder_gains(None, "k")
+        return 0
+    monkeypatch.setattr(X, "main", fake_main)
+    monkeypatch.setattr(E, "accepted_decoder_gains", E.accepted_decoder_gains)      # restored after the test
+    assert W.main(["--checkpoint-key", "c", "--gains", "body=1.1431,left_hand=1.1536,right_hand=1.127"]) == 0
+    assert seen["argv"] == ["--checkpoint-key", "c"] and seen["gains"] == {"body": 1.1431, "left_hand": 1.1536, "right_hand": 1.127}
+    with pytest.raises(SystemExit):
+        W.main(["--checkpoint-key", "c"])
+    with pytest.raises(SystemExit):
+        W.parse_gains("face=2")

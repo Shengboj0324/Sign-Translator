@@ -148,9 +148,6 @@ def main(argv=None) -> int:
     p.add_argument("--extra", action="store_true", help="add the prefix and coarse-sampled free-run variants")
     p.add_argument("--device", default="cuda")
     p.add_argument("--output-key", required=True)
-    p.add_argument("--gains", help="CHANNEL=G,... decoder gains to apply instead of the tokenizer's accepted gains (clean "
-                                   "retrain stage 2: T-c′'s refitted gains, configs/clean_s2/refits_v1.json); default: the "
-                                   "accepted gains, as every earlier read")
     args = p.parse_args(argv)
     import warnings
     warnings.simplefilter("ignore")
@@ -170,8 +167,7 @@ def main(argv=None) -> int:
     tokenizer = MotionRVQ(prior.config.tokenizer); tokenizer.load_state_dict(ck["tokenizer_state"])
     device = torch.device(args.device)
     prior.to(device).eval(); tokenizer.to(device).eval()
-    gains = ({k: float(v) for k, v in (x.split("=", 1) for x in args.gains.split(","))} if args.gains
-             else accepted_decoder_gains(store, ck.get("tokenizer_key")))
+    gains = accepted_decoder_gains(store, ck.get("tokenizer_key"))
     motion_config = prior.config.tokenizer.motion
     cache = ContentCache(Path(tempfile.gettempdir()) / "sign-translator-cache", 8 * 2 ** 30)
     template = layout_template(manifest, "how2sign-two-view-text-v1", cache, store.get)

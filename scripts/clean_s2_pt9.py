@@ -2,7 +2,7 @@
 second development set, a measurement feeding PT6. Report only, local CPU; nothing is written to the store.
 
 **Material:** ``wrist_comp/devset.subset(600)`` (600 captions of the L-confirm read's spent set, 220 videos) and dev draws
-217-220 of stored W14b best-of-16 words (``devset.draw_words``). Nothing of S, DM70, FLEURS, C20, D20 or How2Sign val or
+217-220 of stored W14b best-of-16 words (``devset.draw_words``). Nothing of S, the fresh news sets, FLEURS, C20, D20 or How2Sign val or
 test is read.
 
 **Forms:**

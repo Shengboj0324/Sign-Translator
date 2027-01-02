@@ -31,7 +31,7 @@ stop=0
 for pair in "c1:$S1" "c2:$S2"; do
   c=${pair%%:*}; st=${pair#*:}
   key=training-runs/$L1/checkpoints/step-$(printf %08d $st).pt
-  python scripts/exposure_diagnostic.py --checkpoint-key "$key" --mix-key $MIX --mix-sha256 $MSHA --corpus asllvd-text-v1 \
+  python scripts/clean_prior_s2_exposure.py --checkpoint-key "$key" --mix-key $MIX --mix-sha256 $MSHA --corpus asllvd-text-v1 \
     --corpus rit-text-r6 --words $NW --word-list "$WL" --gains $GAINS --output-key $CHK/exposure-$c-step$st.json \
     > /root/exposure-$c.log 2>&1 || { tail -5 /root/exposure-$c.log; echo "exposure $c failed"; done_ 1; }
   python scripts/clean_prior_s2_checks.py words --exposure $CHK/exposure-$c-step$st.json --check $c --output-key $CHK/$c.json
