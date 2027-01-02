@@ -180,6 +180,30 @@ def empty_density(texts, vocab) -> dict:
                 empty_density=round(float(np.median(dens)), 4), official_density_mean=round(float(np.mean(dens)), 4))
 
 
+CLEAN_EMPTY_DENSITY = 1.1818          # PT4's clean re-derivation (reports/clean_retrain_s2_pt4_density.json); the draft rule's value
+
+
+class clean_empty_density:
+    """Context manager: ``timed_vocabulary.timed_frames``' default ``empty_density`` set to the clean build's value inside
+    the block (callers such as ``meaning_pack_read.form_frames`` pass none), restored on exit. The module constant
+    ``EMPTY_DENSITY`` (RC0's 1.2824) is never changed."""
+
+    def __init__(self, value: float = CLEAN_EMPTY_DENSITY):
+        self.value = float(value)
+
+    def __enter__(self):
+        from signtranslator.generation import timed_vocabulary as TVL
+        self.saved = dict(TVL.timed_frames.__kwdefaults__)
+        TVL.timed_frames.__kwdefaults__["empty_density"] = self.value
+        return self
+
+    def __exit__(self, *exc):
+        from signtranslator.generation import timed_vocabulary as TVL
+        TVL.timed_frames.__kwdefaults__.clear()
+        TVL.timed_frames.__kwdefaults__.update(self.saved)
+        return False
+
+
 # ---- main ------------------------------------------------------------------------------------------------------------
 
 def write_once(path: str, payload: dict) -> None:

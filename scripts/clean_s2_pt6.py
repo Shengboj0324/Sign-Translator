@@ -574,7 +574,7 @@ def p_wa(sim: dict, ratio_3hz: dict) -> dict:
     return dict(raw=float(raw.mean()), hz3=float(hz3.mean()), all=float((raw & hz3).mean()))
 
 
-def round2_inputs(est: dict, pt9: dict) -> dict:
+def round2_inputs(est: dict, pt9: dict, adjust_specific: bool = True) -> dict:
     """Components under C = W for round 2: A and G3 own centred on PT9's one-sample estimates (margin, specific), spread
     as the OpenASL confirmation read's arm; WA a single arm centred on PT9's one-sample wrist levels with the OpenASL
     read's wrist components and side correlations; P and G2 as round 1's openasl_estimate."""
@@ -582,7 +582,7 @@ def round2_inputs(est: dict, pt9: dict) -> dict:
     c = est["components"]
     gain = est["best_of_16_gain_d20"]
     mu_margin = pt9["w_clean_one_sample_estimate"]["margin"]
-    mu_specific = pt9["w_clean_specific"]["level"] - gain["specific"]
+    mu_specific = pt9["w_clean_specific"]["level"] - (gain["specific"] if adjust_specific else 0.)   # PT10: measured, no adjustment
     arm = {m: c[f"lc|R+P+L|{m}"] for m in ("margin", "specific")}
     single = lambda m, mu: dict(mu=mu, sigma_c=arm[m]["sigma_c"], icc=arm[m]["icc"], sigma_g=arm[m]["sigma_g"],  # noqa: E731
                                 sigma_e=arm[m]["sigma_e"])
@@ -605,13 +605,13 @@ def joint2(f: dict, w2: float, n_guard: float) -> float:
 
 
 def run_round2(rows_dir: Path, pt9: dict, sims: int = 4000, seed: int = 0, entries: int = 821, w2: float = .75,
-               n_guard: float = 1.) -> dict:
+               n_guard: float = 1., adjust_specific: bool = True) -> dict:
     est = estimate(rows_dir)
     rng = np.random.default_rng(seed)
     bleu_sd = est["bleu_arm_draw_sd"]["core_crossfade@predicted"]
     bleu_se500 = (A8_A0_BLEU_CI[1] - A8_A0_BLEU_CI[0]) / (2 * Z975)
     w1 = p_w1(est["w1_top5_a5"]["se"], est["w1_top5_a5"]["n"])
-    inp = round2_inputs(est, pt9)
+    inp = round2_inputs(est, pt9, adjust_specific)
     rows, n = [], SIM_CAPTIONS
     for k in ROUND2_DRAWS:
         r = {}
@@ -646,6 +646,15 @@ def run_round2(rows_dir: Path, pt9: dict, sims: int = 4000, seed: int = 0, entri
                        "W2 = 0.75 (round 1's independent-arm estimate from PT2's per-entry SD); N = 1.0 (PT8).",
                        "Guards are independent factors; A and G3 own are positively correlated in truth, so the product is conservative."],
                 estimates=est)
+
+
+def p_a_at(rows_dir: Path, pt9: dict, mu: float, ks=ROUND2_DRAWS, sims: int = 4000, seed: int = 0) -> dict:
+    """P(A passes) when C's own margin over blank is ``mu`` (PT10: W's measured one-sample margin - 0.025), per K, with
+    round 2's A components (the OpenASL read's arm spreads)."""
+    est = estimate(rows_dir)
+    inp = round2_inputs(est, pt9, adjust_specific=False)
+    rng = np.random.default_rng(seed)
+    return {str(k): round(p_both_lower_above(simulate_reads(dict(inp["A"], mu=mu), SIM_CAPTIONS, k, sims, rng), 0.), 4) for k in ks}
 
 
 def main(argv=None) -> int:

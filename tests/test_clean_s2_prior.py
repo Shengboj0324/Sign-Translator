@@ -239,7 +239,11 @@ def test_require_listed_tokenizer(world, monkeypatch):
     with pytest.raises(SystemExit, match="not in RELEASE_CLEAN_TOKENIZERS"):
         trainer.main(prior_args(tmp_path, digest, "x", key, tsha, digest, "--release-clean", "--require-listed-tokenizer"))
     import signtranslator.generation.recognizer_corpora as rc
-    monkeypatch.setattr(rc, "RELEASE_CLEAN_TOKENIZERS", frozenset({tsha}))
+    monkeypatch.setattr(rc, "RELEASE_CLEAN_TOKENIZERS", frozenset({key}))
+    monkeypatch.setattr(rc, "RELEASE_CLEAN_TOKENIZER_SHA256", {key: "f" * 64})          # listed key, other bytes: refused
+    with pytest.raises(SystemExit, match="not in RELEASE_CLEAN_TOKENIZERS"):
+        trainer.main(prior_args(tmp_path, digest, "x2", key, tsha, digest, "--release-clean", "--require-listed-tokenizer"))
+    monkeypatch.setattr(rc, "RELEASE_CLEAN_TOKENIZER_SHA256", {key: tsha})
     assert trainer.main(prior_args(tmp_path, digest, "ok", key, tsha, digest, "--release-clean",
                                    "--require-listed-tokenizer")) == 0
     with pytest.raises(SystemExit, match="is for --release-clean --stage prior"):
@@ -351,3 +355,14 @@ def test_pod_script_smoke_may_lift_the_listing_only_in_a_smoke():
     assert code == 0 and "--require-listed-tokenizer" not in tokens
     values, _, _ = options(tokens)
     assert values["--steps"] == "300" and values["--run"].endswith("-smoke")
+
+
+def test_t_c_prime_is_the_one_listed_release_clean_tokenizer():
+    import signtranslator.generation.recognizer_corpora as rc
+    key = "training-runs/tokens-rvq-clean-s1b-d2c/checkpoints/step-00002000.pt"
+    assert rc.RELEASE_CLEAN_TOKENIZERS == frozenset({key})
+    assert rc.RELEASE_CLEAN_TOKENIZER_SHA256[key].startswith("1e0b9e6b")
+    assert "training-runs/tokens-rvq-d0b-r3d-d2/checkpoints/step-00005000.pt" not in rc.RELEASE_CLEAN_TOKENIZERS
+    # the pod script's pins are exactly the listed pair
+    text = SCRIPT.read_text()
+    assert f"TOKKEY={key}" in text and f"TSHA={rc.RELEASE_CLEAN_TOKENIZER_SHA256[key]}" in text

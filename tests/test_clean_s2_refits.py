@@ -111,3 +111,18 @@ def test_pt5_order_is_draw_sets_and_caps_per_video():
     assert full[:10] == TV.draw_set(rows, n=10, per_video=2, salt=P5.S_SALT)
     with pytest.raises(SystemExit):
         TV.draw_set(rows, n=15, per_video=2, salt=P5.S_SALT)
+
+
+def test_clean_empty_density_applies_inside_only():
+    from signtranslator.generation import timed_vocabulary as TVL
+    before = TVL.timed_frames(24, 0, 0., 3, 1.)
+    with R.clean_empty_density():
+        inside = TVL.timed_frames(24, 0, 0., 3, 1.)
+        assert TVL.EMPTY_DENSITY == 1.2824
+    assert TVL.timed_frames(24, 0, 0., 3, 1.) == before
+    assert before == max(24, __import__("math").ceil(24 * 3 / 1.2824 - 1e-9))
+    assert inside == max(24, __import__("math").ceil(24 * 3 / 1.1818 - 1e-9)) and inside > before
+    with pytest.raises(ZeroDivisionError):
+        with R.clean_empty_density():
+            1 / 0
+    assert TVL.timed_frames.__kwdefaults__["empty_density"] == 1.2824

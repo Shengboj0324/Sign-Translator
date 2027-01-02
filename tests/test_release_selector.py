@@ -83,7 +83,9 @@ def test_the_release_check_refuses_everything_outside_how2sign_and_asllrp(labell
 
 def test_the_release_check_passes_asllvd_rit_and_a_how2sign_template():
     rc.release_check([("asllvd-text-v1", "entry"), ("rit-text-r6", "entry")], ["how2sign-two-view-text-v1"])
-    assert rc.RELEASE_CLEAN_TOKENIZERS == frozenset()          # none exists yet: decoded copies block release_ready
+    # T-c′ (clean retrain stage 1b GO) is the only release-clean tokenizer; d2's decoded copies still block release_ready
+    assert rc.RELEASE_CLEAN_TOKENIZERS == frozenset({"training-runs/tokens-rvq-clean-s1b-d2c/checkpoints/step-00002000.pt"})
+    assert "training-runs/tokens-rvq-d0b-r3d-d2/checkpoints/step-00005000.pt" not in rc.RELEASE_CLEAN_TOKENIZERS
 
 
 # ---- training smoke on a tiny generator mix -------------------------------------------------------------------------

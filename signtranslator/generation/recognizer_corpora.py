@@ -58,9 +58,14 @@ RELEASABLE_CORPORA = frozenset({"asllvd-text-v1", "rit-text-r6", "asllvd-dai2-si
 # Corpora a release-clean recogniser may take labels from: isolated ASLLRP citation signs whose records carry the
 # generator's English entry text (round10-mixed-v1's asllvd-text-v1 and rit-text-r6).
 RELEASE_LABELLED_CORPORA = frozenset({"asllvd-text-v1", "rit-text-r6"})
-# Tokenizers whose own training data is releasable. None exists yet (d2 was trained on round3c-mixed-v1, which holds
-# YouTube-ASL), so decoded copies keep a run from being release-ready until a clean tokenizer is listed here.
-RELEASE_CLEAN_TOKENIZERS: frozenset = frozenset()
+# Tokenizers whose own training data is releasable, by checkpoint key (d2 was trained on round3c-mixed-v1, which holds
+# YouTube-ASL, and is not listed). T-c′: clean retrain stage 1b's GO (verdict b7d77018…, reports/clean_retrain_stage1b.md),
+# trained with --release-clean on clean-tok-core-v1 (22a79baa…); listed for stage 2 (reports/clean_retrain_stage2_rule.md).
+RELEASE_CLEAN_TOKENIZER_SHA256 = {
+    "training-runs/tokens-rvq-clean-s1b-d2c/checkpoints/step-00002000.pt":
+        "1e0b9e6b243ebacd49d52ebf882270606a27a1094341246613b368097a326f94",
+}
+RELEASE_CLEAN_TOKENIZERS: frozenset = frozenset(RELEASE_CLEAN_TOKENIZER_SHA256)
 
 
 @dataclass(frozen=True)
@@ -454,7 +459,7 @@ def data_digest(payload: Mapping) -> str:
 
 
 __all__ = ["CorpusSpec", "MAPPINGS", "FORBIDDEN_PARTITIONS", "RELEASABLE_CORPORA", "RELEASE_LABELLED_CORPORA",
-           "RELEASE_CLEAN_TOKENIZERS", "filter_corpus", "entry_label_of", "entry_labels", "release_check",
+           "RELEASE_CLEAN_TOKENIZERS", "RELEASE_CLEAN_TOKENIZER_SHA256", "filter_corpus", "entry_label_of", "entry_labels", "release_check",
            "parse_corpus_spec", "parse_signer_specs", "corpus_name",
            "signer_of", "signer_matches", "is_how2sign_test_signer", "check_loadable", "code_labels",
            "signbank_targets", "label_mapper", "assemble", "load_digest", "recon_lookup", "attach_recon", "data_digest"]
