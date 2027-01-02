@@ -328,11 +328,18 @@ def test_the_plan_waits_for_every_complete_stacked_cache_and_ignores_the_modalit
         X.stored_caches(store, [201, 202])
 
 
-def test_the_sampling_path_is_pinned_and_a_change_refuses_the_plan(tmp_path):
-    assert X.sampling_path_misses() == [] and len(X.SAMPLING_SHA) == 7
+def pinned_tree(root: Path) -> Path:
+    """The sampling path as it stood at 13ea125 (the pinned commit). The read finished on 2026-12-24; later training-only changes
+    to motion_rvq.py (clean retrain stage 1b, opt-in) make the working tree differ, so its plan now refuses, as designed."""
     for f in X.SAMPLING_SHA:
-        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
-        (tmp_path / f).write_bytes((ROOT / f).read_bytes())
+        (root / f).parent.mkdir(parents=True, exist_ok=True)
+        (root / f).write_bytes(subprocess.run(["git", "show", f"13ea125:{f}"], cwd=ROOT, capture_output=True, check=True).stdout)
+    return root
+
+
+def test_the_sampling_path_is_pinned_and_a_change_refuses_the_plan(tmp_path):
+    assert len(X.SAMPLING_SHA) == 7 and set(X.sampling_path_misses()) <= {"signtranslator/generation/motion_rvq.py"}
+    pinned_tree(tmp_path)
     assert X.sampling_path_misses(tmp_path) == []
     (tmp_path / "signtranslator/generation/rerank.py").write_bytes(b"# changed\n")
     assert X.sampling_path_misses(tmp_path) == ["signtranslator/generation/rerank.py"]
@@ -1192,8 +1199,9 @@ def battery(mod) -> bool:
         sh = draws()
         sh[213]["caches"]["extra"]["entries_file"] = "Y"
         assert decide(mod, shards=sh)["void"]
-        assert mod.sampling_path_misses() == []
         import tempfile
+        with tempfile.TemporaryDirectory() as t:
+            assert mod.sampling_path_misses(pinned_tree(Path(t))) == []
         with tempfile.TemporaryDirectory() as t:
             (Path(t) / "scripts").mkdir()
             (Path(t) / "signtranslator/generation").mkdir(parents=True)
