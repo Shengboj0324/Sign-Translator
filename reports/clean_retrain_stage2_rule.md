@@ -36,6 +36,18 @@ The sources it builds on:
    unchanged, and a stricter above-chance condition was added.
 3. **PT6 round 2 failed its own bar (0.737 at best).** That bar had fixed W2's factor at 0.75, a value that ignored
    the pairing by entry. The correction (round 3) was committed before it was computed.
+   - **Independent reviewer, asked whether the 0.75 → 1.00 change is a genuine correction or a relaxation after round
+     2 failed: "CORRECTION, BUT OPTIMISTIC."**
+     - The plan's W2 is the paired per-entry difference with entries resampled jointly (plan lines 438 and 447), so
+       the pairing is right. 0.75 came from an independent-arm model, not from the plan's definition.
+     - But 1.00 comes from same-lineage siblings (L11c / F12 / W14b, one decoder and one set of thresholds, per-entry
+       correlation about 0.9). C uses T-c′'s own thresholds and different training data.
+     - The pass holds while the C/W per-entry correlation of copy share is at least 0.30 at 16 draws (0.17 at 24, 0.14
+       at 32).
+     - It is fragile to a mean shift: at the largest sibling gap (+0.036), P(W2) is about 0.58.
+     - The round-3 bar came after round 2's failure was known, and only the failing factor was re-examined.
+   - **This rule therefore reports the joint at a correlation of 0.5 and 0.30** (section 8, PT10). W2 = 1.00 is an
+     upper limit.
 4. **W's inputs to the power analysis are estimates.** They are W's stage-2 form measured on a spent development set
    with best-of-16 words, then adjusted to one sample with D20's a0/a4 difference. They are not a read of S.
 5. **PT9's W-clean timing used `EMPTY_DENSITY` 1.2824.** That is `timed_vocabulary`'s module constant, used only when
@@ -73,8 +85,10 @@ clean one (T-c′ + P0):
 - **Generation settings:** guidance 1.5; temperatures body and hands 1.1, face 1.0. These were tuned on W14b, a
   disclosed handicap for C.
 - **Word choice:** one sample per entry per draw. v3d is not clean and would favour W.
-- **Draw seeds:** `round20_lib.draw_seed`. S uses draws 301–316 and the W read uses 317–332. Both ranges are unused;
-  this is to be confirmed by listing R2's `round20/*` cache prefixes at declaration.
+- **Draw seeds:** `round20_lib.draw_seed`. S uses draws 301–316; the W read's sample j uses draw 317 + j.
+  - Both ranges are unused. This was checked on 2027-01-02 over 1,107,854 R2 keys under `round20/`, `derived/` and
+    `training-runs/` (the highest draw found is 232), and by a repository grep: `reports/clean_retrain_s2_draw_check.json`.
+  - The check is repeated at declaration.
 
 ## 3. Data
 
@@ -139,7 +153,10 @@ All paired conditions compare C − W per draw and caption.
 
 ## 5. Void (each computable)
 
-- A pod's canary fails. It must reproduce one stored W14b read, an `a0-w14b-r10` D20 clip, exactly.
+- A pod's canary fails. W's generator must regenerate the first stored W14b sample of `stacked-read/caches/draw217`
+  within a relative L2 of 1e-3 on body and hands (PT10's control: 5 of 5 at about 2e-4 on a Mac CPU).
+  - This replaces the plan's "reproduce one stored a0 D20 read exactly". Exact equality fails across devices by 5e-6 to
+    5e-5 relative (round 20 amendment 2).
 - Missing readings exceed section 4's thresholds: 1% of non-empty caption-draws in either arm, or 5% in any draw.
 - A pin fails. The pins are:
   - P0's `run.json` release block (release-clean, tokenizer T-c′, manifest `65484269…`);
@@ -170,8 +187,12 @@ checkpoint, step 21000.** Nothing is selected on a judge.
 | C2 | leg 1, step 20k | free-run ≥ 0.8 × L11c's step-20k value; no non-finite loss; no run of ≥ 50 consecutive steps with gradient norm > 8 × the running median | stop before leg 2 |
 | C3 | after leg 2 | the read (sections 4 and 5) | the outcomes below |
 
-C1 and C2 use a fixed list: the clean subset of round 11's 60 frequent words, read with `exposure_diagnostic.py
---word-list` and recogniser v2. The list is hash-pinned at declaration.
+C1 and C2 use a fixed list, **pinned** in `reports/clean_retrain_s2_c1c2_words.json` (SHA-256 `92ca49ce…`).
+- All 60 of round 11's frequent words are r-clean entries, so the clean subset is all 60.
+- They are read with `exposure_diagnostic.py --word-list` and recogniser v2.
+- L11c's stored free-run top-5 rates on this list (round 11's exposure reads, SHA-pinned in the file) are 0.80 at step
+  10k and 0.7833 at step 20k.
+- **Thresholds:** C1 ≥ max(0.20, 0.8 × 0.80) = **0.64**; C2 ≥ 0.8 × 0.7833 = **0.6267**.
 
 **Outcomes** (pre-declared; none is decided after data):
 - **GO-PARITY:** P, A, G1, G2, G3 (own and paired), WA, W1, W2 and N all pass.
@@ -293,19 +314,21 @@ From `clean_s2_pt6.stage2_cost(1223, 16, entries = 821)` (PT5's measured cache e
 - At most 4 L40S at once, under the $6/h total cap. Check `currentSpendPerHr` before each launch.
 - Delete every pod after its log is verified in R2.
 
-## 11. Before declaration (not done on this branch)
+## 11. Before declaration
 
-1. **The read itself, `scripts/clean_prior_s2_read.py`, is not built.** It must compute every condition of section 4
-   and its `decide` function, with mutants, and reuse:
-   - `round20_word_cache.py` with explicit draw seeds;
-   - the L-confirm two-way bootstrap and t interval;
-   - `copy_share.py` and `nonmanual_activity.py`;
-   - W5's span for WA.
+Done on this branch (2027-01-02):
+1. **The read is built.** `scripts/clean_prior_s2_read.py` has the phases entries, references, words, sentences and
+   verdict, and computes every section-4 condition and section-5 void check.
+   - `decide` is tested in `tests/test_clean_prior_s2_read.py` at every limit.
+   - Mutants: 19 of 19 killed (`scripts/clean_prior_s2_mutants.py` → `reports/clean_prior_s2_read_mutants.json`).
+   - Pod script: `runpod/fleet/clean_prior_s2_read.sh`. A full run is refused unless `S2_DECLARED` equals the rule
+     file's SHA-256 and the file carries a declaration line.
+   - A local smoke (CPU, a stand-in C) is reported in `reports/clean_retrain_s2_rule_prep.md`. A smoke on the
+     declaring bundle is still needed (C0).
+2. **The C1 and C2 word list is pinned** (section 7).
+3. **T-c′ is listed in `RELEASE_CLEAN_TOKENIZERS`**, by key, with its SHA-256 in `RELEASE_CLEAN_TOKENIZER_SHA256`.
+4. **The draw ranges are checked** (section 2).
 
-   It also needs its own pod script and a smoke on the declaring bundle. **No stage-2 sentence or word read can run
-   until this exists.** The training legs (C1 and C2 aside) do not depend on it.
-2. **C1 and C2's word list:** hash-pinned, with L11c's stored per-word hits on that subset.
-3. **T-c′ in `RELEASE_CLEAN_TOKENIZERS`** (after this review), so that `--require-listed-tokenizer` passes.
-4. **Confirm the draw ranges** (section 2) against R2's cache prefixes.
-5. **The declaration line**, the rule's SHA-256, and a bundle frozen at the declaring commit. Then an independent
+Still to do:
+- **The declaration line**, the rule's SHA-256, and a bundle frozen at the declaring commit. Then an independent
    adversarial review of the declared text.
