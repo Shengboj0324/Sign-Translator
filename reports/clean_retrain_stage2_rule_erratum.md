@@ -32,3 +32,14 @@ moved, then smoke". The bundle is re-frozen at the commit that carries this file
 6. **The ledger row's** "running" means declared. The pods start after this re-freeze.
 7. **Smoke outputs.** The pod smoke writes its read outputs and logs under `round20/clean-prior-s2/smoke/<stamp>/` only.
    Its runs are stamped `tokens-rvq-clean-s2-p0-*-<stamp>-smoke`.
+
+## Smoke 20270102T0541 found two loading defects (fixed; no limit changed)
+
+The first pod smoke on bab0a8b ran the training chain end to end: both 300-step legs, the C1/C2/health checks
+(recorded with T-c′'s refitted gains), and `CHAIN-DONE 0`. The read phases then found two defects:
+- `references` ran the round trip with the tokenizer on the GPU and the clip on the CPU. It now runs on a CPU copy of
+  the tokenizer.
+- Arm C was loaded with `decoder_gains=False`, which `load_generator` refuses for a tokenizer without accepted gains.
+  C is now loaded as is (it must have no accepted gains), then post-processed with the refitted gains.
+
+The bundle is re-frozen at the fix commit, and the smoke is repeated on it with a new stamp.

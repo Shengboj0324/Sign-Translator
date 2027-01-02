@@ -136,7 +136,11 @@ def load_arm(store, arm: str, args, device: str):
         checks = c_run_checks(store, key)
         if not checks["passes"]:
             raise SystemExit(f"arm C fails the rule's pins: {checks}")
-    _, _, sample = load_generator(store, key, mix, device, temperature=TEMPERATURE, decoder_gains=(arm == "W"))
+    # C's tokenizer (T-c′) has no accepted-gains file by design: load it as is (nothing applied), then post-process with
+    # the refitted gains explicitly; W loads d2's accepted gains
+    _, _, sample = load_generator(store, key, mix, device, temperature=TEMPERATURE, decoder_gains=True)
+    if arm == "C" and sample.decoder_gains:
+        raise SystemExit("arm C's tokenizer has accepted gains: the rule applies the refitted gains only")
     gains = dict(sample.decoder_gains or {}) if arm == "W" else refit_gains()
     if arm == "W" and {k: round(float(v), 4) for k, v in gains.items()} != D2_GAINS:
         raise SystemExit("arm W's gains are not d2's accepted 1437b965")
@@ -249,7 +253,7 @@ def run_references(args) -> int:
     store = R2Store(os.environ)
     ent = load_entries(store, args.prefix)
     sample, _, _ = load_arm(store, args.arm, args, args.device)
-    tok = sample.tokenizer
+    tok = sample.tokenizer.to("cpu").eval()                  # round trips on CPU tensors (round_trip builds them on CPU)
     rows = {}
     with torch.no_grad():
         for r in ent["references"]:
