@@ -48,8 +48,8 @@ The sources it builds on:
      - The round-3 bar came after round 2's failure was known, and only the failing factor was re-examined.
    - **This rule therefore reports the joint at a correlation of 0.5 and 0.30** (section 8, PT10). W2 = 1.00 is an
      upper limit.
-4. **W's inputs to the power analysis are estimates.** They are W's stage-2 form measured on a spent development set
-   with best-of-16 words, then adjusted to one sample with D20's a0/a4 difference. They are not a read of S.
+4. **W's inputs to the power analysis are measured (PT10)** on a spent development set: W's stage-2 form with the
+   read's own one-sample sampling, 4 draws. This replaces the earlier estimates (section 8a). They are not a read of S.
 5. **PT9's W-clean timing used `EMPTY_DENSITY` 1.2824.** That is `timed_vocabulary`'s module constant, used only when
    a caption's official selection is empty. This rule sets 1.1818 (PT4's clean re-derivation) for both arms. The
    difference touches only captions with an empty official selection: 4 of the 600 development captions had an empty
@@ -201,85 +201,86 @@ C1 and C2 use a fixed list, **pinned** in `reports/clean_retrain_s2_c1c2_words.j
 - **STOP:** A or any guard of the tier fails. P0 is not retrained, reselected or re-read to pass.
 - **There is no "direction only" tier.**
 
-## 8. Power simulation (`scripts/clean_s2_rule_power.py` → `reports/clean_retrain_s2_rule_power.json`; PT6 round 3)
+## 8. Power simulation: PT10, W14b's one-sample margin measured (`reports/clean_retrain_s2_pt10.json`; bar 6cf97c6)
 
-Size: **1,223 captions × K = 16 draws**, simulated as 611 videos × 2. 4,000 simulated reads, seed 0. The components are
-those of the OpenASL L-confirm read, video-clustered. The prior × caption interaction comes from a8 − a0.
+**What PT10 measured.** Instead of choosing between the additive and proportional estimates, PT10 read W14b's stage-2 W
+form with exactly the read's sampling: one sample per entry per draw.
+- **Material:** PT9's spent development set, 596 non-empty captions in 220 videos, draws 911–914.
+- **Words:** 623 entries per draw, generated with d2's accepted gains.
+- **Control:** 5 of 5 stored W14b samples regenerated within a relative L2 of about 2e-4.
 
-**P(at least GO-ADEQUATE | C = W) = 0.9025** (PT6 round 3; at K = 24 it is 0.967, at K = 32 0.982). The factors:
+**W14b's measured one-sample margin over blank is +0.0658**, two-way 95% interval [0.0282, 0.1010]. It falls between
+the two estimates (additive +0.0905, proportional about +0.036) and replaces both. The other measured levels:
 
-| Factor | A | G1 | G2 | G3 own | WA | W1 | W2 | N |
-|---|---|---|---|---|---|---|---|---|
-| P(pass \| C = W) | 1.00 | 0.968 | 0.932 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| Measure | Level | Interval |
+|---|---|---|
+| Specific margin | +0.479 | [0.416, 0.547] |
+| Wrist, raw (pooled / left / right) | 1.345 / 1.332 / 1.357 | [1.30, 1.39] / [1.28, 1.38] / [1.31, 1.40] |
+| Wrist, 3 Hz | 1.078 / 1.095 / 1.060 | all inside the span |
 
-- W2 is paired by entry: the difference's SD is 0.10–0.16, giving an SE of 0.004–0.006 at 600 entries (round 3).
-  - Both sibling pairs share lineage (L11c → F12 → W14b) and d2's decoder, with a per-entry correlation of about
-    0.89–0.95. So they lean optimistic for a clean prior.
-  - **Break-even:** the joint stays ≥ 0.80 while the C/W per-entry correlation of copy share is at least about 0.30
-    (a difference SD of at most 0.387).
-- **N's factor of 1.00 holds only under C = W.** A sibling pair's blink-rate interval already exceeds the limit:
-  R16 against W14b reads 1.300 [1.189, 1.426] (PT8); the point ratio is inside, the upper end is not. So N is a strict guard on blinking, and a sibling-sized
-  difference would STOP the read.
-- N uses a limit of 1.4 with a worst-deviation 90th percentile of 1.04 (PT8).
-- W's one-sample margin is taken as +0.0905 (PT9's W-clean, adjusted).
+**Simulation setup:**
+- 1,223 captions, simulated as 611 videos × 2; 4,000 reads, seed 0.
+- The OpenASL L-confirm read's spreads, video-clustered; a8 − a0's interaction.
+- W2 = 1.00 (round 3, paired), N = 1.00 (PT8).
 
-**Parity P, by the true C − W difference:**
+**Results by number of draws:**
+
+| Draws K | P(≥ GO-ADEQUATE \| C = W) | A | G1 | G2 | G3 own | WA | W1 | P(parity) | Cost (upper) |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **16** | **0.902** | 1.00 | 0.968 | 0.932 | 1.00 | 1.00 | 1.00 | 0.982 | $73.56 |
+| 24 | 0.967 | 1.00 | 0.980 | 0.987 | 1.00 | 1.00 | 1.00 | 0.997 | $93.91 |
+| 32 | 0.982 | 1.00 | 0.986 | 0.997 | 1.00 | 1.00 | 1.00 | 1.00 | $114.27 |
+
+**PT10's decision: PROCEED at K = 16** (0.902 ≥ 0.80).
+
+**P(A passes | C = W − 0.025)**, reported beside the decision: with C's own margin at the plan's forecast median, 0.0658 −
+0.025 = 0.0408, A passes with probability **0.923** at 16 draws (0.928 at 24, 0.929 at 32).
+
+**W2 sensitivity** (the reviewer's answer, section 0 item 3):
+
+| C/W per-entry correlation of copy share | P(W2) | Joint at 16 / 24 / 32 draws |
+|---|---:|---|
+| 0.5 | 0.963 | 0.869 / 0.931 / 0.946 |
+| 0.30 (break-even) | 0.886 | **0.800** / 0.857 / 0.870 |
+
+At a true C − W copy-share shift equal to the largest sibling gap (+0.036), P(W2) is about 0.58, and the joint falls
+below 0.80 at every K. **So W2 is the factor to watch.**
+
+**Parity P, by the true C − W difference, and the false-pass rates** (16 draws, from the round-3 power run, which used
+the same components; `reports/clean_retrain_s2_rule_power.json`):
 
 | True C − W | 0 | −0.005 | −0.010 | −0.015 | −0.020 | −0.024 (false GO) |
 |---|---|---|---|---|---|---|
 | P(pass) | 0.982 | 0.884 | 0.641 | 0.297 | 0.084 | 0.021 |
 
-**A, by W's (= C's) true one-sample margin:**
+- A by C's true margin: 0.026 at 0 (false pass), 0.70 at 0.03, 0.91 at 0.04, 0.99 at 0.05.
+- WA: 1.00 up to a raw pooled level of about 1.45; 0.77 at 1.50; 0.03 at the span's top.
+- G3 own: 0.023 at 0; 0.78 at 0.10.
 
-| Margin | 0 | 0.01 | 0.02 | 0.03 | 0.04 | 0.05 | 0.06 | 0.0905 |
-|---|---|---|---|---|---|---|---|---|
-| P(pass) | 0.026 (false pass) | 0.126 | 0.360 | 0.696 | 0.913 | 0.986 | 0.999 | 1.00 |
+**Reading.**
+- Under C = W the rule reaches at least GO-ADEQUATE with probability 0.90 at 16 draws.
+- At the plan's forecast median (C 0.025 nats below W) condition A still passes about 92% of the time. Parity P passes
+  rarely there: the true difference −0.025 lies beyond the −0.024 margin.
+- The weakest factors are G2 (0.93) and, under a low C/W correlation or a shift in copying, W2.
+- Under the owner's D1, GO-ADEQUATE is the realistic aim.
 
-**WA, by C's true raw pooled level, with all sides shifted together:**
+## 8a. W's inputs: the estimates and the measurement
 
-| Level | 1.357 (PT9 estimate) | 1.45 | 1.50 | 1.52 | 1.53 | 1.545 (span top) | 1.56 |
-|---|---|---|---|---|---|---|---|
-| P(pass) | 1.00 | 1.00 | 0.77 | 0.33 | 0.15 | 0.03 | 0.003 |
+- **PT9** measured +0.1385 [0.0967, 0.1745] with best-of-16 words.
+- **The estimates:** +0.0905 (additive, the round-2 bars' form) and about +0.036 (proportional, D20's ratio of 0.26).
+  The first gave a joint of 0.90; the second would have given about 0.75.
+- **PT10 measured one sample directly: +0.0658.** This supersedes both estimates. The joint is 0.902.
+- **W's wrist:**
+  - one-sample W-clean, raw: 1.345 / 1.332 / 1.357;
+  - best-of-16 W-clean, raw: 1.341 / 1.347 / 1.335;
+  - RC0 v6's control: 1.522 / 1.526 / 1.518.
 
-**G3 own, by the true specific margin:**
-
-| Specific margin | 0 | 0.05 | 0.10 | 0.504 (estimate) |
-|---|---|---|---|---|
-| P(pass) | 0.023 | 0.28 | 0.78 | 1.00 |
-
-**Reading.** The rule reaches GO-ADEQUATE under C = W with probability about 0.90, provided C's one-sample margin is
-about +0.04 or more and its wrist is at most about 1.50. Its false passes stay at their nominal levels: A about 0.026 at
-a margin of 0, and P about 0.021 at −0.024. The weakest factors under C = W are G2 (0.93) and G1 (0.97).
-
-The forecast in plan 3.4 puts the generator's true difference at −0.025, with an 80% range of −0.042 to −0.008. At that
-median, P passes rarely (about 0.02). **Under the owner's D1, GO-ADEQUATE is the realistic outcome to aim for.**
-
-## 8a. Which side of the forecast the inputs sit on
-
-- **W's margin.**
-  - PT9 measured W's stage-2 form on the 600 spent development captions at +0.1385 [0.0967, 0.1745], with best-of-16
-    words.
-  - One sample is estimated at **+0.0905**, by subtracting D20's best-of-16 gain (0.048). The bars fixed this method
-    before any result (d2aa3fb).
-  - The plan's D20 a0 figure was +0.017.
-- **Sensitivity (reviewer B1; this matters):** on D20, one sample reads +0.017 against best-of-16's +0.065, a ratio
-  of 0.26. If best-of-16 scales W's margin by that ratio instead of shifting it, W's one-sample margin is about
-  **+0.036**. Then:
-  - P(A | C = W) is about 0.83 (interpolated from section 8's table);
-  - the joint is about **0.968 × 0.932 × 0.83 ≈ 0.75, below 0.80**.
-- **So PT6's pass depends on the adjustment's form.** Under the declared subtractive form it passes (0.90); under a
-  proportional form it would not (about 0.75).
-- **Against the plan's forecast median** (C 0.025 nats below W):
-  - subtractive form: C sits near +0.065, where P(A) is about 0.99;
-  - proportional form: C sits near +0.011, where P(A) is about 0.14.
-- **Whether A holds for the clean arm is therefore the largest open risk** of stage 2, together with YouTube's
-  unmeasured effect on words. The owner must be told this with the pre-test numbers (plan 5.4, condition 2).
-- **W's wrist.** The r-clean form is much slower than RC0 v6, because fewer signs share T*'s frames:
-  - W-clean, raw (pooled / left / right): 1.341 / 1.347 / 1.335, with intervals [1.29, 1.40] / [1.30, 1.39] / [1.27, 1.41];
-  - W-clean, 3 Hz: 1.070 / 1.099 / 1.041;
-  - RC0 v6's control on the same material: 1.522 / 1.526 / 1.518.
-
-  So WA has about 0.19 of headroom on pooled raw.
+  So WA has about 0.2 of headroom on pooled raw.
+- **Caveats:**
+  - The material is a spent development set of the same register as S, not S itself.
+  - 4 draws were read, against the read's 16.
+  - The spreads used in the simulation are still the L-confirm read's best-of-16 ones. PT10's own draw SD of the margin,
+    0.0151, is close to the 0.0127 used.
 
 ## 9. Pre-test status (C0)
 
@@ -290,10 +291,11 @@ median, P passes rarely (about 0.02). **Under the owner's D1, GO-ADEQUATE is the
 | PT3 | 1 | PASS 1.0013 |
 | PT4 | 1 | PASS; both controls reproduced |
 | PT5 | 2 | PASS: S is the 1,223 captions (`8eb2635c…`); cost at K = 16 is $73.56 (upper) |
-| PT6 | 3 | **PASS: 0.9025 at K = 16** (round 2 failed at 0.737 with W2 fixed at 0.75; section 0 item 3). Under the proportional one-sample adjustment it would be about 0.75 (section 8a) |
+| PT6 | 3 | PASS: 0.9025 at K = 16 (round 2 failed at 0.737 with W2 fixed at 0.75; section 0 item 3). Superseded for W's margin by PT10's measurement |
 | PT7 | 2 | PASS: the mix is in R2, `65484269…`, read back |
 | PT8 | 1 | PASS: L = 1.4, power 1.00 (computed with PT2's per-eye blink values; the rule uses the two-eye mean, section 0) |
 | PT9 | 2 | control reproduced (1.5217 / 1.5256 / 1.5177 against 1.522 / 1.526 / 1.518 within 0.002) |
+| PT10 | bar 6cf97c6 | **PROCEED at K = 16:** W14b's measured one-sample margin +0.0658 [0.0282, 0.1010]; P(≥ GO-ADEQUATE \| C = W) = 0.902; P(A \| C = W − 0.025) = 0.923; control 5 of 5 |
 
 ## 10. Compute and cost (upper end, L40S secure at $1.09/h)
 
