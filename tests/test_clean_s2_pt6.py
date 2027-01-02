@@ -245,3 +245,30 @@ def test_joint2_multiplies_every_factor_including_w2_and_n():
     f = dict(A=.9, G1=1., G2=1., G3_own=1., WA=.5, W1=1.)
     assert m.joint2(f, .75, 1.) == pytest.approx(.9 * .5 * .75)
     assert m.joint2(dict(f, WA=1.), 1., .5) == pytest.approx(.45)
+
+
+def _round3():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("clean_s2_pt6_round3", Path(__file__).resolve().parents[1] / "scripts/clean_s2_pt6_round3.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def test_w2_paired_removes_shared_entry_variance_and_is_centred():
+    m = _round3()
+    w = {f"e{i}": (i % 10) / 10 for i in range(100)}                  # large between-entry spread
+    x = {k: v + .3 for k, v in w.items()}                             # a constant offset: C = W after centring
+    out = m.p_w2_paired(x, w)
+    assert out["sd_difference"] == 0. and out["p"] == 1.
+    noisy = {k: v + (.2 if i % 2 else -.2) for i, (k, v) in enumerate(w.items())}
+    assert m.p_w2_paired(noisy, w)["p"] == pytest.approx(__import__("scipy").stats.norm.cdf(.05 / (.201 / 600 ** .5) - 1.959964), abs=2e-3)
+    assert m.p_w2_independent(.327) == pytest.approx(__import__("scipy").stats.norm.cdf(.05 / (2 ** .5 * .327 / 600 ** .5) - 1.959964))
+
+
+def test_rejoint_replaces_w2_and_picks_the_first_k_within_bound():
+    m = _round3()
+    rows = [dict(draws=16, A=1., G1=.9, G2=.9, G3_own=1., WA=1., W1=1., N=1., usd_upper=70.),
+            dict(draws=24, A=1., G1=1., G2=1., G3_own=1., WA=1., W1=1., N=1., usd_upper=140.)]
+    assert m.rejoint(rows, 1.)["chosen"]["draws"] == 16
+    assert m.rejoint(rows, .9)["chosen"] is None                      # 0.729 at 16; 24 is over the $130 bound
