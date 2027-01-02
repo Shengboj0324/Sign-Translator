@@ -68,7 +68,7 @@ or stayed contended.
 | persons with crops | 14 | ≥ 12 | yes |
 
 - Accuracy: source 0.968; v6 0.8306 [0.792, 0.868]; v7 0.8306 [0.791, 0.868] (person bootstrap). 15 of 1,824 crops read
-  differently (7 better under v7, 6 worse, 2 both wrong); on frozen v2's isolated-crop readings, 168 differ (that reader
+  differently (5 right only under v7, 5 right only under v6, 5 wrong under both); on frozen v2's isolated-crop readings, 168 differ (that reader
   cannot read isolated letters).
 - Report-only, touched crops (window holds a frame the fix changes): 233 crops, 13 persons; v6 0.854, v7 0.850; mean
   −0.0017, bounds [−0.0056, +0.0021].
