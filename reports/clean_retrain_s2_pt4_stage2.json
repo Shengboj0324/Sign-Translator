@@ -1,0 +1,158 @@
+{
+ "banned_read": [],
+ "bar": {
+  "passes": true
+ },
+ "clean": {
+  "inputs": {
+   "acquisition/2026-10-17-v1/derived/asllrp-dai2-v1/english-gloss-v1/pairs.json": "91c9f83f8b43252c488181682a7ad4b54a0c5721dbe08194e6ad56c8595390ce",
+   "acquisition/2026-10-17-v1/derived/clean-retrain-s2/clean-prior-core-v1/manifest.json": "6548426986dfaf644a6d9c2fb138230a9cb03e9757526af77aaa62d90b294584",
+   "acquisition/2026-10-17-v1/derived/signbank-v1/lexicon.json": "e71615f50d6e60d054d16ba812c6df1e311f3e8073579f2d25f61dc95a14b116",
+   "acquisition/2026-10-17-v1/derived/signbank-v1/utterances.json": "e703e6d1ae3b069b38c50eec1c3d8af40e536cff8ca0df0a57bf5220df972a43"
+  },
+  "problems": [],
+  "sha256": "31d7e8fb02c3e3bbdbb8174af668efc3c025f9d5db2b1c0f18f5f496ff738ed2",
+  "vocabulary": 2100
+ },
+ "clean_fit_read": [
+  "acquisition/2026-10-17-v1/derived/asllrp-dai2-v1/english-gloss-v1/pairs.json",
+  "acquisition/2026-10-17-v1/derived/clean-retrain-s2/clean-prior-core-v1/manifest.json",
+  "acquisition/2026-10-17-v1/derived/signbank-v1/lexicon.json",
+  "acquisition/2026-10-17-v1/derived/signbank-v1/utterances.json"
+ ],
+ "clean_mix": [
+  "acquisition/2026-10-17-v1/derived/clean-retrain-s2/clean-prior-core-v1/manifest.json",
+  "6548426986dfaf644a6d9c2fb138230a9cb03e9757526af77aaa62d90b294584"
+ ],
+ "comparison": {
+  "lexicon": {
+   "clean": 193,
+   "clean_tiers": {
+    "signbank_alternative": 85,
+    "signbank_variant": 108
+   },
+   "rc0": 2164,
+   "rc0_tiers": {
+    "asllex_dominant": 45,
+    "asllex_translation": 1969,
+    "signbank_alternative": 64,
+    "signbank_variant": 86
+   },
+   "same_target": 148,
+   "shared_keys": 149
+  },
+  "structure": {
+   "clean": {
+    "move_scores": 23,
+    "moves": 2,
+    "parameters": 8,
+    "pointing": 2,
+    "tokens": 390
+   },
+   "rc0": {
+    "move_scores": 27,
+    "moves": 2,
+    "parameters": 8,
+    "pointing": 2,
+    "tokens": 422
+   }
+  },
+  "timing": {
+   "clean": {
+    "annotated": 2045,
+    "ceiling": 0.4671,
+    "default_seconds": 0.2336,
+    "floor": 0.1668,
+    "gap": 0.1668,
+    "lead_seconds": 0.367,
+    "lead_share": 0.4399,
+    "min_signs": 3,
+    "quantiles": 2,
+    "ratio": 0.3926,
+    "ratio_signs": 8844,
+    "sentence_seconds": 497,
+    "sentence_signs": 497,
+    "trail_seconds": 0.4672,
+    "trimmed_over_annotated": 2.9082,
+    "trimmed_over_annotated_entries": 2045
+   },
+   "rc0": {
+    "annotated": 2045,
+    "ceiling": 0.4671,
+    "default_seconds": 0.2336,
+    "floor": 0.1668,
+    "gap": 0.1668,
+    "lead_seconds": 0.367,
+    "lead_share": 0.4399,
+    "min_signs": 3,
+    "quantiles": 2,
+    "ratio": 0.3926,
+    "ratio_signs": 8825,
+    "sentence_seconds": 507,
+    "sentence_signs": 507,
+    "trail_seconds": 0.4672,
+    "trimmed_over_annotated": 2.9375,
+    "trimmed_over_annotated_entries": 2045
+   },
+   "scalars": {
+    "ceiling": [
+     0.4671,
+     0.4671
+    ],
+    "default_seconds": [
+     0.2336,
+     0.2336
+    ],
+    "floor": [
+     0.1668,
+     0.1668
+    ],
+    "gap": [
+     0.1668,
+     0.1668
+    ],
+    "lead_seconds": [
+     0.367,
+     0.367
+    ],
+    "lead_share": [
+     0.4399,
+     0.4399
+    ],
+    "min_signs": [
+     3,
+     3
+    ],
+    "ratio": [
+     0.3926,
+     0.3926
+    ],
+    "ratio_signs": [
+     8825,
+     8844
+    ],
+    "trail_seconds": [
+     0.4672,
+     0.4672
+    ],
+    "trimmed_over_annotated": [
+     2.9375,
+     2.9082
+    ],
+    "trimmed_over_annotated_entries": [
+     2045,
+     2045
+    ]
+   }
+  },
+  "train_utterances": [
+   1652,
+   1652
+  ]
+ },
+ "control": {
+  "reproduces": true,
+  "sha256": "42389ca48d48ac9923843557d66cd3e98c0faf0d5df54a3d5752ddb41f4e6f21"
+ },
+ "kind": "clean-s2-refit-stage2"
+}

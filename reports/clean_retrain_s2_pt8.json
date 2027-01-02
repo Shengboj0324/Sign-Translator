@@ -1,0 +1,171 @@
+{
+ "bars": "reports/clean_retrain_s2_prep_bars.md (e72a41f) PT8",
+ "blink_scale": "two eyes per frame, each in [0, 1] (MediaPipe blendshape-style weights); ASLLVD/RIT real clips sampled 0.05-0.75",
+ "decision": {
+  "L": 1.4,
+  "passes": true,
+  "rule": "a limit L <= 1.4 with P(N passes | C = W) >= 0.90 at 600 x 16 exists"
+ },
+ "deviation_from_bar": "pair (i) reads the gained caches cache-r16-r10 / cache-w14b-r10: the no-gains R16 cache has no index.json in the store (its chosen samples and SHA-256 cannot be pinned); d2's gains touch body and hands only, so face and blink are unchanged",
+ "gains_check": {
+  "entries_same_sample": 171,
+  "max_abs_face_blink_difference": 0.0,
+  "nogains_index": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/phase-a/cache-w14b-nogains-r10/index.json",
+   "sha256": "507ee9cc8f436107863d203ec844e46114d55d7a053883f030d901b07c7f137b"
+  }
+ },
+ "intervals": {
+  "R16_vs_W14b": {
+   "blink_rate": {
+    "c_mean": 0.7642326407921741,
+    "entries": 705,
+    "hi": 1.4260100574017807,
+    "lo": 1.1890676177308708,
+    "ratio": 1.300338940804127,
+    "w_mean": 0.5877180301311089,
+    "zero_denominator_resamples": 0
+   },
+   "face_rms": {
+    "c_mean": 0.8800731738807567,
+    "entries": 705,
+    "hi": 1.1504326518244006,
+    "lo": 1.1109254187258721,
+    "ratio": 1.1303333605138466,
+    "w_mean": 0.7785961244925813,
+    "zero_denominator_resamples": 0
+   }
+  },
+  "Tc_prime_vs_d2": {
+   "blink_rate": {
+    "c_mean": 0.7424021835171771,
+    "entries": 2100,
+    "hi": 1.013462120189667,
+    "lo": 1.0035556128972556,
+    "ratio": 1.008463407200401,
+    "w_mean": 0.7361716629641154,
+    "zero_denominator_resamples": 0
+   },
+   "face_rms": {
+    "c_mean": 0.7441169537749974,
+    "entries": 2100,
+    "hi": 0.9937737257751852,
+    "lo": 0.9925072593620607,
+    "ratio": 0.9931454365143284,
+    "w_mean": 0.7492527543464796,
+    "zero_denominator_resamples": 0
+   }
+  }
+ },
+ "kind": "clean-retrain-s2-pt8",
+ "limit": {
+  "L0": 1.4,
+  "deviations": {
+   "R16_vs_W14b/blink_rate": 1.4260100574017807,
+   "R16_vs_W14b/face_rms": 1.1504326518244006,
+   "Tc_prime_vs_d2/blink_rate": 1.013462120189667,
+   "Tc_prime_vs_d2/face_rms": 1.0075493056269988
+  },
+  "largest": 1.4260100574017807
+ },
+ "power": {
+  "L": 1.4,
+  "entries_in_source": 100,
+  "passes": true,
+  "power": 1.0,
+  "raised": false,
+  "samples_per_entry": [
+   16
+  ],
+  "seconds": 11.4,
+  "simulated": {
+   "entries": 600,
+   "inner_bootstrap": 2000,
+   "samples": 16,
+   "sims": 1000
+  },
+  "source": "/private/tmp/claude-501/s/211360666117/scratchpad/s2prep/ptA/w14b_nonmanual.json",
+  "source_sha256": "47c5a204fefba645e90682d6c28c5fc9f40eb1bdf1cb8cf8586f93156cad19ed",
+  "worst_deviation_quantiles": {
+   "0.5": 1.0286479181106984,
+   "0.8": 1.0352593045281469,
+   "0.9": 1.0395617472003755,
+   "0.95": 1.0431042365326837
+  }
+ },
+ "power_input_blink_definition": {
+  "comparison": {
+   "blink_correlation": 0.9187592722280566,
+   "blink_identical_share": 0.7432624113475177,
+   "blink_mean_per_eye": 0.6119021357907318,
+   "blink_mean_two_eye_mean_signal": 0.5877180301311089,
+   "blink_ratio_of_means": 0.9604771674340196,
+   "face_max_abs_difference": 0.0,
+   "states": 705
+  },
+  "note": "PT2's per-sample file (clean_s2_pt2.py, copy_share.nonmanual) counts blink up-crossings per eye and averages them; this module counts up-crossings of the two-eye mean. The power simulation reads PT2's values as they are (its face RMS is the same measure on all-valid generated frames). Both definitions on the stored W14b cache samples:"
+ },
+ "report_only": {
+  "Tc_prime_vs_real": {
+   "blink_rate": {
+    "c_mean": 0.7424021835171771,
+    "entries": 2100,
+    "hi": 0.9819537549965697,
+    "lo": 0.9723039846015418,
+    "ratio": 0.9771254987737626,
+    "w_mean": 0.7597818135427332,
+    "zero_denominator_resamples": 0
+   },
+   "face_rms": {
+    "c_mean": 0.7441169537749974,
+    "entries": 2100,
+    "hi": 0.9714336090467666,
+    "lo": 0.9671649057259373,
+    "ratio": 0.9693332666988351,
+    "w_mean": 0.7676585332815047,
+    "zero_denominator_resamples": 0
+   }
+  },
+  "d2_vs_real": {
+   "blink_rate": {
+    "c_mean": 0.7361716629641154,
+    "entries": 2100,
+    "hi": 0.9735631645948377,
+    "lo": 0.9640634025707505,
+    "ratio": 0.968925091180417,
+    "w_mean": 0.7597818135427332,
+    "zero_denominator_resamples": 0
+   },
+   "face_rms": {
+    "c_mean": 0.7492527543464796,
+    "entries": 2100,
+    "hi": 0.977943629951148,
+    "lo": 0.9740462121834862,
+    "ratio": 0.9760234816170856,
+    "w_mean": 0.7676585332815047,
+    "zero_denominator_resamples": 0
+   }
+  }
+ },
+ "share_of_states_with_no_blink_event": {
+  "R16": 0.24822695035460993,
+  "Tc_prime": 0.15952153110047848,
+  "W14b": 0.3219858156028369,
+  "d2": 0.16095693779904308,
+  "real": 0.1523444976076555
+ },
+ "sibling_caches": {
+  "R16": {
+   "checkpoint": "training-runs/tokens-rvq-d0b-prior-r16-rollout/checkpoints/step-00010000.pt",
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/phase-a/cache-r16-r10/index.json",
+   "sha256": "37c61da10bef5d97c8fe78d15e6c4c2ba514242593195f04dc8933d21d7aaecd"
+  },
+  "W14b": {
+   "checkpoint": "training-runs/tokens-rvq-d0b-prior-r14b-w14b/checkpoints/step-00030000.pt",
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/phase-a/cache-w14b-r10/index.json",
+   "sha256": "d316d544b3a76099e6b5960a8c521ec57aa232f583379b09043b8ec17fc9756a"
+  }
+ },
+ "sibling_entries": 705,
+ "tc_d2_clips": 10450
+}

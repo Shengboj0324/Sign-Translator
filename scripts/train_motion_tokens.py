@@ -146,15 +146,57 @@ def plan_warm_start(model, state: dict) -> int:
     return len(missing)
 
 
+def _run_of_checkpoint(key: str, flag: str) -> str:
+    parts = (key or "").split("/")
+    if len(parts) != 4 or parts[0] != "training-runs" or parts[2] != "checkpoints" or not parts[3].endswith(".pt"):
+        raise SystemExit(f"--release-clean: {flag} must be training-runs/<run>/checkpoints/<file>.pt")
+    return parts[1]
+
+
+def release_clean_prior(args, store) -> dict:
+    """Clean retrain stage 2 (docs/research/clean_retrain_stage2_plan.md 5.1 item 2): the prior stage's extra conditions.
+    ``--tokenizer-key`` must be a checkpoint of a release-clean tokenizer run (its run.json: kind motion_rvq_tokenizer,
+    a ``release`` block with ``release_clean``) trained on ``--tokenizer-manifest-sha256``, and listed in
+    ``recognizer_corpora.RELEASE_CLEAN_TOKENIZERS`` when ``--require-listed-tokenizer`` is given; no pretrained text
+    model, plan tokenizer or plan prior (their data are not release-clean); and an ``--init-key`` must be a release-clean
+    prior run on this manifest whose checkpoint embeds this very tokenizer (checked after loading, in ``main``)."""
+    from signtranslator.generation.recognizer_corpora import RELEASE_CLEAN_TOKENIZERS
+    if args.architecture != "rvq":
+        raise SystemExit("--release-clean: the prior stage needs --architecture rvq")
+    for flag, value in (("--text-model", args.text_model), ("--plan-tokenizer-key", args.plan_tokenizer_key),
+                        ("--plan-corruption-prior-key", args.plan_corruption_prior_key),
+                        ("--init-text-key", args.init_text_key)):
+        if value:
+            raise SystemExit(f"--release-clean: {flag} is refused (not release-clean data)")
+    if not args.tokenizer_key or not args.tokenizer_sha256 or not args.tokenizer_manifest_sha256:
+        raise SystemExit("--release-clean: the prior stage needs --tokenizer-key, --tokenizer-sha256 and "
+                         "--tokenizer-manifest-sha256")
+    run_name = _run_of_checkpoint(args.tokenizer_key, "--tokenizer-key")
+    run_key = f"training-runs/{run_name}/run.json"
+    run = json.loads(store.get(run_key)) if store.exists(run_key) else {}
+    if run.get("kind") != "motion_rvq_tokenizer" or not (run.get("release") or {}).get("release_clean") \
+            or run.get("manifest_sha256") != args.tokenizer_manifest_sha256:
+        raise SystemExit("--release-clean: --tokenizer-key is not a checkpoint of a release-clean tokenizer run on "
+                         "--tokenizer-manifest-sha256")
+    listed = args.tokenizer_sha256 in RELEASE_CLEAN_TOKENIZERS
+    if getattr(args, "require_listed_tokenizer", False) and not listed:
+        raise SystemExit("--release-clean: --tokenizer-sha256 is not in RELEASE_CLEAN_TOKENIZERS")
+    return dict(key=args.tokenizer_key, sha256=args.tokenizer_sha256, run=run_name,
+                manifest_sha256=args.tokenizer_manifest_sha256, listed=listed)
+
+
 def release_clean_block(manifest, args, store) -> dict:
     """Clean retrain (reports/clean_retrain_stage1.md; ``--release-clean``): refuse unless every train and val record is
     a release-clean corpus (``clean_sources.TOKENIZER_CORPORA``, within the recogniser's ``RELEASABLE_CORPORA``) with
     How2Sign's signer hygiene (train c02, val c04) and every other corpus in train only, and unless ``--init-key`` is a release-clean run's checkpoint on this
-    same manifest. Returns the ``release`` block written to run.json. Tokenizer stage only (stage 1)."""
+    same manifest. Returns the ``release`` block written to run.json. The tokenizer stage (stage 1) and, since stage 2,
+    the rvq prior stage (``release_clean_prior``: a release-clean tokenizer, no non-clean side model); the plan-prior
+    stage is refused."""
     from signtranslator.data_engineering import clean_sources as C
     from signtranslator.generation.recognizer_corpora import RELEASABLE_CORPORA
-    if args.stage != "tokenizer":
-        raise SystemExit("--release-clean covers the tokenizer stage only (clean retrain stage 1)")
+    if args.stage not in ("tokenizer", "prior"):
+        raise SystemExit("--release-clean covers the tokenizer and prior stages only (clean retrain stages 1 and 2)")
+    tokenizer = release_clean_prior(args, store) if args.stage == "prior" else None
     counts, bad = collections.Counter(), []
     for r in manifest["records"]:
         partition = r.get("partition")
@@ -180,9 +222,11 @@ def release_clean_block(manifest, args, store) -> dict:
         run = json.loads(store.get(run_key)) if store.exists(run_key) else {}
         if not (run.get("release") or {}).get("release_clean") or run.get("manifest_sha256") != args.manifest_sha256:
             raise SystemExit("--release-clean: --init-key is not a release-clean run on this manifest")
+        if tokenizer is not None and ((run.get("release") or {}).get("tokenizer") or {}).get("sha256") != args.tokenizer_sha256:
+            raise SystemExit("--release-clean: --init-key's run trained over another tokenizer")
         init = dict(key=args.init_key, sha256=args.init_sha256, run=parts[1])
     return dict(release_clean=True, rule="signtranslator/data_engineering/clean_sources.py", init=init,
-                records=dict(sorted(counts.items())))
+                records=dict(sorted(counts.items())), **(dict(tokenizer=tokenizer) if tokenizer else {}))
 
 
 def main(argv=None) -> int:
@@ -237,6 +281,9 @@ def main(argv=None) -> int:
                                                     "layouts (data.layout_adapter)")
     parser.add_argument("--fps", type=float, help="resample states whose rate differs from this (mixed-rate corpora)")
     parser.add_argument("--steps", type=int, default=50_000)
+    parser.add_argument("--schedule-steps", type=int,
+                        help="the cosine schedule's length when it differs from --steps (clean retrain stage 2: the L11c "
+                             "leg runs a 60000-step schedule and stops at step 20000); default: --steps, as every earlier run")
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--lr", type=float, default=3e-4)
     parser.add_argument("--warmup", type=int, default=1_000)
@@ -329,12 +376,20 @@ def main(argv=None) -> int:
     parser.add_argument("--cache-bytes", type=int, default=8 * 2 ** 30)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--release-clean", action="store_true",
-                        help="clean retrain stage 1: refuse any record outside the release-clean corpora and How2Sign c02 (train) / c04 (val), and any --init-key that is not a release-clean run on this manifest; records a release block in run.json")
+                        help="clean retrain stages 1 and 2: refuse any record outside the release-clean corpora and How2Sign c02 (train) / c04 (val), and any --init-key that is not a release-clean run on this manifest; the prior stage also needs a release-clean tokenizer run (--tokenizer-manifest-sha256) and refuses --text-model and the plan models; records a release block in run.json")
+    parser.add_argument("--require-listed-tokenizer", action="store_true",
+                        help="with --release-clean --stage prior: the tokenizer's SHA-256 must be in "
+                             "recognizer_corpora.RELEASE_CLEAN_TOKENIZERS")
     parser.add_argument("--device", default="auto")
     args = parser.parse_args(argv)
     if args.device == "mps":
         raise SystemExit("MPS is refused: it miscomputes rotation operations at batch scale")
     prior_stage = args.stage in ("prior", "plan-prior")
+    if args.schedule_steps is not None and args.schedule_steps < args.steps:
+        raise SystemExit("--schedule-steps must be at least --steps (a schedule is stopped early, never run past its end)")
+    schedule_total = args.schedule_steps if args.schedule_steps is not None else args.steps
+    if args.require_listed_tokenizer and not (args.release_clean and args.stage == "prior"):
+        raise SystemExit("--require-listed-tokenizer is for --release-clean --stage prior")
     if args.stage == "plan-prior" and (args.architecture != "rvq" or not args.plan_tokenizer_key):
         raise SystemExit("--stage plan-prior needs --architecture rvq and --plan-tokenizer-key")
     if args.plan_tokenizer_key and (not prior_stage or args.architecture != "rvq" or not args.plan_tokenizer_sha256):
@@ -514,6 +569,8 @@ def main(argv=None) -> int:
                     else warm_start_compatible(init["config"], config.to_dict()))
             if init.get("kind") != kind or not same:
                 raise SystemExit("--init-key is a different kind or config")
+            if release is not None and args.stage == "prior" and init.get("tokenizer_sha256") != args.tokenizer_sha256:
+                raise SystemExit("--release-clean: --init-key's checkpoint embeds another tokenizer")
             if plan_detail and not init["config"].get("plan_window"):
                 # round 17: a plan-less prior (W14b); the plan modules keep their zero initialisation
                 added = plan_warm_start(model, init.get("ema") or init["model"])
@@ -661,7 +718,7 @@ def main(argv=None) -> int:
             batch, spans = split_spans(batch)
             tokens, mask, motion, *loci = to_device(batch, device)
             for group in optimizer.param_groups:
-                group["lr"] = lr_at(step, base=args.lr, warmup=args.warmup, total=args.steps)
+                group["lr"] = lr_at(step, base=args.lr, warmup=args.warmup, total=schedule_total)
             if getattr(getattr(model, "config", None), "codebook_follows_lr", False):
                 # full rate through warmup (the codebooks must form), then the cosine decay's share of the peak
                 model.codebook_rate = 1. if step < args.warmup else optimizer.param_groups[0]["lr"] / args.lr

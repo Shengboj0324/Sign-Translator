@@ -1,0 +1,43 @@
+{
+ "decoder_gains": {
+  "accepted": false,
+  "clips": 300,
+  "gains": {
+   "body": 1.1431,
+   "left_hand": 1.1536,
+   "right_hand": 1.127
+  },
+  "source": "reports/clean_retrain_s2_pt3.json",
+  "tokenizer_key": "training-runs/tokens-rvq-clean-s1b-d2c/checkpoints/step-00002000.pt",
+  "tokenizer_sha256": "1e0b9e6b243ebacd49d52ebf882270606a27a1094341246613b368097a326f94",
+  "variation_ratios": {
+   "body": 0.8748,
+   "left_hand": 0.8669,
+   "right_hand": 0.8873
+  }
+ },
+ "description": "The CPU refits of docs/research/clean_retrain_stage2_plan.md 1.1 rows 4, 7, 8 and 12 for the clean build on T-c'. Opt-in by name only: nothing reads this file by default.",
+ "empty_density": 1.1818,
+ "empty_density_rule": "scripts/clean_s2_refits.py empty_density with r-clean (How2Sign c02/c04 train text)",
+ "kind": "clean-s2-refits",
+ "mix": {
+  "built_by": "scripts/build_clean_prior_mix.py",
+  "key": "acquisition/2026-10-17-v1/derived/clean-retrain-s2/clean-prior-core-v1/manifest.json",
+  "sha256": "6548426986dfaf644a6d9c2fb138230a9cb03e9757526af77aaa62d90b294584",
+  "stored_in_r2": false
+ },
+ "name": "clean-s2-refits-v1",
+ "stage2_model_rule": "scripts/clean_s2_refits.py fit_model_clean (no ASL Citizen gloss map, no ASL-LEX 2.0)",
+ "stage2_model_sha256": "31d7e8fb02c3e3bbdbb8174af668efc3c025f9d5db2b1c0f18f5f496ff738ed2",
+ "status": "prepared, not adopted (stage 2 not declared; RC0 unchanged)",
+ "vocabulary": {
+  "corpora": [
+   "asllvd-text-v1",
+   "rit-text-r6"
+  ],
+  "entries": 2100,
+  "name": "r-clean",
+  "rule": "compositional.training_vocabulary(clean-prior-core-v1, corpora)",
+  "sha256": "770286eac0ce51647df2b3d1a2f2fa11868a31c6e53571641b5ce413d2b11717"
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "bar": {
+  "passes": true,
+  "rule": "2100 +/- 21 entries"
+ },
+ "clean_mix": [
+  "acquisition/2026-10-17-v1/derived/clean-retrain-s2/clean-prior-core-v1/manifest.json",
+  "6548426986dfaf644a6d9c2fb138230a9cb03e9757526af77aaa62d90b294584"
+ ],
+ "entries": 2100,
+ "in_both": 2100,
+ "kind": "clean-s2-refit-vocab",
+ "only_clean": 0,
+ "r10_entries": 2378,
+ "r10_only": 278,
+ "seconds_changed": 457,
+ "seconds_changed_median_abs": 0.0626,
+ "sha256": "770286eac0ce51647df2b3d1a2f2fa11868a31c6e53571641b5ce413d2b11717"
+}

@@ -1,0 +1,1397 @@
+{
+ "bar": "reports/clean_retrain_s2_prep_bars.md (e72a41f): P(at least GO-ADEQUATE | C = W) >= 0.80 at a size whose recomputed stage-2 cost is within $130",
+ "entries": 821,
+ "estimates": {
+  "a0": {
+   "margin": 0.016599840000000005,
+   "margin_sd": 0.3471015285154618,
+   "specific": 0.5594537199999999,
+   "specific_sd": 1.1038074929627917
+  },
+  "a8_minus_a0": {
+   "margin": {
+    "mean": 0.01486832,
+    "sd": 0.2703505129769711
+   },
+   "specific": {
+    "mean": 0.019183520000000006,
+    "sd": 0.31525792224635335
+   },
+   "spot": {
+    "mean": 0.018952983960407458,
+    "sd": 0.21541186032300128
+   },
+   "wrist": {
+    "mean": -0.023537859079326214,
+    "sd": 0.3252332213456076
+   }
+  },
+  "best_of_16_gain_d20": {
+   "margin": 0.04804294,
+   "specific": 0.045504699999999995
+  },
+  "bleu_arm_draw_sd": {
+   "core_crossfade": 0.19734883684936452,
+   "core_crossfade@predicted": 0.17526667052552075
+  },
+  "bleu_pair_a8_a0": {
+   "a0": 1.943,
+   "a8": 1.987,
+   "note": "sentence bootstrap of a8 - a0 from the plan's record: +0.044 [-0.315, +0.391]"
+  },
+  "components": {
+   "lc|R+P+L|margin": {
+    "K": 32,
+    "N": 2216,
+    "draw_mean_sd": 0.013578,
+    "icc": 0.034312,
+    "mean": 0.172918,
+    "sigma_c": 0.397867,
+    "sigma_e": 0.225191,
+    "sigma_g": 0.012707,
+    "videos": 806
+   },
+   "lc|R+P+L|specific": {
+    "K": 32,
+    "N": 2216,
+    "draw_mean_sd": 0.016172,
+    "icc": 0.034682,
+    "mean": 0.608173,
+    "sigma_c": 1.236949,
+    "sigma_e": 0.268366,
+    "sigma_g": 0.015134,
+    "videos": 806
+   },
+   "lc|R+P+L|spot": {
+    "K": 32,
+    "N": 2130,
+    "draw_mean_sd": 0.014928,
+    "icc": 0.02775,
+    "mean": 0.385709,
+    "sigma_c": 0.212022,
+    "sigma_e": 0.17306,
+    "sigma_g": 0.014449,
+    "videos": 804
+   },
+   "lc|R+P+L|wrist_left": {
+    "K": 32,
+    "N": 2196,
+    "draw_mean_sd": 0.031612,
+    "icc": 0.038875,
+    "mean": 1.697168,
+    "sigma_c": 0.562659,
+    "sigma_e": 0.17272,
+    "sigma_g": 0.031397,
+    "videos": 805
+   },
+   "lc|R+P+L|wrist_pooled": {
+    "K": 32,
+    "N": 2196,
+    "draw_mean_sd": 0.033168,
+    "icc": 0.040862,
+    "mean": 1.623013,
+    "sigma_c": 0.506688,
+    "sigma_e": 0.138636,
+    "sigma_g": 0.033036,
+    "videos": 805
+   },
+   "lc|R+P+L|wrist_right": {
+    "K": 32,
+    "N": 2196,
+    "draw_mean_sd": 0.045043,
+    "icc": 0.038729,
+    "mean": 1.548859,
+    "sigma_c": 0.483397,
+    "sigma_e": 0.178288,
+    "sigma_g": 0.044882,
+    "videos": 805
+   },
+   "w5|core_crossfade@predicted|margin": {
+    "K": 24,
+    "N": 500,
+    "draw_mean_sd": 0.017103,
+    "icc": 0.102161,
+    "mean": 0.055946,
+    "sigma_c": 0.315868,
+    "sigma_e": 0.181579,
+    "sigma_g": 0.015052,
+    "videos": 192
+   },
+   "w5|core_crossfade@predicted|specific": {
+    "K": 24,
+    "N": 500,
+    "draw_mean_sd": 0.01462,
+    "icc": 0.058561,
+    "mean": 0.570355,
+    "sigma_c": 1.080506,
+    "sigma_e": 0.225542,
+    "sigma_g": 0.010583,
+    "videos": 192
+   },
+   "w5|core_crossfade@predicted|spot": {
+    "K": 24,
+    "N": 486,
+    "draw_mean_sd": 0.014022,
+    "icc": 0.0,
+    "mean": 0.346828,
+    "sigma_c": 0.177684,
+    "sigma_e": 0.153108,
+    "sigma_g": 0.012182,
+    "videos": 189
+   },
+   "w5|core_crossfade@predicted|wrist": {
+    "K": 24,
+    "N": 494,
+    "draw_mean_sd": 0.039078,
+    "icc": 0.034849,
+    "mean": 1.787078,
+    "sigma_c": 0.555546,
+    "sigma_e": 0.15575,
+    "sigma_g": 0.038445,
+    "videos": 190
+   },
+   "w5|core_crossfade|margin": {
+    "K": 24,
+    "N": 500,
+    "draw_mean_sd": 0.016124,
+    "icc": 0.150866,
+    "mean": 0.05453,
+    "sigma_c": 0.302368,
+    "sigma_e": 0.179717,
+    "sigma_g": 0.013978,
+    "videos": 192
+   },
+   "w5|core_crossfade|specific": {
+    "K": 24,
+    "N": 500,
+    "draw_mean_sd": 0.015008,
+    "icc": 0.067394,
+    "mean": 0.5979,
+    "sigma_c": 1.08273,
+    "sigma_e": 0.224606,
+    "sigma_g": 0.011151,
+    "videos": 192
+   },
+   "w5|core_crossfade|spot": {
+    "K": 24,
+    "N": 486,
+    "draw_mean_sd": 0.013158,
+    "icc": 0.0,
+    "mean": 0.30604,
+    "sigma_c": 0.172737,
+    "sigma_e": 0.147983,
+    "sigma_g": 0.011316,
+    "videos": 189
+   },
+   "w5|core_crossfade|wrist": {
+    "K": 24,
+    "N": 494,
+    "draw_mean_sd": 0.05293,
+    "icc": 0.116399,
+    "mean": 2.301196,
+    "sigma_c": 0.997543,
+    "sigma_e": 0.260776,
+    "sigma_g": 0.051613,
+    "videos": 190
+   }
+  },
+  "interaction_sd": {
+   "margin": 0.09215862373798528,
+   "specific": 0.0,
+   "spot": 0.05103332959813469,
+   "wrist": 0.0
+  },
+  "w1_top5_a5": {
+   "ci95": [
+    0.0304,
+    0.0529
+   ],
+   "n": 438,
+   "reader": "recogniser v3d (W1's reader is v2)",
+   "se": 0.0057399013904023575
+  },
+  "wrist_levels_lc": {
+   "left": 1.697167788384752,
+   "pooled": 1.6230133139718754,
+   "right": 1.5488588399803418
+  },
+  "wrist_rho": {
+   "c": [
+    [
+     1.0,
+     0.9727128786725779,
+     0.9628941719295552
+    ],
+    [
+     0.9727128786725779,
+     1.0,
+     0.8740042846259122
+    ],
+    [
+     0.9628941719295552,
+     0.8740042846259122,
+     1.0
+    ]
+   ],
+   "e": [
+    [
+     0.9999999999999998,
+     0.7822568583640847,
+     0.7973620197022415
+    ],
+    [
+     0.7822568583640848,
+     1.0,
+     0.24778714326497994
+    ],
+    [
+     0.7973620197022415,
+     0.24778714326497997,
+     1.0
+    ]
+   ],
+   "g": [
+    [
+     1.0,
+     0.8037435713266342,
+     0.9086448587999543
+    ],
+    [
+     0.8037435713266342,
+     1.0,
+     0.48187352618959944
+    ],
+    [
+     0.9086448587999543,
+     0.48187352618959944,
+     1.0
+    ]
+   ]
+  }
+ },
+ "kind": "clean-s2-pt6",
+ "notes": [
+  "This rerun plugs in W2 = 0.75 (PT2's per-entry SD, independent arms, 1.96 bound: an estimate, flagged) and N = 1.0 (PT8); no placeholder remains. W2 and N enter as placeholders of 1.0 (flagged in each choice row) until PT2 and PT8 give them; they can only lower P.",
+  "No stored OpenASL read with one sample per entry exists: the OpenASL reads (timed vocabulary, T*, meaning pack, lexical miss, its confirmation, stacked) used best-of-16 caches chosen by v3d. openasl_estimate's mu is the confirmation read's best-of-16 R+P+L margin minus the D20 best-of-16 gain (a4n16 - a0): an estimate, not a measurement.",
+  "The draw components come from best-of-16 draws; one sample per entry may vary more between draws (unmeasured).",
+  "G4 is the paired wrist guard of lexical_miss_confirm_read (side rule, delta 2.5% of W5's span) applied to C - W with independent draws of the two priors: the draw-common wrist component (sigma_g 0.031-0.045 per arm on OpenASL) does not cancel as it does in a form-against-form read on shared draws, and it does not shrink with captions.",
+  "The prior x caption interaction is what a8 - a0 leaves after two arms' best-of-16 draw noise; it is 0 for the specific margin and the wrist (all of a8 - a0's spread is draw noise at that level) and 0.092 for the margin.",
+  "G1 uses D20's per-draw BLEU SD (W5, @predicted) unshrunk with N and a8 - a0's sentence-bootstrap SE scaled 1/sqrt(N); W1 uses the A5 word read's top-5 SE (recogniser v3d, not v2).",
+  "Guards are independent factors (the bar's rule); A and G3 own are correlated in truth, so the product is conservative there."
+ ],
+ "passes_primary": false,
+ "primary": "d20",
+ "scenarios": {
+  "d20": {
+   "choice": {
+    "chosen": null,
+    "passes": false,
+    "rows": [
+     {
+      "captions": 1600,
+      "draws": 16,
+      "meets": false,
+      "p": 0.0861,
+      "placeholders": [],
+      "usd_upper": 83.05,
+      "within_bound": true
+     },
+     {
+      "captions": 1600,
+      "draws": 24,
+      "meets": false,
+      "p": 0.1394,
+      "placeholders": [],
+      "usd_upper": 108.16,
+      "within_bound": true
+     },
+     {
+      "captions": 2400,
+      "draws": 24,
+      "meets": false,
+      "p": 0.1748,
+      "placeholders": [],
+      "usd_upper": 138.39,
+      "within_bound": false
+     },
+     {
+      "captions": 1600,
+      "draws": 32,
+      "meets": false,
+      "p": 0.1897,
+      "placeholders": [],
+      "usd_upper": 133.26,
+      "within_bound": false
+     },
+     {
+      "captions": 2400,
+      "draws": 32,
+      "meets": false,
+      "p": 0.2442,
+      "placeholders": [],
+      "usd_upper": 173.57,
+      "within_bound": false
+     },
+     {
+      "captions": 3200,
+      "draws": 32,
+      "meets": false,
+      "p": 0.2898,
+      "placeholders": [],
+      "usd_upper": 213.87,
+      "within_bound": false
+     }
+    ]
+   },
+   "inputs": {
+    "A": {
+     "icc": 0.034312,
+     "mu": 0.016599840000000005,
+     "sigma_c": 0.2969533145273343,
+     "sigma_e": 0.181579,
+     "sigma_g": 0.015052
+    },
+    "G2": {
+     "icc": 0.02775,
+     "mu": 0.0,
+     "sigma_c": 0.05103332959813469,
+     "sigma_e": 0.21652741010781984,
+     "sigma_g": 0.017227949616829046
+    },
+    "G3_own": {
+     "icc": 0.034682,
+     "mu": 0.5594537199999999,
+     "sigma_c": 1.0807141741852022,
+     "sigma_e": 0.225542,
+     "sigma_g": 0.010583
+    },
+    "G4": [
+     {
+      "icc": 0.040862,
+      "mu": 0.0,
+      "rho": {
+       "c": [
+        [
+         1.0,
+         0.9727128786725779,
+         0.9628941719295552
+        ],
+        [
+         0.9727128786725779,
+         1.0,
+         0.8740042846259122
+        ],
+        [
+         0.9628941719295552,
+         0.8740042846259122,
+         1.0
+        ]
+       ],
+       "e": [
+        [
+         0.9999999999999998,
+         0.7822568583640847,
+         0.7973620197022415
+        ],
+        [
+         0.7822568583640848,
+         1.0,
+         0.24778714326497994
+        ],
+        [
+         0.7973620197022415,
+         0.24778714326497997,
+         1.0
+        ]
+       ],
+       "g": [
+        [
+         1.0,
+         0.8037435713266342,
+         0.9086448587999543
+        ],
+        [
+         0.8037435713266342,
+         1.0,
+         0.48187352618959944
+        ],
+        [
+         0.9086448587999543,
+         0.48187352618959944,
+         1.0
+        ]
+       ]
+      },
+      "sigma_c": 0.0,
+      "sigma_e": 0.19606091143315643,
+      "sigma_g": 0.04671995924655758
+     },
+     {
+      "icc": 0.038875,
+      "mu": 0.0,
+      "rho": {
+       "c": [
+        [
+         1.0,
+         0.9727128786725779,
+         0.9628941719295552
+        ],
+        [
+         0.9727128786725779,
+         1.0,
+         0.8740042846259122
+        ],
+        [
+         0.9628941719295552,
+         0.8740042846259122,
+         1.0
+        ]
+       ],
+       "e": [
+        [
+         0.9999999999999998,
+         0.7822568583640847,
+         0.7973620197022415
+        ],
+        [
+         0.7822568583640848,
+         1.0,
+         0.24778714326497994
+        ],
+        [
+         0.7973620197022415,
+         0.24778714326497997,
+         1.0
+        ]
+       ],
+       "g": [
+        [
+         1.0,
+         0.8037435713266342,
+         0.9086448587999543
+        ],
+        [
+         0.8037435713266342,
+         1.0,
+         0.48187352618959944
+        ],
+        [
+         0.9086448587999543,
+         0.48187352618959944,
+         1.0
+        ]
+       ]
+      },
+      "sigma_c": 0.0,
+      "sigma_e": 0.24426296649308102,
+      "sigma_g": 0.044402063217828074
+     },
+     {
+      "icc": 0.038729,
+      "mu": 0.0,
+      "rho": {
+       "c": [
+        [
+         1.0,
+         0.9727128786725779,
+         0.9628941719295552
+        ],
+        [
+         0.9727128786725779,
+         1.0,
+         0.8740042846259122
+        ],
+        [
+         0.9628941719295552,
+         0.8740042846259122,
+         1.0
+        ]
+       ],
+       "e": [
+        [
+         0.9999999999999998,
+         0.7822568583640847,
+         0.7973620197022415
+        ],
+        [
+         0.7822568583640848,
+         1.0,
+         0.24778714326497994
+        ],
+        [
+         0.7973620197022415,
+         0.24778714326497997,
+         1.0
+        ]
+       ],
+       "g": [
+        [
+         1.0,
+         0.8037435713266342,
+         0.9086448587999543
+        ],
+        [
+         0.8037435713266342,
+         1.0,
+         0.48187352618959944
+        ],
+        [
+         0.9086448587999543,
+         0.48187352618959944,
+         1.0
+        ]
+       ]
+      },
+      "sigma_c": 0.0,
+      "sigma_e": 0.2521373076083744,
+      "sigma_g": 0.06347273310642926
+     }
+    ],
+    "P": {
+     "icc": 0.034312,
+     "mu": 0.0,
+     "sigma_c": 0.09215862373798528,
+     "sigma_e": 0.2567914844421442,
+     "sigma_g": 0.02128674254083983
+    }
+   },
+   "sizes": {
+    "1600x16": {
+     "A": 0.482,
+     "G1": 0.98825,
+     "G1_draw_sd_scaled": 0.998,
+     "G2": 0.98125,
+     "G3_own": 1.0,
+     "G4": 0.2455,
+     "G4_if_level_inside_by_0.01": 0.401,
+     "G4_sides": {
+      "all": 0.2455,
+      "left": 0.35875,
+      "pooled": 0.334,
+      "right": 0.99825
+     },
+     "P_parity": 0.97,
+     "P_parity_t_only": 0.97325,
+     "W1": 0.9999999999999999,
+     "cost_lower": {
+      "cache_hours": 12.17,
+      "end": "lower",
+      "entries": 1100,
+      "fixed_hours": 16.3,
+      "hours": 55.07,
+      "read_hours": 25.6,
+      "s2_5_hours": 38.77,
+      "usd": 62.03
+     },
+     "cost_upper": {
+      "cache_hours": 9.08,
+      "end": "upper",
+      "entries": 821,
+      "fixed_hours": 26.3,
+      "hours": 74.36,
+      "read_hours": 36.98,
+      "s2_5_hours": 48.06,
+      "usd": 83.05
+     },
+     "joint_without_w2_n": 0.1147
+    },
+    "1600x24": {
+     "A": 0.523,
+     "G1": 0.99375,
+     "G1_draw_sd_scaled": 0.997,
+     "G2": 0.99775,
+     "G3_own": 1.0,
+     "G4": 0.3585,
+     "G4_if_level_inside_by_0.01": 0.5735,
+     "G4_sides": {
+      "all": 0.3585,
+      "left": 0.4925,
+      "pooled": 0.43325,
+      "right": 1.0
+     },
+     "P_parity": 0.9955,
+     "P_parity_t_only": 0.997,
+     "W1": 0.9999999999999999,
+     "cost_lower": {
+      "cache_hours": 18.26,
+      "end": "lower",
+      "entries": 1100,
+      "fixed_hours": 16.3,
+      "hours": 73.96,
+      "read_hours": 38.4,
+      "s2_5_hours": 57.66,
+      "usd": 82.61
+     },
+     "cost_upper": {
+      "cache_hours": 13.63,
+      "end": "upper",
+      "entries": 821,
+      "fixed_hours": 26.3,
+      "hours": 97.39,
+      "read_hours": 55.47,
+      "s2_5_hours": 71.09,
+      "usd": 108.16
+     },
+     "joint_without_w2_n": 0.1859
+    },
+    "1600x32": {
+     "A": 0.5345,
+     "G1": 0.99625,
+     "G1_draw_sd_scaled": 0.99775,
+     "G2": 1.0,
+     "G3_own": 1.0,
+     "G4": 0.475,
+     "G4_if_level_inside_by_0.01": 0.74025,
+     "G4_sides": {
+      "all": 0.475,
+      "left": 0.60625,
+      "pooled": 0.55725,
+      "right": 1.0
+     },
+     "P_parity": 0.99925,
+     "P_parity_t_only": 0.99975,
+     "W1": 0.9999999999999999,
+     "cost_lower": {
+      "cache_hours": 24.34,
+      "end": "lower",
+      "entries": 1100,
+      "fixed_hours": 16.3,
+      "hours": 92.84,
+      "read_hours": 51.2,
+      "s2_5_hours": 76.54,
+      "usd": 103.2
+     },
+     "cost_upper": {
+      "cache_hours": 18.17,
+      "end": "upper",
+      "entries": 821,
+      "fixed_hours": 26.3,
+      "hours": 120.42,
+      "read_hours": 73.96,
+      "s2_5_hours": 94.12,
+      "usd": 133.26
+     },
+     "joint_without_w2_n": 0.2529
+    },
+    "2400x24": {
+     "A": 0.672,
+     "G1": 0.99975,
+     "G1_draw_sd_scaled": 0.99975,
+     "G2": 1.0,
+     "G3_own": 1.0,
+     "G4": 0.347,
+     "G4_if_level_inside_by_0.01": 0.587,
+     "G4_sides": {
+      "all": 0.347,
+      "left": 0.4805,
+      "pooled": 0.42975,
+      "right": 1.0
+     },
+     "P_parity": 0.99725,
+     "P_parity_t_only": 0.998,
+     "W1": 0.9999999999999999,
+     "cost_lower": {
+      "cache_hours": 18.26,
+      "end": "lower",
+      "entries": 1100,
+      "fixed_hours": 16.3,
+      "hours": 93.16,
+      "read_hours": 57.6,
+      "s2_5_hours": 76.86,
+      "usd": 103.54
+     },
+     "cost_upper": {
+      "cache_hours": 13.63,
+      "end": "upper",
+      "entries": 821,
+      "fixed_hours": 26.3,
+      "hours": 125.13,
+      "read_hours": 83.2,
+      "s2_5_hours": 98.83,
+      "usd": 138.39
+     },
+     "joint_without_w2_n": 0.2331
+    },
+    "2400x32": {
+     "A": 0.68675,
+     "G1": 0.99975,
+     "G1_draw_sd_scaled": 1.0,
+     "G2": 1.0,
+     "G3_own": 1.0,
+     "G4": 0.47425,
+     "G4_if_level_inside_by_0.01": 0.7435,
+     "G4_sides": {
+      "all": 0.47425,
+      "left": 0.606,
+      "pooled": 0.54775,
+      "right": 1.0
+     },
+     "P_parity": 0.99925,
+     "P_parity_t_only": 1.0,
+     "W1": 0.9999999999999999,
+     "cost_lower": {
+      "cache_hours": 24.34,
+      "end": "lower",
+      "entries": 1100,
+      "fixed_hours": 16.3,
+      "hours": 118.44,
+      "read_hours": 76.8,
+      "s2_5_hours": 102.14,
+      "usd": 131.1
+     },
+     "cost_upper": {
+      "cache_hours": 18.17,
+      "end": "upper",
+      "entries": 821,
+      "fixed_hours": 26.3,
+      "hours": 157.4,
+      "read_hours": 110.93,
+      "s2_5_hours": 131.1,
+      "usd": 173.57
+     },
+     "joint_without_w2_n": 0.3256
+    },
+    "3200x32": {
+     "A": 0.78825,
+     "G1": 1.0,
+     "G1_draw_sd_scaled": 1.0,
+     "G2": 1.0,
+     "G3_own": 1.0,
+     "G4": 0.49025,
+     "G4_if_level_inside_by_0.01": 0.74025,
+     "G4_sides": {
+      "all": 0.49025,
+      "left": 0.6205,
+      "pooled": 0.56125,
+      "right": 1.0
+     },
+     "P_parity": 1.0,
+     "P_parity_t_only": 1.0,
+     "W1": 0.9999999999999999,
+     "cost_lower": {
+      "cache_hours": 24.34,
+      "end": "lower",
+      "entries": 1100,
+      "fixed_hours": 16.3,
+      "hours": 144.04,
+      "read_hours": 102.4,
+      "s2_5_hours": 127.74,
+      "usd": 159.01
+     },
+     "cost_upper": {
+      "cache_hours": 18.17,
+      "end": "upper",
+      "entries": 821,
+      "fixed_hours": 26.3,
+      "hours": 194.38,
+      "read_hours": 147.91,
+      "s2_5_hours": 168.08,
+      "usd": 213.87
+     },
+     "joint_without_w2_n": 0.3864
+    }
+   }
+  },
+  "openasl_estimate": {
+   "choice": {
+    "chosen": null,
+    "passes": false,
+    "rows": [
+     {
+      "captions": 1600,
+      "draws": 16,
+      "meets": false,
+      "p": 0.1645,
+      "placeholders": [],
+      "usd_upper": 83.05,
+      "within_bound": true
+     },
+     {
+      "captions": 1600,
+      "draws": 24,
+      "meets": false,
+      "p": 0.2678,
+      "placeholders": [],
+      "usd_upper": 108.16,
+      "within_bound": true
+     },
+     {
+      "captions": 2400,
+      "draws": 24,
+      "meets": false,
+      "p": 0.2649,
+      "placeholders": [],
+      "usd_upper": 138.39,
+      "within_bound": false
+     },
+     {
+      "captions": 1600,
+      "draws": 32,
+      "meets": false,
+      "p": 0.3426,
+      "placeholders": [],
+      "usd_upper": 133.26,
+      "within_bound": false
+     },
+     {
+      "captions": 2400,
+      "draws": 32,
+      "meets": false,
+      "p": 0.3612,
+      "placeholders": [],
+      "usd_upper": 173.57,
+      "within_bound": false
+     },
+     {
+      "captions": 3200,
+      "draws": 32,
+      "meets": false,
+      "p": 0.3605,
+      "placeholders": [],
+      "usd_upper": 213.87,
+      "within_bound": false
+     }
+    ]
+   },
+   "inputs": {
+    "A": {
+     "icc": 0.034312,
+     "mu": 0.12487505999999998,
+     "sigma_c": 0.397867,
+     "sigma_e": 0.225191,
+     "sigma_g": 0.012707
+    },
+    "G2": {
+     "icc": 0.02775,
+     "mu": 0.0,
+     "sigma_c": 0.05103332959813469,
+     "sigma_e": 0.24474379910428784,
+     "sigma_g": 0.02043397176272885
+    },
+    "G3_own": {
+     "icc": 0.034682,
+     "mu": 0.5626683,
+     "sigma_c": 1.236949,
+     "sigma_e": 0.268366,
+     "sigma_g": 0.015134
+    },
+    "G4": [
+     {
+      "icc": 0.040862,
+      "mu": 0.0,
+      "rho": {
+       "c": [
+        [
+         1.0,
+         0.9727128786725779,
+         0.9628941719295552
+        ],
+        [
+         0.9727128786725779,
+         1.0,
+         0.8740042846259122
+        ],
+        [
+         0.9628941719295552,
+         0.8740042846259122,
+         1.0
+        ]
+       ],
+       "e": [
+        [
+         0.9999999999999998,
+         0.7822568583640847,
+         0.7973620197022415
+        ],
+        [
+         0.7822568583640848,
+         1.0,
+         0.24778714326497994
+        ],
+        [
+         0.7973620197022415,
+         0.24778714326497997,
+         1.0
+        ]
+       ],
+       "g": [
+        [
+         1.0,
+         0.8037435713266342,
+         0.9086448587999543
+        ],
+        [
+         0.8037435713266342,
+         1.0,
+         0.48187352618959944
+        ],
+        [
+         0.9086448587999543,
+         0.48187352618959944,
+         1.0
+        ]
+       ]
+      },
+      "sigma_c": 0.0,
+      "sigma_e": 0.19606091143315643,
+      "sigma_g": 0.04671995924655758
+     },
+     {
+      "icc": 0.038875,
+      "mu": 0.0,
+      "rho": {
+       "c": [
+        [
+         1.0,
+         0.9727128786725779,
+         0.9628941719295552
+        ],
+        [
+         0.9727128786725779,
+         1.0,
+         0.8740042846259122
+        ],
+        [
+         0.9628941719295552,
+         0.8740042846259122,
+         1.0
+        ]
+       ],
+       "e": [
+        [
+         0.9999999999999998,
+         0.7822568583640847,
+         0.7973620197022415
+        ],
+        [
+         0.7822568583640848,
+         1.0,
+         0.24778714326497994
+        ],
+        [
+         0.7973620197022415,
+         0.24778714326497997,
+         1.0
+        ]
+       ],
+       "g": [
+        [
+         1.0,
+         0.8037435713266342,
+         0.9086448587999543
+        ],
+        [
+         0.8037435713266342,
+         1.0,
+         0.48187352618959944
+        ],
+        [
+         0.9086448587999543,
+         0.48187352618959944,
+         1.0
+        ]
+       ]
+      },
+      "sigma_c": 0.0,
+      "sigma_e": 0.24426296649308102,
+      "sigma_g": 0.044402063217828074
+     },
+     {
+      "icc": 0.038729,
+      "mu": 0.0,
+      "rho": {
+       "c": [
+        [
+         1.0,
+         0.9727128786725779,
+         0.9628941719295552
+        ],
+        [
+         0.9727128786725779,
+         1.0,
+         0.8740042846259122
+        ],
+        [
+         0.9628941719295552,
+         0.8740042846259122,
+         1.0
+        ]
+       ],
+       "e": [
+        [
+         0.9999999999999998,
+         0.7822568583640847,
+         0.7973620197022415
+        ],
+        [
+         0.7822568583640848,
+         1.0,
+         0.24778714326497994
+        ],
+        [
+         0.7973620197022415,
+         0.24778714326497997,
+         1.0
+        ]
+       ],
+       "g": [
+        [
+         1.0,
+         0.8037435713266342,
+         0.9086448587999543
+        ],
+        [
+         0.8037435713266342,
+         1.0,
+         0.48187352618959944
+        ],
+        [
+         0.9086448587999543,
+         0.48187352618959944,
+         1.0
+        ]
+       ]
+      },
+      "sigma_c": 0.0,
+      "sigma_e": 0.2521373076083744,
+      "sigma_g": 0.06347273310642926
+     }
+    ],
+    "P": {
+     "icc": 0.034312,
+     "mu": 0.0,
+     "sigma_c": 0.09215862373798528,
+     "sigma_e": 0.31846816632435965,
+     "sigma_g": 0.01797041173707492
+    }
+   },
+   "sizes": {
+    "1600x16": {
+     "A": 1.0,
+     "G1": 0.9875,
+     "G1_draw_sd_scaled": 0.99675,
+     "G2": 0.935,
+     "G3_own": 1.0,
+     "G4": 0.2375,
+     "G4_if_level_inside_by_0.01": 0.399,
+     "G4_sides": {
+      "all": 0.2375,
+      "left": 0.362,
+      "pooled": 0.3185,
+      "right": 0.99925
+     },
+     "P_parity": 0.98875,
+     "P_parity_t_only": 0.9915,
+     "W1": 0.9999999999999999,
+     "cost_lower": {
+      "cache_hours": 12.17,
+      "end": "lower",
+      "entries": 1100,
+      "fixed_hours": 16.3,
+      "hours": 55.07,
+      "read_hours": 25.6,
+      "s2_5_hours": 38.77,
+      "usd": 62.03
+     },
+     "cost_upper": {
+      "cache_hours": 9.08,
+      "end": "upper",
+      "entries": 821,
+      "fixed_hours": 26.3,
+      "hours": 74.36,
+      "read_hours": 36.98,
+      "s2_5_hours": 48.06,
+      "usd": 83.05
+     },
+     "joint_without_w2_n": 0.2193
+    },
+    "1600x24": {
+     "A": 1.0,
+     "G1": 0.9935,
+     "G1_draw_sd_scaled": 0.9975,
+     "G2": 0.9895,
+     "G3_own": 1.0,
+     "G4": 0.36325,
+     "G4_if_level_inside_by_0.01": 0.59225,
+     "G4_sides": {
+      "all": 0.36325,
+      "left": 0.49725,
+      "pooled": 0.433,
+      "right": 1.0
+     },
+     "P_parity": 0.99825,
+     "P_parity_t_only": 0.99925,
+     "W1": 0.9999999999999999,
+     "cost_lower": {
+      "cache_hours": 18.26,
+      "end": "lower",
+      "entries": 1100,
+      "fixed_hours": 16.3,
+      "hours": 73.96,
+      "read_hours": 38.4,
+      "s2_5_hours": 57.66,
+      "usd": 82.61
+     },
+     "cost_upper": {
+      "cache_hours": 13.63,
+      "end": "upper",
+      "entries": 821,
+      "fixed_hours": 26.3,
+      "hours": 97.39,
+      "read_hours": 55.47,
+      "s2_5_hours": 71.09,
+      "usd": 108.16
+     },
+     "joint_without_w2_n": 0.3571
+    },
+    "1600x32": {
+     "A": 1.0,
+     "G1": 0.9945,
+     "G1_draw_sd_scaled": 0.998,
+     "G2": 0.998,
+     "G3_own": 1.0,
+     "G4": 0.46025,
+     "G4_if_level_inside_by_0.01": 0.72825,
+     "G4_sides": {
+      "all": 0.46025,
+      "left": 0.5865,
+      "pooled": 0.538,
+      "right": 1.0
+     },
+     "P_parity": 0.9995,
+     "P_parity_t_only": 1.0,
+     "W1": 0.9999999999999999,
+     "cost_lower": {
+      "cache_hours": 24.34,
+      "end": "lower",
+      "entries": 1100,
+      "fixed_hours": 16.3,
+      "hours": 92.84,
+      "read_hours": 51.2,
+      "s2_5_hours": 76.54,
+      "usd": 103.2
+     },
+     "cost_upper": {
+      "cache_hours": 18.17,
+      "end": "upper",
+      "entries": 821,
+      "fixed_hours": 26.3,
+      "hours": 120.42,
+      "read_hours": 73.96,
+      "s2_5_hours": 94.12,
+      "usd": 133.26
+     },
+     "joint_without_w2_n": 0.4568
+    },
+    "2400x24": {
+     "A": 1.0,
+     "G1": 0.99925,
+     "G1_draw_sd_scaled": 0.99975,
+     "G2": 0.99275,
+     "G3_own": 1.0,
+     "G4": 0.356,
+     "G4_if_level_inside_by_0.01": 0.58975,
+     "G4_sides": {
+      "all": 0.356,
+      "left": 0.48825,
+      "pooled": 0.441,
+      "right": 1.0
+     },
+     "P_parity": 0.9995,
+     "P_parity_t_only": 1.0,
+     "W1": 0.9999999999999999,
+     "cost_lower": {
+      "cache_hours": 18.26,
+      "end": "lower",
+      "entries": 1100,
+      "fixed_hours": 16.3,
+      "hours": 93.16,
+      "read_hours": 57.6,
+      "s2_5_hours": 76.86,
+      "usd": 103.54
+     },
+     "cost_upper": {
+      "cache_hours": 13.63,
+      "end": "upper",
+      "entries": 821,
+      "fixed_hours": 26.3,
+      "hours": 125.13,
+      "read_hours": 83.2,
+      "s2_5_hours": 98.83,
+      "usd": 138.39
+     },
+     "joint_without_w2_n": 0.3532
+    },
+    "2400x32": {
+     "A": 1.0,
+     "G1": 0.99975,
+     "G1_draw_sd_scaled": 1.0,
+     "G2": 0.9995,
+     "G3_own": 1.0,
+     "G4": 0.482,
+     "G4_if_level_inside_by_0.01": 0.74525,
+     "G4_sides": {
+      "all": 0.482,
+      "left": 0.6115,
+      "pooled": 0.55675,
+      "right": 1.0
+     },
+     "P_parity": 0.99975,
+     "P_parity_t_only": 0.99975,
+     "W1": 0.9999999999999999,
+     "cost_lower": {
+      "cache_hours": 24.34,
+      "end": "lower",
+      "entries": 1100,
+      "fixed_hours": 16.3,
+      "hours": 118.44,
+      "read_hours": 76.8,
+      "s2_5_hours": 102.14,
+      "usd": 131.1
+     },
+     "cost_upper": {
+      "cache_hours": 18.17,
+      "end": "upper",
+      "entries": 821,
+      "fixed_hours": 26.3,
+      "hours": 157.4,
+      "read_hours": 110.93,
+      "s2_5_hours": 131.1,
+      "usd": 173.57
+     },
+     "joint_without_w2_n": 0.4816
+    },
+    "3200x32": {
+     "A": 1.0,
+     "G1": 1.0,
+     "G1_draw_sd_scaled": 1.0,
+     "G2": 0.99925,
+     "G3_own": 1.0,
+     "G4": 0.481,
+     "G4_if_level_inside_by_0.01": 0.73825,
+     "G4_sides": {
+      "all": 0.481,
+      "left": 0.61,
+      "pooled": 0.5505,
+      "right": 1.0
+     },
+     "P_parity": 0.99975,
+     "P_parity_t_only": 0.99975,
+     "W1": 0.9999999999999999,
+     "cost_lower": {
+      "cache_hours": 24.34,
+      "end": "lower",
+      "entries": 1100,
+      "fixed_hours": 16.3,
+      "hours": 144.04,
+      "read_hours": 102.4,
+      "s2_5_hours": 127.74,
+      "usd": 159.01
+     },
+     "cost_upper": {
+      "cache_hours": 18.17,
+      "end": "upper",
+      "entries": 821,
+      "fixed_hours": 26.3,
+      "hours": 194.38,
+      "read_hours": 147.91,
+      "s2_5_hours": 168.08,
+      "usd": 213.87
+     },
+     "joint_without_w2_n": 0.4806
+    }
+   }
+  }
+ },
+ "seed": 0,
+ "sims": 4000,
+ "sources": {
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/levers23-w5/plan.json": "e7a421ca2c9e1dbbbebbf9f4d845ad199b0260316c88dd90182ef22ef11c5d75",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/draws/draw201/run-draw201.json": "5e951f346a6250ba666b530160c2c90ff8261c53b9483bcc112dcd6fa9b0d6f3",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/draws/draw202/run-draw202.json": "985098e34107e712822b547f65f008e8254ef6a49e5bf82733088b15767b82fa",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/draws/draw203/run-draw203.json": "f4c503e73cd56a1440b223afaa127fcac67482d3d788b1896fd28bdad35b3cb1",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/draws/draw204/run-draw204.json": "8d85e69e95420e5af5e1efc03dfa9a554c18ae2954c09c5bcea68cae91d4182b",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/draws/draw205/run-draw205.json": "ae96c17179cdc9795dddb71bf20e02f4f546a1c3680250582fe108bfa33d5f8b",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/draws/draw206/run-draw206.json": "8852ec7f64303e7aea5745111b2dd6d04cb13dbb10264e1db21c6fa94c2289b3",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/draws/draw207/run-draw207.json": "7810a4086843a219fbc6d4d32e5208cb680c382eb1c1f2931c2326302dd46a47",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/draws/draw208/run-draw208.json": "9e5dc605e3efade6631a78306da459122f06290c52a4833960e7bea27303cb71",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/draws/draw209/run-draw209.json": "8df75c899953a1a6dc338a672f30380cf5d04c11604fcf977962f30811966991",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/draws/draw210/run-draw210.json": "9a6e5feb8036aaf32baafa335adf4ec82381c7b00f312a744e36f5124ad7f436",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/draws/draw211/run-draw211.json": "c5a774e515bb9ec0face307f7780c4492ddc45976ea198358b21f921bc2bfec1",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/draws/draw212/run-draw212.json": "18893eaa8bb3ded4b8a8f13be97df6a7f142b7a7289d4c417e0353a6345f3571",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/draws/draw213/run-draw213.json": "639bcd5958f804290bdc04eadd0d001366996100c6361c7e1e1e7fd57b6b9e66",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/draws/draw214/run-draw214.json": "c312f4bcf16ae18b54ba2b96f654dfe883dae5fefbd5ba22dd3554b2a4c0f02c",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/draws/draw215/run-draw215.json": "1d69c83911902932c6a9e3bbd5e2cef3468201494963d15a7c398d50adf65a47",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/draws/draw216/run-draw216.json": "167ec6a43e15e770ba0883e5e37796162a61c3d65220cf2efcb55a587b269490",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/draws/draw217/run-draw217.json": "d77c8be26ccf212ccb2c34bb027bc21898a85d8ab87b37ee56f1d474a6b7a3f2",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/draws/draw218/run-draw218.json": "d6656f5571d02c785f93ae2791c41c38cedd818480a21de08ab68cbed85648d8",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/draws/draw219/run-draw219.json": "7168d88961c697e8f1ab314a010ff8a3aa354b887e97355be2951a7bb170693e",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/draws/draw220/run-draw220.json": "c72dee44a22f802136823f7fd8be2d2a4e70cb34ae6574c3bdee45de54aff3de",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/draws/draw221/run-draw221.json": "b20258ad56fc206caa00c32967e7c57e2b1f9b228a88c184d67f796e2830ec67",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/draws/draw222/run-draw222.json": "900bfddbe0eda2bdc8a4b062b0af1883242d466e9b423cc13db65a4aa855dd6d",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/draws/draw223/run-draw223.json": "6784250456d317ae1528f4114696f7f1e2138c5b15b495e004200f2ad3bfa380",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/draws/draw224/run-draw224.json": "baf944ba1b49b081c4279ce8b86fe314f66a06f1ae159caa1c819622142eaec0",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/draws/draw225/run-draw225.json": "de75d3e21857105c15be1f4eca8eb7191670ff28701990cc67fa5f8259ca8795",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/draws/draw226/run-draw226.json": "8765a6d7d3aab3fd41f93a885e92c68c8c7f8518af9dce0615fb420a47380d70",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/draws/draw227/run-draw227.json": "cde1233580569d342786cecaedb524bcfcc09d288b5e92a2a44e7bcab15da597",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/draws/draw228/run-draw228.json": "bfa99b3906a1c218e8affd59d98a2f19eaaa3ec0ff68341d77dd7779f9544cbf",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/draws/draw229/run-draw229.json": "e050499ff502b9f37cf45433cf2741a3132eb9eacfe266aa44a44d6575cf29ab",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/draws/draw230/run-draw230.json": "7fc2ba3427ab44b38dd4d422df05d7c6751fbd1caa665ca30a368750f564fd44",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/draws/draw231/run-draw231.json": "9f4bde3dabf33c5caa5cf150009929b3d56b24062285e7eb67e00437c098566d",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/lexical-miss-confirm/draws/draw232/run-draw232.json": "42984de58c346d05fc01eed6b2d22c34679d112006fac572f5a133a9081e853a",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/phase-a/a0-w14b-r10-shard0.json": "f37248ac6fd55c1b3a7632d21536e97fa62ab2b6d626966ad14e3ade36283fad",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/phase-a/a0-w14b-r10.json": "20c3775c73cc6f5d362220e7cc8664542623b88da8548f1b64f5b865c3510c40",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/phase-a/a4-w14b-n16-r10-shard0.json": "57055254ca0dd67b8ad12d216a29397077cd911e20a7f3519f714352d9d3970e",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/phase-a/a5-r16-vs-w14b-r10.json": "b069c0924d853160fcbb553bfcc68f8abee461bd5fe5bdf8a6af01815e1a6653",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/phase-a/a8-r16-r10-shard0.json": "f253822c6e0d3fb5b1a2dd4c9e2a900b766181260f39313e97f8e260967b4662",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/phase-a/a8-r16-r10.json": "b38d62ef7eabb744f74260efb1cc5d8a01b3d3bbe843fb970adaf44d6883c10a",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw10-attempt1-official-r10-shard0.json": "46a7ddd8480f65825e9ac34fe1a85bacbf543f44fc52b65a92596b20ab752e2e",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw10-attempt1-official-r10.json": "27ebfe9402e63c8a29c867daee1a984e7ddfbc20306b1abeb5d21065481c9e8c",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw11-attempt1-official-r10-shard0.json": "4aa6e60f34992d073b93af7d596632dfb42a45eec5907ef5c5f16e3288af7071",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw11-attempt1-official-r10.json": "80f8dfd4b1d52e8bfc3c7c9d9aa16899727566a34b87e6b1147f9626a9bef0d1",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw12-attempt1-official-r10-shard0.json": "d1017416d24e475e9c403e1669e3539f9b1cb59ea98de4af6b726b86e5aed298",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw12-attempt1-official-r10.json": "5a291482bfb7ca3e437076b9fe6f93fde7fb709a77840785805d9104282fc187",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw13-attempt1-official-r10-shard0.json": "91337942de1956435535c33c92ba8461e89152bd15a99ed8f3e8f539bd8499e6",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw13-attempt1-official-r10.json": "ccf12dbb5d83d0f313151b3f5b5c84ded0517e727c9334826bb5541923302367",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw14-attempt1-official-r10-shard0.json": "d03ef9f875fdb183e86469509db46fddb8a405a1a1646ada999709942ec92dfd",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw14-attempt1-official-r10.json": "c51b05d06b64db0cbb2d1851feba0a9a0692450119ced279eb0d76a5c21cfca4",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw15-attempt1-official-r10-shard0.json": "557ada850f8f38f64a69cdef3ffbe1256e80d8aa228461c1640d51add9a6e8f2",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw15-attempt1-official-r10.json": "f981b48b03e9f192e733ead626c604594936650fb9bc96d05e87d055047ff534",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw16-attempt1-official-r10-shard0.json": "9ebe4d04c41c033bb78990bdcdcd70536e1cfd781f5cb933fd06d6a3469c2065",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw16-attempt1-official-r10.json": "a2d85c9d62fc2d76a0caf80851d1377770e3e577ff149343c502ecc3253d4294",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw17-attempt1-official-r10-shard0.json": "efb0d75b3aef1f9d49e941f9cb1552a5f408f0d14930165c75ea7cb85e7e6dde",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw17-attempt1-official-r10.json": "04bd00f131be8663ba23747675c22d821aaaa24e909bb5e5fbab2dce1a2c6898",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw18-attempt1-official-r10-shard0.json": "a77daab60ce0e701b610ffde29af511d35899ffdf2252b700608285b458063b3",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw18-attempt1-official-r10.json": "a3476902c2b1aa7d6a0dd7b182b15f1da3245f85fcb494b22b245307d697fa11",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw19-attempt1-official-r10-shard0.json": "242a0adae8aacfae74bc202a31a915d5bb56fb224c5504faedbc021492d1befe",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw19-attempt1-official-r10.json": "78e7672a6caa0153edb17512b074fc14ad3ff33800d0591da2387f6220207738",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw20-attempt1-official-r10-shard0.json": "9fe9e2e94d86abec9d2769bcfbde63ef854a0e07f1c6811b693e8113ba8a0b78",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw20-attempt1-official-r10.json": "ab747474ecf54d61951ce6566f4c2a42d696dcb8f464e537e9b607e8a973463f",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw21-attempt1-official-r10-shard0.json": "b19faa842e0e44c995aa970b075febdcfe8cf86012d98b7b2e4fc1ffaff847d8",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw21-attempt1-official-r10.json": "92dbec05e5e046408cdbc6105c5c93fc38fb87ae0812ebd3ae4735c20f4c2557",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw22-attempt1-official-r10-shard0.json": "bdae181cda2684581f38eeb03f80e81b5ab02bb08fac0f1e800817149025c9e1",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw22-attempt1-official-r10.json": "f8610d29854476f13d7b8abc8ab2066a33cf26282fac66b50baf04571a10e976",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw23-attempt1-official-r10-shard0.json": "a3d939adc024da2c825767fa445e8fa81cdb83c7efbf45a3788cdc8c07cadd2b",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw23-attempt1-official-r10.json": "b055efd22417607733ee3c86524734dcb2fda3857c2e3ef55681d6b0861df4c1",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw24-attempt1-official-r10-shard0.json": "25484c7989f9f4627528565664aae3c116273a6f4b180e05d72431bee6f6a86e",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw24-attempt1-official-r10.json": "d7867e9c3b480f0f6b9bdea30154f031f818ba19ebfa87cfb8294c6c3bbefb82",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw25-attempt1-official-r10-shard0.json": "8887513af39cad1d50863efe3449ed281de00f09693653a5c454de00937e9652",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw25-attempt1-official-r10.json": "e411ca8d5371a292cdc57782e2e008d3f7799f6989d937e1c66af1f01c243d2a",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw26-attempt1-official-r10-shard0.json": "f6f2453eedcb592e12f49ecd9efa26fa087aa9b3be1d3168d87dcfdfcb963efa",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw26-attempt1-official-r10.json": "5b88cc04d255c0a609c096dd0912bfa75893087d80b7978a7f3ad3caefa722ac",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw27-attempt1-official-r10-shard0.json": "fcb40679422b35717544cd809cdde33f79d9dffb623b7b30d697c58ef80e7b43",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw27-attempt1-official-r10.json": "5f9bbfb62c277f204300e042530c89d7b43c48125c53600f7509efd4ee6d3c4e",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw28-attempt1-official-r10-shard0.json": "adc89582a5a62aa1c4d027724dd8010be8007a282f0b592e129fb2d38d16cb1d",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw28-attempt1-official-r10.json": "4099b7b4be4de64ee00486e842ce550b0678abf8f31d9ae721f9dae1243b0e60",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw29-attempt1-official-r10-shard0.json": "626bbbd3bfb790d46aa4ba21ca9813141c7bbe9aa0eb3614d8a2242baaa9dddc",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw29-attempt1-official-r10.json": "fab7507f6b920e2cd95573b60fc2a8836e5a04e75805510eb138a25755751ed7",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw30-attempt1-official-r10-shard0.json": "6def321d9c1d7fc922475c81bb2607b71a4a269e18b1f3f5a6074c877bc9e84b",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw30-attempt1-official-r10.json": "9471bc488b7ce47a33027ac6e69aae4abda100c5d1f7aeed2b48748701e7c046",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw31-attempt1-official-r10-shard0.json": "ec82c6f647c3dff9dd8e57e4c5dbb6f82d7e3960e57ec4df31b85a87a8fb66a4",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw31-attempt1-official-r10.json": "1629278ff38a7246f5ee969ef8dc13eec3c92481babe4a3bbac40de42668c291",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw32-attempt1-official-r10-shard0.json": "f52faa18387bac368fe362b46e2aa186002944940994a3b80335f6a4f1ffedc4",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw32-attempt1-official-r10.json": "6c8945fe8a9988ff89340d43792b43f0adf9e7920ee4b349854126d1bc3a8bb0",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw9-attempt1-official-r10-shard0.json": "fdb055bf3e03130bff61995682c0c398d310f6690d8f770782c633827a4832ee",
+  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/w5-variants/draw9-attempt1-official-r10.json": "02107e824406ba186e55a2c69a3897426b24cdca810dc5ce95c3b53fbd3cf97e"
+ }
+}
