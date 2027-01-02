@@ -528,7 +528,9 @@ CPU first (candidate v4 keeps its own local word cache, so *ticket*, *Sunday*, *
 again; every word clip has the same SHA-256 as in candidate v3's state for the same sentence). CANNOT, FUTURE and MUST were
 stored words.
 
-# RC0 demo v6: RC0 as it now ships (rendered 2027-01-01)
+# RC0 demo v6: RC0 as it shipped on 2027-01-01
+
+*Since 2027-01-02 RC0 is candidate v7: the same motion rendered with the forearm-roll fix, which removes an extra half-turn of the forearm that pinched the wrist on some frames. Demo v6's words, timing and joint positions are unchanged; only the forearm twist and wrist rotation differ. Before/after renders are in R2 under `renders/rc0-forearm-twist-2027-01-01/`.*
 
 **What RC0 is.** Since 2026-12-30 RC0 is candidate v6 (`configs/rc0/candidate_v6.json`, `--config rc0`, the default of
 `rc_translate.py`): candidate v5 with **FL0.1, the left-margin freeze**, in the composition. Candidate v5 (RC0 from

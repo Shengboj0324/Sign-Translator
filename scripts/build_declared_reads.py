@@ -87,6 +87,8 @@ READS = (
          verdict="acquisition/2026-10-17-v1/derived/clean-retrain-s1/check/verdict.json", outcome_from="go_stop"),
     dict(name="Clean retrain stage 1b: stable second stage, stop/go check", rule="reports/clean_retrain_stage1b_rule.md",
          verdict="acquisition/2026-10-17-v1/derived/clean-retrain-s1b/check/verdict.json", outcome_from="go_stop"),
+    dict(name="RC0 forearm roll no-harm read (RC0 candidate v7)", rule="reports/rc0_forearm_v7_rule.md",
+         verdict="training-runs/rc0-forearm-v7-read/verdict.json", outcome_from="adopt_flag"),
 )
 
 #: Declared rules that define a set, not a read (no verdict).
@@ -143,6 +145,9 @@ def outcome_of(spec: dict, v: dict) -> tuple[str, str]:
     if how == "adopted":
         a = v.get("adopted")
         return ("adopted" if a not in (None, False) else "failed"), f"adopted = {json.dumps(a)}; outcome = {v.get('outcome')!r}"
+    if how == "adopt_flag":
+        a = v.get("adopt")
+        return ("adopted" if a is True else "failed"), f"adopt = {json.dumps(a)}; verdict = {v.get('verdict')!r}"
     if how == "w3":
         lead = v["leads"]
         return "decided", f"leads.decision = {lead['decision']!r} (report only; failed = {lead['failed']})"

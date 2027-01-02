@@ -346,6 +346,22 @@
    "outcome_basis": "outcome = 'GO'; conditions failed: []",
    "cost_usd": null,
    "cost_source": "not recorded in the repository"
+  },
+  {
+   "name": "RC0 forearm roll no-harm read (RC0 candidate v7)",
+   "rule": "reports/rc0_forearm_v7_rule.md",
+   "rule_sha256": "69f54dbb6ba528ffb54f1b7aebf17c9fb64ae9c3d06ba88aa54551561df96b68",
+   "declared_utc": "2027-01-01 23:54",
+   "rule_last_commit": "c89f65b76f81a16380455a244fba8f4adaee3fdd",
+   "verdict_store": "r2",
+   "verdict_key": "training-runs/rc0-forearm-v7-read/verdict.json",
+   "verdict_sha256": "0001973a85fd3114ef342f7e32f6f70b1fa5a11895111b29df9027099b8728f9",
+   "verdict_rule_sha256": "69f54dbb6ba528ffb54f1b7aebf17c9fb64ae9c3d06ba88aa54551561df96b68",
+   "declared_commit_in_verdict": null,
+   "outcome": "adopted",
+   "outcome_basis": "adopt = true; verdict = 'ADOPT'",
+   "cost_usd": null,
+   "cost_source": "not recorded in the repository"
   }
  ],
  "declared_set_rules": [
