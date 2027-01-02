@@ -1,0 +1,314 @@
+{
+ "kind": "avatar-v3q-fixes-development-comparison",
+ "note": "Development persons only (rt-v2 gate clips 1-40, 16 persons; all arms chosen or diagnosed on them; not an adoption read). RC0 reads identical crop for crop in every run (508/508). v3qt read-only against the v3qc run RC0 renders.",
+ "runs": {
+  "v3q (mp13)": {
+   "file": "dev_result_full.json",
+   "sha256": "2ae3cfa9bb959df55a86e3a7f561ea62327e23e6065d31cda0174866ab476c62"
+  },
+  "v3qc (mp13c + camera)": {
+   "file": "dev2_result_full.json",
+   "sha256": "536e7492af79f662e0dccd60d5e6d8060386b0a5465b7b499ec64324109dc245"
+  },
+  "v3qs (mp13 + camera)": {
+   "file": "dev4_result_full.json",
+   "sha256": "ce79f126c2eb3ed4a4d659ce0d693baf1b389dc33f2cb8730c6b6c650b0b9c10"
+  },
+  "v3qt (mp13t + camera)": {
+   "file": "ro_v3qt.json",
+   "sha256": "e65fe02cb3885d92dcbedc201779ad1306ead944a37f872ac03075ac353e853f"
+  }
+ },
+ "accuracy": {
+  "source": 0.9507874015748031,
+  "rc0": 0.8208661417322834,
+  "v3q (mp13)": 0.8543307086614174,
+  "v3qc (mp13c + camera)": 0.8267716535433071,
+  "v3qs (mp13 + camera)": 0.8661417322834646,
+  "v3qt (mp13t + camera)": 0.8208661417322834
+ },
+ "oracle_parity": {
+  "rc0": 0.7696850393700787,
+  "v3q (mp13)": 0.8700787401574803,
+  "v3qc (mp13c + camera)": 0.7893700787401575,
+  "v3qs (mp13 + camera)": 0.860236220472441,
+  "v3qt (mp13t + camera)": 0.7893700787401575
+ },
+ "minus_rc0": {
+  "v3q (mp13)": {
+   "mean": 0.03346456692913386,
+   "lo": -0.007558113516347223,
+   "hi": 0.06464757489585528
+  },
+  "v3qc (mp13c + camera)": {
+   "mean": 0.005905511811023622,
+   "lo": -0.03286922553130488,
+   "hi": 0.04082270408163261
+  },
+  "v3qs (mp13 + camera)": {
+   "mean": 0.045275590551181105,
+   "lo": 0.004772141257186705,
+   "hi": 0.07657748474280732
+  },
+  "v3qt (mp13t + camera)": {
+   "mean": 0.0,
+   "lo": -0.04455561753358434,
+   "hi": 0.02857142857142857
+  }
+ },
+ "T1_lower": {
+  "v3q (mp13)": -0.01577744150877866,
+  "v3qc (mp13c + camera)": -0.0373801046600706,
+  "v3qs (mp13 + camera)": -0.011648989023074256,
+  "v3qt (mp13t + camera)": -0.0504679468200783
+ },
+ "V2": {
+  "v3q (mp13)": {
+   "cer_rc0": 0.04641037959399021,
+   "cer_v3q": 0.059162753176323316,
+   "mean": 0.030811243763546402,
+   "upper": 0.08833553385213855,
+   "passed": false
+  },
+  "v3qc (mp13c + camera)": {
+   "cer_rc0": 0.04641037959399021,
+   "cer_v3q": 0.08537470547523214,
+   "mean": 0.05198111254211083,
+   "upper": 0.10306230997430818,
+   "passed": false
+  },
+  "v3qs (mp13 + camera)": {
+   "cer_rc0": 0.04641037959399021,
+   "cer_v3q": 0.06012483377310578,
+   "mean": 0.023605364427677362,
+   "upper": 0.06522141179611987,
+   "passed": false
+  },
+  "v3qt (mp13t + camera)": {
+   "cer_rc0": 0.04641037959399021,
+   "cer_v3q": 0.06399343954268416,
+   "mean": 0.023567214518837802,
+   "upper": 0.06407091950106653,
+   "passed": false
+  }
+ },
+ "per_letter": {
+  "A": {
+   "n": 42,
+   "rc0": 0.952,
+   "v3q (mp13)": 0.905,
+   "v3qc (mp13c + camera)": 0.929,
+   "v3qs (mp13 + camera)": 0.857,
+   "v3qt (mp13t + camera)": 0.952
+  },
+  "B": {
+   "n": 16,
+   "rc0": 1.0,
+   "v3q (mp13)": 1.0,
+   "v3qc (mp13c + camera)": 0.938,
+   "v3qs (mp13 + camera)": 1.0,
+   "v3qt (mp13t + camera)": 1.0
+  },
+  "C": {
+   "n": 18,
+   "rc0": 1.0,
+   "v3q (mp13)": 0.944,
+   "v3qc (mp13c + camera)": 0.944,
+   "v3qs (mp13 + camera)": 0.944,
+   "v3qt (mp13t + camera)": 0.944
+  },
+  "D": {
+   "n": 17,
+   "rc0": 0.353,
+   "v3q (mp13)": 0.471,
+   "v3qc (mp13c + camera)": 0.059,
+   "v3qs (mp13 + camera)": 0.647,
+   "v3qt (mp13t + camera)": 0.176
+  },
+  "E": {
+   "n": 62,
+   "rc0": 0.629,
+   "v3q (mp13)": 0.855,
+   "v3qc (mp13c + camera)": 0.742,
+   "v3qs (mp13 + camera)": 0.855,
+   "v3qt (mp13t + camera)": 0.71
+  },
+  "F": {
+   "n": 9,
+   "rc0": 0.889,
+   "v3q (mp13)": 0.889,
+   "v3qc (mp13c + camera)": 0.889,
+   "v3qs (mp13 + camera)": 1.0,
+   "v3qt (mp13t + camera)": 0.889
+  },
+  "H": {
+   "n": 18,
+   "rc0": 0.944,
+   "v3q (mp13)": 0.889,
+   "v3qc (mp13c + camera)": 0.889,
+   "v3qs (mp13 + camera)": 0.944,
+   "v3qt (mp13t + camera)": 0.833
+  },
+  "I": {
+   "n": 32,
+   "rc0": 0.906,
+   "v3q (mp13)": 0.875,
+   "v3qc (mp13c + camera)": 0.906,
+   "v3qs (mp13 + camera)": 0.938,
+   "v3qt (mp13t + camera)": 0.906
+  },
+  "K": {
+   "n": 8,
+   "rc0": 0.875,
+   "v3q (mp13)": 0.75,
+   "v3qc (mp13c + camera)": 0.75,
+   "v3qs (mp13 + camera)": 0.875,
+   "v3qt (mp13t + camera)": 0.875
+  },
+  "L": {
+   "n": 29,
+   "rc0": 0.897,
+   "v3q (mp13)": 0.931,
+   "v3qc (mp13c + camera)": 0.966,
+   "v3qs (mp13 + camera)": 0.897,
+   "v3qt (mp13t + camera)": 0.931
+  },
+  "M": {
+   "n": 8,
+   "rc0": 0.875,
+   "v3q (mp13)": 1.0,
+   "v3qc (mp13c + camera)": 0.875,
+   "v3qs (mp13 + camera)": 1.0,
+   "v3qt (mp13t + camera)": 0.75
+  },
+  "N": {
+   "n": 37,
+   "rc0": 0.946,
+   "v3q (mp13)": 0.892,
+   "v3qc (mp13c + camera)": 0.946,
+   "v3qs (mp13 + camera)": 0.865,
+   "v3qt (mp13t + camera)": 0.865
+  },
+  "O": {
+   "n": 37,
+   "rc0": 0.838,
+   "v3q (mp13)": 0.838,
+   "v3qc (mp13c + camera)": 0.838,
+   "v3qs (mp13 + camera)": 0.892,
+   "v3qt (mp13t + camera)": 0.865
+  },
+  "R": {
+   "n": 44,
+   "rc0": 0.659,
+   "v3q (mp13)": 0.864,
+   "v3qc (mp13c + camera)": 0.864,
+   "v3qs (mp13 + camera)": 0.795,
+   "v3qt (mp13t + camera)": 0.955
+  },
+  "S": {
+   "n": 36,
+   "rc0": 0.667,
+   "v3q (mp13)": 0.722,
+   "v3qc (mp13c + camera)": 0.667,
+   "v3qs (mp13 + camera)": 0.778,
+   "v3qt (mp13t + camera)": 0.583
+  },
+  "T": {
+   "n": 44,
+   "rc0": 0.955,
+   "v3q (mp13)": 0.909,
+   "v3qc (mp13c + camera)": 0.864,
+   "v3qs (mp13 + camera)": 0.909,
+   "v3qt (mp13t + camera)": 0.773
+  },
+  "U": {
+   "n": 12,
+   "rc0": 0.833,
+   "v3q (mp13)": 0.833,
+   "v3qc (mp13c + camera)": 0.667,
+   "v3qs (mp13 + camera)": 0.917,
+   "v3qt (mp13t + camera)": 0.75
+  },
+  "W": {
+   "n": 14,
+   "rc0": 0.857,
+   "v3q (mp13)": 0.929,
+   "v3qc (mp13c + camera)": 0.929,
+   "v3qs (mp13 + camera)": 0.929,
+   "v3qt (mp13t + camera)": 0.929
+  },
+  "Y": {
+   "n": 10,
+   "rc0": 0.9,
+   "v3q (mp13)": 0.6,
+   "v3qc (mp13c + camera)": 0.9,
+   "v3qs (mp13 + camera)": 0.6,
+   "v3qt (mp13t + camera)": 1.0
+  }
+ },
+ "hand_presence_lost_frames": {
+  "rc0": {
+   "frames": 6364,
+   "lost": 28,
+   "clips_with_loss": 13
+  },
+  "v3q": {
+   "frames": 6364,
+   "lost": 83,
+   "clips_with_loss": 29
+  },
+  "v3qc": {
+   "frames": 6364,
+   "lost": 50,
+   "clips_with_loss": 18
+  },
+  "v3qs": {
+   "frames": 6364,
+   "lost": 62,
+   "clips_with_loss": 19
+  }
+ },
+ "framing_dev": {
+  "source": {
+   "wrist_dx_sh": -0.6070866915514683,
+   "wrist_dy_sh": 0.182294364886963,
+   "palm_px": 269.3775291557933,
+   "edge_mean": 0.017922411358367172,
+   "present": 0.9390593047034765
+  },
+  "rc0": {
+   "wrist_dx_sh": -0.7424914379924676,
+   "wrist_dy_sh": 0.27154288175245445,
+   "palm_px": 152.1810459762628,
+   "edge_mean": 0.0026472376153723635,
+   "present": 1.0
+  },
+  "v3q": {
+   "wrist_dx_sh": -0.8508182279897322,
+   "wrist_dy_sh": 0.5046478112609563,
+   "palm_px": 133.74590876764097,
+   "edge_mean": 0.04528909858914145,
+   "present": 0.9874820519514423
+  },
+  "v3qc": {
+   "wrist_dx_sh": -0.8001681313136474,
+   "wrist_dy_sh": 0.459943325347546,
+   "palm_px": 134.28829843015757,
+   "edge_mean": 0.003881295534533586,
+   "present": 1.0
+  }
+ },
+ "calibration": {
+  "ratios": "reports/avatar_v3qc_calibration_ratios.json",
+  "ratios_check": "reports/avatar_v3qc_calibration_ratios_check.json",
+  "framing": "reports/avatar_v3qc_calibration_framing.json",
+  "framing_check": "reports/avatar_v3qc_calibration_framing_check.json",
+  "camera": "reports/avatar_v3qc_selfie_camera.json"
+ },
+ "r2": {
+  "v3qc": "renders/avatar-v3qc-dev-2027-01-02/",
+  "isolation": "renders/avatar-v3q-isolation-dev-2027-01-02/",
+  "v3qs": "renders/avatar-v3qs-dev-2027-01-02/",
+  "calibration": "renders/avatar-v3qc-calibration-2027-01-02/"
+ }
+}

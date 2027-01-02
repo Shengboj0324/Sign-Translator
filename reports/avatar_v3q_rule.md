@@ -1,6 +1,6 @@
 # Avatar v3q handshape no-harm read against RC0 as it renders today (candidate v7)
 
-Status: NOT DECLARED. Written 2027-01-02 for the coordinator. To declare: replace this whole line with one line of the exact form `Declared YYYY-MM-DD HH:MM UTC` (optionally followed by text), commit, and run from a checkout of that commit. The run refuses this file while this line (or the word "draft") is in its first 4,000 bytes.
+Status: NOT DECLARED. PINS STALE since 3cd06f0 (coordinator 2027-01-02: do not declare; development fixes v3qc/v3qs/v3qt in progress; the candidate, pins, §5 and the power table must be re-frozen and re-reviewed before any declaration). Written 2027-01-02 for the coordinator. To declare: replace this whole line with one line of the exact form `Declared YYYY-MM-DD HH:MM UTC` (optionally followed by text), commit, and run from a checkout of that commit. The run refuses this file while this line (or the word "draft") is in its first 4,000 bytes.
 
 Code digest: `3750206e9a04cfddd97e67d7934c7098ec1ee7a8bd2009ecdb65cb770fe90e31`
 

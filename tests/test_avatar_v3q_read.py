@@ -255,8 +255,8 @@ def test_the_rule_pins_this_code_once_frozen():
     code's."""
     import re
     text = R.RULE_FILE.read_text()
-    if "PENDING" in text:
-        pytest.skip("rule not frozen yet")
+    if "PENDING" in text or "PINS STALE" in text:
+        pytest.skip("rule not frozen (or its pins marked stale)")
     keys = R.arm_keys()
     for label, want in (("Code digest", R.code_digest()), ("Allocation SHA-256", R.sha(R.ALLOCATION_FILE.read_bytes())),
                         ("rc0 arm key", keys["rc0"]["arm_key"]), ("v3q arm key", keys["v3q"]["arm_key"]),
