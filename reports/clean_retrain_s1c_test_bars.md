@@ -119,7 +119,7 @@ valid. Round 1 and addendum 1 changed the **content** of those cells and moved n
 
 ---
 
-## Addendum 3 (written 2027-01-02 08:34 UTC, after addendum 2 printed, before anything below is computed)
+## Addendum 3 (written 2027-01-02 08:31 UTC, after addendum 2 printed, before anything below is computed)
 
 **Addendum 2 as printed:**
 
