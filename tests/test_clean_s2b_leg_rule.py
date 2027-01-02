@@ -39,6 +39,8 @@ L = _load("signtranslator.eval.v2_leg_rule", "V2_LEG_RULE_UNDER_TEST", ROOT / "s
 import signtranslator.eval as _eval_pkg  # noqa: E402
 _eval_pkg.v2_leg_rule = L
 B = _load("clean_prior_s2b_read", "CLEAN_PRIOR_S2B_READ_UNDER_TEST", ROOT / "scripts/clean_prior_s2b_read.py")
+XB = _load("clean_prior_s2b_exposure", "CLEAN_PRIOR_S2B_EXPOSURE_UNDER_TEST", ROOT / "scripts/clean_prior_s2b_exposure.py")
+CB = _load("clean_prior_s2b_checks", "CLEAN_PRIOR_S2B_CHECKS_UNDER_TEST", ROOT / "scripts/clean_prior_s2b_checks.py")
 
 from signtranslator.data.multichannel import collate_multichannel  # noqa: E402
 from signtranslator.generation.canonical_state import channel_bindings_from_state  # noqa: E402
@@ -309,7 +311,6 @@ def test_the_s2b_read_runs_v2_phases_under_the_rule_for_both_arms(fake_loader, s
 
 def test_the_exposure_wrapper_reads_under_the_rule_and_writes_the_sidecar(fake_loader, monkeypatch):
     import clean_prior_s2_exposure as X2
-    import clean_prior_s2b_exposure as XB
     import signtranslator.data.text_motion_dataset as TMD
     puts, seen = {}, []
 
@@ -331,7 +332,6 @@ def test_the_exposure_wrapper_reads_under_the_rule_and_writes_the_sidecar(fake_l
     side = json.loads(puts["o.json.leg-rule.json"])
     assert side["rule_id"] == "v2-leg-rule-v1" and side["exposure_key"] == "o.json"
     assert side["module_sha256"] == hashlib.sha256((ROOT / "signtranslator/eval/v2_leg_rule.py").read_bytes()).hexdigest()
-    import clean_prior_s2b_checks as CB
     assert CB.leg_rule_ok(side, "o.json") and not CB.leg_rule_ok(side, "other.json") and not CB.leg_rule_ok(None, "o.json")
     assert not CB.leg_rule_ok(dict(side, module_sha256="0" * 64), "o.json")
 
@@ -339,6 +339,7 @@ def test_the_exposure_wrapper_reads_under_the_rule_and_writes_the_sidecar(fake_l
 def test_the_s2b_values_and_their_reversal(s2b):
     import clean_prior_s2_read as R
     assert s2b is R
+    assert R.provenance(type("A", (), {})())["leg_rule"] is None                 # outside the context: not recorded
     assert R.PREFIX.endswith("round20/clean-prior-s2b") and R.PROBE == "clean-prior-s2b-read"
     assert R.RULE.name == "clean_retrain_stage2b_rule.md"
     assert R.S_DRAWS == tuple(range(341, 365)) and R.W_DRAWS == tuple(range(365, 381))
@@ -386,11 +387,18 @@ def test_pin_checks_require_the_rule_on_every_v2_output(s2b):
 
 
 def test_s2b_checks_pin_stage_2s_words():
-    import clean_prior_s2b_checks as CB
     p = CB.pinned()
     s2 = json.loads((ROOT / "reports/clean_retrain_s2_c1c2_words.json").read_text())
     assert [w["label"] for w in p["words"]] == [w["label"] for w in s2["words"]] and len(p["words"]) == 60
     assert p["c1"]["threshold"] >= .2 and p["c2"]["threshold"] >= .2
+    for c, l11c in (("c1", "10000"), ("c2", "20000")):
+        hits = sum(w[f"l11c_free_run_hit_{l11c}_leg_rule"] for w in p["words"])
+        assert p["l11c_free_run_hits_leg_rule"][l11c] == hits
+        exact = max(.2, .8 * hits / 60)
+        assert abs(p[c]["exact"] - exact) < 1e-6 and p[c]["threshold"] == round(exact, 4)
+        need = p[c]["words_needed"]                          # the threshold admits exactly the reads k/60 >= exact
+        assert round(need / 60, 4) >= p[c]["threshold"] > round((need - 1) / 60, 4) and need / 60 >= exact > (need - 1) / 60
+    assert (p["c1"]["threshold"], p["c2"]["threshold"]) == (.7333, .7067)
 
 
 # ---- PT-L1 item 5: stage 2's read and pod scripts and RC0 untouched ---------------------------------------------------
