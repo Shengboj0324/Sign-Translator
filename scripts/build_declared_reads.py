@@ -90,10 +90,8 @@ READS = (
          verdict="acquisition/2026-10-17-v1/derived/clean-retrain-s1b/check/verdict.json", outcome_from="go_stop"),
     dict(name="RC0 forearm roll no-harm read (RC0 candidate v7)", rule="reports/rc0_forearm_v7_rule.md",
          verdict="training-runs/rc0-forearm-v7-read/verdict.json", outcome_from="adopt_flag"),
-    dict(name="Clean retrain stage 2: clean prior P0 stop/go read", rule="reports/clean_retrain_stage2_rule.md", verdict=None,
-         outcome="running", outcome_note=("declared 2027-01-02 05:25 UTC; the chain and the read are running. At the verdict this row "
-                                          "reads acquisition/2026-10-17-v1/youtube-asl-v1/round20/clean-prior-s2/verdict.json "
-                                          "with outcome_from='clean_s2' (GO-PARITY / GO-ADEQUATE: passed, STOP: failed, VOID: void)")),
+    dict(name="Clean retrain stage 2: clean prior P0 stop/go read", rule="reports/clean_retrain_stage2_rule.md",
+         verdict="acquisition/2026-10-17-v1/youtube-asl-v1/round20/clean-prior-s2/verdict.json", outcome_from="clean_s2"),
 )
 
 #: Declared rules that define a set, not a read (no verdict).

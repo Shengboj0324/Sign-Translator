@@ -370,11 +370,13 @@
    "rule_sha256": "e94b5d71342d6043c6366572e8b71d335fcc0350d2b6cfcd554f173c4b3ad08f",
    "declared_utc": "2027-01-02 05:25",
    "rule_last_commit": "c6afdec9f6582f8c3b53291660666ab0d52bf2f5",
-   "verdict_key": null,
-   "verdict_sha256": null,
-   "verdict_rule_sha256": null,
-   "outcome": "running",
-   "outcome_basis": "declared 2027-01-02 05:25 UTC; the chain and the read are running. At the verdict this row reads acquisition/2026-10-17-v1/youtube-asl-v1/round20/clean-prior-s2/verdict.json with outcome_from='clean_s2' (GO-PARITY / GO-ADEQUATE: passed, STOP: failed, VOID: void)",
+   "verdict_store": "r2",
+   "verdict_key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/clean-prior-s2/verdict.json",
+   "verdict_sha256": "4474e9bc6e882e3bca8562111d5273e1c9ce25580e5c54e559cf95e88a055270",
+   "verdict_rule_sha256": "e94b5d71342d6043c6366572e8b71d335fcc0350d2b6cfcd554f173c4b3ad08f",
+   "declared_commit_in_verdict": "c6afdec9f6582f8c3b53291660666ab0d52bf2f5",
+   "outcome": "failed",
+   "outcome_basis": "verdict.outcome = 'STOP'; failed: ['C1', 'C2']",
    "cost_usd": null,
    "cost_source": "not recorded in the repository"
   }
