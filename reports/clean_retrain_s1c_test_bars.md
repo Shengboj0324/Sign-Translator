@@ -45,7 +45,7 @@ named in `reports/clean_retrain_stage2_result.md` counts as confirmed, and which
 
 ---
 
-## Addendum 1 (written 2027-01-02 08:37 UTC, after round 1's W60/R300 top-5 rows printed, before anything below is computed)
+## Addendum 1 (written 2027-01-02 08:26 UTC, after round 1's W60/R300 top-5 rows printed, before anything below is computed)
 
 **Round 1 as printed** (the full JSON follows when its free runs finish):
 
