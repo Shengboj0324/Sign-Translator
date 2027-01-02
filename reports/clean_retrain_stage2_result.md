@@ -60,3 +60,21 @@ Comparison with L11c's stored reads (same 60 words, same recogniser v2, same exp
 - then new C1/C2 bars expressed relative to the tokenizer's own reconstruction ceiling.
 
 A rerun under this rule is not allowed: the STOP stands.
+
+## Addendum (2027-01-02, after stage 1c's tests): the C1/C2 failure was an artefact of recogniser v2
+
+Stage 1c's tests are in `docs/research/clean_retrain_stage1c_plan.md` and `reports/clean_retrain_s1c/`; their bars were
+committed before each round was computed. They show that the "unobserved hand frames" diagnosis above was **wrong**.
+
+- Recogniser v2 feeds the raw unit columns of every element, the **leg joints** included, into a linear layer.
+- The legs are almost never observed in training data, so v2 only ever saw them neutral.
+- Generated and decoded states carry decoded leg values. T-c′'s move v2's logits far more than d2's do.
+- With v2 reading the four leg joints as neutral:
+  - T-c′'s reconstruction of the 60 words reads 0.933 (from 0.617);
+  - the clean leg-1 prior's free runs read **0.883 and 0.850** (from 0.433 and 0.483);
+  - L11c's read 0.917 and 0.883.
+- So under C1/C2's own formula (0.8 × L11c, read the same way) the clean leg 1 would have passed.
+- Nothing a viewer sees, and no other instrument, reads the legs.
+
+**The declared STOP stands as recorded.** The rule was applied as written. A stage-2b read with the correction, a fresh
+leg 1 and its own declaration is planned in the stage-1c plan.
