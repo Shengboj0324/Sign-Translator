@@ -949,6 +949,31 @@ def cmd_aa_pixels(args) -> int:
     return 0
 
 
+def cmd_read_only(args) -> int:
+    """Development only, diagnostics: read existing renders (``--work-dir`` holds ``rc0/`` and ``v3q/``, e.g. links to
+    earlier renders) on rt-v2 gate clips 1..--clips, without rendering and without the A/A; same crops and decision."""
+    import avatar_v3_render_transfer as H
+    import fingerspelling_l1 as L1
+    import fingerspelling_render_transfer as T
+    store = L1.r2_store()
+    T.configure("v2")
+    c, names, _ = T.corpus(Path(args.split_dir))
+    sel = json.loads(T.SELECTION_FILE.read_text())["gate"][: args.clips]
+    src, items = {}, []
+    for e, video, rec, pose, left, right, times, _ in H.sources_for(T, c, names, sel):
+        src[video] = (rec, pose, left, right, times, e.prompt)
+        items.append(dict(video_name=video, person=e.signer))
+    rows, full, skipped = read_all(store, items, lambda item: src[item["video_name"]], Path(args.work_dir), [])
+    out = dict(development=True, read_only=True, label=args.label, clips=len(items), skipped=skipped,
+               decision_dev=decide(rows, full), per_crop=rows, per_clip_full=full, **summary(rows, full))
+    Path(args.out).write_text(json.dumps(out, indent=1, default=float) + "\n")
+    d = out["decision_dev"]
+    print(json.dumps(dict(label=args.label, crops=len(rows), accuracy={k: v["mean"] for k, v in out["accuracy"].items()},
+                          v3q_minus_rc0=out["v3q_minus_rc0"], T1=d["T1"]["lower"], V2=[d["V2"]["cer_rc0"], d["V2"]["cer_v3q"],
+                                                                                        d["V2"]["upper"]]), default=float))
+    return 0
+
+
 def main(argv=None) -> int:
     import signal
     signal.signal(signal.SIGTERM, F7._stop)
@@ -969,6 +994,13 @@ def main(argv=None) -> int:
     c.add_argument("--candidate", default=HARNESS_ARM["v3q"],
                    help="development only: the harness arm rendered as the candidate (labelled v3q in the output)")
     c.set_defaults(func=cmd_dev)
+    c = sub.add_parser("read-only")
+    c.add_argument("--split-dir", required=True)
+    c.add_argument("--work-dir", required=True)
+    c.add_argument("--out", required=True)
+    c.add_argument("--clips", type=int, default=40)
+    c.add_argument("--label", default="")
+    c.set_defaults(func=cmd_read_only)
     c = sub.add_parser("aa-pixels")
     c.add_argument("--work-dir", required=True)
     c.add_argument("--out", required=True)

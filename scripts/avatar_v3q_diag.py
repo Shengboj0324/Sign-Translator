@@ -322,6 +322,38 @@ def cmd_letters(args) -> int:
     return 0
 
 
+def cmd_compare(args) -> int:
+    """Join two development reads crop by crop (same clips, same crop order; renders deterministic): the first's
+    candidate as ``v3q``, the second's as ``v3qc``; RC0's readings must agree crop for crop (reported)."""
+    import avatar_v2_render_transfer as V2H
+    a, b = (json.loads(Path(f).read_text()) for f in (args.first, args.second))
+    ra, rb = a["per_crop"], b["per_crop"]
+    same_order = len(ra) == len(rb) and all((x["clip"], x["letter"]) == (y["clip"], y["letter"]) for x, y in zip(ra, rb))
+    if not same_order:
+        raise SystemExit("the two reads do not have the same crops in the same order")
+    rows = [dict(person=y["person"], clip=y["clip"], letter=y["letter"],
+                 read=dict(source=y["read"]["source"], rc0=y["read"]["rc0"], rc0_first=x["read"]["rc0"],
+                           v3q=x["read"]["v3q"], v3qc=y["read"]["v3q"])) for x, y in zip(ra, rb)]
+    ok = lambda r, k: float(r["read"][k] == r["letter"])                     # noqa: E731
+    out = dict(crops=len(rows), rc0_reads_identical=sum(r["read"]["rc0"] == r["read"]["rc0_first"] for r in rows),
+               accuracy={k: V2H.person_bootstrap(rows, lambda r, k=k: ok(r, k)) for k in ("source", "rc0", "v3q", "v3qc")},
+               v3qc_minus_rc0=V2H.person_bootstrap(rows, lambda r: ok(r, "v3qc") - ok(r, "rc0")),
+               v3qc_minus_v3q=V2H.person_bootstrap(rows, lambda r: ok(r, "v3qc") - ok(r, "v3q")),
+               per_letter={ch.upper(): dict(n=sum(r["letter"] == ch for r in rows), **{
+                   k: round(float(np.mean([ok(r, k) for r in rows if r["letter"] == ch])), 3) for k in ("rc0", "v3q", "v3qc")})
+                   for ch in "abcdefghijklmnopqrstuvwxyz" if any(r["letter"] == ch for r in rows)},
+               confusions={k: collections.Counter(f"{r['letter'].upper()}->{r['read'][k].upper() or '-'}" for r in rows
+                                                  if r["read"][k] != r["letter"]).most_common(12) for k in ("rc0", "v3q", "v3qc")})
+    fa = {(f["clip"]): f for f in a["per_clip_full"]}
+    full = [dict(f, v3q_first=fa[f["clip"]]["v3q_cer"]) for f in b["per_clip_full"] if f["clip"] in fa]
+    out["full_cer"] = dict(rc0=float(np.mean([f["rc0_cer"] for f in full])), v3q=float(np.mean([f["v3q_first"] for f in full])),
+                           v3qc=float(np.mean([f["v3q_cer"] for f in full])), clips=len(full))
+    Path(args.out).write_text(json.dumps(out, indent=1, default=float) + "\n")
+    print(json.dumps({k: v for k, v in out.items() if k != "per_letter"}, indent=1, default=float))
+    print({k: v for k, v in out["per_letter"].items() if v["n"] >= 8})
+    return 0
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -338,6 +370,12 @@ def main(argv=None) -> int:
         c.add_argument("--camera-out", default=str(ROOT / "reports" / "avatar_v3qc_selfie_camera.json"))
         c.add_argument("--blender", default="/Applications/Blender.app/Contents/MacOS/Blender")
         c.set_defaults(func=fn)
+    c = sub.add_parser("compare")
+    c.add_argument("--first", required=True)
+    c.add_argument("--second", required=True)
+    c.add_argument("--out", required=True)
+    c.add_argument("--split-dir")
+    c.set_defaults(func=cmd_compare, selection="gate")
     args = p.parse_args(argv)
     global SELECTION
     SELECTION = args.selection

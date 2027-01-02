@@ -51,7 +51,12 @@ THUMB_BASES = ("fixed", "movable", "movable_skin")
 #: share of the vertex not on the four fingers' phalanges. Radii fixed a priori (the thenar mound is about 3 cm).
 THUMB_SKIN_R0, THUMB_SKIN_R1 = 0.10, 0.30
 THUMB_SHAPE = "ThumbBase_{axis}_{S}"
-PROPORTIONS = ("package", "mp13", "dev40", "mp13c")
+PROPORTIONS = ("package", "mp13", "dev40", "mp13c", "mp13t")
+#: ``mp13t``: mp13 with only the thumb's targets scaled, so that in MediaPipe's view the thumb keeps a real hand's
+#: proportion to the four fingers: the scale is the fingers' mean MediaPipe-view ratio (v3q render over source, calibration
+#: clips: index 1.2700, middle 1.2885, ring 1.1441, pinky 1.0155; mean 1.1795) over the thumb's (0.9638). mp13c (every
+#: digit corrected to the source) restored Y on development persons but broke D and E, which need mp13's long index.
+MP13T_SCALE = {"thumb": round(1.1795 / 0.9638, 4)}
 #: ``mp13c``: mp13's per-segment targets times one factor per digit, the inverse of the median length ratio (v3q render
 #: over the source) of each digit's 2D chain (MediaPipe points 1-4, 5-8, ... over the palm, wrist 0 to middle MCP 9) in
 #: MediaPipe's view of the 8 rt-v1 CALIBRATION clips (never letter-read; none is a development clip; 5 of their 7

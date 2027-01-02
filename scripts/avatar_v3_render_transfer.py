@@ -90,20 +90,23 @@ CAMERA_FILE = ROOT / "reports" / "avatar_v3_selfie_camera.json"
 #: for the skin pivots; ``v3m`` skin pivots with the knuckles re-seated too
 ARM_FITS = {"v3": "off", "v3d1": "d1", "v3p": "off", "v3pd1": "d1", "v3s": "off", "v3sd1": "d1", "v3m": "off",
             "v3t": "off", "v3q": "off", "v3tq": "off", "v3r": "off", "v3tr": "off", "v3u": "off", "v3uq": "off",
-            "v3ur": "off", "v3qc": "off"}
+            "v3ur": "off", "v3qc": "off", "v3qs": "off", "v3qt": "off"}
 ARM_PIVOTS = {"v3": "skin", "v3d1": "skin", "v3p": "package", "v3pd1": "package", "v3s": "skin", "v3sd1": "skin",
               "v3m": "skin_mcp", "v3t": "skin", "v3q": "skin", "v3tq": "skin", "v3r": "skin", "v3tr": "skin",
-              "v3u": "skin", "v3uq": "skin", "v3ur": "skin", "v3qc": "skin"}
+              "v3u": "skin", "v3uq": "skin", "v3ur": "skin", "v3qc": "skin", "v3qs": "skin", "v3qt": "skin"}
 #: branch avatar-v3-thumb (signtranslator.avatar_v3.thumb): ``v3t`` the movable thumb base; ``v3q`` the MediaPipe
 #: 13-person proportions, ``v3r`` the reader-view (dev40) proportions; ``v3tq`` / ``v3tr`` combined. Every other arm
 #: has the fixed base and the package proportions. ``v3u*``: the movable base with the thumb's metacarpal skin carried
 ARM_THUMB = {"v3t": "movable", "v3tq": "movable", "v3tr": "movable", "v3u": "movable_skin", "v3uq": "movable_skin",
              "v3ur": "movable_skin"}
-ARM_PROPS = {"v3q": "mp13", "v3tq": "mp13", "v3r": "dev40", "v3tr": "dev40", "v3uq": "mp13", "v3ur": "dev40", "v3qc": "mp13c"}
+ARM_PROPS = {"v3q": "mp13", "v3tq": "mp13", "v3r": "dev40", "v3tr": "dev40", "v3uq": "mp13", "v3ur": "dev40", "v3qc": "mp13c",
+             "v3qs": "mp13", "v3qt": "mp13t"}
 #: ``v3qc`` (branch avatar-v3q-declared-test, 2027-01-02): mp13c proportions (mp13 corrected per digit to MediaPipe's view)
 #: and its own camera, shifted (intrinsics and distance unchanged) so that v3's spelling wrist sits where RC0's does on the
 #: calibration clips (v3's longer upper arm put the hand lower and wider, at the image edge on 4.5% of frames)
-ARM_CAMERA = {"v3qc": ROOT / "reports" / "avatar_v3qc_selfie_camera.json"}
+#: ``v3qs``: v3q (mp13) with v3qc's camera only (the dropout fix alone); ``v3qt``: mp13t (mp13 with the thumb scaled to keep
+#: a real hand's thumb-to-finger proportion in MediaPipe's view) with v3qc's camera
+ARM_CAMERA = {a: ROOT / "reports" / "avatar_v3qc_selfie_camera.json" for a in ("v3qc", "v3qs", "v3qt")}
 V3_CODE = ("scripts/avatar_v3_render_transfer.py", "scripts/render_avatar_v3.py", "signtranslator/avatar_v3/rig.py",
            "signtranslator/avatar_v3/hand_fit.py", "signtranslator/avatar_v3/hands.py",
            "signtranslator/avatar_v3/retarget.py", "signtranslator/avatar_v3/check_view.py",

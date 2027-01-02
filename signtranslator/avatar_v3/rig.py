@@ -462,13 +462,13 @@ def build_rig(export_dir=EXPORT_DIR, *, body_cut: float = BODY_CUT, arm_cut: flo
     proportion_record = None
     if proportions != "package":
         from .hands import mesh_tip_offsets
-        from .thumb import DEV40_FACTORS, MP13C_SCALE, rebind_proportions
+        from .thumb import DEV40_FACTORS, MP13C_SCALE, MP13T_SCALE, rebind_proportions
         a, b = parts_v["hands"]
         tips = mesh_tip_offsets(names, rest, vertices[a:b], weights_all[a:b],
                                 {(s_, k): f"{f}_03_{s_}" for s_ in "lr" for k, f in enumerate(FINGERS)})
         rest, vertices, proportion_record = rebind_proportions(
             names, parents, rest, vertices, weights_all, tips, factors=DEV40_FACTORS if proportions == "dev40" else None,
-            digit_scale=MP13C_SCALE if proportions == "mp13c" else None)
+            digit_scale={"mp13c": MP13C_SCALE, "mp13t": MP13T_SCALE}.get(proportions))
         if proportions == "mp13c" and set(MP13C_SCALE) != {"thumb", "index", "middle", "ring", "pinky"}:
             raise ValueError("mp13c needs a scale for every digit")
         rest, q3 = reorient(names, rest)
