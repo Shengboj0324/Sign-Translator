@@ -70,3 +70,47 @@ One independent reviewer checked the code and the rule.
 
 The training legs (`runpod/fleet/clean_prior_s2.sh`) can run once items 2, 3 and 5 are done. The reads cannot run
 until item 1 is done.
+
+## Round 4 (coordinator, 2027-01-02): W14b's one-sample margin measured, and the pieces missing before declaration
+
+**PT10.** The bar was committed as 6cf97c6 at 02:59 UTC, before computing
+(`reports/clean_retrain_s2_pt10_bars.md`).
+- **Method:**
+  - W14b read with the stage-2 read's own sampling: one sample per entry per draw, d2's accepted gains;
+  - the W-clean form, with `EMPTY_DENSITY` 1.1818;
+  - PT9's spent development set: 596 non-empty captions, 220 videos;
+  - draws 911–914, 623 entries per draw, Mac CPU, about 51 min per two draws.
+- **Control:** 5 of 5 stored W14b samples were regenerated at a relative L2 of about 2e-4 (limit 1e-3).
+- **Measured one-sample margin over blank: +0.0658**, two-way 95% interval [0.0282, 0.1010]. It falls between the
+  additive (+0.0905) and proportional (about +0.036) estimates, and replaces both.
+  - Specific margin: +0.479.
+  - Raw wrist: 1.345 / 1.332 / 1.357. 3 Hz: 1.078 / 1.095 / 1.060. All inside the span.
+- **P(at least GO-ADEQUATE | C = W): 0.902 at 16 draws, so PROCEED at K = 16** ($73.56 upper end). At 24 draws it is
+  0.967, at 32 draws 0.982.
+- **P(A | C = W − 0.025) = 0.923** at 16 draws.
+- **W2 sensitivity:** the joint is 0.869 at a C/W per-entry correlation of 0.5, and 0.800 at 0.30 (exactly the bar).
+
+**The reviewer's answer on round 3's W2 change:** "CORRECTION, BUT OPTIMISTIC." The pairing is the plan's definition.
+But 1.00 comes from same-lineage siblings (per-entry correlation about 0.9). The pass holds while the correlation is
+≥ 0.30 at 16 draws, and it is fragile to a shift in copying (P(W2) is about 0.58 at +0.036). The answer is recorded
+in rule section 0, item 3, and section 8.
+
+**Built:**
+- **`scripts/clean_prior_s2_read.py`:** the phases entries, references, words, sentences and verdict; `decide` with
+  every condition and void check.
+  - Its tests: `tests/test_clean_prior_s2_read.py`.
+  - Mutants: 19 of 19 killed.
+  - Pod script: `runpod/fleet/clean_prior_s2_read.sh`, which refuses a full run without a declared rule SHA-256.
+- **Local smoke:** CPU, 3 items, stamp 20270102T0357, C stood in by F12, draw 999, R2 prefix
+  `round20/clean-prior-s2/smoke/…`. Every phase ran end to end: canary passed (2.0e-4), pins true, verdict computed.
+  It decides nothing: one draw, 3 captions.
+- **The C1 and C2 word list is pinned:** `reports/clean_retrain_s2_c1c2_words.json`, all 60 words clean. Thresholds:
+  0.64 at step 10k, 0.6267 at step 20k.
+- **T-c′ is listed in `RELEASE_CLEAN_TOKENIZERS`,** by key, with its SHA-256 map.
+- **Draws 301–332 (and 900–914) are unused** in R2 (1.1M keys scanned; highest draw 232) and in the repository.
+
+**Still before declaration:**
+- the declaration line and rule SHA-256;
+- a bundle frozen at the declaring commit;
+- a smoke on that bundle on a pod;
+- the independent review of the declared text.
