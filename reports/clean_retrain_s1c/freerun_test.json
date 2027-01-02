@@ -1,0 +1,26 @@
+{
+ "bars": "reports/clean_retrain_s1c_test_bars.md addendum 4 (43d8034)",
+ "kind": "clean-s1c-freerun-test",
+ "runs": {
+  "L11c 10k": {
+   "free_run": 0.8,
+   "free_run_leg_rule": 0.9167,
+   "stored_free_run": 0.8
+  },
+  "L11c 20k": {
+   "free_run": 0.7833,
+   "free_run_leg_rule": 0.8833,
+   "stored_free_run": 0.7833
+  },
+  "clean leg1 10k": {
+   "free_run": 0.4333,
+   "free_run_leg_rule": 0.8833,
+   "stored_free_run": 0.4333
+  },
+  "clean leg1 20k": {
+   "free_run": 0.4833,
+   "free_run_leg_rule": 0.85,
+   "stored_free_run": 0.4833
+  }
+ }
+}

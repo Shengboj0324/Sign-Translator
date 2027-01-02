@@ -1,0 +1,155 @@
+{
+ "bars": "reports/clean_retrain_s1c_test_bars.md (336eb13)",
+ "decision": {
+  "cause_confirmed": false,
+  "control_reproduces": true,
+  "d2_stable": true,
+  "inference_fix_sufficient": false,
+  "r300_gap_closed": {
+   "F1": 0.081,
+   "F2": 0.081,
+   "F3": 0.0
+  },
+  "seconds": 304,
+  "w60_gap_closed": {
+   "F1": -0.118,
+   "F2": -0.294,
+   "F3": -0.059
+  }
+ },
+ "eps": {
+  "T-c'": {
+   "left_hand": 1.119369387626648,
+   "right_hand": 1.2038774490356445
+  },
+  "d2": {
+   "left_hand": 1.119369387626648,
+   "right_hand": 1.2038774490356445
+  }
+ },
+ "free_run_detection_rate": {
+  "W14b d2": {
+   "left_hand": 0.0145,
+   "right_hand": 0.0186
+  },
+  "leg1 T-c'": {
+   "left_hand": 0.0155,
+   "right_hand": 0.0244
+  }
+ },
+ "kind": "clean-s1c-fill-test",
+ "sets": {
+  "R300": {
+   "top5": {
+    "T-c'": {
+     "F0": 0.3633,
+     "F1": 0.38,
+     "F2": 0.38,
+     "F3": 0.3633
+    },
+    "d2": {
+     "F0": 0.57,
+     "F1": 0.6,
+     "F2": 0.58,
+     "F3": 0.57
+    }
+   },
+   "unobserved": {
+    "T-c'": {
+     "left_hand": {
+      "clips_with_unobserved": 226,
+      "rms_to_interpolation": 1.4782,
+      "rms_to_neutral": 1.4697,
+      "span_median": 3.0,
+      "span_p90": 10.0,
+      "unobserved_share": 0.1939
+     },
+     "right_hand": {
+      "clips_with_unobserved": 202,
+      "rms_to_interpolation": 1.2304,
+      "rms_to_neutral": 1.2201,
+      "span_median": 4.0,
+      "span_p90": 10.0,
+      "unobserved_share": 0.2074
+     }
+    },
+    "d2": {
+     "left_hand": {
+      "clips_with_unobserved": 226,
+      "rms_to_interpolation": 1.9478,
+      "rms_to_neutral": 1.9321,
+      "span_median": 3.0,
+      "span_p90": 10.0,
+      "unobserved_share": 0.1939
+     },
+     "right_hand": {
+      "clips_with_unobserved": 202,
+      "rms_to_interpolation": 1.8251,
+      "rms_to_neutral": 1.8065,
+      "span_median": 4.0,
+      "span_p90": 10.0,
+      "unobserved_share": 0.2074
+     }
+    }
+   }
+  },
+  "W60": {
+   "top5": {
+    "T-c'": {
+     "F0": 0.6167,
+     "F1": 0.6,
+     "F2": 0.55,
+     "F3": 0.6167
+    },
+    "d2": {
+     "F0": 0.9167,
+     "F1": 0.8833,
+     "F2": 0.8833,
+     "F3": 0.9167
+    }
+   },
+   "unobserved": {
+    "T-c'": {
+     "left_hand": {
+      "clips_with_unobserved": 55,
+      "rms_to_interpolation": 1.4956,
+      "rms_to_neutral": 1.4811,
+      "span_median": 2.0,
+      "span_p90": 4.0,
+      "unobserved_share": 0.1651
+     },
+     "right_hand": {
+      "clips_with_unobserved": 25,
+      "rms_to_interpolation": 1.3641,
+      "rms_to_neutral": 1.3626,
+      "span_median": 1.0,
+      "span_p90": 4.0,
+      "unobserved_share": 0.0358
+     }
+    },
+    "d2": {
+     "left_hand": {
+      "clips_with_unobserved": 55,
+      "rms_to_interpolation": 1.9288,
+      "rms_to_neutral": 1.9049,
+      "span_median": 2.0,
+      "span_p90": 4.0,
+      "unobserved_share": 0.1651
+     },
+     "right_hand": {
+      "clips_with_unobserved": 25,
+      "rms_to_interpolation": 2.0157,
+      "rms_to_neutral": 2.0009,
+      "span_median": 1.0,
+      "span_p90": 4.0,
+      "unobserved_share": 0.0358
+     }
+    }
+   }
+  }
+ },
+ "tokenizers": {
+  "T-c'": "1e0b9e6b243ebacd49d52ebf882270606a27a1094341246613b368097a326f94",
+  "d2": "021ee00a777261f915c2738efb671115c71eaf790f953ffc791931761dda08de"
+ }
+}

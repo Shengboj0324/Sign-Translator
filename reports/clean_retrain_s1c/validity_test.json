@@ -1,0 +1,52 @@
+{
+ "bars": "reports/clean_retrain_s1c_test_bars.md addendum 2 (63e5e56)",
+ "carries_the_gap": [
+  "V_body"
+ ],
+ "control_V_all_reproduces": true,
+ "kind": "clean-s1c-validity-test",
+ "sets": {
+  "R300": {
+   "T-c'": {
+    "F0": 0.3633,
+    "V_all": 0.7333,
+    "V_body": 0.7067,
+    "V_hands": 0.3533,
+    "V_never": 0.3633
+   },
+   "T-c' gap closed by each group": {
+    "V_body": 0.928,
+    "V_hands": -0.027,
+    "V_never": 0.0
+   },
+   "d2": {
+    "F0": 0.57,
+    "V_all": 0.7567,
+    "V_body": 0.73,
+    "V_hands": 0.5967,
+    "V_never": 0.57
+   }
+  },
+  "W60": {
+   "T-c'": {
+    "F0": 0.6167,
+    "V_all": 0.9333,
+    "V_body": 0.9333,
+    "V_hands": 0.6167,
+    "V_never": 0.6167
+   },
+   "T-c' gap closed by each group": {
+    "V_body": 1.0,
+    "V_hands": 0.0,
+    "V_never": 0.0
+   },
+   "d2": {
+    "F0": 0.9167,
+    "V_all": 0.9333,
+    "V_body": 0.9333,
+    "V_hands": 0.9,
+    "V_never": 0.9167
+   }
+  }
+ }
+}

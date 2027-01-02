@@ -1,0 +1,22 @@
+{
+ "clips_per_corpus": 20,
+ "corpora": {
+  "asllrp-dai2-plan-v2": {
+   "clips_with_any": 13,
+   "leg_cells_observed_share": 0.06
+  },
+  "asllvd-text-v1": {
+   "clips_with_any": 11,
+   "leg_cells_observed_share": 0.038
+  },
+  "how2sign-two-view-text-v1": {
+   "clips_with_any": 7,
+   "leg_cells_observed_share": 0.042
+  },
+  "rit-text-r6": {
+   "clips_with_any": 15,
+   "leg_cells_observed_share": 0.124
+  }
+ },
+ "kind": "clean-s1c-leg-observation"
+}
