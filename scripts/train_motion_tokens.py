@@ -160,7 +160,7 @@ def release_clean_prior(args, store) -> dict:
     ``recognizer_corpora.RELEASE_CLEAN_TOKENIZERS`` when ``--require-listed-tokenizer`` is given; no pretrained text
     model, plan tokenizer or plan prior (their data are not release-clean); and an ``--init-key`` must be a release-clean
     prior run on this manifest whose checkpoint embeds this very tokenizer (checked after loading, in ``main``)."""
-    from signtranslator.generation.recognizer_corpora import RELEASE_CLEAN_TOKENIZERS
+    from signtranslator.generation.recognizer_corpora import RELEASE_CLEAN_TOKENIZER_SHA256, RELEASE_CLEAN_TOKENIZERS
     if args.architecture != "rvq":
         raise SystemExit("--release-clean: the prior stage needs --architecture rvq")
     for flag, value in (("--text-model", args.text_model), ("--plan-tokenizer-key", args.plan_tokenizer_key),
@@ -178,9 +178,10 @@ def release_clean_prior(args, store) -> dict:
             or run.get("manifest_sha256") != args.tokenizer_manifest_sha256:
         raise SystemExit("--release-clean: --tokenizer-key is not a checkpoint of a release-clean tokenizer run on "
                          "--tokenizer-manifest-sha256")
-    listed = args.tokenizer_sha256 in RELEASE_CLEAN_TOKENIZERS
+    listed = args.tokenizer_key in RELEASE_CLEAN_TOKENIZERS and \
+        RELEASE_CLEAN_TOKENIZER_SHA256.get(args.tokenizer_key) == args.tokenizer_sha256
     if getattr(args, "require_listed_tokenizer", False) and not listed:
-        raise SystemExit("--release-clean: --tokenizer-sha256 is not in RELEASE_CLEAN_TOKENIZERS")
+        raise SystemExit("--release-clean: --tokenizer-key (with --tokenizer-sha256) is not in RELEASE_CLEAN_TOKENIZERS")
     return dict(key=args.tokenizer_key, sha256=args.tokenizer_sha256, run=run_name,
                 manifest_sha256=args.tokenizer_manifest_sha256, listed=listed)
 

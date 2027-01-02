@@ -1,0 +1,163 @@
+{
+ "bars": "reports/clean_retrain_s2_rule_bars.md (d2aa3fb) PT9",
+ "captions": 600,
+ "clean_model": "31d7e8fb02c3e3bbdbb8174af668efc3c025f9d5db2b1c0f18f5f496ff738ed2",
+ "control_check": {
+  "measured": {
+   "left": 1.5256,
+   "pooled": 1.5217,
+   "right": 1.5177
+  },
+  "passes": true,
+  "recorded": {
+   "left": 1.526,
+   "pooled": 1.522,
+   "right": 1.518
+  },
+  "tolerance": 0.002
+ },
+ "draws": [
+  217,
+  218,
+  219,
+  220
+ ],
+ "forms": {
+  "control": {
+   "caption_draws": 2400,
+   "inside_span": {
+    "3hz/left": true,
+    "3hz/pooled": true,
+    "3hz/right": true,
+    "raw/left": true,
+    "raw/pooled": true,
+    "raw/right": true
+   },
+   "intervals": {
+    "3hz/left": [
+     1.1749,
+     1.2447
+    ],
+    "3hz/pooled": [
+     1.1344,
+     1.2216
+    ],
+    "3hz/right": [
+     1.0885,
+     1.2102
+    ],
+    "raw/left": [
+     1.481,
+     1.5703
+    ],
+    "raw/pooled": [
+     1.4727,
+     1.577
+    ],
+    "raw/right": [
+     1.4565,
+     1.5916
+    ]
+   },
+   "levels": {
+    "3hz/left": 1.2092,
+    "3hz/pooled": 1.1737,
+    "3hz/right": 1.1381,
+    "raw/left": 1.5256,
+    "raw/pooled": 1.5217,
+    "raw/right": 1.5177
+   }
+  },
+  "w_clean": {
+   "caption_draws": 2384,
+   "inside_span": {
+    "3hz/left": true,
+    "3hz/pooled": true,
+    "3hz/right": true,
+    "raw/left": true,
+    "raw/pooled": true,
+    "raw/right": true
+   },
+   "intervals": {
+    "3hz/left": [
+     1.0626,
+     1.1352
+    ],
+    "3hz/pooled": [
+     1.0287,
+     1.1181
+    ],
+    "3hz/right": [
+     0.9903,
+     1.1088
+    ],
+    "raw/left": [
+     1.2997,
+     1.3922
+    ],
+    "raw/pooled": [
+     1.2901,
+     1.3955
+    ],
+    "raw/right": [
+     1.2744,
+     1.4052
+    ]
+   },
+   "levels": {
+    "3hz/left": 1.0994,
+    "3hz/pooled": 1.0703,
+    "3hz/right": 1.0413,
+    "raw/left": 1.3469,
+    "raw/pooled": 1.3411,
+    "raw/right": 1.3352
+   }
+  }
+ },
+ "kind": "clean-s2-pt9",
+ "missing_caption_draws": 0,
+ "one_sample_adjustment": {
+  "a0": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/phase-a/a0-w14b-r10.json",
+   "sha256": "20c3775c73cc6f5d362220e7cc8664542623b88da8548f1b64f5b865c3510c40",
+   "wrist": 2.2854
+  },
+  "a4": {
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/phase-a/a4-w14b-n16-r10.json",
+   "sha256": "25bff85153d8a3dd8ad2a7205a586d526621bb17a124ea420e086012c9217e4f",
+   "wrist": 2.2586
+  },
+  "margin_a4_minus_a0": 0.048,
+  "wrist_ratio_a0_over_a4": 1.0118657575489243
+ },
+ "rows_sha256": "10576b7d8590dc6d42d892708a900ca32eb8ff92765ec35f013d68645dd13e0a",
+ "videos": 220,
+ "w_clean_margin": {
+  "draw_sd": 0.0238,
+  "interval": [
+   0.0967,
+   0.1745
+  ],
+  "level": 0.1385,
+  "per_caption_sd": 0.45
+ },
+ "w_clean_one_sample_estimate": {
+  "margin": 0.0905,
+  "note": "best-of-16 words adjusted to one sample: wrist x (a0 / a4 pooled, applied to every side and rate), margin - (a4 - a0) on D20; an adjustment, not a measurement",
+  "wrist": {
+   "3hz/left": 1.1124,
+   "3hz/pooled": 1.083,
+   "3hz/right": 1.0537,
+   "raw/left": 1.3629,
+   "raw/pooled": 1.357,
+   "raw/right": 1.351
+  }
+ },
+ "w_clean_specific": {
+  "interval": [
+   0.4863,
+   0.6148
+  ],
+  "level": 0.5498
+ }
+}

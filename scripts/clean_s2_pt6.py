@@ -550,6 +550,113 @@ def run(rows_dir: Path, sims: int = 4000, seed: int = 0, entries: int = 1400, w2
     return out
 
 
+# ---- round 2 (reports/clean_retrain_s2_rule_bars.md, d2aa3fb): per-arm wrist WA, S = 1,223, W from PT9 ----------------
+
+SPAN_3HZ = {"pooled": (.72822, 1.36361), "left": (.77157, 1.39871), "right": (.67013, 1.28867)}   # w5_variant_verdict.SPAN["3hz"]
+S_CAPTIONS = 1223                       # PT5: every caption the unread pool supplies at <= 2 per video (D5)
+SIM_CAPTIONS = 1222                     # simulated as 611 videos x 2 (the simulation needs a whole number of videos)
+ROUND2_DRAWS = (16, 24, 32)
+WA_SIDES = ("pooled", "left", "right")
+
+
+def wa_holds(sim: dict, spans: dict, scale: float = 1., sides=WA_SIDES) -> np.ndarray:
+    """WA on simulated single-arm wrist reads (columns = sides): each side's two-way 95% interval, times ``scale`` (3 Hz
+    readings as raw x their measured ratio), inside its span."""
+    ok = [(sim["tw_lo"][:, i] * scale >= spans[s][0]) & (sim["tw_hi"][:, i] * scale <= spans[s][1]) for i, s in enumerate(sides)]
+    return np.logical_and.reduce(ok)
+
+
+def p_wa(sim: dict, ratio_3hz: dict) -> dict:
+    """P(WA) at raw (W5 raw span) and at 3 Hz (raw bounds x the side's 3 Hz / raw level ratio, W5 3 Hz span), jointly."""
+    raw = wa_holds(sim, SPAN)
+    hz3 = np.logical_and.reduce([(sim["tw_lo"][:, i] * ratio_3hz[s] >= SPAN_3HZ[s][0]) & (sim["tw_hi"][:, i] * ratio_3hz[s] <= SPAN_3HZ[s][1])
+                                 for i, s in enumerate(WA_SIDES)])
+    return dict(raw=float(raw.mean()), hz3=float(hz3.mean()), all=float((raw & hz3).mean()))
+
+
+def round2_inputs(est: dict, pt9: dict, adjust_specific: bool = True) -> dict:
+    """Components under C = W for round 2: A and G3 own centred on PT9's one-sample estimates (margin, specific), spread
+    as the OpenASL confirmation read's arm; WA a single arm centred on PT9's one-sample wrist levels with the OpenASL
+    read's wrist components and side correlations; P and G2 as round 1's openasl_estimate."""
+    base = scenario_inputs(est, "openasl_estimate")
+    c = est["components"]
+    gain = est["best_of_16_gain_d20"]
+    mu_margin = pt9["w_clean_one_sample_estimate"]["margin"]
+    mu_specific = pt9["w_clean_specific"]["level"] - (gain["specific"] if adjust_specific else 0.)   # PT10: measured, no adjustment
+    arm = {m: c[f"lc|R+P+L|{m}"] for m in ("margin", "specific")}
+    single = lambda m, mu: dict(mu=mu, sigma_c=arm[m]["sigma_c"], icc=arm[m]["icc"], sigma_g=arm[m]["sigma_g"],  # noqa: E731
+                                sigma_e=arm[m]["sigma_e"])
+    lv = pt9["w_clean_one_sample_estimate"]["wrist"]
+    wr = []
+    for s in WA_SIDES:
+        w = c[f"lc|R+P+L|wrist_{s}"]
+        wr.append(dict(mu=lv[f"raw/{s}"], sigma_c=w["sigma_c"], icc=w["icc"], sigma_g=w["sigma_g"], sigma_e=w["sigma_e"],
+                       rho=est["wrist_rho"]))
+    ratio = {s: lv[f"3hz/{s}"] / lv[f"raw/{s}"] for s in WA_SIDES}
+    return dict(P=base["P"], G2=base["G2"], A=single("margin", mu_margin), G3_own=single("specific", mu_specific), WA=wr,
+                ratio_3hz=ratio, mu=dict(margin=mu_margin, specific=mu_specific, wrist={s: lv[f"raw/{s}"] for s in WA_SIDES}))
+
+
+def joint2(f: dict, w2: float, n_guard: float) -> float:
+    value = float(w2) * float(n_guard)
+    for k in ("A", "G1", "G2", "G3_own", "WA", "W1"):
+        value *= f[k]
+    return value
+
+
+def run_round2(rows_dir: Path, pt9: dict, sims: int = 4000, seed: int = 0, entries: int = 821, w2: float = .75,
+               n_guard: float = 1., adjust_specific: bool = True) -> dict:
+    est = estimate(rows_dir)
+    rng = np.random.default_rng(seed)
+    bleu_sd = est["bleu_arm_draw_sd"]["core_crossfade@predicted"]
+    bleu_se500 = (A8_A0_BLEU_CI[1] - A8_A0_BLEU_CI[0]) / (2 * Z975)
+    w1 = p_w1(est["w1_top5_a5"]["se"], est["w1_top5_a5"]["n"])
+    inp = round2_inputs(est, pt9, adjust_specific)
+    rows, n = [], SIM_CAPTIONS
+    for k in ROUND2_DRAWS:
+        r = {}
+        sim = simulate_reads(inp["P"], n, k, sims, rng)
+        r["P_parity"] = p_both_lower_above(sim, NI_MARGIN)
+        sim = simulate_reads(inp["A"], n, k, sims, rng)
+        r["A"] = p_both_lower_above(sim, 0.)
+        sim = simulate_reads(inp["G2"], n, k, sims, rng)
+        r["G2"] = p_two_way_lower_above(sim, SPOT_FLOOR)
+        sim = simulate_reads(inp["G3_own"], n, k, sims, rng)
+        r["G3_own"] = p_both_lower_above(sim, 0.)
+        sim = simulate_reads(inp["WA"], n, k, sims, rng)
+        wa = p_wa(sim, inp["ratio_3hz"])
+        r["WA"], r["WA_detail"] = wa["all"], wa
+        r["G1"] = p_bleu(bleu_sd, bleu_se500, n, k, sims, rng)
+        r["W1"], r["W2"], r["N"] = w1, w2, n_guard
+        r["joint"] = round(joint2(r, w2, n_guard), 4)
+        cost = stage2_cost(S_CAPTIONS, k, entries, "upper")
+        rows.append(dict(captions=S_CAPTIONS, draws=k, **{kk: (round(v, 4) if isinstance(v, float) else v) for kk, v in r.items()},
+                         usd_upper=cost["usd"], within_bound=cost["usd"] <= BOUND_USD,
+                         meets=r["joint"] >= BAR and cost["usd"] <= BOUND_USD))
+    chosen = next((x for x in rows if x["meets"]), None)
+    return dict(kind="clean-s2-pt6-round2", bar="reports/clean_retrain_s2_rule_bars.md (d2aa3fb) PT6: P(at least GO-ADEQUATE | "
+                "C = W) >= 0.80 at the smallest K whose stage-2 cost is <= $130", seed=seed, sims=sims, entries=entries,
+                inputs={k: v for k, v in inp.items()}, rows=rows, chosen=chosen, passes=chosen is not None,
+                notes=["S has 1,223 captions in 633 videos; simulated as 611 videos x 2 (1,222).",
+                       "W's margin, specific margin and wrist levels are PT9's W-clean measurements on the spent development set, "
+                       "adjusted to one sample with D20's a0 against a4 n16 (margin -0.048, specific -0.0455, wrist x a0/a4 pooled).",
+                       "Spreads (sigma_c, icc, sigma_g, sigma_e, side correlations) are the OpenASL confirmation read's best-of-16 "
+                       "arm components; one-sample draws may vary more (unmeasured).",
+                       "WA at 3 Hz is simulated as the raw reads scaled by PT9's measured 3 Hz / raw level ratio per side.",
+                       "W2 = 0.75 (round 1's independent-arm estimate from PT2's per-entry SD); N = 1.0 (PT8).",
+                       "Guards are independent factors; A and G3 own are positively correlated in truth, so the product is conservative."],
+                estimates=est)
+
+
+def p_a_at(rows_dir: Path, pt9: dict, mu: float, ks=ROUND2_DRAWS, sims: int = 4000, seed: int = 0) -> dict:
+    """P(A passes) when C's own margin over blank is ``mu`` (PT10: W's measured one-sample margin - 0.025), per K, with
+    round 2's A components (the OpenASL read's arm spreads)."""
+    est = estimate(rows_dir)
+    inp = round2_inputs(est, pt9, adjust_specific=False)
+    rng = np.random.default_rng(seed)
+    return {str(k): round(p_both_lower_above(simulate_reads(dict(inp["A"], mu=mu), SIM_CAPTIONS, k, sims, rng), 0.), 4) for k in ks}
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -560,10 +667,19 @@ def main(argv=None) -> int:
     r.add_argument("--entries", type=int, default=1400)
     r.add_argument("--w2", type=float, help="P(W2 passes | C = W) from PT2 (default: placeholder 1.0, flagged)")
     r.add_argument("--n-guard", type=float, help="P(N passes | C = W) from PT8 (default: placeholder 1.0, flagged)")
+    r2 = sub.add_parser("run2")
+    r2.add_argument("--rows", required=True); r2.add_argument("--pt9", required=True); r2.add_argument("--output", required=True)
+    r2.add_argument("--sims", type=int, default=4000); r2.add_argument("--seed", type=int, default=0)
+    r2.add_argument("--entries", type=int, default=821)
     a = ap.parse_args(argv)
     if a.cmd == "extract":
         meta = extract(Path(a.out))
         print(json.dumps({"sources": len(meta["sources"])}))
+        return 0
+    if a.cmd == "run2":
+        out = run_round2(Path(a.rows), json.loads(Path(a.pt9).read_text()), a.sims, a.seed, a.entries)
+        Path(a.output).write_text(json.dumps(out, indent=1, sort_keys=True, default=float) + "\n")
+        print(json.dumps(dict(chosen=out["chosen"], rows=[(r["draws"], r["joint"], r["A"], r["WA"], r["usd_upper"]) for r in out["rows"]])))
         return 0
     out = run(Path(a.rows), a.sims, a.seed, a.entries, a.w2, a.n_guard)
     Path(a.output).write_text(json.dumps(out, indent=1, sort_keys=True, default=float) + "\n")

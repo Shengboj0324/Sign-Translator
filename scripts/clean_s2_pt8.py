@@ -98,49 +98,6 @@ def run_siblings(args) -> int:
     return 0
 
 
-def per_eye_blink_rate(values, valid, fps: float = FPS) -> float | None:
-    """PT2's (copy_share.nonmanual) blink definition: up-crossings of 0.5 counted per eye, averaged over the eyes, per
-    second. Used only to compare with this module's two-eye-mean definition."""
-    v = np.asarray(values, float).reshape(len(values), -1)
-    ok = np.asarray(valid).reshape(len(values), -1).all(1)
-    if len(v) == 0:
-        return None
-    pair = ok[1:] & ok[:-1]
-    events = [int((pair & (v[:-1, k] < .5) & (v[1:, k] >= .5)).sum()) for k in range(v.shape[1])]
-    return float(np.mean(events)) / (len(v) / fps)
-
-
-def run_blink_definitions(args) -> int:
-    """Both blink definitions on the stored W14b cache samples (the chosen best-of-16 per D20 entry)."""
-    from signtranslator.data.text_motion_dataset import R2Store
-    from signtranslator.data_engineering.corpus_manifest import ContentCache
-    store = R2Store(os.environ)
-    cache = ContentCache(Path(args.cache_dir), 300_000_000)
-    idx = fetch_json(store, *CACHES["W14b"])
-    mine, theirs, face_mine, face_theirs = [], [], [], []
-    for e in idx["entries"]:
-        c = e["chosen"]["16"]
-        act, state = activity_of(store, cache, c["state_key"], c["state_sha256"])
-        b = state.channels["blink"]
-        mine.append(act["blink_rate"]); theirs.append(per_eye_blink_rate(b.values, b.valid))
-        f = state.channels["face"]
-        ok = np.asarray(f.valid).reshape(len(f.values), -1).all(1)
-        v = np.asarray(f.values, float).reshape(len(f.values), -1)
-        pair = ok[1:] & ok[:-1]
-        face_mine.append(act["face_rms"])
-        face_theirs.append(float(np.sqrt(np.mean(((v[1:] - v[:-1])[pair] * FPS) ** 2))) if pair.any() else None)
-    m, t = np.array(mine, float), np.array(theirs, float)
-    fm = np.array([x for x, y in zip(face_mine, face_theirs) if x is not None and y is not None])
-    ft = np.array([y for x, y in zip(face_mine, face_theirs) if x is not None and y is not None])
-    out = dict(states=len(m), blink_mean_two_eye_mean_signal=float(m.mean()), blink_mean_per_eye=float(t.mean()),
-               blink_ratio_of_means=float(m.mean() / t.mean()), blink_correlation=float(np.corrcoef(m, t)[0, 1]),
-               blink_identical_share=float(np.mean(np.isclose(m, t))),
-               face_max_abs_difference=float(np.max(np.abs(fm - ft))) if len(fm) else None)
-    Path(args.output).write_text(json.dumps(out, indent=1))
-    print(json.dumps(out), flush=True)
-    return 0
-
-
 def pair_intervals(c_rows, w_rows) -> dict:
     """{measure: ratio_interval} of C/W from (entry, activity dict) rows."""
     out = {}
@@ -251,13 +208,6 @@ def run_analyse(args) -> int:
                               "real clips sampled 0.05-0.75",
                   intervals=intervals, report_only=report_only, share_of_states_with_no_blink_event=blink_zero,
                   limit=lim, tc_d2_clips=len(rows), sibling_entries=len(sib["entries"]))
-    if args.blink_definitions and Path(args.blink_definitions).exists():
-        report["power_input_blink_definition"] = dict(
-            note="PT2's per-sample file (clean_s2_pt2.py, copy_share.nonmanual) counts blink up-crossings per eye and "
-                 "averages them; this module counts up-crossings of the two-eye mean. The power simulation reads PT2's "
-                 "values as they are (its face RMS is the same measure on all-valid generated frames). Both definitions "
-                 "on the stored W14b cache samples:",
-            comparison=json.loads(Path(args.blink_definitions).read_text()))
     if args.w14b_samples and Path(args.w14b_samples).exists():
         samples = load_w14b_samples(args.w14b_samples)
         started = time.time()
@@ -289,15 +239,11 @@ def main(argv=None) -> int:
     a.add_argument("--pt1-rows", required=True)
     a.add_argument("--siblings", required=True)
     a.add_argument("--w14b-samples")
-    a.add_argument("--blink-definitions", help="the blink-definitions output (report)")
     a.add_argument("--sims", type=int, default=1000)
     a.add_argument("--inner", type=int, default=2000)
     a.add_argument("--output-file", required=True)
-    b = sub.add_parser("blink-definitions")
-    b.add_argument("--cache-dir", required=True)
-    b.add_argument("--output", required=True)
     args = ap.parse_args(argv)
-    return dict(siblings=run_siblings, analyse=run_analyse, **{"blink-definitions": run_blink_definitions})[args.cmd](args)
+    return dict(siblings=run_siblings, analyse=run_analyse)[args.cmd](args)
 
 
 if __name__ == "__main__":

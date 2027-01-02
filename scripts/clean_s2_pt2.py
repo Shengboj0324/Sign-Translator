@@ -63,6 +63,15 @@ TEMPERATURE = {"body": 1.1, "left_hand": 1.1, "right_hand": 1.1, "face": 1.0}
 FPS = 24
 
 
+
+def nonmanual_of(state) -> dict:
+    """Guard N's measures of one state at 24 fps (``nonmanual_activity.state_activity``, the one definition), under the
+    key names of this script's file."""
+    from signtranslator.eval import nonmanual_activity as N
+    s24 = CS.at_24(state)
+    act = N.state_activity(s24, 24.)
+    return dict(seconds=len(s24.timestamps) / 24., face_velocity_rms=act["face_rms"], blink_events_per_s=act["blink_rate"])
+
 def store_():
     from signtranslator.data.text_motion_dataset import R2Store
     return R2Store(os.environ)
@@ -145,7 +154,7 @@ def cmd_generate(args) -> int:
                                       guidance=GUIDANCE, temperature=TEMPERATURE, seed=s)
             state = post(resample_motion(raw[0], FPS))
             feats[f"s{k}"] = CS.copy_features(state).astype(np.float32)
-            acts.append(CS.nonmanual(state))
+            acts.append(nonmanual_of(state))
         taken = round(time.time() - start, 1)
         save(out, feats)
         save(meta, dict(entry=e, seeds=list(map(int, seeds)), seconds=float(vocab[e]), nonmanual=acts,

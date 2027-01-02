@@ -1,0 +1,131 @@
+{
+ "bars": "reports/clean_retrain_s2_pt10_bars.md (6cf97c6)",
+ "captions": 596,
+ "decision": {
+  "draws": 16,
+  "outcome": "PROCEED"
+ },
+ "draws": [
+  911,
+  912,
+  913,
+  914
+ ],
+ "inputs": {
+  "captions": 1223,
+  "entries": 821,
+  "n_guard": 1.0,
+  "simulated": 1222,
+  "w2": 1.0
+ },
+ "kind": "clean-s2-pt10",
+ "margin": {
+  "draw_sd": 0.0151,
+  "interval": [
+   0.0282,
+   0.101
+  ],
+  "level": 0.0658,
+  "per_caption_sd": 0.434
+ },
+ "p_A_at_W_minus_0025": {
+  "16": 0.9227,
+  "24": 0.9275,
+  "32": 0.9285
+ },
+ "power": [
+  {
+   "A": 1.0,
+   "G1": 0.968,
+   "G2": 0.9323,
+   "G3_own": 1.0,
+   "P_parity": 0.9815,
+   "WA": 1.0,
+   "draws": 16,
+   "joint": 0.9024,
+   "usd_upper": 73.56
+  },
+  {
+   "A": 0.9998,
+   "G1": 0.9795,
+   "G2": 0.9872,
+   "G3_own": 1.0,
+   "P_parity": 0.9972,
+   "WA": 1.0,
+   "draws": 24,
+   "joint": 0.9668,
+   "usd_upper": 93.91
+  },
+  {
+   "A": 0.9998,
+   "G1": 0.9855,
+   "G2": 0.9968,
+   "G3_own": 1.0,
+   "P_parity": 0.9998,
+   "WA": 1.0,
+   "draws": 32,
+   "joint": 0.9821,
+   "usd_upper": 114.27
+  }
+ ],
+ "specific": {
+  "interval": [
+   0.4164,
+   0.5465
+  ],
+  "level": 0.479
+ },
+ "videos": 220,
+ "w2_sensitivity": {
+  "rho 0.3": {
+   "joint": {
+    "16": 0.7996,
+    "24": 0.8567,
+    "32": 0.8703
+   },
+   "w2": 0.8861
+  },
+  "rho 0.5": {
+   "joint": {
+    "16": 0.869,
+    "24": 0.931,
+    "32": 0.9457
+   },
+   "w2": 0.963
+  }
+ },
+ "wrist_intervals": {
+  "3hz/left": [
+   1.0563,
+   1.1322
+  ],
+  "3hz/pooled": [
+   1.0434,
+   1.1097
+  ],
+  "3hz/right": [
+   1.0166,
+   1.1026
+  ],
+  "raw/left": [
+   1.284,
+   1.3791
+  ],
+  "raw/pooled": [
+   1.3016,
+   1.3854
+  ],
+  "raw/right": [
+   1.3052,
+   1.4049
+  ]
+ },
+ "wrist_levels": {
+  "3hz/left": 1.0945,
+  "3hz/pooled": 1.0775,
+  "3hz/right": 1.0604,
+  "raw/left": 1.3319,
+  "raw/pooled": 1.3445,
+  "raw/right": 1.357
+ }
+}

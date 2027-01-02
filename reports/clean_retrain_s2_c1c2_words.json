@@ -1,0 +1,410 @@
+{
+ "all_60_words": 60,
+ "c1": {
+  "rule": "free-run top-5 hit rate on this list >= 0.20 and >= 0.8 x L11c's step-10000 rate",
+  "step": 10000,
+  "threshold": 0.64
+ },
+ "c2": {
+  "rule": "free-run hit rate >= 0.8 x L11c's step-20000 rate; no non-finite loss; no run of >= 50 consecutive steps with gradient norm > 8 x running median",
+  "step": 20000,
+  "threshold": 0.6267
+ },
+ "clean_subset": 60,
+ "invocation": "exposure_diagnostic.py with --word-list <labels joined by commas> --words <len>, recogniser sign-recognizer-v2, guidance 1.5, the clean prior's tokenizer gains (T-c' refit)",
+ "kind": "clean-s2-c1c2-word-list",
+ "l11c_free_run_rate": {
+  "10000": 0.8,
+  "20000": 0.7833
+ },
+ "r_clean_sha256": "770286eac0ce51647df2b3d1a2f2fa11868a31c6e53571641b5ce413d2b11717",
+ "rule": "docs/research/clean_retrain_stage2_plan.md 4.3 C1/C2; reports/clean_retrain_stage2_rule.md section 7",
+ "source": {
+  "10000": {
+   "checkpoint": "training-runs/tokens-rvq-d0b-prior-r11-l11c/checkpoints/step-00010000.pt",
+   "decoder_gains": {
+    "body": 1.1664,
+    "left_hand": 1.2782,
+    "right_hand": 1.2674
+   },
+   "guidance": 1.5,
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round11/exposure-l11c-step10000.json",
+   "recognizer_run": "sign-recognizer-v2",
+   "sha256": "cd5a44d7f4cebf97abdb7c1219de2b9e7f9f39a1f1058a904840eda9cd330854"
+  },
+  "20000": {
+   "checkpoint": "training-runs/tokens-rvq-d0b-prior-r11-l11c/checkpoints/step-00020000.pt",
+   "decoder_gains": {
+    "body": 1.1664,
+    "left_hand": 1.2782,
+    "right_hand": 1.2674
+   },
+   "guidance": 1.5,
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round11/exposure-l11c-step20000-frequent.json",
+   "recognizer_run": "sign-recognizer-v2",
+   "sha256": "0ceb919fe3f0fb625f8b913ecdf2a9d48b4f650a4080bfeda1d87cff40130e56"
+  }
+ },
+ "words": [
+  {
+   "l11c_free_run_hit_10000": 0,
+   "l11c_free_run_hit_20000": 0,
+   "label": "BRING",
+   "text": "bring"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "NEAR",
+   "text": "near"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "VACATION",
+   "text": "vacation"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 0,
+   "label": "FAR",
+   "text": "far"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "GHOST",
+   "text": "ghost"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "MAN",
+   "text": "man"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "NOW",
+   "text": "now"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 0,
+   "label": "REPLACE",
+   "text": "replace"
+  },
+  {
+   "l11c_free_run_hit_10000": 0,
+   "l11c_free_run_hit_20000": 1,
+   "label": "SHOW",
+   "text": "show"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "SURGERY",
+   "text": "surgery"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "TOTAL",
+   "text": "total"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "WEEKEND",
+   "text": "weekend"
+  },
+  {
+   "l11c_free_run_hit_10000": 0,
+   "l11c_free_run_hit_20000": 0,
+   "label": "ART",
+   "text": "art"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "BIG",
+   "text": "big"
+  },
+  {
+   "l11c_free_run_hit_10000": 0,
+   "l11c_free_run_hit_20000": 0,
+   "label": "BLAME",
+   "text": "blame"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "BLANKET",
+   "text": "blanket"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "COLLEGE",
+   "text": "college"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 0,
+   "label": "COME",
+   "text": "come"
+  },
+  {
+   "l11c_free_run_hit_10000": 0,
+   "l11c_free_run_hit_20000": 1,
+   "label": "COPY",
+   "text": "copy"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "DEPRESS",
+   "text": "depress"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "DROP",
+   "text": "drop"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "ENJOY",
+   "text": "enjoy"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "FIFTH",
+   "text": "fifth"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 0,
+   "label": "FINALLY",
+   "text": "finally"
+  },
+  {
+   "l11c_free_run_hit_10000": 0,
+   "l11c_free_run_hit_20000": 0,
+   "label": "FIRE",
+   "text": "fire"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "FUTURE",
+   "text": "future"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "GOVERNMENT",
+   "text": "government"
+  },
+  {
+   "l11c_free_run_hit_10000": 0,
+   "l11c_free_run_hit_20000": 0,
+   "label": "HALF",
+   "text": "half"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "HURT",
+   "text": "hurt"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "INJECT",
+   "text": "inject"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "ISLAND",
+   "text": "island"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "LIST",
+   "text": "list"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "MISUNDERSTAND",
+   "text": "misunderstand"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "SELF",
+   "text": "self"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "SHAPE",
+   "text": "shape"
+  },
+  {
+   "l11c_free_run_hit_10000": 0,
+   "l11c_free_run_hit_20000": 0,
+   "label": "SHELF",
+   "text": "shelf"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "SINGLE",
+   "text": "single"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "SPEND",
+   "text": "spend"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "WRONG",
+   "text": "wrong"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "APPOINTMENT",
+   "text": "appointment"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "CLASS",
+   "text": "class"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "COMPUTER",
+   "text": "computer"
+  },
+  {
+   "l11c_free_run_hit_10000": 0,
+   "l11c_free_run_hit_20000": 0,
+   "label": "COOK",
+   "text": "cook"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "COW",
+   "text": "cow"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "DELICIOUS",
+   "text": "delicious"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "DOOR",
+   "text": "door"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "DRIP",
+   "text": "drip"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "FAMILY",
+   "text": "family"
+  },
+  {
+   "l11c_free_run_hit_10000": 0,
+   "l11c_free_run_hit_20000": 1,
+   "label": "FAT",
+   "text": "fat"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "FRIEND",
+   "text": "friend"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "GRAMMAR",
+   "text": "grammar"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "HAIRCUT",
+   "text": "haircut"
+  },
+  {
+   "l11c_free_run_hit_10000": 0,
+   "l11c_free_run_hit_20000": 1,
+   "label": "HAMBURGER",
+   "text": "hamburger"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "HUMBLE",
+   "text": "humble"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "LAZY",
+   "text": "lazy"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "LINE",
+   "text": "line"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 0,
+   "label": "PERFECT",
+   "text": "perfect"
+  },
+  {
+   "l11c_free_run_hit_10000": 0,
+   "l11c_free_run_hit_20000": 1,
+   "label": "PLACE",
+   "text": "place"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 1,
+   "label": "PULL",
+   "text": "pull"
+  },
+  {
+   "l11c_free_run_hit_10000": 1,
+   "l11c_free_run_hit_20000": 0,
+   "label": "SEND",
+   "text": "send"
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+{
+ "expected_sha256": "6548426986dfaf644a6d9c2fb138230a9cb03e9757526af77aaa62d90b294584",
+ "kind": "clean-s2-pt7-r2-readback",
+ "manifest_bytes": 29191631,
+ "manifest_key": "acquisition/2026-10-17-v1/derived/clean-retrain-s2/clean-prior-core-v1/manifest.json",
+ "manifest_sha256": "6548426986dfaf644a6d9c2fb138230a9cb03e9757526af77aaa62d90b294584",
+ "matches": true,
+ "note": "the stored provenance is the builder's JSON text without a trailing newline; reports/clean_retrain_s2_pt7_r2_provenance.json is the local summary copy with one (hence its different SHA-256)",
+ "provenance_key": "acquisition/2026-10-17-v1/derived/clean-retrain-s2/clean-prior-core-v1/provenance.json",
+ "provenance_sha256": "ebe8abe97bf48b1d123d0e2ae056c60f38e5f54a7cb972e81e0789a6d0d73f97"
+}

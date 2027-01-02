@@ -1,0 +1,28 @@
+{
+ "killed": 19,
+ "kind": "clean-prior-s2-read-mutants",
+ "mutants": 19,
+ "not_applicable": [],
+ "results": {
+  "A: >= 0": "killed",
+  "A: drop the t bound": "killed",
+  "ADEQUATE: without G2": "killed",
+  "G1: > instead of >=": "killed",
+  "G2: >=": "killed",
+  "G3 own: drop t": "killed",
+  "N: upper only": "killed",
+  "P: >= at the margin": "killed",
+  "P: drop the t bound": "killed",
+  "PARITY: without G3 paired": "killed",
+  "W1: >=": "killed",
+  "W2 unpaired": "killed",
+  "W2: <": "killed",
+  "WA: W's sides decide": "killed",
+  "empty captions kept": "killed",
+  "margin unpaired": "killed",
+  "void: canary ignored": "killed",
+  "void: draws": "killed",
+  "void: missing all >=": "killed"
+ },
+ "survived": []
+}
