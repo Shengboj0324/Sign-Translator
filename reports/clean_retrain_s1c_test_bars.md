@@ -159,7 +159,7 @@ RMS distance from neutral, T-c′ against d2.
 
 ---
 
-## Addendum 3 result and addendum 4 (written 2027-01-02 08:36 UTC, before addendum 4 is computed)
+## Addendum 3 result and addendum 4 (written 2027-01-02 08:34 UTC, before addendum 4 is computed)
 
 **Addendum 3 result** (`reports/clean_retrain_s1c/column_test.json`):
 
