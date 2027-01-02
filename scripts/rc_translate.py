@@ -437,9 +437,12 @@ AVATAR_OVERLAYS = {CANDIDATE_V7_NAME: CANDIDATE_V7}
 V7_ENTRY = "scripts/render_avatar_roll.py"
 #: the roll renderer's own files beyond RC0's avatar closure (its imports are inside that closure: a test checks it)
 AVATAR_V7_EXTRA = ("scripts/render_avatar_roll.py", "signtranslator/avatar_roll/__init__.py", "signtranslator/avatar_roll/forearm_roll.py")
-#: the declared no-harm read's rule and stored verdict; both None: candidate v7 is not adopted (runs only with --allow-candidate)
-V7_RULE_SHA256: str | None = None
-V7_VERDICT_SHA256: str | None = None
+#: the declared no-harm read's rule and stored verdict; both None: candidate v7 is not adopted (runs only with --allow-candidate).
+#: Pinned 2027-01-02 after the read (reports/rc0_forearm_v7_read.md): rule reports/rc0_forearm_v7_rule.md as declared 2027-01-01
+#: 23:54 UTC (c89f65b); verdict training-runs/rc0-forearm-v7-read/verdict.json: ADOPT, not void. With both set, ``rc0`` names
+#: candidate v7 while the stored verdict still switches it on (``v7_switch``), else candidate v6 with RC0's own renderer.
+V7_RULE_SHA256: str | None = "69f54dbb6ba528ffb54f1b7aebf17c9fb64ae9c3d06ba88aa54551561df96b68"
+V7_VERDICT_SHA256: str | None = "0001973a85fd3114ef342f7e32f6f70b1fa5a11895111b29df9027099b8728f9"
 V7_VERDICT_KEY = "training-runs/rc0-forearm-v7-read/verdict.json"
 V7_VERDICT_KIND = "rc0-forearm-v7-read-verdict"
 #: RC0's own avatar code digest (candidate v6 and before); candidate v7 never changes it
@@ -3016,7 +3019,8 @@ def v7_adopted() -> bool:
 
 def rc0_spec(spec) -> str:
     """``rc0`` names candidate v7 once its read's rule and verdict are pinned (``v7_adopted``); otherwise every spec is itself."""
-    return CANDIDATE_V7_NAME if str(spec) == RC0_ALIAS and v7_adopted() else str(spec)
+    on = str(spec) == RC0_ALIAS and v7_adopted() and Path(CONFIG_ALIASES.get(RC0_ALIAS, "")) == Path(CANDIDATE_V6)
+    return CANDIDATE_V7_NAME if on else str(spec)          # only while rc0's configuration is candidate v6, v7's base
 
 
 def v7_switch(store, store_spec: str = "r2") -> dict:

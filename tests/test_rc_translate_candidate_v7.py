@@ -20,11 +20,19 @@ def overlay():
     return json.loads(V7.read_text())
 
 
-def test_rc0_stays_candidate_v6_and_v7_is_not_adopted():
+def test_rc0_names_v7_once_its_read_adopted_it(monkeypatch):
+    """The switch: the declared read's rule and stored verdict are pinned; rc0's configuration alias stays candidate v6 (v7's base),
+    and ``rc0_spec`` makes rc0 run candidate v7's overlay; without the pins rc0 is candidate v6 as before."""
     assert rc.CONFIG_ALIASES[rc.RC0_ALIAS] == rc.CANDIDATE_V6 == rc.RC0_TARGET
     assert rc.CANDIDATE_V7_NAME not in rc.CONFIG_ALIASES and rc.AVATAR_OVERLAYS == {rc.CANDIDATE_V7_NAME: V7}
-    assert rc.V7_RULE_SHA256 is None and rc.V7_VERDICT_SHA256 is None and not rc.v7_adopted()
-    assert rc.parse_args(["Hi.", "--out", "v.mp4"]).config == "rc0"
+    rule = ROOT / "reports" / "rc0_forearm_v7_rule.md"
+    assert rc.V7_RULE_SHA256 == hashlib.sha256(rule.read_bytes()).hexdigest() and rc.v7_adopted()
+    local = json.loads((ROOT / "reports" / "rc0_forearm_v7_verdict.json").read_text())
+    assert local["verdict"] == "ADOPT" and local["adopt"] is True and local["void"] is False and local["rule_sha256"] == rc.V7_RULE_SHA256
+    assert hashlib.sha256(json.dumps(local, indent=1, sort_keys=True, default=float).encode()).hexdigest() == rc.V7_VERDICT_SHA256
+    assert rc.parse_args(["Hi.", "--out", "v.mp4"]).config == "rc0" and rc.rc0_spec("rc0") == rc.CANDIDATE_V7_NAME
+    monkeypatch.setattr(rc, "V7_VERDICT_SHA256", None)
+    assert rc.rc0_spec("rc0") == "rc0"
 
 
 def test_rc0_avatar_digest_and_pins_are_unchanged():
@@ -100,6 +108,7 @@ def test_overlay_detection():
 
 
 def test_v7_is_refused_without_allow_candidate_before_anything_is_read(tmp_path, monkeypatch):
+    monkeypatch.setattr(rc, "V7_VERDICT_SHA256", None)                  # before adoption
     monkeypatch.setattr(rc, "load_switched", lambda *a, **k: pytest.fail("the base must not load"))
     out = tmp_path / "v.mp4"
     with pytest.raises(SystemExit, match="--allow-candidate"):
@@ -115,6 +124,8 @@ def test_v7_loads_its_base_switched_only_and_refuses_a_fallback(tmp_path, monkey
         seen.update(spec=spec, **kw)
         return v5, "f" * 64, dict(on=False, reason="x"), dict(to="rc0-candidate-v5")
     monkeypatch.setattr(rc, "load_switched", fake)
+    monkeypatch.setattr(rc, "open_store", lambda *a: None)
+    monkeypatch.setattr(rc, "v7_switch", lambda store, spec="r2": dict(on=True, reason="test"))
     with pytest.raises(SystemExit, match="did not run as rc0-candidate-v6"):
         rc.main(["translate", "Hello.", "--config", "rc0-candidate-v7", "--allow-candidate", "--no-render", "--state-out",
                  str(tmp_path / "s.npz"), "--work-dir", str(tmp_path)])
@@ -132,9 +143,10 @@ def test_v7_from_state_record_names_the_overlay_and_keeps_the_state(tmp_path, mo
     rec = json.loads((tmp_path / "o.json").read_text())
     ov = rec["config"]["avatar_overlay"]
     assert ov["name"] == "rc0-candidate-v7" and ov["base"] == "rc0-candidate-v6" and ov["avatar"]["entry"] == rc.V7_ENTRY
-    assert ov["adopted"] is False and rec["config"]["requested"] == "rc0-candidate-v7"
+    assert ov["adopted"] is True and rec["config"]["requested"] == "rc0-candidate-v7"
     assert rec["config"]["sha256"] == rc.CANDIDATE_V6_CONFIG_SHA256              # the state's configuration is v6's
-    assert rec["form"].startswith("rc0-candidate-v7") and any("not adopted" in w for w in rec["warnings"])
+    v7w = [w for w in rec["warnings"] if w.startswith("rc0-candidate-v7:")]
+    assert rec["form"].startswith("rc0-candidate-v7") and len(v7w) == 1 and "not adopted" not in v7w[0]
     assert hashlib.sha256((tmp_path / "o.npz").read_bytes()).hexdigest() == rec["state"]["sha256"]
 
 
@@ -203,7 +215,8 @@ def pin(monkeypatch, raw):
 
 def test_v7_switch_reads_the_pinned_verdict(monkeypatch):
     raw = verdict()
-    assert not rc.v7_switch(DictStore({rc.V7_VERDICT_KEY: raw}))["on"]            # nothing pinned yet
+    monkeypatch.setattr(rc, "V7_VERDICT_SHA256", None)
+    assert not rc.v7_switch(DictStore({rc.V7_VERDICT_KEY: raw}))["on"]            # nothing pinned
     pin(monkeypatch, raw)
     assert rc.v7_switch(DictStore({rc.V7_VERDICT_KEY: raw}))["on"]
     assert not rc.v7_switch(DictStore({}))["on"]
@@ -216,6 +229,7 @@ def test_v7_switch_reads_the_pinned_verdict(monkeypatch):
 
 
 def test_rc0_names_v7_only_once_adopted(monkeypatch):
+    monkeypatch.setattr(rc, "V7_VERDICT_SHA256", None)
     assert rc.rc0_spec("rc0") == "rc0" and rc.rc0_spec("rc0-candidate-v6") == "rc0-candidate-v6"
     pin(monkeypatch, verdict())
     assert rc.rc0_spec("rc0") == rc.CANDIDATE_V7_NAME and rc.rc0_spec("rc0-candidate-v6") == "rc0-candidate-v6"
@@ -238,3 +252,9 @@ def test_adopted_rc0_runs_v7_or_falls_back_to_v6(tmp_path, monkeypatch, capsys, 
     assert seen["spec"] == "rc0-candidate-v6" and seen["require_switch"] is on and seen["allow_candidate"] is False
     assert ("falling back" in capsys.readouterr().err) is (not on)
     del v6
+
+
+def test_rc0_names_v7_only_while_rc0_is_candidate_v6(monkeypatch, tmp_path):
+    assert rc.rc0_spec("rc0") == rc.CANDIDATE_V7_NAME
+    monkeypatch.setattr(rc, "CONFIG_ALIASES", dict(rc.CONFIG_ALIASES, rc0=tmp_path / "other.json"))
+    assert rc.rc0_spec("rc0") == "rc0"
