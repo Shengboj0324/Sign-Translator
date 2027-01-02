@@ -116,3 +116,43 @@ valid. Round 1 and addendum 1 changed the **content** of those cells and moved n
 - A component "carries the gap" if its form alone closes at least 75% of W60's T-c′ gap, measured between this run's
   F0 and V_all.
 - If none does alone, the report gives the numbers and says so.
+
+---
+
+## Addendum 3 (written 2027-01-02 08:34 UTC, after addendum 2 printed, before anything below is computed)
+
+**Addendum 2 as printed:**
+
+| Set / tokenizer | F0 | V_all | V_hands | V_never | V_body |
+|---|---:|---:|---:|---:|---:|
+| W60 T-c′ | 0.6167 | 0.9333 | 0.6167 | 0.6167 | 0.9333 |
+| W60 d2 | 0.9167 | 0.9333 | 0.9000 | 0.9167 | 0.9333 |
+| R300 T-c′ | 0.3633 | 0.7333 | 0.3533 | 0.3633 | 0.7067 |
+| R300 d2 | 0.5700 | 0.7567 | 0.5967 | 0.5700 | 0.7300 |
+
+- **V_body carries the whole gap:** body, head rotation, face and blink taking the real clip's validity.
+- The hands and the never-observed channels carry none of it.
+- These channels are valid on every frame of the clips (round 1), so the difference must sit in **columns**, that is
+  joints or elements, that the clip never observes **inside** an observed channel. Round 1's interpolation and
+  addendum 1's whole-channel reset both left such columns as decoded.
+
+**Hypothesis 3:** T-c′ decodes the elements a word clip never observes within its observed channels (for example
+torso or leg joints of `body`) into poses that, through forward kinematics, displace the arms and hands recogniser v2
+reads. d2 keeps them near neutral.
+
+**Forms, same material:**
+
+| Form | What it is |
+|---|---|
+| F7 | F0, with every unit column that the real clip observes in no frame reset to its neutral value after decoding |
+| F8 | F7, then F1's interpolation |
+
+**Measured (report):** which elements of `body` and `head_rotation` the clips never observe, and per element the decoded
+RMS distance from neutral, T-c′ against d2.
+
+**Bar:**
+- **Hypothesis 3 counts as confirmed** if F7 or F8 closes at least 75% of the W60 gap (stored 0.6333 to 0.9167) and
+  d2's F7 stays within 0.05 of its F0.
+- **The inference-time fix counts as sufficient to plan around** if F7 closes at least 75% on W60 and at least 60% on
+  R300, against R300's own F0 gap to d2. At generation F7 becomes a fixed rule: the elements the word corpora never
+  observe are set to neutral.
