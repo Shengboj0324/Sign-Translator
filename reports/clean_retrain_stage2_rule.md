@@ -89,8 +89,8 @@ clean one (T-c′ + P0):
     the L-confirm set and any clean-mix text.
   - The list's SHA-256 is `8eb2635c…`. It is kept off the repository and reproduced by `scripts/clean_s2_pt5.py`.
   - Text only: no real signing is read.
-  - **S uses every unread OpenASL video** (all 633). No fresh OpenASL set remains for stage 3 or gate R. Those must use
-    DailyMoth or FLEURS material under their own rules.
+  - **S uses every unread OpenASL video** (all 633). No fresh OpenASL set remains for stage 3 or gate R. Those need
+    new evaluation material under their own rules.
 - **The W read's entries:** the r-clean entries that have a recogniser-v2 label, with each entry's own ASLLVD and RIT
   train clips as copy references. The count is pinned at declaration; the plan expects about 600.
 
@@ -113,7 +113,7 @@ All paired conditions compare C − W per draw and caption.
   - A caption whose shared R+P+L selection is empty (its form is the blank in both arms) is left out of every
     sentence condition. This is decided from the text before any draw: PT5 counts 18 of S's 1,223 for the clean
     R+P+L.
-  - A reading missing in one caption-draw (for example a missing cache word after the one allowed shard rerun) is
+  - A reading missing in one caption-draw (for example a cache word missing after a shard rerun) is
     left out of that caption-draw for both arms, never counted as 0.
   - **The read is void** if more than 1% of the non-empty caption-draws are missing in either arm, or more than 5% in
     any single draw.
@@ -196,8 +196,8 @@ those of the OpenASL L-confirm read, video-clustered. The prior × caption inter
     0.89–0.95. So they lean optimistic for a clean prior.
   - **Break-even:** the joint stays ≥ 0.80 while the C/W per-entry correlation of copy share is at least about 0.30
     (a difference SD of at most 0.387).
-- **N's factor of 1.00 holds only under C = W.** Sibling generators already differ by more than the limit in blink
-  rate: R16 against W14b reads 1.300 [1.189, 1.426] (PT8). So N is a strict guard on blinking, and a sibling-sized
+- **N's factor of 1.00 holds only under C = W.** A sibling pair's blink-rate interval already exceeds the limit:
+  R16 against W14b reads 1.300 [1.189, 1.426] (PT8); the point ratio is inside, the upper end is not. So N is a strict guard on blinking, and a sibling-sized
   difference would STOP the read.
 - N uses a limit of 1.4 with a worst-deviation 90th percentile of 1.04 (PT8).
 - W's one-sample margin is taken as +0.0905 (PT9's W-clean, adjusted).
