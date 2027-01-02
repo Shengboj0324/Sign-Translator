@@ -17,6 +17,7 @@ import argparse
 from functools import partial
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import sys
@@ -223,7 +224,15 @@ def summarise(args) -> int:
     per_k = [dict(draws=r["draws"], joint=r["joint"], A=r["A"], WA=r["WA"], G1=r["G1"], G2=r["G2"], G3_own=r["G3_own"],
                   P_parity=r["P_parity"], usd_upper=r["usd_upper"]) for r in est_power["rows"]]
     shifted = P6.p_a_at(Path(args.pt6_rows), measured, margin["level"] + SHIFT, KS, sims=args.sims)
-    out = dict(kind="clean-s2-pt10", bars="reports/clean_retrain_s2_pt10_bars.md (6cf97c6)", draws=draws, captions=len(ids),
+    from scipy import stats
+    sd_entries = json.loads(Path(args.pt2).read_text())["checkpoints"]["w14b"]["copy_share"]["sd_entries"]
+    w2_rho = {}
+    for rho in (.5, .3):
+        se = sd_entries * math.sqrt(2 * (1 - rho)) / math.sqrt(600)
+        w2_rho[str(rho)] = float(stats.norm.cdf(.05 / se - 1.959964))
+    sensitivity = {f"rho {k}": dict(w2=round(v, 4), joint={str(r["draws"]): round(r["joint"] * v, 4) for r in per_k})
+                   for k, v in w2_rho.items()}
+    out = dict(kind="clean-s2-pt10", w2_sensitivity=sensitivity, bars="reports/clean_retrain_s2_pt10_bars.md (6cf97c6)", draws=draws, captions=len(ids),
                videos=len(set(videos)), margin=margin, specific=specific, wrist_levels=lv, wrist_intervals=iv,
                power=per_k, p_A_at_W_minus_0025=shifted, decision=decide(per_k),
                inputs=dict(w2=1., n_guard=1., entries=821, captions=P6.S_CAPTIONS, simulated=P6.SIM_CAPTIONS))
@@ -249,6 +258,7 @@ def main(argv=None) -> int:
     s.add_argument("--rows", nargs="+", required=True)
     s.add_argument("--pt6-rows", required=True, help="clean_s2_pt6.py extract's directory")
     s.add_argument("--sims", type=int, default=4000)
+    s.add_argument("--pt2", default="reports/clean_retrain_s2_pt2.json")
     s.add_argument("--output", required=True)
     a = ap.parse_args(argv)
     return dict(control=run_control, run=run, summarise=summarise)[a.cmd](a)
