@@ -219,7 +219,7 @@ median, P passes rarely (about 0.02). **Under the owner's D1, GO-ADEQUATE is the
 
 | PT | Round | Result |
 |---|---|---|
-| PT1 | 2 | see `reports/clean_retrain_s2_pt1_round2.json` (section 12 of this file, when computed) |
+| PT1 | 2 | PASS: valid (d2 at 103.8 × chance, binomial p ≈ 0); T-c′ − d2 = −0.0038 (≥ −0.05); T-c′'s above-chance accuracy is 0.957 of d2's (≥ 0.5). Round 1's numbers were reproduced exactly |
 | PT2 | 1 | epoch-matched (measurement) |
 | PT3 | 1 | PASS 1.0013 |
 | PT4 | 1 | PASS; both controls reproduced |
@@ -263,7 +263,3 @@ From `clean_s2_pt6.stage2_cost(1223, 16, entries = 821)` (PT5's measured cache e
 4. **Confirm the draw ranges** (section 2) against R2's cache prefixes.
 5. **The declaration line**, the rule's SHA-256, and a bundle frozen at the declaring commit. Then an independent
    adversarial review of the declared text.
-
-## 12. Results of the round-2 pre-tests not yet in the table
-
-PT1 round 2 is filled in by the report (`reports/clean_retrain_s2_rule_prep.md`) when its analysis finishes.

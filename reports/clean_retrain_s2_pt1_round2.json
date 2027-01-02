@@ -1,0 +1,169 @@
+{
+ "bars": "reports/clean_retrain_s2_rule_bars.md (d2aa3fb) PT1 round 2; round 1's decision kept as decision_round1",
+ "by_corpus": {
+  "asllvd-text-v1": 5155,
+  "rit-text-r6": 5295
+ },
+ "clips": 10450,
+ "decision": {
+  "above_chance_share": 0.9569,
+  "binomial_p": 0.0,
+  "c0": true,
+  "margin": -0.0038,
+  "passes": true,
+  "ratio_to_chance": 103.8,
+  "rule": "valid iff acc(d2) >= 10 x perm(d2) and binomial p < 0.001; pass iff valid, acc(T-c') >= acc(d2) - 0.05 and (acc(T-c') - perm(T-c')) >= 0.5 x (acc(d2) - perm(d2))",
+  "valid": true
+ },
+ "decision_round1": {
+  "margin": -0.0038,
+  "passes": false,
+  "rule": "void unless d2's permuted-label accuracy drop >= 0.10; pass iff accuracy(T-c') >= accuracy(d2) - 0.05",
+  "valid": false
+ },
+ "entries": 2100,
+ "entries_with_2_plus_clips": 1969,
+ "kind": "clean-retrain-s2-pt1",
+ "manifest": {
+  "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round10-mixed-v1/manifest.json",
+  "sha256": "ccfd10b8961e95523ac7938c84261c89f22c8ae786af961908fbeba21fa5647a"
+ },
+ "nn": {
+  "Tc_prime": {
+   "accuracy_all_parts": 0.0575,
+   "accuracy_manual": 0.0817,
+   "by_corpus": {
+    "asllvd-text-v1": 0.1289,
+    "rit-text-r6": 0.0365
+   },
+   "permuted_all_parts": {
+    "accuracy": 0.000597603126917983,
+    "not_scored": 0,
+    "queries": 10319
+   },
+   "permuted_manual": {
+    "accuracy": 0.0006702845882998998,
+    "not_scored": 0,
+    "queries": 10319
+   },
+   "seconds": 453.8,
+   "ties_max_manual": 10,
+   "ties_mean_manual": 1.114,
+   "ties_over_storage": 0
+  },
+  "d2": {
+   "accuracy_all_parts": 0.0596,
+   "accuracy_manual": 0.0855,
+   "by_corpus": {
+    "asllvd-text-v1": 0.1373,
+    "rit-text-r6": 0.0361
+   },
+   "permuted_all_parts": {
+    "accuracy": 0.0009206318441709468,
+    "not_scored": 0,
+    "queries": 10319
+   },
+   "permuted_manual": {
+    "accuracy": 0.0008237232289950577,
+    "not_scored": 0,
+    "queries": 10319
+   },
+   "seconds": 455.2,
+   "ties_max_manual": 8,
+   "ties_mean_manual": 1.135,
+   "ties_over_storage": 0
+  }
+ },
+ "parts": [
+  "body",
+  "left_hand",
+  "right_hand",
+  "face"
+ ],
+ "queries": 10319,
+ "seconds": 909.8,
+ "stage1_statistics": {
+  "Tc_prime": {
+   "body": {
+    "bigram_conditional_entropy": 4.3971,
+    "perplexity": 259.92,
+    "tokens": 444743,
+    "unigram_entropy": 5.5604,
+    "used_codes": 476
+   },
+   "face": {
+    "bigram_conditional_entropy": 2.6507,
+    "perplexity": 143.13,
+    "tokens": 444743,
+    "unigram_entropy": 4.9638,
+    "used_codes": 495
+   },
+   "left_hand": {
+    "bigram_conditional_entropy": 2.8751,
+    "perplexity": 115.07,
+    "tokens": 444743,
+    "unigram_entropy": 4.7455,
+    "used_codes": 506
+   },
+   "right_hand": {
+    "bigram_conditional_entropy": 3.1378,
+    "perplexity": 122.27,
+    "tokens": 444743,
+    "unigram_entropy": 4.8062,
+    "used_codes": 510
+   }
+  },
+  "d2": {
+   "body": {
+    "bigram_conditional_entropy": 4.1964,
+    "perplexity": 208.86,
+    "tokens": 444743,
+    "unigram_entropy": 5.3417,
+    "used_codes": 471
+   },
+   "face": {
+    "bigram_conditional_entropy": 3.0203,
+    "perplexity": 152.08,
+    "tokens": 444743,
+    "unigram_entropy": 5.0244,
+    "used_codes": 511
+   },
+   "left_hand": {
+    "bigram_conditional_entropy": 3.0316,
+    "perplexity": 161.08,
+    "tokens": 444743,
+    "unigram_entropy": 5.0819,
+    "used_codes": 512
+   },
+   "right_hand": {
+    "bigram_conditional_entropy": 3.3693,
+    "perplexity": 223.22,
+    "tokens": 444743,
+    "unigram_entropy": 5.4082,
+    "used_codes": 512
+   }
+  }
+ },
+ "template": "--7E2sU6zP4_10-5-rgb_front",
+ "token_steps": {
+  "max": 88,
+  "mean": 42.56,
+  "median": 42.0
+ },
+ "tokenizers": {
+  "Tc_prime": {
+   "key": "training-runs/tokens-rvq-clean-s1b-d2c/checkpoints/step-00002000.pt",
+   "sha256": "1e0b9e6b243ebacd49d52ebf882270606a27a1094341246613b368097a326f94"
+  },
+  "d2": {
+   "key": "training-runs/tokens-rvq-d0b-r3d-d2/checkpoints/step-00005000.pt",
+   "sha256": "021ee00a777261f915c2738efb671115c71eaf790f953ffc791931761dda08de"
+  }
+ },
+ "validity": {
+  "d2_accuracy": 0.0855,
+  "d2_permuted": 0.0008237232289950577,
+  "drop": 0.0847,
+  "required_drop": 0.1
+ }
+}
