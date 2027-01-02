@@ -33,6 +33,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--ptl2", default="reports/clean_retrain_s2b_ptl2.json")
     ap.add_argument("--pt10", default="reports/clean_retrain_s2_pt10.json")
+    ap.add_argument("--pt2", default="reports/clean_retrain_s2_pt2.json")
     ap.add_argument("--sims", type=int, default=4000)
     ap.add_argument("--output", default="reports/clean_retrain_s2b_ptl3.json")
     a = ap.parse_args(argv)
@@ -64,6 +65,12 @@ def main(argv=None) -> int:
             row["joint_w2_rho05"] = round(row["joint"] * sens["rho 0.5"]["w2"], 4)
             row["joint_w2_rho03"] = round(row["joint"] * sens["rho 0.3"]["w2"], 4)
         out["rows"].append(row)
+    # report only: W2 (word level; it does not depend on K) with stage 2's paired model at 600 and at the real 1,028 entries
+    from scipy import stats
+    sd = json.loads(Path(a.pt2).read_text())["checkpoints"]["w14b"]["copy_share"]["sd_entries"]
+    out["w2_report_only"] = {f"rho {rho} shift {shift} entries {n}": round(float(stats.norm.cdf((.05 - shift) / (sd * math.sqrt(2 * (1 - rho)) / math.sqrt(n)) - 1.959963984540054)), 4)
+                             for rho in (.5, .3) for shift in (0., .036) for n in (600, W1_ENTRIES)}
+    out["w2_report_only"]["sd_entries"] = sd
     at = next(r for r in out["rows"] if r["draws"] == K_BAR)
     out["decision"] = dict(joint_at_24=at["joint"], passes=bool(at["joint"] >= BAR))
     Path(a.output).write_text(json.dumps(out, indent=1, sort_keys=True) + "\n")
