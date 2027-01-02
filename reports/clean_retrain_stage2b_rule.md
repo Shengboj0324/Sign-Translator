@@ -1,9 +1,12 @@
-# Clean retrain stage 2b: a fresh clean prior P0 (seed 1) read under recogniser v2's leg rule (DRAFT, not declared)
+# Clean retrain stage 2b: a fresh clean prior P0 (seed 1) read under recogniser v2's leg rule (declared rule)
 
-**Status: draft.** Written 2027-01-02 on branch `clean-retrain-s2b` (from main 5a96367), at the coordinator's
-decisions of 2027-01-02: adopt the recogniser leg rule with no tokenizer retrain; a fresh leg 1 with a new seed; RC0
-unchanged (an audit table of earlier v2 reads is report only); more clean word data after stage 2b. Nothing here is
-declared; no pod runs and nothing trains until the coordinator declares it.
+Declared 2027-01-02 15:00 UTC
+
+**Status: declared** on main (merge 37a6c19), at the coordinator's go (2027-01-02, K = 32, G2 = own − next). Written on
+branch `clean-retrain-s2b` (from main 5a96367), at the coordinator's decisions of 2027-01-02: adopt the recogniser leg
+rule with no tokenizer retrain; a fresh leg 1 with a new seed; RC0 unchanged (an audit table of earlier v2 reads is
+report only); more clean word data after stage 2b. No stage-2b pod has run. The bundle is frozen at the declaring
+commit.
 
 **Stage 2's declared rule applies in full** (`reports/clean_retrain_stage2_rule.md`, declared 2027-01-02 05:25 UTC,
 SHA-256 `e94b5d71…`, with its erratum `reports/clean_retrain_stage2_rule_erratum.md`), **except where this file
