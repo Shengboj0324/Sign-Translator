@@ -147,6 +147,58 @@ T2 upper bound +0.060 against −0.013; no T3 harm). On development persons it w
 future v3, for example one with a movable thumb base, must first clear the development forecast, then a fresh
 pre-registered prerequisite, then the review, before the FSboard population is fetched.
 
+### 5b. Candidate v3q (branch avatar-v3-thumb, 2027-01-01 evening; still DRAFT, NOT DECLARED)
+
+**Candidate.** The harness arm `v3q` is v3 (skin pivots) with `proportions="mp13"`: every digit re-bound at rest to
+MediaPipe's median real-hand bone ratios (13 diagnostic persons), with parity fingertips. There is no hand fit and the
+thumb base is fixed. Code 34af647 (`signtranslator/avatar_v3/thumb.py`). The movable thumb base was tried alone and
+combined with mp13 (`v3uq`). It improved the rig oracle but not the render (0.821 against v3q's 0.860), so it is not
+part of the candidate. Details: `reports/avatar_v3_thumb.md`.
+
+**Oracle-tip parity (the §1 prerequisite), now implemented.** Both arms' oracles use one rule on each rig's own mesh
+tip (`avatar_v3.hands.mesh_tip_offsets`, `TIP_FRACTION` 1.0; RC0 uses body faces only). The old 0.2-unit tip is
+still reported. With parity, today's oracle reads 0.770 and v3's 0.758 (old tip: 0.787 and 0.740).
+
+**Development read, quiet** (serial rendering; today re-rendered in the same run; the 40 clips, 16 persons, 508
+crops; development persons read by all earlier hand work, and mp13 was chosen among several arms on them):
+
+| Arm | Render | v3q − today (bootstrap) | v3q − today (Student-t over persons) |
+|---|---|---|---|
+| today | 0.817 [0.778, 0.848] | | |
+| v3 | 0.776 [0.716, 0.810] | | |
+| **v3q** | **0.860** [0.818, 0.885] | **+0.043 [0.000, +0.074]** | **+0.033 [−0.009, +0.075]** |
+
+- Forecast with §4's bounds: **T1 passes** (lower −0.009 ≥ −0.02). **T2 fails**: the named merges do not fall;
+  Y→I rises from 0 to 4 crops (Y 0.90 → 0.60, 10 crops). T3 shows no confident harm.
+- **Second serial render (q2b):** today 0.821, v3q 0.860. v3q − today +0.039 [−0.006, +0.072] (bootstrap), +0.027
+  [−0.013, +0.068] (t); T1 passes, T2 fails.
+- **Mean of the two renders:** today 0.819, v3q 0.860. v3q − today +0.041 [−0.003, +0.072], t +0.030 [−0.010,
+  +0.070].
+- Between the two renders, 6 (today) and 10 (v3q) of 508 crops flipped. Details in `reports/avatar_v3_thumb.md` §5
+  and `reports/avatar_v3_thumb_dev_summary.json`.
+- **Render noise is not in these intervals.** Serial renders of byte-identical bundles still differ. Between two
+  serial renders, 2 of 76 v3q crops flipped (5 clips); under contention, 13 of 508 crops flipped.
+
+**Power** (`avatar_v3_power.py --arm v3q` on the quiet read; 400 repetitions; development persons resampled, so
+optimistic):
+
+| Population | T1 passes (observed) | T2 passes (observed) | Adopt (observed) | Adopt (exchangeable null) | T1 passes (null) |
+|---|---|---|---|---|---|
+| 24 × 10 clips | 90.5% | 0.3% | 0.3% | 0% | 24% |
+| 24 × 20 | 91.8% | 0% | 0% | 0% | 23% |
+| 30 × 10 | 94.5% | 0% | 0% | 0% | 28% |
+| 30 × 20 | 96.5% | 0% | 0% | 0% | 30% |
+
+**Reading.** As written, the rule would not adopt v3q: it is non-inferior on development persons, but it does not
+reduce the named merges that T2 requires. T2 was written for a merge-fixing candidate. Whether a visual upgrade that
+reads no worse should face T2 is a question for the coordinator and owner. **The bounds are not changed here**, and
+nothing is declared. Before any declaration, all of the following are still needed:
+- a fresh pre-registered prerequisite draw;
+- repeated renders (or a noise term) in the analysis;
+- a decision on T2;
+- an independent review;
+- the owner-approved FSboard population.
+
 ## 6. Disclosure
 
 - **Bounds.** T2, T3 and V2 copy the adopted hand-transfer rule.

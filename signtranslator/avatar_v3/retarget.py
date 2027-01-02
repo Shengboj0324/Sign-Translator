@@ -427,6 +427,9 @@ class V3Retargeted:
     sample_id: str
     clock: np.ndarray
     options: dict
+    #: (T, B, 3) bone head offsets from rest in the parent's rest frame, or None (the default: rotations only).
+    #: Set only by the opt-in movable thumb base (``avatar_v3.thumb``); posed by ``thumb.forward_kinematics``.
+    local_translations: np.ndarray | None = None
 
     def provenance(self) -> dict:
         return dict(binding_sha256=self.binding_sha256, sample_id=self.sample_id, frames=len(self.clock),

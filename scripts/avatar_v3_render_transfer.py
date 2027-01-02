@@ -48,19 +48,63 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 SEED = 20261231
-MAX_WORKERS = 2                                 # Mac safety: at most two Blender processes at once
+#: Render noise (2027-01-01, reports/avatar_v3_thumb.md): with several Blender processes at once, byte-identical
+#: bundles gave different videos and 2.6% of letter crops flipped between runs. Serial rendering did NOT make the
+#: videos identical either (first frames identical, then about 8-13% of pixels differ, cause not found), though
+#: today's reads then agreed on 76 of 76 crops and v3q's on 74 of 76. So: the render and extraction of each clip hold
+#: the project's shared Blender lock (BLENDER_LOCK: a directory created atomically with mkdir; every agent's Blender
+#: renders must hold it; held one clip at a time so other renders interleave), one worker, and comparisons are made
+#: within one run, with repeated renders where the noise matters.
+MAX_WORKERS = 1
+BLENDER_LOCK = Path.home() / ".sign-translator-ops" / "blender.lock.d"
+LOCK_POLL_S = 2.0
+
+
+class blender_lock:
+    """Hold the shared Blender lock: mkdir succeeds = held (an ``owner.json`` inside names the holder); released by
+    removing it. Waits (polling) while another render holds it; never breaks another holder's lock."""
+
+    def __enter__(self):
+        import time
+        waited = 0.
+        while True:
+            try:
+                BLENDER_LOCK.mkdir(parents=False)
+                break
+            except FileExistsError:
+                time.sleep(LOCK_POLL_S)
+                waited += LOCK_POLL_S
+        (BLENDER_LOCK / "owner.json").write_text(json.dumps(dict(pid=os.getpid(), who="avatar_v3_render_transfer",
+                                                                 since=time.time(), waited_s=waited)))
+        return self
+
+    def __exit__(self, *exc):
+        shutil.rmtree(BLENDER_LOCK, ignore_errors=True)
+        return False
+
+
 CAMERA_FILE = ROOT / "reports" / "avatar_v3_selfie_camera.json"
 #: v3 arms and their hand fit (signtranslator.avatar_v3.hand_fit)
 #: v3 arms: hand fit and finger pivots (signtranslator.avatar_v3.rig.PIVOTS). ``v3`` is the current default (skin
 #: pivots, no fit); ``v3p*`` the package pivots (development round 1 called them v3 / v3d1); ``v3s*`` round 2's names
 #: for the skin pivots; ``v3m`` skin pivots with the knuckles re-seated too
-ARM_FITS = {"v3": "off", "v3d1": "d1", "v3p": "off", "v3pd1": "d1", "v3s": "off", "v3sd1": "d1", "v3m": "off"}
+ARM_FITS = {"v3": "off", "v3d1": "d1", "v3p": "off", "v3pd1": "d1", "v3s": "off", "v3sd1": "d1", "v3m": "off",
+            "v3t": "off", "v3q": "off", "v3tq": "off", "v3r": "off", "v3tr": "off", "v3u": "off", "v3uq": "off",
+            "v3ur": "off"}
 ARM_PIVOTS = {"v3": "skin", "v3d1": "skin", "v3p": "package", "v3pd1": "package", "v3s": "skin", "v3sd1": "skin",
-              "v3m": "skin_mcp"}
+              "v3m": "skin_mcp", "v3t": "skin", "v3q": "skin", "v3tq": "skin", "v3r": "skin", "v3tr": "skin",
+              "v3u": "skin", "v3uq": "skin", "v3ur": "skin"}
+#: branch avatar-v3-thumb (signtranslator.avatar_v3.thumb): ``v3t`` the movable thumb base; ``v3q`` the MediaPipe
+#: 13-person proportions, ``v3r`` the reader-view (dev40) proportions; ``v3tq`` / ``v3tr`` combined. Every other arm
+#: has the fixed base and the package proportions. ``v3u*``: the movable base with the thumb's metacarpal skin carried
+ARM_THUMB = {"v3t": "movable", "v3tq": "movable", "v3tr": "movable", "v3u": "movable_skin", "v3uq": "movable_skin",
+             "v3ur": "movable_skin"}
+ARM_PROPS = {"v3q": "mp13", "v3tq": "mp13", "v3r": "dev40", "v3tr": "dev40", "v3uq": "mp13", "v3ur": "dev40"}
 V3_CODE = ("scripts/avatar_v3_render_transfer.py", "scripts/render_avatar_v3.py", "signtranslator/avatar_v3/rig.py",
            "signtranslator/avatar_v3/hand_fit.py", "signtranslator/avatar_v3/hands.py",
            "signtranslator/avatar_v3/retarget.py", "signtranslator/avatar_v3/check_view.py",
-           "signtranslator/avatar_v3/assets.py", "reports/avatar_v3_selfie_camera.json")
+           "signtranslator/avatar_v3/assets.py", "signtranslator/avatar_v3/thumb.py",
+           "reports/avatar_v3_selfie_camera.json")
 _AV = {}
 
 
@@ -80,7 +124,8 @@ def arm_code(arm: str) -> dict:
     """SHA-256 of every file an arm's render depends on (today: the production path; v3 arms: that plus every v3 file,
     the hand-fit inputs and the scene), so a resumed render made by other code is refused."""
     import render_avatar_v3 as rv
-    files = set(TODAY_CODE) | {str(p.relative_to(ROOT)) for p in (ROOT / "signtranslator" / "avatar_render").glob("*.py")}
+    files = set(TODAY_CODE) | {str(p.relative_to(ROOT)) for p in (ROOT / "signtranslator" / "avatar_render").glob("*.py")} | {
+        "scripts/avatar_v3_render_transfer.py", "signtranslator/avatar_v3/hands.py"}      # harness, parity oracle
     if arm == "today_roll":
         files |= set(ROLL_CODE)
     if arm in ARM_FITS:
@@ -108,7 +153,9 @@ def state_sha(state) -> str:
 
 def job_key(arm: str, state, camera: dict, blender: str) -> str:
     import render_avatar as ra
-    payload = dict(arm=arm, fit=ARM_FITS.get(arm), pivots=ARM_PIVOTS.get(arm), code=arm_code(arm), state=state_sha(state),
+    payload = dict(arm=arm, tip_fraction=TIP_FRACTION, max_workers=MAX_WORKERS, render_lock=str(BLENDER_LOCK),
+                   fit=ARM_FITS.get(arm), pivots=ARM_PIVOTS.get(arm), thumb_base=ARM_THUMB.get(arm, "fixed"),
+                   proportions=ARM_PROPS.get(arm, "package"), code=arm_code(arm), state=state_sha(state),
                    camera={k: v for k, v in camera.items() if k != "placement"}, libraries=ra.library_versions(Path(blender)))
     return hashlib.sha256(json.dumps(payload, sort_keys=True, default=str).encode()).hexdigest()
 
@@ -203,12 +250,13 @@ def cmd_camera(args) -> int:
 class V3Avatar:
     """The v3 production path of render_avatar_v3.py, with the selfie camera and a rig oracle."""
 
-    def __init__(self, fit: str = "off", pivots: str = "skin"):
+    def __init__(self, fit: str = "off", pivots: str = "skin", thumb_base: str = "fixed", proportions: str = "package"):
         from signtranslator.avatar_render.collision import build_field
         from signtranslator.avatar_v3.check_view import mh_view
         from signtranslator.avatar_v3.retarget import build_binding
         from signtranslator.avatar_v3.rig import build_rig
-        self.rig = build_rig(finger_pivots=pivots)
+        self.rig = build_rig(finger_pivots=pivots, proportions=proportions, thumb_shapes=thumb_base == "movable_skin")
+        self.thumb_base = thumb_base
         self.binding = build_binding(self.rig)
         self.view = mh_view(self.rig)
         self.field = build_field(self.view)
@@ -228,17 +276,33 @@ class V3Avatar:
         corrected, record = apply_correction(self.view, self.field, r)
         from signtranslator.avatar_v3.hand_fit import fit_hands
         corrected, _ = fit_hands(self.rig, corrected, self.fit)
+        from signtranslator.avatar_v3.thumb import apply_thumb_base
+        corrected, _ = apply_thumb_base(self.rig, corrected, self.thumb_base)
         local, worlds, rolls = finish_pose(self.rig, corrected.local_rotations)
         correctives, crec = corrective_weights(self.rig, worlds, rolls)
         w = r.shape_weights.copy()
         for k, n in enumerate(r.shape_names):
             if n in correctives:
                 w[:, k] = correctives[n]
-        return replace(r, local_rotations=local, target_globals=worlds, shape_weights=w, correctives=crec), record
+        out = replace(r, local_rotations=local, target_globals=worlds, shape_weights=w, correctives=crec,
+                      local_translations=corrected.local_translations)
+        if self.thumb_base == "movable_skin":
+            from signtranslator.avatar_v3.thumb import with_thumb_shapes
+            out = with_thumb_shapes(self.rig, out)
+        return out, record
 
     def hand_points(self, globals_, side: str) -> np.ndarray:
         from signtranslator.avatar_v3.hands import hand_points
         return hand_points(self.rig, self.tips, globals_, side)
+
+    def oracle_points(self, globals_, side: str, tip: str) -> np.ndarray:
+        """The 21 oracle points with fingertip definition ``tip`` (:data:`TIP_DEFS`)."""
+        if tip == "bone02":
+            return self.bone_tip_points(globals_, side)
+        if tip != "mesh":
+            raise ValueError(tip)
+        return _mesh_tip_points(self.hand_points(globals_, side), globals_, self.index, self.tips, side,
+                                lambda k, s: f"{FINGER_NAMES[k]}_03_{s}", lambda s: s.lower())
 
     def bone_tip_points(self, globals_, side: str) -> np.ndarray:
         """The 21 points with today's oracle fingertip: the last bone's head plus 0.2 units along its y axis."""
@@ -252,10 +316,10 @@ class V3Avatar:
     def render(self, motion, camera: dict, out_dir: Path, blender: Path, times) -> dict:
         import render_avatar as ra
         import render_avatar_v3 as rv
-        from fingerspelling_render import project_selfie
         from signtranslator.generation.stream_render import encode_timestamped_video
         out_dir.mkdir(parents=True, exist_ok=False)
-        globals_, parts = rv.pose_frames(self.rig, motion.local_rotations, motion.shape_names, motion.shape_weights)
+        globals_, parts = rv.pose_frames(self.rig, motion.local_rotations, motion.shape_names, motion.shape_weights,
+                                         motion.local_translations)
         bundle = out_dir / "bundle.npz"
         rv.write_bundle(bundle, self.rig, parts, times, "bulk", camera["width"], dict(source="render-transfer (dev)"))
         with np.load(bundle, allow_pickle=False) as z:
@@ -271,24 +335,151 @@ class V3Avatar:
         images = [ra.read_png(out_dir / "frames" / f"frame-{i:06d}.png") for i in range(len(times))]
         encode_timestamped_video(images, np.asarray(times, dtype=np.float64) - float(times[0]), out_dir / "render.mp4",
                                  quality="constant")
-        # oracle.npz: the fingertip as today's oracle defines it (0.2 units along the last bone), so the two arms'
-        # oracles differ only by the rig; oracle_mesh.npz (report-only): v3's mesh fingertips
-        for name, points in (("oracle.npz", self.bone_tip_points), ("oracle_mesh.npz", self.hand_points)):
-            oracle = {}
-            for side in ("Left", "Right"):
-                px = project_selfie(points(globals_, side), camera)
-                oracle[side] = np.concatenate([px / np.array([camera["width"], camera["height"]]),
-                                               np.zeros(px.shape[:-1] + (1,))], axis=-1).astype(np.float32)
-            np.savez_compressed(out_dir / name, left=oracle["Left"], right=oracle["Right"],
-                                times=np.asarray(times, dtype=np.float64) - float(times[0]))
+        # oracle.npz: the fingertip as today's oracle defined it (``bone02``); oracle_tip.npz: the parity definition
+        # (``mesh``, the same rule on both rigs); oracle_mesh.npz (report-only): v3's full mesh fingertips
+        for name, points in (("oracle.npz", self.bone_tip_points), ("oracle_mesh.npz", self.hand_points),
+                             (ORACLE_FILES["mesh"], lambda g, side: self.oracle_points(g, side, "mesh"))):
+            write_oracle(out_dir / name, lambda side, points=points: points(globals_, side), camera, times)
         shutil.rmtree(out_dir / "frames")
         bundle.unlink()
         return dict(frames=len(images), bundle_sha256=bundle_sha)
 
 
+# ---- oracle fingertips (parity) ----------------------------------------------------------------------------------------
+
+#: Oracle fingertip definitions. ``bone02``: the last bone's head plus 0.2 units along its y (the harness's definition
+#: for both arms until 2027-01-01; it lands 3-5 mm inside RC0's fingertips, 0-5 mm past v3's and 10 mm short of v3's
+#: thumb). ``mesh`` (the parity definition): the last bone's head plus TIP_FRACTION of the offset to the rig's OWN mesh
+#: fingertip (``avatar_v3.hands.mesh_tip_offsets``, one rig-agnostic rule: the vertex dominated by the last bone that
+#: lies furthest along its rest y), carried rigidly by that bone. RC0's mesh tips use its drawn body faces only (the
+#: MakeHuman helper tights and skirt extend past the fingers).
+TIP_DEFS = ("bone02", "mesh")
+TIP_FRACTION = 1.0
+FINGER_NAMES = ("thumb", "index", "middle", "ring", "pinky")
+ORACLE_FILES = {"bone02": "oracle.npz", "mesh": "oracle_tip.npz"}
+
+
+def _mesh_tip_points(points, globals_, index, offsets, side, last_bone, side_key) -> np.ndarray:
+    out = points.copy()
+    s = side_key(side[0])
+    for k in range(5):
+        g = globals_[:, index[last_bone(k, s)]]
+        out[:, 4 + 4 * k] = g[:, :3, 3] + np.einsum("tij,j->ti", g[:, :3, :3], TIP_FRACTION * offsets[(s, k)])
+    return out
+
+
+def today_tip_offsets(rig) -> dict:
+    """RC0's MakeHuman rig: (side "L"/"R", finger index) -> mesh fingertip offset, by ``mesh_tip_offsets``."""
+    from signtranslator.avatar_v3.hands import mesh_tip_offsets
+    body = [i for i, g in enumerate(rig.face_groups) if "body" in g]
+    used = np.unique(np.concatenate([np.asarray(rig.faces[i]) for i in body]))
+    return mesh_tip_offsets(rig.bone_names, rig.rest_globals.numpy(), rig.rest_vertices.numpy()[used],
+                            rig.weights.numpy()[used], {(s, k): f"finger{k + 1}-3.{s}" for s in "LR" for k in range(5)})
+
+
+def today_oracle_points(av, globals_, side: str, tip: str) -> np.ndarray:
+    """RC0's oracle points (``fingerspelling_render_transfer.Avatar.hand_points``) with fingertip definition ``tip``."""
+    pts = av.hand_points(globals_, side)
+    if tip == "bone02":
+        return pts
+    if tip != "mesh":
+        raise ValueError(tip)
+    if not hasattr(av, "_mesh_tips"):
+        av._mesh_tips = today_tip_offsets(av.rig)
+    return _mesh_tip_points(pts, globals_, av.index, av._mesh_tips, side, lambda k, s: f"finger{k + 1}-3.{s}",
+                            lambda s: s.upper())
+
+
+def arm_globals(arm: str, av, motion) -> np.ndarray:
+    """(T, B, 4, 4) bone globals of an arm's motion, as its render computes them."""
+    if arm == "today":
+        import torch
+        return np.stack([av.rig.pose(torch.from_numpy(np.ascontiguousarray(m))).bone_globals.numpy()
+                         for m in motion.local_rotations])
+    from signtranslator.avatar_v3.thumb import forward_kinematics
+    return forward_kinematics(av.rig, motion.local_rotations, getattr(motion, "local_translations", None))
+
+
+def arm_oracle_points(arm: str, av, globals_, side: str, tip: str) -> np.ndarray:
+    return today_oracle_points(av, globals_, side, tip) if arm == "today" else av.oracle_points(globals_, side, tip)
+
+
+def write_oracle(path: Path, points_fn, camera: dict, times) -> dict:
+    from fingerspelling_render import project_selfie
+    oracle = {}
+    for side in ("Left", "Right"):
+        px = project_selfie(points_fn(side), camera)
+        oracle[side] = np.concatenate([px / np.array([camera["width"], camera["height"]]),
+                                       np.zeros(px.shape[:-1] + (1,))], axis=-1).astype(np.float32)
+    np.savez_compressed(path, left=oracle["Left"], right=oracle["Right"],
+                        times=np.asarray(times, dtype=np.float64) - float(times[0]))
+    return oracle
+
+
+def oracle_arrays(dd: Path, p2, l2, r2, w2, h2, tr, name: str):
+    """``avatar_v2_render_transfer.oracle_arrays`` with the oracle file named: the render's extracted pose with the
+    spelling hand replaced by the projected rig points (same frames)."""
+    from signtranslator.data_engineering import fingerspelling_features as FF
+    z = np.load(dd / name)
+    ot = np.asarray(z["times"], dtype=np.float64)
+    idx = np.clip(np.searchsorted(ot, tr - tr[0]), 0, len(ot) - 1)
+    o = {"left": np.asarray(z["left"])[idx], "right": np.asarray(z["right"])[idx]}
+    slot = FF.canonical_v2(p2, l2, r2, w2, h2)["slot"]
+    hand = np.asarray(l2 if slot == "left" else r2)
+    ok = np.isfinite(hand[:, 0, :2]).all(-1)
+    dist = {k: float(np.median(np.linalg.norm(v[ok, 0, :2] - hand[ok, 0, :2], axis=-1))) if ok.any() else np.inf
+            for k, v in o.items()}
+    side = min(dist, key=dist.get)                   # the oracle hand nearest the extracted spelling hand
+    oh = o[side].astype(np.float32)
+    nan = np.full_like(oh, np.nan)
+    return (p2, oh, nan, w2, h2, tr) if slot == "left" else (p2, nan, oh, w2, h2, tr)
+
+
+def cmd_oracles(args) -> int:
+    """Write ``oracle_tip.npz`` (the ``mesh`` definition) next to every stored render of the given arms, from the same
+    motion the render used (recomputed; the production path is deterministic). Validation: the recomputed ``bone02``
+    oracle must equal the stored ``oracle.npz`` (max abs difference <= 1e-5 of the picture), else the arm is refused."""
+    import fingerspelling_render_transfer as T
+    T.configure("v2")
+    c, names, _ = T.corpus(Path(args.split_dir))
+    sel = json.loads(T.SELECTION_FILE.read_text())["gate"][: args.clips]
+    sources = sources_for(T, c, names, sel)
+    cams = cameras()
+    report = {}
+    for arm in args.arms.split(","):
+        av = _avatar(arm)
+        worst, written = 0., 0
+        for e, video, rec, pose, left, right, times, state in sources:
+            dd = Path(args.work_dir) / arm / video.replace("/", "_")
+            if not (dd / "render_info.json").exists():
+                continue
+            motion = av.motion(state)
+            motion = motion[0] if isinstance(motion, tuple) else motion
+            g = arm_globals(arm, av, motion)
+            check = {}
+            for side in ("Left", "Right"):
+                from fingerspelling_render import project_selfie
+                px = project_selfie(arm_oracle_points(arm, av, g, side, "bone02"), cams[arm])
+                check[side] = px / np.array([cams[arm]["width"], cams[arm]["height"]])
+            with np.load(dd / "oracle.npz") as z:
+                diff = max(float(np.abs(np.asarray(z[k])[..., :2] - check[s]).max()) for k, s in (("left", "Left"), ("right", "Right")))
+            worst = max(worst, diff)
+            if diff > 1e-5:
+                raise SystemExit(f"{arm} {video}: recomputed oracle differs from the stored one by {diff}")
+            write_oracle(dd / ORACLE_FILES["mesh"], lambda side: arm_oracle_points(arm, av, g, side, "mesh"), cams[arm], times)
+            written += 1
+        report[arm] = dict(written=written, max_abs_diff_bone02_recomputed=worst, tip_fraction=TIP_FRACTION)
+        T.log(arm, report[arm])
+    Path(args.out).write_text(json.dumps(report, indent=1) + "\n")
+    print(json.dumps(report, indent=1))
+    return 0
+
+
 # ---- workers ----------------------------------------------------------------------------------------------------------
 
 def _init():
+    import signal
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))     # a killed worker still releases the Blender lock
     os.environ.update(OMP_NUM_THREADS="1", MKL_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", VECLIB_MAXIMUM_THREADS="1")
     for p in (str(ROOT), str(ROOT / "scripts")):
         if p not in sys.path:
@@ -315,7 +506,7 @@ def _avatar(arm: str):
                         return super().motion(state, motion_filter)
             _AV[arm] = RollAvatar()
         else:
-            _AV[arm] = V3Avatar(ARM_FITS[arm], ARM_PIVOTS[arm])
+            _AV[arm] = V3Avatar(ARM_FITS[arm], ARM_PIVOTS[arm], ARM_THUMB.get(arm, "fixed"), ARM_PROPS.get(arm, "package"))
     return _AV[arm]
 
 
@@ -331,14 +522,24 @@ def _job(job: dict) -> dict:
         if hashlib.sha256((out / "render.mp4").read_bytes()).hexdigest() != info.get("video_sha256") or \
                 not sorted((out / "hol").glob("*.npz")):
             return dict(ok=False, out_dir=str(out), error="stored render's video or extraction is not the recorded one")
+        for name, sha in (info.get("oracle_sha256") or {}).items():
+            if not (out / name).exists() or hashlib.sha256((out / name).read_bytes()).hexdigest() != sha:
+                return dict(ok=False, out_dir=str(out), error=f"stored {name} is not the recorded one")
+        if not info.get("oracle_sha256"):
+            return dict(ok=False, out_dir=str(out), error="stored render has no recorded oracle hashes (older harness)")
         return dict(ok=True, out_dir=str(out), resumed=True)
     if out.exists():
         shutil.rmtree(out)
     try:
         av = _avatar(job["arm"])
         motion, _ = av.motion(job["state"])
-        rendered = av.render(motion, job["camera"], out, Path(job["blender"]), job["times"])
-        T.extract([out / "render.mp4"], out / "hol", workers=1)
+        with blender_lock():                              # the shared lock, one clip per hold (MAX_WORKERS note)
+            rendered = av.render(motion, job["camera"], out, Path(job["blender"]), job["times"])
+            T.extract([out / "render.mp4"], out / "hol", workers=1)
+        if not (out / ORACLE_FILES["mesh"]).exists():       # today's renderer writes only the bone02 oracle
+            g = arm_globals(job["arm"], av, motion)
+            write_oracle(out / ORACLE_FILES["mesh"], lambda side: arm_oracle_points(job["arm"], av, g, side, "mesh"),
+                         job["camera"], job["times"])
         if arm_code(job["arm"]) != job["code"]:          # the code changed while this render ran: refuse it
             raise RuntimeError("the code, scene or exports changed during this render")
         rig_id = None
@@ -348,7 +549,8 @@ def _job(job: dict) -> dict:
         info = dict(arm=job["arm"], key=job["key"], code=job["code"], rig_identity=rig_id,
                     binding_sha256=getattr(getattr(av, "binding", None), "sha256", lambda: None)(), bundle_sha256=rendered.get("bundle_sha256"),
                     video_sha256=hashlib.sha256((out / "render.mp4").read_bytes()).hexdigest(),
-                    frames=rendered.get("frames"))
+                    oracle_sha256={n: hashlib.sha256((out / n).read_bytes()).hexdigest() for n in ORACLE_FILES.values()},
+                    frames=rendered.get("frames"), workers=MAX_WORKERS, render_lock=str(BLENDER_LOCK))
         info_file.write_text(json.dumps(info, indent=1) + "\n")
         return dict(ok=True, out_dir=str(out))
     except Exception as error:
@@ -464,7 +666,11 @@ def cmd_run(args) -> int:
             p2, l2, r2, w2, h2, tr = T.hol_arrays(sorted((dd / "hol").glob("*.npz"))[0])
             T.selfie_scope_check(dd, (w2, h2))
             arrays[arm] = (p2, l2, r2, w2, h2, tr)
-            arrays[f"{arm}_oracle"] = V2H.oracle_arrays(dd, p2, l2, r2, w2, h2, tr)
+            arrays[f"{arm}_oracle"] = oracle_arrays(dd, p2, l2, r2, w2, h2, tr, ORACLE_FILES["bone02"])
+            if args.tip_oracle:
+                if not (dd / ORACLE_FILES["mesh"]).exists():
+                    raise SystemExit(f"{dd}: no {ORACLE_FILES['mesh']} (run the oracles command first)")
+                arrays[f"{arm}_oracle_tip"] = oracle_arrays(dd, p2, l2, r2, w2, h2, tr, ORACLE_FILES["mesh"])
         if arrays is None:
             skipped["render_failed"] += 1
             continue
@@ -492,7 +698,7 @@ def cmd_run(args) -> int:
                 skipped["no_render_hand"] += 1
                 continue
             rows.append(dict(person=e.signer, letter=text[k], clip=video, x=xs))
-    keys = ("source", *V2H.arrays_keys(arms))
+    keys = ("source", *V2H.arrays_keys(arms), *([f"{a}_oracle_tip" for a in arms] if args.tip_oracle else []))
     for key, model in (("read", v3), ("read_v2", v2)):
         for arm in keys:
             reads = V3.read_features(model, [r["x"][arm] for r in rows], "cpu")
@@ -513,6 +719,9 @@ def cmd_run(args) -> int:
                accuracy_v2={arm: float(np.mean([r["read_v2"][arm] == r["letter"] for r in rows])) for arm in keys},
                gap_oracle_minus_render={arm: V2H.person_bootstrap(rows, lambda r, a=arm: ok(r, f"{a}_oracle") - ok(r, a))
                                         for arm in arms},
+               tip_fraction=TIP_FRACTION if args.tip_oracle else None,
+               gap_oracle_tip_minus_render={arm: V2H.person_bootstrap(rows, lambda r, a=arm: ok(r, f"{a}_oracle_tip") - ok(r, a))
+                                            for arm in arms} if args.tip_oracle else None,
                confusions=confusions,
                per_letter={ch.upper(): dict(n=sum(r["letter"] == ch for r in rows),
                                             **{arm: float(np.mean([r["read"][arm] == ch for r in rows
@@ -543,18 +752,21 @@ def main(argv=None) -> int:
     sub = p.add_subparsers(dest="cmd", required=True)
     cam = sub.add_parser("camera")
     cam.add_argument("--correct-from", help="a framing JSON (the v3 arm's measured framing on the calibration clips)")
-    for name in ("framing", "run"):
+    for name in ("framing", "run", "oracles"):
         c = sub.add_parser(name)
         c.add_argument("--split-dir", required=True)
         c.add_argument("--work-dir", required=True)
-        c.add_argument("--workers", type=int, default=2)
+        c.add_argument("--workers", type=int, default=1)
         c.add_argument("--blender", default="/Applications/Blender.app/Contents/MacOS/Blender")
         c.add_argument("--out", required=True)
-        if name == "run":
+        if name in ("run", "oracles"):
             c.add_argument("--clips", type=int, default=40)
             c.add_argument("--arms", default="today,v3")
+        if name == "run":
+            c.add_argument("--tip-oracle", action="store_true",
+                           help="also read each arm's parity oracle (oracle_tip.npz, the mesh-tip definition)")
     args = p.parse_args(argv)
-    return dict(camera=cmd_camera, framing=cmd_framing, run=cmd_run)[args.cmd](args)
+    return dict(camera=cmd_camera, framing=cmd_framing, run=cmd_run, oracles=cmd_oracles)[args.cmd](args)
 
 
 if __name__ == "__main__":
