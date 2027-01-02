@@ -48,7 +48,10 @@ committed before any stage-2b code or number) and the prep report (`reports/clea
    stated before computing, and the decision rule (smallest K with joint ≥ 0.80 at the upper 80% bound of the measured
    per-draw SD; M2 only if valid and more powerful) fixed in advance. The rule chose **M2 at K = 24** (section 8). The
    −0.02 floor is unchanged; M2 is the form of the spotting guard RC0 reads v2–v7 used. The dev read saw the stopped
-   leg 1, not stage 2b's C.
+   leg 1, not stage 2b's C. **Caveat (review):** M2 is not uniformly stricter than own recall. If C's next-caption
+   (non-specific) recall falls relative to W's, for example with damped motion, M2 can pass where own recall would fail
+   (own −0.05 with next −0.04 gives −0.01); the leniency is bounded by W's next recall (about 0.10). In the dev read C's
+   next recall was the higher one (0.114 against 0.100). The verdict reports own-recall G2 beside it (report only).
 
 ## 1. Question
 
@@ -66,7 +69,7 @@ real-signer span and the face held (adequate), and lose no more than 0.024 nats 
 | **G2's metric** | own-word recall, C − W | **own-word recall minus next-caption recall, C − W** (the next caption: the next G2 caption of S, cyclically; G2 captions = non-empty selection with at least one v2 label). Floor −0.02, bounds and masks unchanged (section 8; `clean_prior_s2b_read.own_minus_next`, `next_captions`). V1's derangement for G3 is stage 2's, unchanged |
 | **Draws** | S 301–324, W read 325–340 | **S 341–364, W read 365–380** (stage 2's draws are not reused; the W read of stage 2 generated samples at 325–340 before it was stopped). Checked unused over 1,107,992 R2 keys (highest draw below 900: 232) and the repository: `reports/clean_retrain_s2b_draw_check.json` |
 | **R2 prefix** | `round20/clean-prior-s2` | `round20/clean-prior-s2b` |
-| **Pins (void if any fails)** | stage 2's | stage 2's, plus: every words and sentences output records `leg_rule = v2-leg-rule-v1`; every sentences output records `g2_next = g2-captions-cyclic-v1`; every C1/C2 exposure read carries the leg-rule sidecar naming its payload's SHA-256, recogniser v2, and the module SHA-256, which must equal the one the pinned thresholds were read with (`32116164…`); otherwise the check exits as a setup error, never as a stop; both legs' seed is 1; the pod smoke fails unless its verdict records the leg rule and every pin passes |
+| **Pins (void if any fails)** | stage 2's | stage 2's, plus: every words and sentences output records `leg_rule = v2-leg-rule-v1`; every sentences output records `g2_next = g2-captions-cyclic-v1` with the map's SHA-256 and G2 caption count, one map in all draws, equal to the map the verdict recomputes from the entries, and no G2 caption with own recall but no next-caption recall; every C1/C2 exposure read carries the leg-rule sidecar naming its payload's SHA-256, recogniser v2, and the module SHA-256, which must equal the one the pinned thresholds were read with (`32116164…`); otherwise the check exits as a setup error, never as a stop; both legs' seed is 1; the pod smoke fails unless its verdict records the leg rule and every pin passes |
 | **Budget** | $130 bound | **Planned $130** (upper), see section 10; raised from $100 because the development read measured one-sample generation 2–4× slower than stage 2's cost model. The owner's update of 2027-01-02: the bound is soft. An overrun is allowed when there is evidence it helps and **needs a recorded reason** in this rule's erratum and the coordinator's sheet; it is **not a stop**. Only the $6/h total Runpod cap is hard. **K = 24 is fixed at declaration:** after declaration an overrun may pay for reruns (infrastructure, a failed leg retry as stage 2's erratum item 2) and the declared read's real cost, never for extra draws; the verdict voids on any other number of draws (`clean_prior_s2_read.decide`) |
 
 **Stage 2's erratum, read for stage 2b:** its code fixes and clarifications apply, with `clean_prior_s2.sh` read as
@@ -161,9 +164,12 @@ Joint by K (upper-80% model): M1 0.619 / 0.727 / 0.810 / 0.859 / 0.890 / 0.927 a
 metrics' C − W differences are positive (+0.081, +0.067).
 
 **Decision (the pre-stated rule): PROCEED with G2 = M2 at K = 24** (joint 0.812 ≥ 0.80). M2 removes part of the shared
-draw noise: its per-draw SD is 24% lower than M1's. K = 24 is at the edge of the bar; K = 32 would give 0.894
-($20 more), which the rule does not require. **The draws stay K = 24**, as the rule fixes; the coordinator may choose
-32 before declaration for robustness (reported, not chosen here).
+draw noise: its per-draw SD is 24% lower than M1's.
+
+**K = 24 passes by very little** (review): with W2 at PT-L3's report-only 0.9855 (correlation 0.3) instead of 1.00 the
+joint is 0.800; with simulation seeds 1 and 2 it is 0.808–0.809. K = 32 gives 0.894 (about $20–23 more with parallel
+draws, section 10). The rule's outcome is K = 24; **choosing K = 32 before declaration is open to the coordinator**,
+with the reason recorded, and is recommended here for robustness. K is fixed once declared.
 
 **What the dev read also says (report only):** the stopped clean leg 1 spots its words **better** than W14b under the
 leg rule (+0.08 own recall), so G2 is not expected to bind for a clean C of similar quality; recogniser v2 shares
@@ -216,7 +222,7 @@ ASLLVD signers with the clean data (stage 2's disclosure 6), which favours C her
 
 | PT | Bar | Result |
 |---|---|---|
-| PT-L1 | module exact; non-v2 inputs byte-identical; both arms wired; mutants killed; stage 2 and RC0 untouched | **PASS** (26 tests with the G2 change, plus 6 for the development read; 26/26 mutants) |
+| PT-L1 | module exact; non-v2 inputs byte-identical; both arms wired; mutants killed; stage 2 and RC0 untouched | **PASS** (29 tests with the G2 change, plus 6 for the development read; 29/29 mutants) |
 | PT-L2 | measurement | G2 recall 0.395 → 0.518, W1 top-5 0.588 → 0.793 under the rule (section 8) |
 | PT-L3 | P(≥ GO-ADEQUATE \| C = W) ≥ 0.80 at K = 24 | **FAIL: 0.524** (own recall, W-only spreads; section 8a) |
 | Dev read | K and G2 metric by the pre-stated rule (bars 4b8fabe) | **PROCEED: G2 = own − next, K = 24, joint 0.812**; M2 valid; controls pass (section 8b) |
@@ -226,19 +232,22 @@ ASLLVD signers with the clean data (stage 2's disclosure 6), which favours C her
 ## 10. Compute and cost (upper end, L40S secure at $1.09/h)
 
 The development read measured one-sample generation on L40S pods at 623 entries per arm in 1,820–3,800 s per process
-(about 600–1,230 samples per hour; the rate varies with the host), against the 2,892 per hour stage 2's cost model
-assumed. Running several draws as parallel processes on one pod raised a pod's throughput about 3× (4 processes).
+(about 600–1,230 samples per hour, depending on the host), against the 2,892 per hour stage 2's cost model assumed.
+Four processes on one pod raised the pod's throughput about 3× (each process slowed about 1.4×; the pods have 128
+vCPUs). **The read therefore runs its draws and word shards as parallel processes per pod.**
 
-| Step | L40S hours | $ |
-|---|---:|---:|
-| Smoke (chain at 300 steps, every read phase on 3 items) | 1.0–1.5 | 1.6 |
-| Leg 1 (20k) | 2.1–2.6 | 2.8 |
-| Leg 2 (21k) | about 3.2 | 3.5 |
-| Word read W (both arms, 1,028 entries × 16) | 7–14 | 15 |
-| Sentence read S at 24 draws: generation 24 × 1,642 samples at 600–1,230/h per process ≈ 32–66 process-hours; v1 reads ≈ 42.4 h; canary 2 h; with 3–4 draws in parallel per pod the pod-hours fall to roughly half | ≈ 45–100 | 49–109 |
+| Step | Work | Pod-hours, parallel (serial) | $ parallel (serial) |
+|---|---|---:|---:|
+| Smoke, leg 1, leg 2 | as stage 2 | 7.3 | 7.9 |
+| Word read W | 1,028 entries × 16 samples × 2 arms = 32,896 samples (27–55 process-hours) | 9–18 (27–55) | 10–20 (29–60) |
+| Sentence read S, K = 24 | generation 24 × 1,642 = 39,408 samples (32–66 process-hours); v1 reads 2 × 1,223 × 24 × 2.6 s ≈ 42.4 h; canary 2 h | 55–66 (76–110) | 60–72 (83–120) |
+| **Total, K = 24** | | **71–91** (110–172) | **$78–100** ($120–188) |
+| Extra for K = 32 | 8 more draws | 18–21 | $20–23 |
 
-- **Planned budget: $130** (upper; stage 2 planned $93.9 on its cost model). Stage 2 spent about $4.6; the
-  development read about **$12.4** (4 L40S pods, 11.4 pod-hours).
+- **Planned budget: $130** (upper; stage 2 planned $93.9 on its old cost model): K = 24 with parallel processes
+  ($78–100), with room for K = 32 ($98–123) or one rerun. Serial execution could reach $188; the soft bound allows it
+  with the reason recorded.
+- Spent so far: stage 2 about $4.6; the development read about **$12.4** (4 L40S pods, 11.4 pod-hours).
 - The owner's soft bound: an overrun needs a recorded reason (erratum and sheet), not a stop. Total Runpod spend
   ≤ $6/h is hard, checked before each launch. K is fixed at declaration; an overrun never buys draws.
 - Pods are deleted after their outputs are verified in R2; none idles more than 20 minutes.
@@ -296,3 +305,12 @@ at call time; the trainer command differs from stage 2's only in the intended li
   thresholds record its SHA-256.
 - Nits: section 3 now says the verdict compares against stage 2b's recomputed list (erratum B4); section 2 maps stage
   2's erratum to stage 2b; the stage-2 read's error text naming 301–324 is noted (the file is not edited).
+
+**Review of the G2 change (2027-01-02, changes e180f5c..0879ec0 only): GO after fixes, no blockers.** The decision
+followed the pre-stated rule exactly (numbers recomputed; the dev-read script and tests unchanged since 4b8fabe); the
+read computes G2 as the dev read defined M2 with nothing else changed; M2 is a valid replacement. Should-fix, applied:
+S1, M2's leniency when C's non-specific recall falls (disclosure 9, own-recall G2 reported in the verdict); S2, K = 24
+passes by very little (section 8b, K = 32 recommended to the coordinator); S3, the cost table (section 10); S4, the
+next map is now recorded (SHA-256, caption count), pinned to one map equal to the verdict's recomputation, and a G2
+caption losing its next recall voids through the pins (three new mutants, killed). Nits: `--prefix=` is refused; V2's
+correlation check is weak by construction (noted); the dev-read summary records digest equality, not the value.

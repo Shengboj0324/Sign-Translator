@@ -59,7 +59,14 @@ def seeds_ok(store) -> dict:
 
 PATCHED = ("c_run_checks", "provenance", "pin_checks", "CODE_FILES", "sentence_conditions")
 G2_NEXT = "g2-captions-cyclic-v1"
-_next_active: list = []
+_next_active: list = []          # while the sentences phase runs: [(map SHA-256, G2 caption count)]
+_expected_map: list = []         # the verdict phase's recomputed (map SHA-256, G2 caption count)
+
+
+def map_record(nxt: list[int], eligible_count: int) -> tuple[str, int]:
+    import hashlib
+    import json
+    return hashlib.sha256(json.dumps(list(nxt)).encode()).hexdigest(), int(eligible_count)
 
 
 def g2_captions(sentences: list[dict], labels) -> list[int]:
@@ -113,20 +120,29 @@ def configure():
         return out
 
     def provenance(args):
+        rec = _next_active[0] if _next_active else (None, None)
         return dict(s2_provenance(args), leg_rule=L.RULE_ID if L.active() else None,
-                    g2_next=G2_NEXT if _next_active else None)
+                    g2_next=G2_NEXT if _next_active else None, g2_map_sha256=rec[0], g2_captions=rec[1])
 
     def pin_checks(ent, shards, refs, word_meta, *, smoke):
         out = s2_pins(ent, shards, refs, word_meta, smoke=smoke)
         v2_outputs = list(shards) + [m for a in R.ARMS for m in word_meta[a]]
         out["leg_rule"] = bool(v2_outputs) and all(o.get("leg_rule") == L.RULE_ID for o in v2_outputs)
         out["g2_next"] = bool(shards) and all(o.get("g2_next") == G2_NEXT for o in shards)
+        maps = {(o.get("g2_map_sha256"), o.get("g2_captions")) for o in shards}
+        out["g2_one_map"] = len(maps) == 1 and None not in next(iter(maps)) if maps else False
+        if _expected_map:                                    # the verdict phase recomputed the map from the entries
+            out["g2_map_recomputed"] = maps == {_expected_map[0]}
+        # no G2 caption may lose its next-caption recall silently (own recall present, next missing)
+        out["g2_next_complete"] = all(r.get(a) is None or r[a].get("recall") is None or r[a].get("recall_mismatched") is not None
+                                      for sh in shards for r in sh.get("rows", []) for a in R.ARMS)
         return out
     s2_sentence_conditions = _saved["sentence_conditions"]
 
     def sentence_conditions(shards):
         out = s2_sentence_conditions(own_minus_next(shards))
         out["G2_metric"] = "own recall minus next-caption recall (G2 captions, cyclic)"
+        out["G2_own_recall_report_only"] = s2_sentence_conditions(shards)["G2"]     # the declared-in-stage-2 form, report only
         return out
     R.c_run_checks, R.provenance, R.pin_checks = c_run_checks, provenance, pin_checks
     R.sentence_conditions = sentence_conditions
@@ -144,8 +160,8 @@ def unconfigure():
 class next_captions:
     """Context: ``timed_vocab_read.stratum_maps`` returns stage 2's derangement and the G2-caption next map."""
 
-    def __init__(self, nxt: list[int]):
-        self.nxt = nxt
+    def __init__(self, nxt: list[int], eligible_count: int):
+        self.nxt, self.record = nxt, map_record(nxt, eligible_count)
 
     def __enter__(self):
         import timed_vocab_read as TV
@@ -158,7 +174,7 @@ class next_captions:
                 raise ValueError("the G2 next map does not match the sentence list")
             return perm, list(nxt)
         TV.stratum_maps = stratum_maps
-        _next_active.append(True)
+        _next_active.append(self.record)
         return self
 
     def __exit__(self, *exc):
@@ -168,8 +184,9 @@ class next_captions:
         return False
 
 
-def sentence_next_map(prefix: str) -> list[int]:
-    """The G2-caption next map of the stored entries (S's sentences in order), from recogniser v2's labels."""
+def sentence_next_map(prefix: str) -> tuple[list[int], int]:
+    """(the G2-caption next map of the stored entries, S's sentences in order, from recogniser v2's labels; the number
+    of G2 captions)."""
     import os
     import validate_sign_recognizer as vsr
     import clean_prior_s2_read as R
@@ -177,7 +194,8 @@ def sentence_next_map(prefix: str) -> list[int]:
     store = R2Store(os.environ)
     ent = R.load_entries(store, prefix)
     _, labels, _ = vsr.load_model(store, "sign-recognizer-v2", "cpu")
-    return next_map(len(ent["sentences"]), g2_captions(ent["sentences"], labels))
+    eligible = g2_captions(ent["sentences"], labels)
+    return next_map(len(ent["sentences"]), eligible), len(eligible)
 
 
 def main(argv=None) -> int:
@@ -187,9 +205,15 @@ def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     with L.leg_rule_v2():
         nxt = contextlib.nullcontext()
-        if argv and argv[0] == "sentences":
-            prefix = argv[argv.index("--prefix") + 1] if "--prefix" in argv else R.PREFIX
-            nxt = next_captions(sentence_next_map(prefix))
+        phase = argv[0] if argv else None
+        if any(a.startswith("--prefix=") for a in argv):
+            raise SystemExit("give --prefix as two arguments")
+        prefix = argv[argv.index("--prefix") + 1] if "--prefix" in argv else R.PREFIX
+        if phase == "sentences":
+            nxt = next_captions(*sentence_next_map(prefix))
+        elif phase == "verdict":
+            m, count = sentence_next_map(prefix)
+            _expected_map[:] = [map_record(m, count)]
         with nxt:
             return R.main(argv)
 
