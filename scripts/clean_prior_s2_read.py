@@ -500,7 +500,7 @@ def main(argv=None) -> int:
     ap.add_argument("--c-sha256")
     ap.add_argument("--c-mix-sha256", help="smoke only: the stand-in C's training mix")
     ap.add_argument("--smoke", type=int, default=0, help="a smoke on this many items (any C; a smoke/ prefix)")
-    ap.add_argument("--smoke-draw", type=int, default=301)
+    ap.add_argument("--smoke-draw", type=int, default=999)
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--work-dir", type=Path, default=Path.home() / ".cache/sign-translator/rc")
     a = ap.parse_args(argv)

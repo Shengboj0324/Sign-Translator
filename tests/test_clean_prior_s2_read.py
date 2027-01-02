@@ -198,3 +198,32 @@ def test_main_refuses_a_smoke_outside_a_smoke_prefix_and_a_full_run_with_a_stand
 def test_declared_draw_ranges_are_24_and_disjoint():
     assert R.S_DRAWS == tuple(range(301, 325)) and R.W_DRAWS == tuple(range(325, 341))
     assert not set(R.S_DRAWS) & set(R.W_DRAWS) and len(R.W_DRAWS) == R.WORD_SAMPLES
+
+
+def _checks():
+    spec = importlib.util.spec_from_file_location("clean_prior_s2_checks", ROOT / "scripts/clean_prior_s2_checks.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def test_c1_c2_word_check_needs_the_pinned_list_and_the_threshold():
+    import json
+    K = _checks()
+    pinned = json.loads((ROOT / "reports/clean_retrain_s2_c1c2_words.json").read_text())
+    rows = [dict(word=w["label"]) for w in pinned["words"]]
+    ok = dict(per_word=rows, top5=dict(free_run=.64))
+    assert K.word_check(ok, "c1", pinned)["passes"] and not K.word_check(dict(ok, top5=dict(free_run=.6399)), "c1", pinned)["passes"]
+    assert K.word_check(dict(ok, top5=dict(free_run=.6267)), "c2", pinned)["passes"]
+    assert not K.word_check(dict(ok, per_word=rows[1:]), "c1", pinned)["passes"]           # another list: no pass
+
+
+def test_health_flags_nonfinite_and_a_50_step_spike_run():
+    K = _checks()
+    base = [dict(step=i + 1, loss=1., grad_norm=1.) for i in range(300)]
+    assert K.health(base)["passes"]
+    spikes = [dict(e, grad_norm=9.) if 200 <= i < 250 else e for i, e in enumerate(base)]
+    assert not K.health(spikes)["passes"] and K.health(spikes)["longest_spike_run"] >= 50
+    short = [dict(e, grad_norm=9.) if 200 <= i < 249 else e for i, e in enumerate(base)]
+    assert K.health(short)["passes"]
+    assert not K.health(base[:10] + [dict(step=11, loss=float("nan"), grad_norm=1.)])["passes"]
