@@ -312,5 +312,62 @@ def apply_thumb_base(rig, motion, mode: str):
     return replace(motion, local_translations=translations), dict(thumb_base=mode, **record)
 
 
-__all__ = ["apply_thumb_base", "thumb_base_shapes", "with_thumb_shapes", "thumb_skin_mask", "THUMB_BASES", "PROPORTIONS", "THUMB_BASE_MAX_DM", "rebind_proportions", "forward_kinematics",
+#: thumb aim (opt-in, development 2027-01-02): the largest per-frame rotation of the thumb chain about its base, set
+#: before any read
+THUMB_AIM_MAX_DEG = 30.
+
+
+def _rotation_between(a: np.ndarray, b: np.ndarray, max_rad: float) -> np.ndarray:
+    """(T, 3, 3) rotations turning unit directions ``a`` towards ``b`` (T, 3), by at most ``max_rad``; identity where
+    either is not finite or they are (anti)parallel."""
+    out = np.broadcast_to(np.eye(3), (len(a), 3, 3)).copy()
+    an = a / np.linalg.norm(a, axis=-1, keepdims=True)
+    bn = b / np.linalg.norm(b, axis=-1, keepdims=True)
+    axis = np.cross(an, bn)
+    sin = np.linalg.norm(axis, axis=-1)
+    cos = np.clip((an * bn).sum(-1), -1., 1.)
+    ok = np.isfinite(axis).all(-1) & (sin > 1e-9)
+    ang = np.minimum(np.arctan2(sin, cos), max_rad)
+    k = np.where(ok[:, None], axis / np.where(sin > 0, sin, 1.)[:, None], 0.)
+    K = np.zeros((len(a), 3, 3))
+    K[:, 0, 1], K[:, 0, 2], K[:, 1, 0], K[:, 1, 2], K[:, 2, 0], K[:, 2, 1] = -k[:, 2], k[:, 1], k[:, 2], -k[:, 0], -k[:, 1], k[:, 0]
+    R = np.eye(3) + np.sin(ang)[:, None, None] * K + (1 - np.cos(ang))[:, None, None] * (K @ K)
+    out[ok] = R[ok]
+    return out
+
+
+def aim_thumb(rig, motion, tips: dict, max_deg: float = THUMB_AIM_MAX_DEG, palm_model=None, ratios=None):
+    """``motion`` with each thumb chain turned about its base (``thumb_01``'s head; the bends within the thumb kept) so
+    that the thumb tip points, from the base, at the tip position the state describes relative to the index knuckle
+    (``hand_transfer.anatomical.state_target_hand``: the state's hand in palm units with MediaPipe's median proportions,
+    which mp13 shares), by at most ``max_deg`` per frame. Retargeting copies each thumb bone's direction from a base at
+    a different place than MediaPipe's, so the tip's position relative to the fingers (Y vs I) is not reproduced.
+    Returns (motion, record)."""
+    from dataclasses import replace
+    from ..hand_transfer.anatomical import palm_frame, state_target_hand
+    from .hands import hand_points
+    if palm_model is None or ratios is None:
+        from .hand_fit import _loaders
+        palm_model, ratios = _loaders()
+    local = np.array(motion.local_rotations, dtype=np.float64, copy=True)
+    index = rig.index()
+    record = {}
+    for side, s in (("Right", "r"), ("Left", "l")):
+        g = forward_kinematics(rig, local, getattr(motion, "local_translations", None))
+        pts = hand_points(rig, tips, g, side)
+        frame = palm_frame(pts)                                              # (T, 3, 3) columns: palm x, y, z (world)
+        unit = np.linalg.norm(pts[:, 9] - pts[:, 0], axis=-1)
+        tgt = state_target_hand(motion.canonical, palm_model, ratios, side)
+        want = pts[:, 5] + np.einsum("tij,tj->ti", frame, tgt[:, 4] - tgt[:, 5]) * unit[:, None]
+        R = _rotation_between(pts[:, 4] - pts[:, 1], want - pts[:, 1], np.radians(max_deg))
+        b = index[f"thumb_01_{s}"]
+        Gb = g[:, b, :3, :3]
+        local[:, b] = local[:, b] @ np.einsum("tji,tjk,tkl->til", Gb, R, Gb)   # L' = L Gᵀ R G
+        angle = np.degrees(np.arccos(np.clip((np.trace(R, axis1=1, axis2=2) - 1) / 2, -1, 1)))
+        record[s] = dict(median_deg=float(np.median(angle)), p90_deg=float(np.percentile(angle, 90)),
+                         at_limit=float(np.mean(angle >= max_deg - 1e-6)))
+    return replace(motion, local_rotations=local), dict(thumb_aim_max_deg=max_deg, sides=record)
+
+
+__all__ = ["aim_thumb", "THUMB_AIM_MAX_DEG", "apply_thumb_base", "thumb_base_shapes", "with_thumb_shapes", "thumb_skin_mask", "THUMB_BASES", "PROPORTIONS", "THUMB_BASE_MAX_DM", "rebind_proportions", "forward_kinematics",
            "thumb_base_translations", "mp13_ratios"]

@@ -121,7 +121,7 @@ def cmd_camera_shift(args) -> int:
     work = Path(args.work_dir)
     cams = H.cameras()
     cam = dict(cams["v3q"])
-    rc0_px, v3_pts = [], []
+    rc0_px, v3_pts, rc0_palm, v3_mcp = [], [], [], []
     av = H._avatar("v3q")
     for e, video, rec, pose, left, right, times, state in sources(args.split_dir, args.clips):
         d0 = work / "rc0" / video.replace("/", "_").replace(":", "_")
@@ -131,33 +131,50 @@ def cmd_camera_shift(args) -> int:
             hand = _spelling(p2, l2, r2, w2, h2)[1]
             side = _oracle_side(d, hand[:, 0, :2])
             if sink == "rc0":
-                o = np.asarray(np.load(d / "oracle.npz")[side])[:, 0, :2] * [cams["today_roll"]["width"], cams["today_roll"]["height"]]
-                rc0_px.append(o)
+                oo = np.asarray(np.load(d / "oracle.npz")[side])[..., :2] * [cams["today_roll"]["width"], cams["today_roll"]["height"]]
+                rc0_px.append(oo[:, 0])
+                rc0_palm.append(np.linalg.norm(oo[:, 9] - oo[:, 0], axis=-1))
             else:
                 motion = av.motion(state)[0]
                 g = H.arm_globals("v3q", av, motion)
-                v3_pts.append(av.hand_points(g, side.capitalize())[:, 0])
-    rc0_px, v3_pts = np.concatenate(rc0_px), np.concatenate(v3_pts)
+                hp = av.hand_points(g, side.capitalize())
+                v3_pts.append(hp[:, 0])
+                v3_mcp.append(hp[:, 9])
+    rc0_px, v3_pts, v3_mcp = np.concatenate(rc0_px), np.concatenate(v3_pts), np.concatenate(v3_mcp)
     target = np.median(rc0_px, axis=0)
+    palm_target = float(np.median(np.concatenate(rc0_palm)))
     before = np.median(project_selfie(v3_pts, cam), axis=0)
     loc = np.asarray(cam["location_source"], dtype=np.float64)
-    for _ in range(20):
+
+    def palm_px(l):
+        c = dict(cam, location_source=l.tolist())
+        return float(np.median(np.linalg.norm(project_selfie(v3_mcp, c) - project_selfie(v3_pts, c), axis=-1)))
+    palm_before = palm_px(loc)
+    for _ in range(40):
+        if args.match_size:                          # move along the view axis so the palm's pixel size matches RC0's
+            depth = float(np.median(loc[2] - v3_pts[:, 2]))
+            loc[2] -= depth * (1. - palm_px(loc) / palm_target)
         now = np.median(project_selfie(v3_pts, dict(cam, location_source=loc.tolist())), axis=0)
         err = now - target
         depth = float(np.median(loc[2] - v3_pts[:, 2]))
         loc[0] += err[0] * depth / cam["focal_px"]                 # a point moves left when the camera moves right
         loc[1] -= err[1] * depth / cam["focal_px"]
-        if np.abs(err).max() < 0.05:
+        if np.abs(err).max() < 0.05 and (not args.match_size or abs(palm_px(loc) / palm_target - 1) < 1e-4):
             break
     after = np.median(project_selfie(v3_pts, dict(cam, location_source=loc.tolist())), axis=0)
     shift = loc - np.asarray(cam["location_source"])
     new = dict(cam, location_source=[float(v) for v in loc])
+    new["distance"] = float(loc[2] - cam["face_centre_source"][2])
     new["placement"] = dict(cam.get("placement", {}), v3qc_shift=dict(
-        rule="v3's camera shifted in x, y (not turned; intrinsics and distance unchanged) so that the median projected "
-             "spelling wrist over the rt-v1 calibration clips' frames equals RC0's (its rig oracle through its pinned camera)",
-        clips=args.clips, frames=int(len(v3_pts)), shift_source_units=[float(v) for v in shift[:2]],
+        rule=("v3's camera moved (not turned; intrinsics unchanged) in x, y and along the view axis so that the median "
+              "projected spelling wrist AND the median palm length (wrist to middle MCP) in pixels over the rt-v1 calibration "
+              "clips' frames equal RC0's (its rig oracle through its pinned camera)") if args.match_size else (
+             "v3's camera shifted in x, y (not turned; intrinsics and distance unchanged) so that the median projected "
+             "spelling wrist over the rt-v1 calibration clips' frames equals RC0's (its rig oracle through its pinned camera)"),
+        clips=args.clips, frames=int(len(v3_pts)), shift_source_units=[float(v) for v in shift], match_size=args.match_size,
+        palm_px_rc0=palm_target, palm_px_v3_before=palm_before, palm_px_v3_after=palm_px(loc),
         wrist_px_rc0=target.tolist(), wrist_px_v3_before=before.tolist(), wrist_px_v3_after=after.tolist()))
-    for k in ("lens_mm", "focal_px", "hfov_deg", "width", "height", "distance"):
+    for k in ("lens_mm", "focal_px", "hfov_deg", "width", "height") + (() if args.match_size else ("distance",)):
         assert new[k] == cam[k]
     Path(args.camera_out).write_text(json.dumps(dict(camera=new), indent=1) + "\n")
     print(json.dumps(new["placement"]["v3qc_shift"], indent=1))
@@ -368,6 +385,7 @@ def main(argv=None) -> int:
         c.add_argument("--letters", default="yil")
         c.add_argument("--selection", default="gate", choices=("gate", "calibration"))
         c.add_argument("--camera-out", default=str(ROOT / "reports" / "avatar_v3qc_selfie_camera.json"))
+        c.add_argument("--match-size", action="store_true", help="camera-shift: also match RC0's palm size in pixels")
         c.add_argument("--blender", default="/Applications/Blender.app/Contents/MacOS/Blender")
         c.set_defaults(func=fn)
     c = sub.add_parser("compare")
