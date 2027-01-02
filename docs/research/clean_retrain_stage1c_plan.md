@@ -15,10 +15,12 @@ recogniser v2 as the reader.
 1. **Stage 2's C1/C2 failure was an artefact of the instrument, recogniser v2, not a weakness in the clean generator's
    signing.**
    - v2 feeds its input's raw unit-vector columns, the **leg joints** included, straight into a linear layer
-     (`signtranslator/generation/sign_recognizer.py:227-229`).
-   - Legs are almost never observed in any training corpus. The share of leg cells observed
+     (`signtranslator/generation/sign_recognizer.py:228-230`).
+   - Legs are almost never observed in the clean mix's corpora. The share of leg cells observed
      (`reports/clean_retrain_s1c/leg_observation.json`, 20 clips each) is ASLLVD 3.8%, How2Sign 4.2%, ASLLRP plans 6.0%
-     and RIT 12.4%. So in v2's training data the legs were neutral nearly always.
+     and RIT 12.4%.
+   - v2 was also trained on other word corpora, so "v2 saw the legs neutral nearly always" is **inferred**, not measured
+     on v2's own training manifest.
    - Generation and the C1/C2 read decode every element as valid. So v2 receives decoded leg values it never saw, and
      its logits shift arbitrarily.
    - T-c′'s decoded legs happen to shift them much more than d2's, although d2's legs are **further** from neutral
@@ -29,7 +31,9 @@ recogniser v2 as the reader.
      - the avatar holds the legs at rest (`avatar_render/retarget.py:610,630`; `avatar_v3/retarget.py:438,455`).
 2. **Measured effect.** Let v2 read the never-observed elements as neutral (set them to neutral after decoding, as the
    exposure read's "masked" form did implicitly).
-   - T-c′'s reconstruction of the 60 C1/C2 words reads **0.617 → 0.933**; d2's reads 0.917 → 0.933.
+   - T-c′'s reconstruction of the 60 C1/C2 words reads **0.617 → 0.933**; d2's reads 0.917 → 0.933. These are the
+     per-clip oracle F7, which resets every element the clip never observes; the fixed four-joint rule's ceiling is
+     PT-L5.
    - The clean leg-1 prior's free runs read **0.433 → 0.883** (step 10k) and **0.483 → 0.850** (step 20k).
    - L11c's free runs read 0.800 → 0.917 and 0.783 → 0.883.
 3. **Correction: a v2 input rule ("leg rule"), no retrain and no GPU.**
@@ -179,7 +183,8 @@ PT-L3.
 
 | # | Pre-test | Decides |
 |---|---|---|
-| PT-L1 | `signtranslator/eval/v2_leg_rule.py`: the fixed four-joint list and a function applied to a state before v2 reads it. Wired into the exposure read (through a wrapper; `exposure_diagnostic.py` is pinned as sampling code), and into the stage-2b read's G2 and W1. Tests, including a byte-identical invariance test for the v1, copy, wrist and N inputs. RC0 untouched | code |
+| PT-L1 | `signtranslator/eval/v2_leg_rule.py`: the fixed four-joint list and a function applied to a state before v2 reads it. Wired into the exposure read (through a wrapper; `exposure_diagnostic.py` is pinned as sampling code), and into the stage-2b read's G2 and W1. Tests:
+a byte-identical invariance test for the v1, copy, wrist and N inputs, and a test that the stage-2b read applies the same wrapper to both arms (C and W). RC0 untouched | code |
 | PT-L2 | W's G2 (sentence spotting) and W1 (word top-5) levels and variance under the rule: the spent dev set of PT9/PT10 for G2, and stored W14b word samples for W1 | W's inputs |
 | PT-L3 | PT6's power simulation again with PT-L2's v2 components; P and A unchanged from PT10. Bar: P(at least GO-ADEQUATE \| C = W) ≥ 0.80 at 24 draws | size and cost |
 | PT-L4 | A retarget-identity unit test: the avatar retarget output is identical with the leg rule applied to the state or not (the renderer holds the legs at rest) | avatar |
@@ -208,7 +213,7 @@ PT-L3.
 - Results: `reports/clean_retrain_s1c/*.json`.
 - Stage 2: `reports/clean_retrain_stage2_rule.md`, its erratum, and `reports/clean_retrain_stage2_result.md`, which now
   carries an addendum pointing here.
-- Recogniser v2's input: `signtranslator/generation/sign_recognizer.py:227-229`.
+- Recogniser v2's input: `signtranslator/generation/sign_recognizer.py:228-230`.
 
 ## 7. Independent review (2027-01-02): FIX BLOCKERS → applied
 
@@ -231,3 +236,9 @@ PT-L3.
 
 **Still open:** tests for `never_columns`, `reset_columns` and `leg_columns` are added to the test file below. The
 stage-2 result addendum is in `reports/clean_retrain_stage2_result.md`.
+
+**Re-review: RESOLVED.** Four nits were applied:
+- the leg-observation claim is labelled inferred;
+- the line citations are corrected;
+- the F7 versus fixed-rule distinction is stated in the headline;
+- the both-arms wiring test is added to PT-L1.
