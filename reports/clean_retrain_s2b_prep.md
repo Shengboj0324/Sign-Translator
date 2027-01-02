@@ -22,7 +22,7 @@ The draft rule is `reports/clean_retrain_stage2b_rule.md` (kept as a draft; not 
 
 ### PT-L1 (code; hard stop): **PASS**
 
-`tests/test_clean_s2b_leg_rule.py`, 26 tests (23 before the G2 change), all pass under `-W error`, none skipped:
+`tests/test_clean_s2b_leg_rule.py`, 29 tests (23 before the G2 change), all pass under `-W error`, none skipped:
 1. **Exact rule.** On generator-layout states (every element valid, arbitrary legs, unequal lengths), v2's input differs
    from the unruled input only in the 24 leg unit columns, which equal the neutral value; `frame_valid`, every other
    channel's tensors and the caller's batch are unchanged. The wrapped recogniser equals v2 on the neutralised batch and
@@ -34,7 +34,7 @@ The draft rule is `reports/clean_retrain_stage2b_rule.md` (kept as a draft; not 
    and the exposure wrapper, `load_model("sign-recognizer-v2")` returns the leg-rule recogniser; another recogniser run
    is not wrapped; the loader is restored on exit. A source test confirms that every v2 site (`run_words`,
    `timed_vocab_read.read_subsets`, `exposure_diagnostic.main`) looks the loader up at call time.
-4. **Mutants:** 26 of 26 killed (20 before the G2 change) (`reports/clean_retrain_s2b_mutants.json`), after an identity check that the unmutated
+4. **Mutants:** 29 of 29 killed (20 before the G2 change) (`reports/clean_retrain_s2b_mutants.json`), after an identity check that the unmutated
    copies pass. They cover the bar's list (wrong or missing element, non-body channel, in-place mutation, a phase or an
    arm without the rule, a non-v2 recogniser wrapped, `frame_valid` changed) and the pins, seeds, draws, sidecar and
    provenance.
@@ -139,10 +139,13 @@ the stopped clean leg 1 (step 20000) against W14b, leg rule on, the read's sampl
   80% bound, joint at K = 24 is 0.619 (M1) and **0.812 (M2)**; M1 first reaches 0.80 at K = 40 (0.810). M2 is valid
   (next recall 0.11 / 0.10 against own 0.60 / 0.52; caption correlation with M1 0.81 / 0.85; same direction).
 - **Decision by the pre-stated rule: G2 = own − next, K = 24.** The draft rule is updated (section 8, with PT-L3's
-  failure kept as 8a). K = 32 would give 0.894 for about $20 more; the rule does not require it.
+  failure kept as 8a). K = 24 passes narrowly (0.800 with W2 at 0.9855, 0.808–0.809 at other simulation seeds); K = 32
+  gives 0.894 for about $20–23 more with parallel draws. Recommended to the coordinator before declaration.
 - The stopped clean leg 1 spots its words better than W14b under the rule (own recall +0.08).
 - **Cost model:** one-sample generation on the pods ran 600–1,230 samples per hour per process, 2–4× slower than stage
-  2's model; the planned budget is raised to $130 (upper), with parallel draws per pod as the main saving.
+  2's model; the planned budget is raised to $130 (upper): $78–100 at K = 24 with parallel processes per pod, up to
+  $188 if run serially.
+- **Review of the G2 change:** GO after fixes, no blockers; fixes applied (rule section 12).
 
 ## 5. Independent review
 
