@@ -1,0 +1,82 @@
+{
+ "bar_file": "reports/clean_retrain_s2_prep_bars.md",
+ "d2_accepted_gains": {
+  "gains": {
+   "body": 1.1664,
+   "left_hand": 1.2782,
+   "right_hand": 1.2674
+  },
+  "key": "training-runs/tokens-rvq-d0b-r3d-d2/decoder-gains-step-00005000.json",
+  "sha256": "1437b965490ba5dd41b61e3411fb807615cc2431c9a775c8d88d51899c895f45"
+ },
+ "d2_control_refit": {
+  "clips": 300,
+  "gains": {
+   "body": 1.1664,
+   "left_hand": 1.2782,
+   "right_hand": 1.2674
+  },
+  "manifest": [
+   "acquisition/2026-10-17-v1/youtube-asl-v1/round3c-mixed-v1/manifest.json",
+   "004bf6596a2330ee5f840bfeef0d233174f63d0602f72465b6c28a21078d00fd"
+  ],
+  "variation_ratios": {
+   "body": 0.8573,
+   "left_hand": 0.7824,
+   "right_hand": 0.789
+  }
+ },
+ "decision": {
+  "bar": 1.05,
+  "passes": true,
+  "ratio": 1.0013
+ },
+ "kind": "clean-s2-pt3",
+ "measure": {
+  "clips": 300,
+  "pooled_wrist_speed": {
+   "d2_gained": 0.9874,
+   "d2_nogains": 0.86,
+   "real": 0.8991,
+   "tc_nogains": 0.8769,
+   "tc_refit": 0.9887
+  },
+  "ratios": {
+   "d2_gained": 1.0982,
+   "d2_nogains": 0.9565,
+   "real": 1.0,
+   "tc_nogains": 0.9753,
+   "tc_refit": 1.0997
+  },
+  "signs_sha256": "94b3dc749acbef882f74fc1b44e179cada722f374b39cef05e1210180999bb2c"
+ },
+ "seconds": 181,
+ "tc_refit": {
+  "clips": 300,
+  "fit_signs_sha256": "349045f274607a392b06da2eac02859c8e60cb237525fd37cb7e9c75128c5e40",
+  "gains": {
+   "body": 1.1431,
+   "left_hand": 1.1536,
+   "right_hand": 1.127
+  },
+  "manifest": [
+   "acquisition/2026-10-17-v1/derived/clean-retrain-s1/clean-tok-core-v1/manifest.json",
+   "22a79baacd04eb5a5805c75990c2a23f66982c0c54be9275b8396500261f79bd"
+  ],
+  "variation_ratios": {
+   "body": 0.8748,
+   "left_hand": 0.8669,
+   "right_hand": 0.8873
+  }
+ },
+ "tokenizers": {
+  "d2": [
+   "training-runs/tokens-rvq-d0b-r3d-d2/checkpoints/step-00005000.pt",
+   "021ee00a777261f915c2738efb671115c71eaf790f953ffc791931761dda08de"
+  ],
+  "tc": [
+   "training-runs/tokens-rvq-clean-s1b-d2c/checkpoints/step-00002000.pt",
+   "1e0b9e6b243ebacd49d52ebf882270606a27a1094341246613b368097a326f94"
+  ]
+ }
+}

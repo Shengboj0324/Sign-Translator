@@ -1,0 +1,25 @@
+{
+ "bar": {
+  "passes": true
+ },
+ "clean": {
+  "empty_density": 1.1818,
+  "official_density_mean": 1.1989,
+  "official_empty": 408,
+  "official_nonempty": 17881,
+  "sentences": 18289
+ },
+ "clean_mix": [
+  "acquisition/2026-10-17-v1/derived/clean-retrain-s2/clean-prior-core-v1/manifest.json",
+  "6548426986dfaf644a6d9c2fb138230a9cb03e9757526af77aaa62d90b294584"
+ ],
+ "control": {
+  "empty_density": 1.2824,
+  "official_density_mean": 1.3043,
+  "official_empty": 325,
+  "official_nonempty": 17964,
+  "reproduces": true,
+  "sentences": 18289
+ },
+ "kind": "clean-s2-refit-density"
+}
