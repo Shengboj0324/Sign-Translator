@@ -16,7 +16,7 @@ The draft rule is `reports/clean_retrain_stage2b_rule.md` (kept as a draft; not 
 | The read | `scripts/clean_prior_s2b_read.py` | stage 2's read, not edited, configured with stage 2b's values (prefix, rule, C run names, draws 341–364 / 365–380, code files); every phase inside the context; outputs record `leg_rule`; pins require it on every words and sentences output; C's pins add seed 1 on both legs |
 | Pod scripts | `runpod/fleet/clean_prior_s2b.sh`, `_chain.sh`, `_read.sh`, `_smoke.sh` | stage 2's with `--seed 1`, the stage-2b names and checks; the read refuses a full run without `S2B_DECLARED`; the smoke fails unless its verdict records the leg rule and every pin passes. Stage 2's scripts are byte-identical to main |
 | Thresholds | `reports/clean_retrain_s2b_c1c2_words.json` (`6dbfb019…`) | the 60 words of stage 2, C1 0.7333 (44 words), C2 0.7067 (43 words), from PT-L5's reads |
-| Draw check | `reports/clean_retrain_s2b_draw_check.json` | 341–380 unused in 1,107,988 R2 keys (highest draw below 900: 232) and in the repository outside stage 2b's own files |
+| Draw check | `reports/clean_retrain_s2b_draw_check.json` | 341–380 unused in 1,107,992 R2 keys (highest draw below 900: 232) and in the repository outside stage 2b's own files |
 
 ## 2. Pre-tests
 
