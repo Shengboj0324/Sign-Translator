@@ -85,3 +85,34 @@ neutral, and the same on free runs.
 - **The inference-time fix counts as sufficient to plan around** if F4 closes at least 75% on W60 and at least 60% on
   R300, measured against R300's own d2 F0.
 - **Otherwise neither cause is confirmed,** and the plan says so.
+
+---
+
+## Addendum 2 (written 2027-01-02 08:30 UTC, after addendum 1's top-5 rows printed, before anything below is computed)
+
+**Addendum 1 as printed:**
+- **W60, T-c′:** F0 0.6167, F4 0.6167, F5 0.6000, F6 0.6167.
+- **W60, d2:** F0 0.9167, F4 0.9167, F5 0.8833, F6 0.9167.
+- **R300, T-c′:** F0 0.3633, F4 0.3633, F5 0.3800.
+- **R300, d2:** F0 0.5700, F4 0.5700, F5 0.6000.
+- The never-observed channels decode about equally far from neutral for the two tokenizers.
+- **Hypothesis 2 is not confirmed.**
+
+**What is left.** The exposure read's `recon_masked` (0.9333 for both tokenizers) differs from F0 in one way only: it
+marks every cell the real clip does not observe as **invalid** (zero payload), while F0 marks every trained channel
+valid. Round 1 and addendum 1 changed the **content** of those cells and moved nothing. This addendum changes their
+**validity** flags, channel group by channel group, to find where the 0.62-to-0.93 difference sits.
+
+**Forms** (all from F0's decoded state; `exposure_diagnostic.masked_like`'s rule applied to the named channels only):
+
+| Form | Channels that take the real clip's validity |
+|---|---|
+| V_all | all channels (the control: it must reproduce W60 0.9333 for both tokenizers, within one word) |
+| V_hands | left and right hand |
+| V_never | the channels the clip never observes (root translation, head translation, gaze), marked invalid |
+| V_body | body, head rotation, face and blink |
+
+**Report only:** the attribution, on W60 and R300.
+- A component "carries the gap" if its form alone closes at least 75% of W60's T-c′ gap, measured between this run's
+  F0 and V_all.
+- If none does alone, the report gives the numbers and says so.
