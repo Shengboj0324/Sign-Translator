@@ -1,0 +1,565 @@
+{
+ "source": "/private/tmp/claude-501/s/211360666117/scratchpad/v7/dev.json",
+ "source_sha256": "cf9ebd887f1be13cdc5ead9c136f50d5c8498afe34f7b2f5684f466870f4884a",
+ "source_r2": "renders/rc0-forearm-v7-dev-2027-01-01/dev_result_full.json",
+ "dev_crops": 508,
+ "dev_clips": 39,
+ "scenarios": [
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 10,
+   "shift": 0.0,
+   "cer_shift": 0.0,
+   "letter": null,
+   "letter_shift": 0.0,
+   "dev_persons": 16,
+   "adoption_probability": 1.0,
+   "pass_rates": {
+    "N1": 1.0,
+    "N2": 1.0,
+    "V2": 1.0
+   },
+   "n2_harm_rates": {}
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 10,
+   "shift": -0.01,
+   "cer_shift": 0.0,
+   "letter": null,
+   "letter_shift": 0.0,
+   "dev_persons": 16,
+   "adoption_probability": 0.948,
+   "pass_rates": {
+    "N1": 0.948,
+    "N2": 1.0,
+    "V2": 1.0
+   },
+   "n2_harm_rates": {}
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 10,
+   "shift": -0.02,
+   "cer_shift": 0.0,
+   "letter": null,
+   "letter_shift": 0.0,
+   "dev_persons": 16,
+   "adoption_probability": 0.132,
+   "pass_rates": {
+    "N1": 0.132,
+    "N2": 0.998,
+    "V2": 1.0
+   },
+   "n2_harm_rates": {
+    "K": 0.001,
+    "Y": 0.001
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 10,
+   "shift": -0.03,
+   "cer_shift": 0.0,
+   "letter": null,
+   "letter_shift": 0.0,
+   "dev_persons": 16,
+   "adoption_probability": 0.0,
+   "pass_rates": {
+    "N1": 0.0,
+    "N2": 0.996,
+    "V2": 1.0
+   },
+   "n2_harm_rates": {
+    "K": 0.001,
+    "Y": 0.001,
+    "Z": 0.002
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 10,
+   "shift": -0.04,
+   "cer_shift": 0.0,
+   "letter": null,
+   "letter_shift": 0.0,
+   "dev_persons": 16,
+   "adoption_probability": 0.0,
+   "pass_rates": {
+    "N1": 0.0,
+    "N2": 0.992,
+    "V2": 1.0
+   },
+   "n2_harm_rates": {
+    "B": 0.001,
+    "F": 0.001,
+    "K": 0.001,
+    "Y": 0.002,
+    "Z": 0.003
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 12,
+   "shift": 0.0,
+   "cer_shift": 0.0,
+   "letter": null,
+   "letter_shift": 0.0,
+   "dev_persons": 16,
+   "adoption_probability": 1.0,
+   "pass_rates": {
+    "N1": 1.0,
+    "N2": 1.0,
+    "V2": 1.0
+   },
+   "n2_harm_rates": {}
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 12,
+   "shift": -0.01,
+   "cer_shift": 0.0,
+   "letter": null,
+   "letter_shift": 0.0,
+   "dev_persons": 16,
+   "adoption_probability": 0.977,
+   "pass_rates": {
+    "N1": 0.978,
+    "N2": 0.999,
+    "V2": 1.0
+   },
+   "n2_harm_rates": {
+    "K": 0.001
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 12,
+   "shift": -0.02,
+   "cer_shift": 0.0,
+   "letter": null,
+   "letter_shift": 0.0,
+   "dev_persons": 16,
+   "adoption_probability": 0.119,
+   "pass_rates": {
+    "N1": 0.12,
+    "N2": 0.995,
+    "V2": 1.0
+   },
+   "n2_harm_rates": {
+    "D": 0.001,
+    "K": 0.002,
+    "Y": 0.001,
+    "Z": 0.001
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 12,
+   "shift": -0.03,
+   "cer_shift": 0.0,
+   "letter": null,
+   "letter_shift": 0.0,
+   "dev_persons": 16,
+   "adoption_probability": 0.001,
+   "pass_rates": {
+    "N1": 0.001,
+    "N2": 0.994,
+    "V2": 1.0
+   },
+   "n2_harm_rates": {
+    "B": 0.001,
+    "K": 0.001,
+    "Y": 0.002,
+    "Z": 0.002
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 12,
+   "shift": -0.04,
+   "cer_shift": 0.0,
+   "letter": null,
+   "letter_shift": 0.0,
+   "dev_persons": 16,
+   "adoption_probability": 0.0,
+   "pass_rates": {
+    "N1": 0.0,
+    "N2": 0.993,
+    "V2": 1.0
+   },
+   "n2_harm_rates": {
+    "B": 0.001,
+    "D": 0.002,
+    "K": 0.001,
+    "Y": 0.002,
+    "Z": 0.001
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 12,
+   "clips_per_person": 10,
+   "shift": 0.0,
+   "cer_shift": 0.0,
+   "letter": null,
+   "letter_shift": 0.0,
+   "dev_persons": 16,
+   "adoption_probability": 1.0,
+   "pass_rates": {
+    "N1": 1.0,
+    "N2": 1.0,
+    "V2": 1.0
+   },
+   "n2_harm_rates": {}
+  },
+  {
+   "sims": 1000,
+   "persons": 12,
+   "clips_per_person": 10,
+   "shift": -0.01,
+   "cer_shift": 0.0,
+   "letter": null,
+   "letter_shift": 0.0,
+   "dev_persons": 16,
+   "adoption_probability": 0.919,
+   "pass_rates": {
+    "N1": 0.92,
+    "N2": 0.999,
+    "V2": 1.0
+   },
+   "n2_harm_rates": {
+    "Z": 0.001
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 12,
+   "clips_per_person": 10,
+   "shift": -0.02,
+   "cer_shift": 0.0,
+   "letter": null,
+   "letter_shift": 0.0,
+   "dev_persons": 16,
+   "adoption_probability": 0.101,
+   "pass_rates": {
+    "N1": 0.101,
+    "N2": 0.999,
+    "V2": 1.0
+   },
+   "n2_harm_rates": {
+    "Y": 0.001
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 12,
+   "clips_per_person": 10,
+   "shift": -0.03,
+   "cer_shift": 0.0,
+   "letter": null,
+   "letter_shift": 0.0,
+   "dev_persons": 16,
+   "adoption_probability": 0.0,
+   "pass_rates": {
+    "N1": 0.0,
+    "N2": 0.997,
+    "V2": 1.0
+   },
+   "n2_harm_rates": {
+    "U": 0.001,
+    "Y": 0.002
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 12,
+   "clips_per_person": 10,
+   "shift": -0.04,
+   "cer_shift": 0.0,
+   "letter": null,
+   "letter_shift": 0.0,
+   "dev_persons": 16,
+   "adoption_probability": 0.0,
+   "pass_rates": {
+    "N1": 0.0,
+    "N2": 0.996,
+    "V2": 1.0
+   },
+   "n2_harm_rates": {
+    "K": 0.001,
+    "Y": 0.003
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 20,
+   "shift": 0.0,
+   "cer_shift": 0.0,
+   "letter": null,
+   "letter_shift": 0.0,
+   "dev_persons": 16,
+   "adoption_probability": 1.0,
+   "pass_rates": {
+    "N1": 1.0,
+    "N2": 1.0,
+    "V2": 1.0
+   },
+   "n2_harm_rates": {}
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 20,
+   "shift": -0.01,
+   "cer_shift": 0.0,
+   "letter": null,
+   "letter_shift": 0.0,
+   "dev_persons": 16,
+   "adoption_probability": 0.997,
+   "pass_rates": {
+    "N1": 0.999,
+    "N2": 0.998,
+    "V2": 1.0
+   },
+   "n2_harm_rates": {
+    "G": 0.001,
+    "Z": 0.001
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 20,
+   "shift": -0.02,
+   "cer_shift": 0.0,
+   "letter": null,
+   "letter_shift": 0.0,
+   "dev_persons": 16,
+   "adoption_probability": 0.136,
+   "pass_rates": {
+    "N1": 0.137,
+    "N2": 0.994,
+    "V2": 1.0
+   },
+   "n2_harm_rates": {
+    "G": 0.002,
+    "Y": 0.002,
+    "Z": 0.002
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 20,
+   "shift": -0.03,
+   "cer_shift": 0.0,
+   "letter": null,
+   "letter_shift": 0.0,
+   "dev_persons": 16,
+   "adoption_probability": 0.0,
+   "pass_rates": {
+    "N1": 0.0,
+    "N2": 0.994,
+    "V2": 1.0
+   },
+   "n2_harm_rates": {
+    "G": 0.001,
+    "Y": 0.003,
+    "Z": 0.002
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 20,
+   "shift": -0.04,
+   "cer_shift": 0.0,
+   "letter": null,
+   "letter_shift": 0.0,
+   "dev_persons": 16,
+   "adoption_probability": 0.0,
+   "pass_rates": {
+    "N1": 0.0,
+    "N2": 0.992,
+    "V2": 1.0
+   },
+   "n2_harm_rates": {
+    "F": 0.001,
+    "G": 0.002,
+    "Y": 0.004,
+    "Z": 0.002
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 5,
+   "shift": 0.0,
+   "cer_shift": 0.0,
+   "letter": null,
+   "letter_shift": 0.0,
+   "dev_persons": 16,
+   "adoption_probability": 1.0,
+   "pass_rates": {
+    "N1": 1.0,
+    "N2": 1.0,
+    "V2": 1.0
+   },
+   "n2_harm_rates": {}
+  },
+  {
+   "sims": 1000,
+   "persons": 12,
+   "clips_per_person": 5,
+   "shift": 0.0,
+   "cer_shift": 0.0,
+   "letter": null,
+   "letter_shift": 0.0,
+   "dev_persons": 16,
+   "adoption_probability": 1.0,
+   "pass_rates": {
+    "N1": 1.0,
+    "N2": 1.0,
+    "V2": 1.0
+   },
+   "n2_harm_rates": {}
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 10,
+   "shift": 0.0,
+   "cer_shift": 0.01,
+   "letter": null,
+   "letter_shift": 0.0,
+   "dev_persons": 16,
+   "adoption_probability": 1.0,
+   "pass_rates": {
+    "N1": 1.0,
+    "N2": 1.0,
+    "V2": 1.0
+   },
+   "n2_harm_rates": {}
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 10,
+   "shift": 0.0,
+   "cer_shift": 0.02,
+   "letter": null,
+   "letter_shift": 0.0,
+   "dev_persons": 16,
+   "adoption_probability": 0.036,
+   "pass_rates": {
+    "N1": 1.0,
+    "N2": 1.0,
+    "V2": 0.036
+   },
+   "n2_harm_rates": {}
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 10,
+   "shift": 0.0,
+   "cer_shift": 0.03,
+   "letter": null,
+   "letter_shift": 0.0,
+   "dev_persons": 16,
+   "adoption_probability": 0.0,
+   "pass_rates": {
+    "N1": 1.0,
+    "N2": 1.0,
+    "V2": 0.0
+   },
+   "n2_harm_rates": {}
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 10,
+   "shift": 0.0,
+   "cer_shift": 0.04,
+   "letter": null,
+   "letter_shift": 0.0,
+   "dev_persons": 16,
+   "adoption_probability": 0.0,
+   "pass_rates": {
+    "N1": 1.0,
+    "N2": 1.0,
+    "V2": 0.0
+   },
+   "n2_harm_rates": {}
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 10,
+   "shift": 0.0,
+   "cer_shift": 0.0,
+   "letter": "e",
+   "letter_shift": -0.15,
+   "dev_persons": 16,
+   "adoption_probability": 0.143,
+   "pass_rates": {
+    "N1": 0.143,
+    "N2": 0.901,
+    "V2": 1.0
+   },
+   "n2_harm_rates": {
+    "E": 0.099
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 10,
+   "shift": 0.0,
+   "cer_shift": 0.0,
+   "letter": "e",
+   "letter_shift": -0.3,
+   "dev_persons": 16,
+   "adoption_probability": 0.001,
+   "pass_rates": {
+    "N1": 0.001,
+    "N2": 0.423,
+    "V2": 1.0
+   },
+   "n2_harm_rates": {
+    "E": 0.577
+   }
+  },
+  {
+   "sims": 1000,
+   "persons": 14,
+   "clips_per_person": 10,
+   "shift": 0.0,
+   "cer_shift": 0.0,
+   "letter": "e",
+   "letter_shift": -0.5,
+   "dev_persons": 16,
+   "adoption_probability": 0.0,
+   "pass_rates": {
+    "N1": 0.0,
+    "N2": 0.172,
+    "V2": 1.0
+   },
+   "n2_harm_rates": {
+    "E": 0.828
+   }
+  }
+ ]
+}

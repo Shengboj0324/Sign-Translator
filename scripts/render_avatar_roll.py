@@ -59,6 +59,14 @@ def roll_correction():
         collision.apply_correction = original
 
 
+def options_with_roll(options: dict) -> dict:
+    """``options`` (``render_avatar.render_options_for``'s) plus ``forearm_roll`` (version, range, share): the options this
+    wrapper's renders hash, so ``rc_translate`` can compute candidate v7's settings hash without installing the wrapper."""
+    _paths()
+    from signtranslator.avatar_roll.forearm_roll import ROLL_RANGE_DEG, SHARE, VERSION
+    return dict(options, forearm_roll=dict(version=VERSION, range_deg=list(ROLL_RANGE_DEG), share=SHARE))
+
+
 def _paths() -> None:
     sys.path[:0] = [p for p in (str(ROOT), str(ROOT / "scripts")) if p not in sys.path]
 
@@ -68,13 +76,12 @@ def install() -> None:
     _paths()
     import render_avatar as ra
     from signtranslator.avatar_render import collision
-    from signtranslator.avatar_roll.forearm_roll import ROLL_RANGE_DEG, SHARE, VERSION
     if getattr(collision.apply_correction, "forearm_roll", False):
         return
     options_for = ra.render_options_for
 
     def render_options_for(**kwargs):
-        return dict(options_for(**kwargs), forearm_roll=dict(version=VERSION, range_deg=list(ROLL_RANGE_DEG), share=SHARE))
+        return options_with_roll(options_for(**kwargs))
 
     collision.apply_correction = with_roll(collision.apply_correction)
     ra.render_options_for = render_options_for

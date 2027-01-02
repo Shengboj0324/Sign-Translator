@@ -45,15 +45,17 @@ def test_adopted_reads_agree_with_rc0_pins():
         "Lexical-miss read (lever L)": (rc.LC_FIRST_RULE_SHA256, rc.LC_FIRST_VERDICT_SHA256, rc.LC_FIRST_VERDICT_KEY),
         "Wrist freeze read, stage B (RC0 candidate v6)": (rc.WF_RULE_SHA256, rc.WF_VERDICT_SHA256, rc.WF_VERDICT_KEY),
         "Stacked read (F + V on official)": (rc.STACKED_RULE_SHA256, rc.STACKED_VERDICT_SHA256, rc.STACKED_VERDICT_KEY),
+        "RC0 forearm roll no-harm read (RC0 candidate v7)": (rc.V7_RULE_SHA256, rc.V7_VERDICT_SHA256, rc.V7_VERDICT_KEY),
     }
     for name, (rule, verdict, key) in pins.items():
         row = ROWS[name]
         assert (row["rule_sha256"], row["verdict_sha256"], row["verdict_key"]) == (rule, verdict, key), name
     adopted = {n for n, r in ROWS.items() if r["outcome"] == "adopted"}
-    # RC0 v6's chain: W2(b)'s finger filter, then the five reads its switch cites
+    # RC0 v7's chain: W2(b)'s finger filter, then the six reads its switch cites
     assert adopted == {"W2(b) finger filter read", "Timed vocabulary read (RC0 candidate v2)",
                        "Timing floor and cap read (RC0 candidate v3)", "Meaning pack read (RC0 candidate v4)",
-                       "Lexical-miss confirmation read (RC0 candidate v5)", "Wrist freeze read, stage B (RC0 candidate v6)"}
+                       "Lexical-miss confirmation read (RC0 candidate v5)", "Wrist freeze read, stage B (RC0 candidate v6)",
+                       "RC0 forearm roll no-harm read (RC0 candidate v7)"}
     assert ROWS["Stacked read (F + V on official)"]["outcome"] == "failed"
     assert ROWS["Lexical-miss read (lever L)"]["outcome"] == "failed"
 

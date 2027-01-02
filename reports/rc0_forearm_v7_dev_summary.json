@@ -1,0 +1,205 @@
+{
+ "development": true,
+ "clips": 40,
+ "persons": 16,
+ "checks": {
+  "motion_ok": true,
+  "aa_ok": true,
+  "failed_or_contended": [],
+  "clips_changed": 24,
+  "frames_changed": 565,
+  "frames": 6364,
+  "pairs_ok": true
+ },
+ "aa": {
+  "today:aslfs2023:1799654035": {
+   "ok": true,
+   "png_identical": true,
+   "bundle_identical": true,
+   "png_frames_differing": 0,
+   "frames": 223,
+   "video_identical": true,
+   "extraction_identical": true
+  },
+  "today_roll:aslfs2023:1799654035": {
+   "ok": true,
+   "png_identical": true,
+   "bundle_identical": true,
+   "png_frames_differing": 0,
+   "frames": 223,
+   "video_identical": true,
+   "extraction_identical": true
+  },
+  "today:aslfs2023:1212361385": {
+   "ok": true,
+   "png_identical": true,
+   "bundle_identical": true,
+   "png_frames_differing": 0,
+   "frames": 207,
+   "video_identical": true,
+   "extraction_identical": true
+  },
+  "today_roll:aslfs2023:1212361385": {
+   "ok": true,
+   "png_identical": true,
+   "bundle_identical": true,
+   "png_frames_differing": 0,
+   "frames": 207,
+   "video_identical": true,
+   "extraction_identical": true
+  },
+  "today:aslfs2023:1814675836": {
+   "ok": true,
+   "png_identical": true,
+   "bundle_identical": true,
+   "png_frames_differing": 0,
+   "frames": 169,
+   "video_identical": true,
+   "extraction_identical": true
+  },
+  "today_roll:aslfs2023:1814675836": {
+   "ok": true,
+   "png_identical": true,
+   "bundle_identical": true,
+   "png_frames_differing": 0,
+   "frames": 169,
+   "video_identical": true,
+   "extraction_identical": true
+  },
+  "today:aslfs2023:164297618": {
+   "ok": true,
+   "png_identical": true,
+   "bundle_identical": true,
+   "png_frames_differing": 0,
+   "frames": 223,
+   "video_identical": true,
+   "extraction_identical": true
+  },
+  "today_roll:aslfs2023:164297618": {
+   "ok": true,
+   "png_identical": true,
+   "bundle_identical": true,
+   "png_frames_differing": 0,
+   "frames": 223,
+   "video_identical": true,
+   "extraction_identical": true
+  },
+  "today:aslfs2023:136925917": {
+   "ok": true,
+   "png_identical": true,
+   "bundle_identical": true,
+   "png_frames_differing": 0,
+   "frames": 208,
+   "video_identical": true,
+   "extraction_identical": true
+  },
+  "today_roll:aslfs2023:136925917": {
+   "ok": true,
+   "png_identical": true,
+   "bundle_identical": true,
+   "png_frames_differing": 0,
+   "frames": 208,
+   "video_identical": true,
+   "extraction_identical": true
+  }
+ },
+ "skipped": {
+  "no_hand": 1,
+  "source_window_presence": 82,
+  "misread": 1
+ },
+ "accuracy": {
+  "source": {
+   "mean": 0.9507874015748031,
+   "lo": 0.9161835726272609,
+   "hi": 0.9707735042735042
+  },
+  "today": {
+   "mean": 0.8169291338582677,
+   "lo": 0.7764146685203878,
+   "hi": 0.8438008851052329
+  },
+  "today_roll": {
+   "mean": 0.8208661417322834,
+   "lo": 0.7786874573087431,
+   "hi": 0.8490923468259235
+  }
+ },
+ "roll_minus_today": {
+  "mean": 0.003937007874015748,
+  "lo": 0.0,
+  "hi": 0.010639720104676292
+ },
+ "reads_differing": {
+  "v3": 2,
+  "v2_crops": 46,
+  "crops": 508
+ },
+ "v2_crop_accuracy": {
+  "source": 0.03740157480314961,
+  "today": 0.027559055118110236,
+  "today_roll": 0.027559055118110236
+ },
+ "differing_crops": [
+  {
+   "person": "fsboard:bb26",
+   "clip": "aslfs2023:1848184172",
+   "letter": "e",
+   "today": "et",
+   "today_roll": "e"
+  },
+  {
+   "person": "fsboard:9ff4",
+   "clip": "aslfs2023:2101310218",
+   "letter": "m",
+   "today": "n",
+   "today_roll": "m"
+  }
+ ],
+ "decision_dev": {
+  "persons": 16,
+  "crops": 508,
+  "N1": {
+   "n": 16,
+   "mean": 0.0030034324942791735,
+   "lower": -0.0013923449372162293,
+   "upper": 0.007399209925774576,
+   "se": 0.0020623417714262402,
+   "accuracy_today": 0.8169291338582677,
+   "accuracy_today_roll": 0.8208661417322834,
+   "margin": -0.02,
+   "passed": true
+  },
+  "N2": {
+   "harm": [],
+   "passed": true,
+   "family": 9
+  },
+  "V2": {
+   "n": 16,
+   "mean": -0.00103021978021978,
+   "lower": -0.0032260812625959224,
+   "upper": 0.0011656417021563624,
+   "se": 0.00103021978021978,
+   "bound": 0.02,
+   "clips": 39,
+   "cer_today": 0.04725568813160644,
+   "cer_today_roll": 0.04641037959399021,
+   "passed": true
+  },
+  "adopt": true
+ },
+ "r2": "renders/rc0-forearm-v7-dev-2027-01-01/ (INDEX.json; dev_result_full.json per crop)",
+ "determinism": {
+  "blender_same_bundle": {
+   "back_to_back_one_lock_hold": "78 of 78 frames pixel-identical in 3 renders",
+   "separate_lock_holds_with_other_agents_between": "78 of 78 frames pixel-identical in 3 renders"
+  },
+  "encoder_default_threads": "the same 78 frames encoded 3 times (stream_render constant-rate libx264): 3 different files; 73 of 78 decoded frames differ between two encodes (up to 26-45 levels)",
+  "encoder_one_thread": "3 encodes byte-identical; mean absolute error vs the rendered frames 0.706 (default threads 0.707)",
+  "png_files": "Blender writes a Date tEXt chunk: PNG file bytes always differ; the checks hash decoded pixels",
+  "harness_before_fix": "two renders of the same motion through Avatar.render (default encoder): 73 of 78 video frames differ, extraction differs",
+  "dev_quiet_read": "A/A 10 of 10 renders identical (pixels, bundle, video, extraction); 5,799 unchanged frames pixel-identical across arms, 565 changed frames differ; 16 unchanged clips: identical video and extraction in both arms; 2 of 508 crops read differently (both v7 right, v6 wrong); earlier noisy runs: 8-9 of 508"
+ },
+ "note": "DEVELOPMENT ONLY: rt-v2 gate clips 1-40, 16 competition persons read by earlier hand work; quiet rendering; not an adoption read."
+}

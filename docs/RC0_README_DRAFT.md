@@ -208,7 +208,7 @@ python scripts/rc_translate.py verify --count 260                        # rebui
 
 ### Configuration
 
-The default is RC0, `configs/rc0/candidate_v6.json` (`--config rc0`, also `--config rc0-candidate-v6`): the official
+The default is RC0. Since 2027-01-02 its avatar renders with the forearm-roll fix (candidate v7, `configs/rc0/candidate_v7.json`, adopted by a declared no-harm read); its motion is candidate v6, `configs/rc0/candidate_v6.json` (`--config rc0`, also `--config rc0-candidate-v6`): the official
 form, every pin unchanged, plus the finger filter, the timed vocabulary fixes, the timing floor and cap, the modality
 mapping with its CANNOT fallback, lever L for vocabulary misses (irregular inflections and a curated concept map), the
 left-margin freeze FL0.1 and the meaning guard. It switches on only with the five verdicts pinned in the code, the timed
