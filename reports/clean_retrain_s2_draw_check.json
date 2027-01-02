@@ -1,13 +1,7 @@
 {
  "kind": "clean-s2-draw-range-check",
- "date": "2027-01-02",
- "scanned_prefixes": [
-  "acquisition/2026-10-17-v1/youtube-asl-v1/round20/",
-  "acquisition/2026-10-17-v1/derived/",
-  "training-runs/"
- ],
- "rule": "every key matching draw[-_]?<n>",
- "keys_scanned": 1107854,
+ "when": "2027-01-02 05:38 UTC",
+ "keys_scanned": 1107863,
  "draws_found": [
   0,
   1,
@@ -74,13 +68,12 @@
   229,
   230,
   231,
-  232
+  232,
+  999
  ],
- "checked_ranges": [
-  "301-332 (stage 2: S 301-316, W read 317-332)",
-  "900-914 (PT2 900, PT10 911-914)"
- ],
+ "checked": "301-340 (S 301-324, W read 325-340)",
  "hits": [],
- "repository_grep": "no draw in 301-332 named in scripts/*.py or runpod/fleet/*.sh",
- "unused": true
+ "unused": true,
+ "repository_grep": "no draw in 301-340 named in scripts/*.py or runpod/fleet/*.sh outside the stage-2 read",
+ "previous": "2027-01-02 ~03:00 UTC scan of 301-332 and 900-914 (1,107,854 keys, highest 232)"
 }

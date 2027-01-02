@@ -26,7 +26,8 @@ def passing() -> dict:
     wa = {f"{a}/{rate}/{side}": dict(level=1., ci95=[1., 1.1], span=list(R.SPAN[rate][side]), inside=True)
           for a in R.ARMS for rate in ("raw", "3hz") for side in ("pooled", "left", "right")}
     b = lambda lo, t=None: dict(mean=lo + .01, two_way_lower=lo, t_lower=lo if t is None else t)   # noqa: E731
-    return dict(canaries_pass=True, pins_pass=True, draws=len(R.S_DRAWS), missing=dict(overall=0., worst_draw=0.),
+    return dict(canaries_pass=True, pins_pass=True, draws=len(R.S_DRAWS), missing=dict(overall=0., worst_draw=0.), frames_differ=0,
+                words_complete=True,
                 P=b(-.01), A=b(.05), G1=dict(lower_adjusted=-.2), G2=b(0.), G3_own=b(.1), G3_paired=b(-.01), WA=wa,
                 W1=dict(lo=-.01), W2=dict(hi=.02), N=dict(face_rms=dict(lo=.9, hi=1.1), blink_rate=dict(lo=.9, hi=1.1)))
 
@@ -113,9 +114,11 @@ def test_sentence_conditions_pair_per_caption_and_drop_empty_captions():
     assert c["captions"] == 39 and c["empty"] == 1
     assert c["P"]["mean"] == pytest.approx(-.1, abs=1e-9)            # paired: the shared noise cancels exactly
     assert c["P"]["two_way_lower"] == pytest.approx(-.1, abs=1e-9)
-    assert c["WA"]["C/raw/pooled"]["inside"] and c["missing"] == dict(overall=0., worst_draw=0.)
+    assert c["WA"]["C/raw/pooled"]["inside"] and (c["missing"]["overall"], c["missing"]["worst_draw"]) == (0., 0.)
     shards[0]["rows"][5]["C"]["own"] = None
-    assert R.sentence_conditions(shards)["missing"]["worst_draw"] == pytest.approx(1 / 78)
+    c2 = R.sentence_conditions(shards)
+    assert c2["missing"]["worst_draw"] == pytest.approx(1 / 39)             # C alone: 1 of 39 in that draw ("either arm")
+    assert c2["missing"]["per_arm"]["W"]["overall"] == 0.
 
 
 def test_a_wrist_outside_the_span_fails_wa_for_that_arm():
@@ -250,3 +253,61 @@ def test_exposure_wrapper_supplies_the_refit_gains_without_editing_exposure_diag
         W.main(["--checkpoint-key", "c"])
     with pytest.raises(SystemExit):
         W.parse_gains("face=2")
+
+
+def test_missing_in_one_arm_is_judged_per_arm_not_averaged():
+    shards = [shard(k, n=200) for k in range(2)]
+    for i in range(3):                                                       # C misses 3 of 200 in both draws: 1.5%
+        for sh in shards:
+            sh["rows"][i]["C"]["own"] = None
+    c = R.sentence_conditions(shards)
+    assert c["missing"]["overall"] == pytest.approx(.015)
+    cond = passing(); cond["missing"] = c["missing"]
+    assert R.decide(cond)["outcome"] == "VOID"
+
+
+def test_a_missing_reading_is_dropped_for_both_arms():
+    shards = [shard(k, shift_c=-.1) for k in range(3)]
+    shards[0]["rows"][4]["W"]["own"] = None                                 # W missing: C's reading there must not count
+    shards[0]["rows"][4]["C"]["own"] = 100.
+    c = R.sentence_conditions(shards)
+    assert c["A"]["mean"] < 10 and c["P"]["mean"] == pytest.approx(-.1, abs=1e-9)
+
+
+@pytest.mark.parametrize("key,value,reason", [("frames_differ", 1, "frame counts"), ("words_complete", False, "word read")])
+def test_more_void_checks(key, value, reason):
+    c = passing(); c[key] = value
+    out = R.decide(c)
+    assert out["outcome"] == "VOID" and any(reason in v for v in out["void"])
+
+
+def test_frames_differ_counts_caption_draws():
+    shards = [shard(k) for k in range(2)]
+    for sh in shards:
+        for r in sh["rows"]:
+            r["C"]["frames"] = r["W"]["frames"] = 50
+    shards[1]["rows"][7]["C"]["frames"] = 51
+    assert R.sentence_conditions(shards)["frames_differ"] == 1
+
+
+def test_pin_checks_catch_each_mismatch():
+    ent = dict(s_sha256=R.S_SHA256, clean_model=R.CLEAN_MODEL, r_clean={})
+    gC, gW = R.refit_gains(), dict(R.D2_GAINS)
+    prov = dict(c_key=R.C_KEY, c_sha256="a" * 64, code_digest="d")
+    shards = [dict(gains=dict(C=gC, W=gW), **prov)]
+    refs = dict(C=dict(prov), W=dict(prov, c_key=None, c_sha256=None))
+    wm = dict(C=[dict(gains=gC, **prov)], W=[dict(gains=gW, **dict(prov, c_key=None, c_sha256=None))])
+    base = R.pin_checks(ent, shards, refs, wm, smoke=False)
+    assert base["s_set"] and base["stage2_model"] and base["gains_c"] and base["gains_w"] and base["one_c"] and base["one_code_digest"]
+    assert not base["r_clean"]                                                # {} is not r-clean
+    other_c = copy.deepcopy(wm); other_c["C"][0]["c_sha256"] = "b" * 64
+    assert not R.pin_checks(ent, shards, refs, other_c, smoke=False)["one_c"]
+    leg1 = [dict(shards[0], c_key="training-runs/tokens-rvq-clean-s2-p0-l11c/checkpoints/step-00020000.pt")]
+    refs1 = dict(C=dict(refs["C"], c_key=leg1[0]["c_key"]), W=refs["W"])
+    wm1 = dict(C=[dict(wm["C"][0], c_key=leg1[0]["c_key"])], W=wm["W"])
+    assert not R.pin_checks(ent, leg1, refs1, wm1, smoke=False)["one_c"]       # not leg 2's step 21000
+    assert R.pin_checks(ent, leg1, refs1, wm1, smoke=True)["one_c"]            # a smoke may use any C
+    bad_g = copy.deepcopy(shards); bad_g[0]["gains"]["C"] = dict(gC, body=1.2)
+    assert not R.pin_checks(ent, bad_g, refs, wm, smoke=False)["gains_c"]
+    bad_d = copy.deepcopy(wm); bad_d["W"][0]["code_digest"] = "e"
+    assert not R.pin_checks(ent, shards, refs, bad_d, smoke=False)["one_code_digest"]

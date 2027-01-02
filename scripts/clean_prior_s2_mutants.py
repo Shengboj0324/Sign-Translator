@@ -36,6 +36,12 @@ MUTANTS = {
     "margin unpaired": ('P=both_bounds(mC - mW, rs)', 'P=both_bounds(mC - np.nanmean(mW), rs)'),
     "W2 unpaired": ('d2 = np.array([shares["C"][e] - shares["W"][e] for e in copy_entries])',
                     'd2 = np.array([shares["C"][e] for e in copy_entries]) - np.mean([shares["W"][e] for e in copy_entries]) * 0'),
+    "missing averaged over arms": ('return dict(overall=max(v["overall"] for v in per.values())', 'return dict(overall=float(np.mean([v["overall"] for v in per.values()]))'),
+    "frames differ ignored": ('    if cond.get("frames_differ", 0):', '    if False:'),
+    "word read completeness ignored": ('    if not cond.get("words_complete", True):', '    if False:'),
+    "C key not pinned": ("one_c=len(c_keys) == 1 and (smoke or next(iter(c_keys))[0] == C_KEY)", "one_c=len(c_keys) == 1"),
+    "missing not dropped for both arms": ("mask = lambda M_: np.where(ok, M_, np.nan)", "mask = lambda M_: M_"),
+    "code digest not compared": ("one_code_digest=len({o.get(\"code_digest\") for o in outputs}) == 1", "one_code_digest=True"),
 }
 
 

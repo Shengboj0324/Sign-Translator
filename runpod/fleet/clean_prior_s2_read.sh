@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# clean_prior_s2_read.sh — clean retrain stage 2's read of P0 against W14b (reports/clean_retrain_stage2_rule.md, a DRAFT
-# rule: PREPARED, NOT LAUNCHED; a full run needs the declared rule's SHA-256 in S2_DECLARED, checked against the file).
+# clean_prior_s2_read.sh — clean retrain stage 2's read of P0 against W14b (reports/clean_retrain_stage2_rule.md, declared
+# 2027-01-02 05:25 UTC; a full run needs the declared rule's SHA-256 in S2_DECLARED, checked against the file).
 #   S2_PHASE=entries                          text only, once
 #   S2_PHASE=references S2_ARM=C|W            reference clips' copy features (real and the arm's round trip)
 #   S2_PHASE=words S2_ARM=C|W S2_SHARD=k S2_SHARDS=n   the W read (16 samples per entry, draws 325-340)
@@ -13,8 +13,10 @@ PHASE=${S2_PHASE:?S2_PHASE}
 PREFIX=acquisition/2026-10-17-v1/youtube-asl-v1/round20/clean-prior-s2
 ARGS=(python scripts/clean_prior_s2_read.py "$PHASE" --device cuda)
 if [ "${SMOKE:-0}" != 0 ]; then
-  ARGS+=(--smoke "$SMOKE" --prefix "$PREFIX/smoke/${SMOKE_STAMP:?SMOKE_STAMP}" ${C_MIX_SHA256:+--c-mix-sha256 $C_MIX_SHA256})
+  LOGPREFIX="$PREFIX/smoke/${SMOKE_STAMP:?SMOKE_STAMP}"
+  ARGS+=(--smoke "$SMOKE" --prefix "$LOGPREFIX" ${C_MIX_SHA256:+--c-mix-sha256 $C_MIX_SHA256})
 else
+  LOGPREFIX="$PREFIX"
   ARGS+=(--prefix "$PREFIX")
 fi
 case "$PHASE" in
@@ -25,6 +27,7 @@ case "$PHASE" in
 esac
 if [ "$PHASE" = sentences ] || [ "${S2_ARM:-}" = C ]; then ARGS+=(--c-key "${C_KEY:?C_KEY}" --c-sha256 "${C_SHA256:?C_SHA256}"); fi
 if [ "${DRY_RUN:-0}" = 1 ]; then printf '%s\n' "${ARGS[@]}"; exit 0; fi
+cd /root/work/Sign-Translator 2>/dev/null || true
 if [ "${SMOKE:-0}" = 0 ]; then
   [ -n "${S2_DECLARED:-}" ] || { echo "no declared rule (S2_DECLARED): a full run is refused"; echo S2-READ-DONE; exit 1; }
   [ "$(sha256sum reports/clean_retrain_stage2_rule.md | cut -d' ' -f1)" = "$S2_DECLARED" ] || { echo "the rule is not the declared one"; echo S2-READ-DONE; exit 1; }
@@ -32,12 +35,11 @@ if [ "${SMOKE:-0}" = 0 ]; then
 fi
 source /root/r2env.sh
 export PATH=/root/venv/bin:$PATH OMP_NUM_THREADS=8 MKL_NUM_THREADS=8 OPENBLAS_NUM_THREADS=8
-cd /root/work/Sign-Translator
 echo "S2 $PHASE ${S2_ARM:-} ${S2_DRAW:-} $(date -u)"
 "${ARGS[@]}" > /root/s2-read.log 2>&1
 s=$?; tail -5 /root/s2-read.log
 python -c "import os,sys; from signtranslator.data.text_motion_dataset import R2Store; R2Store(os.environ).put(sys.argv[1], open(sys.argv[2],'rb').read())" \
-  "$PREFIX/logs/$PHASE-${S2_ARM:-x}-${S2_DRAW:-x}-${S2_SHARD:-0}-$(date -u +%Y%m%dT%H%M%S).log" /root/s2-read.log || true
+  "$LOGPREFIX/logs/$PHASE-${S2_ARM:-x}-${S2_DRAW:-x}-${S2_SHARD:-0}-$(date -u +%Y%m%dT%H%M%S).log" /root/s2-read.log || true
 [ $s = 0 ] || echo "FAILED $PHASE (status $s)"
 echo S2-READ-DONE
 exit $s

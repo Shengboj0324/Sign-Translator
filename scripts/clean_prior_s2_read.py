@@ -1,5 +1,5 @@
-"""Clean retrain stage 2: the stop/go read of the clean prior P0 against W14b (reports/clean_retrain_stage2_rule.md, a
-draft; sections 2-5 and 7). Evaluation only: nothing trains, and no instrument chooses a word (one sample per entry per
+"""Clean retrain stage 2: the stop/go read of the clean prior P0 against W14b (reports/clean_retrain_stage2_rule.md,
+declared 2027-01-02 05:25 UTC; sections 2-5 and 7). Evaluation only: nothing trains, and no instrument chooses a word (one sample per entry per
 draw). Every key under ``--prefix`` is written once.
 
 Phases (one pod each; ``runpod/fleet/clean_prior_s2_read.sh``):
@@ -53,6 +53,13 @@ TC_PRIME = ("training-runs/tokens-rvq-clean-s1b-d2c/checkpoints/step-00002000.pt
             "1e0b9e6b243ebacd49d52ebf882270606a27a1094341246613b368097a326f94")
 REFITS = ROOT / "configs" / "clean_s2" / "refits_v1.json"
 CLEAN_MODEL = "31d7e8fb02c3e3bbdbb8174af668efc3c025f9d5db2b1c0f18f5f496ff738ed2"
+C_RUN = "tokens-rvq-clean-s2-p0-f12"                 # rule section 6: C is leg 2's last checkpoint, step 21000
+C_KEY = f"training-runs/{C_RUN}/checkpoints/step-00021000.pt"
+L1_INIT = "training-runs/tokens-rvq-clean-s2-p0-l11c/checkpoints/step-00020000.pt"
+R_CLEAN_SHA = "770286eac0ce51647df2b3d1a2f2fa11868a31c6e53571641b5ce413d2b11717"
+CODE_FILES = ("scripts/clean_prior_s2_read.py", "scripts/clean_s2_pt9.py", "scripts/clean_s2_refits.py", "scripts/clean_s2_pt5.py",
+              "scripts/wrist_comp/engine.py", "scripts/timed_vocab_read.py", "signtranslator/eval/copy_share.py",
+              "signtranslator/eval/nonmanual_activity.py", "configs/clean_s2/refits_v1.json", "reports/clean_retrain_stage2_rule.md")
 CANARY_KEY = "acquisition/2026-10-17-v1/youtube-asl-v1/round20/stacked-read/caches/draw217/index.json"
 CANARY_TOL = 1e-3
 ARMS = ("C", "W")
@@ -74,6 +81,29 @@ BOOT = 10_000
 
 
 # ---- generators ------------------------------------------------------------------------------------------------------
+
+def code_digest() -> str:
+    """SHA-256 over the read's own code and pinned inputs (``CODE_FILES``), recorded in every output."""
+    h = hashlib.sha256()
+    for rel in CODE_FILES:
+        h.update(rel.encode()); h.update(hashlib.sha256((ROOT / rel).read_bytes()).digest())
+    return h.hexdigest()
+
+
+def c_run_checks(store, key: str) -> dict:
+    """The rule's section-5 pins on C outside a smoke: the key is leg 2's step 21000, and its run.json carries a
+    release-clean block over T-c′ on the clean mix, initialised from leg 1's step 20000."""
+    import clean_s2_refits as R
+    run = json.loads(store.get(f"training-runs/{C_RUN}/run.json"))
+    rel = run.get("release") or {}
+    out = dict(key_is_leg2_step21000=key == C_KEY, release_clean=bool(rel.get("release_clean")),
+               tokenizer_is_t_c_prime=(rel.get("tokenizer") or {}).get("sha256") == TC_PRIME[1],
+               manifest_is_clean_mix=run.get("manifest_sha256") == R.CLEAN_MIX[1],
+               init_is_leg1_step20000=(rel.get("init") or {}).get("key") == L1_INIT,
+               steps_21000=(run.get("args") or {}).get("steps") == 21000)
+    out["passes"] = all(out.values())
+    return out
+
 
 def refit_gains() -> dict:
     cfg = json.loads(REFITS.read_text())
@@ -103,6 +133,9 @@ def load_arm(store, arm: str, args, device: str):
         saved = torch.load(io.BytesIO(payload), map_location="cpu", weights_only=False)
         if saved.get("tokenizer_sha256") != TC_PRIME[1] or saved.get("manifest_sha256") != R.CLEAN_MIX[1]:
             raise SystemExit("arm C is not a prior over T-c′ on the clean mix")
+        checks = c_run_checks(store, key)
+        if not checks["passes"]:
+            raise SystemExit(f"arm C fails the rule's pins: {checks}")
     _, _, sample = load_generator(store, key, mix, device, temperature=TEMPERATURE, decoder_gains=(arm == "W"))
     gains = dict(sample.decoder_gains or {}) if arm == "W" else refit_gains()
     if arm == "W" and {k: round(float(v), 4) for k, v in gains.items()} != D2_GAINS:
@@ -187,6 +220,11 @@ def run_entries(args) -> int:
     return 0
 
 
+def provenance(args) -> dict:
+    """What every output records: C's key and SHA-256 (None in a W-only phase) and the code digest."""
+    return dict(c_key=getattr(args, "c_key", None), c_sha256=getattr(args, "c_sha256", None), code_digest=code_digest())
+
+
 def put_once(store, key: str, payload: bytes) -> str:
     if store.exists(key):
         raise SystemExit(f"{key} exists (write-once)")
@@ -218,7 +256,7 @@ def run_references(args) -> int:
             state = at_rate(load_state(store, r["state_key"], r["state_sha256"]), FPS)
             rt = round_trip(tok, tok.config.motion, state, FPS)
             rows[r["sign"]] = dict(real=CS.copy_features(state).round(5).tolist(), rt=CS.copy_features(rt).round(5).tolist())
-    put_once(store, f"{args.prefix}/references/{args.arm}.json", json.dumps(dict(arm=args.arm, rows=rows)).encode())
+    put_once(store, f"{args.prefix}/references/{args.arm}.json", json.dumps(dict(arm=args.arm, rows=rows, **provenance(args))).encode())
     return 0
 
 
@@ -232,7 +270,7 @@ def run_words(args) -> int:
     import validate_sign_recognizer as vsr
     store = R2Store(os.environ)
     ent = load_entries(store, args.prefix)
-    sample, _, post = load_arm(store, args.arm, args, args.device)
+    sample, gains_of, post = load_arm(store, args.arm, args, args.device)
     recogniser, labels, _ = vsr.load_model(store, "sign-recognizer-v2", args.device)
     index = {g: k for k, g in enumerate(labels)}
     mine = [e for k, e in enumerate(ent["w_entries"]) if k % args.shards == args.shard]
@@ -250,7 +288,8 @@ def run_words(args) -> int:
             out["face_rms"].append(act["face_rms"]); out["blink_rate"].append(act["blink_rate"])
         rows.append(out)
     put_once(store, f"{args.prefix}/words/{args.arm}/shard-{args.shard}-of-{args.shards}.json",
-             json.dumps(dict(arm=args.arm, shard=args.shard, shards=args.shards, rows=rows, smoke=bool(args.smoke))).encode())
+             json.dumps(dict(arm=args.arm, shard=args.shard, shards=args.shards, rows=rows, smoke=bool(args.smoke),
+                             gains=gains_of, **provenance(args))).encode())
     return 0
 
 
@@ -295,7 +334,8 @@ def run_sentences(args) -> int:
     reads = TV.read_subsets(store, states, {a: todo for a in ARMS}, [s["text"] for s in sents], args.device, template)
     rows = [dict(i=i, id=s["id"], video=s["video"], empty=s["empty"], **{a: reads[a][i] for a in ARMS}) for i, s in enumerate(sents)]
     put_once(store, f"{args.prefix}/sentences/draw{args.draw}.json",
-             json.dumps(dict(kind=f"{PROBE}-sentences", draw=args.draw, canary=can, rows=rows, smoke=bool(args.smoke))).encode())
+             json.dumps(dict(kind=f"{PROBE}-sentences", draw=args.draw, canary=can, rows=rows, smoke=bool(args.smoke),
+                             gains={a: g for a, (_, g, _) in gens.items()}, **provenance(args))).encode())
     return 0
 
 
@@ -335,11 +375,35 @@ def single_arm_interval(M_: np.ndarray, rs) -> tuple[float, float]:
 
 
 def missing_share(shards: list[dict], idx) -> dict:
-    per_draw = []
+    """Per arm: the share of non-empty caption-draws without a reading, overall and in the worst draw; ``overall`` and
+    ``worst_draw`` are the larger arm's (the rule: "in either arm")."""
+    per = {}
+    for a in ARMS:
+        per_draw = [(sum(1 for i in idx if sh["rows"][i].get(a) is None or sh["rows"][i][a].get("own") is None) / len(idx))
+                    if idx else 0. for sh in shards]
+        per[a] = dict(overall=float(np.mean(per_draw)) if per_draw else 0., worst_draw=float(max(per_draw)) if per_draw else 0.)
+    return dict(overall=max(v["overall"] for v in per.values()), worst_draw=max(v["worst_draw"] for v in per.values()), per_arm=per)
+
+
+def both_present(shards: list[dict], idx) -> np.ndarray:
+    """(draws x captions) True where both arms have a reading: every sentence condition leaves a caption-draw out for
+    both arms when either lacks it (rule section 4)."""
+    out = np.zeros((len(shards), len(idx)), bool)
+    for k, sh in enumerate(shards):
+        for j, i in enumerate(idx):
+            out[k, j] = all(sh["rows"][i].get(a) is not None and sh["rows"][i][a].get("own") is not None for a in ARMS)
+    return out
+
+
+def frames_differ(shards: list[dict], idx) -> int:
+    """Caption-draws whose two arms were composed at different frame counts (a void check, rule section 5)."""
+    n = 0
     for sh in shards:
-        miss = sum(1 for i in idx for a in ARMS if sh["rows"][i].get(a) is None or sh["rows"][i][a].get("own") is None)
-        per_draw.append(miss / (2 * len(idx)) if idx else 0.)
-    return dict(overall=float(np.mean(per_draw)) if per_draw else 0., worst_draw=float(max(per_draw)) if per_draw else 0.)
+        for i in idx:
+            c, w = sh["rows"][i].get("C"), sh["rows"][i].get("W")
+            if c is not None and w is not None and c.get("frames") != w.get("frames"):
+                n += 1
+    return n
 
 
 def sentence_conditions(shards: list[dict]) -> dict:
@@ -351,12 +415,15 @@ def sentence_conditions(shards: list[dict]) -> dict:
     margin = lambda r: None if r.get("own") is None else r["own"] - r["blank_own"]            # noqa: E731
     specific = lambda r: None if r.get("own") is None else r["own"] - r["deranged"]          # noqa: E731
     spot = lambda r: None if r.get("recall") is None else r["recall"]                         # noqa: E731
-    mC, mW = matrix(shards, "C", margin, idx), matrix(shards, "W", margin, idx)
-    sC, sW = matrix(shards, "C", specific, idx), matrix(shards, "W", specific, idx)
-    pC, pW = matrix(shards, "C", spot, idx), matrix(shards, "W", spot, idx)
+    ok = both_present(shards, idx)
+    mask = lambda M_: np.where(ok, M_, np.nan)                                               # noqa: E731
+    mC, mW = mask(matrix(shards, "C", margin, idx)), mask(matrix(shards, "W", margin, idx))
+    sC, sW = mask(matrix(shards, "C", specific, idx)), mask(matrix(shards, "W", specific, idx))
+    pC, pW = mask(matrix(shards, "C", spot, idx)), mask(matrix(shards, "W", spot, idx))
     hyps = {a: [[(sh["rows"][i].get(a) or {}).get("hypothesis") or "" for i in idx] for sh in shards] for a in ARMS}
     refs = [rows0[i].get("text") or "" for i in idx]
     out = dict(captions=len(idx), empty=len(rows0) - len(idx), draws=len(shards), missing=missing_share(shards, idx),
+               frames_differ=frames_differ(shards, idx),
                P=both_bounds(mC - mW, rs), A=both_bounds(mC, rs), W_margin=both_bounds(mW, rs),
                G3_own=both_bounds(sC, rs), G3_paired=both_bounds(sC - sW, rs), G2=both_bounds(pC - pW, rs))
     if all(refs):
@@ -365,7 +432,7 @@ def sentence_conditions(shards: list[dict]) -> dict:
     for rate in ("raw", "3hz"):
         for side in ("pooled", "left", "right"):
             for a in ARMS:
-                M_ = matrix(shards, a, lambda r, rate=rate, side=side: ((r.get("wrist") or {}).get(rate) or {}).get(side), idx)
+                M_ = mask(matrix(shards, a, lambda r, rate=rate, side=side: ((r.get("wrist") or {}).get(rate) or {}).get(side), idx))
                 lv = float(np.nanmean(np.nanmean(M_, axis=1)))
                 lo, hi = single_arm_interval(M_, rs)
                 wa[f"{a}/{rate}/{side}"] = dict(level=lv, ci95=[lo, hi], span=list(SPAN[rate][side]),
@@ -431,6 +498,10 @@ def decide(cond: dict) -> dict:
     miss = cond["missing"]
     if miss["overall"] > MISSING_ALL or miss["worst_draw"] > MISSING_DRAW:
         void.append("too many missing readings")
+    if cond.get("frames_differ", 0):
+        void.append("the arms' frame counts differ on some caption-draw")
+    if not cond.get("words_complete", True):
+        void.append("the word read does not cover every W-read entry in both arms")
     if void:
         return dict(outcome="VOID", void=void, checks={})
     c = {}
@@ -455,6 +526,24 @@ def decide(cond: dict) -> dict:
     return dict(outcome=outcome, void=[], checks=c, failed=[k for k, v in c.items() if not v])
 
 
+def pin_checks(ent: dict, shards: list[dict], refs: dict, word_meta: dict, *, smoke: bool) -> dict:
+    """The rule's section-5 pins, from what every output recorded: S, the clean stage-2 model, r-clean, the gains of both
+    arms, one C (leg 2's step 21000 outside a smoke) in every output that loads C, and one code digest everywhere."""
+    outputs = list(shards) + [refs[a] for a in ARMS] + [m for a in ARMS for m in word_meta[a]]
+    c_outputs = list(shards) + [refs["C"]] + word_meta["C"]
+    c_keys = {(o.get("c_key"), o.get("c_sha256")) for o in c_outputs}
+    gains_c = [sh.get("gains", {}).get("C") for sh in shards] + [m.get("gains") for m in word_meta["C"]]
+    gains_w = [sh.get("gains", {}).get("W") for sh in shards] + [m.get("gains") for m in word_meta["W"]]
+    rc = hashlib.sha256(json.dumps(ent.get("r_clean", {}), sort_keys=True).encode()).hexdigest()
+    out = dict(s_set=ent.get("s_sha256") == S_SHA256, stage2_model=ent.get("clean_model") == CLEAN_MODEL,
+               r_clean=rc == R_CLEAN_SHA,
+               gains_c=all(g is not None and {k: round(float(v), 4) for k, v in g.items()} == refit_gains() for g in gains_c),
+               gains_w=all(g is not None and {k: round(float(v), 4) for k, v in g.items()} == D2_GAINS for g in gains_w),
+               one_c=len(c_keys) == 1 and (smoke or next(iter(c_keys))[0] == C_KEY),
+               one_code_digest=len({o.get("code_digest") for o in outputs}) == 1 and None not in {o.get("code_digest") for o in outputs})
+    return out
+
+
 def run_verdict(args) -> int:
     from signtranslator.data.text_motion_dataset import R2Store
     store = R2Store(os.environ)
@@ -471,7 +560,6 @@ def run_verdict(args) -> int:
     cond = sentence_conditions(shards) if shards else dict(missing=dict(overall=1., worst_draw=1.))
     cond["draws"] = len(shards) if not args.smoke else len(S_DRAWS)
     cond["canaries_pass"] = bool(shards) and all(sh["canary"]["passes"] for sh in shards)
-    cond["pins_pass"] = ent["s_sha256"] == S_SHA256 and ent["clean_model"] == CLEAN_MODEL
     words, refs = {}, {}
     for a in ARMS:
         words[a] = {}
@@ -479,6 +567,10 @@ def run_verdict(args) -> int:
             for r in json.loads(store.get(key))["rows"]:
                 words[a][r["entry"]] = r
         refs[a] = json.loads(store.get(f"{args.prefix}/references/{a}.json"))
+    word_meta = {a: [json.loads(store.get(k)) for k in store.list(f"{args.prefix}/words/{a}/")] for a in ARMS}
+    cond["words_complete"] = all(set(words[a]) == set(ent["w_entries"]) for a in ARMS)
+    cond["pin_checks"] = pin_checks(ent, shards, refs, word_meta, smoke=bool(args.smoke))
+    cond["pins_pass"] = all(cond["pin_checks"].values())
     cond.update(word_conditions(words, refs, ent))
     verdict = decide(cond)
     out = dict(kind=f"{PROBE}-verdict", smoke=bool(args.smoke), conditions=cond, verdict=verdict,

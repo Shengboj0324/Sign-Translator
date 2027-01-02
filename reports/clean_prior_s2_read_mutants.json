@@ -1,12 +1,13 @@
 {
- "killed": 19,
+ "killed": 25,
  "kind": "clean-prior-s2-read-mutants",
- "mutants": 19,
+ "mutants": 25,
  "not_applicable": [],
  "results": {
   "A: >= 0": "killed",
   "A: drop the t bound": "killed",
   "ADEQUATE: without G2": "killed",
+  "C key not pinned": "killed",
   "G1: > instead of >=": "killed",
   "G2: >=": "killed",
   "G3 own: drop t": "killed",
@@ -18,11 +19,16 @@
   "W2 unpaired": "killed",
   "W2: <": "killed",
   "WA: W's sides decide": "killed",
+  "code digest not compared": "killed",
   "empty captions kept": "killed",
+  "frames differ ignored": "killed",
   "margin unpaired": "killed",
+  "missing averaged over arms": "killed",
+  "missing not dropped for both arms": "killed",
   "void: canary ignored": "killed",
   "void: draws": "killed",
-  "void: missing all >=": "killed"
+  "void: missing all >=": "killed",
+  "word read completeness ignored": "killed"
  },
  "survived": []
 }
