@@ -12,6 +12,14 @@ trained with seed 1 (checked in their run.json), fresh draws (S 341-364, W read 
 digest (stage 2's plus this script, the leg-rule module and stage 2b's rule). Every output records ``leg_rule``; the
 verdict's pins require it on every words and sentences output.
 
+**G2's metric (the development read, reports/clean_retrain_s2b_devread.json):** own-word recall minus next-caption
+recall, C − W. The next caption of caption i is the next one, cyclically in S's order, among the **G2 captions** (non-empty
+selection and at least one v2 label), as the development read defined it. The sentences phase patches
+``timed_vocab_read.stratum_maps`` to return that map for the recogniser (its derangement for v1 is stage 2's, unchanged)
+and records ``g2_next`` in its output; the verdict replaces each arm's ``recall`` with own − next before stage 2's
+``sentence_conditions`` (so G2's bounds, masks and limits are stage 2's), and its pins require ``g2_next`` on every
+sentences output.
+
 Phases and arguments are stage 2's: ``entries``, ``references --arm``, ``words --arm``, ``sentences --draw``,
 ``verdict``."""
 from __future__ import annotations
@@ -49,7 +57,39 @@ def seeds_ok(store) -> dict:
     return out
 
 
-PATCHED = ("c_run_checks", "provenance", "pin_checks", "CODE_FILES")
+PATCHED = ("c_run_checks", "provenance", "pin_checks", "CODE_FILES", "sentence_conditions")
+G2_NEXT = "g2-captions-cyclic-v1"
+_next_active: list = []
+
+
+def g2_captions(sentences: list[dict], labels) -> list[int]:
+    """Indices of the G2 captions: a non-empty selection and at least one recogniser-v2 label in the text."""
+    import sentence_word_spotting as sws
+    labels = set(labels)
+    return [i for i, x in enumerate(sentences) if not x["empty"] and sws.sentence_labels(x["text"], labels)]
+
+
+def next_map(n: int, eligible: list[int]) -> list[int]:
+    """Each G2 caption's next G2 caption (cyclic, in order); any other index maps to itself (its own recall is None)."""
+    out = list(range(n))
+    for j, i in enumerate(eligible):
+        out[i] = eligible[(j + 1) % len(eligible)]
+    return out
+
+
+def own_minus_next(shards: list[dict]) -> list[dict]:
+    """A copy of the sentences shards whose arms' ``recall`` is own − next-caption recall (None if either is None)."""
+    import copy
+    out = copy.deepcopy(shards)
+    for sh in out:
+        for r in sh["rows"]:
+            for a in ("C", "W"):
+                x = r.get(a)
+                if x is not None:
+                    own, other = x.get("recall"), x.get("recall_mismatched")
+                    x["recall_own"] = own
+                    x["recall"] = None if own is None or other is None else own - other
+    return out
 
 
 def configure():
@@ -73,14 +113,23 @@ def configure():
         return out
 
     def provenance(args):
-        return dict(s2_provenance(args), leg_rule=L.RULE_ID if L.active() else None)
+        return dict(s2_provenance(args), leg_rule=L.RULE_ID if L.active() else None,
+                    g2_next=G2_NEXT if _next_active else None)
 
     def pin_checks(ent, shards, refs, word_meta, *, smoke):
         out = s2_pins(ent, shards, refs, word_meta, smoke=smoke)
         v2_outputs = list(shards) + [m for a in R.ARMS for m in word_meta[a]]
         out["leg_rule"] = bool(v2_outputs) and all(o.get("leg_rule") == L.RULE_ID for o in v2_outputs)
+        out["g2_next"] = bool(shards) and all(o.get("g2_next") == G2_NEXT for o in shards)
+        return out
+    s2_sentence_conditions = _saved["sentence_conditions"]
+
+    def sentence_conditions(shards):
+        out = s2_sentence_conditions(own_minus_next(shards))
+        out["G2_metric"] = "own recall minus next-caption recall (G2 captions, cyclic)"
         return out
     R.c_run_checks, R.provenance, R.pin_checks = c_run_checks, provenance, pin_checks
+    R.sentence_conditions = sentence_conditions
     return R
 
 
@@ -92,11 +141,57 @@ def unconfigure():
     _saved.clear()
 
 
+class next_captions:
+    """Context: ``timed_vocab_read.stratum_maps`` returns stage 2's derangement and the G2-caption next map."""
+
+    def __init__(self, nxt: list[int]):
+        self.nxt = nxt
+
+    def __enter__(self):
+        import timed_vocab_read as TV
+        self.original = TV.stratum_maps
+        nxt = self.nxt
+
+        def stratum_maps(kinds, seed=0):
+            perm, _ = self.original(kinds, seed)
+            if len(kinds) != len(nxt):
+                raise ValueError("the G2 next map does not match the sentence list")
+            return perm, list(nxt)
+        TV.stratum_maps = stratum_maps
+        _next_active.append(True)
+        return self
+
+    def __exit__(self, *exc):
+        import timed_vocab_read as TV
+        TV.stratum_maps = self.original
+        _next_active.clear()
+        return False
+
+
+def sentence_next_map(prefix: str) -> list[int]:
+    """The G2-caption next map of the stored entries (S's sentences in order), from recogniser v2's labels."""
+    import os
+    import validate_sign_recognizer as vsr
+    import clean_prior_s2_read as R
+    from signtranslator.data.text_motion_dataset import R2Store
+    store = R2Store(os.environ)
+    ent = R.load_entries(store, prefix)
+    _, labels, _ = vsr.load_model(store, "sign-recognizer-v2", "cpu")
+    return next_map(len(ent["sentences"]), g2_captions(ent["sentences"], labels))
+
+
 def main(argv=None) -> int:
+    import contextlib
     from signtranslator.eval import v2_leg_rule as L
     R = configure()
+    argv = list(sys.argv[1:] if argv is None else argv)
     with L.leg_rule_v2():
-        return R.main(argv)
+        nxt = contextlib.nullcontext()
+        if argv and argv[0] == "sentences":
+            prefix = argv[argv.index("--prefix") + 1] if "--prefix" in argv else R.PREFIX
+            nxt = next_captions(sentence_next_map(prefix))
+        with nxt:
+            return R.main(argv)
 
 
 if __name__ == "__main__":

@@ -22,7 +22,7 @@ The draft rule is `reports/clean_retrain_stage2b_rule.md` (kept as a draft; not 
 
 ### PT-L1 (code; hard stop): **PASS**
 
-`tests/test_clean_s2b_leg_rule.py`, 23 tests, all pass under `-W error`, none skipped:
+`tests/test_clean_s2b_leg_rule.py`, 26 tests (23 before the G2 change), all pass under `-W error`, none skipped:
 1. **Exact rule.** On generator-layout states (every element valid, arbitrary legs, unequal lengths), v2's input differs
    from the unruled input only in the 24 leg unit columns, which equal the neutral value; `frame_valid`, every other
    channel's tensors and the caller's batch are unchanged. The wrapped recogniser equals v2 on the neutralised batch and
@@ -34,7 +34,7 @@ The draft rule is `reports/clean_retrain_stage2b_rule.md` (kept as a draft; not 
    and the exposure wrapper, `load_model("sign-recognizer-v2")` returns the leg-rule recogniser; another recogniser run
    is not wrapped; the loader is restored on exit. A source test confirms that every v2 site (`run_words`,
    `timed_vocab_read.read_subsets`, `exposure_diagnostic.main`) looks the loader up at call time.
-4. **Mutants:** 20 of 20 killed (`reports/clean_retrain_s2b_mutants.json`), after an identity check that the unmutated
+4. **Mutants:** 26 of 26 killed (20 before the G2 change) (`reports/clean_retrain_s2b_mutants.json`), after an identity check that the unmutated
    copies pass. They cover the bar's list (wrong or missing element, non-body channel, in-place mutation, a phase or an
    arm without the rule, a non-v2 recogniser wrapped, `frame_valid` changed) and the pins, seeds, draws, sidecar and
    provenance.
@@ -122,23 +122,27 @@ exposure reads of L11c and its siblings): v2 comparisons across generators exist
 not audited here. RC0's own v2 numbers move under the rule (d2 reconstruction on R300 0.570 → 0.703, stage 1c);
 back-translator v1, which decides RC0's reads, is unaffected.
 
-## 4. What this means for stage 2b, and the options (not chosen here)
+## 4. After PT-L3: the G2 development read (coordinator's decision, 11:2x UTC)
 
-PT-L1, PT-L4 and PT-L5 pass; **PT-L3 fails**, so the draft is not declarable at K = 24 under its committed bar.
-Reported alternatives (all after the bar; none changes it):
+PT-L3's failure rested on a draw-common SD estimated from 4 draws. At the coordinator's decision ("measure first")
+a development read was run under a bar committed before any pod (`reports/clean_retrain_s2b_devread_bars.md`, 4b8fabe):
+the stopped clean leg 1 (step 20000) against W14b, leg rule on, the read's sampling, 593 spent development captions,
+**16 draws (911–926)**, G2 scored as own recall (M1) and own − next-caption recall (M2).
 
-| Option | G2 at the option | Joint (≈ G2 × 0.98) | Cost (upper) | Note |
-|---|---:|---:|---:|---|
-| K = 24, interaction as stage 2 estimated it (0.051) | 0.695 | ≈ 0.68 | $93.9 | still below 0.80 |
-| K = 32, interaction 0.051 | 0.799 | ≈ 0.79 | $114.3 | at the edge |
-| K = 40, interaction 0.051 | 0.880 | ≈ 0.86 | $134.6 | over the old $130 (now soft) |
-| K = 48, interaction 0.051 | 0.924 | ≈ 0.91 | $155.0 | |
-| K = 40, bar's interaction (0.199) | 0.657 | ≈ 0.64 | $134.6 | the bar's own model never reaches 0.80 by K = 48 (0.699) |
-
-Other levers, unmeasured: measure σ_g and the C/W caption interaction better (more development draws; a dev read of the
-stopped clean leg 1 against W under the rule would give a real interaction estimate without touching the new C); or
-read G2 as own − next-sentence recall, as later RC0 reads did, which may remove draw-common shifts (stage 2's power
-inputs used that metric). More sentence draws do not help W2 (word level). Choosing among these needs a new bar.
+- **Pods:** 4 L40S (a `e5vtf0zhs2kelc`, b `mxuzg8fetbo44x`, c `yu58559kl12rqz`, d `oz4txh341xvfds`), 11:16–14:31 UTC,
+  about 11.4 pod-hours, **≈ $12.4**; all outputs verified in R2 (`round20/clean-prior-s2b/devread/draw911–926.json`),
+  all pods deleted. Draws 2–4 of each pod ran as parallel processes; the `JOB-DONE 1` exits are deliberate kills of the
+  loops' duplicate processes after all four draws were stored (bar file section 7).
+- **Checks:** complete, no missing reading, no frame mismatch, leg rule on every output; W's own recall at 911–914
+  reproduces PT-L2's CPU reads within 0.0002.
+- **Result** (`reports/clean_retrain_s2b_devread.json`): per-draw SD of C − W 0.0348 (M1) and 0.0265 (M2); at the upper
+  80% bound, joint at K = 24 is 0.619 (M1) and **0.812 (M2)**; M1 first reaches 0.80 at K = 40 (0.810). M2 is valid
+  (next recall 0.11 / 0.10 against own 0.60 / 0.52; caption correlation with M1 0.81 / 0.85; same direction).
+- **Decision by the pre-stated rule: G2 = own − next, K = 24.** The draft rule is updated (section 8, with PT-L3's
+  failure kept as 8a). K = 32 would give 0.894 for about $20 more; the rule does not require it.
+- The stopped clean leg 1 spots its words better than W14b under the rule (own recall +0.08).
+- **Cost model:** one-sample generation on the pods ran 600–1,230 samples per hour per process, 2–4× slower than stage
+  2's model; the planned budget is raised to $130 (upper), with parallel draws per pod as the main saving.
 
 ## 5. Independent review
 

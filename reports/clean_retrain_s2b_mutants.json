@@ -1,9 +1,11 @@
 {
- "killed": 20,
+ "killed": 26,
  "kind": "clean-s2b-leg-rule-mutants",
- "mutants": 20,
+ "mutants": 26,
  "not_applicable": [],
  "results": {
+  "G2 back to own recall": "killed",
+  "G2 own plus next": "killed",
   "arm W without the rule": "killed",
   "caller's batch mutated": "killed",
   "checks accept a rerun payload": "killed",
@@ -14,7 +16,10 @@
   "frame_valid changed": "killed",
   "loader not restored": "killed",
   "missing leg element": "killed",
+  "next map not patched": "killed",
+  "next map skips the last caption": "killed",
   "non-v2 recogniser wrapped": "killed",
+  "pins ignore the next map": "killed",
   "pins ignore the word outputs": "killed",
   "provenance always claims the rule": "killed",
   "rule on a non-body channel": "killed",
@@ -23,6 +28,7 @@
   "stage 2's C run": "killed",
   "stage 2's S draws": "killed",
   "state rule keeps leg values": "killed",
+  "v1 derangement replaced": "killed",
   "wrong leg element": "killed"
  },
  "survived": []

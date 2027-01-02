@@ -293,20 +293,29 @@ def test_every_v2_site_loads_through_the_patched_module_attribute():
     (["sentences", "--draw", "341", "--c-key", "k", "--c-sha256", "s"], ["C", "W"]),
 ])
 def test_the_s2b_read_runs_v2_phases_under_the_rule_for_both_arms(fake_loader, s2b, monkeypatch, argv, arms):
+    import timed_vocab_read as TV
     import validate_sign_recognizer as vsr
-    seen = []
+    seen, maps = [], []
+    original_maps = TV.stratum_maps
+    monkeypatch.setattr(B, "sentence_next_map", lambda prefix: [3, 0, 4, 1, 2])
 
     def probe(args):
         for arm in arms:                              # sentences: one recogniser reads both arms (read_subsets)
             model, _, _ = vsr.load_model(None, "sign-recognizer-v2", "cpu")
-            seen.append((arm, type(model).__name__, s2b.provenance(args)["leg_rule"]))
+            p = s2b.provenance(args)
+            seen.append((arm, type(model).__name__, p["leg_rule"], p["g2_next"]))
+        maps.append(TV.stratum_maps(["natural"] * 5))
         return 0
     monkeypatch.setattr(s2b, "run_words", probe)
     monkeypatch.setattr(s2b, "run_sentences", probe)
     monkeypatch.setattr(s2b, "code_digest", lambda: "d")
     assert B.main(argv) == 0
-    assert seen == [(a, "LegRuleRecognizer", "v2-leg-rule-v1") for a in arms]
-    assert vsr.load_model is fake_loader
+    g2 = B.G2_NEXT if argv[0] == "sentences" else None
+    assert seen == [(a, "LegRuleRecognizer", "v2-leg-rule-v1", g2) for a in arms]
+    perm, nxt = maps[0]
+    assert perm == original_maps(["natural"] * 5)[0] != [3, 0, 4, 1, 2]   # v1's derangement is stage 2's
+    assert nxt == ([3, 0, 4, 1, 2] if argv[0] == "sentences" else original_maps(["natural"] * 5)[1])
+    assert vsr.load_model is fake_loader and TV.stratum_maps is original_maps
 
 
 def test_the_exposure_wrapper_reads_under_the_rule_and_writes_the_sidecar(fake_loader, monkeypatch):
@@ -397,6 +406,60 @@ def test_pin_checks_require_the_rule_on_every_v2_output(s2b):
     assert bad["leg_rule"] is False
     bad = R.pin_checks(ent, [dict(shard, leg_rule=None)], refs, {"C": [meta], "W": [meta]}, smoke=True)
     assert bad["leg_rule"] is False
+
+
+def test_g2_captions_and_their_next_map():
+    sents = [dict(text="I LIKE coffee", empty=False), dict(text="", empty=True), dict(text="zzz qqq", empty=False),
+             dict(text="you go home", empty=False), dict(text="HELP me", empty=False)]
+    labels = {"LIKE", "YOU", "GO", "HELP"}
+    elig = B.g2_captions(sents, labels)
+    assert elig == [0, 3, 4]
+    assert B.next_map(5, elig) == [3, 1, 2, 4, 0]
+
+
+def _shard(rows):
+    return dict(rows=rows, g2_next=B.G2_NEXT)
+
+
+def test_own_minus_next_feeds_g2_and_nothing_else(s2b):
+    import clean_prior_s2_read as R
+    rng = np.random.default_rng(0)
+    shards = []
+    for d in range(4):
+        rows = []
+        for i in range(12):
+            arm = lambda: dict(own=float(rng.normal(-3, .1)), blank_own=-3.2, deranged=-3.5, recall=float(rng.uniform(.3, .8)),  # noqa: E731
+                               recall_mismatched=float(rng.uniform(0, .2)), hypothesis="a b", frames=40,
+                               wrist={"raw": {"pooled": 1.2, "left": 1.2, "right": 1.2}, "3hz": {"pooled": 1., "left": 1., "right": 1.}})
+            rows.append(dict(i=i, video=f"v{i // 2}", empty=False, text="a b", C=arm(), W=arm()))
+        shards.append(_shard(rows))
+    before = json.dumps(shards, sort_keys=True)
+    got = R.sentence_conditions(shards)
+    assert json.dumps(shards, sort_keys=True) == before                    # the stored shards are not changed
+    manual = json.loads(before)
+    for sh in manual:
+        for r in sh["rows"]:
+            for a in ("C", "W"):
+                r[a]["recall"] = r[a]["recall"] - r[a]["recall_mismatched"]
+    want = B._saved["sentence_conditions"](manual)
+    assert got["G2"] == want["G2"] and got["G2_metric"].startswith("own recall minus next")
+    plain = B._saved["sentence_conditions"](json.loads(before))
+    assert got["G2"] != plain["G2"]
+    for k in ("P", "A", "G3_own", "G3_paired", "WA", "missing"):
+        assert got[k] == plain[k], k
+    none = json.loads(before)
+    none[0]["rows"][0]["C"]["recall_mismatched"] = None
+    assert B.own_minus_next(none)[0]["rows"][0]["C"]["recall"] is None
+
+
+def test_pins_require_the_g2_next_map_on_every_sentences_output(s2b):
+    import clean_prior_s2_read as R
+    ent = dict(s_sha256=R.S_SHA256)
+    shard = dict(leg_rule="v2-leg-rule-v1", g2_next=B.G2_NEXT, gains={}, c_key="k", code_digest="d")
+    meta = dict(leg_rule="v2-leg-rule-v1", gains={}, c_key="k", code_digest="d")
+    refs = {a: dict(code_digest="d", c_key="k") for a in R.ARMS}
+    assert R.pin_checks(ent, [shard, shard], refs, {"C": [meta], "W": [meta]}, smoke=True)["g2_next"] is True
+    assert R.pin_checks(ent, [shard, dict(shard, g2_next=None)], refs, {"C": [meta], "W": [meta]}, smoke=True)["g2_next"] is False
 
 
 def test_s2b_checks_pin_stage_2s_words():
