@@ -1,0 +1,17 @@
+{
+ "kind": "rc0-avatar-overlay",
+ "schema_version": 1,
+ "name": "rc0-candidate-v7",
+ "status": "candidate",
+ "description": "RC0 candidate v6 exactly (configs/rc0/candidate_v6.json, every field and switch unchanged; the state is v6's byte for byte), rendered by scripts/render_avatar_roll.py: RC0's render_avatar.py unchanged plus forearm-roll-v1 after the collision correction (lowerarm02 takes half of the nearest-equivalent forearm roll, limited to -80..+87 degrees). Adopted only by the declared no-harm read reports/rc0_forearm_v7_rule.md; until its verdict is pinned in rc_translate (V7_VERDICT_SHA256) it runs only with --allow-candidate and rc0 stays candidate v6.",
+ "base": "rc0-candidate-v6",
+ "base_config_sha256": "bd657e748da84f332b4fe8f76517fd1703ab6a17fcfb60dbbda36f716a79840d",
+ "avatar": {
+  "entry": "scripts/render_avatar_roll.py",
+  "fix": {"version": "forearm-roll-v1", "range_deg": [-80.0, 87.0], "share": 0.5},
+  "resolution": 768,
+  "render_settings_sha256": "10a85f2e3a88726ffa4ffb8919c749390dfa1191168c5b649728a59dd83cb63d",
+  "blender_version": "Blender 5.3.0 | build hash: 02f0899d78e3",
+  "code_digest": "6e0caebd794e57f5a23493e76e8da9950e4bdbfd848bc6e11bfd66ca5a0ace4f"
+ }
+}

@@ -1,0 +1,45 @@
+{
+ "adopt": true,
+ "candidate": "rc0-candidate-v7",
+ "code_digest": "a977cda5067af009061c96945e397068e5ae8e4904a5bd7c4309f56837bda05d",
+ "commit": "c89f65b76f81a16380455a244fba8f4adaee3fdd",
+ "conditions": {
+  "N1": {
+   "lower": -0.0026515854805010683,
+   "margin": -0.02,
+   "mean": -8.480001903546761e-05,
+   "passed": true,
+   "upper": 0.0024819854424301332
+  },
+  "N2": {
+   "family": 22,
+   "harm": [],
+   "passed": true
+  },
+  "V2": {
+   "bound": 0.02,
+   "lower": -0.0056249447243910105,
+   "mean": -0.0005946013027293817,
+   "passed": true,
+   "upper": 0.004435742118932247
+  }
+ },
+ "kind": "rc0-forearm-v7-read-verdict",
+ "n1_touched_report_only": {
+  "accuracy_today": 0.8540772532188842,
+  "accuracy_today_roll": 0.8497854077253219,
+  "crops": 233,
+  "lower": -0.005557365086830815,
+  "mean": -0.0017482517482517467,
+  "n": 13,
+  "se": 0.001748251748251747,
+  "upper": 0.002060861590327321
+ },
+ "result_sha256": "f31c3659005de6fa2ec44311ee9336765676d3b616ac942197e792a83d53ab28",
+ "rule_sha256": "69f54dbb6ba528ffb54f1b7aebf17c9fb64ae9c3d06ba88aa54551561df96b68",
+ "utc": "2027-01-02T04:52:52Z",
+ "v7_avatar_digest": "6e0caebd794e57f5a23493e76e8da9950e4bdbfd848bc6e11bfd66ca5a0ace4f",
+ "verdict": "ADOPT",
+ "void": false,
+ "void_reasons": []
+}
