@@ -8,7 +8,6 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 TEST = ROOT / "tests" / "test_clean_s2b_leg_rule.py"
@@ -46,7 +45,24 @@ MUTANTS = {
 }
 
 
+def run_with(rel: str, env_name: str, text: str) -> int:
+    """The tests with ``text`` in place of ``rel``, written beside the original (so paths relative to the repository root
+    resolve as for the original) under a temporary name, removed afterwards."""
+    path = ROOT / rel
+    path = path.with_name(f"_mutant_{path.name}")
+    path.write_text(text)
+    try:
+        r = subprocess.run([sys.executable, "-m", "pytest", "-x", "-q", "-p", "no:cacheprovider", "-W", "error", str(TEST)],
+                           env=dict(os.environ, **{env_name: str(path)}), capture_output=True, text=True, cwd=ROOT)
+    finally:
+        path.unlink()
+    return r.returncode
+
+
 def main() -> int:
+    identity = {t: run_with(rel, env, (ROOT / rel).read_text()) for t, (rel, env) in FILES.items()}
+    if any(identity.values()):
+        raise SystemExit(f"the unmutated copies fail the tests: {identity}")
     out = {}
     for name, (target, old, new) in MUTANTS.items():
         rel, env_name = FILES[target]
@@ -55,13 +71,7 @@ def main() -> int:
             out[name] = "not applicable (pattern missing)"
             print(name, out[name], flush=True)
             continue
-        with tempfile.TemporaryDirectory() as t:
-            path = Path(t) / Path(rel).name
-            path.write_text(src.replace(old, new))
-            env = dict(os.environ, **{env_name: str(path)})
-            r = subprocess.run([sys.executable, "-m", "pytest", "-x", "-q", "-p", "no:cacheprovider", "-W", "error", str(TEST)],
-                               env=env, capture_output=True, text=True, cwd=ROOT)
-            out[name] = "killed" if r.returncode != 0 else "SURVIVED"
+        out[name] = "killed" if run_with(rel, env_name, src.replace(old, new)) != 0 else "SURVIVED"
         print(name, out[name], flush=True)
     summary = dict(kind="clean-s2b-leg-rule-mutants", mutants=len(MUTANTS), killed=sum(v == "killed" for v in out.values()),
                    survived=[k for k, v in out.items() if v == "SURVIVED"],

@@ -1,0 +1,29 @@
+{
+ "killed": 20,
+ "kind": "clean-s2b-leg-rule-mutants",
+ "mutants": 20,
+ "not_applicable": [],
+ "results": {
+  "arm W without the rule": "killed",
+  "caller's batch mutated": "killed",
+  "checks accept a rerun payload": "killed",
+  "checks accept another exposure": "killed",
+  "checks accept any module": "killed",
+  "checks ignore the reference module": "killed",
+  "exposure without the rule": "killed",
+  "frame_valid changed": "killed",
+  "loader not restored": "killed",
+  "missing leg element": "killed",
+  "non-v2 recogniser wrapped": "killed",
+  "pins ignore the word outputs": "killed",
+  "provenance always claims the rule": "killed",
+  "rule on a non-body channel": "killed",
+  "seeds not checked": "killed",
+  "sentences phase without the rule": "killed",
+  "stage 2's C run": "killed",
+  "stage 2's S draws": "killed",
+  "state rule keeps leg values": "killed",
+  "wrong leg element": "killed"
+ },
+ "survived": []
+}
