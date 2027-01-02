@@ -366,7 +366,7 @@ def test_the_s2b_values_and_their_reversal(s2b):
     assert R.provenance(type("A", (), {})())["leg_rule"] is None                 # outside the context: not recorded
     assert R.PREFIX.endswith("round20/clean-prior-s2b") and R.PROBE == "clean-prior-s2b-read"
     assert R.RULE.name == "clean_retrain_stage2b_rule.md"
-    assert R.S_DRAWS == tuple(range(341, 365)) and R.W_DRAWS == tuple(range(365, 381))
+    assert R.S_DRAWS == tuple(range(341, 373)) and R.W_DRAWS == tuple(range(373, 389)) and len(R.S_DRAWS) == 32
     assert not set(R.S_DRAWS) & set(range(301, 341)) and not set(R.S_DRAWS) & set(R.W_DRAWS)
     assert R.C_KEY == "training-runs/tokens-rvq-clean-s2b-p0-f12/checkpoints/step-00021000.pt"
     assert R.L1_INIT == "training-runs/tokens-rvq-clean-s2b-p0-l11c/checkpoints/step-00020000.pt"

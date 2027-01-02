@@ -1,6 +1,6 @@
 """Clean retrain stage 2b: the draw-range check (as stage 2's, reports/clean_retrain_s2_draw_check.json). Lists every R2
 key under round20/, derived/ and training-runs/, collects every draw number a key names (``draw<N>`` or ``draw-<N>``),
-and reports any in stage 2b's ranges (S 341-364, W read 365-380); and greps scripts/*.py, scripts/**/*.py and
+and reports any in stage 2b's ranges (S 341-372, W read 373-388); and greps scripts/*.py, scripts/**/*.py and
 runpod/fleet/*.sh for those numbers as draws outside stage 2b's own files. Report only."""
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT)]
 PREFIXES = ("acquisition/2026-10-17-v1/youtube-asl-v1/round20/", "acquisition/2026-10-17-v1/derived/", "training-runs/")
-RANGE = range(341, 381)              # stage 2b's declared ranges (default; --lo/--hi check another range)
+RANGE = range(341, 389)              # stage 2b's declared ranges (default; --lo/--hi check another range)
 OWN = {"scripts/clean_prior_s2b_read.py", "scripts/clean_s2b_draw_check.py", "scripts/clean_s2b_mutants.py", "runpod/fleet/clean_prior_s2b_read.sh",
        "runpod/fleet/clean_prior_s2b_smoke.sh", "runpod/fleet/clean_prior_s2b_chain.sh"}
 KEY_DRAW = re.compile(r"draw[-_]?(\d+)")

@@ -46,7 +46,8 @@ committed before any stage-2b code or number) and the prep report (`reports/clea
    (`reports/clean_retrain_s2b_devread_bars.md`, 4b8fabe): 16 spent development draws of the stopped leg 1 against
    W14b, scoring G2 as own recall (M1) and as own − next-caption recall (M2), with M2's validity argued and its checks
    stated before computing, and the decision rule (smallest K with joint ≥ 0.80 at the upper 80% bound of the measured
-   per-draw SD; M2 only if valid and more powerful) fixed in advance. The rule chose **M2 at K = 24** (section 8). The
+   per-draw SD; M2 only if valid and more powerful) fixed in advance. The rule chose **M2 at K = 24**; the coordinator
+   then chose **K = 32** for robustness (joint 0.894; section 8b). The
    −0.02 floor is unchanged; M2 is the form of the spotting guard RC0 reads v2–v7 used. The dev read saw the stopped
    leg 1, not stage 2b's C. **Caveat (review):** M2 is not uniformly stricter than own recall. If C's next-caption
    (non-specific) recall falls relative to W's, for example with damped motion, M2 can pass where own recall would fail
@@ -67,19 +68,19 @@ real-signer span and the face held (adequate), and lose no more than 0.024 nats 
 | **C** | `tokens-rvq-clean-s2-p0-f12` step 21000 | **`tokens-rvq-clean-s2b-p0-f12` step 21000**, initialised from `tokens-rvq-clean-s2b-p0-l11c` step 20000; **both legs trained with `--seed 1`** (checked in both run.json files). Everything else of the schedule is stage 2's (section 6) |
 | **C1 / C2 thresholds** | 0.64 / 0.6267 | **0.7333 / 0.7067** (44 and 43 of 60 words), pinned in `reports/clean_retrain_s2b_c1c2_words.json` (SHA-256 `6dbfb019…`; section 7) |
 | **G2's metric** | own-word recall, C − W | **own-word recall minus next-caption recall, C − W** (the next caption: the next G2 caption of S, cyclically; G2 captions = non-empty selection with at least one v2 label). Floor −0.02, bounds and masks unchanged (section 8; `clean_prior_s2b_read.own_minus_next`, `next_captions`). V1's derangement for G3 is stage 2's, unchanged |
-| **Draws** | S 301–324, W read 325–340 | **S 341–364, W read 365–380** (stage 2's draws are not reused; the W read of stage 2 generated samples at 325–340 before it was stopped). Checked unused over 1,107,992 R2 keys (highest draw below 900: 232) and the repository: `reports/clean_retrain_s2b_draw_check.json` |
+| **Draws** | S 301–324, W read 325–340 | **K = 32: S 341–372, W read 373–388** (stage 2's draws are not reused; the W read of stage 2 generated samples at 325–340 before it was stopped). Checked unused (341–388) over 1,108,015 R2 keys (highest draw below 900: 232) and the repository: `reports/clean_retrain_s2b_draw_check.json` |
 | **R2 prefix** | `round20/clean-prior-s2` | `round20/clean-prior-s2b` |
 | **Pins (void if any fails)** | stage 2's | stage 2's, plus: every words and sentences output records `leg_rule = v2-leg-rule-v1`; every sentences output records `g2_next = g2-captions-cyclic-v1` with the map's SHA-256 and G2 caption count, one map in all draws, equal to the map the verdict recomputes from the entries, and no G2 caption with own recall but no next-caption recall; every C1/C2 exposure read carries the leg-rule sidecar naming its payload's SHA-256, recogniser v2, and the module SHA-256, which must equal the one the pinned thresholds were read with (`32116164…`); otherwise the check exits as a setup error, never as a stop; both legs' seed is 1; the pod smoke fails unless its verdict records the leg rule and every pin passes |
-| **Budget** | $130 bound | **Planned $130** (upper), see section 10; raised from $100 because the development read measured one-sample generation 2–4× slower than stage 2's cost model. The owner's update of 2027-01-02: the bound is soft. An overrun is allowed when there is evidence it helps and **needs a recorded reason** in this rule's erratum and the coordinator's sheet; it is **not a stop**. Only the $6/h total Runpod cap is hard. **K = 24 is fixed at declaration:** after declaration an overrun may pay for reruns (infrastructure, a failed leg retry as stage 2's erratum item 2) and the declared read's real cost, never for extra draws; the verdict voids on any other number of draws (`clean_prior_s2_read.decide`) |
+| **Budget** | $130 bound | **Planned $130** (upper), see section 10; raised from $100 because the development read measured one-sample generation 2–4× slower than stage 2's cost model. The owner's update of 2027-01-02: the bound is soft. An overrun is allowed when there is evidence it helps and **needs a recorded reason** in this rule's erratum and the coordinator's sheet; it is **not a stop**. Only the $6/h total Runpod cap is hard. **K = 32 is fixed at declaration:** after declaration an overrun may pay for reruns (infrastructure, a failed leg retry as stage 2's erratum item 2) and the declared read's real cost, never for extra draws; the verdict voids on any other number of draws (`clean_prior_s2_read.decide`) |
 
 **Stage 2's erratum, read for stage 2b:** its code fixes and clarifications apply, with `clean_prior_s2.sh` read as
-`clean_prior_s2b.sh`, the prefix `clean-prior-s2` as `clean-prior-s2b`, draws 301–340 as 341–380, and the $130 bound as
+`clean_prior_s2b.sh`, the prefix `clean-prior-s2` as `clean-prior-s2b`, draws 301–340 as 341–388, and the $130 bound as
 this rule's soft budget. The stage-2 read's own error message still names draws 301–324; stage 2b's values are set by
 `clean_prior_s2b_read.configure` (the stage-2 file is not edited).
 
 Everything else is stage 2's: S (1,223 captions, `8eb2635c…`), the clean mix (`65484269…`), T-c′ and its refit gains,
 r-clean, the clean stage-2 model and `EMPTY_DENSITY` 1.1818, R+P+L / T* / FL0.1 / finger filter, guidance and
-temperatures, one sample per entry per draw, K = 24, the canary, every condition's limit and bound, the outcomes.
+temperatures, one sample per entry per draw, the canary, every condition's limit and bound, the outcomes.
 
 ## 3. Data
 
@@ -128,7 +129,7 @@ T-c′ 0.9333 (the stopped leg 1's 20k); ratio 1.00 (capped at 1).
 **Outcomes:** stage 2's (GO-PARITY, GO-ADEQUATE, STOP; no "direction only" tier). A STOP is reported as failed; P0 is
 not retrained, reselected or re-read to pass.
 
-## 8. Draws and G2's metric: the development read (chosen K = 24, G2 = own − next)
+## 8. Draws and G2's metric: the development read (G2 = own − next; K = 32 by the coordinator's choice)
 
 ### 8b. The G2 development read (`reports/clean_retrain_s2b_devread.json`; bars 4b8fabe, committed before any pod)
 
@@ -168,8 +169,11 @@ draw noise: its per-draw SD is 24% lower than M1's.
 
 **K = 24 passes by very little** (review): with W2 at PT-L3's report-only 0.9855 (correlation 0.3) instead of 1.00 the
 joint is 0.800; with simulation seeds 1 and 2 it is 0.808–0.809. K = 32 gives 0.894 (about $20–23 more with parallel
-draws, section 10). The rule's outcome is K = 24; **choosing K = 32 before declaration is open to the coordinator**,
-with the reason recorded, and is recommended here for robustness. K is fixed once declared.
+draws, section 10). The rule's outcome is K = 24; choosing K = 32 before declaration was left to the coordinator.
+
+**Coordinator's decision (2027-01-02, before declaration): K = 32**, G2 = own − next, own-recall G2 reported beside it.
+Reason: robustness of the power (0.894 at K = 32 against 0.812 at 24, whose margin vanishes with W2 at 0.9855). The
+draws are S 341–372 and the W read 373–388. K is fixed from here.
 
 **What the dev read also says (report only):** the stopped clean leg 1 spots its words **better** than W14b under the
 leg rule (+0.08 own recall), so G2 is not expected to bind for a clean C of similar quality; recogniser v2 shares
@@ -225,7 +229,7 @@ ASLLVD signers with the clean data (stage 2's disclosure 6), which favours C her
 | PT-L1 | module exact; non-v2 inputs byte-identical; both arms wired; mutants killed; stage 2 and RC0 untouched | **PASS** (29 tests with the G2 change, plus 6 for the development read; 29/29 mutants) |
 | PT-L2 | measurement | G2 recall 0.395 → 0.518, W1 top-5 0.588 → 0.793 under the rule (section 8) |
 | PT-L3 | P(≥ GO-ADEQUATE \| C = W) ≥ 0.80 at K = 24 | **FAIL: 0.524** (own recall, W-only spreads; section 8a) |
-| Dev read | K and G2 metric by the pre-stated rule (bars 4b8fabe) | **PROCEED: G2 = own − next, K = 24, joint 0.812**; M2 valid; controls pass (section 8b) |
+| Dev read | K and G2 metric by the pre-stated rule (bars 4b8fabe) | **PROCEED: G2 = own − next, K = 24, joint 0.812**; M2 valid; controls pass. **Declared K = 32 (joint 0.894), the coordinator's choice** (section 8b) |
 | PT-L4 | RC0's (and v3's) retarget byte-identical with the legs invalid | **PASS** |
 | PT-L5 | L11c under the rule within one word of 0.9167 / 0.8833; controls | **PASS:** 0.9167 / 0.8833 exactly (controls: prep report) |
 
@@ -240,13 +244,13 @@ vCPUs). **The read therefore runs its draws and word shards as parallel processe
 |---|---|---:|---:|
 | Smoke, leg 1, leg 2 | as stage 2 | 7.3 | 7.9 |
 | Word read W | 1,028 entries × 16 samples × 2 arms = 32,896 samples (27–55 process-hours) | 9–18 (27–55) | 10–20 (29–60) |
-| Sentence read S, K = 24 | generation 24 × 1,642 = 39,408 samples (32–66 process-hours); v1 reads 2 × 1,223 × 24 × 2.6 s ≈ 42.4 h; canary 2 h | 55–66 (76–110) | 60–72 (83–120) |
-| **Total, K = 24** | | **71–91** (110–172) | **$78–100** ($120–188) |
-| Extra for K = 32 | 8 more draws | 18–21 | $20–23 |
+| Sentence read S, **K = 32** | generation 32 × 1,642 = 52,544 samples (43–88 process-hours); v1 reads 2 × 1,223 × 32 × 2.6 s ≈ 56.5 h (not assumed to gain from parallel processes); canary 2 h | 73–88 (102–147) | 79–95 (111–160) |
+| **Total, K = 32** | | **89–113** (136–209) | **$97–123** ($148–228) |
 
-- **Planned budget: $130** (upper; stage 2 planned $93.9 on its old cost model): K = 24 with parallel processes
-  ($78–100), with room for K = 32 ($98–123) or one rerun. Serial execution could reach $188; the soft bound allows it
-  with the reason recorded.
+- **Planned budget: $130** (upper; stage 2 planned $93.9 on its old cost model): K = 32 with parallel processes per
+  pod, $97–123. Serial execution could reach $228. **Recorded reason for any overrun past $130:** the measured
+  generation rate (600–1,230 samples per hour per process, 2–4× below stage 2's cost model) and the coordinator's
+  K = 32 for robustness; a further overrun (a rerun) is recorded in the erratum and the sheet, never a stop.
 - Spent so far: stage 2 about $4.6; the development read about **$12.4** (4 L40S pods, 11.4 pod-hours).
 - The owner's soft bound: an overrun needs a recorded reason (erratum and sheet), not a stop. Total Runpod spend
   ≤ $6/h is hard, checked before each launch. K is fixed at declaration; an overrun never buys draws.
@@ -264,8 +268,8 @@ vCPUs). **The read therefore runs its draws and word shards as parallel processe
 - Tests: `tests/test_clean_s2b_leg_rule.py`; mutants `scripts/clean_s2b_mutants.py` →
   `reports/clean_retrain_s2b_mutants.json`.
 
-At declaration: the declaration line replaces this draft status; the draw check is repeated; the ledger
-(`scripts/build_declared_reads.py`) gets a "running" row.
+At declaration: the declaration line replaces the pre-declaration status; the draw check is repeated for 341–388
+(`reports/clean_retrain_s2b_draw_check.json`); the ledger (`scripts/build_declared_reads.py`) gets a "running" row.
 
 ## 12. Independent review (2027-01-02, before declaration): GO after fixes, no blockers
 

@@ -8,7 +8,7 @@ features (W2) and the face/blink activity (N) read the unmodified states, as in 
 
 Stage 2b's values (``configure``): the rule file, the R2 prefix ``round20/clean-prior-s2b``, C = leg 2 of
 ``tokens-rvq-clean-s2b-p0-f12`` at step 21000 initialised from ``tokens-rvq-clean-s2b-p0-l11c`` step 20000, both legs
-trained with seed 1 (checked in their run.json), fresh draws (S 341-364, W read 365-380), and the code files of the
+trained with seed 1 (checked in their run.json), fresh draws (K = 32: S 341-372, W read 373-388), and the code files of the
 digest (stage 2's plus this script, the leg-rule module and stage 2b's rule). Every output records ``leg_rule``; the
 verdict's pins require it on every words and sentences output.
 
@@ -37,8 +37,8 @@ VALUES = dict(
     PROBE="clean-prior-s2b-read",
     RULE=ROOT / "reports" / "clean_retrain_stage2b_rule.md",
     PREFIX="acquisition/2026-10-17-v1/youtube-asl-v1/round20/clean-prior-s2b",
-    S_DRAWS=tuple(range(341, 365)),
-    W_DRAWS=tuple(range(365, 381)),
+    S_DRAWS=tuple(range(341, 373)),          # K = 32 (the rule, section 8b: the coordinator chose 32)
+    W_DRAWS=tuple(range(373, 389)),
     C_RUN=C_RUN,
     C_KEY=f"training-runs/{C_RUN}/checkpoints/step-00021000.pt",
     L1_INIT=f"training-runs/{L1_RUN}/checkpoints/step-00020000.pt",

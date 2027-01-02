@@ -3,8 +3,8 @@
 # a full run needs the declared rule's SHA-256 in S2B_DECLARED, checked against the file). Recogniser v2 reads under the leg rule.
 #   S2_PHASE=entries                          text only, once
 #   S2_PHASE=references S2_ARM=C|W            reference clips' copy features (real and the arm's round trip)
-#   S2_PHASE=words S2_ARM=C|W S2_SHARD=k S2_SHARDS=n   the W read (16 samples per entry, draws 365-380)
-#   S2_PHASE=sentences S2_DRAW=341..364       one draw of S, both arms, the canary first
+#   S2_PHASE=words S2_ARM=C|W S2_SHARD=k S2_SHARDS=n   the W read (16 samples per entry, draws 373-388)
+#   S2_PHASE=sentences S2_DRAW=341..372       one draw of S, both arms, the canary first
 #   S2_PHASE=verdict                          every condition and the outcome
 # C_KEY / C_SHA256: P0's last checkpoint (tokens-rvq-clean-s2b-p0-f12, step 21000). SMOKE=N: N items under .../clean-prior-s2b/smoke/<stamp>,
 # any C (C_MIX_SHA256 its mix). DRY_RUN=1: print the command and exit. S2B-READ-DONE at the end.

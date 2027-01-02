@@ -35,7 +35,7 @@ MUTANTS = {
     "pins ignore the word outputs": ("read", "v2_outputs = list(shards) + [m for a in R.ARMS for m in word_meta[a]]",
                                      "v2_outputs = list(shards)"),
     "seeds not checked": ("read", "out = dict(s2_checks(store, key), **seeds_ok(store))", "out = dict(s2_checks(store, key))"),
-    "stage 2's S draws": ("read", "S_DRAWS=tuple(range(341, 365))", "S_DRAWS=tuple(range(301, 325))"),
+    "stage 2's S draws": ("read", "S_DRAWS=tuple(range(341, 373))", "S_DRAWS=tuple(range(341, 365))"),
     "stage 2's C run": ("read", 'C_RUN = "tokens-rvq-clean-s2b-p0-f12"', 'C_RUN = "tokens-rvq-clean-s2-p0-f12"'),
     "G2 back to own recall": ("read", "        out = s2_sentence_conditions(own_minus_next(shards))", "        out = s2_sentence_conditions(shards)"),
     "G2 own plus next": ("read", "own - other", "own + other"),
