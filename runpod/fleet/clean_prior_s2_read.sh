@@ -35,6 +35,9 @@ if [ "${SMOKE:-0}" = 0 ]; then
 fi
 source /root/r2env.sh
 export PATH=/root/venv/bin:$PATH OMP_NUM_THREADS=8 MKL_NUM_THREADS=8 OPENBLAS_NUM_THREADS=8
+if [ "$PHASE" = sentences ]; then    # instrument v1 (T5) needs transformers: W5's and the L-confirm read's pinned version
+  uv pip install -q 'transformers==4.57.6' sentencepiece || { echo "transformers install failed"; echo S2-READ-DONE; exit 1; }
+fi
 echo "S2 $PHASE ${S2_ARM:-} ${S2_DRAW:-} $(date -u)"
 "${ARGS[@]}" > /root/s2-read.log 2>&1
 s=$?; tail -5 /root/s2-read.log

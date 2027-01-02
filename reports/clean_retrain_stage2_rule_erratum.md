@@ -43,3 +43,10 @@ The first pod smoke on bab0a8b ran the training chain end to end: both 300-step 
   C is now loaded as is (it must have no accepted gains), then post-processed with the refitted gains.
 
 The bundle is re-frozen at the fix commit, and the smoke is repeated on it with a new stamp.
+
+## Smoke 20270102T0612 found one setup defect (fixed; no limit changed)
+
+The second smoke ran the chain, then the entries, references and words phases for both arms. The sentences phase
+stopped: `transformers` was not installed, and instrument v1 (T5) needs it. The read's pod script now installs
+`transformers==4.57.6` and sentencepiece before the sentences phase, the version W5's and the L-confirm read's jobs
+pin. The bundle is re-frozen, and the smoke is repeated.
