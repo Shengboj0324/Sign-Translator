@@ -115,18 +115,58 @@ T-c′ 0.9333 (the stopped leg 1's 20k); ratio 1.00 (capped at 1).
 **Outcomes:** stage 2's (GO-PARITY, GO-ADEQUATE, STOP; no "direction only" tier). A STOP is reported as failed; P0 is
 not retrained, reselected or re-read to pass.
 
-## 8. Power at 24 draws under the rule (PT-L3)
+## 8. Power at 24 draws under the rule (PT-L3): **FAILS its bar (0.524 < 0.80). This draft cannot be declared as is.**
 
-FILLED FROM `reports/clean_retrain_s2b_ptl3.json` WHEN PT-L2 FINISHES.
+**Inputs (PT-L2, `reports/clean_retrain_s2b_ptl2.json`):** W14b one sample per entry, development draws 911–914,
+593 captions with v2-label words in 220 videos; 1,028 W-read entries.
+
+| v2 reading of W | Rule off | Rule on |
+|---|---:|---:|
+| G2 own-word recall, mean | 0.395 | 0.518 |
+| per-draw means (911 / 912 / 913 / 914) | 0.375 / 0.406 / 0.423 / 0.377 | 0.504 / 0.487 / 0.551 / 0.528 |
+| σ_e (within caption, across draws) / σ_g (draw-common) / σ_c (caption) | 0.157 / 0.022 / 0.190 | 0.152 / 0.027 / 0.199 |
+| W1 top-5, mean over entries (4 samples each) | 0.588 | 0.793 |
+| W1 pooled per-sample variance | 0.135 | 0.093 |
+
+**Power (`reports/clean_retrain_s2b_ptl3.json`; 4,000 simulated reads, seed 0):**
+
+| K | G2 (bar's model: interaction 0.199) | G2 (no interaction) | W1 | A · G1 · G3 · WA (stage 2) | **Joint (bar)** | Joint × W2 at ρ 0.5 / 0.3 | Cost (upper) |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 16 | 0.426 | 0.539 | 1.00 | 0.968 | 0.412 | 0.397 / 0.365 | $73.6 |
+| **24** | **0.535** | 0.707 | 1.00 | 0.979 | **0.524** | 0.505 / 0.464 | $93.9 |
+| 32 | 0.600 | 0.818 | 1.00 | 0.985 | 0.591 | 0.569 / 0.524 | $114.3 |
+| 40 | 0.657 | 0.900 | 1.00 | — | — | — | $134.6 |
+
+**What fails, and why (diagnosis after the bar; report only).**
+- G2 is the only weak factor. W1 is 1.00 in every case (its 1,028 entries × 16 samples make its SE small).
+- The main cause is **W's draw-common spotting variance with one sample per entry**: σ_g ≈ 0.027 under the rule (0.022
+  without). Every caption of a draw shares that draw's word samples, so a draw with weak samples lowers every caption.
+  Paired, √2 × 0.027 / √24 ≈ 0.008 of SE from draws alone, against a 0.02 margin. It is estimated from only 4 draws
+  (90% interval for the draw-mean SD about 0.017–0.082).
+- The bar's interaction term (the larger of stage 2's 0.051 and the arm's caption SD, 0.199) is very conservative: it
+  treats C's and W's caption profiles as unrelated. With stage 2's own interaction estimate (0.051), G2 at K = 24 is
+  0.695 (K = 32: 0.799; 40: 0.880; 48: 0.924). None of these is the bar; they are reported so the coordinator can
+  choose.
+- **Stage 2's declared G2 power (0.987 at 24) was optimistic too.** With W's measured one-sample components and no
+  rule, G2 is 0.647 (bar's interaction) to 0.844 (none) at K = 24. Stage 2's inputs were the OpenASL read's
+  best-of-16 arms, whose draw-common SD (0.020) is lower, and were measured on own − mismatched recall, while both
+  rules' G2 reads own recall only. So this is not an effect of the leg rule; the rule moves G2 at K = 24 from 0.844
+  to 0.707 (no interaction) by raising σ_g slightly.
+- **More draws** help G2 but slowly (σ_g shrinks as 1/√K): with stage 2's interaction, about K = 32 for G2 ≈ 0.80 and
+  K = 40 ($134.6) for 0.88. **More draws do not help W2**, a word-level condition (1,028 entries × 16 samples; stage
+  2's paired model gives P(W2) 0.985 at ρ 0.3 with the real 1,028 entries, against 0.886 at the 600 it assumed).
+
+**Consequence:** by the pre-committed bar this draft is not declarable at K = 24. Redesign options are in the prep
+report (section 4); none is chosen here.
 
 ## 9. Pre-tests (C0)
 
 | PT | Bar | Result |
 |---|---|---|
-| PT-L1 | module exact; non-v2 inputs byte-identical; both arms wired; mutants killed; stage 2 and RC0 untouched | see the prep report |
-| PT-L2 | measurement | see the prep report |
-| PT-L3 | P(≥ GO-ADEQUATE \| C = W) ≥ 0.80 at K = 24 | see section 8 |
-| PT-L4 | RC0's (and v3's) retarget byte-identical with the legs invalid | see the prep report |
+| PT-L1 | module exact; non-v2 inputs byte-identical; both arms wired; mutants killed; stage 2 and RC0 untouched | **PASS** (23 tests, 20/20 mutants) |
+| PT-L2 | measurement | G2 recall 0.395 → 0.518, W1 top-5 0.588 → 0.793 under the rule (section 8) |
+| PT-L3 | P(≥ GO-ADEQUATE \| C = W) ≥ 0.80 at K = 24 | **FAIL: 0.524** (G2 0.535; section 8) |
+| PT-L4 | RC0's (and v3's) retarget byte-identical with the legs invalid | **PASS** |
 | PT-L5 | L11c under the rule within one word of 0.9167 / 0.8833; controls | **PASS:** 0.9167 / 0.8833 exactly (controls: prep report) |
 
 ## 10. Compute and cost (upper end, L40S secure at $1.09/h)

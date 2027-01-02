@@ -29,7 +29,7 @@ The draft rule is `reports/clean_retrain_stage2b_rule.md` (kept as a draft; not 
    differs from v2 on the raw batch. A layout without all four legs is refused.
 2. **Byte-identical non-v2 readings** (the legs set invalid in the state itself, the strongest form): back-translator
    v1's keypoint points, validity and features; W2's copy features; WA's six wrist readings; N's face and blink activity.
-   Three seeds. PT-L2 repeated the copy, wrist and N checks on 80 real W14b samples (section PT-L2).
+   Three seeds. PT-L2 repeated the copy, wrist and N checks on 40 real W14b samples (10 per draw): all byte-identical.
 3. **Wiring.** Inside the stage-2b read's words phase (arm C, arm W), its sentences phase (one recogniser for both arms)
    and the exposure wrapper, `load_model("sign-recognizer-v2")` returns the leg-rule recogniser; another recogniser run
    is not wrapped; the loader is restored on exit. A source test confirms that every v2 site (`run_words`,
@@ -44,11 +44,27 @@ The draft rule is `reports/clean_retrain_stage2b_rule.md` (kept as a draft; not 
 
 ### PT-L2 (measurement; no bar)
 
-PENDING (running: W14b, draws 911–914, 1,213 entries generated per draw).
+`reports/clean_retrain_s2b_ptl2.json` (rows kept off the repository on scratch, then deleted). W14b one sample per entry,
+draws 911–914, 1,213 entries generated per draw (about 41–47 min per draw on one Mac core), 593 captions with v2-label
+words in 220 videos, 1,028 W-read entries, no missing readings.
 
-### PT-L3 (power at 24 draws; hard stop, bar ≥ 0.80)
+| | Rule off | Rule on |
+|---|---:|---:|
+| G2 own-word recall | 0.395 | 0.518 |
+| σ_e / σ_g / σ_c / video ICC | 0.157 / 0.022 / 0.190 / 0 | 0.152 / 0.027 / 0.199 / 0 |
+| W1 top-5 (mean over entries) | 0.588 | 0.793 |
+| W1 pooled per-sample variance / per-entry SD | 0.135 / 0.376 | 0.093 / 0.308 |
 
-PENDING.
+The rule raises W's own v2 readings a lot (spotting +0.12, word top-5 +0.21): W14b's decoded legs cost it too.
+
+### PT-L3 (power at 24 draws; hard stop, bar ≥ 0.80): **FAIL, 0.524**
+
+`reports/clean_retrain_s2b_ptl3.json`; the table and the diagnosis are in the rule's section 8. In short: G2 = 0.535
+at K = 24 under the bar's model (W1 1.00; A · G1 · G3 · WA 0.979 from stage 2). The cause is W's draw-common spotting
+variance with one sample per entry (σ_g ≈ 0.027, from only 4 draws), made worse by the bar's deliberately conservative
+interaction term (0.199, the arm's caption SD). It is not the leg rule: without the rule the same measurement gives G2
+0.647 (bar's model) / 0.844 (no interaction) at K = 24, far below the 0.987 stage 2 declared from best-of-16 inputs on
+a different spotting metric.
 
 ### PT-L4 (the avatar never sees the rule; hard stop): **PASS**
 
@@ -106,7 +122,25 @@ exposure reads of L11c and its siblings): v2 comparisons across generators exist
 not audited here. RC0's own v2 numbers move under the rule (d2 reconstruction on R300 0.570 → 0.703, stage 1c);
 back-translator v1, which decides RC0's reads, is unaffected.
 
-## 4. Independent review
+## 4. What this means for stage 2b, and the options (not chosen here)
+
+PT-L1, PT-L4 and PT-L5 pass; **PT-L3 fails**, so the draft is not declarable at K = 24 under its committed bar.
+Reported alternatives (all after the bar; none changes it):
+
+| Option | G2 at the option | Joint (≈ G2 × 0.98) | Cost (upper) | Note |
+|---|---:|---:|---:|---|
+| K = 24, interaction as stage 2 estimated it (0.051) | 0.695 | ≈ 0.68 | $93.9 | still below 0.80 |
+| K = 32, interaction 0.051 | 0.799 | ≈ 0.79 | $114.3 | at the edge |
+| K = 40, interaction 0.051 | 0.880 | ≈ 0.86 | $134.6 | over the old $130 (now soft) |
+| K = 48, interaction 0.051 | 0.924 | ≈ 0.91 | $155.0 | |
+| K = 40, bar's interaction (0.199) | 0.657 | ≈ 0.64 | $134.6 | the bar's own model never reaches 0.80 by K = 48 (0.699) |
+
+Other levers, unmeasured: measure σ_g and the C/W caption interaction better (more development draws; a dev read of the
+stopped clean leg 1 against W under the rule would give a real interaction estimate without touching the new C); or
+read G2 as own − next-sentence recall, as later RC0 reads did, which may remove draw-common shifts (stage 2's power
+inputs used that metric). More sentence draws do not help W2 (word level). Choosing among these needs a new bar.
+
+## 5. Independent review
 
 One reviewer, given only the code and the draft rule: **GO after fixes, no blockers**. Its answers and the fixes are in
 the rule's section 12. Re-check at 00af25a: **RESOLVED**; its one remaining wording item (the W2(b) and timed-vocabulary
