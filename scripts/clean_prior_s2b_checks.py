@@ -2,8 +2,9 @@
 (``clean_prior_s2_checks.py``: the pinned 60 words, free-run top-5 against a threshold; leg 1's training health) with
 stage 2b's pinned file (``reports/clean_retrain_s2b_c1c2_words.json``: the same 60 words, thresholds from stage 2's
 formula read under the leg rule) and one more requirement on a word check: the exposure read carries the leg-rule
-sidecar (``clean_prior_s2b_exposure.py``) with the rule id ``v2-leg-rule-v1`` and the module's SHA-256 of this code
-(without it the check exits 1: a setup error, never a stop). Exit 0 on a pass, 3 on a stop."""
+sidecar (``clean_prior_s2b_exposure.py``) with the rule id ``v2-leg-rule-v1``, the exposure payload's SHA-256, recogniser
+v2, and the module's SHA-256 of this code, equal to the one the pinned thresholds were read with (without it the check
+exits 1: a setup error, never a stop). Exit 0 on a pass, 3 on a stop."""
 from __future__ import annotations
 
 import argparse
@@ -28,10 +29,17 @@ def pinned() -> dict:
     return p
 
 
-def leg_rule_ok(sidecar: dict | None, exposure_key: str) -> bool:
+def leg_rule_ok(sidecar: dict | None, exposure_key: str, payload: bytes, pinned_file: dict) -> bool:
+    """The sidecar names this exposure read (key and payload SHA-256), recogniser v2, the rule id, and the module SHA-256
+    of this code, which must also be the module the pinned thresholds' L11c reads were made with."""
     from signtranslator.eval import v2_leg_rule as L
+    module = hashlib.sha256(MODULE.read_bytes()).hexdigest()
+    reference = {s["leg_rule"]["module_sha256"] for s in pinned_file["source"].values()}
+    report = json.loads(payload)
     return bool(sidecar) and sidecar.get("rule_id") == L.RULE_ID and sidecar.get("exposure_key") == exposure_key \
-        and sidecar.get("module_sha256") == hashlib.sha256(MODULE.read_bytes()).hexdigest()
+        and sidecar.get("exposure_sha256") == hashlib.sha256(payload).hexdigest() \
+        and report.get("recognizer_run") == L.RECOGNISER_RUN == sidecar.get("exposure_recognizer_run") \
+        and sidecar.get("module_sha256") == module and reference == {module}
 
 
 def main(argv=None) -> int:
@@ -50,9 +58,10 @@ def main(argv=None) -> int:
         raise SystemExit(f"{a.output_key} exists (write-once)")
     if a.cmd == "words":
         side = json.loads(store.get(X.sidecar_key(a.exposure))) if store.exists(X.sidecar_key(a.exposure)) else None
-        if not leg_rule_ok(side, a.exposure):
+        payload, pin = store.get(a.exposure), pinned()
+        if not leg_rule_ok(side, a.exposure, payload, pin):
             raise SystemExit(f"{a.exposure} was not read under the leg rule (no valid sidecar): a setup error, not a stop")
-        out = dict(C.word_check(json.loads(store.get(a.exposure)), a.check, pinned()), leg_rule=side)
+        out = dict(C.word_check(json.loads(payload), a.check, pin), leg_rule=side)
     else:
         key = f"training-runs/{a.run}/log/step-{a.upto:08d}.json"
         entries = [e for e in json.loads(store.get(key)) if e["step"] <= a.upto]

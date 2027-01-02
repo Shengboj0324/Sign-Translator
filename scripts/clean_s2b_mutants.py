@@ -39,8 +39,10 @@ MUTANTS = {
     "stage 2's S draws": ("read", "S_DRAWS=tuple(range(341, 365))", "S_DRAWS=tuple(range(301, 325))"),
     "stage 2's C run": ("read", 'C_RUN = "tokens-rvq-clean-s2b-p0-f12"', 'C_RUN = "tokens-rvq-clean-s2-p0-f12"'),
     "exposure without the rule": ("exposure", "    with L.leg_rule_v2():\n        status = X2.main(argv)", "    status = X2.main(argv)"),
-    "checks accept any module": ("checks", '        and sidecar.get("module_sha256") == hashlib.sha256(MODULE.read_bytes()).hexdigest()', ""),
+    "checks accept any module": ("checks", 'and sidecar.get("module_sha256") == module and reference == {module}', 'and reference == reference'),
+    "checks ignore the reference module": ("checks", "and reference == {module}", ""),
     "checks accept another exposure": ("checks", 'and sidecar.get("exposure_key") == exposure_key \\\n', "\\\n"),
+    "checks accept a rerun payload": ("checks", 'and sidecar.get("exposure_sha256") == hashlib.sha256(payload).hexdigest() \\\n', "\\\n"),
 }
 
 

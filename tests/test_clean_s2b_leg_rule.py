@@ -321,19 +321,32 @@ def test_the_exposure_wrapper_reads_under_the_rule_and_writes_the_sidecar(fake_l
         def put(self, key, payload):
             puts[key] = payload
 
+        def get(self, key):
+            return puts[key]
+
     def probe(argv):
         from validate_sign_recognizer import load_model
         seen.append(type(load_model(None, "sign-recognizer-v2", "cpu")[0]).__name__)
+        Store(None).put(argv[argv.index("--output-key") + 1], json.dumps(dict(recognizer_run="sign-recognizer-v2")).encode())
         return 0
     monkeypatch.setattr(X2, "main", probe)
     monkeypatch.setattr(TMD, "R2Store", Store)
     assert XB.main(["--checkpoint-key", "k", "--gains", "body=1,left_hand=1,right_hand=1", "--output-key", "o.json"]) == 0
     assert seen == ["LegRuleRecognizer"]
     side = json.loads(puts["o.json.leg-rule.json"])
-    assert side["rule_id"] == "v2-leg-rule-v1" and side["exposure_key"] == "o.json"
-    assert side["module_sha256"] == hashlib.sha256((ROOT / "signtranslator/eval/v2_leg_rule.py").read_bytes()).hexdigest()
-    assert CB.leg_rule_ok(side, "o.json") and not CB.leg_rule_ok(side, "other.json") and not CB.leg_rule_ok(None, "o.json")
-    assert not CB.leg_rule_ok(dict(side, module_sha256="0" * 64), "o.json")
+    module = hashlib.sha256((ROOT / "signtranslator/eval/v2_leg_rule.py").read_bytes()).hexdigest()
+    assert side["rule_id"] == "v2-leg-rule-v1" and side["exposure_key"] == "o.json" and side["module_sha256"] == module
+    payload, pin = puts["o.json"], CB.pinned()
+    assert CB.leg_rule_ok(side, "o.json", payload, pin)
+    assert not CB.leg_rule_ok(side, "other.json", payload, pin) and not CB.leg_rule_ok(None, "o.json", payload, pin)
+    assert not CB.leg_rule_ok(dict(side, module_sha256="0" * 64), "o.json", payload, pin)
+    rerun = json.dumps(dict(recognizer_run="sign-recognizer-v2", rerun=True)).encode()      # overwritten without the rule
+    assert not CB.leg_rule_ok(side, "o.json", rerun, pin)
+    other = json.dumps(dict(recognizer_run="sign-recognizer-v3d")).encode()
+    assert not CB.leg_rule_ok(dict(side, exposure_sha256=hashlib.sha256(other).hexdigest()), "o.json", other, pin)
+    stale = json.loads(json.dumps(pin))
+    stale["source"]["10000"]["leg_rule"]["module_sha256"] = "1" * 64
+    assert not CB.leg_rule_ok(side, "o.json", payload, stale)
 
 
 def test_the_s2b_values_and_their_reversal(s2b):

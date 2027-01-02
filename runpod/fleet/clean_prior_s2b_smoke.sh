@@ -16,6 +16,6 @@ run env S2_PHASE=entries || exit 1
 for a in W C; do run env S2_PHASE=references S2_ARM=$a; run env S2_PHASE=words S2_ARM=$a; done
 run env S2_PHASE=sentences S2_DRAW=999
 run env S2_PHASE=verdict
-python -c "import os,sys,json; from signtranslator.data.text_motion_dataset import R2Store; v=json.loads(R2Store(os.environ).get(sys.argv[1])); print('SMOKE verdict', json.dumps(v['verdict']), 'canary', v['conditions'].get('canaries_pass'), 'leg_rule', v['conditions']['pin_checks'].get('leg_rule'))" \
-  acquisition/2026-10-17-v1/youtube-asl-v1/round20/clean-prior-s2b/smoke/$ST/verdict.json || { echo "SMOKE-DONE verdict missing"; exit 1; }
+python -c "import os,sys,json; from signtranslator.data.text_motion_dataset import R2Store; v=json.loads(R2Store(os.environ).get(sys.argv[1])); c=v['conditions']; print('SMOKE verdict', json.dumps(v['verdict']), 'canary', c.get('canaries_pass'), 'leg_rule', c['pin_checks'].get('leg_rule')); sys.exit(0 if c['pin_checks'].get('leg_rule') is True and c.get('pins_pass') is True else 1)" \
+  acquisition/2026-10-17-v1/youtube-asl-v1/round20/clean-prior-s2b/smoke/$ST/verdict.json || { echo "SMOKE-DONE verdict missing, leg rule not recorded, or a pin failed"; exit 1; }
 echo "SMOKE-DONE 0"

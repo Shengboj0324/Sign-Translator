@@ -33,10 +33,13 @@ committed before any stage-2b code or number) and the prep report (`reports/clea
 5. **G2's −0.02 and W1's −0.05 were not derived from a v2 reading of W.** G2's floor is the project-wide spotting
    floor (W5's precedent, stage-2 plan line 434); W1's is the plan's recognisability margin (stage-2 plan line 439;
    stage 1's rule). Neither moves.
-6. **The avatar never sees the rule.** RC0's renderer holds the legs at rest (`retarget_state(drive_legs=False)`,
+6. **One claim is inferred, not measured:** that v2 "effectively learnt the legs as neutral". Leg observation was
+   measured on the clean corpora (3.8–12.4%), not on v2's own training manifest. The module docstring states it more
+   firmly; the module is not edited, because the pinned thresholds record its SHA-256 (`32116164…`).
+7. **The avatar never sees the rule.** RC0's renderer holds the legs at rest (`retarget_state(drive_legs=False)`,
    `LEG_JOINTS` = the rule's four joints); PT-L4 shows its output byte-identical with the legs invalid, and the same for
    avatar v3. If a future renderer or instrument reads the legs, this rule does not cover it.
-7. **Earlier v2 comparisons carry the confound.** The audit table in `reports/clean_retrain_s2b_prep.md` lists every
+8. **Earlier v2 comparisons carry the confound.** The audit table in `reports/clean_retrain_s2b_prep.md` lists every
    declared read that used recogniser v2; report only, nothing is re-read, RC0 is not changed.
 
 ## 1. Question
@@ -54,8 +57,13 @@ real-signer span and the face held (adequate), and lose no more than 0.024 nats 
 | **C1 / C2 thresholds** | 0.64 / 0.6267 | **0.7333 / 0.7067** (44 and 43 of 60 words), pinned in `reports/clean_retrain_s2b_c1c2_words.json` (SHA-256 `6dbfb019…`; section 7) |
 | **Draws** | S 301–324, W read 325–340 | **S 341–364, W read 365–380** (stage 2's draws are not reused; the W read of stage 2 generated samples at 325–340 before it was stopped). Checked unused over 1,107,988 R2 keys (highest draw below 900: 232) and the repository: `reports/clean_retrain_s2b_draw_check.json` |
 | **R2 prefix** | `round20/clean-prior-s2` | `round20/clean-prior-s2b` |
-| **Pins (void if any fails)** | stage 2's | stage 2's, plus: every words and sentences output records `leg_rule = v2-leg-rule-v1`; every C1/C2 exposure read carries the leg-rule sidecar with the module's SHA-256 (else the check exits as a setup error, never as a stop); both legs' seed is 1 |
-| **Budget** | $130 bound | **Planned $100** (upper), see section 10. The owner's update of 2027-01-02: the bound is soft. An overrun is allowed when there is evidence it helps (more draws for power, a needed rerun) and **needs a recorded reason** in this rule's erratum and the coordinator's sheet; it is **not a stop**. Only the $6/h total Runpod cap is hard |
+| **Pins (void if any fails)** | stage 2's | stage 2's, plus: every words and sentences output records `leg_rule = v2-leg-rule-v1`; every C1/C2 exposure read carries the leg-rule sidecar naming its payload's SHA-256, recogniser v2, and the module SHA-256, which must equal the one the pinned thresholds were read with (`32116164…`); otherwise the check exits as a setup error, never as a stop; both legs' seed is 1; the pod smoke fails unless its verdict records the leg rule and every pin passes |
+| **Budget** | $130 bound | **Planned $100** (upper), see section 10. The owner's update of 2027-01-02: the bound is soft. An overrun is allowed when there is evidence it helps and **needs a recorded reason** in this rule's erratum and the coordinator's sheet; it is **not a stop**. Only the $6/h total Runpod cap is hard. **K = 24 is fixed at declaration:** after declaration an overrun may pay for reruns (infrastructure, a failed leg retry as stage 2's erratum item 2) and the declared read's real cost, never for extra draws; the verdict voids on any other number of draws (`clean_prior_s2_read.decide`) |
+
+**Stage 2's erratum, read for stage 2b:** its code fixes and clarifications apply, with `clean_prior_s2.sh` read as
+`clean_prior_s2b.sh`, the prefix `clean-prior-s2` as `clean-prior-s2b`, draws 301–340 as 341–380, and the $130 bound as
+this rule's soft budget. The stage-2 read's own error message still names draws 301–324; stage 2b's values are set by
+`clean_prior_s2b_read.configure` (the stage-2 file is not edited).
 
 Everything else is stage 2's: S (1,223 captions, `8eb2635c…`), the clean mix (`65484269…`), T-c′ and its refit gains,
 r-clean, the clean stage-2 model and `EMPTY_DENSITY` 1.1818, R+P+L / T* / FL0.1 / finger filter, guidance and
@@ -63,9 +71,10 @@ temperatures, one sample per entry per draw, K = 24, the canary, every condition
 
 ## 3. Data
 
-Stage 2's section 3, unchanged. The W read's entries are the r-clean entries with a recogniser-v2 label: **1,028**
-(stage 2's entries phase, `round20/clean-prior-s2/inputs/entries.json`; stage 2b's entries phase recomputes them and
-the verdict voids unless both arms cover exactly that list).
+Stage 2's section 3, unchanged. The W read's entries are the r-clean entries with a recogniser-v2 label: **1,028** in
+stage 2's entries phase (`round20/clean-prior-s2/inputs/entries.json`). Stage 2b's entries phase recomputes the list
+from the same inputs, and the verdict voids unless both arms' word outputs cover exactly **that recomputed list**
+(stage 2's erratum item B4).
 
 ## 4. Conditions (limits unchanged)
 
