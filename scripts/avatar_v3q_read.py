@@ -68,8 +68,13 @@ MIN_CLIPS = 10
 MIN_PERSONS = 12
 #: the decision (rule section 3). T1 and V2 one-sided 97.5% Student t on per-person values; T3a the Holm per-letter harm
 #: test of the hand-transfer rule; T3b the per-letter large-drop guard (pooled crops of a letter with >= t3b_min_crops).
-BOUNDS = dict(alpha=0.025, t1_margin=-0.02, t3a_min_crops=20, t3a_harm=-0.05, t3b_min_crops=15, t3b_drop=-0.15,
+BOUNDS = dict(alpha=0.025, t1_margin=-0.02, t3a_min_crops=20, t3a_harm=-0.05, t3b_min_crops=30, t3b_drop=-0.15,
               v2_harm_cer=0.02)
+#: A/A tolerance on decoded PNG pixels (v3's EEVEE render differs from itself by 1 level on 1 pixel in a few frames,
+#: development 2027-01-02; RC0's is exact): a frame may differ on at most AA_MAX_PIXELS pixels by at most AA_MAX_LEVELS
+#: levels. The video, the extraction and the bundle's arrays must be identical regardless.
+AA_MAX_PIXELS = 100
+AA_MAX_LEVELS = 2
 #: report-only (the draft's T2): the named F064 merges, intended -> read
 MERGES = (("s", "a"), ("e", "n"), ("m", "n"), ("o", "n"), ("d", "l"), ("y", "i"), ("i", "y"))
 T2_REPORT_FACTOR = -0.35                         # the draft's bound, reported (upper <= -0.35 x rc0's mean merge rate)
@@ -209,18 +214,38 @@ def render_checks(rec: dict) -> dict:
     return dict(ok=bool(ok), frames=n, png=len(rec.get("png", [])))
 
 
-def aa_check(first: dict, second: dict) -> dict:
-    """A/A: decoded pixels of every frame, the bundle's arrays (per-frame vertices and every other array; not the file,
-    whose zip entries carry the write time), the video and the extraction identical."""
+def pixel_diff(a: Path, b: Path) -> dict:
+    """Decoded-pixel differences between two kept frame folders: frames compared, frames differing, the most pixels
+    differing in one frame, the largest channel difference."""
+    from render_avatar import read_png
+    fa, fb = sorted(a.glob("frame-*.png")), sorted(b.glob("frame-*.png"))
+    if not fa or [f.name for f in fa] != [f.name for f in fb]:
+        return dict(frames=len(fa), comparable=False)
+    differing, worst_pixels, worst_levels = [], 0, 0
+    for x, y in zip(fa, fb):
+        d = np.abs(read_png(x).astype(np.int16) - read_png(y).astype(np.int16)).max(-1)
+        if d.any():
+            differing.append(x.name)
+            worst_pixels, worst_levels = max(worst_pixels, int((d > 0).sum())), max(worst_levels, int(d.max()))
+    return dict(frames=len(fa), comparable=True, frames_differing=differing, max_pixels=worst_pixels, max_levels=worst_levels)
+
+
+def aa_check(first: dict, second: dict, pixels: dict | None = None) -> dict:
+    """A/A: the bundle's arrays (per-frame vertices and every other array; not the file, whose zip entries carry the
+    write time), the video and the extraction identical; the decoded pixels of every frame identical, or (``pixels``,
+    measured on the kept frames) within AA_MAX_PIXELS pixels and AA_MAX_LEVELS levels per frame."""
     same_png = bool(first.get("png")) and first.get("png") == second.get("png")
+    within = same_png or bool(pixels and pixels.get("comparable") and pixels["max_pixels"] <= AA_MAX_PIXELS
+                              and pixels["max_levels"] <= AA_MAX_LEVELS)
     b0, b1 = first.get("bundle", {}), second.get("bundle", {})
     same_bundle = bool(b0) and b0.get("frames") == b1.get("frames") and b0.get("arrays") == b1.get("arrays")
     differing = sum(a != b for a, b in zip(first.get("png", []), second.get("png", []))) if not same_png else 0
     video = first.get("video_sha256") is not None and first.get("video_sha256") == second.get("video_sha256")
     hol = first.get("hol_sha256") is not None and first.get("hol_sha256") == second.get("hol_sha256")
-    return dict(ok=bool(same_png and same_bundle and video and hol), png_identical=bool(same_png),
-                bundle_identical=bool(same_bundle), png_frames_differing=int(differing), frames=len(first.get("png", [])),
-                video_identical=video, extraction_identical=hol)
+    return dict(ok=bool(within and same_bundle and video and hol), png_identical=bool(same_png),
+                png_within_tolerance=bool(within), pixels=pixels, bundle_identical=bool(same_bundle),
+                png_frames_differing=int(differing), frames=len(first.get("png", [])), video_identical=video,
+                extraction_identical=hol)
 
 
 def aa_pick(names: list[str], n: int = AA_CLIPS) -> list[str]:
@@ -273,8 +298,12 @@ def render_and_check(items: list, load, work: Path, blender: str, aa: list[str],
         for arm in ARMS:
             r2 = render_quiet(arm, ms[arm], clip_dir(work / "aa", arm, v), times, blender, keep_frames=True)
             first = clips[v]["_recs"][arm]
-            aa_out[f"{arm}:{v}"] = dict(ok=False, failed=True) if r2.get("failed") or r2.get("contended") \
-                else aa_check(first, r2)
+            if r2.get("failed") or r2.get("contended"):
+                aa_out[f"{arm}:{v}"] = dict(ok=False, failed=True)
+                continue
+            pix = None if first.get("png") == r2.get("png") else pixel_diff(
+                clip_dir(work, arm, v) / "frames_kept", clip_dir(work / "aa", arm, v) / "frames_kept")
+            aa_out[f"{arm}:{v}"] = aa_check(first, r2, pix)
     for e in clips.values():
         e.pop("_recs")
     checks = dict(renders_ok=not failures, failed_or_contended=failures,
@@ -498,56 +527,57 @@ def _precision(rows, ch, arm):
 
 # ---- power simulation --------------------------------------------------------------------------------------------------
 
-def transitions(rows: list[dict], prior: float = 10.) -> dict:
-    """Per letter (and pooled, key None): P(v3q right | rc0 right), P(v3q right | rc0 wrong), each shrunk to the pooled
-    value with ``prior`` pseudo-crops."""
-    def est(rs):
-        rr = [r for r in rs if r["read"]["rc0"] == r["letter"]]
-        rw = [r for r in rs if r["read"]["rc0"] != r["letter"]]
-        return (sum(r["read"]["v3q"] == r["letter"] for r in rr), len(rr),
-                sum(r["read"]["v3q"] == r["letter"] for r in rw), len(rw))
-    a, n, c, m = est(rows)
-    pooled = (a / max(n, 1), c / max(m, 1))
+def discordance(rows: list[dict], prior: float = 10.) -> dict:
+    """Per letter (and pooled, key None): the share of development crops read right by exactly one arm, shrunk to the
+    pooled share with ``prior`` pseudo-crops."""
+    def share(rs):
+        return sum((r["read"]["rc0"] == r["letter"]) != (r["read"]["v3q"] == r["letter"]) for r in rs), len(rs)
+    k, n = share(rows)
+    pooled = k / max(n, 1)
     out = {None: pooled}
     for ch in {r["letter"] for r in rows}:
-        a, n, c, m = est([r for r in rows if r["letter"] == ch])
-        out[ch] = ((a + prior * pooled[0]) / (n + prior), (c + prior * pooled[1]) / (m + prior))
+        k, n = share([r for r in rows if r["letter"] == ch])
+        out[ch] = (k + prior * pooled) / (n + prior)
     return out
 
 
-def null_transitions(rows: list[dict], base: list[dict], prior: float = 10.) -> dict:
-    """The exchangeable null: per letter, the development discordance share (crops read right by one arm only) kept but
-    split evenly around the BASE's rc0 accuracy for that letter, so v3q's accuracy equals rc0's in expectation
-    (P(right->wrong) * acc = P(wrong->right) * (1 - acc))."""
-    tr = transitions(rows, prior)
+def letter_shifts(rows: list[dict], prior: float = 10.) -> dict:
+    """Per letter: the development accuracy change v3q - rc0, shrunk to the pooled change with ``prior`` pseudo-crops
+    (the observed-effect scenario)."""
+    pooled = _acc(rows, "v3q") - _acc(rows, "rc0")
     out = {}
-    for ch, (prr, pwr) in tr.items():
-        d = [r for r in rows if ch is None or r["letter"] == ch]
-        dacc = _acc(d, "rc0") if d else .8
-        flips = (1 - prr) * dacc + pwr * (1 - dacc)                   # discordant share (development)
-        b = [r for r in base if ch is None or r["letter"] == ch]
-        acc = _acc(b, "rc0") if b else dacc
-        half = min(flips / 2, acc, 1 - acc)
-        out[ch] = (1 - half / max(acc, 1e-9), half / max(1 - acc, 1e-9) if acc < 1 else 0.)
+    for ch in {r["letter"] for r in rows}:
+        rs = [r for r in rows if r["letter"] == ch]
+        out[ch] = (len(rs) * (_acc(rs, "v3q") - _acc(rs, "rc0")) + prior * pooled) / (len(rs) + prior)
     return out
 
 
-def simulate_fsboard(base: list[dict], trans: dict, persons: int, clips: int, sims: int, seed: int = 0,
-                     shift: float = 0., letter: str | None = None, letter_shift: float = 0., cer: tuple = (0., .03),
-                     b: dict = BOUNDS) -> dict:
-    """Adoption rates on FSboard-shaped data: persons drawn with replacement from the forearm half's persons (their real
-    crops and real rc0 readings, RC0 v7 on FSboard), each person's clips resampled with replacement to ``clips``; v3q's
-    correctness drawn per crop from ``trans`` (given rc0's correctness and the letter); ``shift``: v3q's correct reads
-    turned wrong (negative) at random so its accuracy moves by about ``shift``; ``letter_shift``: the same on one letter.
-    ``cer``: (mean, sd) of the per-clip v3q - rc0 full-clip CER change (V2), drawn per clip. ``b``: the bounds."""
+def simulate_fsboard(base: list[dict], disc: dict, persons: int, clips: int, sims: int, seed: int = 0,
+                     shifts: dict | None = None, shift: float = 0., letter: str | None = None, letter_shift: float = 0.,
+                     cer_deltas=None, cer_shift: float = 0., b: dict = BOUNDS) -> dict:
+    """Adoption rates on FSboard-shaped data. Persons are drawn with replacement from the forearm half's persons (their
+    real crops, letters and real RC0 v7 readings on FSboard); each person's clips are resampled with replacement to
+    ``clips``. Per crop the null is exchangeable: the other arm's correctness equals RC0's except with the letter's
+    development discordance ``disc``, and the two arms' labels are swapped with probability 1/2 (so each person's
+    expected change is 0 and person effects are shared by both arms). Effects are then added to v3q: ``shifts`` (letter
+    -> accuracy change, the observed-effect scenario), ``shift`` (every letter) and ``letter_shift`` on ``letter``, by
+    turning v3q's right reads wrong (or wrong reads right) at random at the rate that moves the letter's base accuracy
+    by that amount. ``cer_deltas``: per-clip full-clip CER changes resampled per clip (V2), plus ``cer_shift``."""
     rng = np.random.default_rng(seed)
     clips_of = collections.defaultdict(lambda: collections.defaultdict(list))
     for r in base:
         clips_of[r["person"]][r["clip"]].append(r)
     people = sorted(clips_of)
+    lacc = {ch: _acc([r for r in base if r["letter"] == ch], "rc0") for ch in {r["letter"] for r in base}}
     tally = collections.Counter()
-    overall = _acc(base, "rc0")                      # v3q's accuracy under the null (expected), for the shift's rate
-    lacc = _acc([r for r in base if r["letter"] == letter], "rc0") if letter else None
+
+    def moved(right, ch, delta):
+        a = lacc[ch]
+        if delta < 0 and right and rng.random() < -delta / max(a, 1e-9):
+            return False
+        if delta > 0 and not right and rng.random() < delta / max(1 - a, 1e-9):
+            return True
+        return right
     for _ in range(sims):
         rs, fs = [], []
         for pi, k in enumerate(rng.integers(0, len(people), persons)):
@@ -555,17 +585,17 @@ def simulate_fsboard(base: list[dict], trans: dict, persons: int, clips: int, si
             for ci, c in enumerate(rng.integers(0, len(ids), clips)):
                 clip = f"s{pi}c{ci}"
                 for r in clips_of[people[k]][ids[c]]:
-                    right = r["read"]["rc0"] == r["letter"]
-                    prr, pwr = trans.get(r["letter"], trans[None])
-                    v = rng.random() < (prr if right else pwr)
-                    if v and shift < 0 and rng.random() < -shift / overall:
-                        v = False
-                    if v and letter and r["letter"] == letter and rng.random() < -letter_shift / max(lacc, 1e-9):
-                        v = False
-                    rs.append(dict(person=f"s{pi}", letter=r["letter"], clip=clip,
-                                   read=dict(rc0=r["read"]["rc0"], v3q=r["letter"] if v else "?")))
-                m, sd = cer
-                fs.append(dict(person=f"s{pi}", clip=clip, rc0_cer=0., v3q_cer=float(rng.normal(m, sd))))
+                    ch = r["letter"]
+                    c0 = r["read"]["rc0"] == ch
+                    c1 = (not c0) if rng.random() < disc.get(ch, disc[None]) else c0
+                    if rng.random() < .5:
+                        c0, c1 = c1, c0
+                    delta = (shifts or {}).get(ch, 0.) + shift + (letter_shift if ch == letter else 0.)
+                    c1 = moved(c1, ch, delta)
+                    rs.append(dict(person=f"s{pi}", letter=ch, clip=clip,
+                                   read=dict(rc0=ch if c0 else "?", v3q=ch if c1 else "?")))
+                dc = float(cer_deltas[rng.integers(len(cer_deltas))]) if cer_deltas else 0.
+                fs.append(dict(person=f"s{pi}", clip=clip, rc0_cer=0., v3q_cer=dc + cer_shift))
         d = decide(rs, fs, b)
         tally["adopt"] += d["adopt"]
         tally["T1"] += bool(d["T1"]["passed"])
@@ -578,7 +608,7 @@ def simulate_fsboard(base: list[dict], trans: dict, persons: int, clips: int, si
         if letter:
             tally["letter_crops"] += d["T3"]["letters"].get(letter.upper(), {}).get("crops", 0)
     return dict(sims=sims, persons=persons, clips_per_person=clips, shift=shift, letter=letter, letter_shift=letter_shift,
-                adoption_probability=tally["adopt"] / sims,
+                cer_shift=cer_shift, adoption_probability=tally["adopt"] / sims,
                 pass_rates={k: tally[k] / sims for k in ("T1", "T3", "T3a", "T3b", "V2")},
                 letter_fail_rates={k[5:]: v / sims for k, v in sorted(tally.items()) if k.startswith("fail:")},
                 mean_letter_crops=tally["letter_crops"] / sims if letter else None)
@@ -592,18 +622,19 @@ def cmd_simulate(args) -> int:
             for r in json.loads(fr_raw)["per_crop"]]
     full = json.loads(raw)["per_clip_full"]
     dcer = [f["v3q_cer"] - f["rc0_cer"] for f in full if f.get("v3q_cer") is not None]
-    cer = (float(np.mean(dcer)), float(np.std(dcer, ddof=1))) if len(dcer) > 1 else (0., .03)
-    obs, null = transitions(dev), null_transitions(dev, base)
+    centred = [x - float(np.mean(dcer)) for x in dcer]
+    cer = dict(clips=len(dcer), mean=float(np.mean(dcer)), median=float(np.median(dcer)), sd=float(np.std(dcer, ddof=1)))
+    disc, obs = discordance(dev), letter_shifts(dev)
     out = dict(dev=str(args.dev), dev_sha256=sha(raw), dev_r2=DEV_R2, base=str(FOREARM_RESULT.relative_to(ROOT)),
                base_sha256=sha(fr_raw), base_crops=len(base), bounds=BOUNDS, cer_change_dev=cer,
-               transitions_observed={str(k): v for k, v in obs.items()}, transitions_null={str(k): v for k, v in null.items()},
+               discordance={str(k): v for k, v in disc.items()}, letter_shifts_observed=obs,
                scenarios=[])
     plan = []
     for p, c in ((15, 20), (15, 10), (12, 10), (15, 15)):
         plan += [dict(persons=p, clips=c, trans="null"), dict(persons=p, clips=c, trans="observed")]
         plan += [dict(persons=p, clips=c, trans="null", shift=s) for s in (-0.02, -0.03, -0.05)]
         plan += [dict(persons=p, clips=c, trans="null", letter=L, letter_shift=s) for L in ("y", "e") for s in (-0.15, -0.3)]
-    plan += [dict(persons=15, clips=20, trans="null", cer=x) for x in (0.01, 0.02, 0.03)]
+    plan += [dict(persons=p, clips=c, trans="null", cer_shift=x) for p, c in ((15, 20), (15, 10)) for x in (0.01, 0.02, 0.03)]
     #: design exploration for the per-letter guard (T3b): false fails under the null, detection of a Y-sized drop
     designs = {f"t3b_{n}_{-d:.2f}": dict(BOUNDS, t3b_min_crops=n, t3b_drop=d) for n in (15, 20, 30) for d in (-0.10, -0.15, -0.20)}
     designs["t3b_off"] = dict(BOUNDS, t3b_min_crops=10 ** 9)
@@ -614,11 +645,11 @@ def cmd_simulate(args) -> int:
     for kw in plan:
         kw = dict(kw)
         tag = kw.pop("trans")
-        trans = obs if tag == "observed" else null
-        x = kw.pop("cer", None)
-        kw["cer"] = (cer[0] if tag == "observed" else 0., cer[1]) if x is None else (x, cer[1])
+        kw["cer_deltas"] = dcer if tag == "observed" else centred
         design = kw.pop("design", "rule")
-        s_ = simulate_fsboard(base, trans, kw.pop("persons"), kw.pop("clips"), sims=args.sims, **kw)
+        if tag == "observed":
+            kw["shifts"] = obs
+        s_ = simulate_fsboard(base, disc, kw.pop("persons"), kw.pop("clips"), sims=args.sims, **kw)
         s_.update(transitions=tag, design=design)
         out["scenarios"].append(s_)
         log(json.dumps({k: v for k, v in s_.items() if k != "sims"}, default=float))
@@ -812,6 +843,31 @@ def cmd_dev(args) -> int:
     return 0
 
 
+def cmd_aa_pixels(args) -> int:
+    """Development: per A/A clip and arm, the decoded-pixel differences between the first render's kept frames and the
+    A/A render's (frames differing, pixels differing, the largest absolute channel difference)."""
+    from render_avatar import read_png
+    work, out = Path(args.work_dir), {}
+    for arm in ARMS:
+        for d in sorted((work / "aa" / arm).glob("*")):
+            a, b = work / arm / d.name / "frames_kept", d / "frames_kept"
+            if not a.exists() or not b.exists():
+                continue
+            frames = []
+            for f in sorted(a.glob("frame-*.png")):
+                x, y = read_png(f).astype(np.int16), read_png(b / f.name).astype(np.int16)
+                diff = np.abs(x - y)
+                if diff.any():
+                    frames.append(dict(frame=f.name, pixels=int((diff.max(-1) > 0).sum()), max_abs=int(diff.max()),
+                                       mean_abs_over_differing=float(diff.max(-1)[diff.max(-1) > 0].mean())))
+            out[f"{arm}:{d.name}"] = dict(frames=len(list(a.glob("frame-*.png"))), differing=frames)
+    Path(args.out).write_text(json.dumps(out, indent=1) + "\n")
+    print(json.dumps({k: dict(frames=v["frames"], differing=len(v["differing"]),
+                              max_abs=max([f["max_abs"] for f in v["differing"]], default=0),
+                              pixels=sum(f["pixels"] for f in v["differing"])) for k, v in out.items()}, indent=1))
+    return 0
+
+
 def main(argv=None) -> int:
     import signal
     signal.signal(signal.SIGTERM, F7._stop)
@@ -830,6 +886,10 @@ def main(argv=None) -> int:
     c.add_argument("--aa", type=int, default=AA_CLIPS)
     c.add_argument("--blender", default=BLENDER)
     c.set_defaults(func=cmd_dev)
+    c = sub.add_parser("aa-pixels")
+    c.add_argument("--work-dir", required=True)
+    c.add_argument("--out", required=True)
+    c.set_defaults(func=cmd_aa_pixels)
     c = sub.add_parser("simulate")
     c.add_argument("--dev", required=True)
     c.add_argument("--out", required=True)

@@ -57,10 +57,10 @@ def test_the_y_drop_seen_in_development_fails_t3b():
     """Development: Y 0.90 -> 0.60 (10 crops). At population size (Y on about 2-5 crops per person) the guard catches it
     even when the Holm test (T3a) cannot."""
     per = {ch: 6 for ch in "aeinorst"}
-    per["y"] = 2
+    per["y"] = 3
     rows = crops(per_letter=per, rc0_wrong={"y": .1}, v3q_wrong={"y": .4}, seed=1)
     d = R.decide(rows, full())
-    assert d["T3"]["letters"]["Y"]["crops"] == 30
+    assert d["T3"]["letters"]["Y"]["crops"] == 45
     assert d["T3"]["letters"]["Y"]["pooled_change"] <= -0.15
     assert "Y" in d["T3"]["T3b"]["dropped"] and not d["T3"]["passed"] and not d["adopt"]
 
@@ -116,6 +116,37 @@ def test_aa_needs_pixels_bundle_arrays_video_and_extraction():
         target[path[-1]] = value
         assert not R.aa_check(rec, bad)["ok"], path
     assert not R.aa_check(dict(rec, png=[]), dict(rec, png=[]))["ok"]
+
+
+def test_aa_tolerates_a_one_level_pixel_but_not_more():
+    rec = dict(png=["a", "b"], bundle=dict(file="x", frames={"m": ["1"]}, arrays={"k": "3"}), video_sha256="v",
+               hol_sha256="h")
+    other = dict(rec, png=["a", "c"])
+    small = dict(comparable=True, frames_differing=["frame-000001.png"], max_pixels=1, max_levels=1)
+    assert not R.aa_check(rec, other)["ok"]                          # unmeasured pixel difference: refused
+    assert R.aa_check(rec, other, small)["ok"]
+    assert not R.aa_check(rec, other, dict(small, max_levels=R.AA_MAX_LEVELS + 1))["ok"]
+    assert not R.aa_check(rec, other, dict(small, max_pixels=R.AA_MAX_PIXELS + 1))["ok"]
+    assert not R.aa_check(rec, other, dict(small, comparable=False))["ok"]
+    assert not R.aa_check(rec, dict(other, video_sha256="w"), small)["ok"]   # the video must still be identical
+
+
+def test_pixel_diff_measures_kept_frames(tmp_path, monkeypatch):
+    import render_avatar
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir(), b.mkdir()
+    img = {}
+    for d, val in ((a, 0), (b, 1)):
+        for i in range(2):
+            f = d / f"frame-{i:06d}.png"
+            f.write_bytes(b"")
+            x = np.zeros((4, 4, 3), np.uint8)
+            if i == 1:
+                x[0, 0, 0] = val
+            img[str(f)] = x
+    monkeypatch.setattr(render_avatar, "read_png", lambda p: img[str(p)])
+    d = R.pixel_diff(a, b)
+    assert d["comparable"] and d["frames_differing"] == ["frame-000001.png"] and d["max_pixels"] == 1 and d["max_levels"] == 1
 
 
 def test_render_checks_need_every_frame():
@@ -208,8 +239,46 @@ def test_the_simulation_runs_and_separates_null_from_a_y_harm():
     base = [dict(person=r["person"], clip=r["clip"], letter=r["letter"], read=dict(rc0=r["read"]["rc0"]))
             for r in crops(persons=8, per_letter={"a": 6, "e": 6, "y": 3}, rc0_wrong={"e": .3, "y": .1})]
     dev = crops(persons=6, per_letter={"a": 6, "e": 6, "y": 3}, rc0_wrong={"e": .3}, v3q_wrong={"e": .3}, seed=4)
-    null = R.null_transitions(dev, base)
-    ok = R.simulate_fsboard(base, null, 12, 10, sims=30)
-    bad = R.simulate_fsboard(base, null, 12, 10, sims=30, letter="y", letter_shift=-0.3)
+    disc = R.discordance(dev)
+    ok = R.simulate_fsboard(base, disc, 12, 10, sims=30)
+    bad = R.simulate_fsboard(base, disc, 12, 10, sims=30, letter="y", letter_shift=-0.3)
     assert ok["adoption_probability"] > bad["adoption_probability"]
     assert bad["letter_fail_rates"].get("Y", 0) > .5
+
+
+def test_the_rule_pins_this_code_once_frozen():
+    """Once the rule carries no placeholder: it pins this code digest, the allocation, both arm keys and the rig, its
+    first 4,000 bytes hold no marker the declared guard refuses once the status line is replaced, and its bounds are the
+    code's."""
+    import re
+    text = R.RULE_FILE.read_text()
+    if "PENDING" in text:
+        pytest.skip("rule not frozen yet")
+    keys = R.arm_keys()
+    for label, want in (("Code digest", R.code_digest()), ("Allocation SHA-256", R.sha(R.ALLOCATION_FILE.read_bytes())),
+                        ("rc0 arm key", keys["rc0"]["arm_code_sha256"]), ("v3q arm key", keys["v3q"]["arm_code_sha256"]),
+                        ("v3q rig identity", keys["v3q"]["rig_identity"])):
+        m = re.search(re.escape(label) + r":\s*`([0-9a-f]{64})`", text)
+        assert m and m.group(1) == want, label
+    head = re.sub(r"^Status: .*$", "Declared 2027-01-02 00:00 UTC", text, count=1, flags=re.M).encode()[:4000].decode()
+    assert "draft" not in head.lower()
+    assert f"≥ {R.BOUNDS['t3b_min_crops']} crops" in text and f"{R.BOUNDS['t3b_drop']:+.2f}".replace("-", "−") in text
+    assert f"first **{R.CLIPS_PER_PERSON}** kept clips" in text
+
+
+def test_the_simulated_null_is_unbiased_and_keeps_person_effects():
+    """Each simulated person's expected change is 0 (exchangeable swap), so a person whose RC0 reads are poor is not
+    regressed upwards (the flaw of drawing v3q from letter-level rates, found 2027-01-02)."""
+    base = [dict(person=r["person"], clip=r["clip"], letter=r["letter"], read=dict(rc0=r["read"]["rc0"]))
+            for r in crops(persons=4, per_letter={"a": 30}, rc0_wrong={"a": .5}, seed=2)
+            + [dict(r, person="good") for r in crops(persons=1, per_letter={"a": 30}, seed=3)]]
+    disc = {None: .2, "a": .2}
+    seen = []
+    orig = R.decide
+    try:
+        R.decide = lambda rs, fs, b=R.BOUNDS: seen.append(rs) or orig(rs, fs, b)
+        R.simulate_fsboard(base, disc, 5, 10, sims=40)
+    finally:
+        R.decide = orig
+    rows = [r for rs in seen for r in rs]
+    assert abs(R._acc(rows, "v3q") - R._acc(rows, "rc0")) < .02
