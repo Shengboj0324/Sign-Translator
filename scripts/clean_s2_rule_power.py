@@ -26,15 +26,22 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--rows", required=True, help="clean_s2_pt6.py extract's directory")
     ap.add_argument("--pt9", default="reports/clean_retrain_s2_pt9.json")
+    ap.add_argument("--pt10", help="PT10's JSON: W's measured one-sample means replace PT9's adjusted ones (no adjustment)")
     ap.add_argument("--draws", type=int, default=16)
     ap.add_argument("--sims", type=int, default=4000)
     ap.add_argument("--output", required=True)
     a = ap.parse_args(argv)
     est = P6.estimate(Path(a.rows))
-    inp = P6.round2_inputs(est, json.loads(Path(a.pt9).read_text()))
+    if a.pt10:
+        t = json.loads(Path(a.pt10).read_text())
+        measured = dict(w_clean_one_sample_estimate=dict(margin=t["margin"]["level"], wrist=t["wrist_levels"]),
+                        w_clean_specific=dict(level=t["specific"]["level"]))
+        inp = P6.round2_inputs(est, measured, adjust_specific=False)
+    else:
+        inp = P6.round2_inputs(est, json.loads(Path(a.pt9).read_text()))
     rng = np.random.default_rng(0)
     n, k = P6.SIM_CAPTIONS, a.draws
-    out = dict(kind="clean-s2-rule-power", captions=P6.S_CAPTIONS, simulated_captions=n, draws=k, sims=a.sims,
+    out = dict(kind="clean-s2-rule-power", source="PT10 (measured)" if a.pt10 else "PT9 (adjusted)", captions=P6.S_CAPTIONS, simulated_captions=n, draws=k, sims=a.sims,
                mu=inp["mu"], parity={}, A={}, WA={}, G3_own={})
     for delta in (0., -.005, -.010, -.015, -.020, -.024):
         c = dict(inp["P"], mu=delta)

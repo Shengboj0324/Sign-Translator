@@ -85,9 +85,11 @@ clean one (T-c′ + P0):
 - **Generation settings:** guidance 1.5; temperatures body and hands 1.1, face 1.0. These were tuned on W14b, a
   disclosed handicap for C.
 - **Word choice:** one sample per entry per draw. v3d is not clean and would favour W.
-- **Draw seeds:** `round20_lib.draw_seed`. S uses draws 301–316; the W read's sample j uses draw 317 + j.
+- **Draw seeds:** `round20_lib.draw_seed`. **K = 24 draws** (coordinator, 2027-01-02 04:06 UTC: accuracy over cost;
+  0.967 against 0.902 at 16 draws). S uses draws 301–324; the W read's sample j uses draw 325 + j (325–340).
   - Both ranges are unused. This was checked on 2027-01-02 over 1,107,854 R2 keys under `round20/`, `derived/` and
-    `training-runs/` (the highest draw found is 232), and by a repository grep: `reports/clean_retrain_s2_draw_check.json`.
+    `training-runs/` (the highest draw found is 232), and by a repository grep: `reports/clean_retrain_s2_draw_check.json`. Draws 333–340
+    are above 232 and appear in no script either.
   - The check is repeated at declaration.
 
 ## 3. Data
@@ -231,7 +233,7 @@ the two estimates (additive +0.0905, proportional about +0.036) and replaces bot
 | 24 | 0.967 | 1.00 | 0.980 | 0.987 | 1.00 | 1.00 | 1.00 | 0.997 | $93.91 |
 | 32 | 0.982 | 1.00 | 0.986 | 0.997 | 1.00 | 1.00 | 1.00 | 1.00 | $114.27 |
 
-**PT10's decision: PROCEED at K = 16** (0.902 ≥ 0.80).
+**PT10's decision: PROCEED at K = 16** (0.902 ≥ 0.80). **The coordinator then chose K = 24 (0.967), and this rule declares 24 draws.**
 
 **P(A passes | C = W − 0.025)**, reported beside the decision: with C's own margin at the plan's forecast median, 0.0658 −
 0.025 = 0.0408, A passes with probability **0.923** at 16 draws (0.928 at 24, 0.929 at 32).
@@ -246,19 +248,24 @@ the two estimates (additive +0.0905, proportional about +0.036) and replaces bot
 At a true C − W copy-share shift equal to the largest sibling gap (+0.036), P(W2) is about 0.58, and the joint falls
 below 0.80 at every K. **So W2 is the factor to watch.**
 
-**Parity P, by the true C − W difference, and the false-pass rates** (16 draws, from the round-3 power run, which used
-the same components; `reports/clean_retrain_s2_rule_power.json`):
+**At the declared 24 draws** (PT10's measured means; `scripts/clean_s2_rule_power.py --pt10 … --draws 24` →
+`reports/clean_retrain_s2_rule_power_k24.json`):
 
 | True C − W | 0 | −0.005 | −0.010 | −0.015 | −0.020 | −0.024 (false GO) |
 |---|---|---|---|---|---|---|
-| P(pass) | 0.982 | 0.884 | 0.641 | 0.297 | 0.084 | 0.021 |
+| P(parity passes) | 0.997 | 0.958 | 0.775 | 0.398 | 0.098 | 0.022 |
 
-- A by C's true margin: 0.026 at 0 (false pass), 0.70 at 0.03, 0.91 at 0.04, 0.99 at 0.05.
-- WA: 1.00 up to a raw pooled level of about 1.45; 0.77 at 1.50; 0.03 at the span's top.
-- G3 own: 0.023 at 0; 0.78 at 0.10.
+| C's true own margin | 0 (false pass) | 0.02 | 0.03 | 0.04 | 0.05 | 0.0658 (= W) |
+|---|---|---|---|---|---|---|
+| P(A passes) | 0.026 | 0.383 | 0.698 | 0.913 | 0.989 | 1.00 |
+
+- WA by C's raw pooled level: 1.00 up to 1.45; 0.80 at 1.50; 0.15 at 1.53; 0.024 at the span's top (1.545).
+- G3 own by the true specific margin: 0.026 at 0; 0.79 at 0.10.
+- At 24 draws: P(at least GO-ADEQUATE | C = W) = **0.967**; P(A | C = W − 0.025) = 0.928; W2 sensitivity: joint 0.931
+  at a correlation of 0.5, 0.857 at 0.30.
 
 **Reading.**
-- Under C = W the rule reaches at least GO-ADEQUATE with probability 0.90 at 16 draws.
+- Under C = W the rule reaches at least GO-ADEQUATE with probability 0.967 at the declared 24 draws (0.90 at 16).
 - At the plan's forecast median (C 0.025 nats below W) condition A still passes about 92% of the time. Parity P passes
   rarely there: the true difference −0.025 lies beyond the −0.024 margin.
 - The weakest factors are G2 (0.93) and, under a low C/W correlation or a shift in copying, W2.
@@ -308,10 +315,13 @@ From `clean_s2_pt6.stage2_cost(1223, 16, entries = 821)` (PT5's measured cache e
 | Leg 2 (21k) | about 3.2 |
 | rc1-c (on a second pod, with a CPU pod for the T-c′ copies) | 3–5 |
 | Word read W | 7–8 |
-| Sentence read S: cache 821 × 32 ÷ 2,892 ≈ 9.1 h; reads 2 × 1,223 × 16 × 2.6 s ≈ 28.3 h; canary 2 h | ≈ 39 |
+| Sentence read S at 24 draws: cache 821 × 48 ÷ 2,892 ≈ 13.6 h; reads 2 × 1,223 × 24 × 2.6 s ≈ 42.4 h; canary 2 h | ≈ 58 |
 
-- **Total about $73.6** (upper end). It is computed with leg 2's upper planning value of 9.2 h, the 60k recipe, so it
-  is conservative; at the declared 21k (3.2 h) the total is about $67.
+- **Total about $93.9 at 24 draws** (upper end, `clean_s2_pt6.stage2_cost(1223, 24, entries=821)`). It is conservative:
+  it counts leg 2 at the 60k planning value (9.2 h), and rc1-c.
+- **rc1-c is not run under this rule.** It is not read by any condition here and is trained for stage 3's gate S.
+- The money is checked before every launch (coordinator, 2027-01-02): `currentSpendPerHr` total ≤ $6/h, and
+  `clientBalance` ≥ the next step's upper cost + $10. If it is short, nothing launches until the coordinator answers.
 - **Declared bound: $130**, leaving room for one infrastructure rerun of a leg and one read shard.
 - At most 4 L40S at once, under the $6/h total cap. Check `currentSpendPerHr` before each launch.
 - Delete every pod after its log is verified in R2.

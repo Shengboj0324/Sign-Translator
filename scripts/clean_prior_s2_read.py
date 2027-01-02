@@ -8,9 +8,9 @@ Phases (one pod each; ``runpod/fleet/clean_prior_s2_read.sh``):
   with a recogniser-v2 label) and their copy references (clean-mix ASLLVD / RIT train clips).
 - ``references ARM``  each reference clip's copy features, real and round-tripped through the arm's own tokenizer
   (pre-gain), for W2's per-arm thresholds.
-- ``words ARM SHARD``  the W read: 16 samples per entry (sample j's seed ``draw_seed(entry, 317 + j)``); per sample v2's
+- ``words ARM SHARD``  the W read: 16 samples per entry (sample j's seed ``draw_seed(entry, 325 + j)``); per sample v2's
   rank of the entry's label (post-gain state), copy features (pre-gain), face and blink activity (post-gain).
-- ``sentences DRAW``  one sample per needed entry per arm (seed ``draw_seed(entry, DRAW)``, DRAW in 301-316), both arms
+- ``sentences DRAW``  one sample per needed entry per arm (seed ``draw_seed(entry, DRAW)``, DRAW in 301-324), both arms
   composed in the shared form, read by ``timed_vocab_read.read_subsets`` (v1 hypothesis, own / deranged / blank
   likelihood, v2 recall own and next, the six span readings); the canary first.
 - ``verdict``  every condition of the rule (``conditions``) and the outcome (``decide``), with the void checks.
@@ -38,8 +38,8 @@ sys.path[:0] = [str(ROOT), str(ROOT / "scripts"), str(ROOT / "scripts" / "transi
 PROBE = "clean-prior-s2-read"
 RULE = ROOT / "reports" / "clean_retrain_stage2_rule.md"
 PREFIX = "acquisition/2026-10-17-v1/youtube-asl-v1/round20/clean-prior-s2"
-S_DRAWS = tuple(range(301, 317))
-W_DRAWS = tuple(range(317, 333))
+S_DRAWS = tuple(range(301, 325))          # K = 24 (the declared rule, section 2)
+W_DRAWS = tuple(range(325, 341))          # the W read's 16 samples
 S_SHA256 = "8eb2635c45f9366c268f66ea321c13c82f851ace2fe386ba5bd90541f37f0df2"
 S_CAPTIONS = 1223
 FPS = 24.
@@ -269,7 +269,7 @@ def run_sentences(args) -> int:
     from d20_plan import EVAL_MIX, EVAL_MIX_SHA
     from round20_lib import draw_seed
     if args.draw not in S_DRAWS and not args.smoke:
-        raise SystemExit(f"draw {args.draw} is not one of S's draws 301-316")
+        raise SystemExit(f"draw {args.draw} is not one of S's draws 301-324")
     store = R2Store(os.environ)
     ent = load_entries(store, args.prefix)
     config, bc, rcl, _, _, rstore = clean_bundle(store, args.work_dir)

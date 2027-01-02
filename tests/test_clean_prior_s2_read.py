@@ -26,7 +26,7 @@ def passing() -> dict:
     wa = {f"{a}/{rate}/{side}": dict(level=1., ci95=[1., 1.1], span=list(R.SPAN[rate][side]), inside=True)
           for a in R.ARMS for rate in ("raw", "3hz") for side in ("pooled", "left", "right")}
     b = lambda lo, t=None: dict(mean=lo + .01, two_way_lower=lo, t_lower=lo if t is None else t)   # noqa: E731
-    return dict(canaries_pass=True, pins_pass=True, draws=16, missing=dict(overall=0., worst_draw=0.),
+    return dict(canaries_pass=True, pins_pass=True, draws=len(R.S_DRAWS), missing=dict(overall=0., worst_draw=0.),
                 P=b(-.01), A=b(.05), G1=dict(lower_adjusted=-.2), G2=b(0.), G3_own=b(.1), G3_paired=b(-.01), WA=wa,
                 W1=dict(lo=-.01), W2=dict(hi=.02), N=dict(face_rms=dict(lo=.9, hi=1.1), blink_rate=dict(lo=.9, hi=1.1)))
 
@@ -75,7 +75,7 @@ def test_w_outside_the_span_does_not_decide():
 
 @pytest.mark.parametrize("mut,reason", [
     (lambda c: c.update(canaries_pass=False), "canary"), (lambda c: c.update(pins_pass=False), "pin"),
-    (lambda c: c.update(draws=15), "fewer than"), (lambda c: c["missing"].update(overall=.0101), "missing"),
+    (lambda c: c.update(draws=len(R.S_DRAWS) - 1), "fewer than"), (lambda c: c["missing"].update(overall=.0101), "missing"),
     (lambda c: c["missing"].update(worst_draw=.051), "missing")])
 def test_void_checks(mut, reason):
     c = passing(); mut(c)
@@ -193,3 +193,8 @@ def test_main_refuses_a_smoke_outside_a_smoke_prefix_and_a_full_run_with_a_stand
         R.main(["entries", "--c-mix-sha256", "c" * 64])
     with pytest.raises(SystemExit, match="needs --c-key"):
         R.main(["sentences", "--draw", "301"])
+
+
+def test_declared_draw_ranges_are_24_and_disjoint():
+    assert R.S_DRAWS == tuple(range(301, 325)) and R.W_DRAWS == tuple(range(325, 341))
+    assert not set(R.S_DRAWS) & set(R.W_DRAWS) and len(R.W_DRAWS) == R.WORD_SAMPLES

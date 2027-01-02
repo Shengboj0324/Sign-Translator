@@ -3,8 +3,8 @@
 # rule: PREPARED, NOT LAUNCHED; a full run needs the declared rule's SHA-256 in S2_DECLARED, checked against the file).
 #   S2_PHASE=entries                          text only, once
 #   S2_PHASE=references S2_ARM=C|W            reference clips' copy features (real and the arm's round trip)
-#   S2_PHASE=words S2_ARM=C|W S2_SHARD=k S2_SHARDS=n   the W read (16 samples per entry, draws 317-332)
-#   S2_PHASE=sentences S2_DRAW=301..316       one draw of S, both arms, the canary first
+#   S2_PHASE=words S2_ARM=C|W S2_SHARD=k S2_SHARDS=n   the W read (16 samples per entry, draws 325-340)
+#   S2_PHASE=sentences S2_DRAW=301..324       one draw of S, both arms, the canary first
 #   S2_PHASE=verdict                          every condition and the outcome
 # C_KEY / C_SHA256: P0's last checkpoint (leg 2, step 21000). SMOKE=N: N items under .../clean-prior-s2/smoke/<stamp>,
 # any C (C_MIX_SHA256 its mix). DRY_RUN=1: print the command and exit. S2-READ-DONE at the end.
