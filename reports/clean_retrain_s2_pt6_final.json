@@ -271,7 +271,7 @@
  },
  "kind": "clean-s2-pt6",
  "notes": [
-  "W2 and N enter as placeholders of 1.0 (flagged in each choice row) until PT2 and PT8 give them; they can only lower P.",
+  "This rerun plugs in W2 = 0.75 (PT2's per-entry SD, independent arms, 1.96 bound: an estimate, flagged) and N = 1.0 (PT8); no placeholder remains. W2 and N enter as placeholders of 1.0 (flagged in each choice row) until PT2 and PT8 give them; they can only lower P.",
   "No stored OpenASL read with one sample per entry exists: the OpenASL reads (timed vocabulary, T*, meaning pack, lexical miss, its confirmation, stacked) used best-of-16 caches chosen by v3d. openasl_estimate's mu is the confirmation read's best-of-16 R+P+L margin minus the D20 best-of-16 gain (a4n16 - a0): an estimate, not a measurement.",
   "The draw components come from best-of-16 draws; one sample per entry may vary more between draws (unmeasured).",
   "G4 is the paired wrist guard of lexical_miss_confirm_read (side rule, delta 2.5% of W5's span) applied to C - W with independent draws of the two priors: the draw-common wrist component (sigma_g 0.031-0.045 per arm on OpenASL) does not cancel as it does in a form-against-form read on shared draws, and it does not shrink with captions.",

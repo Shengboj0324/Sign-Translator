@@ -2,7 +2,7 @@
 
 Branch `clean-retrain-s2-prep` (from main 1180cd9). Started 2027-01-01 21:25 UTC. All times UTC. $0: no pod, no training,
 no declared rule, nothing written to R2. The bars were committed **before** any pre-test was computed:
-`reports/clean_retrain_s2_prep_bars.md`, commit e72a41f (pushed 21:3x UTC).
+`reports/clean_retrain_s2_prep_bars.md`, commit e72a41f (committed and pushed 21:31 UTC).
 
 **Owner decisions (coordinator, 2027-01-01 about 22:35 UTC; confirmed, not pending):**
 - **D1:** adequacy, with the gap to RC0 reported.
@@ -59,6 +59,11 @@ Each of these needs a rule-design decision before a stage-2 read can be declared
 | `signtranslator/eval/nonmanual_activity.py` | N's face velocity RMS, blink events per second, and the ratio with its entry bootstrap. |
 | `configs/clean_s2/refits_v1.json` | Names the refits (opt-in, not adopted). |
 | Tests | `tests/test_clean_s2_prior.py` (builder, trainer refusals, schedule, pod script), `test_clean_s2_refits.py`, `test_clean_s2_copy_share.py`, `test_clean_s2_nonmanual.py`, `test_clean_s2_pt1.py`, `test_clean_s2_pt6.py`. One stage-1 test line was updated for the intended change (the prior stage is no longer refused outright). |
+
+Suites: every new suite, the stage-1/1b, trainer, release-selector, gains, round15_stage2 and RC0 (v4, v5, v6,
+rc_translate) suites pass under `-W error`. The reviewer found two pre-existing failures in `tests/test_timed_vocab_read.py`
+(the sampling-path pin), identical on main 1180cd9 (stage 1b changed `motion_rvq.py`); not caused here, but main needs
+a fix.
 
 RC0 is untouched: no file under `configs/rc0/`, `avatar_render/` or `signtranslator/generation/` changed (avatar digest
 5ea19db3 unchanged). T-c′ is **not** added to `RELEASE_CLEAN_TOKENIZERS` (the plan says after review).
@@ -255,7 +260,23 @@ Blink is two eyes, each in [0, 1].
 - **The clean vocabulary on fresh OpenASL text** signs 55.3% of content tokens (RC0 62.3%), and the meaning guard's
   completeness is 0.737 (RC0 0.782).
 
-## 5. Timeline and costs
+## 5. Independent review
+
+One reviewer, given the code and results only: **VERDICT SOUND, no blockers**. It reproduced every pass/fail from the
+JSONs, confirmed the bars file predates all results, and ran 18 mutants, all caught. The non-blocking points, for the
+next stage:
+- guard N has two implementations: blink per eye in `copy_share.nonmanual`, the two-eye mean in
+  `nonmanual_activity`. One must be chosen before a read.
+- `run.json` now records `schedule_steps: null` and `require_listed_tokenizer: false` on every run.
+- The mix is not yet in R2: run the builder without `--dry-run` before any launch.
+- The pod script runs with no val and writes no `best.json` (L11c had val and patience 5).
+- The leak checks match on state hash and key only, as stage 1's.
+- PT6's σ_e absorbs σ_g (negligible).
+- One side-model test uses a bare `SystemExit` match.
+
+Fixed here: the PT6 rerun's note and the push time.
+
+## 6. Timeline and costs
 
 - 21:31 bars written; e72a41f committed and pushed.
 - 21:40–01:16 PT1 + PT8, PT2 and PT6 on the Mac (three processes in all, niced, one BLAS thread).
