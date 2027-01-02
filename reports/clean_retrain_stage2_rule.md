@@ -26,8 +26,11 @@ The sources it builds on:
    - takes W's margin and wrist levels from a measurement on the stage-2 form (PT9) instead of D20's a0;
    - corrects W2's pass-probability model to the plan's paired definition (round 3).
 
-   No limit was loosened. The margins of P, A, G1, G2, G3, W1, W2 and N, the wrist span and the leak checks are all
-   unchanged.
+   No quality margin was loosened: P, A, G1, G2, G3, W1, W2 and N, the wrist span and the leak checks are unchanged.
+   Two things did change:
+   - **The wrist condition.** WA is stricter on the absolute level (C must sit inside the span itself, at raw and at
+     3 Hz). It no longer tests the paired difference C − W.
+   - **PT1's validity limit.** It is now relative to chance (item 2), and a tightening condition was added.
 2. **PT1's original validity bar was an absolute drop of 0.10 under permuted labels, and it came out void at 0.0847.**
    It was replaced, knowing that number, by a check relative to chance (round 2, section 9). The comparison bar is
    unchanged, and a stricter above-chance condition was added.
@@ -86,15 +89,34 @@ clean one (T-c′ + P0):
     the L-confirm set and any clean-mix text.
   - The list's SHA-256 is `8eb2635c…`. It is kept off the repository and reproduced by `scripts/clean_s2_pt5.py`.
   - Text only: no real signing is read.
+  - **S uses every unread OpenASL video** (all 633). No fresh OpenASL set remains for stage 3 or gate R. Those must use
+    DailyMoth or FLEURS material under their own rules.
 - **The W read's entries:** the r-clean entries that have a recogniser-v2 label, with each entry's own ASLLVD and RIT
   train clips as copy references. The count is pinned at declaration; the plan expects about 600.
 
 ## 4. Primary and conditions (limits fixed now; none changes after data)
 
 All paired conditions compare C − W per draw and caption.
-- **Bounds:** a two-way bootstrap (draws × videos, 10,000 resamples, seed 0) and a t interval over the K draw means.
-  "Both bounds" means both of these.
-- **Word conditions** use an entry bootstrap (10,000 resamples, seed 0).
+- **Bounds.** Every bound is one-sided at 97.5%, the end of a two-sided 95% interval. The power simulation uses the
+  same level (1.96, and t at 0.975).
+  - Two-way: the 2.5th or 97.5th percentile of a percentile bootstrap that resamples draws and videos with replacement
+    (10,000 resamples, seed 0).
+  - t: mean ± t(0.975, K − 1) × SD of the K draw means / √K.
+  - "Both lower bounds" means both of these.
+  - WA's interval is the two-way 2.5th to 97.5th percentiles.
+- **Word conditions** (W1, W2) use the **per-entry paired difference** C_e − W_e on the same entries and references.
+  Entries are resampled jointly, with both arms together (10,000 resamples, seed 0).
+  - W1's bound is the 2.5th percentile.
+  - W2's "upper bound" is the **97.5th percentile**.
+  - N's ratio intervals are the 2.5th and 97.5th percentiles of the entry bootstrap.
+- **Missing and empty readings.**
+  - A caption whose shared R+P+L selection is empty (its form is the blank in both arms) is left out of every
+    sentence condition. This is decided from the text before any draw: PT5 counts 18 of S's 1,223 for the clean
+    R+P+L.
+  - A reading missing in one caption-draw (for example a missing cache word after the one allowed shard rerun) is
+    left out of that caption-draw for both arms, never counted as 0.
+  - **The read is void** if more than 1% of the non-empty caption-draws are missing in either arm, or more than 5% in
+    any single draw.
 
 | | Measure | Passes if | Tier |
 |---|---|---|---|
@@ -118,6 +140,7 @@ All paired conditions compare C − W per draw and caption.
 ## 5. Void (each computable)
 
 - A pod's canary fails. It must reproduce one stored W14b read, an `a0-w14b-r10` D20 clip, exactly.
+- Missing readings exceed section 4's thresholds: 1% of non-empty caption-draws in either arm, or 5% in any draw.
 - A pin fails. The pins are:
   - P0's `run.json` release block (release-clean, tokenizer T-c′, manifest `65484269…`);
   - T-c′'s SHA-256, the gains, the stage-2 model, r-clean, S's SHA-256 and the code digest.
@@ -169,6 +192,13 @@ those of the OpenASL L-confirm read, video-clustered. The prior × caption inter
 | P(pass \| C = W) | 1.00 | 0.968 | 0.932 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
 
 - W2 is paired by entry: the difference's SD is 0.10–0.16, giving an SE of 0.004–0.006 at 600 entries (round 3).
+  - Both sibling pairs share lineage (L11c → F12 → W14b) and d2's decoder, with a per-entry correlation of about
+    0.89–0.95. So they lean optimistic for a clean prior.
+  - **Break-even:** the joint stays ≥ 0.80 while the C/W per-entry correlation of copy share is at least about 0.30
+    (a difference SD of at most 0.387).
+- **N's factor of 1.00 holds only under C = W.** Sibling generators already differ by more than the limit in blink
+  rate: R16 against W14b reads 1.300 [1.189, 1.426] (PT8). So N is a strict guard on blinking, and a sibling-sized
+  difference would STOP the read.
 - N uses a limit of 1.4 with a worst-deviation 90th percentile of 1.04 (PT8).
 - W's one-sample margin is taken as +0.0905 (PT9's W-clean, adjusted).
 
@@ -205,9 +235,24 @@ median, P passes rarely (about 0.02). **Under the owner's D1, GO-ADEQUATE is the
 
 ## 8a. Which side of the forecast the inputs sit on
 
-- **W's margin.** PT9 measured W's stage-2 form on the 600 spent development captions at +0.1385 [0.0967, 0.1745] with
-  best-of-16 words. One sample is estimated at +0.0905. The plan's D20 a0 figure was +0.017. A clean generator at the
-  plan's forecast median of −0.025 nats below W would sit near +0.065, where P(A) is about 0.99.
+- **W's margin.**
+  - PT9 measured W's stage-2 form on the 600 spent development captions at +0.1385 [0.0967, 0.1745], with best-of-16
+    words.
+  - One sample is estimated at **+0.0905**, by subtracting D20's best-of-16 gain (0.048). The bars fixed this method
+    before any result (d2aa3fb).
+  - The plan's D20 a0 figure was +0.017.
+- **Sensitivity (reviewer B1; this matters):** on D20, one sample reads +0.017 against best-of-16's +0.065, a ratio
+  of 0.26. If best-of-16 scales W's margin by that ratio instead of shifting it, W's one-sample margin is about
+  **+0.036**. Then:
+  - P(A | C = W) is about 0.83 (interpolated from section 8's table);
+  - the joint is about **0.968 × 0.932 × 0.83 ≈ 0.75, below 0.80**.
+- **So PT6's pass depends on the adjustment's form.** Under the declared subtractive form it passes (0.90); under a
+  proportional form it would not (about 0.75).
+- **Against the plan's forecast median** (C 0.025 nats below W):
+  - subtractive form: C sits near +0.065, where P(A) is about 0.99;
+  - proportional form: C sits near +0.011, where P(A) is about 0.14.
+- **Whether A holds for the clean arm is therefore the largest open risk** of stage 2, together with YouTube's
+  unmeasured effect on words. The owner must be told this with the pre-test numbers (plan 5.4, condition 2).
 - **W's wrist.** The r-clean form is much slower than RC0 v6, because fewer signs share T*'s frames:
   - W-clean, raw (pooled / left / right): 1.341 / 1.347 / 1.335, with intervals [1.29, 1.40] / [1.30, 1.39] / [1.27, 1.41];
   - W-clean, 3 Hz: 1.070 / 1.099 / 1.041;
@@ -224,7 +269,7 @@ median, P passes rarely (about 0.02). **Under the owner's D1, GO-ADEQUATE is the
 | PT3 | 1 | PASS 1.0013 |
 | PT4 | 1 | PASS; both controls reproduced |
 | PT5 | 2 | PASS: S is the 1,223 captions (`8eb2635c…`); cost at K = 16 is $73.56 (upper) |
-| PT6 | 3 | **PASS: 0.9025 at K = 16** (round 2 failed at 0.737 with W2 fixed at 0.75; section 0 item 3) |
+| PT6 | 3 | **PASS: 0.9025 at K = 16** (round 2 failed at 0.737 with W2 fixed at 0.75; section 0 item 3). Under the proportional one-sample adjustment it would be about 0.75 (section 8a) |
 | PT7 | 2 | PASS: the mix is in R2, `65484269…`, read back |
 | PT8 | 1 | PASS: L = 1.4, power 1.00 (computed with PT2's per-eye blink values; the rule uses the two-eye mean, section 0) |
 | PT9 | 2 | control reproduced (1.5217 / 1.5256 / 1.5177 against 1.522 / 1.526 / 1.518 within 0.002) |
@@ -242,8 +287,9 @@ From `clean_s2_pt6.stage2_cost(1223, 16, entries = 821)` (PT5's measured cache e
 | Word read W | 7–8 |
 | Sentence read S: cache 821 × 32 ÷ 2,892 ≈ 9.1 h; reads 2 × 1,223 × 16 × 2.6 s ≈ 28.3 h; canary 2 h | ≈ 39 |
 
-- **Total about $73.6**, with a declared bound of **$130** (room for one infrastructure rerun of a leg and one read
-  shard).
+- **Total about $73.6** (upper end). It is computed with leg 2's upper planning value of 9.2 h, the 60k recipe, so it
+  is conservative; at the declared 21k (3.2 h) the total is about $67.
+- **Declared bound: $130**, leaving room for one infrastructure rerun of a leg and one read shard.
 - At most 4 L40S at once, under the $6/h total cap. Check `currentSpendPerHr` before each launch.
 - Delete every pod after its log is verified in R2.
 

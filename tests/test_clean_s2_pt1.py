@@ -138,7 +138,7 @@ def test_round2_validity_is_relative_to_chance_and_the_added_condition_tightens(
     assert ok["valid"] and ok["c0"] and ok["passes"] and ok["ratio_to_chance"] > 100
     assert not m.decide_round2(.0817, .0007, .0079, .0008, 10319)["valid"]          # 9.9 x chance: void
     assert not m.decide_round2(.0817, .0007, .02, .01, 100)["valid"]                 # 2 x chance, few queries: void
-    assert not m.decide_round2(.03, .0007, .0855, .0008, 10319)["passes"]           # C0 holds (>= .0355?) no: .03 < .0355
+    assert not m.decide_round2(.03, .0007, .0855, .0008, 10319)["passes"]           # C0 fails: .03 < .0855 - .05
     half = m.decide_round2(.045, .0007, .0855, .0008, 10319)                         # C0 holds, but only 52% of d2 above chance
     assert half["c0"] and half["passes"]
     below = m.decide_round2(.04, .0007, .0855, .0008, 10319)                         # C0 holds (.04 >= .0355), 46% above chance
