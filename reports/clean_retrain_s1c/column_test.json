@@ -1,0 +1,147 @@
+{
+ "bars": "reports/clean_retrain_s1c_test_bars.md addendum 3 (30c41ac)",
+ "decision": {
+  "d2_stable": true,
+  "hypothesis3_confirmed": true,
+  "inference_fix_sufficient": true,
+  "r300_gap_closed": {
+   "F7": 1.451,
+   "F8": 1.419
+  },
+  "w60_gap_closed": {
+   "F7": 1.059,
+   "F8": 1.059
+  }
+ },
+ "kind": "clean-s1c-column-test",
+ "sets": {
+  "R300": {
+   "never_observed_elements": {
+    "T-c'": {
+     "body[10]": {
+      "clips": 3,
+      "rms_vs_neutral": 1.086
+     },
+     "body[3]": {
+      "clips": 1,
+      "rms_vs_neutral": 2.3917
+     },
+     "body[6]": {
+      "clips": 208,
+      "rms_vs_neutral": 2.7067
+     },
+     "body[7]": {
+      "clips": 300,
+      "rms_vs_neutral": 3.767
+     },
+     "body[8]": {
+      "clips": 188,
+      "rms_vs_neutral": 2.1809
+     },
+     "body[9]": {
+      "clips": 299,
+      "rms_vs_neutral": 2.0022
+     }
+    },
+    "d2": {
+     "body[10]": {
+      "clips": 3,
+      "rms_vs_neutral": 1.3658
+     },
+     "body[3]": {
+      "clips": 1,
+      "rms_vs_neutral": 3.4399
+     },
+     "body[6]": {
+      "clips": 208,
+      "rms_vs_neutral": 5.9039
+     },
+     "body[7]": {
+      "clips": 300,
+      "rms_vs_neutral": 3.3181
+     },
+     "body[8]": {
+      "clips": 188,
+      "rms_vs_neutral": 3.755
+     },
+     "body[9]": {
+      "clips": 299,
+      "rms_vs_neutral": 2.6915
+     }
+    }
+   },
+   "top5": {
+    "T-c'": {
+     "F0": 0.3633,
+     "F7": 0.6633,
+     "F8": 0.6567
+    },
+    "d2": {
+     "F0": 0.57,
+     "F7": 0.7033,
+     "F8": 0.6967
+    }
+   }
+  },
+  "W60": {
+   "never_observed_elements": {
+    "T-c'": {
+     "body[10]": {
+      "clips": 1,
+      "rms_vs_neutral": 1.2468
+     },
+     "body[6]": {
+      "clips": 58,
+      "rms_vs_neutral": 2.6829
+     },
+     "body[7]": {
+      "clips": 60,
+      "rms_vs_neutral": 4.0299
+     },
+     "body[8]": {
+      "clips": 58,
+      "rms_vs_neutral": 2.2089
+     },
+     "body[9]": {
+      "clips": 60,
+      "rms_vs_neutral": 2.0916
+     }
+    },
+    "d2": {
+     "body[10]": {
+      "clips": 1,
+      "rms_vs_neutral": 1.5436
+     },
+     "body[6]": {
+      "clips": 58,
+      "rms_vs_neutral": 5.6628
+     },
+     "body[7]": {
+      "clips": 60,
+      "rms_vs_neutral": 3.4603
+     },
+     "body[8]": {
+      "clips": 58,
+      "rms_vs_neutral": 3.5642
+     },
+     "body[9]": {
+      "clips": 60,
+      "rms_vs_neutral": 3.2647
+     }
+    }
+   },
+   "top5": {
+    "T-c'": {
+     "F0": 0.6167,
+     "F7": 0.9333,
+     "F8": 0.9333
+    },
+    "d2": {
+     "F0": 0.9167,
+     "F7": 0.9333,
+     "F8": 0.9167
+    }
+   }
+  }
+ }
+}

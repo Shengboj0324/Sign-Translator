@@ -1,0 +1,105 @@
+{
+ "bars": "reports/clean_retrain_s1c_test_bars.md addendum 1 (8ce6ca0)",
+ "decision": {
+  "d2_stable": true,
+  "hypothesis2_confirmed": false,
+  "inference_fix_sufficient": false,
+  "r300_gap_closed": {
+   "F4": 0.0,
+   "F5": 0.081,
+   "F6": 0.0
+  },
+  "seconds": 263,
+  "w60_gap_closed": {
+   "F4": -0.059,
+   "F5": -0.118,
+   "F6": -0.059
+  }
+ },
+ "free_run_rms_vs_neutral": {
+  "W14b d2": {
+   "head_translation": 1.3139,
+   "left_gaze": 0.1436,
+   "right_gaze": 0.145,
+   "root_translation": 0.1355
+  },
+  "leg1 T-c'": {
+   "head_translation": 1.3635,
+   "left_gaze": 0.1353,
+   "right_gaze": 0.1344,
+   "root_translation": 0.1248
+  }
+ },
+ "kind": "clean-s1c-channel-test",
+ "sets": {
+  "R300": {
+   "never_observed_patterns": {
+    "root_translation,head_translation,left_gaze,right_gaze": 598,
+    "root_translation,left_hand,head_translation,left_gaze,right_gaze": 2
+   },
+   "rms_never_observed_vs_neutral": {
+    "T-c'": {
+     "head_translation": 1.3618,
+     "left_gaze": 3.7169,
+     "left_hand": 1.4397,
+     "right_gaze": 3.6353,
+     "root_translation": 0.119
+    },
+    "d2": {
+     "head_translation": 1.3203,
+     "left_gaze": 4.9628,
+     "left_hand": 1.9857,
+     "right_gaze": 4.8331,
+     "root_translation": 0.1423
+    }
+   },
+   "top5": {
+    "T-c'": {
+     "F0": 0.3633,
+     "F4": 0.3633,
+     "F5": 0.38,
+     "F6": 0.3633
+    },
+    "d2": {
+     "F0": 0.57,
+     "F4": 0.57,
+     "F5": 0.6,
+     "F6": 0.57
+    }
+   }
+  },
+  "W60": {
+   "never_observed_patterns": {
+    "root_translation,head_translation,left_gaze,right_gaze": 120
+   },
+   "rms_never_observed_vs_neutral": {
+    "T-c'": {
+     "head_translation": 1.3723,
+     "left_gaze": 3.6827,
+     "right_gaze": 3.6342,
+     "root_translation": 0.131
+    },
+    "d2": {
+     "head_translation": 1.3259,
+     "left_gaze": 4.8477,
+     "right_gaze": 4.7187,
+     "root_translation": 0.1375
+    }
+   },
+   "top5": {
+    "T-c'": {
+     "F0": 0.6167,
+     "F4": 0.6167,
+     "F5": 0.6,
+     "F6": 0.6167
+    },
+    "d2": {
+     "F0": 0.9167,
+     "F4": 0.9167,
+     "F5": 0.8833,
+     "F6": 0.9167
+    }
+   }
+  }
+ }
+}

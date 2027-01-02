@@ -156,3 +156,33 @@ RMS distance from neutral, T-c′ against d2.
 - **The inference-time fix counts as sufficient to plan around** if F7 closes at least 75% on W60 and at least 60% on
   R300, against R300's own F0 gap to d2. At generation F7 becomes a fixed rule: the elements the word corpora never
   observe are set to neutral.
+
+---
+
+## Addendum 3 result and addendum 4 (written 2027-01-02 08:36 UTC, before addendum 4 is computed)
+
+**Addendum 3 result** (`reports/clean_retrain_s1c/column_test.json`):
+
+| Set / tokenizer | F0 | F7 | F8 |
+|---|---:|---:|---:|
+| W60 T-c′ | 0.6167 | **0.9333** | 0.9333 |
+| W60 d2 | 0.9167 | 0.9333 | 0.9167 |
+| R300 T-c′ | 0.3633 | **0.6633** | 0.6567 |
+| R300 d2 | 0.5700 | 0.7033 | 0.6967 |
+
+- **Hypothesis 3 is confirmed.** F7 closes 106% of the W60 gap and 145% of R300's gap to d2's F0, and d2 stays within
+  0.05.
+- **The inference-time fix counts as sufficient by the bar.**
+- The never-observed elements are the **legs**: body elements 6–9 (LeftThigh, LeftShin, RightThigh, RightShin). They
+  are unobserved in every ASLLVD and RIT clip (shins 100%, thighs 70–97%).
+- Both tokenizers decode them far from neutral, but T-c′'s values hurt recogniser v2's reading much more.
+
+**Addendum 4 (report only, no bar).** The free-run top-5 of exposure's C1/C2 read, recomputed with the leg rule applied
+to the generated states (leg elements reset to neutral after decoding), for:
+- the clean leg-1 checkpoints (steps 10k and 20k, T-c′ refitted gains);
+- L11c (steps 10k and 20k, d2's gains).
+
+Same 60 words, same seeds (9500 + 10n), same reader. Also their reconstruction ceilings with the rule.
+
+This measures the prior's learning ratio under the fix, for the plan's odds. **It does not change the declared stage-2
+STOP.**
