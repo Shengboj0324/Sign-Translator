@@ -1,6 +1,6 @@
 # Clean retrain stage 2, rule redesign: pre-test bars, round 2 (written before any round-2 pre-test is computed)
 
-Written 2027-01-02 02:20 UTC on branch `clean-retrain-s2-rule` (from main a7c8f86). Nothing in round 2 was computed before
+Written 2027-01-02 02:16 UTC on branch `clean-retrain-s2-rule` (from main a7c8f86). Nothing in round 2 was computed before
 this file was committed. Round 1's bars (`reports/clean_retrain_s2_prep_bars.md`, e72a41f) and results
 (`reports/clean_retrain_s2_prep.md`) stand as recorded: **PT1 void, PT5 bar 2 failed, PT6 failed.**
 

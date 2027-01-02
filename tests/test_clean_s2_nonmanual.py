@@ -180,9 +180,16 @@ def test_w14b_sample_loader_reads_pt2s_format_and_drops_missing(tmp_path):
     assert list(got) == ["belt", "tutor"] and got["tutor"].tolist() == [[.7, .5]] and got["belt"].shape == (1, 2)
 
 
-def test_per_eye_blink_definition_differs_from_the_two_eye_mean_on_a_wink():
+def test_guard_n_has_one_blink_definition_the_two_eye_mean():
+    """Guard N is implemented once (nonmanual_activity); the per-eye variant is gone from copy_share and PT8, and PT2's
+    writer delegates here. A wink (one eye crosses, the mean .45 does not) is not a blink; both eyes closing is one."""
+    from signtranslator.eval import copy_share as CS
     P = _pt8()
-    wink = np.array([[0., 0.], [.9, 0.]])[..., None]            # one eye crosses; the mean (.45) does not
+    assert not hasattr(CS, "nonmanual") and not hasattr(P, "per_eye_blink_rate")
+    wink = np.array([[0., 0.], [.9, 0.]])[..., None]
     ok = np.ones((2, 2), bool)
-    assert P.per_eye_blink_rate(wink, ok, 24.) == pytest.approx(.5 / (2 / 24))
     assert N.blink_rate(wink, ok, 24.) == 0.
+    both = np.array([[0., 0.], [.9, .9]])[..., None]
+    assert N.blink_events(both, ok) == 1
+    src = (ROOT / "scripts/clean_s2_pt2.py").read_text()
+    assert "N.state_activity" in src and "CS.nonmanual" not in src

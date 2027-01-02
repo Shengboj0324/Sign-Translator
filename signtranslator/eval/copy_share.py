@@ -164,31 +164,4 @@ def schedule(read: Mapping, limit: float = SLOPE_LIMIT) -> str:
     return "recipe-matched" if ok else "epoch-matched"
 
 
-# ---- non-manual activity (guard N's measures; PT8 reads them) ------------------------------------------------------
-
-def nonmanual(state) -> dict:
-    """face-channel velocity RMS (frame differences x 24 over consecutive valid frames, RMS over them and the
-    channel's dimensions) and blink events per second (upward crossings of 0.5 by the blink channel on consecutive
-    valid frames, per second of clip), read at 24 fps; None where a channel is missing or never valid twice in a row.
-    A multi-dimensional blink channel (one per eye) counts its mean events per dimension."""
-    state = at_24(state)
-    T = len(state.timestamps)
-    seconds = T / FPS
-    out = dict(seconds=seconds, face_velocity_rms=None, blink_events_per_s=None)
-    face = state.channels.get("face")
-    if face is not None:
-        v = np.asarray(face.values, float).reshape(T, -1)
-        ok = np.asarray(face.valid).reshape(T, -1).all(1) if np.asarray(face.valid).ndim > 1 else np.asarray(face.valid)
-        pair = ok[1:] & ok[:-1]
-        if pair.any():
-            d = (v[1:] - v[:-1])[pair] * FPS
-            out["face_velocity_rms"] = float(np.sqrt(np.mean(d ** 2)))
-    blink = state.channels.get("blink")
-    if blink is not None:
-        b = np.asarray(blink.values, float).reshape(T, -1)
-        ok = np.asarray(blink.valid).reshape(T, -1).all(1) if np.asarray(blink.valid).ndim > 1 else np.asarray(blink.valid)
-        pair = ok[1:] & ok[:-1]
-        if pair.any():
-            up = (b[:-1] < .5) & (b[1:] >= .5) & pair[:, None]
-            out["blink_events_per_s"] = float(up.sum() / b.shape[1] / seconds)
-    return out
+# Guard N's measures live in signtranslator/eval/nonmanual_activity.py only (one blink definition: the two-eye mean).

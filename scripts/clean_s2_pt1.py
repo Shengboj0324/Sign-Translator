@@ -392,6 +392,32 @@ def decide(acc_tc: float, acc_d2: float, control_drop_d2: float) -> dict:
                 rule="void unless d2's permuted-label accuracy drop >= 0.10; pass iff accuracy(T-c') >= accuracy(d2) - 0.05")
 
 
+VALIDITY_RATIO = 10.                    # round 2 (reports/clean_retrain_s2_rule_bars.md, d2aa3fb): relative to chance
+VALIDITY_P = 1e-3
+ABOVE_CHANCE_SHARE = .5
+
+
+def binomial_upper_p(successes: int, trials: int, rate: float) -> float:
+    """One-sided exact binomial P(X >= successes | trials, rate)."""
+    from scipy import stats
+    return float(stats.binom.sf(successes - 1, trials, rate))
+
+
+def decide_round2(acc_tc: float, perm_tc: float, acc_d2: float, perm_d2: float, queries: int) -> dict:
+    """Round 2's bar: valid iff d2's accuracy is >= 10 x its permuted-label accuracy and above it at one-sided exact binomial
+    p < 0.001 (d2's correct queries against the permuted rate); pass iff valid, acc(T-c') >= acc(d2) - 0.05 (plan C0,
+    unchanged) and acc(T-c') - perm(T-c') >= 0.5 x (acc(d2) - perm(d2)) (added, a tightening)."""
+    ratio = acc_d2 / perm_d2 if perm_d2 > 0 else float("inf")
+    p = binomial_upper_p(int(round(acc_d2 * queries)), queries, max(perm_d2, 1. / queries))
+    valid = ratio >= VALIDITY_RATIO and p < VALIDITY_P
+    c0 = acc_tc >= acc_d2 - BAR_MARGIN
+    share = (acc_tc - perm_tc) / (acc_d2 - perm_d2) if acc_d2 > perm_d2 else float("-inf")
+    return dict(valid=bool(valid), ratio_to_chance=round(ratio, 2), binomial_p=p, c0=bool(c0), above_chance_share=round(share, 4),
+                passes=bool(valid and c0 and share >= ABOVE_CHANCE_SHARE), margin=round(acc_tc - acc_d2, 4),
+                rule="valid iff acc(d2) >= 10 x perm(d2) and binomial p < 0.001; pass iff valid, acc(T-c') >= acc(d2) - 0.05 and "
+                     "(acc(T-c') - perm(T-c')) >= 0.5 x (acc(d2) - perm(d2))")
+
+
 def run_analyse(args) -> int:
     src = Path(args.out_dir)
     meta = json.loads((src / "rows.json").read_text())
@@ -406,7 +432,7 @@ def run_analyse(args) -> int:
     queries = [i for i, e in enumerate(entries) if counts[e] >= 2]
     searched = list(range(len(entries)))            # every clip is searched, so the permuted control has all its queries
     so = kernel(args.build_dir)
-    report = dict(kind="clean-retrain-s2-pt1", bars="reports/clean_retrain_s2_prep_bars.md (e72a41f) PT1",
+    report = dict(kind="clean-retrain-s2-pt1", bars=None,
                   manifest=dict(key=R10_KEY, sha256=R10_SHA), tokenizers={k: dict(key=v[0], sha256=v[1]) for k, v in TOKENIZERS.items()},
                   clips=len(rows), by_corpus=dict(collections.Counter(r["corpus"] for r in rows)), entries=len(ids),
                   entries_with_2_plus_clips=sum(1 for v in counts.values() if v >= 2), queries=len(queries),
@@ -435,7 +461,10 @@ def run_analyse(args) -> int:
     drop = d2["accuracy_manual"] - d2["permuted_manual"]["accuracy"]
     report["validity"] = dict(d2_accuracy=d2["accuracy_manual"], d2_permuted=d2["permuted_manual"]["accuracy"],
                               drop=round(drop, 4), required_drop=VALIDITY_DROP)
-    report["decision"] = decide(tc["accuracy_manual"], d2["accuracy_manual"], drop)
+    report["decision_round1"] = decide(tc["accuracy_manual"], d2["accuracy_manual"], drop)
+    report["decision"] = decide_round2(tc["accuracy_manual"], tc["permuted_manual"]["accuracy"], d2["accuracy_manual"],
+                                       d2["permuted_manual"]["accuracy"], len(queries))
+    report["bars"] = "reports/clean_retrain_s2_rule_bars.md (d2aa3fb) PT1 round 2; round 1's decision kept as decision_round1"
     report["seconds"] = round(time.time() - started, 1)
     text = json.dumps(report, indent=1, sort_keys=True) + "\n"
     Path(args.output_file).write_text(text)

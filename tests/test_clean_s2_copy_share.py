@@ -145,26 +145,3 @@ class _S:
             self.channels["blink"] = blink
 
 
-def test_nonmanual_face_velocity_and_blink_events():
-    T = 48
-    face = np.zeros((T, 2)); face[:, 0] = np.arange(T) / 24.          # 1 unit per second on one of two dims
-    blink = np.zeros((T, 1)); blink[10:12] = 1.; blink[30:31] = .6    # two upward crossings of 0.5
-    s = _S(T, _C(face, np.ones(T)), _C(blink, np.ones((T, 1))))
-    out = CS.nonmanual(s)
-    assert out["face_velocity_rms"] == pytest.approx(np.sqrt(.5))
-    assert out["blink_events_per_s"] == pytest.approx(2 / 2.)
-    # a crossing over an invalid frame does not count
-    valid = np.ones((T, 1)); valid[10] = 0
-    assert CS.nonmanual(_S(T, None, _C(blink, valid)))["blink_events_per_s"] == pytest.approx(1 / 2.)
-    assert CS.nonmanual(_S(T))["face_velocity_rms"] is None
-
-
-def test_nonmanual_resamples_a_30_fps_state_before_measuring(monkeypatch):
-    T = 60                                           # 2 s at 30 fps
-    face = np.zeros((T, 2)); face[:, 0] = np.arange(T) / 30.
-    s = _S(T, _C(face, np.ones(T)))
-    s.timestamps = np.arange(T) / 30.
-    seen = []
-    monkeypatch.setattr(CS, "at_24", lambda state: seen.append(state) or _S(48, _C(np.zeros((48, 2)), np.ones(48))))
-    out = CS.nonmanual(s)
-    assert seen == [s] and out["seconds"] == pytest.approx(2.) and out["face_velocity_rms"] == 0.
