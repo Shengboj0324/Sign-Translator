@@ -610,6 +610,7 @@ def _e2e(tmp_path, monkeypatch):
     import vocab_gate as G
     inner = DirectoryStore(tmp_path / "s")
     store = FB.Store(inner)
+    sampling = TX.pin_sampling_path(tmp_path / "pinned", monkeypatch)       # the sampling path the read ran (13ea125)
     monkeypatch.setattr(FB, "open_store", lambda spec, mode="read": FB.Store(inner, mode))
     nat = [nat_record(i, t) for i, t in enumerate(NAT_TEXTS)]
     fl = [fl_record(i, t) for i, t in enumerate(FL_TEXTS)]
@@ -701,7 +702,8 @@ def _e2e(tmp_path, monkeypatch):
 
     def main(*argv):
         return FB.main(list(argv) + ["--store", "dir:unused"])
-    return types.SimpleNamespace(store=store, inner=inner, main=main, extra_lists=extra_lists, calls=calls, env=env, frames=frames, loaded=loaded)
+    return types.SimpleNamespace(store=store, inner=inner, main=main, extra_lists=extra_lists, calls=calls, env=env, frames=frames, loaded=loaded,
+                                 sampling=sampling)
 
 
 def run_end_to_end(tmp_path, monkeypatch, capsys, *, env_own=.2):
@@ -814,6 +816,7 @@ def run_end_to_end(tmp_path, monkeypatch, capsys, *, env_own=.2):
     assert e.main("upload", "--out-dir", str(v), "--prefix", D) == 0
     with pytest.raises(SystemExit, match="write-once"):
         e.main("report", "--declared-sha", DECLARED, "--prefix", D, "--output-file", str(w / "v2.json"))
+    TX.check_sampling_refusal(e.sampling, lambda: e.main("plan", "--smoke", "--output-file", str(w / "refused.json")))
     assert MPR.PREFIX.endswith("/meaning-pack-read") and MPR.FORMS == ("R", "R+P", "R+P+C", "R+P+S")          # restored after every step
     return code, out
 

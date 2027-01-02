@@ -21,6 +21,7 @@ import dm70_fresh_set as F  # noqa: E402
 import meaning_pack_read as MPR  # noqa: E402
 import modality_read as M  # noqa: E402
 import test_fresh_baseline_read as TFB  # noqa: E402
+import test_lexical_miss_read as TX  # noqa: E402
 
 small_concept_map = TFB.small_concept_map                      # autouse fixture of the lexical-miss tests
 SOURCE = (ROOT / "scripts/wrist_freeze_read.py").read_text()
@@ -275,6 +276,7 @@ def run_both(tmp_path, monkeypatch, capsys, **kw):
     with pytest.raises(SystemExit):
         e.main("--stage", "B", "exists", "--key", TEST_KEY)
     code_a, a = _stage(e, w, "A", capsys, declared)
+    TX.check_sampling_refusal(e.sampling, lambda: e.main("--stage", "A", "plan", "--smoke", "--output-file", str(w / "refused.json")))
     if not a.get("go"):
         return e, (code_a, a), None
     assert e.main("--stage", "B", "stage-a-go", "--declared-sha", declared) == 0

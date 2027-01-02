@@ -6,6 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import subprocess
 import sys
 
 import numpy as np
@@ -16,6 +17,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import lexical_miss_read as X  # noqa: E402
 import meaning_pack_read as MPR  # noqa: E402
 import modality_read as M  # noqa: E402
+import timed_vocab_read as TV  # noqa: E402
 from signtranslator.generation import lexical_miss as L  # noqa: E402
 from signtranslator.generation import meaning_pack as MP  # noqa: E402
 from signtranslator.generation import vocabulary_expansion as VE  # noqa: E402
@@ -440,6 +442,46 @@ def test_only_the_changed_subset_guard_failing_blocks_adoption():
 
 # ---- end to end: every job step through main() against a local directory store ---------------------------------------------------
 
+#: The commit whose sampling path ``TV.SAMPLING_SHA`` pins. This read (and the reads that reuse its end to end) finished with it; clean
+#: retrain stage 1b's opt-in, training-only change to motion_rvq.py (fca4e7f, 2095d60, 66e74fd) makes the working tree differ, so the
+#: plan now refuses there, as designed. The end to end checks the plan against the pinned files instead, with the read's own check.
+PINNED_SAMPLING = "13ea125"
+STAGE_1B = {"signtranslator/generation/motion_rvq.py"}
+
+
+def pin_sampling_path(root: Path, monkeypatch) -> dict:
+    """The sampling path rebuilt from ``PINNED_SAMPLING`` under ``root``; ``TV.sampling_path_misses`` (the real SHA-256 check) reads
+    ``where["root"]`` unless given a root. Asserts the working tree differs from the pin in stage 1b's file at most, and the rebuilt tree
+    in none."""
+    real = TV.sampling_path_misses
+    assert set(real()) <= STAGE_1B, real()
+    for f in TV.SAMPLING_SHA:
+        (root / f).parent.mkdir(parents=True, exist_ok=True)
+        (root / f).write_bytes(subprocess.run(["git", "show", f"{PINNED_SAMPLING}:{f}"], cwd=ROOT, capture_output=True, check=True).stdout)
+    assert real(root) == []
+    where = dict(root=root)
+    monkeypatch.setattr(TV, "sampling_path_misses", lambda r=None: real(where["root"] if r is None else r))
+    return where
+
+
+def check_sampling_refusal(where: dict, plan) -> None:
+    """``plan()`` (the read's plan step) refuses a changed file of the pinned sampling path, and the working tree while it differs."""
+    root = where["root"]
+    f = root / "signtranslator/generation/rerank.py"
+    keep = f.read_bytes()
+    f.write_bytes(keep + b"# changed\n")
+    with pytest.raises(SystemExit, match="rerank.py is not the sampling code"):
+        plan()
+    f.write_bytes(keep)
+    where["root"] = TV.ROOT
+    try:
+        for moved in TV.sampling_path_misses()[:1]:
+            with pytest.raises(SystemExit, match=f"{moved} is not the sampling code"):
+                plan()
+    finally:
+        where["root"] = root
+
+
 def _e2e(tmp_path, monkeypatch, mod=None):
     """A local store and patches standing in for R2, the GPU and the instruments: composition and reads return fixed values; everything
     else (selection, timing records, preconditions, entries, plan, control, preflight, start markers, uploads, recovery, verdict) is the
@@ -451,6 +493,7 @@ def _e2e(tmp_path, monkeypatch, mod=None):
     import vocab_gate as G
     inner = DirectoryStore(tmp_path / "s")
     store = X.Store(inner)
+    sampling = pin_sampling_path(tmp_path / "pinned", monkeypatch)
     monkeypatch.setattr(X, "open_store", lambda spec: store)
     texts = ["She said we will go home.", "The conference was big.", "Children eat rice.", "We go home.",
              "She said the community will cook rice.", "We eat rice.", "She said the dog will go home.", "The big dog eats rice."]
@@ -515,7 +558,7 @@ def _e2e(tmp_path, monkeypatch, mod=None):
 
     def main(*argv):
         return names.main(list(argv) + ["--store", "dir:unused"])
-    return types.SimpleNamespace(store=store, main=main, extra_lists=extra_lists, calls=calls, texts=texts)
+    return types.SimpleNamespace(store=store, main=main, extra_lists=extra_lists, calls=calls, texts=texts, sampling=sampling)
 
 
 def test_every_job_step_runs_end_to_end_on_a_local_store(tmp_path, monkeypatch, capsys):
@@ -613,6 +656,7 @@ def run_end_to_end(tmp_path, monkeypatch, capsys, mod):
     assert e.main("upload", "--out-dir", str(v), "--prefix", P) == 0
     with pytest.raises(SystemExit, match="write-once"):
         e.main("verdict", "--declared-sha", DECLARED, "--prefix", P, "--output-file", str(w / "v2.json"))
+    check_sampling_refusal(e.sampling, lambda: e.main("plan", "--smoke", "--output-file", str(w / "refused.json")))
     assert MPR.PREFIX.endswith("/meaning-pack-read") and MPR.verdict is not X.verdict          # restored after every step
     return out
 
