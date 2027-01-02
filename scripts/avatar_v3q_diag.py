@@ -371,11 +371,63 @@ def cmd_compare(args) -> int:
     return 0
 
 
+def cmd_v2frames(args) -> int:
+    """Where frozen v2's whole-clip errors sit. Per token of the prompt, its territory from v2's forced alignment on the
+    source (``lo``..``hi``, a partition of the clip): whether each arm's greedy per-frame path emits the token there
+    (hit), nothing (lost) or only other labels (misread); and every emission of a wrong label, as ``wrong_core`` (within
+    a quarter of the territory's width of the source's emission peak: the hold) or ``wrong_edge`` (towards a neighbour:
+    the transition)."""
+    import fingerspelling_l1 as L1
+    import fingerspelling_l1_v3 as V3
+    import hand_transfer_test as HTT
+    from signtranslator.data_engineering import fingerspelling_features as FF
+    from signtranslator.models.fingerspelling_ctc import BLANK, encode
+    work, arms = Path(args.work_dir), args.arms.split(",")
+    v2 = V3.load_v2_checkpoint(L1.r2_store(), "cpu")
+    tally = {a: collections.Counter() for a in arms}
+    per_clip = []
+    for e, video, rec, pose, left, right, times, _ in sources(args.split_dir, args.clips):
+        x = FF.features_v2(pose, left, right, rec["width"], rec["height"], float(rec["fps"]), times=times, lowpass_hz=12.0)[0]
+        a = HTT.align(v2, x, e.prompt)
+        if a is None or a[1] > .2:
+            continue
+        spans = a[0]
+        ids, _ = encode(e.prompt)
+        row = dict(clip=video, person=e.signer)
+        for arm in arms:
+            p2, l2, r2, w2, h2, tr = render_arrays(work, arm, video)
+            xr = FF.features_v2(p2, l2, r2, w2, h2, float(1 / np.median(np.diff(tr))), times=tr, lowpass_hz=12.0)[0]
+            best = V3.batched_log_probs(v2, {0: xr}, "cpu")[0].argmax(-1)
+            c = collections.Counter()
+            owner = np.full(len(best), -1)
+            for k, sp in enumerate(spans):
+                owner[int(sp["lo"]):int(sp["hi"]) + 1] = k
+            for k, sp in enumerate(spans):                     # each token's territory [lo, hi] (a partition of the clip)
+                lo, hi = int(sp["lo"]), int(min(sp["hi"], len(best) - 1))
+                lab = {int(v) for v in best[lo:hi + 1] if v != BLANK}
+                c["hit" if ids[k] in lab else ("lost" if not lab else "misread")] += 1
+            prev = BLANK
+            for f, v in enumerate(best):                       # every emission start of a wrong label
+                if v != BLANK and v != prev and 0 <= owner[f] < len(spans) and int(v) != ids[owner[f]]:
+                    sp = spans[owner[f]]
+                    width = max(1, int(sp["hi"]) - int(sp["lo"]))
+                    c["wrong_core" if abs(f - int(sp["peak"])) <= .25 * width else "wrong_edge"] += 1
+                prev = v
+            tally[arm].update(c)
+            row[arm] = dict(c)
+        per_clip.append(row)
+    out = dict(total={a: dict(t) for a, t in tally.items()}, per_clip=per_clip)
+    Path(args.out).write_text(json.dumps(out, indent=1) + "\n")
+    print(json.dumps(out["total"], indent=1))
+    return 0
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
     for name, fn in (("ratios", cmd_ratios), ("presence", cmd_presence), ("letters", cmd_letters),
-                     ("framing", cmd_framing), ("render", cmd_render), ("camera-shift", cmd_camera_shift)):
+                     ("framing", cmd_framing), ("render", cmd_render), ("camera-shift", cmd_camera_shift),
+                     ("v2frames", cmd_v2frames)):
         c = sub.add_parser(name)
         c.add_argument("--split-dir", required=True)
         c.add_argument("--work-dir", required=True)

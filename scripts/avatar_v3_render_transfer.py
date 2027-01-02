@@ -90,18 +90,18 @@ CAMERA_FILE = ROOT / "reports" / "avatar_v3_selfie_camera.json"
 #: for the skin pivots; ``v3m`` skin pivots with the knuckles re-seated too
 ARM_FITS = {"v3": "off", "v3d1": "d1", "v3p": "off", "v3pd1": "d1", "v3s": "off", "v3sd1": "d1", "v3m": "off",
             "v3t": "off", "v3q": "off", "v3tq": "off", "v3r": "off", "v3tr": "off", "v3u": "off", "v3uq": "off",
-            "v3ur": "off", "v3qc": "off", "v3qs": "off", "v3qt": "off", "v3qh": "off", "v3qy": "off"}
+            "v3ur": "off", "v3qc": "off", "v3qs": "off", "v3qt": "off", "v3qh": "off", "v3qy": "off", "v3qz": "off"}
 ARM_PIVOTS = {"v3": "skin", "v3d1": "skin", "v3p": "package", "v3pd1": "package", "v3s": "skin", "v3sd1": "skin",
               "v3m": "skin_mcp", "v3t": "skin", "v3q": "skin", "v3tq": "skin", "v3r": "skin", "v3tr": "skin",
               "v3u": "skin", "v3uq": "skin", "v3ur": "skin", "v3qc": "skin", "v3qs": "skin", "v3qt": "skin",
-              "v3qh": "skin", "v3qy": "skin"}
+              "v3qh": "skin", "v3qy": "skin", "v3qz": "skin"}
 #: branch avatar-v3-thumb (signtranslator.avatar_v3.thumb): ``v3t`` the movable thumb base; ``v3q`` the MediaPipe
 #: 13-person proportions, ``v3r`` the reader-view (dev40) proportions; ``v3tq`` / ``v3tr`` combined. Every other arm
 #: has the fixed base and the package proportions. ``v3u*``: the movable base with the thumb's metacarpal skin carried
 ARM_THUMB = {"v3t": "movable", "v3tq": "movable", "v3tr": "movable", "v3u": "movable_skin", "v3uq": "movable_skin",
              "v3ur": "movable_skin"}
 ARM_PROPS = {"v3q": "mp13", "v3tq": "mp13", "v3r": "dev40", "v3tr": "dev40", "v3uq": "mp13", "v3ur": "dev40", "v3qc": "mp13c",
-             "v3qs": "mp13", "v3qt": "mp13t", "v3qh": "mp13", "v3qy": "mp13"}
+             "v3qs": "mp13", "v3qt": "mp13t", "v3qh": "mp13", "v3qy": "mp13", "v3qz": "mp13"}
 #: ``v3qc`` (branch avatar-v3q-declared-test, 2027-01-02): mp13c proportions (mp13 corrected per digit to MediaPipe's view)
 #: and its own camera, shifted (intrinsics and distance unchanged) so that v3's spelling wrist sits where RC0's does on the
 #: calibration clips (v3's longer upper arm put the hand lower and wider, at the image edge on 4.5% of frames)
@@ -111,7 +111,10 @@ ARM_CAMERA = {a: ROOT / "reports" / "avatar_v3qc_selfie_camera.json" for a in ("
 #: ``v3qh``: mp13 with a camera placed by the hand (RC0's median wrist position AND palm size in pixels, calibration
 #: clips; v3's hand is 7-14% smaller in pixels); ``v3qy``: v3qs with the thumb aim (``avatar_v3.thumb.aim_thumb``)
 ARM_CAMERA["v3qh"] = ROOT / "reports" / "avatar_v3qh_selfie_camera.json"
-ARM_THUMB_AIM = {"v3qy"}
+#: ``v3qz`` (iteration 2): the thumb aim applied BEFORE the collision correction (v3qy applies it after, so the aim
+#: could push the thumb into the fingers); v3qs's camera
+ARM_CAMERA["v3qz"] = ARM_CAMERA["v3qs"]
+ARM_THUMB_AIM = {"v3qy": "after_collision", "v3qz": "before_collision"}
 V3_CODE = ("scripts/avatar_v3_render_transfer.py", "scripts/render_avatar_v3.py", "signtranslator/avatar_v3/rig.py",
            "signtranslator/avatar_v3/hand_fit.py", "signtranslator/avatar_v3/hands.py",
            "signtranslator/avatar_v3/retarget.py", "signtranslator/avatar_v3/check_view.py",
@@ -265,7 +268,7 @@ class V3Avatar:
     """The v3 production path of render_avatar_v3.py, with the selfie camera and a rig oracle."""
 
     def __init__(self, fit: str = "off", pivots: str = "skin", thumb_base: str = "fixed", proportions: str = "package",
-                 thumb_aim: bool = False):
+                 thumb_aim: str | None = None):
         from signtranslator.avatar_render.collision import build_field
         from signtranslator.avatar_v3.check_view import mh_view
         from signtranslator.avatar_v3.retarget import build_binding
@@ -289,12 +292,15 @@ class V3Avatar:
         filled, _ = fill_gaps(state)
         filtered = filter_state(filled, FILTER_V1) if motion_filter else filled
         r = retarget_state(self.rig, self.binding, filtered, allow_inferred=True)
+        if self.thumb_aim == "before_collision":
+            from signtranslator.avatar_v3.thumb import aim_thumb
+            r, _ = aim_thumb(self.rig, r, self.tips)
         corrected, record = apply_correction(self.view, self.field, r)
         from signtranslator.avatar_v3.hand_fit import fit_hands
         corrected, _ = fit_hands(self.rig, corrected, self.fit)
         from signtranslator.avatar_v3.thumb import apply_thumb_base
         corrected, _ = apply_thumb_base(self.rig, corrected, self.thumb_base)
-        if self.thumb_aim:
+        if self.thumb_aim == "after_collision":
             from signtranslator.avatar_v3.thumb import aim_thumb
             corrected, _ = aim_thumb(self.rig, corrected, self.tips)
         local, worlds, rolls = finish_pose(self.rig, corrected.local_rotations)
@@ -529,7 +535,7 @@ def _avatar(arm: str):
             _AV[arm] = RollAvatar()
         else:
             _AV[arm] = V3Avatar(ARM_FITS[arm], ARM_PIVOTS[arm], ARM_THUMB.get(arm, "fixed"), ARM_PROPS.get(arm, "package"),
-                                thumb_aim=arm in ARM_THUMB_AIM)
+                                thumb_aim=ARM_THUMB_AIM.get(arm))
     return _AV[arm]
 
 
