@@ -93,7 +93,8 @@ READS = (
     dict(name="Clean retrain stage 2: clean prior P0 stop/go read", rule="reports/clean_retrain_stage2_rule.md",
          verdict="acquisition/2026-10-17-v1/youtube-asl-v1/round20/clean-prior-s2/verdict.json", outcome_from="clean_s2"),
     dict(name="Clean retrain stage 2b: fresh clean prior P0 (seed 1) under recogniser v2's leg rule, stop/go read",
-         rule="reports/clean_retrain_stage2b_rule.md", verdict=None, outcome="running"),
+         rule="reports/clean_retrain_stage2b_rule.md", verdict=None, outcome="running",
+         outcome_note="declared 2027-01-02 15:00 UTC at 0f5332a; pods not yet run; verdict at round20/clean-prior-s2b/verdict.json"),
 )
 
 #: Declared rules that define a set, not a read (no verdict).

@@ -379,6 +379,20 @@
    "outcome_basis": "verdict.outcome = 'STOP'; failed: ['C1', 'C2']",
    "cost_usd": null,
    "cost_source": "not recorded in the repository"
+  },
+  {
+   "name": "Clean retrain stage 2b: fresh clean prior P0 (seed 1) under recogniser v2's leg rule, stop/go read",
+   "rule": "reports/clean_retrain_stage2b_rule.md",
+   "rule_sha256": "57019055a30a1a4a25d79e14489989de25568ddcb03ecddd129cbcb0349a2688",
+   "declared_utc": "2027-01-02 15:00",
+   "rule_last_commit": "0f5332ac52e7b708ce52bc1c41c2889ccc217f45",
+   "verdict_key": null,
+   "verdict_sha256": null,
+   "verdict_rule_sha256": null,
+   "outcome": "running",
+   "outcome_basis": "declared 2027-01-02 15:00 UTC at 0f5332a; pods not yet run; verdict at round20/clean-prior-s2b/verdict.json",
+   "cost_usd": null,
+   "cost_source": "not recorded in the repository"
   }
  ],
  "declared_set_rules": [
