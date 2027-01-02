@@ -1,0 +1,357 @@
+{
+ "bar_file": "reports/clean_retrain_s2_prep_bars.md",
+ "bars": {
+  "bar2_s_drawn": false,
+  "bar3_cost_within_130": {
+   "1600x16": true,
+   "1600x24": true,
+   "1600x32": false,
+   "2400x24": false,
+   "2400x32": false,
+   "3200x32": false
+  },
+  "bar3_note": "PT6 chose no size (it failed), so bar 3 has no size to be judged at; costs are listed per size"
+ },
+ "clean_cache_entries": 821,
+ "clean_words_outside_r_clean": [],
+ "kind": "clean-s2-pt5",
+ "note_if_short": "bar 2 fails when fewer than 1,600 are available; the figures are then on every available caption (report only)",
+ "r_clean": {
+  "entries": 2100,
+  "sha256": "770286eac0ce51647df2b3d1a2f2fa11868a31c6e53571641b5ce413d2b11717"
+ },
+ "round2": {
+  "bar1_s_is_the_1223": true,
+  "bar2_cost_at_K16_upper_usd": 73.56,
+  "bar2_passes": true,
+  "bars": "reports/clean_retrain_s2_rule_bars.md (d2aa3fb) PT5",
+  "note": "round 1 bar fields (1,600 size) are superseded by round 2; the cost at 1,223 x 16 with 821 entries is PT6 round 2/3 rows usd_upper"
+ },
+ "s_set": {
+  "available_under_cap": 1223,
+  "by_source": {
+   "c20": 2,
+   "d20": 2,
+   "flores-dev": 0,
+   "flores-devtest": 0,
+   "g4": 0,
+   "lexical-miss": 2400,
+   "modality-set": 600,
+   "mp-changed": 831,
+   "mp-clock": 22,
+   "mp-names": 150,
+   "mp-natural": 800,
+   "r10": 285,
+   "r14b": 323,
+   "r19": 406,
+   "rater-draw": 0,
+   "stacked-set": 0,
+   "stem": 1,
+   "timed-changed": 370,
+   "timed-natural": 800,
+   "tstar-capped": 100,
+   "tstar-changed": 300,
+   "tstar-natural": 800
+  },
+  "chosen": 1223,
+  "clean_mix_text_dropped": 0,
+  "duplicate": 2093,
+  "empty": 3,
+  "excluded_text": 7583,
+  "lc_set_dropped": 2216,
+  "length": 692,
+  "owner_decision": "D5 confirmed 2027-01-01: fresh OpenASL captions, at most 2 per video",
+  "per_video": 2,
+  "pool": 16760,
+  "pool_after": 14544,
+  "read_clip": 0,
+  "rows": 98420,
+  "salt": "clean-prior-s2",
+  "sha256": "8eb2635c45f9366c268f66ea321c13c82f851ace2fe386ba5bd90541f37f0df2",
+  "size": 1600,
+  "video_excluded": 71289,
+  "videos": 633
+ },
+ "stage2_cost_upper": {
+  "1600x16": {
+   "cache_hours": 9.08,
+   "end": "upper",
+   "entries": 821,
+   "fixed_hours": 26.3,
+   "hours": 74.36,
+   "read_hours": 36.98,
+   "s2_5_hours": 48.06,
+   "usd": 83.05
+  },
+  "1600x24": {
+   "cache_hours": 13.63,
+   "end": "upper",
+   "entries": 821,
+   "fixed_hours": 26.3,
+   "hours": 97.39,
+   "read_hours": 55.47,
+   "s2_5_hours": 71.09,
+   "usd": 108.16
+  },
+  "1600x32": {
+   "cache_hours": 18.17,
+   "end": "upper",
+   "entries": 821,
+   "fixed_hours": 26.3,
+   "hours": 120.42,
+   "read_hours": 73.96,
+   "s2_5_hours": 94.12,
+   "usd": 133.26
+  },
+  "2400x24": {
+   "cache_hours": 13.63,
+   "end": "upper",
+   "entries": 821,
+   "fixed_hours": 26.3,
+   "hours": 125.13,
+   "read_hours": 83.2,
+   "s2_5_hours": 98.83,
+   "usd": 138.39
+  },
+  "2400x32": {
+   "cache_hours": 18.17,
+   "end": "upper",
+   "entries": 821,
+   "fixed_hours": 26.3,
+   "hours": 157.4,
+   "read_hours": 110.93,
+   "s2_5_hours": 131.1,
+   "usd": 173.57
+  },
+  "3200x32": {
+   "cache_hours": 18.17,
+   "end": "upper",
+   "entries": 821,
+   "fixed_hours": 26.3,
+   "hours": 194.38,
+   "read_hours": 147.91,
+   "s2_5_hours": 168.08,
+   "usd": 213.87
+  }
+ },
+ "summary": {
+  "clean": {
+   "R+P": {
+    "content": 9621,
+    "coverage": 0.4756,
+    "empty": 29,
+    "entries": 781,
+    "meaning": {
+     "complete_share": 0.735135,
+     "conflicts": 0,
+     "critical": 1850,
+     "incomplete_sentences": 323,
+     "missing": 490,
+     "uncertain": 803
+    },
+    "meaning_by_type": {
+     "modality": {
+      "critical": 176,
+      "missing": 19,
+      "uncertain": 14
+     },
+     "named_entity": {
+      "critical": 1035,
+      "missing": 238,
+      "uncertain": 782
+     },
+     "negation": {
+      "critical": 150,
+      "missing": 31,
+      "uncertain": 5
+     },
+     "number": {
+      "critical": 376,
+      "missing": 164,
+      "uncertain": 0
+     },
+     "question": {
+      "critical": 46,
+      "missing": 18,
+      "uncertain": 0
+     },
+     "suggestion": {
+      "critical": 4,
+      "missing": 2,
+      "uncertain": 2
+     },
+     "unit": {
+      "critical": 63,
+      "missing": 18,
+      "uncertain": 0
+     }
+    },
+    "signed": 4576,
+    "spelled": 0
+   },
+   "R+P+L": {
+    "content": 9621,
+    "coverage": 0.5525,
+    "empty": 18,
+    "entries": 821,
+    "meaning": {
+     "complete_share": 0.736757,
+     "conflicts": 0,
+     "critical": 1850,
+     "incomplete_sentences": 323,
+     "missing": 487,
+     "uncertain": 805
+    },
+    "meaning_by_type": {
+     "modality": {
+      "critical": 176,
+      "missing": 19,
+      "uncertain": 14
+     },
+     "named_entity": {
+      "critical": 1035,
+      "missing": 238,
+      "uncertain": 782
+     },
+     "negation": {
+      "critical": 150,
+      "missing": 31,
+      "uncertain": 5
+     },
+     "number": {
+      "critical": 376,
+      "missing": 164,
+      "uncertain": 0
+     },
+     "question": {
+      "critical": 46,
+      "missing": 18,
+      "uncertain": 0
+     },
+     "suggestion": {
+      "critical": 4,
+      "missing": 2,
+      "uncertain": 2
+     },
+     "unit": {
+      "critical": 63,
+      "missing": 15,
+      "uncertain": 2
+     }
+    },
+    "signed": 5316,
+    "spelled": 0
+   },
+   "l_changed": 528
+  },
+  "rc0_r10": {
+   "R+P": {
+    "content": 9621,
+    "coverage": 0.5425,
+    "empty": 17,
+    "entries": 939,
+    "meaning": {
+     "complete_share": 0.78,
+     "conflicts": 0,
+     "critical": 1850,
+     "incomplete_sentences": 273,
+     "missing": 407,
+     "uncertain": 807
+    },
+    "meaning_by_type": {
+     "modality": {
+      "critical": 176,
+      "missing": 19,
+      "uncertain": 14
+     },
+     "named_entity": {
+      "critical": 1035,
+      "missing": 186,
+      "uncertain": 786
+     },
+     "negation": {
+      "critical": 150,
+      "missing": 1,
+      "uncertain": 5
+     },
+     "number": {
+      "critical": 376,
+      "missing": 164,
+      "uncertain": 0
+     },
+     "question": {
+      "critical": 46,
+      "missing": 18,
+      "uncertain": 0
+     },
+     "suggestion": {
+      "critical": 4,
+      "missing": 2,
+      "uncertain": 2
+     },
+     "unit": {
+      "critical": 63,
+      "missing": 17,
+      "uncertain": 0
+     }
+    },
+    "signed": 5219,
+    "spelled": 0
+   },
+   "R+P+L": {
+    "content": 9621,
+    "coverage": 0.6227,
+    "empty": 10,
+    "entries": 983,
+    "meaning": {
+     "complete_share": 0.781622,
+     "conflicts": 0,
+     "critical": 1850,
+     "incomplete_sentences": 273,
+     "missing": 404,
+     "uncertain": 809
+    },
+    "meaning_by_type": {
+     "modality": {
+      "critical": 176,
+      "missing": 19,
+      "uncertain": 14
+     },
+     "named_entity": {
+      "critical": 1035,
+      "missing": 186,
+      "uncertain": 786
+     },
+     "negation": {
+      "critical": 150,
+      "missing": 1,
+      "uncertain": 5
+     },
+     "number": {
+      "critical": 376,
+      "missing": 164,
+      "uncertain": 0
+     },
+     "question": {
+      "critical": 46,
+      "missing": 18,
+      "uncertain": 0
+     },
+     "suggestion": {
+      "critical": 4,
+      "missing": 2,
+      "uncertain": 2
+     },
+     "unit": {
+      "critical": 63,
+      "missing": 14,
+      "uncertain": 2
+     }
+    },
+    "signed": 5991,
+    "spelled": 0
+   },
+   "l_changed": 545
+  }
+ }
+}

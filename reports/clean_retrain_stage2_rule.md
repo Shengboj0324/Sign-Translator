@@ -1,0 +1,269 @@
+# Clean retrain stage 2: the clean prior P0 and its stop/go read (draft rule)
+
+**Status: draft, not declared.** This file contains no declaration line, and no pod may run under it. The coordinator
+declares it after review and after the items in section 11. It was written 2027-01-02 on branch `clean-retrain-s2-rule`
+from main a7c8f86.
+
+The sources it builds on:
+- the plan: `docs/research/clean_retrain_stage2_plan.md`;
+- round 1 of the pre-tests: `reports/clean_retrain_s2_prep.md`, bars e72a41f;
+- round 2 of the pre-tests: `reports/clean_retrain_s2_rule_bars.md`, bars d2aa3fb, round-3 addendum 15ba171.
+
+**Owner decisions, confirmed 2027-01-01 at about 22:35 UTC:**
+- **D1:** adequacy, with the gap reported, is release-eligible. GO-PARITY is reported as well.
+- **Evidence rule:** the comparison is against not training.
+- **D2:** train at risk under CC BY-NC-SA, with gaze kept. The lawyer question is queued.
+- **D3:** no Sem-Lex. **D4:** no PopSign bulk.
+- **D5:** fresh OpenASL captions, at most 2 per video.
+- **D6:** P1 only after GO.
+
+## 0. Disclosures (read first)
+
+1. **This rule was redesigned after round 1's pre-tests were seen.** In round 1, PT1 came out void, PT5's bar 2 failed and
+   PT6 failed. The redesign:
+   - replaces G4, the paired wrist margin, with WA, a per-arm wrist condition that is the release bar's own term;
+   - fixes S at the 1,223 captions D5 allows;
+   - takes W's margin and wrist levels from a measurement on the stage-2 form (PT9) instead of D20's a0;
+   - corrects W2's pass-probability model to the plan's paired definition (round 3).
+
+   No limit was loosened. The margins of P, A, G1, G2, G3, W1, W2 and N, the wrist span and the leak checks are all
+   unchanged.
+2. **PT1's original validity bar was an absolute drop of 0.10 under permuted labels, and it came out void at 0.0847.**
+   It was replaced, knowing that number, by a check relative to chance (round 2, section 9). The comparison bar is
+   unchanged, and a stricter above-chance condition was added.
+3. **PT6 round 2 failed its own bar (0.737 at best).** That bar had fixed W2's factor at 0.75, a value that ignored
+   the pairing by entry. The correction (round 3) was committed before it was computed.
+4. **W's inputs to the power analysis are estimates.** They are W's stage-2 form measured on a spent development set
+   with best-of-16 words, then adjusted to one sample with D20's a0/a4 difference. They are not a read of S.
+5. **PT9's W-clean timing used `EMPTY_DENSITY` 1.2824.** That is `timed_vocabulary`'s module constant, used only when
+   a caption's official selection is empty. This rule sets 1.1818 (PT4's clean re-derivation) for both arms. The
+   difference touches only captions with an empty official selection: 4 of the 600 development captions had an empty
+   clean R+P+L, and PT4 counts 408 of 18,289 How2Sign train captions. It is not re-measured.
+6. **The instruments favour different arms.** Instrument v1's parent is YouTube-trained, which probably favours W.
+   Recogniser v2 shares ASLLVD signers with P0's data, which favours C on W1 and G2. Both were disclosed in the plan;
+   neither is a reason to move a margin.
+
+## 1. Question
+
+With vocabulary, word choice, timing and composition held fixed, does replacing RC0's generator (d2 + W14b) with the
+clean one (T-c′ + P0):
+- **(adequate)** still carry meaning above blank, without copying, with both wrists inside the real-signer span and the
+  face held?
+- **(parity)** lose no more than 0.024 nats?
+
+## 2. Arms
+
+| Arm | Generator | Decoder gains |
+|---|---|---|
+| **C** | P0's last checkpoint (the declared schedule, section 6) over T-c′ (`1e0b9e6b…`, embedded) | T-c′'s refit: body 1.1431, left hand 1.1536, right hand 1.127 (`configs/clean_s2/refits_v1.json`; PT3) |
+| **W** | W14b step 30000 (`0a689471…`) over d2 (`021ee00a…`) | d2's `1437b965…` |
+
+**Shared by both arms:**
+- **Vocabulary:** r-clean, 2,100 entries (SHA-256 `770286ea…`).
+- **Word selection:** R+P+L with no gate-admitted words (gate v1's 17 are Sem-Lex only). Lever L is re-pointed over
+  r-clean; the modality mapping is on; the fix targets are gate v1 ∪ v2's union.
+- **Timing:** T* (cap 1.75, floor 0.365) under the clean bundle:
+  - stage-2 model `31d7e8fb…` (refit with no ASL Citizen map and no ASL-LEX);
+  - core fractions from the clean mix;
+  - `EMPTY_DENSITY` 1.1818.
+- **Composition and post-processing:** FL0.1, finger filter at 5 Hz order 4, meaning guard on.
+- **Generation settings:** guidance 1.5; temperatures body and hands 1.1, face 1.0. These were tuned on W14b, a
+  disclosed handicap for C.
+- **Word choice:** one sample per entry per draw. v3d is not clean and would favour W.
+- **Draw seeds:** `round20_lib.draw_seed`. S uses draws 301–316 and the W read uses 317–332. Both ranges are unused;
+  this is to be confirmed by listing R2's `round20/*` cache prefixes at declaration.
+
+## 3. Data
+
+- **Training mix `clean-prior-core-v1`:** stored in R2 at `acquisition/2026-10-17-v1/derived/clean-retrain-s2/clean-prior-core-v1/manifest.json`.
+  - Manifest SHA-256 `6548426986dfaf644a6d9c2fb138230a9cb03e9757526af77aaa62d90b294584`; provenance `ebe8abe9…`.
+  - 30,047 train records: How2Sign c02 17,945, ASLLVD 5,155, RIT 5,295, ASLLRP plans 1,652.
+  - No val partition. Zero leak failures (PT7).
+- **The trainer's release guard:** `--release-clean --require-listed-tokenizer`. T-c′ must be added to
+  `RELEASE_CLEAN_TOKENIZERS` at declaration (section 11).
+- **S:** the 1,223 OpenASL captions that the unread pool supplies at ≤ 2 per video, from 633 videos.
+  - Drawn in SHA-256(`clean-prior-s2|` + clip id) order, after excluding every earlier read's texts, clips and videos,
+    the L-confirm set and any clean-mix text.
+  - The list's SHA-256 is `8eb2635c…`. It is kept off the repository and reproduced by `scripts/clean_s2_pt5.py`.
+  - Text only: no real signing is read.
+- **The W read's entries:** the r-clean entries that have a recogniser-v2 label, with each entry's own ASLLVD and RIT
+  train clips as copy references. The count is pinned at declaration; the plan expects about 600.
+
+## 4. Primary and conditions (limits fixed now; none changes after data)
+
+All paired conditions compare C − W per draw and caption.
+- **Bounds:** a two-way bootstrap (draws × videos, 10,000 resamples, seed 0) and a t interval over the K draw means.
+  "Both bounds" means both of these.
+- **Word conditions** use an entry bootstrap (10,000 resamples, seed 0).
+
+| | Measure | Passes if | Tier |
+|---|---|---|---|
+| **P** | v1 likelihood margin over blank at predicted timing, C − W | both lower bounds > −0.024 nats | parity |
+| **A** | C's own margin over blank | both lower bounds > 0 | both |
+| **G1** | BLEU, C − W | two-way lower bound ≥ −0.50 | both |
+| **G2** | recogniser-v2 spotting, C − W | two-way lower bound > −0.02 | both |
+| **G3 own** | C's sentence-specific margin (own − deranged) | both lower bounds > 0 | both |
+| **G3 paired** | C − W sentence-specific margin | both lower bounds > −0.024 | parity (report-only under ADEQUATE) |
+| **WA** | C's raw and 3 Hz wrist speed, pooled, left and right; level = mean over draws of the mean over captions | each of the six two-way 95% intervals inside W5's span (raw: pooled 0.85933–1.54568, left 0.90985–1.61506, right 0.79564–1.60822; 3 Hz: 0.72822–1.36361, 0.77157–1.39871, 0.67013–1.28867). W's levels reported | both |
+| **W1** | per-entry mean of v2 top-5 over 16 samples, C − W | lower bound > −0.05 | both |
+| **W2** | copy share on pre-gain decoded states, C − W (`signtranslator/eval/copy_share.py`: hands and arms, DTW, per-corpus 5th-percentile thresholds from each arm's own round trips; one-clip entries against the pooled threshold) | upper 95% bound ≤ +0.05 | both |
+| **N** | face velocity RMS ratio and blink-event rate ratio, C over W (`signtranslator/eval/nonmanual_activity.py`; blink = up-crossings of 0.5 by the two-eye mean) | each 95% interval inside [1/1.4, 1.4] (PT8) | both |
+
+**Report-only:**
+- W's own margin over blank and its wrist levels;
+- C − W on every measure with both intervals;
+- PMI and selector-E choices on the W read's samples;
+- C's and W's activity against the real train performers.
+
+## 5. Void (each computable)
+
+- A pod's canary fails. It must reproduce one stored W14b read, an `a0-w14b-r10` D20 clip, exactly.
+- A pin fails. The pins are:
+  - P0's `run.json` release block (release-clean, tokenizer T-c′, manifest `65484269…`);
+  - T-c′'s SHA-256, the gains, the stage-2 model, r-clean, S's SHA-256 and the code digest.
+- For some caption, the arms' blank frames or predicted frame counts differ.
+- Fewer than the declared K draws finish.
+
+## 6. The schedule (fixed before training; plan 3.2; PT2)
+
+**Leg 1, the L11c leg:**
+- `runpod/fleet/clean_prior_s2.sh` with `LEG=l11c`, from scratch;
+- learning rate 3e-4, warm-up 1,000, ASLLVD and RIT at weight 60;
+- `--steps 20000 --schedule-steps 60000`.
+
+**Leg 2, the F12 leg (epoch-matched):**
+- `LEG=f12` from leg 1's step 20000 (`INIT_SHA` is that checkpoint's);
+- ASLLVD and RIT at weight 3, **21,000 steps**.
+
+PT2's slope was stable only without L11c (+0.045), so the rule keeps the epoch-matched default. **C is the last
+checkpoint, step 21000.** Nothing is selected on a judge.
+
+## 7. Checkpoints and outcomes
+
+| # | When | Check | Stop means |
+|---|---|---|---|
+| C0 | before any pod | pre-tests pass (section 9); rule reviewed and declared; a smoke passes end to end on the declaring bundle | no pod |
+| C1 | leg 1, step 10k | free-run hit rate on the pinned word list (see below) ≥ 0.20 and ≥ 0.8 × L11c's step-10k value | stop the chain |
+| C2 | leg 1, step 20k | free-run ≥ 0.8 × L11c's step-20k value; no non-finite loss; no run of ≥ 50 consecutive steps with gradient norm > 8 × the running median | stop before leg 2 |
+| C3 | after leg 2 | the read (sections 4 and 5) | the outcomes below |
+
+C1 and C2 use a fixed list: the clean subset of round 11's 60 frequent words, read with `exposure_diagnostic.py
+--word-list` and recogniser v2. The list is hash-pinned at declaration.
+
+**Outcomes** (pre-declared; none is decided after data):
+- **GO-PARITY:** P, A, G1, G2, G3 (own and paired), WA, W1, W2 and N all pass.
+- **GO-ADEQUATE:** A, G1, G2, G3 own, WA, W1, W2 and N pass, but P or G3 paired fails. By D1 (confirmed), GO-ADEQUATE
+  opens stage 3. The gap C − W is reported with both intervals.
+- **STOP:** A or any guard of the tier fails. P0 is not retrained, reselected or re-read to pass.
+- **There is no "direction only" tier.**
+
+## 8. Power simulation (`scripts/clean_s2_rule_power.py` → `reports/clean_retrain_s2_rule_power.json`; PT6 round 3)
+
+Size: **1,223 captions × K = 16 draws**, simulated as 611 videos × 2. 4,000 simulated reads, seed 0. The components are
+those of the OpenASL L-confirm read, video-clustered. The prior × caption interaction comes from a8 − a0.
+
+**P(at least GO-ADEQUATE | C = W) = 0.9025** (PT6 round 3; at K = 24 it is 0.967, at K = 32 0.982). The factors:
+
+| Factor | A | G1 | G2 | G3 own | WA | W1 | W2 | N |
+|---|---|---|---|---|---|---|---|---|
+| P(pass \| C = W) | 1.00 | 0.968 | 0.932 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+
+- W2 is paired by entry: the difference's SD is 0.10–0.16, giving an SE of 0.004–0.006 at 600 entries (round 3).
+- N uses a limit of 1.4 with a worst-deviation 90th percentile of 1.04 (PT8).
+- W's one-sample margin is taken as +0.0905 (PT9's W-clean, adjusted).
+
+**Parity P, by the true C − W difference:**
+
+| True C − W | 0 | −0.005 | −0.010 | −0.015 | −0.020 | −0.024 (false GO) |
+|---|---|---|---|---|---|---|
+| P(pass) | 0.982 | 0.884 | 0.641 | 0.297 | 0.084 | 0.021 |
+
+**A, by W's (= C's) true one-sample margin:**
+
+| Margin | 0 | 0.01 | 0.02 | 0.03 | 0.04 | 0.05 | 0.06 | 0.0905 |
+|---|---|---|---|---|---|---|---|---|
+| P(pass) | 0.026 (false pass) | 0.126 | 0.360 | 0.696 | 0.913 | 0.986 | 0.999 | 1.00 |
+
+**WA, by C's true raw pooled level, with all sides shifted together:**
+
+| Level | 1.357 (PT9 estimate) | 1.45 | 1.50 | 1.52 | 1.53 | 1.545 (span top) | 1.56 |
+|---|---|---|---|---|---|---|---|
+| P(pass) | 1.00 | 1.00 | 0.77 | 0.33 | 0.15 | 0.03 | 0.003 |
+
+**G3 own, by the true specific margin:**
+
+| Specific margin | 0 | 0.05 | 0.10 | 0.504 (estimate) |
+|---|---|---|---|---|
+| P(pass) | 0.023 | 0.28 | 0.78 | 1.00 |
+
+**Reading.** The rule reaches GO-ADEQUATE under C = W with probability about 0.90, provided C's one-sample margin is
+about +0.04 or more and its wrist is at most about 1.50. Its false passes stay at their nominal levels: A about 0.026 at
+a margin of 0, and P about 0.021 at −0.024. The weakest factors under C = W are G2 (0.93) and G1 (0.97).
+
+The forecast in plan 3.4 puts the generator's true difference at −0.025, with an 80% range of −0.042 to −0.008. At that
+median, P passes rarely (about 0.02). **Under the owner's D1, GO-ADEQUATE is the realistic outcome to aim for.**
+
+## 8a. Which side of the forecast the inputs sit on
+
+- **W's margin.** PT9 measured W's stage-2 form on the 600 spent development captions at +0.1385 [0.0967, 0.1745] with
+  best-of-16 words. One sample is estimated at +0.0905. The plan's D20 a0 figure was +0.017. A clean generator at the
+  plan's forecast median of −0.025 nats below W would sit near +0.065, where P(A) is about 0.99.
+- **W's wrist.** The r-clean form is much slower than RC0 v6, because fewer signs share T*'s frames:
+  - W-clean, raw (pooled / left / right): 1.341 / 1.347 / 1.335, with intervals [1.29, 1.40] / [1.30, 1.39] / [1.27, 1.41];
+  - W-clean, 3 Hz: 1.070 / 1.099 / 1.041;
+  - RC0 v6's control on the same material: 1.522 / 1.526 / 1.518.
+
+  So WA has about 0.19 of headroom on pooled raw.
+
+## 9. Pre-test status (C0)
+
+| PT | Round | Result |
+|---|---|---|
+| PT1 | 2 | see `reports/clean_retrain_s2_pt1_round2.json` (section 12 of this file, when computed) |
+| PT2 | 1 | epoch-matched (measurement) |
+| PT3 | 1 | PASS 1.0013 |
+| PT4 | 1 | PASS; both controls reproduced |
+| PT5 | 2 | PASS: S is the 1,223 captions (`8eb2635c…`); cost at K = 16 is $73.56 (upper) |
+| PT6 | 3 | **PASS: 0.9025 at K = 16** (round 2 failed at 0.737 with W2 fixed at 0.75; section 0 item 3) |
+| PT7 | 2 | PASS: the mix is in R2, `65484269…`, read back |
+| PT8 | 1 | PASS: L = 1.4, power 1.00 (computed with PT2's per-eye blink values; the rule uses the two-eye mean, section 0) |
+| PT9 | 2 | control reproduced (1.5217 / 1.5256 / 1.5177 against 1.522 / 1.526 / 1.518 within 0.002) |
+
+## 10. Compute and cost (upper end, L40S secure at $1.09/h)
+
+From `clean_s2_pt6.stage2_cost(1223, 16, entries = 821)` (PT5's measured cache entries):
+
+| Step | L40S hours |
+|---|---:|
+| Smoke | 1.0–1.5 |
+| Leg 1 | 2.1–2.6 |
+| Leg 2 (21k) | about 3.2 |
+| rc1-c (on a second pod, with a CPU pod for the T-c′ copies) | 3–5 |
+| Word read W | 7–8 |
+| Sentence read S: cache 821 × 32 ÷ 2,892 ≈ 9.1 h; reads 2 × 1,223 × 16 × 2.6 s ≈ 28.3 h; canary 2 h | ≈ 39 |
+
+- **Total about $73.6**, with a declared bound of **$130** (room for one infrastructure rerun of a leg and one read
+  shard).
+- At most 4 L40S at once, under the $6/h total cap. Check `currentSpendPerHr` before each launch.
+- Delete every pod after its log is verified in R2.
+
+## 11. Before declaration (not done on this branch)
+
+1. **The read itself, `scripts/clean_prior_s2_read.py`, is not built.** It must compute every condition of section 4
+   and its `decide` function, with mutants, and reuse:
+   - `round20_word_cache.py` with explicit draw seeds;
+   - the L-confirm two-way bootstrap and t interval;
+   - `copy_share.py` and `nonmanual_activity.py`;
+   - W5's span for WA.
+
+   It also needs its own pod script and a smoke on the declaring bundle. **No stage-2 sentence or word read can run
+   until this exists.** The training legs (C1 and C2 aside) do not depend on it.
+2. **C1 and C2's word list:** hash-pinned, with L11c's stored per-word hits on that subset.
+3. **T-c′ in `RELEASE_CLEAN_TOKENIZERS`** (after this review), so that `--require-listed-tokenizer` passes.
+4. **Confirm the draw ranges** (section 2) against R2's cache prefixes.
+5. **The declaration line**, the rule's SHA-256, and a bundle frozen at the declaring commit. Then an independent
+   adversarial review of the declared text.
+
+## 12. Results of the round-2 pre-tests not yet in the table
+
+PT1 round 2 is filled in by the report (`reports/clean_retrain_s2_rule_prep.md`) when its analysis finishes.

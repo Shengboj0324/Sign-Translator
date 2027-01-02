@@ -1,0 +1,104 @@
+{
+ "bar": "reports/clean_retrain_s2_rule_bars.md round 3 addendum (15ba171)",
+ "kind": "clean-s2-pt6-round3",
+ "pairs": {
+  "f12_vs_w14b": {
+   "entries_measured": 100,
+   "mean_difference": -0.0125,
+   "p": 1.0,
+   "sd_difference": 0.1013,
+   "se_at": 0.00413
+  },
+  "l11c_vs_w14b": {
+   "entries_measured": 100,
+   "mean_difference": 0.0362,
+   "p": 0.999999997797577,
+   "sd_difference": 0.1565,
+   "se_at": 0.00639
+  }
+ },
+ "result": {
+  "chosen": {
+   "draws": 16,
+   "joint": 0.9025,
+   "meets": true,
+   "usd_upper": 73.56
+  },
+  "passes": true,
+  "rows": [
+   {
+    "draws": 16,
+    "joint": 0.9025,
+    "meets": true,
+    "usd_upper": 73.56
+   },
+   {
+    "draws": 24,
+    "joint": 0.967,
+    "meets": true,
+    "usd_upper": 93.91
+   },
+   {
+    "draws": 32,
+    "joint": 0.9823,
+    "meets": true,
+    "usd_upper": 114.27
+   }
+  ]
+ },
+ "w2_independent_round1_model": 0.7546,
+ "w2_used": 1.0,
+ "with_w2_075": {
+  "chosen": null,
+  "passes": false,
+  "rows": [
+   {
+    "draws": 16,
+    "joint": 0.6768,
+    "meets": false,
+    "usd_upper": 73.56
+   },
+   {
+    "draws": 24,
+    "joint": 0.7252,
+    "meets": false,
+    "usd_upper": 93.91
+   },
+   {
+    "draws": 32,
+    "joint": 0.7368,
+    "meets": false,
+    "usd_upper": 114.27
+   }
+  ]
+ },
+ "with_w2_1": {
+  "chosen": {
+   "draws": 16,
+   "joint": 0.9025,
+   "meets": true,
+   "usd_upper": 73.56
+  },
+  "passes": true,
+  "rows": [
+   {
+    "draws": 16,
+    "joint": 0.9025,
+    "meets": true,
+    "usd_upper": 73.56
+   },
+   {
+    "draws": 24,
+    "joint": 0.967,
+    "meets": true,
+    "usd_upper": 93.91
+   },
+   {
+    "draws": 32,
+    "joint": 0.9823,
+    "meets": true,
+    "usd_upper": 114.27
+   }
+  ]
+ }
+}
