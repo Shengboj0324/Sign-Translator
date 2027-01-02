@@ -242,7 +242,10 @@ EVALUATION_ONLY = {"scripts/dm70_fresh_set.py", "scripts/dm70_extract.py", "scri
                    "scripts/wrist_freeze_read.py", "scripts/wrist_comp/stage_guard.py", "scripts/wrist_comp/devset.py",
                    "scripts/wrist_comp/power_wrist.py",
                    # candidate v6's check reads only the stored stage-B verdict and names the set in the ledger row
-                   "scripts/rc0_candidate_v6_check.py"}
+                   "scripts/rc0_candidate_v6_check.py",
+                   # the declared-read ledger only names the fresh-set rule file; the grammar read's no-harm guard reads the stored
+                   # dm70 dev caches through scripts/dm70_fresh_set.py (evaluation only)
+                   "scripts/build_declared_reads.py", "scripts/grammar_read.py"}
 
 
 def test_evaluation_only_modules_never_build_training_data():
