@@ -1,16 +1,18 @@
 # Avatar v3q handshape no-harm read against RC0 as it renders today (candidate v7)
 
-Status: NOT DECLARED. Written 2027-01-02 for the coordinator, who declares it by replacing this status line with a `Declared YYYY-MM-DD HH:MM UTC` line and committing; the run refuses this file until then.
+Status: NOT DECLARED. Written 2027-01-02 for the coordinator. To declare: replace this whole line with one line of the exact form `Declared YYYY-MM-DD HH:MM UTC` (optionally followed by text), commit, and run from a checkout of that commit. The run refuses this file while this line (or the word "draft") is in its first 4,000 bytes.
 
-Code digest: `7161ca792def3cbe871ec1317ef0629f6ed76aa5a793628205d1447841e6158b`
+Code digest: `adcc2ce68dc5ac523b75a72e002ebc7076ffb32d9e24da77a0fad56c62731b94`
 
 Allocation SHA-256: `d1f2d9c31d4e0bfca7948353e7f6c826239b3f2bac959575928eb500baf9ea74`
 
-rc0 arm key: `49c8103f83e0b3c28a411d294382ef8d85062ad0cf65152e9562dc5ad948127b`
+rc0 arm key: `16848ad3693153a8a37e708a506fe03625fba1a8f4aac4f04841d9dd8da3798f`
 
-v3q arm key: `beecf5faeb570c7aec50b02ac6c859f8bf23495a8d1edbeaab0c17e01ecf9ca6`
+v3q arm key: `c04d4b642c15e6a548c271047cb15d464e45c47febe8a40bf53b996484da5d85`
 
 v3q rig identity: `13c821e9069501a05b8bcf452ca0c20c12a46a057a8565c5a2c7c3513d31579c`
+
+Library versions: `1a433f23bc406366b4da85af8f399e6cb1958511ef8e54924527ba0833d76600`
 
 ## 0. Question and what adoption permits
 
@@ -44,13 +46,15 @@ changes from this read alone.** RC0 v6's pinned avatar digest `5ea19db3…` and 
 | Pin | Value | Checked by |
 |---|---|---|
 | Code digest | header line | `avatar_v3q_read.code_digest()`: every tracked Python file under `scripts/` and `signtranslator/`, plus the JSON files in `CODE_FILES` (both cameras, the rig and hand-rig reports, the FSboard list, the allocation, RC0's candidate configs) |
-| rc0 arm key | header line | SHA-256 of the harness's `arm_code("today_roll")`: every file RC0's render path and the forearm-roll fix depend on |
-| v3q arm key | header line | SHA-256 of `arm_code("v3q")`: every v3 file, the hand-fit inputs, the Blender scene `avatar_v3_scene.blend` and the rig exports (`body`, `arms`, `hair`) outside the repository |
+| rc0 arm key | header line | SHA-256 over the harness's `arm_code("today_roll")` (every file RC0's render path and the forearm-roll fix depend on) and the digest of RC0's MakeHuman intake (52 git-tracked asset files: meshes, rigs, textures, wardrobe) |
+| v3q arm key | header line | SHA-256 over `arm_code("v3q")` (every v3 file, the hand-fit inputs, the Blender scene `avatar_v3_scene.blend` and the rig exports `body`, `arms`, `hair` outside the repository) and the digest of the avatar package's 211 PNG textures (the scene loads them by file path at render time; they are not packed into the .blend) |
 | v3q rig identity | header line | `avatar_v3.rig.rig_identity` of the built v3q rig (names, parents, rest, vertices, weights, faces, frame change, shapes) |
 | RC0 avatar digests | `5ea19db3…` (v6), `6e0caebd…` (v7) | `rc_translate.avatar_code_digest()`, `avatar_v7_code_digest()` |
 | Blender | 5.3.0, build hash 02f0899d78e3 | `render_avatar.blender_version` |
+| Library versions | header line | SHA-256 of the Blender, PyAV, FFmpeg libraries, MediaPipe, torch, numpy, Python and macOS versions (Blender 5.3.0, PyAV 18.0.0, MediaPipe 1.1.1, torch 2.13.0, numpy 2.5.1, Python 3.12.16, macOS 27.3.1): the development read's, exactly |
 
-The development read (§5) ran with these same arm keys and rig (recorded in its summary): the scene `53cd645c…`, the
+The development read (§5) ran with the same code parts of both arm keys (`arm_code` SHA-256 `49c8103f…` and `beecf5fa…`,
+recorded in its summary; the asset digests were added to the keys after the review), the same rig and library versions: the scene `53cd645c…`, the
 exports body `cd4b2b8a…`, arms `bd08cdd5…`, hair `17a4ac54…`, the v3 camera `fee1badc…` and RC0's `c4743e42…` (SHA-256 of
 each camera without its placement notes).
 
@@ -61,8 +65,10 @@ each camera without its placement notes).
   Route A's held-out persons: excluded from every L1 reader's training.
 - **Allocation** (`reports/rc0_forearm_v7_allocation.json`, committed in 0b6920b at 20:51 UTC on 2027-01-01 from the list's
   metadata only, before any population byte was opened): the 15 persons of `reserved_avatar_v3` (7 validation, 8 test).
-  The forearm read opened only its own half (its draw and run filter by the allocation). **Before declaration nothing
-  has opened a byte of the reserved half**: no video, landmark, presence value or phrase.
+  The forearm read used only its own half (its draw and run filter by the allocation). **Before declaration no analysis
+  and no reader has read any value of the reserved half** (no landmark, presence value, phrase or reading). Their bytes
+  were handled only in bulk: the approved fetch downloaded the videos and extracted landmarks for all 30 persons, and the
+  forearm read loaded FSboard's whole metadata files to look up its own phrases.
 - **Draw, made inside the run after declaration** (`avatar_v3q_read.draw`; landmark presence and length only, no reader).
   Per person, the list's clips in rank order (drawn 30, then the pool of 10). Each clip is cut to its annotated span
   ± 0.3 s (clipped to the video) and kept when the spelling hand is present on ≥ 85% of the annotated span's frames. The
@@ -73,13 +79,16 @@ each camera without its placement notes).
 
 ## 3. Procedure (`avatar_v3q_read.py run --declared-sha <this file's SHA-256> --work-dir <dir>`)
 
-1. **Refuses** unless: this file has the given SHA-256 and a `Declared` line in its first 4,000 bytes (and none of the
-   markers of an undeclared text that `declared_rule` refuses); it pins this code digest, the allocation, both arm keys and the v3q rig identity; RC0's avatar digests are
-   `5ea19db3…` and `6e0caebd…`; Blender is 5.3.0 (02f0899d78e3); the tree is clean; no result of this read is stored.
-   The run uses the declaring commit's tree exactly (a separate checkout of that commit).
+1. **Refuses** unless: this file has the given SHA-256, a line `Declared YYYY-MM-DD HH:MM UTC` in its first 4,000
+   bytes, and neither "draft" nor "not declared" there; it pins this code digest, the allocation, both arm keys, the
+   v3q rig identity and the library versions; RC0's avatar digests are `5ea19db3…` and `6e0caebd…`; Blender is 5.3.0
+   (02f0899d78e3); the tree is clean; **HEAD is the commit that last changed this file** (the declaring commit; run from
+   a separate checkout of it); no result of this read is stored; both frozen readers download and match their pinned
+   SHA-256 (checked here, before anything starts, so a reader failure cannot strand 10 hours of renders).
 2. Writes the once-only R2 marker `training-runs/avatar-v3q-read/started.json` (commit, code digest, arm keys, Blender
-   processes running, library versions). `--resume` continues only an interrupted read with no stored result: every
-   render is redone and each resume writes a once-only `resumed-<n>.json`.
+   processes running, library versions). `--resume` continues only an interrupted read with no stored result, and only
+   if the stored marker's rule SHA-256, code digest, commit and arm keys equal the current ones; every render is redone
+   and each resume writes a once-only `resumed-<n>.json`.
 3. **Draws** (§2) after checking the FSboard MANIFEST names the approved list and every reserved video's size and MD5.
 4. **Renders** both arms of every drawn clip, clip by clip, arm order alternating, then the clean extractor:
    - **One Blender process at a time** under the machine-wide lock `~/.sign-translator-ops/blender.lock.d` (mkdir = held,
@@ -99,10 +108,13 @@ each camera without its placement notes).
    v2-aligned span with margins of 3–10 frames (seed 20261231), kept when the source window has the spelling hand on
    ≥ 85% of frames; the same window is cut from each arm's extraction and from each arm's parity rig oracle
    (report-only). Frozen L1 v3 (`l1v3-a` epoch 106, SHA `6ff25828…`) reads source, both arms and both oracles (decides);
-   frozen L1 v2 (`l1v2-a` epoch 116, SHA `516d83b3…`) reads each arm's whole render (full-clip CER, V2).
-7. Applies §4 in code; writes `result.json` and `verdict.json` once to R2 `training-runs/avatar-v3q-read/`. Read once,
-   never re-run. An INVALID or failed read is reported as such. Renders go to R2 `renders/avatar-v3q-read-<date>/` with an
-   INDEX.json.
+   frozen L1 v2 (`l1v2-a` epoch 116, SHA `516d83b3…`) reads each arm's whole render (full-clip CER, V2) for every clip
+   whose source passed the alignment (a clip whose source v2 misreads, CER > 0.2, contributes neither crops nor V2).
+7. Applies §4 in code; writes `result.json` and then `verdict.json` once to R2 `training-runs/avatar-v3q-read/`. Read
+   once, never re-run. An INVALID or failed read is reported as such. If the run stops between the two writes, the
+   verdict is written by hand from the stored result and the gap reported.
+8. **By hand after the run** (no code does it): the renders are uploaded in full to R2 `renders/avatar-v3q-read-<date>/`
+   with an INDEX.json (`scripts/store_local_files.py`).
 
 ## 4. Decision
 
@@ -161,32 +173,46 @@ FSboard validation/test person would then remain for a re-run.
 with replacement from the forearm read's 14 FSboard persons (their real crops, letters and RC0 v7 readings); each person's
 clips resampled to the stated count. **Null:** per crop the other arm's correctness equals RC0's except with the letter's
 development discordance (pooled 0.136, shrunk per letter), and the arm labels are swapped at random, so each person's
-expected change is 0. **Observed:** the null plus the development per-letter changes (shrunk, 10 pseudo-crops). **V2:** the
-39 development per-clip CER changes resampled per clip (centred for the null; raw for observed). Harms: `shift` turns a
-share of v3q's right reads wrong on every letter; a letter harm does so on one letter.
+expected change is 0 and both arms share the person's own reading quality (the swap pulls each letter's accuracy towards
+1/2 by half its discordance, e.g. Y 0.886 → 0.80, E 0.64 → 0.61; harms are scaled to that). **Observed:** the null plus
+the development per-letter changes (shrunk, 10 pseudo-crops). **V2:** the 39 development per-clip CER changes resampled
+per clip (centred for the null; raw for observed). **Person spread:** a per-person random change of v3q's accuracy,
+N(0, σ), and of its CER change, N(0, σ₂), i.e. persons differing in how much v3q helps or hurts them. Development
+estimates, beyond crop sampling: **σ ≈ 0.053, σ₂ ≈ 0.08** (16 persons with 1–10 clips; both very noisy, and possibly
+inflated by clip effects in persons with 1–2 clips, though no clip-level excess was detectable). The table is given at
+no spread, half the estimate and the estimate.
 
-| Scenario (persons × clips) | adopt | T1 | T3a | T3b | V2 |
-|---|---|---|---|---|---|
-| **null, 15 × 20** | **0.817** | 0.876 | 1.000 | 0.990 | 0.941 |
-| **observed development effect, 15 × 20** | **0.163** | 1.000 | 0.996 | 0.657 (Y fails 33%) | **0.260** |
-| null, true −0.02 / −0.03 / −0.05 on every letter, 15 × 20 | 0.031 / 0.001 / 0.000 | 0.035 / 0.001 / 0 | | | |
-| **Y loses 0.30** (as on development), 15 × 20 | **0.027** | 0.567 | 0.858 | **0.038** (Y caught 96%) | 0.925 |
-| Y loses 0.15, 15 × 20 | 0.420 | 0.731 | 0.987 | 0.589 | 0.925 |
-| E loses 0.15 / 0.30, 15 × 20 | 0.068 / 0.000 | | | | |
-| V2: every clip's CER +0.01 / +0.02 / +0.03, 15 × 20 | 0.382 / 0.028 / 0.000 | | | | 0.443 / 0.030 / 0.000 |
-| null, 15 × 15 / 15 × 10 / 12 × 10 (attrition) | 0.626 / 0.421 / 0.284 | 0.746 / 0.619 / 0.469 | | | 0.850 / 0.710 / 0.620 |
-| Y loses 0.30, 15 × 10 / 12 × 10 | 0.076 / 0.105 | | | 0.231 / 0.508 | |
+| Scenario, 15 persons × 20 clips | adopt, σ = 0 | adopt, σ = 0.03, σ₂ = 0.04 | adopt, σ = 0.053, σ₂ = 0.08 |
+|---|---|---|---|
+| **null: v3q exactly as readable as RC0** | **0.817** (T1 0.876, V2 0.941) | **0.177** (T1 0.447, V2 0.413) | **0.029** (T1 0.234, V2 0.161) |
+| **observed development effect** | **0.144** (T1 1.000, T3b 0.589: Y fails 40%, V2 0.260) | 0.045 | 0.031 |
+| true −0.02 / −0.03 / −0.05 on every letter | 0.022 / 0.001 / 0.000 | 0.012 / 0.001 / 0.000 | 0.001 / 0.001 / 0.000 |
+| **Y 0.80 → 0.50** (the development drop) | **0.012** (T3b catches Y 98.6%) | 0.006 | 0.001 |
+| Y 0.80 → 0.65 | 0.362 (Y caught 49%) | 0.077 | 0.016 |
+| E loses 0.15 / 0.30 | 0.057 / 0.000 | 0.011 / 0.000 | 0.003 / 0.000 |
+| V2: every clip's CER +0.01 / +0.02 / +0.03 | 0.382 / 0.028 / 0.000 | 0.054 / 0.011 / 0.002 | |
 
-- **Design of T3b** (same file, rows `design: t3b_*`; chosen on the null and the Y-harm rows only). At 15 × 20, false fails
-  under the null / Y drop of 0.30 caught: floor 15 crops, −0.15: 5.9% / 96%; floor 20: 3.3% / 96%; **floor 30: 1.0% / 96%**;
-  floor 30, −0.20: 0.1% / 86%; floor 30, −0.10: 10.5% / 99%. **Without T3b a Y drop of 0.30 is adopted 46% of the time**
-  (T3a catches it 14%).
-- **20 clips per person** were chosen on this table: at 10 clips the null adopts only 42% and T3b catches the Y drop 77%.
-- **Forecast.** Under the observed development effect the read adopts about 16%: T1 passes, but V2 fails about 74% and
-  the Y drop fails T3b about 33%. **As declared, this read is more likely than not to not adopt v3q** unless v3q's
-  full-clip v2 reading and Y do better on FSboard persons than on the development persons.
+| Null, fewer clips or persons (attrition) | σ = 0 | σ = 0.03 | σ = 0.053 |
+|---|---|---|---|
+| 15 × 15 | 0.626 | 0.150 | 0.031 |
+| 15 × 10 | 0.420 | 0.105 | 0.021 |
+| 12 × 10 | 0.284 | 0.069 | 0.014 |
+
+- **Design of T3b** (rows `design: t3b_*`, σ = 0, chosen on the null and the Y-drop rows). At 15 × 20, false fails under
+  the null / Y 0.80 → 0.50 caught: floor 15 crops, −0.15: 6.1% / 98.6%; floor 20: 3.5% / 98.6%; **floor 30: 1.0% /
+  98.6%**; floor 30, −0.20: 0.1% / 93.8%; floor 30, −0.10: 11.6% / 99.9%. **Without T3b the Y drop is adopted 40% of
+  the time** (T3a catches it 19%).
+- **20 clips per person** were chosen on this table: at 10 clips the null adopts 42% (σ = 0) and T3b catches the Y drop
+  79.5%. More clips cannot remove person spread; only more persons could, and there are no more.
+- **The read can fail a harmless v3q.** If persons really differ in v3q's effect as much as the development estimate,
+  a v3q exactly as readable as RC0 is adopted about 3% of the time (18% at half the estimate), mostly through V2 and
+  T1. A NOT ADOPTED verdict is then weak evidence of harm. The false-adoption side is safe in every spread setting (true
+  −0.02: at most 2.2%; the Y drop: at most 1.2%).
+- **Forecast.** Under the observed development effect the read adopts about 3–14%, depending on the spread: T1 passes
+  (0.91–1.00), but V2 fails (passes 0.05–0.26) and the Y drop fails T3b about 40%. **As declared, this read will most
+  likely not adopt v3q.**
 - Caveats: the forearm half's persons stand in for the reserved half; duplicated clips (20 drawn from 10 read) understate
-  clip variety; the V2 distribution comes from 39 development clips, one of them an outlier.
+  clip variety; the V2 distribution comes from 39 development clips, one of them an outlier (0.077 → 0.462).
 
 ## 6. Disclosure
 
@@ -194,24 +220,35 @@ share of v3q's right reads wrong on every letter; a letter harm does so on one l
   (§5b, candidate v3q) and, for its mechanics, the declared forearm read `reports/rc0_forearm_v7_rule.md` (quiet serial
   rendering, one-thread encode, A/A, once-only R2 writes, full-clip V2). Changes from the earlier text:
   - **T2 became report-only, after development results were seen.** The earlier text required v3q to cut the named
-    merges by 35% (superiority). On development persons v3q was non-inferior but did not cut them (Y→I rose 0 → 4), so
-    under that text it could not pass. The coordinator decided (2027-01-02) that T2 is report-only, because this read's
+    merges by 35% with confidence (superiority). On development persons v3q was non-inferior but did not meet that: on
+    the earlier text's read the named merges did not fall; on this rule's development read their rate fell 0.107 → 0.076
+    (E→N 9 → 0) but not with confidence (upper bound +0.015 against −0.038), while D→L and Y→I rose. So under that text
+    it would almost surely fail. The coordinator decided (2027-01-02) that T2 is report-only, because this read's
     purpose is to show the visual upgrade does no harm to handshape readability before Deaf raters judge it; a merge fix
     is not what v3q claims. **This change was made after the development numbers for v3q had been seen, and it makes
     adoption easier.** To compensate, the per-letter harm guard was strengthened (T3b, next item), and T2's quantities and
     the earlier bound's outcome are still computed and reported.
   - **T3b was added, after development results were seen.** On development persons Y fell from 0.90 to 0.60 (10 crops;
     Y→I). The Holm test (T3a) cannot catch a drop of that size at this population's size (§5: Y has about 2–5 crops per
-    person), so a letter could lose 30 points unnoticed. T3b fails the read on any letter with at least 30 crops whose pooled
-    accuracy drops by 0.15 or more. Its floor and threshold were chosen from the power simulation (§5: false fails under the null, and
-    detection of a Y-sized drop), not from v3q's development per-letter values. T3b makes adoption harder.
-  - **V2 reads whole clips** (as the forearm read's V2): frozen v2 cannot read isolated letters (2–4% on development crops),
-    so the earlier text's crop-level V2 could not fail for a real reason.
+    person), so a letter could lose 30 points unnoticed. T3b fails the read on any letter with at least 30 crops whose
+    pooled accuracy drops by 0.15 or more. It was designed to catch a drop the size of v3q's development Y drop (0.30)
+    with about 1% false fails when the arms do not differ (§5 design rows). The development run's code had a floor of
+    15 crops; after the first power run the floor was raised to 30, which lowers false fails (6.1% → 1.0%) and so is
+    easier for v3q than a floor of 15, while a Y-sized drop is caught equally often (98.6%). T3b as a whole makes adoption
+    harder.
+  - **V2 changed both its input and its logic.** Input: whole clips (as the forearm read's V2), because frozen v2
+    cannot read isolated letters (2–4% on development crops), so the earlier text's crop-level V2 could not fail for a
+    real reason. Logic: the earlier text failed only on confident harm (crop accuracy's upper bound below −0.02); here
+    v3q must show non-inferiority (the CER change's upper bound ≤ +0.02), the declared forearm read's form. This form was
+    in this read's code before its development run, but the earlier thumb-branch development numbers were known. **It
+    makes adoption harder, and it is the condition v3q fails on development persons** (§5).
+  - **The minimum population fell from 24 persons to 12**, because the population was halved (next items); the power
+    table covers 12 persons.
   - **The comparison arm is RC0 as it renders today** (candidate v7), not RC0 v6's renderer: the forearm read adopted v7
     on 2027-01-02 before this rule was written.
   - **Population.** The earlier text planned all 30 FSboard persons. The owner approved the fetch on 2027-01-01; the
     forearm read then took half (allocation committed before any byte was read) and reserved 15 for this read.
-  - **The draw runs inside the declared run**, so no byte of the reserved persons (not even landmark presence) is opened
+  - **The draw runs inside the declared run**, so no value of the reserved persons (not even landmark presence) is read
     before declaration. Consequence: the person and clip counts are not known at declaration; §5's attrition scenarios
     cover them, and fewer than 12 persons stops the read before any reader.
 - **Reproducibility.** The run-to-run noise of earlier reads came from the H.264 encoder's frame threads (the forearm
@@ -230,6 +267,13 @@ share of v3q's right reads wrong on every letter; a letter harm does so on one l
 - **The power base uses the forearm half.** The simulation draws FSboard-shaped persons from the forearm read's 14
   persons (their real crops, letters and RC0 v7 readings, `reports/rc0_forearm_v7_result.json`); those persons are
   already spent for avatar work and are not part of this read.
+- **Independent review** (2027-01-02, one reviewer given only the code and this rule): GO WITH FIXES. Applied: T3b
+  compares whole counts (a difference of float means missed exact −0.15 drops); the power simulation gained the person
+  spread (the table without it was much too optimistic for T1 and V2) and harm labels on the post-swap accuracy; the
+  arm keys cover RC0's MakeHuman intake and the v3 package textures (loaded by path at render time); both readers are
+  fetched and checked before the start marker; `--resume` must match the started read; the guard also refuses "not
+  declared" and requires HEAD to be the declaring commit; the library versions are pinned; this section's wording on V2,
+  T3b, the minimum persons and the population's bytes. No bound was changed by the review.
 - **Two readers, both frozen**, neither trained or tuned here.
 - **Fairness.** Both arms render the same source state. They differ in avatar, camera placement (each avatar's own face
   framing; same intrinsics) and EEVEE settings (RC0's own settings; v3's bulk settings). The source states carry no face

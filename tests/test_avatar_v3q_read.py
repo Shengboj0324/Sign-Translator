@@ -184,6 +184,9 @@ def test_the_declared_guard_refuses_a_draft_or_another_rule(tmp_path):
     f.write_text("# rule\n\nNot declared yet.\n")
     with pytest.raises(SystemExit, match="not declared"):
         R.declared_rule(R.sha(f.read_bytes()), f)
+    f.write_text("# rule\n\nStatus: NOT DECLARED.\n\nDeclared 2027-01-02 10:00 UTC\n")   # line added, status left in place
+    with pytest.raises(SystemExit, match="not declared"):
+        R.declared_rule(R.sha(f.read_bytes()), f)
 
 
 def test_the_code_digest_covers_both_arms_and_the_harness():
@@ -256,12 +259,13 @@ def test_the_rule_pins_this_code_once_frozen():
         pytest.skip("rule not frozen yet")
     keys = R.arm_keys()
     for label, want in (("Code digest", R.code_digest()), ("Allocation SHA-256", R.sha(R.ALLOCATION_FILE.read_bytes())),
-                        ("rc0 arm key", keys["rc0"]["arm_code_sha256"]), ("v3q arm key", keys["v3q"]["arm_code_sha256"]),
-                        ("v3q rig identity", keys["v3q"]["rig_identity"])):
+                        ("rc0 arm key", keys["rc0"]["arm_key"]), ("v3q arm key", keys["v3q"]["arm_key"]),
+                        ("v3q rig identity", keys["v3q"]["rig_identity"]), ("Library versions", R.versions_digest())):
         m = re.search(re.escape(label) + r":\s*`([0-9a-f]{64})`", text)
         assert m and m.group(1) == want, label
     head = re.sub(r"^Status: .*$", "Declared 2027-01-02 00:00 UTC", text, count=1, flags=re.M).encode()[:4000].decode()
-    assert "draft" not in head.lower()
+    assert "draft" not in head.lower() and "not declared" not in head.lower()
+    assert "not declared" in text.encode()[:4000].decode().lower()           # undeclared as committed: refused
     assert f"≥ {R.BOUNDS['t3b_min_crops']} crops" in text and f"{R.BOUNDS['t3b_drop']:+.2f}".replace("-", "−") in text
     assert f"first **{R.CLIPS_PER_PERSON}** kept clips" in text
 
@@ -282,3 +286,39 @@ def test_the_simulated_null_is_unbiased_and_keeps_person_effects():
         R.decide = orig
     rows = [r for rs in seen for r in rs]
     assert abs(R._acc(rows, "v3q") - R._acc(rows, "rc0")) < .02
+
+
+def test_t3b_catches_an_exact_drop_of_fifteen_points():
+    """40 crops, 8 vs 14 wrong: a drop of exactly 0.15 (as float means it reads -0.14999999999999997)."""
+    rows = [dict(person=f"p{i % 15}", letter="y", clip=f"c{i}", read=dict(rc0="y" if i >= 8 else "?",
+                                                                       v3q="y" if i >= 14 else "?")) for i in range(40)]
+    d = R.decide(rows + crops(), full())
+    assert d["T3"]["letters"]["Y"]["crops"] == 40 and "Y" in d["T3"]["T3b"]["dropped"]
+    rows[13]["read"]["v3q"] = "y"                                   # 13 wrong: a drop of 0.125, not guarded
+    assert "Y" not in R.decide(rows + crops(), full())["T3"]["T3b"]["dropped"]
+
+
+def test_a_resume_must_continue_the_same_read():
+    f = dict(rule_sha256="r", code_digest="c", commit="h", arm_keys={"a": 1}, versions={})
+    R.check_resume(dict(f, started_utc="x", blender_processes_at_start=[1]), f)
+    for k in ("rule_sha256", "code_digest", "commit", "arm_keys"):
+        with pytest.raises(SystemExit, match=k):
+            R.check_resume(dict(f, **{k: "other"}), f)
+
+
+def test_asset_digests_cover_rc0_intake_and_the_v3_textures():
+    rc0, v3q = R.asset_digest("rc0"), R.asset_digest("v3q")
+    assert rc0["files"] > 10 and len(rc0["sha256"]) == 64
+    from signtranslator.avatar_v3.assets import PACKAGE_DIR
+    if not PACKAGE_DIR.exists():
+        pytest.skip("avatar package not on this machine")
+    assert v3q["files"] > 100
+
+
+def test_person_spread_lowers_t1_power_under_the_null():
+    base = [dict(person=r["person"], clip=r["clip"], letter=r["letter"], read=dict(rc0=r["read"]["rc0"]))
+            for r in crops(persons=10, per_letter={"a": 40, "e": 40}, rc0_wrong={"e": .3})]
+    disc = {None: .1, "a": .1, "e": .2}
+    flat = R.simulate_fsboard(base, disc, 15, 30, sims=80, seed=1)
+    spread = R.simulate_fsboard(base, disc, 15, 30, sims=80, seed=1, person_sd=.08)
+    assert flat["pass_rates"]["T1"] > .6 and spread["pass_rates"]["T1"] < flat["pass_rates"]["T1"] - .2

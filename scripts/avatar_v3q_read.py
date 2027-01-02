@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+from fractions import Fraction
 import hashlib
 import json
 import os
@@ -97,14 +98,37 @@ def code_digest(root: Path = ROOT) -> str:
     return F7.code_digest(root, CODE_FILES)
 
 
+def asset_digest(arm: str) -> dict:
+    """The render inputs that are neither code nor the v3 scene/exports. rc0: every git-tracked file of RC0's MakeHuman
+    intake (meshes, rigs, textures, wardrobe). v3q: every PNG of the avatar package, which the v3 scene references by
+    file path at render time (``avatar_v3_scene._index_images``; the textures are not packed into the .blend)."""
+    if arm == "rc0":
+        from render_avatar import INTAKE
+        rel = str(INTAKE.relative_to(ROOT))
+        out = subprocess.run(["git", "ls-files", "-z", rel], cwd=ROOT, capture_output=True, text=True, check=True)
+        files = sorted(f for f in out.stdout.split("\0") if f)
+        paths = [(f, ROOT / f) for f in files]
+    else:
+        from signtranslator.avatar_v3.assets import PACKAGE_DIR
+        paths = sorted((str(p.relative_to(PACKAGE_DIR)), p) for p in PACKAGE_DIR.rglob("*")
+                       if p.is_file() and p.suffix.lower() == ".png")
+    h = hashlib.sha256()
+    for rel, p in paths:
+        h.update(rel.encode() + b"\0" + hashlib.sha256(p.read_bytes()).digest())
+    return dict(files=len(paths), sha256=h.hexdigest())
+
+
 def arm_keys() -> dict:
-    """Per arm: SHA-256 of the harness's ``arm_code`` (every file the arm's render depends on; for v3q also the Blender
-    scene and the rig exports outside the repository) and, for v3q, the rig identity."""
+    """Per arm: ``arm_key``, the SHA-256 over the harness's ``arm_code`` (every file the arm's render depends on; for v3q
+    also the Blender scene and the rig exports outside the repository) and ``asset_digest`` (RC0's MakeHuman intake; the
+    v3 package's textures); ``arm_code_sha256`` alone (as the development read recorded it); for v3q the rig identity."""
     import avatar_v3_render_transfer as H
     out = {}
     for arm, h in HARNESS_ARM.items():
         code = H.arm_code(h)
-        out[arm] = dict(harness_arm=h, arm_code_sha256=sha(json.dumps(code, sort_keys=True).encode()),
+        assets = asset_digest(arm)
+        out[arm] = dict(harness_arm=h, arm_code_sha256=sha(json.dumps(code, sort_keys=True).encode()), assets=assets,
+                        arm_key=sha(json.dumps(dict(code=code, assets=assets), sort_keys=True).encode()),
                         scene_sha256=code.get("scene"), exports={k: v for k, v in code.items() if k.startswith("export/")})
     from signtranslator.avatar_v3.rig import rig_identity
     out["v3q"]["rig_identity"] = rig_identity(H._avatar("v3q").rig)
@@ -438,7 +462,8 @@ def decide(rows: list[dict], full: list[dict], b: dict = BOUNDS) -> dict:
         mine = [r for r in rows if r["letter"] == ch]
         if not mine:
             continue
-        pooled = _acc(mine, "v3q") - _acc(mine, "rc0")
+        right = {a: sum(r["read"][a] == r["letter"] for r in mine) for a in ARMS}
+        pooled = (right["v3q"] - right["rc0"]) / len(mine)
         e = dict(crops=len(mine), persons=len({r["person"] for r in mine}), rc0=_acc(mine, "rc0"),
                  v3q=_acc(mine, "v3q"), pooled_change=pooled)
         if len(mine) >= b["t3a_min_crops"]:
@@ -448,7 +473,8 @@ def decide(rows: list[dict], full: list[dict], b: dict = BOUNDS) -> dict:
             pvals[ch.upper()] = HTT.harm_p(per, b["t3a_harm"])
         if len(mine) >= b["t3b_min_crops"]:
             e["t3b_tested"] = True
-            if pooled <= b["t3b_drop"]:
+            # exact: compare whole counts with the bound as a fraction (a difference of float means can miss -0.15)
+            if right["v3q"] - right["rc0"] <= Fraction(str(b["t3b_drop"])) * len(mine):
                 drops.append(ch.upper())
         letters[ch.upper()] = e
     rejected = HTT.holm(pvals, b["alpha"])
@@ -554,7 +580,8 @@ def letter_shifts(rows: list[dict], prior: float = 10.) -> dict:
 
 def simulate_fsboard(base: list[dict], disc: dict, persons: int, clips: int, sims: int, seed: int = 0,
                      shifts: dict | None = None, shift: float = 0., letter: str | None = None, letter_shift: float = 0.,
-                     cer_deltas=None, cer_shift: float = 0., b: dict = BOUNDS) -> dict:
+                     cer_deltas=None, cer_shift: float = 0., person_sd: float = 0., v2_person_sd: float = 0.,
+                     b: dict = BOUNDS) -> dict:
     """Adoption rates on FSboard-shaped data. Persons are drawn with replacement from the forearm half's persons (their
     real crops, letters and real RC0 v7 readings on FSboard); each person's clips are resampled with replacement to
     ``clips``. Per crop the null is exchangeable: the other arm's correctness equals RC0's except with the letter's
@@ -562,13 +589,19 @@ def simulate_fsboard(base: list[dict], disc: dict, persons: int, clips: int, sim
     expected change is 0 and person effects are shared by both arms). Effects are then added to v3q: ``shifts`` (letter
     -> accuracy change, the observed-effect scenario), ``shift`` (every letter) and ``letter_shift`` on ``letter``, by
     turning v3q's right reads wrong (or wrong reads right) at random at the rate that moves the letter's base accuracy
-    by that amount. ``cer_deltas``: per-clip full-clip CER changes resampled per clip (V2), plus ``cer_shift``."""
+    by that amount (the rate is taken against the letter's accuracy after the swap, which pulls it towards 1/2 by half
+    the discordance). ``person_sd``: a per-person random change of v3q's accuracy (every letter), N(0, person_sd): the
+    person-to-person spread of the arm difference beyond crop sampling. ``cer_deltas``: per-clip full-clip CER changes
+    resampled per clip (V2), plus ``cer_shift`` and a per-person N(0, ``v2_person_sd``)."""
     rng = np.random.default_rng(seed)
     clips_of = collections.defaultdict(lambda: collections.defaultdict(list))
     for r in base:
         clips_of[r["person"]][r["clip"]].append(r)
     people = sorted(clips_of)
-    lacc = {ch: _acc([r for r in base if r["letter"] == ch], "rc0") for ch in {r["letter"] for r in base}}
+    lacc = {}
+    for ch in {r["letter"] for r in base}:
+        a, dd = _acc([r for r in base if r["letter"] == ch], "rc0"), disc.get(ch, disc[None])
+        lacc[ch] = a + dd * (1 - 2 * a) / 2                          # both arms' expected accuracy after the swap
     tally = collections.Counter()
 
     def moved(right, ch, delta):
@@ -582,6 +615,8 @@ def simulate_fsboard(base: list[dict], disc: dict, persons: int, clips: int, sim
         rs, fs = [], []
         for pi, k in enumerate(rng.integers(0, len(people), persons)):
             ids = sorted(clips_of[people[k]])
+            u = float(rng.normal(0, person_sd)) if person_sd else 0.
+            v = float(rng.normal(0, v2_person_sd)) if v2_person_sd else 0.
             for ci, c in enumerate(rng.integers(0, len(ids), clips)):
                 clip = f"s{pi}c{ci}"
                 for r in clips_of[people[k]][ids[c]]:
@@ -590,12 +625,12 @@ def simulate_fsboard(base: list[dict], disc: dict, persons: int, clips: int, sim
                     c1 = (not c0) if rng.random() < disc.get(ch, disc[None]) else c0
                     if rng.random() < .5:
                         c0, c1 = c1, c0
-                    delta = (shifts or {}).get(ch, 0.) + shift + (letter_shift if ch == letter else 0.)
+                    delta = (shifts or {}).get(ch, 0.) + shift + (letter_shift if ch == letter else 0.) + u
                     c1 = moved(c1, ch, delta)
                     rs.append(dict(person=f"s{pi}", letter=ch, clip=clip,
                                    read=dict(rc0=ch if c0 else "?", v3q=ch if c1 else "?")))
                 dc = float(cer_deltas[rng.integers(len(cer_deltas))]) if cer_deltas else 0.
-                fs.append(dict(person=f"s{pi}", clip=clip, rc0_cer=0., v3q_cer=dc + cer_shift))
+                fs.append(dict(person=f"s{pi}", clip=clip, rc0_cer=0., v3q_cer=dc + cer_shift + v))
         d = decide(rs, fs, b)
         tally["adopt"] += d["adopt"]
         tally["T1"] += bool(d["T1"]["passed"])
@@ -608,7 +643,8 @@ def simulate_fsboard(base: list[dict], disc: dict, persons: int, clips: int, sim
         if letter:
             tally["letter_crops"] += d["T3"]["letters"].get(letter.upper(), {}).get("crops", 0)
     return dict(sims=sims, persons=persons, clips_per_person=clips, shift=shift, letter=letter, letter_shift=letter_shift,
-                cer_shift=cer_shift, adoption_probability=tally["adopt"] / sims,
+                cer_shift=cer_shift, person_sd=person_sd, v2_person_sd=v2_person_sd,
+                letter_accuracy_after_swap=lacc.get(letter) if letter else None, adoption_probability=tally["adopt"] / sims,
                 pass_rates={k: tally[k] / sims for k in ("T1", "T3", "T3a", "T3b", "V2")},
                 letter_fail_rates={k[5:]: v / sims for k, v in sorted(tally.items()) if k.startswith("fail:")},
                 mean_letter_crops=tally["letter_crops"] / sims if letter else None)
@@ -630,11 +666,18 @@ def cmd_simulate(args) -> int:
                discordance={str(k): v for k, v in disc.items()}, letter_shifts_observed=obs,
                scenarios=[])
     plan = []
-    for p, c in ((15, 20), (15, 10), (12, 10), (15, 15)):
-        plan += [dict(persons=p, clips=c, trans="null"), dict(persons=p, clips=c, trans="observed")]
-        plan += [dict(persons=p, clips=c, trans="null", shift=s) for s in (-0.02, -0.03, -0.05)]
-        plan += [dict(persons=p, clips=c, trans="null", letter=L, letter_shift=s) for L in ("y", "e") for s in (-0.15, -0.3)]
-    plan += [dict(persons=p, clips=c, trans="null", cer_shift=x) for p, c in ((15, 20), (15, 10)) for x in (0.01, 0.02, 0.03)]
+    #: person-to-person spread of the arm difference beyond crop sampling (development: 0.053 on accuracy, 0.08 on the
+    #: full-clip CER change, both noisy): the table is given without it, at half and at the development estimate
+    spreads = ((0., 0.), (0.03, 0.04), (0.053, 0.08))
+    for ps, vs in spreads:
+        sp = dict(person_sd=ps, v2_person_sd=vs)
+        for p, c in ((15, 20), (15, 10), (12, 10), (15, 15)):
+            plan += [dict(persons=p, clips=c, trans="null", **sp), dict(persons=p, clips=c, trans="observed", **sp)]
+            plan += [dict(persons=p, clips=c, trans="null", shift=s, **sp) for s in (-0.02, -0.03, -0.05)]
+            plan += [dict(persons=p, clips=c, trans="null", letter=L, letter_shift=s, **sp) for L in ("y", "e")
+                     for s in (-0.15, -0.3)]
+        plan += [dict(persons=p, clips=c, trans="null", cer_shift=x, **sp) for p, c in ((15, 20), (15, 10))
+                 for x in (0.01, 0.02, 0.03)]
     #: design exploration for the per-letter guard (T3b): false fails under the null, detection of a Y-sized drop
     designs = {f"t3b_{n}_{-d:.2f}": dict(BOUNDS, t3b_min_crops=n, t3b_drop=d) for n in (15, 20, 30) for d in (-0.10, -0.15, -0.20)}
     designs["t3b_off"] = dict(BOUNDS, t3b_min_crops=10 ** 9)
@@ -702,12 +745,14 @@ def declared_rule(declared_sha: str, path: Path = RULE_FILE) -> str:
         raise SystemExit("ALERT the rule's SHA-256 differs from --declared-sha")
     text = raw.decode()
     head = raw[:4000].decode(errors="ignore")
-    if "draft" in head.lower() or not re.search(r"^Declared \d{4}-\d\d-\d\d \d\d:\d\d UTC", head, re.M):
-        raise SystemExit("ALERT the rule is not declared (no Declared line in its first 4,000 bytes, or the word draft)")
+    low = head.lower()
+    if "draft" in low or "not declared" in low or not re.search(r"^Declared \d{4}-\d\d-\d\d \d\d:\d\d UTC", head, re.M):
+        raise SystemExit("ALERT the rule is not declared (no Declared line in its first 4,000 bytes, or a marker of an "
+                         "undeclared text: 'draft', 'not declared')")
     keys = arm_keys()
     pins = [("Code digest", code_digest()), ("Allocation SHA-256", sha(ALLOCATION_FILE.read_bytes())),
-            ("rc0 arm key", keys["rc0"]["arm_code_sha256"]), ("v3q arm key", keys["v3q"]["arm_code_sha256"]),
-            ("v3q rig identity", keys["v3q"]["rig_identity"])]
+            ("rc0 arm key", keys["rc0"]["arm_key"]), ("v3q arm key", keys["v3q"]["arm_key"]),
+            ("v3q rig identity", keys["v3q"]["rig_identity"]), ("Library versions", versions_digest())]
     for label, want in pins:
         m = re.search(re.escape(label) + r":\s*`([0-9a-f]{64})`", text)
         if not m or m.group(1) != want:
@@ -723,19 +768,50 @@ def declared_rule(declared_sha: str, path: Path = RULE_FILE) -> str:
     return text
 
 
+def versions_digest() -> str:
+    """SHA-256 of the library versions a render, its encode, its extraction and its reading run with (Blender, PyAV and
+    its FFmpeg libraries, MediaPipe, torch, numpy, Python, macOS): pinned so the declared read runs what development ran."""
+    v = F7.versions()
+    return sha(json.dumps({k: v[k] for k in ("blender", "pyav", "ffmpeg", "mediapipe", "torch", "numpy", "python", "macos")},
+                          sort_keys=True).encode())
+
+
+def head_is_declaring_commit() -> bool:
+    """HEAD is the commit that last changed the rule (the declaring commit): the run uses that tree exactly."""
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    last = subprocess.run(["git", "log", "-1", "--format=%H", "--", str(RULE_FILE.relative_to(ROOT))], cwd=ROOT,
+                          capture_output=True, text=True).stdout.strip()
+    return bool(head) and head == last
+
+
+def check_resume(started: dict, fields: dict) -> None:
+    """A resume continues only the same declared read: rule, code, commit and render keys as the started marker's."""
+    for k in ("rule_sha256", "code_digest", "commit", "arm_keys"):
+        if started.get(k) != fields.get(k):
+            raise SystemExit(f"ALERT --resume: {k} differs from the started read's; refused")
+
+
 def cmd_run(args) -> int:
     """The declared read: once."""
     import fingerspelling_l1 as L1
+    import fingerspelling_l1_v3 as V3
     import fingerspelling_render_transfer as T
+    import fingerspelling_v3r_grade as G
     declared_rule(args.declared_sha)
     if not F7.git_clean():
         raise SystemExit("ALERT the tree is dirty: the declared read runs only on the committed code")
+    if not head_is_declaring_commit():
+        raise SystemExit("ALERT HEAD is not the commit that declared the rule: run from a checkout of that commit")
     store = L1.r2_store()
     if store.exists(f"{PREFIX}/result.json") or store.exists(f"{PREFIX}/verdict.json"):
         raise SystemExit("ALERT a result of this read is stored: it is read once and never re-run")
+    G.load_reader(store)                             # both frozen readers fetched and hash-checked before anything starts
+    V3.load_v2_checkpoint(store, "cpu")
     commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     fields = dict(rule_sha256=args.declared_sha, code_digest=code_digest(), commit=commit, arm_keys=arm_keys(),
                   blender_processes_at_start=F7.blender_processes(), versions=F7.versions())
+    if args.resume and store.exists(f"{PREFIX}/started.json"):
+        check_resume(json.loads(store.get(f"{PREFIX}/started.json")), fields)
     status = T.once_marker(store, f"{PREFIX}/started.json", fields, resume=args.resume)
     if status == "resumed":                          # an interrupted run (no result stored): every render is redone
         from signtranslator.data_engineering.fsboard import put_once
