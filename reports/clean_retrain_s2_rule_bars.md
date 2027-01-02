@@ -123,3 +123,42 @@ Mac only: nice, one BLAS thread, at most 2 heavy processes.
 
 - **Bar:** `build_clean_prior_mix.py` writes `clean-prior-core-v1` to R2 (write-once). The stored bytes' SHA-256 equals
   round 1's dry run, `6548426986df…`, and reads back identically. The provenance is stored beside it.
+
+---
+
+## Round 3 addendum (written 2027-01-02 02:33 UTC, after PT6 round 2 and before computing anything below)
+
+**PT6 round 2 failed its bar** (`reports/clean_retrain_s2_pt6_round2.json`). P(at least GO-ADEQUATE | C = W) at
+1,223 captions was:
+
+| Draws | P | Cost |
+|---:|---:|---:|
+| 16 | 0.677 | $73.56 |
+| 24 | 0.725 | $93.91 |
+| 32 | 0.737 | $114.27 |
+
+All are below 0.80. Every factor is ≥ 0.93 except W2, which entered at the fixed 0.75 this file set. That failure
+stands as recorded.
+
+**What round 3 corrects, and why.**
+- **The error.** The 0.75 came from round 1's PT2 note. It modelled W2 as two independent arms, with the *between-entry*
+  SD of copy share (0.327). But the plan defines W2 as a **bootstrap over entries of the paired per-entry difference**
+  (C's copy share − W's, per entry, on the same entries and references; plan 4.4). Pairing removes the between-entry
+  variance that the two arms share. So 0.75 is a mis-modelled input, not a measurement.
+- **What does not change.** W2's limit (+0.05 on the upper 95% bound) and every other limit stay as they are.
+
+**PT6 round 3 (hard stop):** round 2's simulation, unchanged except for W2's factor.
+- **Source:** PT2's stored per-entry copy shares (`reports/clean_retrain_s2_pt2.json`, 100 entries × 16 samples per
+  checkpoint).
+- **Sibling pairs:**
+  - F12 step 60000 against W14b step 30000;
+  - L11c step 20000 against W14b step 30000.
+- **For each pair:**
+  - d_e = share_X,e − share_W14b,e, centred to mean 0 (C = W);
+  - SE = sd(d) / √600 (the W read's entries, plan 4.4);
+  - P(W2 | C = W) = Φ(0.05 / SE − 1.96), the normal form of the entry bootstrap's upper bound.
+- **The factor used is the smaller of the two pairs' P** (the less related pair, so the conservative one). Round 1's
+  independent-arm value is reported beside it.
+- **Bar, unchanged:** P(at least GO-ADEQUATE | C = W) ≥ 0.80 at the smallest K ∈ {16, 24, 32} whose stage-2 cost is
+  ≤ $130. None: hard stop.
+- **Also reported:** the joint with W2 at 0.75, and the K chosen if W2 were 1.

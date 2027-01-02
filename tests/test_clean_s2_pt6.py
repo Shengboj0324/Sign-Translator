@@ -204,3 +204,44 @@ def test_video_ids():
     assert M.how2sign_video("a_b-c_3-11-rgb_front") == "a_b-c"
     with pytest.raises(ValueError):
         M.how2sign_video("x-rgb_front")
+
+
+# ---- round 2: the per-arm wrist condition WA and the joint ----------------------------------------------------------------
+
+def _pt6_module():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("clean_s2_pt6_r2", Path(__file__).resolve().parents[1] / "scripts/clean_s2_pt6.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def test_wa_requires_every_side_inside_the_span_at_both_ends():
+    import numpy as np
+    m = _pt6_module()
+    lo = np.array([[m.SPAN[s][0] for s in m.WA_SIDES]])
+    hi = np.array([[m.SPAN[s][1] for s in m.WA_SIDES]])
+    assert m.wa_holds(dict(tw_lo=lo, tw_hi=hi), m.SPAN).tolist() == [True]                  # exactly on the span: inside
+    for i in range(3):
+        above = hi.copy(); above[0, i] += 1e-6
+        below = lo.copy(); below[0, i] -= 1e-6
+        assert m.wa_holds(dict(tw_lo=lo, tw_hi=above), m.SPAN).tolist() == [False]
+        assert m.wa_holds(dict(tw_lo=below, tw_hi=hi), m.SPAN).tolist() == [False]
+
+
+def test_wa_3hz_uses_its_own_span_after_scaling():
+    import numpy as np
+    m = _pt6_module()
+    mid = np.array([[(m.SPAN[s][0] + m.SPAN[s][1]) / 2 for s in m.WA_SIDES]])
+    sim = dict(tw_lo=mid - .01, tw_hi=mid + .01)
+    inside = m.p_wa(sim, {s: (m.SPAN_3HZ[s][0] + m.SPAN_3HZ[s][1]) / 2 / mid[0, i] for i, s in enumerate(m.WA_SIDES)})
+    assert inside == dict(raw=1., hz3=1., all=1.)
+    out = m.p_wa(sim, {s: 2. for s in m.WA_SIDES})                                           # scaled far above the 3 Hz top
+    assert out["raw"] == 1. and out["hz3"] == 0. and out["all"] == 0.
+
+
+def test_joint2_multiplies_every_factor_including_w2_and_n():
+    m = _pt6_module()
+    f = dict(A=.9, G1=1., G2=1., G3_own=1., WA=.5, W1=1.)
+    assert m.joint2(f, .75, 1.) == pytest.approx(.9 * .5 * .75)
+    assert m.joint2(dict(f, WA=1.), 1., .5) == pytest.approx(.45)
