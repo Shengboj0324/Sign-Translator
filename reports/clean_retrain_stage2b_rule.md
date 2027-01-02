@@ -160,6 +160,41 @@ FILLED FROM `reports/clean_retrain_s2b_ptl3.json` WHEN PT-L2 FINISHES.
 At declaration: the declaration line replaces this draft status; the draw check is repeated; the ledger
 (`scripts/build_declared_reads.py`) gets a "running" row.
 
-## 12. Independent review (before declaration)
+## 12. Independent review (2027-01-02, before declaration): GO after fixes, no blockers
 
-PENDING.
+One reviewer, given only the code and this draft (section 8 still pending then). It ran the stage-2b tests (23 of 23
+under `-W error`).
+
+**Asked: is the leg rule a legitimate instrument correction or an after-the-fact fix? "Legitimate."**
+- The four joints were not picked after the failure: RC0's renderer has held exactly these four at rest since
+  2026-10-22 (`avatar_render/retarget.py:88`), and `exposure_diagnostic.py`'s docstring named valid legs before round 1.
+- The rule is symmetric: it wraps whatever loads v2, so both arms and the L11c reference behind the thresholds go
+  through it; the formula is stage 2's.
+- The rule moves the old generator's reference too (L11c 0.80 → 0.9167; no word lost), so it is a v2 property, not
+  something special to the clean generator.
+- The stopped run is never reused; both legs are retrained with seed 1, and the seed reaches the trainer.
+- It would be illegitimate if a v2 reading of the new C were taken before declaring, a limit moved, the joint list
+  were tuned, or the rule applied to one arm only. None is present.
+- Residual weakness: "v2 learnt the legs as neutral" is inferred, not measured on v2's own corpora (disclosure 6).
+
+**Asked: could neutralising the legs hide a real generator defect anywhere a viewer would see it? "No."**
+- v1's keypoint skeleton has no legs; the arms' chain is Pelvis → Chest → arm, never the legs; RC0's renderer and
+  avatar v3 skip the leg drivers and are byte-identical with the legs invalid; the copy, wrist and face/blink readings
+  are byte-identical; the rule never touches a state.
+- v2 still reads Pelvis, Chest, arms, hands and face, so a defect there still costs C; a defect only in the leg
+  columns is by definition not rendered. Under the rule T-c′'s reconstruction ceiling equals d2's (0.9333 each).
+
+**Implementation and reach:** correct (only the leg validity changes, on a clone; every v2 site looks the loader up at
+call time, in both arms; no bypass found). **Override approach and pod scripts:** sound (every overridden name is read
+at call time; the trainer command differs from stage 2's only in the intended lines).
+
+**Should-fix, all applied:**
+- S1: K = 24 fixed at declaration; the soft budget never pays for extra draws (section 2).
+- S2: the sidecar names the exposure payload's SHA-256 and recogniser run, and its module SHA-256 must equal the one
+  the pinned thresholds were read with (`clean_prior_s2b_checks.leg_rule_ok`, with tests and mutants).
+- S3: the prep report, mutants, draw check and PT-L5 control are committed.
+- S4: the pod smoke exits 1 unless its verdict records the leg rule and every pin passes.
+- S5 (recommended): not measured; disclosed instead (disclosure 6), and the module is not edited because the pinned
+  thresholds record its SHA-256.
+- Nits: section 3 now says the verdict compares against stage 2b's recomputed list (erratum B4); section 2 maps stage
+  2's erratum to stage 2b; the stage-2 read's error text naming 301–324 is noted (the file is not edited).
