@@ -25,14 +25,20 @@
   "v3q (mp13)": 0.8543307086614174,
   "v3qc (mp13c + camera)": 0.8267716535433071,
   "v3qs (mp13 + camera)": 0.8661417322834646,
-  "v3qt (mp13t + camera)": 0.8208661417322834
+  "v3qt (mp13t + camera)": 0.8208661417322834,
+  "v3qh (mp13 + hand-matched camera)": 0.8503937007874016,
+  "v3qy (v3qs + thumb aim after collision)": 0.8582677165354331,
+  "v3qz (v3qs + thumb aim before collision; videos identical to v3qy)": 0.8582677165354331
  },
  "oracle_parity": {
   "rc0": 0.7696850393700787,
   "v3q (mp13)": 0.8700787401574803,
   "v3qc (mp13c + camera)": 0.7893700787401575,
   "v3qs (mp13 + camera)": 0.860236220472441,
-  "v3qt (mp13t + camera)": 0.7893700787401575
+  "v3qt (mp13t + camera)": 0.7893700787401575,
+  "v3qh (mp13 + hand-matched camera)": 0.8503937007874016,
+  "v3qy (v3qs + thumb aim after collision)": 0.8759842519685039,
+  "v3qz (v3qs + thumb aim before collision; videos identical to v3qy)": 0.8759842519685039
  },
  "minus_rc0": {
   "v3q (mp13)": {
@@ -54,13 +60,31 @@
    "mean": 0.0,
    "lo": -0.04455561753358434,
    "hi": 0.02857142857142857
+  },
+  "v3qh (mp13 + hand-matched camera)": {
+   "mean": 0.02952755905511811,
+   "lo": -0.011800671812464266,
+   "hi": 0.06018400428017811
+  },
+  "v3qy (v3qs + thumb aim after collision)": {
+   "mean": 0.03740157480314961,
+   "lo": -0.016179152974190453,
+   "hi": 0.07741245886988662
+  },
+  "v3qz (v3qs + thumb aim before collision; videos identical to v3qy)": {
+   "mean": 0.03740157480314961,
+   "lo": -0.016179152974190453,
+   "hi": 0.07741245886988662
   }
  },
  "T1_lower": {
   "v3q (mp13)": -0.01577744150877866,
   "v3qc (mp13c + camera)": -0.0373801046600706,
   "v3qs (mp13 + camera)": -0.011648989023074256,
-  "v3qt (mp13t + camera)": -0.0504679468200783
+  "v3qt (mp13t + camera)": -0.0504679468200783,
+  "v3qh (mp13 + hand-matched camera)": -0.02665509424675546,
+  "v3qy (v3qs + thumb aim after collision)": -0.027339339555666725,
+  "v3qz (v3qs + thumb aim before collision; videos identical to v3qy)": -0.027339339555666725
  },
  "V2": {
   "v3q (mp13)": {
@@ -90,6 +114,27 @@
    "mean": 0.023567214518837802,
    "upper": 0.06407091950106653,
    "passed": false
+  },
+  "v3qh (mp13 + hand-matched camera)": {
+   "cer_rc0": 0.04641037959399021,
+   "cer_v3q": 0.06160881987247651,
+   "mean": 0.025890162962475906,
+   "upper": 0.06834048079905346,
+   "passed": false
+  },
+  "v3qy (v3qs + thumb aim after collision)": {
+   "cer_rc0": 0.04641037959399021,
+   "cer_v3q": 0.05897832170705349,
+   "mean": 0.022910914800038082,
+   "upper": 0.06585758579240204,
+   "passed": false
+  },
+  "v3qz (v3qs + thumb aim before collision; videos identical to v3qy)": {
+   "cer_rc0": 0.04641037959399021,
+   "cer_v3q": 0.05897832170705349,
+   "mean": 0.022910914800038082,
+   "upper": 0.06585758579240204,
+   "passed": false
   }
  },
  "per_letter": {
@@ -99,7 +144,10 @@
    "v3q (mp13)": 0.905,
    "v3qc (mp13c + camera)": 0.929,
    "v3qs (mp13 + camera)": 0.857,
-   "v3qt (mp13t + camera)": 0.952
+   "v3qt (mp13t + camera)": 0.952,
+   "v3qh (mp13 + hand-matched camera)": 0.786,
+   "v3qy (v3qs + thumb aim after collision)": 0.762,
+   "v3qz (v3qs + thumb aim before collision; videos identical to v3qy)": 0.762
   },
   "B": {
    "n": 16,
@@ -107,7 +155,10 @@
    "v3q (mp13)": 1.0,
    "v3qc (mp13c + camera)": 0.938,
    "v3qs (mp13 + camera)": 1.0,
-   "v3qt (mp13t + camera)": 1.0
+   "v3qt (mp13t + camera)": 1.0,
+   "v3qh (mp13 + hand-matched camera)": 1.0,
+   "v3qy (v3qs + thumb aim after collision)": 1.0,
+   "v3qz (v3qs + thumb aim before collision; videos identical to v3qy)": 1.0
   },
   "C": {
    "n": 18,
@@ -115,7 +166,10 @@
    "v3q (mp13)": 0.944,
    "v3qc (mp13c + camera)": 0.944,
    "v3qs (mp13 + camera)": 0.944,
-   "v3qt (mp13t + camera)": 0.944
+   "v3qt (mp13t + camera)": 0.944,
+   "v3qh (mp13 + hand-matched camera)": 0.944,
+   "v3qy (v3qs + thumb aim after collision)": 0.944,
+   "v3qz (v3qs + thumb aim before collision; videos identical to v3qy)": 0.944
   },
   "D": {
    "n": 17,
@@ -123,7 +177,10 @@
    "v3q (mp13)": 0.471,
    "v3qc (mp13c + camera)": 0.059,
    "v3qs (mp13 + camera)": 0.647,
-   "v3qt (mp13t + camera)": 0.176
+   "v3qt (mp13t + camera)": 0.176,
+   "v3qh (mp13 + hand-matched camera)": 0.647,
+   "v3qy (v3qs + thumb aim after collision)": 0.941,
+   "v3qz (v3qs + thumb aim before collision; videos identical to v3qy)": 0.941
   },
   "E": {
    "n": 62,
@@ -131,7 +188,10 @@
    "v3q (mp13)": 0.855,
    "v3qc (mp13c + camera)": 0.742,
    "v3qs (mp13 + camera)": 0.855,
-   "v3qt (mp13t + camera)": 0.71
+   "v3qt (mp13t + camera)": 0.71,
+   "v3qh (mp13 + hand-matched camera)": 0.823,
+   "v3qy (v3qs + thumb aim after collision)": 0.806,
+   "v3qz (v3qs + thumb aim before collision; videos identical to v3qy)": 0.806
   },
   "F": {
    "n": 9,
@@ -139,7 +199,10 @@
    "v3q (mp13)": 0.889,
    "v3qc (mp13c + camera)": 0.889,
    "v3qs (mp13 + camera)": 1.0,
-   "v3qt (mp13t + camera)": 0.889
+   "v3qt (mp13t + camera)": 0.889,
+   "v3qh (mp13 + hand-matched camera)": 0.889,
+   "v3qy (v3qs + thumb aim after collision)": 1.0,
+   "v3qz (v3qs + thumb aim before collision; videos identical to v3qy)": 1.0
   },
   "H": {
    "n": 18,
@@ -147,7 +210,10 @@
    "v3q (mp13)": 0.889,
    "v3qc (mp13c + camera)": 0.889,
    "v3qs (mp13 + camera)": 0.944,
-   "v3qt (mp13t + camera)": 0.833
+   "v3qt (mp13t + camera)": 0.833,
+   "v3qh (mp13 + hand-matched camera)": 0.944,
+   "v3qy (v3qs + thumb aim after collision)": 0.944,
+   "v3qz (v3qs + thumb aim before collision; videos identical to v3qy)": 0.944
   },
   "I": {
    "n": 32,
@@ -155,7 +221,10 @@
    "v3q (mp13)": 0.875,
    "v3qc (mp13c + camera)": 0.906,
    "v3qs (mp13 + camera)": 0.938,
-   "v3qt (mp13t + camera)": 0.906
+   "v3qt (mp13t + camera)": 0.906,
+   "v3qh (mp13 + hand-matched camera)": 0.938,
+   "v3qy (v3qs + thumb aim after collision)": 0.875,
+   "v3qz (v3qs + thumb aim before collision; videos identical to v3qy)": 0.875
   },
   "K": {
    "n": 8,
@@ -163,7 +232,10 @@
    "v3q (mp13)": 0.75,
    "v3qc (mp13c + camera)": 0.75,
    "v3qs (mp13 + camera)": 0.875,
-   "v3qt (mp13t + camera)": 0.875
+   "v3qt (mp13t + camera)": 0.875,
+   "v3qh (mp13 + hand-matched camera)": 0.875,
+   "v3qy (v3qs + thumb aim after collision)": 0.875,
+   "v3qz (v3qs + thumb aim before collision; videos identical to v3qy)": 0.875
   },
   "L": {
    "n": 29,
@@ -171,7 +243,10 @@
    "v3q (mp13)": 0.931,
    "v3qc (mp13c + camera)": 0.966,
    "v3qs (mp13 + camera)": 0.897,
-   "v3qt (mp13t + camera)": 0.931
+   "v3qt (mp13t + camera)": 0.931,
+   "v3qh (mp13 + hand-matched camera)": 0.931,
+   "v3qy (v3qs + thumb aim after collision)": 0.966,
+   "v3qz (v3qs + thumb aim before collision; videos identical to v3qy)": 0.966
   },
   "M": {
    "n": 8,
@@ -179,7 +254,10 @@
    "v3q (mp13)": 1.0,
    "v3qc (mp13c + camera)": 0.875,
    "v3qs (mp13 + camera)": 1.0,
-   "v3qt (mp13t + camera)": 0.75
+   "v3qt (mp13t + camera)": 0.75,
+   "v3qh (mp13 + hand-matched camera)": 1.0,
+   "v3qy (v3qs + thumb aim after collision)": 1.0,
+   "v3qz (v3qs + thumb aim before collision; videos identical to v3qy)": 1.0
   },
   "N": {
    "n": 37,
@@ -187,7 +265,10 @@
    "v3q (mp13)": 0.892,
    "v3qc (mp13c + camera)": 0.946,
    "v3qs (mp13 + camera)": 0.865,
-   "v3qt (mp13t + camera)": 0.865
+   "v3qt (mp13t + camera)": 0.865,
+   "v3qh (mp13 + hand-matched camera)": 0.838,
+   "v3qy (v3qs + thumb aim after collision)": 0.892,
+   "v3qz (v3qs + thumb aim before collision; videos identical to v3qy)": 0.892
   },
   "O": {
    "n": 37,
@@ -195,7 +276,10 @@
    "v3q (mp13)": 0.838,
    "v3qc (mp13c + camera)": 0.838,
    "v3qs (mp13 + camera)": 0.892,
-   "v3qt (mp13t + camera)": 0.865
+   "v3qt (mp13t + camera)": 0.865,
+   "v3qh (mp13 + hand-matched camera)": 0.811,
+   "v3qy (v3qs + thumb aim after collision)": 0.784,
+   "v3qz (v3qs + thumb aim before collision; videos identical to v3qy)": 0.784
   },
   "R": {
    "n": 44,
@@ -203,7 +287,10 @@
    "v3q (mp13)": 0.864,
    "v3qc (mp13c + camera)": 0.864,
    "v3qs (mp13 + camera)": 0.795,
-   "v3qt (mp13t + camera)": 0.955
+   "v3qt (mp13t + camera)": 0.955,
+   "v3qh (mp13 + hand-matched camera)": 0.795,
+   "v3qy (v3qs + thumb aim after collision)": 0.795,
+   "v3qz (v3qs + thumb aim before collision; videos identical to v3qy)": 0.795
   },
   "S": {
    "n": 36,
@@ -211,7 +298,10 @@
    "v3q (mp13)": 0.722,
    "v3qc (mp13c + camera)": 0.667,
    "v3qs (mp13 + camera)": 0.778,
-   "v3qt (mp13t + camera)": 0.583
+   "v3qt (mp13t + camera)": 0.583,
+   "v3qh (mp13 + hand-matched camera)": 0.778,
+   "v3qy (v3qs + thumb aim after collision)": 0.861,
+   "v3qz (v3qs + thumb aim before collision; videos identical to v3qy)": 0.861
   },
   "T": {
    "n": 44,
@@ -219,7 +309,10 @@
    "v3q (mp13)": 0.909,
    "v3qc (mp13c + camera)": 0.864,
    "v3qs (mp13 + camera)": 0.909,
-   "v3qt (mp13t + camera)": 0.773
+   "v3qt (mp13t + camera)": 0.773,
+   "v3qh (mp13 + hand-matched camera)": 0.932,
+   "v3qy (v3qs + thumb aim after collision)": 0.886,
+   "v3qz (v3qs + thumb aim before collision; videos identical to v3qy)": 0.886
   },
   "U": {
    "n": 12,
@@ -227,7 +320,10 @@
    "v3q (mp13)": 0.833,
    "v3qc (mp13c + camera)": 0.667,
    "v3qs (mp13 + camera)": 0.917,
-   "v3qt (mp13t + camera)": 0.75
+   "v3qt (mp13t + camera)": 0.75,
+   "v3qh (mp13 + hand-matched camera)": 0.917,
+   "v3qy (v3qs + thumb aim after collision)": 0.833,
+   "v3qz (v3qs + thumb aim before collision; videos identical to v3qy)": 0.833
   },
   "W": {
    "n": 14,
@@ -235,7 +331,10 @@
    "v3q (mp13)": 0.929,
    "v3qc (mp13c + camera)": 0.929,
    "v3qs (mp13 + camera)": 0.929,
-   "v3qt (mp13t + camera)": 0.929
+   "v3qt (mp13t + camera)": 0.929,
+   "v3qh (mp13 + hand-matched camera)": 0.929,
+   "v3qy (v3qs + thumb aim after collision)": 0.929,
+   "v3qz (v3qs + thumb aim before collision; videos identical to v3qy)": 0.929
   },
   "Y": {
    "n": 10,
@@ -243,7 +342,10 @@
    "v3q (mp13)": 0.6,
    "v3qc (mp13c + camera)": 0.9,
    "v3qs (mp13 + camera)": 0.6,
-   "v3qt (mp13t + camera)": 1.0
+   "v3qt (mp13t + camera)": 1.0,
+   "v3qh (mp13 + hand-matched camera)": 0.6,
+   "v3qy (v3qs + thumb aim after collision)": 0.7,
+   "v3qz (v3qs + thumb aim before collision; videos identical to v3qy)": 0.7
   }
  },
  "hand_presence_lost_frames": {
@@ -266,6 +368,16 @@
    "frames": 6364,
    "lost": 62,
    "clips_with_loss": 19
+  },
+  "v3qh": {
+   "frames": 6364,
+   "lost": 74,
+   "clips_with_loss": 22
+  },
+  "v3qy": {
+   "frames": 6364,
+   "lost": 74,
+   "clips_with_loss": 21
   }
  },
  "framing_dev": {
@@ -309,6 +421,52 @@
   "v3qc": "renders/avatar-v3qc-dev-2027-01-02/",
   "isolation": "renders/avatar-v3q-isolation-dev-2027-01-02/",
   "v3qs": "renders/avatar-v3qs-dev-2027-01-02/",
-  "calibration": "renders/avatar-v3qc-calibration-2027-01-02/"
+  "calibration": "renders/avatar-v3qc-calibration-2027-01-02/",
+  "iteration1_2": "renders/avatar-v3q-iterations-dev-2027-01-02/"
+ },
+ "v2_whole_clip_tokens": {
+  "iteration1_2": {
+   "rc0": {
+    "lost": 10,
+    "hit": 716,
+    "wrong_core": 15,
+    "misread": 10,
+    "wrong_edge": 14
+   },
+   "v3q": {
+    "lost": 17,
+    "hit": 707,
+    "misread": 12,
+    "wrong_core": 12,
+    "wrong_edge": 14
+   },
+   "v3qh": {
+    "lost": 17,
+    "hit": 706,
+    "misread": 13,
+    "wrong_core": 13,
+    "wrong_edge": 15
+   },
+   "v3qy": {
+    "lost": 17,
+    "hit": 708,
+    "misread": 11,
+    "wrong_core": 14,
+    "wrong_edge": 14
+   }
+  },
+  "v3qz": {
+   "lost": 17,
+   "hit": 708,
+   "misread": 11,
+   "wrong_core": 14,
+   "wrong_edge": 14
+  },
+  "note": "per prompt token (territory lo..hi from v2 forced alignment on the source): hit / lost (nothing emitted) / misread; wrong emissions near the source peak (core, hold) or towards a neighbour (edge, transition). Keys rc0 and v3q(=v3qs) from the formal v3qs run. v3 variants all lose 17 tokens vs RC0 10, mostly closed-hand letters O, S, A, T and word spaces."
+ },
+ "diagnoses": {
+  "retarget": "3D arm angles identical to RC0 (direction copy); signing wrist 0.08 vs 0.067 shoulder widths below the shoulder line; v3 arms 7% longer per shoulder width",
+  "proportions": "v3 head small for its body (face/shoulder 0.47 vs RC0 0.52), palm 0.25 vs 0.29 shoulder widths: face-based framing puts the hand low and wide and 7-14% smaller in pixels; MediaPipe pose landmarks on the hoodie exaggerate the upper arm (1.14 vs 0.91)",
+  "thumb": "in closed-hand letters v3 thumb tip in MediaPipe view stays far from the index MCP (S 0.37 vs source 0.21, T 0.33 vs 0.27, E 0.46 vs 0.37); the thumb aim moves the rig thumb (oracle 0.860 -> 0.876) but not MediaPipe's view of it (S 0.37, E 0.55)"
  }
 }

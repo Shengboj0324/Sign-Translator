@@ -270,6 +270,22 @@ no spread, half the estimate and the estimate.
 - **The power base uses the forearm half.** The simulation draws FSboard-shaped persons from the forearm read's 14
   persons (their real crops, letters and RC0 v7 readings, `reports/rc0_forearm_v7_result.json`); those persons are
   already spent for avatar work and are not part of this read.
+- **Every arm read on the 16 development persons (a running list; each is a selection on the same data, so every
+  development number here is optimistic, and the declared read on fresh persons is the real test).** Letter accuracy
+  on the 40 development clips (RC0 v6 0.827 / 0.817; RC0 v7 0.821):
+  - avatar v3 branch, rounds 1-3 (2026-12/2027-01-01): v3 package pivots 0.594; + d1 hand fit 0.463; skin pivots
+    0.778; skin pivots + d1 fit 0.740; skin pivots with the forearm-roll fix (round 3) 0.780. `skin_mcp` (v3m) was
+    checked geometrically only, never letter-read.
+  - branch avatar-v3-thumb (2027-01-01): v3t (movable thumb base, exploratory batch); v3q (mp13; 0.852 exploratory,
+    0.860 and 0.860 quiet); v3uq (movable-skin base + mp13, 0.821 quiet). v3r (dev40) and v3u were rendered but cut
+    before any read.
+  - this branch (2027-01-02; one Blender at a time, one-thread encode; all renders in R2): v3q re-measured 0.854;
+    v3qc (mp13c digit lengths + shifted camera) 0.827; **v3qs (mp13 + shifted camera) 0.866, the candidate since the
+    coordinator's decision of 2027-01-02**; v3qt (mp13t thumb-scaled + shifted camera) 0.821; v3qh (mp13, camera
+    matching RC0's hand position and size) 0.850; v3qy (v3qs + thumb aim after the collision correction) 0.858; v3qz
+    (thumb aim before it) renders byte-identical to v3qy. The shifted camera and the digit calibrations were set on the
+    8 rt-v1 calibration clips (never letter-read; 5 of their 7 persons are development persons); the choice among arms
+    was made on the development letter reads.
 - **Independent review** (2027-01-02, one reviewer given only the code and this rule): GO WITH FIXES; re-review of the
   fixes: GO (three wording nits, applied). Applied: T3b
   compares whole counts (a difference of float means missed exact −0.15 drops); the power simulation gained the person
