@@ -42,3 +42,46 @@ named in `reports/clean_retrain_stage2_result.md` counts as confirmed, and which
 - **An inference-time fix (option b) counts as sufficient to plan around without a retrain** if F3 closes at least 75%
   of the gap on W60 **and** at least 60% on R300. Otherwise the plan leads with the fill-trained retrain (option a).
 - The control (F0 reproduction) failing voids the test.
+
+---
+
+## Addendum 1 (written 2027-01-02 08:37 UTC, after round 1's W60/R300 top-5 rows printed, before anything below is computed)
+
+**Round 1 as printed** (the full JSON follows when its free runs finish):
+
+| Set / tokenizer | F0 | F1 | F2 | F3 |
+|---|---:|---:|---:|---:|
+| W60 T-c′ | 0.6167 | 0.6000 | 0.5500 | 0.6167 |
+| W60 d2 | 0.9167 | 0.8833 | 0.8833 | 0.9167 |
+| R300 T-c′ | 0.3633 | 0.3800 | 0.3800 | 0.3633 |
+| R300 d2 | 0.5700 | 0.6000 | 0.5800 | 0.5700 |
+
+- The F0 control reproduces within one word.
+- **Filling unobserved frames closes none of the gap, so round 1's cause is not confirmed.**
+
+**Round 1's interpolation cannot touch a channel the clip never observes.** Such a column has no observed cell, so the
+interpolation leaves it as decoded. ASLLVD and RIT states have no root translation, head translation or gaze. Yet
+generation decodes those channels as valid, and the exposure read's `recon_masked` (0.933 for both tokenizers) zeroes
+them.
+
+**Hypothesis 2:** T-c′ decodes the channels a word clip never observes (root translation, head translation, the two
+gaze channels) into values that move the body or head, where d2 stays near neutral. Recogniser v2 then reads
+displaced signing.
+
+**Forms, same material and reader as round 1:**
+
+| Form | What it is |
+|---|---|
+| F4 | F0, with every channel the real clip observes in no frame reset to its neutral value after decoding (`diffusion_targets`' neutral, all of the channel's columns). At generation this is a fixed per-channel rule, "channels the word corpora never observe", and needs no oracle |
+| F5 | F4, then F1's interpolation |
+| F6 (report only) | F0 with only root translation reset, to attribute |
+
+**Also measured:** per tokenizer, the RMS of the decoded unit-vector columns of each never-observed channel against
+neutral, and the same on free runs.
+
+**Bar:**
+- **Hypothesis 2 counts as confirmed** if F4 or F5 closes at least 75% of W60's gap (the stored 0.6333 to 0.9167), d2's
+  F4 stays within 0.05 of its F0, and R300 orders the same way (report).
+- **The inference-time fix counts as sufficient to plan around** if F4 closes at least 75% on W60 and at least 60% on
+  R300, measured against R300's own d2 F0.
+- **Otherwise neither cause is confirmed,** and the plan says so.
