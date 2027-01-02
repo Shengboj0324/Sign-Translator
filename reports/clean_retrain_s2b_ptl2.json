@@ -1,0 +1,54 @@
+{
+ "G2": {
+  "plain": {
+   "K": 4,
+   "N": 593,
+   "draw_mean_sd": 0.02337,
+   "icc": 0.0,
+   "mean": 0.39524,
+   "missing": 0,
+   "sigma_c": 0.18996,
+   "sigma_e": 0.15694,
+   "sigma_g": 0.02246,
+   "videos": 220
+  },
+  "rule": {
+   "K": 4,
+   "N": 593,
+   "draw_mean_sd": 0.0281,
+   "icc": 0.0,
+   "mean": 0.51753,
+   "missing": 0,
+   "sigma_c": 0.19892,
+   "sigma_e": 0.15233,
+   "sigma_g": 0.02739,
+   "videos": 220
+  }
+ },
+ "W1": {
+  "plain": {
+   "entries": 1028,
+   "entry_sd": 0.3755,
+   "mean_top5": 0.588,
+   "pooled_sample_variance": 0.13521,
+   "samples_per_entry": 4
+  },
+  "rule": {
+   "entries": 1028,
+   "entry_sd": 0.3076,
+   "mean_top5": 0.7933,
+   "pooled_sample_variance": 0.09257,
+   "samples_per_entry": 4
+  }
+ },
+ "bars": "reports/clean_retrain_s2b_pretest_bars.md PT-L2 (no bar)",
+ "captions": 593,
+ "draws": [
+  911,
+  912,
+  913,
+  914
+ ],
+ "kind": "clean-s2b-ptl2",
+ "videos": 220
+}

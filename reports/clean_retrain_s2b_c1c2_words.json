@@ -1,0 +1,447 @@
+{
+ "all_60_words": 60,
+ "bars": "reports/clean_retrain_s2b_pretest_bars.md PT-L5 item 3",
+ "c1": {
+  "exact": 0.733333,
+  "rule": "free-run top-5 hit rate on this list >= max(0.20, 0.8 x L11c's step-10000 rate under the leg rule); the threshold is the exact value rounded to 4 decimals, equivalent to >= 44 of 60 words",
+  "step": 10000,
+  "threshold": 0.7333,
+  "words_needed": 44
+ },
+ "c2": {
+  "exact": 0.706667,
+  "rule": "free-run hit rate >= max(0.20, 0.8 x L11c's step-20000 rate under the leg rule) (>= 43 of 60 words); no non-finite loss; no run of >= 50 consecutive steps with gradient norm > 8 x running median",
+  "step": 20000,
+  "threshold": 0.7067,
+  "words_needed": 43
+ },
+ "clean_subset": 60,
+ "invocation": "scripts/clean_prior_s2b_exposure.py (exposure_diagnostic.py unchanged, under the leg rule) with --word-list <labels joined by commas> --words <len>, recogniser sign-recognizer-v2, guidance 1.5; C with T-c' refit gains, L11c with d2's gains",
+ "kind": "clean-s2b-c1c2-word-list",
+ "l11c_free_run_hits_leg_rule": {
+  "10000": 55,
+  "20000": 53
+ },
+ "l11c_free_run_rate_leg_rule": {
+  "10000": 0.9167,
+  "20000": 0.8833
+ },
+ "l11c_free_run_rate_stage2_no_rule": {
+  "10000": 0.8,
+  "20000": 0.7833
+ },
+ "r_clean_sha256": "770286eac0ce51647df2b3d1a2f2fa11868a31c6e53571641b5ce413d2b11717",
+ "rule": "reports/clean_retrain_stage2b_rule.md section 7: stage 2's formula (reports/clean_retrain_stage2_rule.md section 7) read under recogniser v2's leg rule v2-leg-rule-v1 in both arms",
+ "source": {
+  "10000": {
+   "checkpoint": "training-runs/tokens-rvq-d0b-prior-r11-l11c/checkpoints/step-00010000.pt",
+   "decoder_gains": {
+    "body": 1.1664,
+    "left_hand": 1.2782,
+    "right_hand": 1.2674
+   },
+   "guidance": 1.5,
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/clean-prior-s2b/pretests/ptl5/exposure-l11c-10k.json",
+   "leg_rule": {
+    "elements": [
+     "LeftThigh",
+     "LeftShin",
+     "RightThigh",
+     "RightShin"
+    ],
+    "exposure_key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/clean-prior-s2b/pretests/ptl5/exposure-l11c-10k.json",
+    "module_sha256": "32116164bbeceefb0dd5d8b861ca498d98d7250e816a6e0d7d146099992ce24f",
+    "recogniser": "sign-recognizer-v2",
+    "rule_id": "v2-leg-rule-v1"
+   },
+   "recognizer_run": "sign-recognizer-v2",
+   "sha256": "891bcbda0e435193d3dcb3739b3e3f02eb37c16f1840ed1b421114011d7b1b99"
+  },
+  "20000": {
+   "checkpoint": "training-runs/tokens-rvq-d0b-prior-r11-l11c/checkpoints/step-00020000.pt",
+   "decoder_gains": {
+    "body": 1.1664,
+    "left_hand": 1.2782,
+    "right_hand": 1.2674
+   },
+   "guidance": 1.5,
+   "key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/clean-prior-s2b/pretests/ptl5/exposure-l11c-20k.json",
+   "leg_rule": {
+    "elements": [
+     "LeftThigh",
+     "LeftShin",
+     "RightThigh",
+     "RightShin"
+    ],
+    "exposure_key": "acquisition/2026-10-17-v1/youtube-asl-v1/round20/clean-prior-s2b/pretests/ptl5/exposure-l11c-20k.json",
+    "module_sha256": "32116164bbeceefb0dd5d8b861ca498d98d7250e816a6e0d7d146099992ce24f",
+    "recogniser": "sign-recognizer-v2",
+    "rule_id": "v2-leg-rule-v1"
+   },
+   "recognizer_run": "sign-recognizer-v2",
+   "sha256": "2df9c80ce5fe476822bfb546610e78c4eb406c97e97471a16a9b191cf8c3f7b1"
+  }
+ },
+ "words": [
+  {
+   "l11c_free_run_hit_10000_leg_rule": 0,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "BRING",
+   "text": "bring"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "NEAR",
+   "text": "near"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "VACATION",
+   "text": "vacation"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 0,
+   "label": "FAR",
+   "text": "far"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "GHOST",
+   "text": "ghost"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "MAN",
+   "text": "man"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "NOW",
+   "text": "now"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 0,
+   "label": "REPLACE",
+   "text": "replace"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "SHOW",
+   "text": "show"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "SURGERY",
+   "text": "surgery"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "TOTAL",
+   "text": "total"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "WEEKEND",
+   "text": "weekend"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 0,
+   "l11c_free_run_hit_20000_leg_rule": 0,
+   "label": "ART",
+   "text": "art"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "BIG",
+   "text": "big"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "BLAME",
+   "text": "blame"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "BLANKET",
+   "text": "blanket"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "COLLEGE",
+   "text": "college"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 0,
+   "label": "COME",
+   "text": "come"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "COPY",
+   "text": "copy"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "DEPRESS",
+   "text": "depress"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "DROP",
+   "text": "drop"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "ENJOY",
+   "text": "enjoy"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "FIFTH",
+   "text": "fifth"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "FINALLY",
+   "text": "finally"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "FIRE",
+   "text": "fire"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "FUTURE",
+   "text": "future"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "GOVERNMENT",
+   "text": "government"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "HALF",
+   "text": "half"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "HURT",
+   "text": "hurt"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "INJECT",
+   "text": "inject"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "ISLAND",
+   "text": "island"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "LIST",
+   "text": "list"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "MISUNDERSTAND",
+   "text": "misunderstand"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "SELF",
+   "text": "self"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "SHAPE",
+   "text": "shape"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 0,
+   "l11c_free_run_hit_20000_leg_rule": 0,
+   "label": "SHELF",
+   "text": "shelf"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "SINGLE",
+   "text": "single"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "SPEND",
+   "text": "spend"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "WRONG",
+   "text": "wrong"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "APPOINTMENT",
+   "text": "appointment"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "CLASS",
+   "text": "class"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "COMPUTER",
+   "text": "computer"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 0,
+   "l11c_free_run_hit_20000_leg_rule": 0,
+   "label": "COOK",
+   "text": "cook"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "COW",
+   "text": "cow"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "DELICIOUS",
+   "text": "delicious"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "DOOR",
+   "text": "door"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "DRIP",
+   "text": "drip"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "FAMILY",
+   "text": "family"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 0,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "FAT",
+   "text": "fat"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "FRIEND",
+   "text": "friend"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "GRAMMAR",
+   "text": "grammar"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "HAIRCUT",
+   "text": "haircut"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "HAMBURGER",
+   "text": "hamburger"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "HUMBLE",
+   "text": "humble"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "LAZY",
+   "text": "lazy"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "LINE",
+   "text": "line"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "PERFECT",
+   "text": "perfect"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "PLACE",
+   "text": "place"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 1,
+   "label": "PULL",
+   "text": "pull"
+  },
+  {
+   "l11c_free_run_hit_10000_leg_rule": 1,
+   "l11c_free_run_hit_20000_leg_rule": 0,
+   "label": "SEND",
+   "text": "send"
+  }
+ ]
+}
