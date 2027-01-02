@@ -93,3 +93,15 @@ only be stricter than M1 on non-specific motion.
 Per-arm means of M1, M2 and next recall; C − W means with two-way intervals (the stopped leg 1's dev-set gap, not a
 read of stage 2b's C); σ's for both metrics at the point estimate; the joint at every K for both metrics; the cost of
 this read (pods, hours, $).
+
+## 7. Run notes (added while the read ran; bar and decision rule unchanged)
+
+- Pods (L40S, bundle `code-s2b-dev-4b8fabe.tgz` at 4b8fabe): a `e5vtf0zhs2kelc` (911–914), b `mxuzg8fetbo44x`
+  (915–918), c `yu58559kl12rqz` (919–922), d `oz4txh341xvfds` (923–926), launched 11:16–11:21 UTC, each running its four
+  draws in a loop.
+- At about 12:00 UTC each pod was running one single-threaded process with its other vCPUs idle, so each pod's draws 3
+  and 4, and at about 12:20 its draw 2, were started as parallel processes on the same pod (`par.sh`, same code and
+  bundle). The loop's own copy of draw 2 was a duplicate. Once a pod's four draws were stored in R2, a local script
+  killed that duplicate by PID, so the job ended (`Terminated`, `JOB-DONE 1`) and `run_job_pod.sh` uploaded the log and
+  deleted the pod. Those exits are these deliberate kills, not failures. Each draw file was written by exactly one
+  process; no draw was rerun.
