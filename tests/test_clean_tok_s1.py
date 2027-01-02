@@ -238,8 +238,12 @@ def test_release_clean_trains_records_a_release_block_and_chains(tmp_path, monke
     digest_p = hashlib.sha256((tmp_path / "store" / key_p).read_bytes()).hexdigest()
     with pytest.raises(SystemExit, match="not a release-clean run"):
         trainer.main(tokenizer_args(tmp_path, digest, "bad", "--release-clean", "--init-key", key_p, "--init-sha256", digest_p))
-    with pytest.raises(SystemExit, match="tokenizer stage only"):
+    # stage 2 extended --release-clean to the prior stage (tests/test_clean_s2_prior.py); a prior without a
+    # release-clean tokenizer is still refused, and the plan-prior stage stays refused
+    with pytest.raises(SystemExit, match="needs --tokenizer-key"):
         trainer.main(tokenizer_args(tmp_path, digest, "pri", "--release-clean", "--stage", "prior"))
+    with pytest.raises(SystemExit):
+        trainer.main(tokenizer_args(tmp_path, digest, "pri", "--release-clean", "--stage", "plan-prior"))
 
 
 @pytest.mark.parametrize("corpus,groups,partitions,match", [
