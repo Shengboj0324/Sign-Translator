@@ -38,6 +38,7 @@ OUTCOMES = {
     "decided": "a report-only read that chose a declared route",
     "unresolved": "the declared read ended in its 'unresolved' category",
     "stopped": "stopped before any verdict was stored",
+    "running": "declared; the read has not stored its verdict yet",
 }
 
 #: In order of declaration: name, rule, verdict key (None: no verdict stored), how the outcome is read, cost (USD) and
@@ -89,6 +90,10 @@ READS = (
          verdict="acquisition/2026-10-17-v1/derived/clean-retrain-s1b/check/verdict.json", outcome_from="go_stop"),
     dict(name="RC0 forearm roll no-harm read (RC0 candidate v7)", rule="reports/rc0_forearm_v7_rule.md",
          verdict="training-runs/rc0-forearm-v7-read/verdict.json", outcome_from="adopt_flag"),
+    dict(name="Clean retrain stage 2: clean prior P0 stop/go read", rule="reports/clean_retrain_stage2_rule.md", verdict=None,
+         outcome="running", outcome_note=("declared 2027-01-02 05:25 UTC; the chain and the read are running. At the verdict this row "
+                                          "reads acquisition/2026-10-17-v1/youtube-asl-v1/round20/clean-prior-s2/verdict.json "
+                                          "with outcome_from='clean_s2' (GO-PARITY / GO-ADEQUATE: passed, STOP: failed, VOID: void)")),
 )
 
 #: Declared rules that define a set, not a read (no verdict).
@@ -173,6 +178,10 @@ def outcome_of(spec: dict, v: dict) -> tuple[str, str]:
         o = v.get("outcome")
         failed = sorted(k for k, c in v.get("conditions", {}).items() if c.get("passed") is False)
         return ("passed" if o == "GO" else "failed"), f"outcome = {o!r}; conditions failed: {failed}"
+    if how == "clean_s2":
+        o = (v.get("verdict") or {}).get("outcome")
+        kind = {"GO-PARITY": "passed", "GO-ADEQUATE": "passed", "STOP": "failed", "VOID": "void"}[o]
+        return kind, f"verdict.outcome = {o!r}; failed: {(v.get('verdict') or {}).get('failed')}"
     if how == "stage_a":
         return ("passed" if v.get("go") is True else "failed"), f"go = {v.get('go')}; outcome = {v.get('outcome')!r}"
     raise ValueError(how)

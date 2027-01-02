@@ -33,7 +33,7 @@ def test_every_rule_sha_matches_the_file_on_disk(row):
 def test_the_verdict_names_the_same_rule_where_it_records_one(row):
     assert row["verdict_rule_sha256"] in (None, row["rule_sha256"])
     assert row["outcome"] in L.OUTCOMES
-    assert (row["verdict_key"] is None) == (row["outcome"] == "stopped")
+    assert (row["verdict_key"] is None) == (row["outcome"] in ("stopped", "running"))   # running: declared, no verdict yet
 
 
 def test_adopted_reads_agree_with_rc0_pins():

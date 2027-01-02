@@ -1,8 +1,10 @@
-# Clean retrain stage 2: the clean prior P0 and its stop/go read (draft rule)
+# Clean retrain stage 2: the clean prior P0 and its stop/go read (declared rule)
 
-**Status: draft, not declared.** This file contains no declaration line, and no pod may run under it. The coordinator
-declares it after review and after the items in section 11. It was written 2027-01-02 on branch `clean-retrain-s2-rule`
-from main a7c8f86.
+Declared 2027-01-02 05:25 UTC
+
+**Status: declared** on main (merge b18ce81), at the coordinator's go (2027-01-02 04:06 UTC), after one independent review
+of the pre-declaration text and before any stage-2 pod ran. The bundle is frozen at the declaring commit (section 11).
+The rule was written on branch `clean-retrain-s2-rule` from main a7c8f86.
 
 The sources it builds on:
 - the plan: `docs/research/clean_retrain_stage2_plan.md`;
@@ -185,7 +187,7 @@ checkpoint, step 21000.** Nothing is selected on a judge.
 | # | When | Check | Stop means |
 |---|---|---|---|
 | C0 | before any pod | pre-tests pass (section 9); rule reviewed and declared; a smoke passes end to end on the declaring bundle | no pod |
-| C1 | leg 1, step 10k | free-run hit rate on the pinned word list (see below) ≥ 0.20 and ≥ 0.8 × L11c's step-10k value | stop the chain |
+| C1 | leg 1's step-10k checkpoint, read after leg 1 finishes (the chain script; a stop still prevents leg 2) | free-run hit rate on the pinned word list (see below) ≥ 0.20 and ≥ 0.8 × L11c's step-10k value | stop the chain |
 | C2 | leg 1, step 20k | free-run ≥ 0.8 × L11c's step-20k value; no non-finite loss; no run of ≥ 50 consecutive steps with gradient norm > 8 × the running median | stop before leg 2 |
 | C3 | after leg 2 | the read (sections 4 and 5) | the outcomes below |
 
@@ -320,13 +322,12 @@ From `clean_s2_pt6.stage2_cost(1223, 16, entries = 821)` (PT5's measured cache e
 - **Total about $93.9 at 24 draws** (upper end, `clean_s2_pt6.stage2_cost(1223, 24, entries=821)`). It is conservative:
   it counts leg 2 at the 60k planning value (9.2 h), and rc1-c.
 - **rc1-c is not run under this rule.** It is not read by any condition here and is trained for stage 3's gate S.
-- The money is checked before every launch (coordinator, 2027-01-02): `currentSpendPerHr` total ≤ $6/h, and
-  `clientBalance` ≥ the next step's upper cost + $10. If it is short, nothing launches until the coordinator answers.
+- Before every launch, total `currentSpendPerHr` must stay ≤ $6/h; the total stays within the $130 bound.
 - **Declared bound: $130**, leaving room for one infrastructure rerun of a leg and one read shard.
 - At most 4 L40S at once, under the $6/h total cap. Check `currentSpendPerHr` before each launch.
 - Delete every pod after its log is verified in R2.
 
-## 11. Before declaration
+## 11. Declaration, scripts and what runs
 
 Done on this branch (2027-01-02):
 1. **The read is built.** `scripts/clean_prior_s2_read.py` has the phases entries, references, words, sentences and
@@ -341,6 +342,15 @@ Done on this branch (2027-01-02):
 3. **T-c′ is listed in `RELEASE_CLEAN_TOKENIZERS`**, by key, with its SHA-256 in `RELEASE_CLEAN_TOKENIZER_SHA256`.
 4. **The draw ranges are checked** (section 2).
 
-Still to do:
-- **The declaration line**, the rule's SHA-256, and a bundle frozen at the declaring commit. Then an independent
-   adversarial review of the declared text.
+At declaration:
+- **Scripts that run under this rule** (in the frozen bundle):
+  - `runpod/fleet/clean_prior_s2_chain.sh`: leg 1, then C1, C2 and health (`scripts/clean_prior_s2_checks.py`), then
+    leg 2. It refuses to run without `S2_DECLARED`.
+  - `runpod/fleet/clean_prior_s2_smoke.sh`: the pod smoke (C0).
+  - `runpod/fleet/clean_prior_s2_read.sh`: the read.
+- **C1 and C2 are read with T-c′'s refitted gains** (`scripts/clean_prior_s2_exposure.py --gains`, a wrapper; `exposure_diagnostic.py` is unchanged), as C composes. L11c's
+  reference rates were read with d2's gains.
+- **Money:** total Runpod spend ≤ $6/h (checked before each launch) and the $130 bound. There is no balance gate:
+  the owner confirmed that billing is settled and auto top-up is on.
+- **Recorded in `scripts/build_declared_reads.py`:** while running, as outcome "running"; at the verdict, from the
+  verdict.
