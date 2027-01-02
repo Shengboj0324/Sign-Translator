@@ -90,16 +90,20 @@ CAMERA_FILE = ROOT / "reports" / "avatar_v3_selfie_camera.json"
 #: for the skin pivots; ``v3m`` skin pivots with the knuckles re-seated too
 ARM_FITS = {"v3": "off", "v3d1": "d1", "v3p": "off", "v3pd1": "d1", "v3s": "off", "v3sd1": "d1", "v3m": "off",
             "v3t": "off", "v3q": "off", "v3tq": "off", "v3r": "off", "v3tr": "off", "v3u": "off", "v3uq": "off",
-            "v3ur": "off"}
+            "v3ur": "off", "v3qc": "off"}
 ARM_PIVOTS = {"v3": "skin", "v3d1": "skin", "v3p": "package", "v3pd1": "package", "v3s": "skin", "v3sd1": "skin",
               "v3m": "skin_mcp", "v3t": "skin", "v3q": "skin", "v3tq": "skin", "v3r": "skin", "v3tr": "skin",
-              "v3u": "skin", "v3uq": "skin", "v3ur": "skin"}
+              "v3u": "skin", "v3uq": "skin", "v3ur": "skin", "v3qc": "skin"}
 #: branch avatar-v3-thumb (signtranslator.avatar_v3.thumb): ``v3t`` the movable thumb base; ``v3q`` the MediaPipe
 #: 13-person proportions, ``v3r`` the reader-view (dev40) proportions; ``v3tq`` / ``v3tr`` combined. Every other arm
 #: has the fixed base and the package proportions. ``v3u*``: the movable base with the thumb's metacarpal skin carried
 ARM_THUMB = {"v3t": "movable", "v3tq": "movable", "v3tr": "movable", "v3u": "movable_skin", "v3uq": "movable_skin",
              "v3ur": "movable_skin"}
-ARM_PROPS = {"v3q": "mp13", "v3tq": "mp13", "v3r": "dev40", "v3tr": "dev40", "v3uq": "mp13", "v3ur": "dev40"}
+ARM_PROPS = {"v3q": "mp13", "v3tq": "mp13", "v3r": "dev40", "v3tr": "dev40", "v3uq": "mp13", "v3ur": "dev40", "v3qc": "mp13c"}
+#: ``v3qc`` (branch avatar-v3q-declared-test, 2027-01-02): mp13c proportions (mp13 corrected per digit to MediaPipe's view)
+#: and its own camera, shifted (intrinsics and distance unchanged) so that v3's spelling wrist sits where RC0's does on the
+#: calibration clips (v3's longer upper arm put the hand lower and wider, at the image edge on 4.5% of frames)
+ARM_CAMERA = {"v3qc": ROOT / "reports" / "avatar_v3qc_selfie_camera.json"}
 V3_CODE = ("scripts/avatar_v3_render_transfer.py", "scripts/render_avatar_v3.py", "signtranslator/avatar_v3/rig.py",
            "signtranslator/avatar_v3/hand_fit.py", "signtranslator/avatar_v3/hands.py",
            "signtranslator/avatar_v3/retarget.py", "signtranslator/avatar_v3/check_view.py",
@@ -134,6 +138,8 @@ def arm_code(arm: str) -> dict:
             "signtranslator/data_engineering/landmark_kinematics.py", "signtranslator/pose/multichannel.py",
             "signtranslator/generation/canonical_skeleton.py"}
     out = {f: hashlib.sha256((ROOT / f).read_bytes()).hexdigest() for f in sorted(files) if (ROOT / f).exists()}
+    if arm in ARM_CAMERA:
+        out[str(ARM_CAMERA[arm].relative_to(ROOT))] = hashlib.sha256(ARM_CAMERA[arm].read_bytes()).hexdigest()
     if arm in ARM_FITS:
         from signtranslator.avatar_v3.assets import EXPORT_DIR
         out["scene"] = hashlib.sha256(rv.SCENE.read_bytes()).hexdigest()
@@ -590,7 +596,11 @@ def cameras() -> dict:
     import fingerspelling_render_transfer as T
     v3 = json.loads(CAMERA_FILE.read_text())["camera"]
     today = json.loads(T.CAMERA_FILE.read_text())["camera"]
-    return dict(today=today, today_roll=today, **{arm: v3 for arm in ARM_FITS})
+    out = dict(today=today, today_roll=today, **{arm: v3 for arm in ARM_FITS})
+    for arm, f in ARM_CAMERA.items():
+        if f.exists():
+            out[arm] = json.loads(f.read_text())["camera"]
+    return out
 
 
 def cmd_framing(args) -> int:

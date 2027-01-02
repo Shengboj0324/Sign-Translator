@@ -1,0 +1,89 @@
+{
+ "camera": {
+  "kind": "phone-selfie perspective",
+  "width": 720,
+  "height": 1280,
+  "lens_mm": 38.330357797031276,
+  "hfov_deg": 50.30965667153221,
+  "focal_px": 766.6071559406256,
+  "location_source": [
+   -1.541867375138719,
+   5.910591240577576,
+   7.089108149053651
+  ],
+  "distance": 6.392935734834704,
+  "face_centre_source": [
+   0.5250787646330647,
+   7.1655990398174625,
+   0.6961724142189467
+  ],
+  "face_width_source": 1.4530325132053317,
+  "target": {
+   "aspect": 0.5625,
+   "nose_x": 0.78,
+   "nose_y": 0.427,
+   "face_width_over_width": 0.242,
+   "shoulder_y": 0.66,
+   "hand_over_face": 0.464,
+   "hand_x": 0.323,
+   "hand_y": 0.62
+  },
+  "placement": {
+   "rule": "pinned camera carried from the MakeHuman face to v3's by nose tip and ear-to-ear width; distance scaled by the width ratio",
+   "mh_face": {
+    "nose": [
+     0.0,
+     6.909,
+     1.6807
+    ],
+    "width": 1.7586
+   },
+   "v3_face": {
+    "nose": [
+     -0.00893859367351979,
+     6.855707168579102,
+     1.4423950016498566
+    ],
+    "width": 1.7959587275981903
+   },
+   "scale": 1.0212434479689472,
+   "passes": [
+    {
+     "measured": {
+      "hand_x": 0.3047370910644531,
+      "hand_y": 0.6882981956005096,
+      "wrist_x_fw": -2.2546644691850184,
+      "wrist_y_fw": 2.588189236828428,
+      "nose_x": 0.8672798275947571,
+      "nose_y": 0.4032633304595947,
+      "face_width_over_width": 0.2858318050036661,
+      "shoulder_y": 0.6178213208913803,
+      "hand_over_face": 0.5065801794078595,
+      "presence": 0.9335458692903864
+     }
+    }
+   ],
+   "v3qc_shift": {
+    "rule": "v3's camera shifted in x, y (not turned; intrinsics and distance unchanged) so that the median projected spelling wrist over the rt-v1 calibration clips' frames equals RC0's (its rig oracle through its pinned camera)",
+    "clips": 8,
+    "frames": 1239,
+    "shift_source_units": [
+     -0.3857514963937141,
+     -0.47578742484878145
+    ],
+    "wrist_px_rc0": [
+     245.34337520599365,
+     902.3392486572266
+    ],
+    "wrist_px_v3_before": [
+     173.8333605187641,
+     990.5625496403215
+    ],
+    "wrist_px_v3_after": [
+     245.3433886018862,
+     902.3392497232289
+    ]
+   }
+  }
+ }
+}

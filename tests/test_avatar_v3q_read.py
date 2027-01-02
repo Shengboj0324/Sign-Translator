@@ -322,3 +322,30 @@ def test_person_spread_lowers_t1_power_under_the_null():
     flat = R.simulate_fsboard(base, disc, 15, 30, sims=80, seed=1)
     spread = R.simulate_fsboard(base, disc, 15, 30, sims=80, seed=1, person_sd=.08)
     assert flat["pass_rates"]["T1"] > .6 and spread["pass_rates"]["T1"] < flat["pass_rates"]["T1"] - .2
+
+
+def test_mp13c_scales_every_mp13_target_by_its_digit():
+    """mp13c = mp13's per-segment targets times one calibration factor per digit (clipped like mp13)."""
+    from signtranslator.avatar_v3.rig import build_rig
+    from signtranslator.avatar_v3.thumb import MP13C_SCALE, SCALE_MAX, SCALE_MIN
+    assert set(MP13C_SCALE) == {"thumb", "index", "middle", "ring", "pinky"}
+    q, c = build_rig(proportions="mp13"), build_rig(proportions="mp13c")
+    rq, rc = q.record["proportions_rebound"]["segments"], c.record["proportions_rebound"]["segments"]
+    for bone, v in rc.items():
+        d = bone.split("_")[0]
+        assert abs(v["target_dm"] - rq[bone]["target_dm"] * MP13C_SCALE[d]) < 1e-9
+        assert abs(v["factor"] - min(max(v["target_dm"] / v["length_dm"], SCALE_MIN), SCALE_MAX)) < 1e-9
+    assert c.record["proportions_rebound"]["digit_scale"] == MP13C_SCALE
+    assert np.array_equal(c.weights.numpy(), q.weights.numpy()) and c.faces == q.faces
+
+
+def test_v3qc_is_v3q_with_mp13c_and_its_own_shifted_camera():
+    import avatar_v3_render_transfer as H
+    assert H.ARM_PROPS["v3qc"] == "mp13c" and H.ARM_PIVOTS["v3qc"] == "skin" and H.ARM_FITS["v3qc"] == "off"
+    assert H.ARM_THUMB.get("v3qc", "fixed") == "fixed"
+    cams = H.cameras()
+    a, b = cams["v3q"], cams["v3qc"]
+    for k in ("lens_mm", "focal_px", "hfov_deg", "width", "height", "distance", "target"):
+        assert a[k] == b[k], k                                     # same intrinsics and distance: only shifted
+    assert a["location_source"][2] == b["location_source"][2] and a["location_source"][:2] != b["location_source"][:2]
+    assert "reports/avatar_v3qc_selfie_camera.json" in H.arm_code("v3qc")

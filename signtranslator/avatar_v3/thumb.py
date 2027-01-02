@@ -51,7 +51,14 @@ THUMB_BASES = ("fixed", "movable", "movable_skin")
 #: share of the vertex not on the four fingers' phalanges. Radii fixed a priori (the thenar mound is about 3 cm).
 THUMB_SKIN_R0, THUMB_SKIN_R1 = 0.10, 0.30
 THUMB_SHAPE = "ThumbBase_{axis}_{S}"
-PROPORTIONS = ("package", "mp13", "dev40")
+PROPORTIONS = ("package", "mp13", "dev40", "mp13c")
+#: ``mp13c``: mp13's per-segment targets times one factor per digit, the inverse of the median length ratio (v3q render
+#: over the source) of each digit's 2D chain (MediaPipe points 1-4, 5-8, ... over the palm, wrist 0 to middle MCP 9) in
+#: MediaPipe's view of the 8 rt-v1 CALIBRATION clips (never letter-read; none is a development clip; 5 of their 7
+#: persons are development persons), v3q renders of 2027-01-02 (``avatar_v3q_diag.py ratios --selection calibration``).
+#: mp13 asks for fingers 8-26% longer than the package because the rig's MCP pivots are distal to MediaPipe's knuckle
+#: points; in MediaPipe's view that overshoots (development clips: index 1.25, middle 1.23, ring 1.12 of the source).
+MP13C_SCALE: dict = {"thumb": 1.0376, "index": 0.7874, "middle": 0.7761, "ring": 0.8741, "pinky": 0.9848}      # 1 / (0.9638, 1.2700, 1.2885, 1.1441, 1.0155)
 #: ``dev40``: one factor per digit (all three segments), the inverse of the median length ratio (v3 render over the
 #: source) of each digit's chain in the letter reader's own view (MediaPipe on the render against MediaPipe on the real
 #: clip, image plane, centroid-size units; ``avatar_v3_hand_diag.py`` reader view) on the 40 DEVELOPMENT clips of the
@@ -99,11 +106,12 @@ def _scaled_bones(names, parents, s: str) -> dict:
 
 
 def rebind_proportions(names, parents, rest: np.ndarray, vertices: np.ndarray, weights: np.ndarray,
-                       tip_offsets: dict, ratios: dict | None = None, factors: dict | None = None
-                       ) -> tuple[np.ndarray, np.ndarray, dict]:
+                       tip_offsets: dict, ratios: dict | None = None, factors: dict | None = None,
+                       digit_scale: dict | None = None) -> tuple[np.ndarray, np.ndarray, dict]:
     """New rest (B, 4, 4) and vertices (V, 3) with every digit's segments scaled to ``ratios`` x the rig's palm length
     (see the module doc), or, with ``factors`` (digit -> factor), each digit's three segments by its factor.
-    ``tip_offsets``: (side "l"/"r", digit index) -> mesh tip in the last bone's rest frame."""
+    ``tip_offsets``: (side "l"/"r", digit index) -> mesh tip in the last bone's rest frame. ``digit_scale`` (digit ->
+    factor, ratios mode only): every segment target of that digit multiplied by it (``mp13c``)."""
     if factors is None:
         ratios = ratios or mp13_ratios()
     index = {n: i for i, n in enumerate(names)}
@@ -122,7 +130,8 @@ def rebind_proportions(names, parents, rest: np.ndarray, vertices: np.ndarray, w
             for q, b in enumerate(bones):
                 seg = ends[q + 1] - ends[q]
                 length = float(np.linalg.norm(seg))
-                target = ratios[SEGMENT_POINTS[d][q]] * palm if factors is None else factors[d] * length
+                target = ratios[SEGMENT_POINTS[d][q]] * palm * (digit_scale or {}).get(d, 1.) if factors is None \
+                    else factors[d] * length
                 factor = float(np.clip(target / length, SCALE_MIN, SCALE_MAX))
                 u = seg / length
                 transforms[b] = (ends[q].copy(), new_head.copy(), np.eye(3) + (factor - 1.) * np.outer(u, u))
@@ -147,7 +156,8 @@ def rebind_proportions(names, parents, rest: np.ndarray, vertices: np.ndarray, w
     for bone, source in moved_by.items():
         rest[index[bone], :3, 3] = apply(source, heads[index[bone]][None])[0]
     return rest, out_v, dict(ratios_file=RATIOS_FILE.name if factors is None else None,
-                             factors=None if factors is None else dict(factors), scale_range=[SCALE_MIN, SCALE_MAX],
+                             factors=None if factors is None else dict(factors),
+                             digit_scale=None if digit_scale is None else dict(digit_scale), scale_range=[SCALE_MIN, SCALE_MAX],
                              segments=record, moved_bones=len(moved_by))
 
 

@@ -177,7 +177,7 @@ def render_one(arm: str, motion, out_dir: Path, times, blender: str, keep_frames
     import fingerspelling_render_transfer as T
     import render_avatar as ra
     import render_avatar_v3 as rv
-    h = HARNESS_ARM[arm]
+    h = HARNESS_ARM.get(arm, arm)
     av, camera = H._avatar(h), H.cameras()[h]
     rec = dict(arm=arm, harness_arm=h)
     originals = ra.run_blender, rv.run_blender
@@ -898,6 +898,7 @@ def cmd_dev(args) -> int:
     import fingerspelling_l1 as L1
     import fingerspelling_render_transfer as T
     store = L1.r2_store()
+    HARNESS_ARM["v3q"] = args.candidate                  # development only; the declared run uses the pinned mapping
     T.configure("v2")
     c, names, _ = T.corpus(Path(args.split_dir))
     sel = json.loads(T.SELECTION_FILE.read_text())["gate"][: args.clips]
@@ -911,7 +912,8 @@ def cmd_dev(args) -> int:
     res = render_and_check(items, load, work, args.blender, aa,
                            progress=lambda k, n, s: log(f"dev clips {k}/{n} ({s / 60:.1f} min)"))
     rows, full, skipped = read_all(store, items, load, work, res["checks"]["failed_or_contended"])
-    out = dict(development=True, clips=len(items), persons=len({r["person"] for r in rows}), code_digest=code_digest(),
+    out = dict(development=True, candidate_harness_arm=args.candidate, clips=len(items),
+               persons=len({r["person"] for r in rows}), code_digest=code_digest(),
                arm_keys=arm_keys(), versions=F7.versions(), checks=res["checks"], aa=res["aa"], skipped=skipped,
                decision_dev=decide(rows, full), per_clip=res["clips"], per_crop=rows, per_clip_full=full, **summary(rows, full))
     Path(args.out).write_text(json.dumps(out, indent=1, default=float) + "\n")
@@ -964,6 +966,8 @@ def main(argv=None) -> int:
     c.add_argument("--clips", type=int, default=40)
     c.add_argument("--aa", type=int, default=AA_CLIPS)
     c.add_argument("--blender", default=BLENDER)
+    c.add_argument("--candidate", default=HARNESS_ARM["v3q"],
+                   help="development only: the harness arm rendered as the candidate (labelled v3q in the output)")
     c.set_defaults(func=cmd_dev)
     c = sub.add_parser("aa-pixels")
     c.add_argument("--work-dir", required=True)
