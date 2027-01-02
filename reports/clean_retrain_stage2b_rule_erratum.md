@@ -27,4 +27,14 @@ run), and found no path that still assumes 24 draws.
 
 ## Run log
 
-(appended as the read runs)
+- **15:01–15:22 UTC, C0 smoke** (stamp `20270102T1501`, pod `zd9vml373xn5sv`, bundle `52bccf62…`): the chain at 300
+  steps per leg (checks reported, not stopping), every read phase on 3 items, draw 999. Verdict STOP (expected for a
+  300-step C), canary true, leg rule true, every pin true (including `g2_map_recomputed`, `g2_next_complete`),
+  `SMOKE-DONE 0`. Pod deleted after its log was verified in R2.
+- **15:25 UTC, launch:** chain pod `081g630exeboou` (leg 1 → C1/C2 → health → leg 2); W-read pods `e5ry3yq18g8u18`
+  (entries, references W, words W shards 0–3) and `v4n94lbdl7k69v` (words W shards 4–7), parallel processes.
+- **Launch incident (15:33–15:45 UTC), no effect on any output:** the local `run_job_pod.sh` processes of the W pods
+  died after deploying (cause not found), and a relaunch left a duplicate w1 pod (`gocsk9nlpdimmr`, deleted by ID
+  while still in setup, nothing written) and a second copy of w2's job on `v4n94lbdl7k69v` (its process tree killed by
+  PID; one copy of each shard remains). Outputs are write-once, so a duplicate could only have failed, never
+  overwritten. The W pods are monitored by `s2b_monitor.sh` (the polling, upload and delete half of `run_job_pod.sh`).
