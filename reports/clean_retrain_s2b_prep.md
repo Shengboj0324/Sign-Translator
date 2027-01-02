@@ -87,10 +87,10 @@ possible but not expected; it is not measured here.
 | Read | Outcome | v2's role | Arms differ in generator / tokenizer? | Could the verdict flip under the rule? |
 |---|---|---|---|---|
 | W5 variant read | failed | spotting guard (d) | no: core margin / squeeze cap on the same W14b caches | **No.** All three variants also failed v1's likelihood non-inferiority, which the rule does not touch (spotting lower bounds −0.054, −0.047, −0.041 also failed) |
-| W2(b) finger filter | adopted E | spotting guard | no: a finger filter on the same states; the legs are identical in both arms | E's pass: unlikely to flip. Arm W failed only spotting; a flip to pass would need a leg × finger interaction in v2; not expected, not measured. The adoption (E) would not change unless W's guard passed and W were then preferred |
+| W2(b) finger filter | adopted E | spotting guard | no: a finger filter on the same states; the legs are identical in both arms | **Possible, not measured; report only.** The only past decision that rested on v2 alone: arm W failed only the spotting guard and E was adopted. The leg columns shift v2's first-layer operating point, so a leg × finger interaction could move W's guard; E's own pass is less exposed |
 | Stacked read (F + V) | failed | spotting guard | no (same generator; V changes words) | **No.** It failed the wrist floor (not v2) |
 | Modality read | stopped | spotting guard | no | no verdict |
-| Timed vocabulary (RC0 v2) | adopted | spotting guard (own − next) | no (timing) | unlikely: spotting passed (lower bound about −0.002 against −0.02) with both arms from the same samples |
+| Timed vocabulary (RC0 v2) | adopted | spotting guard (own − next) | no (timing) | unlikely, not measured: spotting passed with a lower bound of about −0.002 against −0.02 (a margin of about 0.018), both arms from the same samples |
 | Timing floor and cap (RC0 v3) | adopted | spotting guard | no (timing) | unlikely (same argument) |
 | Meaning pack (RC0 v4) | adopted | spotting guard | no (word choice, same generator) | unlikely |
 | Lexical-miss read (lever L) | failed | spotting guard | no | **No.** It failed the wrist floor |
@@ -109,4 +109,5 @@ back-translator v1, which decides RC0's reads, is unaffected.
 ## 4. Independent review
 
 One reviewer, given only the code and the draft rule: **GO after fixes, no blockers**. Its answers and the fixes are in
-the rule's section 12.
+the rule's section 12. Re-check at 00af25a: **RESOLVED**; its one remaining wording item (the W2(b) and timed-vocabulary
+rows of section 3) is applied.
