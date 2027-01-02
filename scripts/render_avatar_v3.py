@@ -90,6 +90,17 @@ def render_inside_blender(bundle: Path, out_dir: Path, first_only: bool) -> None
     scene.render.engine = q["engine"]
     scene.eevee.taa_render_samples = q["samples"]
     scene.eevee.use_shadows = True
+    # optional appearance settings (absent from RENDER_SETTINGS, so the default render is unchanged): soft-shadow quality
+    # as RC0's renderer sets it, and screen-space ambient occlusion (darkens crevices such as thumb against fingers)
+    if "shadow_rays" in settings:
+        scene.eevee.shadow_ray_count = int(settings["shadow_rays"])
+        scene.eevee.shadow_step_count = int(settings["shadow_steps"])
+    if settings.get("ambient_occlusion"):
+        ao = settings["ambient_occlusion"]
+        scene.eevee.use_raytracing = True
+        scene.eevee.use_fast_gi = True
+        scene.eevee.fast_gi_method = "AMBIENT_OCCLUSION_ONLY"
+        scene.eevee.fast_gi_distance = float(ao["distance_m"])
     scene.view_settings.view_transform = settings["view_transform"]
     scene.view_settings.look = settings["look"]
     scene.render.resolution_x = scene.render.resolution_y = int(archive["resolution"])
@@ -211,12 +222,15 @@ def pose_frames(rig, local, shape_names, shape_weights, translations=None):
     return globals_, {p: vertices[:, a:b].astype("float32") for p, (a, b) in rig.parts.items()}
 
 
-def write_bundle(path: Path, rig, parts: dict, clock, quality: str, resolution: int, extra: dict) -> str:
+def write_bundle(path: Path, rig, parts: dict, clock, quality: str, resolution: int, extra: dict,
+                 settings: dict | None = None) -> str:
+    """The Blender bundle. ``settings``: overrides of :data:`RENDER_SETTINGS` (development appearance arms; None: the
+    table as it is, so every existing render is unchanged)."""
     import numpy as np
     arrays = {f"{p}.vertices": v for p, v in parts.items()}
     arrays.update(clock=np.asarray(clock), origin_shift=np.asarray(rig.record["origin_shift_units"]),
                   scene=np.array(str(SCENE)), quality=np.array(quality), resolution=np.array(resolution),
-                  settings=np.array(json.dumps(RENDER_SETTINGS)), provenance=np.array(json.dumps(extra, default=float)))
+                  settings=np.array(json.dumps(dict(RENDER_SETTINGS, **(settings or {})))), provenance=np.array(json.dumps(extra, default=float)))
     with path.open("xb") as stream:
         np.savez(stream, **arrays)
     return hashlib.sha256(path.read_bytes()).hexdigest()
